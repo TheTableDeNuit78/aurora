@@ -112,10 +112,19 @@ test('@m3u on the PC, a long group’s name ends in « … » inside its box', a
         .poll(() => fit(header(page).locator('.category-subtitle')))
         .toEqual(WHOLE);
 
-    // Name above count, beside the buttons, as before.
-    const name = await title.boundingBox();
-    const back = await header(page).locator('button').first().boundingBox();
-    expect(name?.x ?? 0).toBeGreaterThanOrEqual(
-        (back?.x ?? 999) + (back?.width ?? 0) - 8
-    );
+    // Name above count, beside the buttons, as before — once the list's
+    // column has its width. From the groups' tiles to the list, the column
+    // grows (the resizable's `transition: width 0.15s`) and on the way its
+    // list is under the 220 px where a phone puts the name under the buttons
+    // (21 Dec 2026, its trace's frames: 9 ms after the name was measured, the
+    // column was about 412 px wide and its list 154 px; 100 ms later, 460
+    // and 251). The list only grows, so it never passes 220 px to end under.
+    const back = header(page).locator('button').first();
+    await expect
+        .poll(async () => {
+            const name = await title.boundingBox();
+            const box = await back.boundingBox();
+            return (name?.x ?? 0) - ((box?.x ?? 999) + (box?.width ?? 0) - 8);
+        })
+        .toBeGreaterThanOrEqual(0);
 });
