@@ -1,0 +1,57 @@
+<!-- Phone-only (CSS-hidden above 640px): touch screen-reader users have no
+     hardware Escape and cannot reach the inert header toggle or the
+     aria-hidden backdrop, so the trapped drawer itself must always carry a
+     dismiss control — even when a category list is loading or empty. -->
+<div class="context-drawer-header">
+    <button
+        type="button"
+        class="context-drawer-close"
+        data-test-id="context-drawer-close"
+        (click)="closeDrawer()"
+        [attr.aria-label]="'CLOSE' | translate"
+    >
+        <mat-icon svgIcon="close" />
+    </button>
+</div>
+
+@if (variant() === 'category') {
+    @if (context(); as context) {
+        @if (section(); as section) {
+            <!-- One column for both modes (V): the Films showcase's has a
+                 width of its own (`catalog-categories-width`, 180 to 640,
+                 260 by default), which the resizable directive reads again
+                 when the mode changes — the column and its category list
+                 are not rebuilt at each tab, film opened or closed. Direct
+                 keeps it in every state (`oldColumnWidth`, 1.5). -->
+            <aside
+                #routePanel
+                tabindex="-1"
+                cdkFocusInitial
+                class="context-panel context-panel--route"
+                [class.context-panel--showcase]="showcase()"
+                [class.context-panel--collapsed]="
+                    !showcase() && isContextPanelCollapsed()
+                "
+                [attr.inert]="!showcase() && isContextPanelInert() ? '' : null"
+                appResizable
+                [minWidth]="showcase() ? 180 : 240"
+                [maxWidth]="oldColumnWidth() ? 640 : 560"
+                [defaultWidth]="oldColumnWidth() ? 260 : 300"
+                [storageKey]="
+                    oldColumnWidth()
+                        ? 'catalog-categories-width'
+                        : 'sidebar-width'
+                "
+                [resetOnDoubleClick]="true"
+                [handleTitle]="'WORKSPACE.CATEGORIES_RESIZE_HINT' | translate"
+            >
+                <app-workspace-context-panel
+                    #contextPanel
+                    [context]="context"
+                    [section]="section"
+                    [showcase]="showcase()"
+                />
+            </aside>
+        }
+    }
+}

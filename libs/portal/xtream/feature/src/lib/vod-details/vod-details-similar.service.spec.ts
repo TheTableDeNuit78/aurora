@@ -1,0 +1,166 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    CrossPortalSimilarItem,
+    CrossPortalSimilarService,
+} from '@iptvnator/services';
+import {
+    normalizeTitleKeys,
+    TmdbRecommendation,
+    XtreamVodInfo,
+} from '@iptvnator/shared/interfaces';
+import {
+    SimilarLeaveOut,
+    VodDetailsSimilarService,
+} from './vod-details-similar.service';
+
+// S2-16: TMDB recommends a saga's own films, so « Titres similaires » showed
+// them again under « Saga — … » (seen on 23 Nov 2026 in the exe: « Harry
+// Potter et l'Ordre du Phénix »). A film the saga row shows leaves this rail.
+
+const rec = (tmdbId: number, title: string): TmdbRecommendation => ({
+    tmdbId,
+    title,
+    year: null,
+    posterUrl: null,
+});
+
+const RECOMMENDATIONS = [
+    rec(1891, "L'Empire contre-attaque"),
+    rec(1892, 'Le Retour du Jedi'),
+    rec(1893, 'Dune'),
+];
+
+function inPortal(title: string, xtreamId: number): CrossPortalSimilarItem {
+    return {
+        title,
+        posterUrl: null,
+        year: null,
+        match: {
+            playlistId: 'pl-2',
+            playlistName: 'Backup',
+            type: 'movie',
+            categoryId: 7,
+            xtreamId,
+        },
+    } as CrossPortalSimilarItem;
+}
+
+describe('VodDetailsSimilarService', () => {
+    const setUp = (
+        options: {
+            crossPortal?: CrossPortalSimilarItem[];
+            leaveOut?: SimilarLeaveOut;
+        } = {}
+    ) => {
+        TestBed.configureTestingModule({
+            providers: [
+                VodDetailsSimilarService,
+                {
+                    provide: XtreamStore,
+                    useValue: {
+                        currentPlaylist: signal({ id: 'pl-1' }),
+                        vodStreamsPlaylistId: signal('pl-1'),
+                        vodStreams: signal([
+                            {
+                                stream_id: 2,
+                                name: "L'Empire contre-attaque",
+                                category_id: '5',
+                            },
+                            {
+                                stream_id: 3,
+                                name: 'Le Retour du Jedi',
+                                category_id: '5',
+                            },
+                        ]),
+                    },
+                },
+                {
+                    provide: CrossPortalSimilarService,
+                    useValue: {
+                        isAvailable: true,
+                        matchRecommendations: jest
+                            .fn()
+                            .mockResolvedValue(options.crossPortal ?? []),
+                        visible: <T>(items: T[]) => items,
+                    },
+                },
+            ],
+        });
+        const service = TestBed.inject(VodDetailsSimilarService);
+        const leaveOut = signal<SimilarLeaveOut>(
+            options.leaveOut ?? {
+                catalogIds: new Set(),
+                keys: new Set(),
+                titles: new Set(),
+            }
+        );
+        service.bind({
+            vodInfo: signal({
+                name: 'La Guerre des étoiles',
+                tmdb_recommendations: RECOMMENDATIONS,
+            } as XtreamVodInfo),
+            routeContentId: signal(1),
+            ...(options.leaveOut ? { leaveOut } : {}),
+        });
+        return { service, leaveOut };
+    };
+
+    const settle = async () => {
+        for (let round = 0; round < 3; round += 1) {
+            TestBed.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+    };
+
+    it('keeps every match when nothing is left out (the rail of before)', async () => {
+        const { service } = setUp({ crossPortal: [inPortal('Dune', 9)] });
+        await settle();
+        expect(service.similarItems().map((item) => item.id)).toEqual([2, 3]);
+        expect(
+            service.similarInPortals().map((item) => item.match.xtreamId)
+        ).toEqual([9]);
+    });
+
+    it("leaves out the saga row's films, in this playlist and the others", async () => {
+        const { service } = setUp({
+            crossPortal: [
+                // The saga shows this card of another account.
+                inPortal('Dune', 9),
+                // The saga shows its film from this playlist: one card.
+                inPortal("L'Empire contre-attaque", 70),
+            ],
+            leaveOut: {
+                catalogIds: new Set([2]),
+                keys: new Set(['c2', 'xpl-2-9']),
+                titles: new Set([
+                    normalizeTitleKeys("L'Empire contre-attaque").exact,
+                ]),
+            },
+        });
+        await settle();
+        expect(service.similarItems().map((item) => item.id)).toEqual([3]);
+        expect(service.similarInPortals()).toEqual([]);
+    });
+
+    it('gives the films back when the saga row changes', async () => {
+        const { service, leaveOut } = setUp({
+            leaveOut: {
+                catalogIds: new Set([2]),
+                keys: new Set(['c2']),
+                titles: new Set(),
+            },
+        });
+        await settle();
+        expect(service.similarItems().map((item) => item.id)).toEqual([3]);
+
+        // Another film opens, in no saga.
+        leaveOut.set({
+            catalogIds: new Set(),
+            keys: new Set(),
+            titles: new Set(),
+        });
+        expect(service.similarItems().map((item) => item.id)).toEqual([2, 3]);
+    });
+});

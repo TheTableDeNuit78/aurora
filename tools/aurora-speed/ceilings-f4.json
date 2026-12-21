@@ -1,0 +1,68 @@
+{
+    "_lire": "Les plafonds en ms de la fenêtre 4 (elle seule écrit ce fichier ; la 1 et la 5 ont le leur). Chaque valeur est la médiane de 3 passages, du clic (ou de l'appui, pour une fiche survolée) à l'écran (measure.cjs), sur le bureau caché. coutMax : normal − sans animations, jugé toujours. reduitMax et normalMax : jugés seulement si le témoin est sous le sien (sinon la machine est chargée). La marge, comme la 1 : la valeur d'après plus le plus grand écart vu sur un même code (≈ 22 ms). Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Direct sans animations (2e tour), que 4-11 et 4-2 ne touchent pas",
+        "ecran": "direct",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 45,
+        "mesure_du": "27 nov. 2026, 06:00-06:12 (créneau 4b, 12 passages en alternance) : 23 (22–25) avant 4-11, 23 (22–23) après"
+    },
+    "verrous": [
+        {
+            "nom": "H26 4-11 : la fiche d'un film ouverte depuis sa carte, son affiche à sa place dès la 1re image (plus de vol, C150 c)",
+            "ecran": "fiche",
+            "tour": 1,
+            "mesure": "complet",
+            "coutMax": 25,
+            "reduitMax": 60,
+            "commit": "H26-4-11",
+            "mesure_du": "27 nov. 2026, 06:00-06:12 : avant 4-11, normal 223 (216–437), sans animations 36 (34–36), coût 187 ; après, 39 (37–41) et 37 (35–37), coût 2",
+            "raison": "Le vol de 380 ms cachait l'affiche de la fiche jusqu'à l'atterrissage : un vol revenu refait monter le coût au-dessus de 25 (187 avant)."
+        },
+        {
+            "nom": "H26 4-2 : un film survolé 1 s puis ouvert depuis l'Accueil, la fiche entière d'un coup, sans tête grise",
+            "ecran": "fiche-survol-accueil",
+            "tour": 1,
+            "mesure": "complet",
+            "coutMax": 140,
+            "reduitMax": 40,
+            "commit": "H26-4-2 (7f4241775)",
+            "mesure_du": "27 nov. 2026, 06:00-06:12 : normal 137 (136–137) avant 4-11, 138 (136–138) après ; sans animations 20 (19–21) et 19 (18–20)",
+            "raison": "Le coût (≈ 119) est la montée de 6 px de la fiche (fadeInUp, 220 ms : l'entrée de l'ancienne app, gardée) ; sans animations, la fiche est entière à sa 1re image (contenu = complet) : une tête grise revenue ajoute ses changements après elle."
+        },
+        {
+            "nom": "H26 4-7 : du clic sur le 1er film après un démarrage à l'adresse de sa fiche, sans attendre le code de la fiche",
+            "ecran": "fiche",
+            "tour": 1,
+            "mesure": "adresse",
+            "coutMax": 25,
+            "reduitMax": 26,
+            "commit": "H26-4-7",
+            "mesure_du": "27 nov. 2026, 07:10-07:21 (créneau 4d-b, 12 passages en alternance, h26/creneau-4d/ab.txt) : avant 4-7, normal 6 (6–6), sans animations 6 (5–6) ; après, 5 (4–5) et 4 (4–5)",
+            "raison": "Les « +13 ms » d'avant venaient d'une sonde qui lisait l'adresse dans la boucle rAF (une image près) ; à l'heure exacte du pushState, il reste ≈ 6 ms, dont 1 à 2 d'attente du code de la fiche. Ce code revenu sur le chemin (≈ 2 ms) est sous le bruit en ms : ses verrous de cause le prennent (xtream-feature.routes.spec.ts, xtream-sheet-prefetch.spec.ts, aurora-sheet-code-warm.e2e.ts — 08:42 : plus aucun script entre le clic et l'adresse, ni la route ni le code qui pose la réponse du fournisseur). Ce plafond, la valeur d'après plus l'écart de la série (≈ 22 ms), prend tout ce qui se remettrait à attendre entre le clic et l'adresse : une garde, un résolveur, une lecture."
+        },
+        {
+            "nom": "H26 4-6 : la 1re image d'une fiche ouverte depuis sa carte, sans chercher une police du système pour le ★ de sa note",
+            "ecran": "fiche",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 25,
+            "reduitMax": 52,
+            "commit": "H26-4-6",
+            "mesure_du": "27 nov. 2026, 08:12-08:24 (créneau 4f, exe de 08:12 contre celui de 06:55, h26/creneau-4f/ab.txt) : avant 4-6, normal 37 (35–41), sans animations 34 (34–38) ; après, 33 (30–34) et 30 (30–31), coût 3. Trace de la 1re image : FontDataService 3 → 0, Layout 6,8 → 3,2 ms (Films), 7,4 → 3,5 (Séries)",
+            "raison": "Le ★ (12 px, graisse 400, content-hero.component.scss:499) n'est pas dans Familjen Grotesk : sa police du système était cherchée pendant la 1re mise en page de la fiche, 3 fois. Elle est préparée au repos après la 1re page, dans la graisse du dessin (warm-symbol-font.ts) ; un ★ revenu sans elle est sous le bruit en ms (≈ 4) : son verrou de cause le prend (warm-symbol-font.spec.ts : sans la graisse 400, 2 essais tombent). Ce plafond, la valeur d'après plus l'écart de la série (≈ 22 ms), prend tout ce qui reviendrait d'autre sur la 1re image."
+        },
+        {
+            "nom": "H26 4-9, C156 b : une série survolée 1 s puis ouverte depuis Séries, la grille gardée au plus 0,15 s avant la 1re image de la fiche",
+            "ecran": "fiche-survol-serie",
+            "tour": 1,
+            "mesure": "contenu",
+            "normalMax": 230,
+            "reduitMax": 230,
+            "commit": "H26-4-9 (53239dbd4)",
+            "mesure_du": "27 nov. 2026, 15:47-15:59 (12 passages en alternance, exe de 53239dbd4 contre celui de 3f0dfaa31, h26/4-9/ab.txt). La 1re image : avant, normal 26 (26–26), sans animations 22 (22–26) ; après, 85 (64–104) et 171 (60–194), l'adresse à 29 (5–45) et 140 (6–155). La fiche entière : avant, entière d'un coup 2 fois sur 6 (les autres « pending », puis une autre tête à 67-620 ms) ; après, 5 fois sur 6 (le 6e : la réponse plus de 150 ms après le clic, « pending » à 171 puis entière à 438). Témoin 23-24.",
+            "raison": "La réponse du fournisseur demandée au survol (à 0,15 s) arrive 0,77 à 0,99 s plus tard : autour du clic, de 80 ms avant à 150 ms après selon le passage (vu ici : l'adresse de 5 à 155 ms). Avant, la fiche s'ouvrait alors « pending », puis changeait de tête (C141 a) ; maintenant, la grille reste jusqu'à cette réponse, au plus 150 ms (serial-opening-wait.resolver.ts). Le retour de cette cause n'a pas de prix en ms (la 1re image redevient plus tôt) : son verrou est aurora-series-opening-wait.e2e.ts. Ce plafond garde le prix de l'attente : au pire, 150 ms d'attente (l'adresse vue jusqu'à 155), plus le dessin de la fiche (31 à 54 ms vus), plus l'écart de la série (≈ 22), soit 230 ; une attente allongée ou une fiche plus lente à dessiner le passe dès que le fournisseur répond tard (non mesuré). Pas de coutMax : l'heure de la réponse change d'un passage à l'autre, et normal − sans animations n'est pas ici le prix des fondus (vu : −86) ; ce fondu est celui de toutes les fiches (.hero__content, fadeInUp 220 ms, content-hero.component.scss:697, portal-detail-shell) et le verrou de 4-2 tient déjà son prix (coutMax 140). Pas de plafond sur la fiche entière : sur le chemin « pending », elle attend le fournisseur seul."
+        }
+    ]
+}

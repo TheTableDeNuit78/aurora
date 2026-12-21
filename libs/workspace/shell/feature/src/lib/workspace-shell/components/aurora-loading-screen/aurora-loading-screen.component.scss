@@ -1,0 +1,470 @@
+// Aurora's loading screen, adapted from the old Aurora's « Le journal »
+// (4 Oct 2026) to the theme tokens: one colour per state, the theme's accent
+// while it loads, its success colour once done.
+
+:host {
+    display: contents;
+}
+
+.aurora-loading {
+    --al-text: var(--app-heading-color);
+    --al-dim: var(--app-on-surface);
+    --al-faint: var(--app-muted-color);
+    --al-line: var(--app-separator);
+    --al-current: var(--app-selection-text-color, var(--app-selection-color));
+    --al-current-soft: color-mix(in srgb, var(--al-current) 14%, transparent);
+    --al-ok: var(--app-success-color, #38d18a);
+    --al-ok-soft: color-mix(in srgb, var(--al-ok) 14%, transparent);
+    --al-gutter: clamp(24px, 4.2vw, 100px);
+    --al-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    grid-template-columns: minmax(340px, 0.8fr) minmax(0, 1.2fr);
+    gap: clamp(40px, 6vw, 110px);
+    padding: 38px var(--al-gutter) 40px;
+    background: var(--app-shell-bg);
+    color: var(--al-text);
+    font-size: 14px;
+    line-height: 1.5;
+    overflow: hidden;
+    animation: aurora-loading-in 180ms var(--al-ease);
+}
+
+// The window still moves by its top edge; its buttons sit above (z 10000).
+.aurora-loading__drag {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 32px;
+    app-region: drag;
+    -webkit-app-region: drag;
+}
+
+button {
+    font: inherit;
+    app-region: no-drag;
+    -webkit-app-region: no-drag;
+}
+
+// ── The left column ──
+.aurora-loading__left {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    min-width: 0;
+    min-height: 0;
+}
+
+.aurora-loading__who {
+    display: grid;
+    gap: 6px;
+}
+
+.aurora-loading__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.aurora-loading__logo {
+    width: 28px;
+    height: 28px;
+    flex: none;
+}
+
+.aurora-loading__account {
+    font-size: 13px;
+    color: var(--al-faint);
+
+    b {
+        color: var(--al-dim);
+        font-weight: 600;
+    }
+}
+
+.aurora-loading__centre {
+    align-self: center;
+    min-width: 0;
+}
+
+.aurora-loading__percent {
+    font-size: clamp(64px, 7.5vw, 140px);
+    font-weight: 700;
+    line-height: 0.9;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+
+    small {
+        margin-left: 6px;
+        font-size: 0.4em;
+        letter-spacing: 0;
+        color: var(--al-faint);
+    }
+}
+
+.aurora-loading__phrase {
+    max-width: 40ch;
+    margin: 18px 0 0;
+    font-size: 15px;
+    color: var(--al-dim);
+}
+
+// The screen comes up by itself, often while he types in the bar's search
+// (16 Dec 2026): its focus lands on this sentence (cdkFocusInitial), never
+// on a button, so a key meant for the page presses nothing; Tab reaches
+// « Continuer ». The sentence is no control: no focus ring around it.
+.aurora-loading__phrase:focus {
+    outline: none;
+}
+
+.aurora-loading__bar {
+    position: relative;
+    height: 4px;
+    margin: 26px 0 8px;
+    border-radius: 2px;
+    background: var(--app-hover-overlay, rgba(238, 238, 242, 0.09));
+    overflow: hidden;
+
+    i {
+        position: absolute;
+        inset: 0;
+        background: var(--al-current);
+        transform-origin: left;
+        transition: transform 240ms var(--al-ease);
+    }
+}
+
+.aurora-loading__where {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: var(--al-faint);
+    font-variant-numeric: tabular-nums;
+}
+
+.aurora-loading__steps {
+    display: grid;
+    gap: 2px;
+    margin: 22px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.aurora-loading__step {
+    display: grid;
+    grid-template-columns: 22px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    color: var(--al-faint);
+
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+}
+
+.aurora-loading__count {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.aurora-loading__step--done {
+    color: var(--al-text);
+
+    mat-icon,
+    .aurora-loading__count {
+        color: var(--al-ok);
+    }
+}
+
+.aurora-loading__step--current {
+    color: var(--al-text);
+    font-weight: 600;
+
+    mat-icon,
+    .aurora-loading__count {
+        color: var(--al-current);
+    }
+
+    mat-icon {
+        animation: aurora-loading-turn 0.9s linear infinite;
+    }
+}
+
+.aurora-loading__slow {
+    max-width: 46ch;
+    // Under it too: in a low window the column has no room left, and the
+    // sentence touched the button.
+    margin: 16px 0;
+    font-size: 13px;
+    color: var(--al-dim);
+}
+
+.aurora-loading__foot {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+}
+
+// Outlined while it loads, filled once ready.
+.aurora-loading__go {
+    display: inline-flex;
+    align-items: center;
+    padding: 15px 28px;
+    border: 1px solid var(--app-line-strong, var(--al-line));
+    border-radius: 999px;
+    background: transparent;
+    color: var(--al-text);
+    font-size: 15px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background-color 130ms var(--al-ease),
+        transform 130ms var(--al-ease);
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+
+    &:active {
+        transform: scale(0.98);
+    }
+
+    .aurora-loading--ready & {
+        border-color: transparent;
+        background: var(--app-cta-bg, var(--app-selection-color));
+        color: var(--app-cta-fg, #fff);
+        font-weight: 600;
+    }
+}
+
+.aurora-loading__go:focus-visible,
+.aurora-loading__cancel:focus-visible {
+    outline: 2px solid var(--app-focus-ring, var(--al-current));
+    outline-offset: 2px;
+}
+
+.aurora-loading__notice {
+    max-width: 50ch;
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--al-faint);
+
+    strong {
+        color: var(--al-dim);
+    }
+}
+
+.aurora-loading__cancel {
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--al-faint);
+    font-size: 12.5px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    &:disabled {
+        cursor: default;
+        text-decoration: none;
+    }
+}
+
+// ── The journal ──
+.aurora-loading__right {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-width: 0;
+    min-height: 0;
+}
+
+.aurora-loading__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--al-line);
+    font-size: 13px;
+    color: var(--al-dim);
+
+    i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--al-current);
+        box-shadow: 0 0 0 4px var(--al-current-soft);
+        animation: aurora-loading-beat 1.2s ease-in-out infinite;
+
+        .aurora-loading--ready & {
+            background: var(--al-ok);
+            box-shadow: 0 0 0 4px var(--al-ok-soft);
+            animation: none;
+        }
+    }
+
+    code {
+        margin-left: auto;
+        font-size: 12px;
+        color: var(--al-faint);
+    }
+}
+
+.aurora-loading__journal {
+    display: grid;
+    align-content: start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow: hidden;
+}
+
+.aurora-loading__line {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    min-height: 62px;
+    padding: 0 4px;
+    border-bottom: 1px solid var(--al-line);
+    animation: aurora-loading-arrive 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aurora-loading__line-state {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    color: var(--al-ok);
+}
+
+.aurora-loading__line-name {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+
+    b {
+        overflow: hidden;
+        font-size: 14.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    > span {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        overflow: hidden;
+        font-size: 12px;
+        color: var(--al-faint);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+}
+
+.aurora-loading__tag {
+    flex: none;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--al-current-soft);
+    color: var(--al-current);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.aurora-loading__line-count {
+    min-width: 9ch;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+// The line in progress: the accent, with its gauge underneath.
+.aurora-loading__line--current {
+    grid-template-rows: 1fr auto;
+    min-height: 68px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border-bottom-color: transparent;
+    background: linear-gradient(90deg, var(--al-current-soft), transparent 80%);
+
+    .aurora-loading__line-state {
+        color: var(--al-current);
+        animation: aurora-loading-turn 0.9s linear infinite;
+    }
+
+    .aurora-loading__line-count {
+        color: var(--al-current);
+    }
+}
+
+.aurora-loading__gauge {
+    grid-column: 2 / -1;
+    height: 2px;
+    margin: -10px 0 10px;
+    border-radius: 1px;
+    background: var(--app-hover-overlay, rgba(238, 238, 242, 0.08));
+    overflow: hidden;
+
+    i {
+        display: block;
+        height: 100%;
+        background: var(--al-current);
+        transform-origin: left;
+        transition: transform 240ms var(--al-ease);
+    }
+}
+
+// A narrow window keeps the essentials only.
+@media (max-width: 860px) {
+    .aurora-loading {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .aurora-loading__right {
+        display: none;
+    }
+}
+
+@keyframes aurora-loading-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes aurora-loading-turn {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
+@keyframes aurora-loading-beat {
+    50% {
+        opacity: 0.4;
+    }
+}
+
+@keyframes aurora-loading-arrive {
+    from {
+        opacity: 0;
+        transform: translateY(-14px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .aurora-loading,
+    .aurora-loading *,
+    .aurora-loading *::before {
+        animation: none !important;
+        transition: none !important;
+    }
+}

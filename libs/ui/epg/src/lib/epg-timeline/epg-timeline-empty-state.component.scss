@@ -1,0 +1,62 @@
+@use '../epg-theme' as *;
+@use '../epg-channel-panel' as panel;
+@use '../../../../styles/empty-state' as empty;
+
+:host {
+    /* Fill the area below the toolbar and centre within THAT, instead of a fixed
+       min-height that overflowed the compact inline panel and pushed the icon /
+       text / action buttons below the visible edge. */
+    display: grid;
+    flex: 1 1 auto;
+    place-items: center;
+    width: 100%;
+    min-height: 0;
+    padding: 14px 22px;
+    overflow: hidden;
+    background: panel.$panel;
+}
+
+// The common small state (C531, 6/n), without its 220px: this panel is low.
+.epg-empty {
+    @include empty.state;
+    gap: 10px;
+    min-height: 0;
+    padding: 0;
+    color: panel.$soft;
+}
+
+.epg-empty__icon {
+    @include empty.icon;
+    color: panel.$faint;
+}
+
+.epg-empty__title {
+    @include empty.text;
+}
+
+.epg-empty__sub {
+    @include empty.detail;
+    color: panel.$faint;
+}
+
+.epg-empty__actions {
+    @include empty.actions;
+    margin-top: 2px;
+}
+
+.epg-empty__button {
+    @include empty.button;
+}
+
+.epg-empty.tone-action .epg-empty__icon {
+    color: $accent-text;
+}
+
+.epg-empty.tone-warn {
+    @include empty.error;
+
+    .epg-empty__icon,
+    .epg-empty__sub {
+        color: inherit;
+    }
+}

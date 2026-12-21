@@ -1,0 +1,291 @@
+<!-- Idée 3 « Avant même de taper » (notes/maquettes-validees/recherche.html,
+     lines 121-156): the last searches, « À reprendre » and « Ce soir à la
+     télé », then the doors. -->
+@if (recent.searches().length > 0) {
+    <section class="bloc bloc--recentes" aria-labelledby="search-recent-title">
+        <div class="rang">
+            <span class="point point--recentes" aria-hidden="true"></span>
+            <h3 id="search-recent-title">
+                {{ keys + '.RECENT_TITLE' | translate }}
+            </h3>
+            <button
+                type="button"
+                class="rang__effacer"
+                data-test-id="recent-searches-clear"
+                [attr.aria-label]="keys + '.RECENT_CLEAR_LABEL' | translate"
+                (click)="recent.clear()"
+            >
+                {{ keys + '.RECENT_CLEAR' | translate }}
+            </button>
+        </div>
+        <ul class="recentes">
+            @for (term of recent.searches(); track term) {
+                <li class="recente" data-test-id="recent-search">
+                    <button
+                        type="button"
+                        class="recente__terme"
+                        (click)="relaunchSearch(term)"
+                    >
+                        <mat-icon
+                            class="recente__horloge"
+                            aria-hidden="true"
+                            svgIcon="schedule"
+                        /><span class="recente__mot">{{ term }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="recente__x"
+                        data-test-id="recent-search-remove"
+                        [attr.aria-label]="
+                            keys + '.RECENT_REMOVE' | translate: { term }
+                        "
+                        (click)="recent.remove(term)"
+                    >
+                        <mat-icon aria-hidden="true" svgIcon="close" />
+                    </button>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+<!-- Idea 15 « Tu attends »: the searches he asked to be told about. -->
+@if (waitedLines().length > 0) {
+    <section
+        class="bloc bloc--attendus"
+        data-test-id="search-waited"
+        aria-labelledby="search-waited-title"
+    >
+        <div class="rang">
+            <span class="point point--attendus" aria-hidden="true"></span>
+            <h3 id="search-waited-title">
+                {{ waitKeys + '.TITLE' | translate }}
+            </h3>
+        </div>
+        <ul class="attendus">
+            @for (search of waitedLines(); track search.term) {
+                <li
+                    class="attendu"
+                    data-test-id="search-waited-row"
+                    [class.attendu--arrive]="!!search.arrived"
+                >
+                    <button
+                        type="button"
+                        class="attendu__terme"
+                        data-test-id="search-waited-open"
+                        (click)="openWaited(search)"
+                    >
+                        @if (search.arrived; as arrival) {
+                            <span
+                                class="attendu__badge"
+                                data-test-id="search-waited-arrived"
+                                >{{
+                                    waitKeys + '.ARRIVED_BADGE' | translate
+                                }}</span>&ngsp;<span class="attendu__mot">{{
+                                arrival.title
+                            }}</span>
+                        } @else {
+                            <mat-icon
+                                class="recente__horloge"
+                                aria-hidden="true"
+                                svgIcon="schedule"
+                            /><span class="attendu__mot">{{
+                                waitKeys + '.TERM'
+                                    | translate: { term: search.term }
+                            }}</span
+                            >&ngsp;<span class="petit attendu__depuis">{{
+                                waitKeys + '.SINCE'
+                                    | translate: { day: waitedSince(search) }
+                            }}</span>
+                        }
+                    </button>
+                    <button
+                        type="button"
+                        class="recente__x"
+                        data-test-id="search-waited-remove"
+                        [attr.aria-label]="
+                            waitKeys + '.STOP_LABEL'
+                                | translate: { term: search.term }
+                        "
+                        [attr.title]="waitKeys + '.STOP' | translate"
+                        (click)="waited.stop(search.playlistId, search.term)"
+                    >
+                        <mat-icon aria-hidden="true" svgIcon="close" />
+                    </button>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@if (resume().length > 0 || tonight().length > 0) {
+    <div class="colonnes">
+        @if (resume().length > 0) {
+            <section
+                class="colonne colonne--reprendre"
+                aria-labelledby="search-resume-title"
+            >
+                <div class="rang">
+                    <span
+                        class="point point--reprendre"
+                        aria-hidden="true"
+                    ></span>
+                    <h3 id="search-resume-title">
+                        {{ keys + '.RESUME_TITLE' | translate }}
+                    </h3>
+                </div>
+                <div class="panneau">
+                    @for (row of resume(); track row.id) {
+                        <a
+                            class="ligne"
+                            data-test-id="search-resume-row"
+                            [routerLink]="row.link"
+                            [state]="row.state"
+                        >
+                            <span class="ligne__affiche">
+                                @if (row.posterUrl) {
+                                    <img
+                                        [src]="row.posterUrl"
+                                        alt=""
+                                        loading="lazy"
+                                        decoding="async"
+                                        (error)="poster.hidden = true"
+                                        #poster
+                                    />
+                                }
+                                @if (row.language; as language) {
+                                    <span
+                                        class="ligne__langue"
+                                        data-test-id="search-resume-language"
+                                        aria-hidden="true"
+                                        >{{ language }}</span
+                                    >
+                                }
+                            </span>
+                            <span class="ligne__texte">
+                                <span class="ligne__titre">
+                                    @if (row.episode; as at) {
+                                        {{
+                                            keys + '.TITLE_EPISODE'
+                                                | translate
+                                                    : {
+                                                          title: row.title,
+                                                          season: at.season,
+                                                          episode: at.episode,
+                                                      }
+                                        }}
+                                    } @else {
+                                        {{ row.title }}
+                                    }
+                                </span>
+                                @if (row.progress !== null) {
+                                    <span class="piste" aria-hidden="true">
+                                        <span
+                                            [style.width.%]="row.progress"
+                                        ></span>
+                                    </span>
+                                }
+                            </span>
+                            @if (row.remaining; as left) {
+                                <span class="meta ligne__reste">{{
+                                    left.key | translate: left.params
+                                }}</span>
+                            }
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+        @if (tonight().length > 0) {
+            <section
+                class="colonne colonne--soir"
+                aria-labelledby="search-tonight-title"
+            >
+                <div class="rang">
+                    <span class="point point--soir" aria-hidden="true"></span>
+                    <h3 id="search-tonight-title">
+                        {{ keys + '.TONIGHT_TITLE' | translate }}
+                    </h3>
+                    <span class="petit" aria-hidden="true">{{
+                        tonight().length
+                    }}</span>
+                </div>
+                <div class="panneau">
+                    @for (row of tonight(); track row.id) {
+                        <a
+                            class="ligne ligne--soir"
+                            data-test-id="search-tonight-row"
+                            [routerLink]="row.link"
+                            [state]="row.state"
+                        >
+                            <span class="logo-chaine" aria-hidden="true">
+                                {{ row.initials }}
+                                @if (row.logo) {
+                                    <img
+                                        [src]="row.logo"
+                                        alt=""
+                                        loading="lazy"
+                                        decoding="async"
+                                        (error)="logo.hidden = true"
+                                        #logo
+                                    />
+                                }
+                            </span>
+                            <span class="ligne__texte">
+                                <span class="ligne__titre">{{
+                                    row.title
+                                }}</span>
+                                <span class="meta">{{
+                                    keys + '.TONIGHT_CHANNEL'
+                                        | translate: { channel: row.channel }
+                                }}</span>
+                            </span>
+                            <span class="soir__quand">
+                                <span class="soir__heure">{{
+                                    row.startMs | date: 'HH:mm'
+                                }}</span>
+                                <span class="meta">{{
+                                    row.in.key | translate: row.in.params
+                                }}</span>
+                            </span>
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}
+
+@if (doors().length > 0) {
+    <nav class="portes" [attr.aria-label]="keys + '.FIELD_LABEL' | translate">
+        @for (door of doors(); track door.key) {
+            <a
+                [class]="'famille famille--' + door.key"
+                [attr.data-test-id]="'search-door-' + door.key"
+                [routerLink]="door.link"
+                [queryParams]="door.queryParams"
+            >
+                <span class="famille__point" aria-hidden="true"></span>
+                <span class="famille__texte">
+                    <span class="famille__titre">{{
+                        door.title.key | translate
+                    }}</span>
+                    <!-- No text while the Bibliothèque's count loads: the
+                         line keeps its height, the door does not move. -->
+                    <span class="meta">
+                        @if (door.meta; as meta) {
+                            {{ meta.key | translate: meta.params }}
+                        } @else {
+                            &nbsp;
+                        }
+                    </span>
+                </span>
+                <mat-icon
+                    class="famille__chevron"
+                    aria-hidden="true"
+                    svgIcon="chevron_right"
+                />
+            </a>
+        }
+    </nav>
+}

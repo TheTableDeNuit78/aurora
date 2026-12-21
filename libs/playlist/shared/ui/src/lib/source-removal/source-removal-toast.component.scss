@@ -1,0 +1,17 @@
+// The frame (`panelClass: 'app-toast'`) is the global kit toast in
+// `styles.scss`; only the content's own styles live here.
+
+// The words beside the buttons, as Material's own toast: a long name wraps in
+// its own column, not under them nor against the toast's edge.
+:host {
+    display: flex;
+    align-items: center;
+}
+
+.source-removal-toast__undo {
+    font-weight: 600;
+}
+
+.source-removal-toast__close {
+    color: var(--app-body-color);
+}

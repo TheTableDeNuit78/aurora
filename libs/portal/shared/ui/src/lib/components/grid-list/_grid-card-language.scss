@@ -1,0 +1,20 @@
+// The old Films card's language, framed on the poster's bottom right
+// (`.posterLangue`, `notes/ecrans-ancien/films.md` § 6.2). One frame for every
+// card that wears it: Films' grid (`grid-list-aurora.scss`) and the cards of
+// Search and Favourites (`content-card`), so the two never drift apart.
+@mixin frame {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    z-index: 2;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background-color: rgba(12, 12, 16, 0.78);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    pointer-events: none;
+}

@@ -1,0 +1,233 @@
+<!-- C65 A (4): Escape inside the strip closes a programme picked in the
+     guide before the host can take it to close the guide. -->
+<div
+    class="now-playing"
+    [class.now-playing--collapsed]="collapsed()"
+    [class.now-playing--picked]="entry()"
+    (keydown.escape)="onEscape($event)"
+>
+    <div class="now-playing__body">
+        <div class="now-playing__eyebrow">
+            @if (logoUrl(); as logo) {
+                <img
+                    class="now-playing__logo"
+                    [src]="logo"
+                    alt=""
+                    (error)="onLogoError()"
+                />
+            }
+            <span>{{ shownChannelName() }}</span>
+            <!-- A programme not on today says its day first, as the dialog
+                 did (« EEE d MMM »). -->
+            @if (otherDayMs(); as day) {
+                <span class="now-playing__day">{{
+                    day | date: 'EEE d MMM' : '' : currentLocale()
+                }}</span>
+            }
+            <!-- Idée 2 (`.i2-fiche .sur`): « chaîne · HH:MM – HH:MM · il reste
+                 1 h 03 », shown only by the tall sheet. -->
+            @if (startMs() !== null && stopMs() !== null) {
+                <span class="now-playing__hours"
+                    >{{ startMs() | date: 'HH:mm' }} –
+                    {{ stopMs() | date: 'HH:mm' }}</span
+                >
+            }
+            @if (remaining(); as left) {
+                <span class="now-playing__left">{{
+                    left.key | translate: left.params
+                }}</span>
+            }
+            @if (isOnNow()) {
+                <span class="now-playing__on">{{
+                    'EPG.TIMELINE.ON_NOW' | translate
+                }}</span>
+            }
+        </div>
+        @if (shownProgram(); as program) {
+            <div class="now-playing__title">{{ program.title }}</div>
+            <!-- `.i2-fiche .meta`: its category and « En direct », shown only
+                 by the tall sheet; the episode and the rating the dialog gave
+                 follow them. -->
+            @if (
+                !collapsed() &&
+                (program.category ||
+                    isOnNow() ||
+                    program.episodeNum ||
+                    program.rating)
+            ) {
+                <div class="now-playing__tags">
+                    @if (program.category) {
+                        <span class="now-playing__tag">{{
+                            program.category
+                        }}</span>
+                    }
+                    @if (isOnNow()) {
+                        <span class="now-playing__tag">{{
+                            'EPG.GUIDE.LIVE_TAG' | translate
+                        }}</span>
+                    }
+                    @if (program.episodeNum) {
+                        <span class="now-playing__tag"
+                            >{{ 'EPG.PROGRAM_DIALOG.EPISODE' | translate }}
+                            {{ program.episodeNum }}</span
+                        >
+                    }
+                    @if (program.rating) {
+                        <span class="now-playing__tag"
+                            >{{
+                                'EPG.PROGRAM_DIALOG.PARENTAL_RATING_SYSTEM'
+                                    | translate
+                            }}
+                            {{ program.rating }}</span
+                        >
+                    }
+                </div>
+            }
+            @if (!collapsed() && program.desc) {
+                <div class="now-playing__desc">{{ program.desc }}</div>
+            }
+            @if (!collapsed() && showProgress()) {
+                <div class="now-playing__progress">
+                    <span>{{ startMs() | date: 'HH:mm' }}</span>
+                    <i aria-hidden="true"
+                        ><b [style.width.%]="progress()"></b
+                    ></i>
+                    <span>{{ stopMs() | date: 'HH:mm' }}</span>
+                </div>
+            }
+            @if (entry()?.data?.archiveUnavailableNote) {
+                <p class="now-playing__note">
+                    {{ 'EPG.TIMELINE.ARCHIVE_UNAVAILABLE_NOTE' | translate }}
+                </p>
+            }
+        } @else if (loading()) {
+            <!-- #17: still loading, a skeleton where the title comes, as the
+                 guide's rows draw theirs. -->
+            <div
+                class="now-playing__title now-playing__title--loading"
+                role="status"
+                [attr.aria-label]="'EPG.LOADING' | translate"
+            >
+                <span class="now-playing__skeleton" aria-hidden="true"></span>
+            </div>
+        } @else {
+            <div class="now-playing__title now-playing__title--muted">
+                {{ 'EPG.GUIDE.NO_PROGRAMME_INFO' | translate }}
+            </div>
+        }
+    </div>
+    <div
+        class="now-playing__actions"
+        [class.now-playing__actions--start-over]="startOverTarget()"
+    >
+        @if (entry(); as picked) {
+            <!-- `.i2-fiche .actions`: « Regarder Nova Info » as the white
+                 pill (`.btn-principal`) while it is on, « Regarder depuis le
+                 début » for a recorded past one; then back to what plays. -->
+            @if (picked.data.primaryAction === 'live') {
+                <button
+                    type="button"
+                    mat-stroked-button
+                    class="now-playing__watch"
+                    (click)="choose('live')"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="play_arrow" />
+                    {{
+                        'EPG.GUIDE.WATCH_CHANNEL'
+                            | translate: { channel: shownChannelName() }
+                    }}
+                </button>
+            } @else if (picked.data.primaryAction === 'timeshift') {
+                <button
+                    type="button"
+                    mat-stroked-button
+                    class="now-playing__watch"
+                    (click)="choose('timeshift')"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="replay" />
+                    {{ 'EPG.TIMELINE.WATCH_FROM_START' | translate }}
+                </button>
+            }
+            <!-- Idea 17 (CHOISIES.md:82): beside « Regarder », which stays
+                 the white pill, the same programme from its start. -->
+            @if (
+                picked.data.primaryAction === 'live' && picked.data.startOver
+            ) {
+                <button
+                    type="button"
+                    mat-button
+                    data-testid="start-over"
+                    (click)="choose('start-over')"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="replay" />
+                    {{ 'EPG.GUIDE.START_OVER' | translate }}
+                </button>
+            }
+            <button
+                type="button"
+                mat-button
+                class="now-playing__close-sheet"
+                (click)="closeSheet()"
+            >
+                {{ 'EPG.GUIDE.CLOSE_DETAILS' | translate }}
+                <kbd>{{
+                    'WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate
+                }}</kbd>
+            </button>
+        } @else {
+            <button
+                #closeGuide
+                type="button"
+                mat-stroked-button
+                (click)="closeRequested.emit()"
+            >
+                {{ 'EPG.GUIDE.CLOSE' | translate }}
+                <kbd>{{
+                    'WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate
+                }}</kbd>
+            </button>
+            <!-- #27: what plays, on air, from its start — as the I key's
+                 sheet offers it (idea 17), after a click on its card. -->
+            @if (startOverTarget()) {
+                <button
+                    type="button"
+                    mat-button
+                    data-testid="start-over"
+                    (click)="startOverPlaying()"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="replay" />
+                    {{ 'EPG.GUIDE.START_OVER' | translate }}
+                </button>
+            }
+            @if (collapsible()) {
+                <button
+                    type="button"
+                    mat-button
+                    (click)="collapsedChange.emit(!collapsed())"
+                    [attr.aria-expanded]="!collapsed()"
+                >
+                    {{
+                        (collapsed()
+                            ? 'EPG.GUIDE.EXPAND_PLAYER'
+                            : 'EPG.GUIDE.COLLAPSE_PLAYER'
+                        ) | translate
+                    }}
+                </button>
+            }
+        }
+        <!-- `.i2-fiche .actions .ens`, shown only by the tall sheet. -->
+        @if (nextProgram(); as next) {
+            <span class="now-playing__next"
+                >{{ 'EPG.GUIDE.NEXT_UP' | translate }}
+                <b
+                    >{{ next.startMs | date: 'HH:mm' }} ·
+                    {{ next.program.title }}</b
+                ></span
+            >
+        }
+    </div>
+    <!-- The focus stays on the card in the guide: the picked title is said. -->
+    <span class="now-playing__status" role="status">{{
+        entry()?.data?.title ?? ''
+    }}</span>
+</div>

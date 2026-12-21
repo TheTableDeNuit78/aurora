@@ -1,0 +1,200 @@
+<div class="apd">
+    <app-dialog-shell
+        [heading]="
+            (addsAccount()
+                ? 'HOME.ADD_PLAYLIST.ADD_ACCOUNT_TITLE'
+                : 'HOME.URL_UPLOAD.ADD_PLAYLIST'
+            ) | translate
+        "
+    >
+        <div
+            class="apd-method-grid"
+            appRadioGroup
+            [attr.aria-label]="
+                'HOME.ADD_PLAYLIST.METHOD_GROUP_LABEL' | translate
+            "
+        >
+            @for (opt of visibleMethodOptions(); track opt.value) {
+                <button
+                    type="button"
+                    [appRadioOption]="method() === opt.value"
+                    class="apd-method"
+                    [disabled]="urlImport.pending()"
+                    [class.is-active]="method() === opt.value"
+                    [attr.aria-describedby]="
+                        method() === opt.value ? 'apd-method-help' : null
+                    "
+                    (click)="selectMethod(opt.value)"
+                >
+                    {{ opt.labelKey | translate }}
+                </button>
+            }
+        </div>
+        <p id="apd-method-help" class="apd-method-help">
+            {{ selectedMethod().subKey | translate }}
+        </p>
+
+        <div class="apd-form-area" (input)="urlImport.clearError()">
+            @if (urlImport.pending()) {
+                <p class="apd-import-wait" role="status">
+                    {{ 'HOME.URL_UPLOAD.FETCHING' | translate }}
+                </p>
+            } @else if (urlImport.errorKey(); as key) {
+                <p #urlFeedback class="apd-import-error" role="alert">
+                    {{ key | translate }}
+                </p>
+                @if (urlImport.recovery(); as recovery) {
+                    <button
+                        mat-flat-button
+                        type="button"
+                        class="app-dialog__secondary app-dialog__secondary--sm apd-import-recovery"
+                        (click)="recovery.run()"
+                    >
+                        {{ recovery.actionKey | translate }}
+                    </button>
+                }
+            }
+            @switch (playlistType()) {
+                @case ('file') {
+                    <app-file-upload
+                        [autoImportEpg]="autoImportEpg()"
+                        (fileRejected)="rejectFile($event)"
+                        (imported)="onFileImported()"
+                        (closeDialog)="closeDialog()"
+                    />
+                }
+                @case ('url') {
+                    <app-url-upload
+                        (xtreamSelected)="onCandidateSelected($event, true)"
+                    />
+                }
+                @case ('text') {
+                    <app-text-import (textAdded)="uploadAsText($event)" />
+                }
+                @case ('stalker') {
+                    <app-stalker-portal-import (addClicked)="closeDialog()" />
+                }
+                @case ('xtream') {
+                    @if (canReturnToM3u()) {
+                        <button
+                            mat-button
+                            type="button"
+                            class="app-dialog__ghost apd-back-to-m3u"
+                            (click)="backToM3u()"
+                        >
+                            {{ 'HOME.URL_UPLOAD.BACK_TO_M3U' | translate }}
+                        </button>
+                    }
+                    <app-xtream-code-import (addClicked)="closeDialog()" />
+                }
+                @case ('auto') {
+                    <app-auto-import
+                        [initialText]="autoDetectText()"
+                        (textChanged)="autoDetectText.set($event)"
+                        (candidateSelected)="onCandidateSelected($event)"
+                    />
+                }
+            }
+            @if (isM3uImport() && epgEnabled()) {
+                <div class="apd-epg-option">
+                    <mat-checkbox
+                        [checked]="autoImportEpg()"
+                        (change)="autoImportEpg.set($event.checked)"
+                        [disabled]="
+                            urlImport.pending() || !!fileUpload()?.isImporting()
+                        "
+                        aria-describedby="apd-epg-option-hint"
+                        data-test-id="m3u-import-epg"
+                    >
+                        {{ 'HOME.ADD_PLAYLIST.IMPORT_EPG' | translate }}
+                    </mat-checkbox>
+                    <p id="apd-epg-option-hint">
+                        {{ 'HOME.ADD_PLAYLIST.IMPORT_EPG_HINT' | translate }}
+                    </p>
+                </div>
+            }
+        </div>
+        <div appDialogFooterStart>
+            <button
+                mat-button
+                type="button"
+                [disabled]="isClearDisabled()"
+                (click)="clearCurrentForm()"
+            >
+                {{ 'CLEAR' | translate }}
+            </button>
+        </div>
+        <div appDialogFooter>
+            <button mat-button type="button" (click)="closeDialog()">
+                {{ 'CANCEL' | translate }}
+            </button>
+            @switch (playlistType()) {
+                @case ('url') {
+                    <button
+                        mat-flat-button
+                        type="button"
+                        [disabled]="
+                            urlImport.pending() || !urlUpload()?.form?.valid
+                        "
+                        (click)="submitUrlPlaylist()"
+                    >
+                        {{ 'HOME.URL_UPLOAD.ADD_PLAYLIST' | translate }}
+                    </button>
+                }
+                @case ('file') {
+                    <button
+                        mat-flat-button
+                        type="button"
+                        [disabled]="!fileUpload()?.selectedFile()"
+                        (click)="fileUpload()?.confirm()"
+                    >
+                        {{ 'HOME.URL_UPLOAD.ADD_PLAYLIST' | translate }}
+                    </button>
+                }
+                @case ('text') {
+                    <button
+                        mat-flat-button
+                        type="button"
+                        [disabled]="!textImport()?.textForm?.valid"
+                        (click)="
+                            textImport()?.textAdded?.emit(
+                                textImport()?.textForm?.value?.text ?? undefined
+                            )
+                        "
+                    >
+                        {{ 'HOME.URL_UPLOAD.ADD_PLAYLIST' | translate }}
+                    </button>
+                }
+                @case ('xtream') {
+                    <button
+                        mat-flat-button
+                        type="button"
+                        [disabled]="!xtreamImport()?.form?.valid"
+                        (click)="xtreamImport()?.addPlaylist()"
+                    >
+                        {{ 'HOME.ADD_PLAYLIST.ADD_ACCOUNT_SUBMIT' | translate }}
+                    </button>
+                }
+                @case ('stalker') {
+                    @if (stalkerImport()?.isLoading()) {
+                        <button mat-flat-button type="button" disabled>
+                            {{ 'HOME.STALKER_PORTAL.VALIDATING' | translate }}
+                        </button>
+                    } @else {
+                        <button
+                            mat-flat-button
+                            type="button"
+                            [disabled]="!stalkerImport()?.form?.valid"
+                            (click)="stalkerImport()?.addPlaylist()"
+                        >
+                            {{
+                                'HOME.ADD_PLAYLIST.ADD_ACCOUNT_SUBMIT'
+                                    | translate
+                            }}
+                        </button>
+                    }
+                }
+            }
+        </div>
+    </app-dialog-shell>
+</div>

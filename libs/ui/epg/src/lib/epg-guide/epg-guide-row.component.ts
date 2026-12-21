@@ -1,0 +1,214 @@
+import { DatePipe } from '@angular/common';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    input,
+    output,
+    signal,
+    Signal,
+} from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { EpgProgram } from '@iptvnator/shared/interfaces';
+import { channelInitials } from '@iptvnator/shared/m3u-utils';
+import { TranslatePipe } from '@ngx-translate/core';
+import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
+import {
+    buildGuideRowBlocks,
+    EPG_GUIDE_BLOCK_GAP_PX,
+    EPG_GUIDE_ZOOM_DEFAULT,
+    EpgGuideDayAxis,
+    EpgGuideDensity,
+    guideBlocksCutRight,
+    guideTrackWidthPx,
+} from './epg-guide-layout.util';
+import { EpgGuideRowStatus } from './epg-guide-programs.service';
+import { EpgGuideCatchUp, EpgGuideChannel } from './epg-guide-source';
+
+/**
+ * One channel row: the sticky channel cell and the lane with positioned
+ * programme cards. Layout is recomputed only when its own inputs change, so a
+ * 2000-row guide re-lays-out one row per programme batch, not the grid.
+ */
+@Component({
+    selector: 'app-epg-guide-row',
+    imports: [DatePipe, MatIconModule, MatTooltipModule, TranslatePipe],
+    templateUrl: './epg-guide-row.component.html',
+    styleUrl: './epg-guide-row.component.scss',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        class: 'epg-guide-row',
+        role: 'row',
+        '[class.is-active]': 'active()',
+        '[class.is-focused]': 'rowFocused()',
+        '[class.is-compact]': 'density() === "compact"',
+    },
+})
+export class EpgGuideRowComponent {
+    readonly channel = input.required<EpgGuideChannel>();
+    readonly programs = input<readonly EpgProgram[]>([]);
+    readonly status = input<EpgGuideRowStatus>('idle');
+    readonly axis = input.required<EpgGuideDayAxis>();
+    readonly hourWidthPx = input(EPG_GUIDE_ZOOM_DEFAULT);
+    readonly nowMs = input(0);
+    readonly offsetMinutes = input(0);
+    readonly catchUp = input<EpgGuideCatchUp>();
+    readonly active = input(false);
+    readonly density = input<EpgGuideDensity>('comfortable');
+    readonly rowFocused = input(false);
+    readonly focusedBlock = input<number | null>(null);
+    /**
+     * Where the visible lane ends. The signal itself, not its value: a scroll
+     * changes it on every frame, and a row only redraws when another of its
+     * programmes crosses the edge (`rightCut`).
+     */
+    readonly visibleEnd = input<Signal<number>>();
+    /**
+     * True when this row owns the grid's single `tabindex="0"` — the shell
+     * hands it to the focused row, else the playing one, else the first, so
+     * Tab always reaches the grid.
+     */
+    readonly tabbable = input(false);
+
+    /** Single click on the channel cell or the on-now card. */
+    readonly channelActivated = output<void>();
+    /** Double click: activate and close the guide. */
+    readonly channelCommitted = output<void>();
+    readonly detailsRequested = output<TimelineRenderBlock>();
+    readonly watchRequested = output<TimelineRenderBlock>();
+    /**
+     * A pointer landed on a grid cell: the block's index, or `null` for the
+     * channel cell. The shell moves its keyboard focus there so the roving
+     * tabindex follows the mouse.
+     */
+    readonly focusRequested = output<number | null>();
+
+    /**
+     * The address whose picture did not load. Kept by address, not as a
+     * flag: a row given another channel shows its logo again, with nothing
+     * to reset.
+     */
+    private readonly failedLogo = signal<string | null>(null);
+    /** The channel's logo, unless it failed to load: then its letters. */
+    readonly logoUrl = computed(() => {
+        const url = this.channel().logoUrl;
+        return url && url !== this.failedLogo() ? url : null;
+    });
+    /** « TF1 », « DA1 », « EU » — the Direct list's rule (`channelInitials`). */
+    readonly initials = computed(() => channelInitials(this.channel().name));
+
+    readonly blocks = computed(() => {
+        const catchUp = this.catchUp();
+        return buildGuideRowBlocks(this.programs(), {
+            axis: this.axis(),
+            hourWidthPx: this.hourWidthPx(),
+            nowMs: this.nowMs(),
+            offsetMinutes: this.offsetMinutes(),
+            canWatch:
+                catchUp &&
+                ((program) => catchUp.canWatch(this.channel(), program)),
+        });
+    });
+    readonly trackWidthPx = computed(() =>
+        guideTrackWidthPx(this.axis(), this.hourWidthPx())
+    );
+    /** The programmes that go on past the visible lane (« 22:40 – 23:05 › »). */
+    readonly rightCut = computed(
+        () => guideBlocksCutRight(this.blocks(), this.visibleEnd()?.() ?? 0),
+        {
+            equal: (a, b) =>
+                a.length === b.length && a.every((key, i) => key === b[i]),
+        }
+    );
+    /**
+     * The hatched band of Idée 2 (`guide-tv.html`, `.vide`): from the end of
+     * the provider's last programme of the day to the end of the lane, with
+     * the time it stops at (« Votre fournisseur ne donne rien après 21:30 »).
+     * Only once the row is loaded, and never for a day it fills to the end.
+     */
+    readonly tail = computed(() => {
+        if (this.status() !== 'loaded') return null;
+        let last: TimelineRenderBlock | null = null;
+        for (const item of this.blocks()) {
+            if (!last || item.block.stopMs > last.block.stopMs) last = item;
+        }
+        if (!last || last.block.stopMs >= this.axis().endMs) return null;
+        const leftPx = last.leftPx + last.widthPx + EPG_GUIDE_BLOCK_GAP_PX;
+        const widthPx = this.trackWidthPx() - leftPx;
+        return widthPx > 0
+            ? { leftPx, widthPx, afterMs: last.block.stopMs }
+            : null;
+    });
+    readonly showEmpty = computed(
+        () =>
+            this.status() === 'none' ||
+            (this.status() === 'loaded' && this.blocks().length === 0)
+    );
+    /**
+     * C65 A (5): a loaded row with nothing in it is the provider's answer
+     * (« Votre fournisseur ne donne pas de programme pour cette chaîne »);
+     * a channel without a guide key was never asked, and keeps IPTVnator's
+     * words. Only a real failure says the guide could not load.
+     */
+    readonly emptyKey = computed(() =>
+        this.status() === 'loaded'
+            ? 'EPG.GUIDE.NO_PROVIDER_PROGRAMME'
+            : 'EPG.GUIDE.NO_PROGRAMME_INFO_LONG'
+    );
+    readonly isLoading = computed(() => this.status() === 'loading');
+
+    /** This row holds the roving `tabindex="0"` while it is focused or picked. */
+    private readonly roving = computed(
+        () => this.tabbable() || this.rowFocused()
+    );
+    readonly channelTabIndex = computed(() =>
+        this.roving() && this.focusedBlock() === null ? 0 : -1
+    );
+
+    blockTabIndex(index: number): number {
+        return this.roving() && this.focusedBlock() === index ? 0 : -1;
+    }
+
+    onLogoError(url: string): void {
+        this.failedLogo.set(url);
+    }
+
+    onChannelClick(event: MouseEvent): void {
+        this.focusRequested.emit(null);
+        this.activateGesture(event);
+    }
+
+    onBlockClick(
+        item: TimelineRenderBlock,
+        index: number,
+        event: MouseEvent
+    ): void {
+        this.focusRequested.emit(index);
+        if (item.block.when === 'now') {
+            this.activateGesture(event);
+        } else {
+            this.detailsRequested.emit(item);
+        }
+    }
+
+    onBlockDoubleClick(item: TimelineRenderBlock): void {
+        if (item.block.when === 'now') {
+            this.commitGesture();
+        }
+    }
+
+    commitGesture(): void {
+        this.channelCommitted.emit();
+    }
+
+    private activateGesture(event: MouseEvent): void {
+        if (event.detail > 1) return;
+        this.channelActivated.emit();
+    }
+
+    onWatchClick(event: Event, item: TimelineRenderBlock): void {
+        event.stopPropagation();
+        this.watchRequested.emit(item);
+    }
+}

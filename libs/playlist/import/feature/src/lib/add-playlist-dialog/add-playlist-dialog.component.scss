@@ -1,0 +1,92 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../../ui/styles/kind-pills';
+
+// The ways to add a playlist are the kinds of « Ajoute ton abonnement »: one
+// round track, the chosen way filled, its explanation under it.
+.apd-method-grid {
+    @include kind-pills.track(
+        var(--app-accounts-box-bg, var(--app-widget-header-bg)),
+        var(--app-separator),
+        22px
+    );
+    flex-wrap: wrap;
+}
+
+.apd-method {
+    flex: 1 1 auto;
+    justify-content: center;
+    font: inherit;
+    @include kind-pills.pill(var(--app-heading-color), 8px 12px, 13px);
+
+    &:disabled {
+        opacity: 0.4;
+    }
+}
+
+.apd-method-help {
+    margin: 10px 0 16px;
+    color: var(--app-muted-color);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+// A finger high on a phone.
+@media (max-width: 600px) {
+    .apd-method {
+        min-height: 44px;
+    }
+}
+
+.apd-form-area {
+    min-height: 0;
+
+    // The forms of the six ways, each in a component of its own.
+    ::ng-deep form {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        width: 100%;
+    }
+
+    ::ng-deep .mat-mdc-form-field {
+        width: 100%;
+    }
+}
+
+.apd-import-wait,
+.apd-import-error {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.apd-import-wait {
+    color: var(--app-muted-color);
+}
+
+.apd-import-error {
+    color: var(--app-danger-text);
+    overflow-wrap: anywhere;
+}
+
+.apd-import-recovery,
+.apd-back-to-m3u {
+    margin-block-end: 12px;
+}
+
+.apd-epg-option {
+    margin-top: 12px;
+
+    mat-checkbox {
+        @include controls.check-box;
+    }
+
+    // Under the words of its box.
+    p {
+        margin: 0;
+        padding-inline-start: 28px;
+        color: var(--app-faint-color, var(--app-muted-color));
+        font-size: 12.5px;
+        line-height: 1.45;
+    }
+}

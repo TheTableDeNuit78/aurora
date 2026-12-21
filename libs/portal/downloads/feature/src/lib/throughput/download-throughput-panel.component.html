@@ -1,0 +1,104 @@
+<section
+    class="throughput"
+    data-test-id="downloads-throughput"
+    aria-labelledby="downloads-throughput-title"
+    [class.throughput--idle]="!live()"
+    [class.throughput--live]="live()"
+>
+    <h2 id="downloads-throughput-title" class="throughput__sr-only">
+        {{ 'DOWNLOADS.THROUGHPUT.TITLE' | translate }}
+    </h2>
+    @if (live()) {
+        <!-- The old Aurora's .bwNow: the rate, « — » while nothing comes. -->
+        <div class="throughput__now">
+            <p
+                class="throughput__rate"
+                data-test-id="downloads-throughput-rate"
+            >
+                @if (snapshot().rate > 0) {
+                    {{ rate().value
+                    }}<span class="throughput__rate-unit"
+                        >{{
+                            'DOWNLOADS.THROUGHPUT.UNIT.' + rate().unit
+                                | translate
+                        }}{{
+                            'DOWNLOADS.THROUGHPUT.PER_SECOND' | translate
+                        }}</span
+                    >
+                } @else {
+                    —
+                }
+            </p>
+            <p
+                class="throughput__detail"
+                data-test-id="downloads-throughput-detail"
+            >
+                @if (snapshot().rate > 0) {
+                    {{
+                        'DOWNLOADS.THROUGHPUT.MEGABITS'
+                            | translate: { value: megabits() }
+                    }}
+                } @else {
+                    {{ 'DOWNLOADS.THROUGHPUT.NONE' | translate }}
+                }
+                ·
+                @if (snapshot().activeCount === 0) {
+                    {{ 'DOWNLOADS.THROUGHPUT.QUEUED_ONLY' | translate }}
+                } @else if (snapshot().activeCount === 1) {
+                    {{ 'DOWNLOADS.THROUGHPUT.RUNNING_ONE' | translate }}
+                } @else {
+                    {{
+                        'DOWNLOADS.THROUGHPUT.RUNNING_MANY'
+                            | translate: { count: snapshot().activeCount }
+                    }}
+                }
+            </p>
+        </div>
+        <app-throughput-sparkline
+            class="throughput__curve"
+            [points]="snapshot().history"
+            [capacity]="snapshot().capacity"
+            [label]="'DOWNLOADS.THROUGHPUT.CHART_LABEL' | translate"
+        />
+    } @else {
+        <!-- At rest (.bwReposEtat): a grey dot and « Aucun transfert ». -->
+        <p class="throughput__idle" data-test-id="downloads-throughput-idle">
+            <span class="throughput__dot" aria-hidden="true"></span>
+            {{ 'DOWNLOADS.THROUGHPUT.IDLE' | translate }}
+        </p>
+    }
+    <!-- « Record : — » and « Session : 0 o », always told (.bwCote). -->
+    <dl class="throughput__totals">
+        <div data-test-id="downloads-throughput-record">
+            <dt>{{ 'DOWNLOADS.THROUGHPUT.RECORD' | translate }}</dt>
+            <dd>
+                @if (record(); as record) {
+                    {{ record.value }}
+                    {{ 'DOWNLOADS.THROUGHPUT.UNIT.' + record.unit | translate
+                    }}{{ 'DOWNLOADS.THROUGHPUT.PER_SECOND' | translate }}
+                } @else {
+                    —
+                }
+            </dd>
+        </div>
+        <div data-test-id="downloads-throughput-session">
+            <dt>{{ 'DOWNLOADS.THROUGHPUT.SESSION' | translate }}</dt>
+            <dd>
+                {{ sessionTotal().value }}
+                {{
+                    'DOWNLOADS.THROUGHPUT.UNIT.' + sessionTotal().unit
+                        | translate
+                }}
+            </dd>
+        </div>
+    </dl>
+    @if (live() && isSlow()) {
+        <p class="throughput__slow" data-test-id="downloads-throughput-slow">
+            {{
+                'DOWNLOADS.THROUGHPUT.SLOW'
+                    | translate: { percent: slowPercent() }
+            }}
+        </p>
+    }
+    <ng-content />
+</section>

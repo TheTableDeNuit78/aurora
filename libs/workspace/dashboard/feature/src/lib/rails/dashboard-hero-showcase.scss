@@ -1,0 +1,203 @@
+// The old Aurora's showcase (notes/ecrans-ancien/accueil.md, `.heroAffiche`):
+// a title with no 16:9 image stands its poster, sharp, on the right, over the
+// poster's own blurred wash. A stylesheet of its own next to the hero's
+// (`styleUrls`, as the detail pages do), so each stays under the
+// component-style budget.
+
+// The poster's box, as the old one: against the right gutter, from under the
+// bar to the hero's foot, 2:3, fading out from 58% to 90% of its height. The
+// image inside keeps its own size when it fits and only shrinks, at its own
+// ratio, when it does not (Hugo, 17 Nov 2026: "jamais rognée, jamais
+// agrandie"). A smaller image keeps the old poster's right edge, on the
+// gutter where the thumbnails end. Above the scrim: the fade at the hero's
+// foot never washes it.
+
+// The old poster lived inside its backdrop (`.heroBg`, BandeauVitrine.tsx:
+// 528-541), so it grew with it: a layer as big as the stage carries the
+// backdrop's slow zoom (16s, 1 → 1.06, round the hero's centre), on the
+// compositor, running only while its slide is shown and the showcase turns.
+// Its own keyframes, the backdrop's `hero-zoom` frame for frame: Angular
+// scopes a stylesheet's keyframes to that stylesheet, so this one cannot
+// name the other's.
+.hero__poster-layer {
+    position: absolute;
+    inset: 0;
+}
+
+.hero--rotating .hero__poster-layer {
+    animation: hero-poster-zoom 16s linear both paused;
+}
+
+.hero--rotating:not(.hero--paused) .hero__poster-layer--active {
+    animation-play-state: running;
+}
+
+@keyframes hero-poster-zoom {
+    from {
+        transform: scale(1);
+    }
+    to {
+        transform: scale(1.06);
+    }
+}
+
+// C261 (Hugo, 1 Dec 2026 at 03:36: « Et la deuxième image, oui »): Films' and
+// Series' showcase fades each title to its second image at half its time, in
+// 0.8s, as the old one's `.heroBgSuite` did. A layer over the first image, in
+// the same backdrop (it fades out with it); its image takes the first one's
+// framing and slow zoom from the hero's stylesheet (`.hero__backdrop-image`).
+// The fade waits and runs exactly as the dot's fill does: paused with the
+// rotation, held where it is between the title's turns (a title fading out
+// keeps the image it showed), started again by a new name at each turn
+// (`hero__second--again`, the component counts the turns).
+.hero__second {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+}
+
+.hero--rotating .hero__second {
+    animation: hero-second-in-a 0.8s var(--hero-ease) both paused;
+    animation-delay: calc(var(--hero-rotation-ms) / 2);
+
+    &--again {
+        animation-name: hero-second-in-b;
+    }
+}
+
+.hero--rotating:not(.hero--paused) .hero__backdrop--active .hero__second {
+    animation-play-state: running;
+}
+
+// Two names, the same frames: renaming the fade starts it again.
+@keyframes hero-second-in-a {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes hero-second-in-b {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+// Put in its frame only once decoded (an `<img>` waiting with no address got
+// `src=""` from the binding: seen at 11:40 on 1 Dec 2026). Before half time it
+// waits unseen; decoded later than that, it fades in on its own rather than
+// pop in. The frame (`.hero__backdrop-image`) keeps the first one's framing
+// and its slow zoom, from the slide's first frame.
+.hero__second-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 30%;
+    animation: hero-second-image-in 0.8s var(--hero-ease) both;
+}
+
+@keyframes hero-second-image-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.hero__poster {
+    position: absolute;
+    top: var(--hero-top);
+    right: var(--hero-inset);
+    height: calc(100% - var(--hero-top));
+    aspect-ratio: 2 / 3;
+    max-width: calc(100% - var(--hero-text-edge) - var(--hero-inset));
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    -webkit-mask-image: linear-gradient(180deg, #000 58%, transparent 90%);
+    mask-image: linear-gradient(180deg, #000 58%, transparent 90%);
+    opacity: 0;
+    transition: opacity 1.2s var(--hero-ease);
+
+    &--active {
+        opacity: 1;
+
+        // Put on the page once decoded (the component's readyPosters): it
+        // fades in from there like a rotation's, instead of popping in.
+        @starting-style {
+            opacity: 0;
+        }
+    }
+}
+
+.hero__poster-image {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    min-width: 0;
+    min-height: 0;
+    object-fit: contain;
+}
+
+// The language label framed at the head of the plate's facts: the old
+// `.heroLangue` (styles.css:3786-3794; "FR" in Hugo's capture 125142.png),
+// in the plate's fixed colours, since it sits on the picture in every theme.
+.hero__language {
+    padding: 1px 5px;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 4px;
+    color: #fff;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+// The plate's left edge: hugging its badge when it opens with one, else the
+// old plate's 10px (`.heroLigneHaut:has(> .heroPastille)`, styles.css:3758).
+.hero__eyebrow:not(.hero__eyebrow--badged) {
+    padding-left: 10px;
+}
+
+.hero__technical {
+    white-space: nowrap;
+}
+
+// The old showcase's star (`.heroFav`, styles.css:3834; FavoriteButton.tsx):
+// its 16px icon, filled in the old favorites' gold once the title is one.
+// Doubled class: above the secondary round's 18px icon and heading colour,
+// whatever order the two stylesheets load in.
+.hero__button.hero__favorite {
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+        line-height: 16px;
+    }
+
+    &--active {
+        color: #ffcf4a;
+    }
+}
+
+// ── Narrow content area ────────────────────────────────────────────────────
+@container dashboard (max-width: 720px) {
+    // The slide spans the whole width here: no room beside it for the
+    // poster, whose blurred wash stays.
+    .hero__poster {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero__poster {
+        transition: none;
+    }
+}

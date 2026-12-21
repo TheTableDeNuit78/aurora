@@ -1,0 +1,83 @@
+@if (channels().length > 0) {
+    <section class="fav-family fav-family--channels">
+        <div class="fav-family__head">
+            <h3 class="fav-family__title">
+                {{ 'WORKSPACE.GLOBAL_FAVORITES.FAMILY_CHANNELS' | translate }}
+            </h3>
+            <span class="fav-family__count">{{ channels().length }}</span>
+            <span class="fav-family__note">{{
+                'WORKSPACE.GLOBAL_FAVORITES.FAMILY_CHANNELS_NOTE' | translate
+            }}</span>
+        </div>
+        <app-grid-list
+            [items]="tiles()"
+            [variant]="'logo'"
+            [type]="'live'"
+            [auroraTiles]="true"
+            [favoriteIds]="tileIds()"
+            [unavailable]="unavailableTiles()"
+            [tilePrograms]="tilePrograms()"
+            [searchTerm]="searchTerm()"
+            (favoriteToggled)="onTileStar($event)"
+            (itemClicked)="onTileClicked($event)"
+        />
+    </section>
+}
+
+@if (media().length > 0) {
+    <section class="fav-family fav-family--media">
+        <div class="fav-family__head">
+            <h3 class="fav-family__title">
+                {{ 'WORKSPACE.GLOBAL_FAVORITES.FAMILY_MEDIA' | translate }}
+            </h3>
+            <span class="fav-family__count">{{ media().length }}</span>
+        </div>
+        <div class="fav-family__covers">
+            @for (item of media(); track item.uid) {
+                <app-content-card
+                    [aurora]="true"
+                    [allowPostersOnly]="
+                        !hasActiveSearch() && !isUnavailable(item)
+                    "
+                    [disabled]="isUnavailable(item)"
+                    [statusLabel]="
+                        isUnavailable(item)
+                            ? ((item.catalogStatus === 'missing'
+                                  ? 'WORKSPACE.GLOBAL_FAVORITES.CATALOG_MISSING'
+                                  : 'WORKSPACE.GLOBAL_FAVORITES.CATALOG_UNKNOWN'
+                              ) | translate)
+                            : item.catalogDisabled
+                              ? ((item.contentType === 'movie'
+                                    ? 'PORTALS.MOVIES'
+                                    : 'PORTALS.SERIES'
+                                ) | translate) +
+                                ' — ' +
+                                ('SETTINGS.STATUS_DISABLED' | translate)
+                              : ''
+                    "
+                    [posterUrl]="item.posterUrl ?? ''"
+                    [title]="item.name"
+                    [type]="item.contentType"
+                    [playlistId]="
+                        item.sourceType === 'xtream' ? item.playlistId : null
+                    "
+                    [categoryId]="item.categoryId ?? null"
+                    [showTypeBadge]="false"
+                    [showRemoveButton]="true"
+                    [removeTooltip]="
+                        'PORTALS.REMOVE_FROM_FAVORITES' | translate
+                    "
+                    (cardClick)="onCardClick(item)"
+                    (cardPrefetch)="onCardPrefetch(item, $event.urgent)"
+                    (remove)="removeItem.emit(item)"
+                />
+            }
+        </div>
+    </section>
+}
+
+@if (channels().length === 0 && media().length === 0) {
+    <div class="fav-family__none">
+        {{ 'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS' | translate }}
+    </div>
+}

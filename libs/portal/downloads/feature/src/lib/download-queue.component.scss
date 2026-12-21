@@ -1,0 +1,250 @@
+@use './downloads-buttons';
+
+// The old Aurora's lists of the screen (`notes/ecrans-ancien/
+// telechargements.md`, « Liste et lignes », « Les boutons »): `.sectionTitle`,
+// `.dlList.grille`, `.dlRow`, `.dlTitle`, `.tag`, `.dlEtat`, `.dlAlerte`,
+// `.dlActions` and `.btn.small`. Aurora's own colours come from
+// `--app-downloads-*`; the other themes fall back on their own surfaces.
+:host {
+    display: block;
+    min-width: 0;
+}
+
+// `.sectionTitle` (l. 156-157): 15 px, 600, −0.01em, 20 px above, 12 below.
+.download-queue__heading {
+    margin: 20px 0 12px;
+    color: var(--app-downloads-ink, var(--app-heading-color));
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.5;
+}
+
+// `.dlList.grille` (l. 107-109): columns of 560 px at least, 12 px apart.
+.download-queue__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(560px, 100%), 1fr));
+    gap: 12px;
+}
+
+// `.dlRow` (l. 110-117): a card of `--bg-elev2`, 15 px round, 15 × 17 px.
+.download-queue__item {
+    display: flex;
+    // One line while the copy keeps 180 px (the old row); under that, the
+    // buttons wrap below it rather than cutting the title to a few letters
+    // (a missing file's three buttons at the exe's 1280 px left it 57 px,
+    // seen on 20 Nov 2026).
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    min-width: 0;
+    padding: 15px 17px;
+    border: 1px solid transparent;
+    border-radius: 15px;
+    background: var(--app-downloads-row-bg, var(--app-widget-bg));
+    color: var(--app-downloads-dim, var(--app-body-color));
+    font-size: 14px;
+    line-height: 1.5;
+    transition:
+        transform 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
+        background 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+
+    // The lit row takes the very grey of the ring's track: the track goes one
+    // grey lighter with it, or it would vanish under the mouse.
+    &:hover {
+        --download-ring-track: var(
+            --app-downloads-line-strong,
+            var(--app-line-strong)
+        );
+
+        transform: translateY(-2px);
+        background: var(--app-downloads-hover, var(--app-card-hover-bg));
+    }
+
+    &--failed {
+        border-color: var(--app-downloads-danger, var(--app-live-color));
+    }
+
+    &--completed,
+    &--missing {
+        opacity: 0.72;
+    }
+
+    &--pending {
+        cursor: progress;
+    }
+}
+
+// `.dlInfo`: takes the room, so the title shortens, never the buttons.
+.download-queue__content {
+    flex: 1 1 180px;
+    min-width: 0;
+}
+
+// `.dlTitle` (l. 122): 600, 4 px below, 8 px to its tag.
+.download-queue__title-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin-bottom: 4px;
+}
+
+// `.dlChemin`: one line, cut by « … ».
+.download-queue__title {
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: var(--app-downloads-ink, var(--app-heading-color));
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:disabled {
+        cursor: default;
+    }
+
+    &:focus-visible {
+        border-radius: 4px;
+        outline: 2px solid
+            var(--app-downloads-accent, var(--app-focus-ring, currentColor));
+        outline-offset: 2px;
+    }
+}
+
+// `.tag` (l. 125-127): 10 px, 1 × 5 px, 4 px round, `--text-dim`.
+.download-queue__episode {
+    flex: none;
+    padding: 1px 5px;
+    border: 1px solid var(--app-downloads-line, var(--app-separator));
+    border-radius: 4px;
+    background: var(--app-downloads-row-bg, var(--app-widget-bg));
+    color: var(--app-downloads-dim, var(--app-muted-color));
+    font-size: 10px;
+    letter-spacing: 0.03em;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+// `.dlEtat.muted.small` (l. 128-131): 12 px, its pieces 14 px apart.
+.download-queue__metadata {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 14px;
+    min-width: 0;
+    margin-top: 4px;
+    color: var(--app-downloads-dim, var(--app-muted-color));
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+// `.dlEtatNom`: the state's 12 px icon and its name.
+.download-queue__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+
+    mat-icon {
+        flex: none;
+        width: 12px;
+        height: 12px;
+        font-size: 12px;
+        line-height: 12px;
+    }
+}
+
+// `.warnText` « Fichier introuvable » before the buttons (l. 149, 329,
+// 386-387): `--warn`, its icon 14 px, 4 px apart.
+.download-queue__missing {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    color: var(--app-downloads-warn, var(--app-expiry-warn-text));
+
+    mat-icon {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        line-height: 14px;
+    }
+}
+
+.download-queue__speed {
+    min-width: 0;
+}
+
+// « 3,1 Go sur 3,1 Go » stays whole: the state line wraps between its pieces.
+.download-queue__bytes {
+    white-space: nowrap;
+}
+
+// `.dlAlerte.small` (l. 132): 12 px, 12 px apart, 6 px above.
+.download-queue__alert {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    margin-top: 6px;
+    font-size: 12px;
+}
+
+// `.errText`.
+.download-queue__error {
+    color: var(--app-downloads-danger, var(--app-live-color));
+    overflow-wrap: anywhere;
+}
+
+.download-queue__note {
+    color: var(--app-downloads-dim, var(--app-muted-color));
+}
+
+// `.dlActions` (l. 135-137): never wrapping, 6 px apart, against the right.
+.download-queue__actions {
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    align-items: center;
+    align-self: center;
+    justify-content: flex-end;
+    gap: 6px;
+    // Against the right on their own line too.
+    margin-left: auto;
+}
+
+// `.btn.small` of the old Aurora (`_downloads-buttons.scss`).
+.download-queue__btn {
+    @include downloads-buttons.small;
+}
+
+// A narrow pane: the buttons go under the copy, never over it.
+@container (max-width: 520px) {
+    .download-queue__item {
+        flex-wrap: wrap;
+    }
+
+    .download-queue__content {
+        flex-basis: calc(100% - 61px);
+    }
+
+    .download-queue__actions {
+        flex-basis: 100%;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .download-queue__item,
+    .download-queue__btn {
+        transition: none;
+    }
+}

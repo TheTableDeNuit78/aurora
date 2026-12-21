@@ -1,0 +1,44 @@
+@use './phone-box';
+
+// A dot and its words, as « Relié à ton PC » in the phone's mock-up
+// (phone-box): the colour says it at a glance, the sentence says what.
+:host {
+    display: block;
+    min-width: 0;
+}
+
+.sync-status {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.sync-status__dot {
+    @include phone-box.dot;
+}
+
+.sync-status--success .sync-status__dot {
+    background: var(--app-success-color);
+}
+
+.sync-status--error .sync-status__dot {
+    background: var(--app-danger-text);
+}
+
+.sync-status__body {
+    @include phone-box.body;
+}
+
+.sync-status__name {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.sync-status__time {
+    @include phone-box.sub;
+    font-variant-numeric: tabular-nums;
+}

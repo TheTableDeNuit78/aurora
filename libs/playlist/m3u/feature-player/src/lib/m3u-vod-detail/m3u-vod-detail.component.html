@@ -1,0 +1,89 @@
+<app-portal-detail-shell
+    [backAvailable]="false"
+    [underBar]="false"
+    [contentKey]="heroKey()"
+    [title]="title()"
+    [titleHint]="titleHint()"
+    [kindLabel]="kindLabel()"
+    [description]="overview()"
+    [posterUrl]="posterUrl()"
+    [backdropUrl]="backdropUrl()"
+    [playbackActive]="playbackActive()"
+    (closePlayerRequested)="closeInlinePlayback()"
+>
+    <!-- The old Aurora's « Dune (2021) »: the year on the title's line, plain
+         text as on every sheet. -->
+    <ng-template appDetailTitleSuffix>
+        @if (year(); as releaseYear) {
+            <span class="details__year" data-test-id="detail-year"
+                >({{ releaseYear }})</span
+            >
+        }
+    </ng-template>
+
+    <!-- The old sheet's chips, in its order (fiche-film.md:396), as on the
+         Xtream sheet. -->
+    <ng-template appDetailTags>
+        @if (language(); as providerLanguage) {
+            <app-meta-chip
+                variant="language"
+                data-test-id="detail-language"
+                [attr.title]="'PORTALS.DETAIL.LANGUAGE_HINT_MOVIE' | translate"
+                >{{ providerLanguage }}</app-meta-chip
+            >
+        }
+        @if (genres(); as genreList) {
+            <app-meta-chip>{{ genreList }}</app-meta-chip>
+        }
+        @if (rating()) {
+            <app-meta-chip variant="rating">★ {{ rating() }}</app-meta-chip>
+        }
+        @if (runtimeLabel(); as runtime) {
+            <app-meta-chip>{{ runtime }}</app-meta-chip>
+        }
+        <app-age-rating-chip [certifications]="certifications()" />
+    </ng-template>
+
+    <!-- « Réalisation : … » / « Avec : … » under the summary, as on the old
+         sheet. -->
+    <ng-template appDetailCredits>
+        <app-detail-credits
+            [cast]="castNames()"
+            [directors]="directorNames()"
+            (moreRequested)="scrollToCast()"
+        />
+    </ng-template>
+
+    <ng-template appDetailActions>
+        @if (canPlayInline() && !playbackActive()) {
+            <!-- « Lire » alone, as on the old sheet: the duration is its
+                 chip. -->
+            <app-detail-action-button
+                [label]="'XTREAM.PLAY' | translate"
+                testId="m3u-vod-play"
+                (pressed)="startPlayback()"
+            />
+        }
+    </ng-template>
+
+    @if (inlinePlayback(); as playback) {
+        <app-portal-inline-player
+            detail-player
+            [playbackSessionKey]="playbackSessionKey()"
+            [playback]="playback"
+            [volume]="volume()"
+            [overview]="overview()"
+            [year]="year()"
+            (closed)="closeInlinePlayback()"
+        />
+    }
+
+    <div detail-extras>
+        <!-- M3U has no actor page: the people stay plain entries -->
+        <app-cast-crew-row
+            [cast]="cast()"
+            [directors]="directorMembers()"
+            [interactive]="false"
+        />
+    </div>
+</app-portal-detail-shell>

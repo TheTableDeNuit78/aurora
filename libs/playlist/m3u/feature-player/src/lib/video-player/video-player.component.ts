@@ -1,0 +1,1377 @@
+import { AsyncPipe, CommonModule } from '@angular/common';
+import {
+    Component,
+    DestroyRef,
+    ElementRef,
+    HostListener,
+    OnInit,
+    TemplateRef,
+    computed,
+    effect,
+    forwardRef,
+    inject,
+    linkedSignal,
+    signal,
+    untracked,
+    viewChild,
+    ChangeDetectionStrategy,
+} from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Store } from '@ngrx/store';
+import { TranslatePipe } from '@ngx-translate/core';
+import { ResizableDirective } from '@iptvnator/ui/components';
+import {
+    applyChannelNameStrip,
+    getM3uArchiveDays,
+    getM3uCatchupWindowEndSeconds,
+    extractDrmFromRaw,
+    isLikelyM3uMovie,
+    isLikelyM3uVod,
+    isM3uCatchupPlaybackSupported,
+    resolveM3uCatchupUrl,
+} from '@iptvnator/shared/m3u-utils';
+import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+import {
+    EpgArchiveCopyService,
+    EPG_GUIDE_SOURCE,
+    EpgGuideComponent,
+    EpgGuideNowPlayingComponent,
+    EpgListViewComponent,
+    EpgProgramActivationEvent,
+    EpgTimelineComponent,
+    EpgTimelineEmptyReason,
+    getTodayEpgDateKey,
+    persistEpgGuideDockCollapsed,
+    restoreEpgGuideDockCollapsed,
+} from '@iptvnator/ui/epg';
+import { EpgService } from '@iptvnator/epg/data-access';
+import {
+    ChannelActions,
+    EpgActions,
+    PlaylistActions,
+    resolveExternalPlayerHttpHeaders,
+    resolveChannelEpgLookupKey,
+    selectActive,
+    selectActiveEpgProgram,
+    selectActivePlaybackUrl,
+    selectActivePlaylist,
+    selectChannels,
+    selectChannelsLoading,
+    selectCurrentEpgProgram,
+    selectFavorites,
+} from '@iptvnator/m3u-state';
+import {
+    firstValueFrom,
+    Observable,
+    catchError,
+    combineLatest,
+    filter,
+    map,
+    of,
+    switchMap,
+    take,
+} from 'rxjs';
+import {
+    getAdjacentChannelItem,
+    getChannelItemByNumber,
+    isTypingInInput,
+    LiveEpgPanelState,
+    LiveLayoutSidebarStateService,
+    persistLiveEpgPanelState,
+    restoreLiveEpgPanelState,
+    WorkspaceHeaderContextService,
+} from '@iptvnator/portal/shared/util';
+import {
+    ChannelListHiddenStateComponent,
+    PortalEmptyStateComponent,
+} from '@iptvnator/portal/shared/ui';
+import {
+    buildCatchupTimelineSegments,
+    FULLSCREEN_CHANNEL_PANEL,
+    type FullscreenChannelPanelContext,
+    type FullscreenChannelPanelHost,
+    PLAYER_CHANNEL_ZAP,
+    type PlayerChannelZapHost,
+    SidebarComponent,
+    WebPlayerViewComponent,
+} from '@iptvnator/ui/playback';
+import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
+import { createPlaybackSessionKey } from '@iptvnator/playback/util';
+import { ChannelListLoadingStateComponent } from '@iptvnator/ui/components';
+import {
+    EpgPreferencesService,
+    DataService,
+    PlaylistsService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+    TmdbEnrichmentService,
+} from '@iptvnator/services';
+import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
+import {
+    Channel,
+    createDevLogger,
+    EpgProgram,
+    epgProviderClockMs,
+    PLAYLIST_PARSE_BY_URL,
+    M3uRecentlyViewedItem,
+    playlistDisplayLabel,
+    PlaylistMeta,
+    ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
+import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.service';
+import { M3uLiveTilesComponent } from '../live-tiles/m3u-live-tiles.component';
+import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
+import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
+import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
+
+const M3U_EPG_GUIDE_HEADER_ACTION_ID = 'm3u-epg-guide';
+const M3U_SIDEBAR_STORAGE_KEY = 'm3u-sidebar-width';
+const M3U_GROUPS_SIDEBAR_STORAGE_KEY = 'm3u-groups-sidebar-width';
+const M3U_SIDEBAR_MIN_WIDTH = 200;
+const M3U_SIDEBAR_MAX_WIDTH = 600;
+const M3U_SIDEBAR_DEFAULT_WIDTH = 460;
+
+/**
+ * Shared `volume` bus the player engines and the audio player persist to.
+ *
+ * The empty cases must be rejected BEFORE `Number()` sees them: it maps both
+ * `null` (nothing stored yet) and `''` to 0, which would silently start every
+ * first-run playback muted.
+ */
+function readStoredVolume(): number {
+    const stored = localStorage.getItem('volume')?.trim();
+    if (!stored) {
+        return 1;
+    }
+
+    const parsed = Number(stored);
+    return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : 1;
+}
+
+/**
+ * PageUp/PageDown switch channels unless the key would scroll something the
+ * user is focused in (the sidebar's virtual list, a menu): a focused row in a
+ * scrollable list keeps the browser's native paging.
+ */
+function isInsideScrollableRegion(
+    target: EventTarget | null,
+    boundary: HTMLElement
+): boolean {
+    let element = target instanceof HTMLElement ? target : null;
+    while (element && element !== boundary && element !== document.body) {
+        const { overflowY } = getComputedStyle(element);
+        if (
+            (overflowY === 'auto' || overflowY === 'scroll') &&
+            element.scrollHeight > element.clientHeight
+        ) {
+            return true;
+        }
+        element = element.parentElement;
+    }
+    return false;
+}
+
+@Component({
+    selector: 'app-video-player',
+    imports: [
+        AsyncPipe,
+        ChannelListLoadingStateComponent,
+        CommonModule,
+        EpgGuideComponent,
+        EpgGuideNowPlayingComponent,
+        EpgListViewComponent,
+        EpgTimelineComponent,
+        M3uFullscreenChannelListComponent,
+        M3uLiveTilesComponent,
+        M3uVodDetailComponent,
+        MatButtonModule,
+        MatIconModule,
+        MatTooltipModule,
+        ChannelListHiddenStateComponent,
+        PortalEmptyStateComponent,
+        ResizableDirective,
+        SidebarComponent,
+        TranslatePipe,
+        WebPlayerViewComponent,
+    ],
+    providers: [
+        // The fullscreen channel panel inside the player renders this page's
+        // channel list (see the `fullscreenChannelPanel` template).
+        {
+            provide: FULLSCREEN_CHANNEL_PANEL,
+            useExisting: forwardRef(() => VideoPlayerComponent),
+        },
+        // The player's « suivant » / « précédent » walk this page's list in
+        // Direct (1-l); `zapChannel` declines for a film, which keeps ±15 s.
+        {
+            provide: PLAYER_CHANNEL_ZAP,
+            useExisting: forwardRef(() => VideoPlayerComponent),
+        },
+        M3uEpgGuideSourceService,
+        { provide: EPG_GUIDE_SOURCE, useExisting: M3uEpgGuideSourceService },
+    ],
+    templateUrl: './video-player.component.html',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    styleUrl: './video-player.component.scss',
+})
+export class VideoPlayerComponent
+    implements OnInit, FullscreenChannelPanelHost, PlayerChannelZapHost
+{
+    private readonly activatedRoute = inject(ActivatedRoute);
+    private readonly hostElement = inject(ElementRef<HTMLElement>);
+    private readonly dataService = inject(DataService);
+    private readonly playlistsService = inject(PlaylistsService);
+    private readonly historyGate = inject(PlaybackHistoryGate);
+    private readonly playlistContext = inject(PlaylistContextFacade);
+    private readonly router = inject(Router);
+    private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly epgPreferences = inject(EpgPreferencesService);
+    private readonly settingsStore = inject(SettingsStore);
+    private readonly store = inject(Store);
+    private readonly epgService = inject(EpgService);
+    private readonly liveSidebarStateService = inject(
+        LiveLayoutSidebarStateService
+    );
+    private readonly tmdbEnrichment = inject(TmdbEnrichmentService);
+    private readonly headerSlot = inject(
+        WorkspaceHeaderContextService
+    ).openActionSlot(inject(DestroyRef));
+    private readonly debugLog = createDevLogger('VideoPlayerComponent');
+
+    /** Active selected channel */
+    readonly activeChannel = this.store.selectSignal(selectActive);
+    readonly activePlaybackUrl = this.store.selectSignal(
+        selectActivePlaybackUrl
+    );
+    readonly activeEpgProgram = this.store.selectSignal(selectActiveEpgProgram);
+    readonly activeEpgProgramOrNull = computed(
+        () => this.activeEpgProgram() ?? null
+    );
+    readonly activePlaylistId = this.playlistContext.resolvedPlaylistId;
+    readonly playbackSessionKey = computed(() => {
+        const sourceId = this.activePlaylistId();
+        const contentId = this.activeChannel()?.id;
+        return sourceId && contentId !== undefined
+            ? createPlaybackSessionKey({ kind: 'live', sourceId, contentId })
+            : '';
+    });
+    readonly channels = this.store.selectSignal(selectChannels);
+    readonly channelsLoading = this.store.selectSignal(selectChannelsLoading);
+    readonly activePlaylistRecentItems = computed(
+        () => this.playlistContext.activePlaylist()?.recentlyViewed ?? []
+    );
+
+    private readonly fullscreenChannelPanelTemplate = viewChild<
+        TemplateRef<FullscreenChannelPanelContext>
+    >('fullscreenChannelPanel');
+    /**
+     * FULLSCREEN_CHANNEL_PANEL: the playlist's channel list, unless opted
+     * out. Withheld while the M3U VOD detail hosts the player: a movie is
+     * not something to zap away from, and the nested `WebPlayerViewComponent`
+     * would otherwise inherit this component-level provider.
+     */
+    readonly panelTemplate = computed(() =>
+        this.settingsStore.fullscreenChannelPanel?.() === false ||
+        this.showMovieDetail()
+            ? null
+            : (this.fullscreenChannelPanelTemplate() ?? null)
+    );
+    readonly panelTitle = computed(() =>
+        playlistDisplayLabel(this.activePlaylistMeta()?.title)
+    );
+    /**
+     * Rows the fullscreen panel may offer: everything that keeps
+     * `app-web-player-view` — the element that owns fullscreen — mounted when
+     * selected. Recognized movies (with TMDB enrichment and `m3uVodDetails`
+     * on) render through the VOD detail shell, so picking one destroys that
+     * element and drops the user out of fullscreen — the opposite of what
+     * this panel exists for. Every panel view resolves against this list (favorites and recent
+     * look their rows up in it), so one filter covers all four. Numeric and
+     * adjacent-channel commands apply the same restriction in fullscreen;
+     * windowed playback keeps the complete catalog and its numbering.
+     */
+    readonly fullscreenPanelChannels = computed(() =>
+        this.channels().filter((channel) => this.keepsInlinePlayer(channel))
+    );
+    readonly archiveContextKey = computed(() =>
+        JSON.stringify([
+            this.activePlaylistId(),
+            this.activeChannel()?.id,
+            this.activeChannel()?.url,
+        ])
+    );
+    private readonly archiveCopy = inject(EpgArchiveCopyService);
+    private readonly guideSource = inject(M3uEpgGuideSourceService);
+    /** Guide mode: sidebar and timeline give way to the multi-channel grid. */
+    readonly guideOpen = signal(false);
+    readonly guideDockCollapsed = signal(restoreEpgGuideDockCollapsed());
+    /** Rows the guide may show: everything that keeps the live host mounted. */
+    readonly guideChannels = computed(() =>
+        this.channels().filter((channel) => !this.opensMovieDetail(channel))
+    );
+    /**
+     * Group the sidebar's groups view is showing, mirrored from its
+     * `selectedGroupChange` output. The guide opens on the group the user was
+     * browsing, which is not necessarily the playing channel's.
+     */
+    readonly selectedSidebarGroup = signal<string | null>(null);
+    /** The groups have said which one is selected, none included. */
+    private readonly groupTold = signal(false);
+    readonly canOpenGuide = computed(() => {
+        const channel = this.activeChannel();
+        return this.supportsEpg && !!channel && !this.showMovieDetail();
+    });
+    /**
+     * Programme shown in the docked strip (catch-up selection wins). The
+     * live fallback is derived from the ACTIVE channel's own schedule and the
+     * 30 s clock — the NgRx
+     * `currentEpgProgram` keeps its last value across a channel switch and
+     * through EPG gaps, so reading it here left the strip advertising the
+     * previous channel's programme.
+     */
+    readonly guideNowPlayingProgram = computed<EpgProgram | null>(
+        () =>
+            this.activeEpgProgramOrNull() ??
+            findCurrentEpgProgram(
+                this.epgPrograms(),
+                epgProviderClockMs(this.epgNowMs(), this.epgOffsetMinutes())
+            ) ??
+            null
+    );
+    readonly archivePlaybackAvailable = computed(() =>
+        isM3uCatchupPlaybackSupported(this.activeChannel())
+    );
+    /**
+     * The active channel is a movie FILE (URL-shape heuristic) and the user
+     * has TMDB enrichment plus the recognition toggle on — the content area
+     * shows the VOD detail experience instead of the player + EPG zone.
+     * Synchronous on purpose: the layout is chosen at activation, and the
+     * TMDB lookup inside the detail host only patches metadata afterwards.
+     */
+    readonly showMovieDetail = computed(() => {
+        const channel = this.activeChannel();
+        return !!channel && this.opensMovieDetail(channel);
+    });
+
+    /**
+     * Whether selecting `channel` swaps the live layout for the VOD detail
+     * shell — the one predicate behind {@link showMovieDetail} and the
+     * fullscreen panel's row filter, so the two can never disagree.
+     */
+    private opensMovieDetail(channel: Channel): boolean {
+        return (
+            this.settingsStore.m3uVodDetails?.() !== false &&
+            this.tmdbEnrichment.isEnabled() &&
+            isLikelyM3uMovie(channel)
+        );
+    }
+    /** Full multi-day programme window for the active channel (timeline). */
+    readonly epgPrograms = toSignal(this.epgService.currentEpgPrograms$, {
+        initialValue: [] as EpgProgram[],
+    });
+    /** Catch-up programmes from `utc` up to `lutc` as seek-bar segments. */
+    readonly catchupTimelineSegments = computed(() => {
+        const playbackUrl = this.activePlaybackUrl();
+        return playbackUrl
+            ? buildCatchupTimelineSegments(
+                  this.epgPrograms(),
+                  this.activeEpgProgramOrNull(),
+                  getM3uCatchupWindowEndSeconds(playbackUrl) ?? undefined
+              )
+            : null;
+    });
+    // Shared helper skips blank strings (`tvg-rec=""` is a common default that
+    // `??` would not fall through), so a channel with only `timeshift`/
+    // `catchup-days` still gets its real window instead of 0 (unbounded).
+    readonly epgArchiveDays = computed(() =>
+        getM3uArchiveDays(this.activeChannel())
+    );
+    readonly timelineChannelName = computed(() =>
+        applyChannelNameStrip(
+            this.activeChannel()?.name,
+            this.settingsStore.stripCountryPrefix?.()
+        )
+    );
+    /** Display title for the inline web player header. */
+    readonly inlinePlayerTitle = computed(() =>
+        applyChannelNameStrip(
+            this.embeddedPlayback()?.title,
+            this.settingsStore.stripCountryPrefix?.()
+        )
+    );
+    /** Channel logo from the EPG feed (M3U playlists often lack tvg-logo). */
+    private readonly epgChannelLogo = toSignal(
+        toObservable(this.activeChannel).pipe(
+            switchMap((channel) => {
+                const key = channel ? resolveChannelEpgLookupKey(channel) : '';
+                if (!key) {
+                    return of('');
+                }
+                return this.epgService
+                    .getChannelMetadataForChannels([key])
+                    .pipe(
+                        map(
+                            (metadata) =>
+                                metadata.get(key)?.iconUrl?.trim() || ''
+                        ),
+                        catchError(() => of(''))
+                    );
+            })
+        ),
+        { initialValue: '' }
+    );
+    readonly timelineChannelLogo = computed(
+        () => this.activeChannel()?.tvg?.logo?.trim() || this.epgChannelLogo()
+    );
+    private readonly epgNowMs = signal(Date.now());
+    readonly playbackChannel = computed<Channel | null>(() => {
+        const activeChannel = this.activeChannel();
+        if (!activeChannel) {
+            return null;
+        }
+
+        const playbackUrl = this.activePlaybackUrl();
+        if (!playbackUrl) {
+            return activeChannel;
+        }
+
+        return {
+            ...activeChannel,
+            url: playbackUrl,
+            epgParams: '',
+        } as Channel;
+    });
+    /**
+     * Compared by value: it also reads the playlist meta, which changes while
+     * a channel plays (the recently viewed write, a favourite toggle). A new
+     * but identical object would hand the player a new source and restart
+     * the stream.
+     */
+    readonly embeddedPlayback = computed<ResolvedPortalPlayback | null>(
+        () => this.resolveEmbeddedPlayback(),
+        { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+    );
+    private resolveEmbeddedPlayback(): ResolvedPortalPlayback | null {
+        const activeChannel = this.activeChannel();
+        const playbackTarget = this.playbackChannel();
+
+        if (!activeChannel || !playbackTarget) {
+            return null;
+        }
+
+        // The web player's request headers come from this payload
+        // (ElectronStreamHeadersService), so the playlist-level custom
+        // headers must ride in it; channel #EXTVLCOPT values still win.
+        const effective = resolveExternalPlayerHttpHeaders(
+            playbackTarget,
+            this.activePlaylistMeta()
+        );
+        const headers: Record<string, string> = {};
+        if (effective['user-agent']) {
+            headers['User-Agent'] = effective['user-agent'];
+        }
+        if (effective.referer) {
+            headers['Referer'] = effective.referer;
+        }
+        if (effective.origin) {
+            headers['Origin'] = effective.origin;
+        }
+
+        return {
+            streamUrl: `${playbackTarget.url}${playbackTarget.epgParams ?? ''}`,
+            title:
+                activeChannel.name?.trim() ||
+                activeChannel.tvg?.name ||
+                playbackTarget.url,
+            thumbnail: activeChannel.tvg?.logo ?? null,
+            isLive: !this.activePlaybackUrl() && !isLikelyM3uVod(activeChannel),
+            headers: Object.keys(headers).length > 0 ? headers : undefined,
+            userAgent: effective['user-agent'],
+            referer: effective.referer,
+            origin: effective.origin,
+            // Playlists imported before the DRM feature carry no drm field
+            // yet, but their raw KODIPROP block survived in the stored items
+            // — extract lazily so they work without a re-import.
+            drm: playbackTarget.drm ?? extractDrmFromRaw(playbackTarget.raw),
+        };
+    }
+    readonly sidebarStorageKey = computed(() =>
+        this.activeView() === 'groups'
+            ? M3U_GROUPS_SIDEBAR_STORAGE_KEY
+            : M3U_SIDEBAR_STORAGE_KEY
+    );
+    readonly sidebarWidth = signal(M3U_SIDEBAR_DEFAULT_WIDTH);
+    readonly sidebarMinWidth = M3U_SIDEBAR_MIN_WIDTH;
+    readonly sidebarMaxWidth = M3U_SIDEBAR_MAX_WIDTH;
+    readonly liveEpgPanelState = signal<LiveEpgPanelState>(
+        restoreLiveEpgPanelState()
+    );
+    readonly selectedLiveEpgDate = signal(getTodayEpgDateKey());
+    /** Live EPG panel layout chosen in settings; hosts swap timeline ↔ list. */
+    readonly epgViewMode = this.settingsStore.resolvedEpgViewMode;
+    readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
+    readonly isLiveEpgPanelCollapsed = computed(
+        () => this.liveEpgPanelState() === 'collapsed'
+    );
+    /** Shared with the workspace header toggle; persisted per surface. */
+    readonly isSidebarCollapsed =
+        this.liveSidebarStateService.isCollapsedFor('m3u');
+
+    /** Channels list */
+    readonly channels$: Observable<Channel[]> = this.store.select(
+        selectChannels
+    ) as Observable<Channel[]>;
+
+    /** Current epg program */
+    readonly epgProgram = this.store.selectSignal(selectCurrentEpgProgram);
+    readonly liveEpgPanelSummary = computed(() =>
+        this.toLiveEpgPanelSummary(
+            this.activeEpgProgramOrNull() ?? this.epgProgram()
+        )
+    );
+    readonly liveEpgPanelSummaryLabelKey = computed(() =>
+        this.activeEpgProgramOrNull()
+            ? 'EPG.ARCHIVE_PLAYBACK'
+            : 'EPG.CURRENT_PROGRAM'
+    );
+    private readonly activePlaylistMeta =
+        this.store.selectSignal(selectActivePlaylist);
+    /**
+     * Without a single configured XMLTV source the whole playlist has no EPG,
+     * so the panel's empty state should point at the EPG settings page
+     * instead of implying that just this channel is unmapped. Only claims
+     * "needs setup" when nothing contradicts it: no programmes for the
+     * channel (uploaded XMLTV files produce programmes without any URL), no
+     * global source in settings (legacy values may be a plain string), and no
+     * playlist-scoped `url-tvg` source either.
+     */
+    readonly liveEpgEmptyReason = computed<EpgTimelineEmptyReason>(() => {
+        if (this.epgPrograms().length > 0) {
+            return 'none';
+        }
+
+        const globalSources = this.settingsStore.epgUrl?.() ?? [];
+        const hasGlobalSources = Array.isArray(globalSources)
+            ? globalSources.some((url) => Boolean(url?.trim?.()))
+            : Boolean(globalSources);
+        const hasPlaylistSources = (
+            this.activePlaylistMeta()?.epgUrls ?? []
+        ).some((url) => Boolean(url?.trim?.()));
+
+        return hasGlobalSources || hasPlaylistSources
+            ? 'none'
+            : 'm3u-needs-setup';
+    });
+    readonly showReturnToLive = computed(
+        () => this.activeEpgProgramOrNull() !== null
+    );
+
+    /** Active M3U view (all, groups, favorites, recent) */
+    readonly activeView = toSignal(
+        this.activatedRoute.params.pipe(
+            map((params) => params['view'] || 'all')
+        ),
+        { initialValue: 'all' }
+    );
+
+    /**
+     * « Toutes les chaînes » and « Groupes » while nothing plays: Direct's
+     * page. An empty playlist keeps the list, which says so.
+     */
+    readonly showsTiles = computed(
+        () =>
+            ['all', 'groups'].includes(this.activeView()) &&
+            !this.activeChannel() &&
+            (this.channelsLoading() || this.channels().length > 0)
+    );
+    /** The tiles have the whole page; « Groupes » keeps its groups beside. */
+    readonly columnless = computed(
+        () => this.showsTiles() && this.activeView() === 'all'
+    );
+    /** The group the tiles show; undefined: every channel. */
+    readonly tilesGroup = computed(() =>
+        this.activeView() === 'groups' ? this.selectedSidebarGroup() : undefined
+    );
+    /** Until the groups arrive, their channels are on their way: not « none ». */
+    readonly tilesLoading = computed(
+        () =>
+            this.channelsLoading() ||
+            (this.activeView() === 'groups' && !this.groupTold())
+    );
+    /** The bar's search, which filters the tiles as it does the list. */
+    readonly barSearch = toSignal(
+        this.activatedRoute.queryParams.pipe(
+            map((params): string => params['q'] ?? '')
+        ),
+        { initialValue: '' }
+    );
+
+    playTile(channel: Channel): void {
+        this.store.dispatch(createM3uChannelPlaybackRequest(channel));
+    }
+
+    get supportsEpg(): boolean {
+        return this.epgPreferences.enabled() && this.runtime.supportsEpg;
+    }
+
+    private lastRecordedRecentKey = '';
+
+    /** Channel number input state */
+    readonly channelNumberInput = signal('');
+    readonly showChannelNumberOverlay = signal(false);
+    private channelNumberTimeout?: number;
+
+    /**
+     * Volume handed to each new player instance, re-read from the shared
+     * `volume` localStorage bus on every channel change.
+     *
+     * The bus is what the engines actually write to (they persist on
+     * `volumechange` and never call back into this component), and every
+     * channel switch mints a new source revision, which recreates the engine
+     * component and re-reads this input. A plain constructor snapshot
+     * therefore snapped playback back to the volume the page was opened
+     * with as soon as the user zapped after adjusting it in the player.
+     *
+     * The source is the whole channel, not a derived key: `linkedSignal`
+     * re-runs its computation whenever the source EXPRESSION invalidates —
+     * the derived value's equality does not gate it (`producerRecomputeValue`
+     * calls `computation()` right after re-evaluating `source()`). Selecting
+     * the channel is therefore the trigger, which is exactly the intent, and
+     * nothing here depends on ids being distinct — `createChannel` falls back
+     * to the URL, so one stream listed in two groups shares an id. A re-read
+     * is one idempotent localStorage hit, so an extra one costs nothing.
+     */
+    readonly volume = linkedSignal({
+        source: () => this.activeChannel(),
+        computation: () => readStoredVolume(),
+    });
+
+    constructor() {
+        // The bar's « hide the list » leaves with the list.
+        effect((onCleanup) => {
+            if (!this.columnless()) return;
+            this.liveSidebarStateService.withoutList.set('m3u');
+            onCleanup(() => this.liveSidebarStateService.withoutList.set(null));
+        });
+        this.guideSource.bind({
+            channels: this.guideChannels,
+            favoriteKeys: this.store.selectSignal(selectFavorites),
+            // `selectActive` is `Channel | undefined`; the contract is
+            // nullable, so normalize rather than widen the shared type.
+            activeChannel: computed(() => this.activeChannel() ?? null),
+            selectedGroup: this.selectedSidebarGroup.asReadonly(),
+            activePlaybackUrl: this.activePlaybackUrl,
+        });
+        // A recognised movie or a lost channel takes the guide's host
+        // (and its player) away — close instead of leaving it stranded.
+        effect(() => {
+            const enabled = this.supportsEpg;
+            untracked(() => {
+                if (enabled) this.registerHeaderShortcut();
+                else this.headerSlot.set(null);
+            });
+            if (!this.canOpenGuide()) {
+                untracked(() => this.closeGuide());
+            }
+        });
+
+        // Switching to another playlist keeps this component mounted, so an
+        // open guide would survive and show the new playlist's channels under
+        // the previous one's initial scope. Close it and let the user reopen.
+        let lastGuidePlaylistId = this.activePlaylistId();
+        effect(() => {
+            const playlistId = this.activePlaylistId();
+            if (playlistId === lastGuidePlaylistId) {
+                return;
+            }
+            lastGuidePlaylistId = playlistId;
+            untracked(() => this.closeGuide());
+        });
+
+        // Keep "now" fresh so EPG state re-evaluates over time.
+        effect((onCleanup) => {
+            const intervalId = window.setInterval(
+                () => this.epgNowMs.set(Date.now()),
+                30_000
+            );
+            onCleanup(() => clearInterval(intervalId));
+        });
+
+        // Mirror the legacy uncontrolled epg-list store side effects so the
+        // toolbar, summary and diagnostics keep reflecting the live programme.
+        effect(() => {
+            const channel = this.activeChannel();
+            const nowMs = this.epgNowMs();
+
+            // The old uncontrolled <app-epg-list> only existed (and only
+            // dispatched these) while a channel was active and EPG was
+            // supported. Outside that window it dispatched nothing, so the
+            // flag/current-program held their last value. Preserve that to
+            // avoid clobbering EPG state with no channel.
+            if (!channel || !this.supportsEpg) {
+                return;
+            }
+
+            const programs = this.epgPrograms();
+            // Raw programme times vs. now in the provider's EPG clock
+            // (`epg-display-offset.util.ts`, clock form).
+            const currentProgram = findCurrentEpgProgram(
+                programs,
+                epgProviderClockMs(nowMs, this.epgOffsetMinutes())
+            );
+            if (currentProgram) {
+                this.store.dispatch(
+                    EpgActions.setCurrentEpgProgram({ program: currentProgram })
+                );
+            } else if (!this.activePlaybackUrl()) {
+                // No live programme right now. Only clear stale EPG state when
+                // NOT in catch-up/timeshift: resetActiveEpgProgram also nulls
+                // activePlaybackUrl, so firing it on every 30s tick would knock
+                // the user out of an in-progress archive playback whenever the
+                // channel has an EPG gap at the current clock time.
+                this.store.dispatch(EpgActions.resetActiveEpgProgram());
+            }
+        });
+
+        effect(() => {
+            this.sidebarWidth.set(
+                this.loadSidebarWidth(this.sidebarStorageKey())
+            );
+        });
+
+        effect(() => {
+            const playlistId = this.activePlaylistId();
+            const activeChannel = this.activeChannel();
+
+            if (!playlistId || !activeChannel?.url) {
+                return;
+            }
+
+            // Channel identity too: two rows of one URL are separate
+            // attempts, confirmed under their own session keys.
+            const nextKey = `${playlistId}::${activeChannel.id}::${activeChannel.url}`;
+            if (this.lastRecordedRecentKey === nextKey) {
+                return;
+            }
+
+            this.lastRecordedRecentKey = nextKey;
+            untracked(() =>
+                this.recordRecentlyViewedChannel(playlistId, activeChannel)
+            );
+        });
+
+        effect(() => {
+            const currentView = this.activeView();
+            const channels = this.channels();
+            const activeChannel = this.activeChannel();
+            const state =
+                this.router.currentNavigation()?.extras?.state ??
+                window.history.state;
+            const recentTargetUrl =
+                typeof state?.openRecentChannelUrl === 'string'
+                    ? state.openRecentChannelUrl.trim()
+                    : '';
+            const globalSearchTargetUrl =
+                typeof state?.openM3uChannelUrl === 'string'
+                    ? state.openM3uChannelUrl.trim()
+                    : '';
+            const targetUrl = globalSearchTargetUrl || recentTargetUrl;
+            const canOpenGlobalSearchTarget =
+                !!globalSearchTargetUrl && currentView === 'all';
+            const canOpenRecentTarget =
+                !!recentTargetUrl && currentView === 'recent';
+
+            if (
+                (!canOpenGlobalSearchTarget && !canOpenRecentTarget) ||
+                !targetUrl ||
+                channels.length === 0
+            ) {
+                return;
+            }
+
+            if (activeChannel?.url === targetUrl) {
+                this.clearConsumedChannelOpenState();
+                return;
+            }
+
+            const matchedChannel = channels.find(
+                (channel) => channel.url === targetUrl
+            );
+            if (!matchedChannel) {
+                return;
+            }
+
+            this.store.dispatch(
+                ChannelActions.setActiveChannel({ channel: matchedChannel })
+            );
+            this.clearConsumedChannelOpenState();
+        });
+    }
+
+    /**
+     * Reads the playlist of the route and registers the header's shortcut.
+     * The remote control left Aurora (3R-TELECOMMANDE-SUPPRIMER-F5): nothing
+     * here listens to it or tells it what plays.
+     */
+    ngOnInit(): void {
+        this.getPlaylistUrlAsParam();
+        this.registerHeaderShortcut();
+    }
+
+    /**
+     * PageUp / PageDown: the channel before or after the playing one, looping
+     * (IPTVnator's name, from when its remote control zapped here too).
+     */
+    handleRemoteChannelChange(direction: 'up' | 'down'): void {
+        this.debugLog('Keyboard channel change:', direction);
+
+        // Use combineLatest to get both values and take only the first emission
+        combineLatest([this.channels$, this.store.select(selectActive)])
+            .pipe(
+                filter(([channels, activeChannel]) => {
+                    return channels.length > 0 && !!activeChannel;
+                }),
+                take(1),
+                map(([channels, activeChannel]) => {
+                    return {
+                        channels,
+                        activeChannel: activeChannel as Channel,
+                    };
+                })
+            )
+            .subscribe({
+                next: ({ channels, activeChannel }) => {
+                    const nextChannel = getAdjacentChannelItem(
+                        this.isLivePlayerFullscreen()
+                            ? channels.filter((channel) =>
+                                  this.keepsInlinePlayer(channel)
+                              )
+                            : channels,
+                        activeChannel.url,
+                        direction,
+                        (channel) => channel.url
+                    );
+
+                    if (!nextChannel) {
+                        return;
+                    }
+
+                    this.store.dispatch(
+                        createM3uChannelPlaybackRequest(nextChannel)
+                    );
+                },
+                error: (err) => {
+                    console.error('Error changing channel:', err);
+                },
+            });
+    }
+
+    /**
+     * ⏮/⏭ of the player (1-l; Hugo, 27 Nov 2026 at 02:21: « Quand j'appuie
+     * sur le bouton, oui, il doit aller à la chaîne d'avant »): the channel
+     * before or after the playing one, looping, in the list PageUp/PageDown
+     * zap through. False — the key keeps what it did before
+     * (the last channel watched, else ±15 s) — for a replay or a film, with
+     * fewer than two channels, or when the playing one is not in the list.
+     */
+    zapChannel(direction: 'next' | 'previous'): boolean {
+        const active = this.activeChannel();
+        if (!active || this.activePlaybackUrl() || isLikelyM3uVod(active)) {
+            return false;
+        }
+        const channels = this.isLivePlayerFullscreen()
+            ? this.fullscreenPanelChannels()
+            : this.channels();
+        if (channels.length < 2) {
+            return false;
+        }
+        const next = getAdjacentChannelItem(
+            channels,
+            active.url,
+            direction === 'next' ? 'down' : 'up',
+            (channel) => channel.url
+        );
+        if (!next || next.url === active.url) {
+            return false;
+        }
+        this.store.dispatch(createM3uChannelPlaybackRequest(next));
+        return true;
+    }
+
+    onSidebarWidthChange(width: number): void {
+        this.sidebarWidth.set(this.clampSidebarWidth(width));
+    }
+
+    onSidebarResizeEnd(width: number): void {
+        this.persistSidebarWidth(this.sidebarStorageKey(), width);
+    }
+
+    onGroupedSidebarWidthRequested(width: number): void {
+        this.sidebarWidth.set(this.clampSidebarWidth(width));
+    }
+
+    onGroupedSidebarWidthRequestEnded(width: number): void {
+        this.persistSidebarWidth(this.sidebarStorageKey(), width);
+    }
+
+    onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
+        const state: LiveEpgPanelState = collapsed ? 'collapsed' : 'expanded';
+        this.liveEpgPanelState.set(state);
+        persistLiveEpgPanelState(state);
+    }
+
+    toggleSidebar(): void {
+        this.liveSidebarStateService.toggle('m3u');
+    }
+
+    onLiveEpgSelectedDateChange(selectedDate: string): void {
+        this.selectedLiveEpgDate.set(selectedDate);
+    }
+
+    returnToLivePlayback(): void {
+        this.store.dispatch(EpgActions.returnToLivePlayback());
+    }
+
+    /** Deep link from the EPG panel's "needs setup" empty state */
+    openEpgSettings(): void {
+        void this.router.navigate(['/workspace/settings', 'epg']);
+    }
+
+    onTimelineProgramActivated(event: EpgProgramActivationEvent): void {
+        if (event.type === 'copy-catchup-url') {
+            const channel = this.activeChannel();
+            void this.archiveCopy.copy(() =>
+                resolveM3uCatchupUrl(channel, event.program)
+            );
+            return;
+        }
+        if (event.type === 'live') {
+            this.returnToLivePlayback();
+            return;
+        }
+        this.store.dispatch(
+            EpgActions.setActiveEpgProgram({ program: event.program })
+        );
+    }
+
+    /**
+     * Opens a playlist provided as a url param
+     * e.g. iptvnat.or?url=http://...
+     * @pwaOnly
+     */
+    getPlaylistUrlAsParam() {
+        const URL_REGEX = /^(http|https|file):\/\/[^ "]+$/;
+        const playlistUrl = this.activatedRoute.snapshot.queryParams['url'];
+
+        if (playlistUrl && playlistUrl.match(URL_REGEX)) {
+            this.dataService.sendIpcEvent(PLAYLIST_PARSE_BY_URL, {
+                url: playlistUrl,
+                isTemporary: true,
+            });
+        }
+    }
+
+    private loadSidebarWidth(storageKey: string): number {
+        const fallbackKey =
+            storageKey === M3U_GROUPS_SIDEBAR_STORAGE_KEY
+                ? M3U_SIDEBAR_STORAGE_KEY
+                : '';
+        const storedWidth = Number.parseInt(
+            localStorage.getItem(storageKey) ??
+                (fallbackKey ? localStorage.getItem(fallbackKey) : '') ??
+                '',
+            10
+        );
+
+        return this.clampSidebarWidth(
+            Number.isNaN(storedWidth) ? M3U_SIDEBAR_DEFAULT_WIDTH : storedWidth
+        );
+    }
+
+    private persistSidebarWidth(storageKey: string, width: number): void {
+        const clampedWidth = this.clampSidebarWidth(width);
+        this.sidebarWidth.set(clampedWidth);
+        localStorage.setItem(storageKey, clampedWidth.toString());
+    }
+
+    private clampSidebarWidth(width: number): number {
+        return Math.max(
+            M3U_SIDEBAR_MIN_WIDTH,
+            Math.min(M3U_SIDEBAR_MAX_WIDTH, width)
+        );
+    }
+
+    /**
+     * Inline playback (video, movie detail) records the channel only
+     * once it has really played, so a stream that fails right away never
+     * reaches history or the dashboard hero.
+     */
+    private recordRecentlyViewedChannel(
+        playlistId: string,
+        channel: Channel
+    ): void {
+        const record = () =>
+            void this.persistRecentlyViewedChannel(playlistId, channel);
+        this.historyGate.defer(
+            {
+                sourceId: playlistId,
+                sessionKey: this.playbackSessionKey(),
+                streamUrls: [channel.url],
+            },
+            record
+        );
+    }
+
+    private async persistRecentlyViewedChannel(
+        playlistId: string,
+        channel: Channel
+    ): Promise<void> {
+        const recentlyViewedItem: M3uRecentlyViewedItem = {
+            source: 'm3u',
+            id: channel.url,
+            url: channel.url,
+            title: channel.name?.trim() || channel.tvg?.name || channel.url,
+            channel_id: channel.id,
+            poster_url: channel.tvg?.logo || undefined,
+            tvg_id: channel.tvg?.id || undefined,
+            tvg_name: channel.tvg?.name || undefined,
+            group_title: channel.group?.title || undefined,
+            category_id: 'live',
+            added_at: new Date().toISOString(),
+        };
+
+        const updatedPlaylist = await firstValueFrom(
+            this.playlistsService.addM3uRecentlyViewed(
+                playlistId,
+                recentlyViewedItem
+            )
+        );
+
+        this.store.dispatch(
+            PlaylistActions.updatePlaylistMeta({
+                persist: false,
+                playlist: {
+                    _id: playlistId,
+                    recentlyViewed: updatedPlaylist?.recentlyViewed ?? [],
+                } as PlaylistMeta,
+            })
+        );
+    }
+
+    private clearConsumedChannelOpenState(): void {
+        const historyState = (window.history.state ?? {}) as Record<
+            string,
+            unknown
+        >;
+        if (
+            !historyState['openRecentChannelUrl'] &&
+            !historyState['openM3uChannelUrl']
+        ) {
+            return;
+        }
+
+        try {
+            const nextState = { ...historyState };
+            delete nextState['openRecentChannelUrl'];
+            delete nextState['openM3uChannelUrl'];
+            window.history.replaceState(nextState, document.title);
+        } catch {
+            // no-op
+        }
+    }
+
+    onSidebarGroupSelected(group: string | null): void {
+        this.selectedSidebarGroup.set(group);
+        this.groupTold.set(true);
+    }
+
+    openGuide(): void {
+        if (!this.supportsEpg) return;
+        if (!this.canOpenGuide() || this.guideOpen() || this.isGuideBlocked()) {
+            return;
+        }
+        this.guideSource.applyInitialScope(this.activeView());
+        this.guideOpen.set(true);
+    }
+
+    /**
+     * The guide mounts in the page flow, so anything painting over the page
+     * would hide it while it still swallowed the keyboard: a fullscreen
+     * element (the live player's own, which has the fullscreen channel panel
+     * instead — see {@link onFullscreenChange} — or any other) and an open
+     * CDK dialog. Gated here rather than in the key handler alone so the
+     * header action is covered too.
+     */
+    private isGuideBlocked(): boolean {
+        return (
+            !!document.fullscreenElement ||
+            !!document.querySelector('.cdk-overlay-container [role="dialog"]')
+        );
+    }
+
+    /** Whether the event was raised inside a menu, dialog or CDK overlay. */
+    private isInsideOverlaySurface(event: KeyboardEvent): boolean {
+        return event
+            .composedPath()
+            .some(
+                (target) =>
+                    target instanceof Element &&
+                    target.matches(
+                        '.cdk-overlay-pane, [role="menu"], [role="dialog"]'
+                    )
+            );
+    }
+
+    closeGuide(): void {
+        this.guideOpen.set(false);
+    }
+
+    toggleGuide(): void {
+        if (this.guideOpen()) {
+            this.closeGuide();
+        } else {
+            this.openGuide();
+        }
+    }
+
+    setGuideDockCollapsed(collapsed: boolean): void {
+        this.guideDockCollapsed.set(collapsed);
+        persistEpgGuideDockCollapsed(collapsed);
+    }
+
+    /**
+     * The guide and the fullscreen channel panel are mutually exclusive: the
+     * fullscreen surface paints over the whole page, so a guide left open
+     * behind it would be invisible and still swallow keys on exit.
+     */
+    @HostListener('document:fullscreenchange')
+    onFullscreenChange(): void {
+        if (this.guideOpen() && this.isLivePlayerFullscreen()) {
+            this.closeGuide();
+        }
+    }
+
+    @HostListener('document:keydown', ['$event'])
+    handleKeyPress(event: KeyboardEvent): void {
+        if (event.defaultPrevented || isTypingInInput(event)) {
+            return;
+        }
+        // Behind the workspace's phone context drawer the route content is
+        // inert; this document-level listener still fires, so it opts out
+        // itself instead of switching channels or toggling the sidebar
+        // behind the modal surface.
+        if (this.hostElement.nativeElement.closest('[inert]')) {
+            return;
+        }
+        const isGuideKey =
+            event.key.toLowerCase() === 'g' &&
+            !event.metaKey &&
+            !event.ctrlKey &&
+            !event.altKey;
+        if (this.guideOpen()) {
+            // The guide owns the keyboard while open; only G toggles it off,
+            // and never from a dialog or menu that owns the keystroke.
+            if (isGuideKey && !this.isInsideOverlaySurface(event)) {
+                event.preventDefault();
+                this.closeGuide();
+            }
+            return;
+        }
+        if (isGuideKey && this.canOpenGuide()) {
+            // A G from a focused control inside a dialog or menu belongs to
+            // that surface, not to the page behind it.
+            if (!this.isInsideOverlaySurface(event)) {
+                this.openGuide();
+            }
+            if (this.guideOpen()) {
+                event.preventDefault();
+            }
+            return;
+        }
+        if (
+            (event.metaKey || event.ctrlKey) &&
+            event.key.toLowerCase() === 'b'
+        ) {
+            event.preventDefault();
+            if (!this.columnless()) this.toggleSidebar();
+            return;
+        }
+        if (event.metaKey || event.ctrlKey || event.altKey) {
+            return;
+        }
+        // PageUp/PageDown zap through the list like a TV remote's channel keys —
+        // the one way to change channels from the keyboard in fullscreen.
+        if (event.key === 'PageUp' || event.key === 'PageDown') {
+            if (
+                this.isInsideOverlaySurface(event) ||
+                isInsideScrollableRegion(
+                    event.target,
+                    this.hostElement.nativeElement
+                )
+            ) {
+                return;
+            }
+            // There is nothing to zap from until a channel is playing, and
+            // handleRemoteChannelChange would park the press on a pending
+            // subscription that fires the moment the user picks their first
+            // channel — jumping straight off it.
+            if (!this.activeChannel()) {
+                return;
+            }
+            event.preventDefault();
+            this.handleRemoteChannelChange(
+                event.key === 'PageUp' ? 'up' : 'down'
+            );
+            return;
+        }
+        // Only handle digit keys (0-9)
+        if (event.key >= '0' && event.key <= '9') {
+            event.preventDefault();
+            this.handleChannelNumberInput(event.key);
+        }
+    }
+
+    /**
+     * Handle channel number input from keyboard
+     * Debounces input to allow multi-digit channel numbers
+     */
+    handleChannelNumberInput(digit: string): void {
+        // Clear existing timeout
+        if (this.channelNumberTimeout) {
+            clearTimeout(this.channelNumberTimeout);
+        }
+
+        // Add digit to current input
+        this.channelNumberInput.update((input) => input + digit);
+        this.showChannelNumberOverlay.set(true);
+
+        // Set timeout to switch channel after 2 seconds of no input
+        this.channelNumberTimeout = window.setTimeout(() => {
+            this.switchToChannelByNumber(
+                parseInt(this.channelNumberInput(), 10)
+            );
+            this.clearChannelNumberInput();
+        }, 2000);
+    }
+
+    /**
+     * Switch to channel by number (1-based index)
+     */
+    switchToChannelByNumber(channelNumber: number): void {
+        this.channels$
+            .pipe(
+                take(1),
+                map((channels) =>
+                    getChannelItemByNumber(channels, channelNumber)
+                )
+            )
+            .subscribe((channel) => {
+                if (
+                    channel &&
+                    (!this.isLivePlayerFullscreen() ||
+                        this.keepsInlinePlayer(channel))
+                ) {
+                    this.store.dispatch(
+                        createM3uChannelPlaybackRequest(channel)
+                    );
+                }
+            });
+    }
+
+    private keepsInlinePlayer(channel: Channel): boolean {
+        return !this.opensMovieDetail(channel);
+    }
+
+    /**
+     * Whether this page's inline live player owns fullscreen. With shared
+     * controls the fullscreen element is `app-web-player-view` itself; with
+     * the vendor-chrome opt-out a legacy player fullscreens its own nested
+     * surface (the `<video>`),
+     * so the check accepts any fullscreen element inside that host — leaving
+     * fullscreen through an ineligible channel is the same loss either way.
+     */
+    private isLivePlayerFullscreen(): boolean {
+        const fullscreen = document.fullscreenElement;
+        return (
+            !this.showMovieDetail() &&
+            !!fullscreen?.closest('app-web-player-view') &&
+            this.hostElement.nativeElement.contains(fullscreen)
+        );
+    }
+
+    /**
+     * Clear channel number input and hide overlay
+     */
+    clearChannelNumberInput(): void {
+        this.channelNumberInput.set('');
+        this.showChannelNumberOverlay.set(false);
+        if (this.channelNumberTimeout) {
+            clearTimeout(this.channelNumberTimeout);
+            this.channelNumberTimeout = undefined;
+        }
+    }
+
+    /**
+     * Pull the latest volume off the shared bus before a player is mounted
+     * without a channel change (the movie detail's Browse → Play). The
+     * engines persist their adjustments there and never call back, so the
+     * remounted player would otherwise start at the pre-adjustment value.
+     */
+    refreshVolumeFromBus(): void {
+        this.volume.set(readStoredVolume());
+    }
+
+    private toLiveEpgPanelSummary(
+        program: EpgProgram | null | undefined
+    ): LiveEpgPanelSummary | null {
+        if (!program) {
+            return null;
+        }
+
+        return {
+            title: program.title,
+            start: program.start,
+            stop: program.stop,
+        };
+    }
+
+    private registerHeaderShortcut(): void {
+        if (!this.supportsEpg) {
+            return;
+        }
+
+        this.headerSlot.set({
+            id: M3U_EPG_GUIDE_HEADER_ACTION_ID,
+            icon: 'grid_view',
+            tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',
+            ariaLabelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
+            active: () => this.guideOpen(),
+            // Nothing to dock (no channel, a recognised movie): the
+            // header button would open nothing.
+            disabled: () => !this.canOpenGuide(),
+            run: () => this.toggleGuide(),
+        });
+    }
+}
+
+function findCurrentEpgProgram(
+    programs: EpgProgram[],
+    nowMs: number
+): EpgProgram | undefined {
+    return programs.find((program) => {
+        const start = epgTimeMs(program.start, program.startTimestamp);
+        const stop = epgTimeMs(program.stop, program.stopTimestamp);
+        return nowMs >= start && nowMs <= stop;
+    });
+}
+
+function epgTimeMs(isoValue: string, timestamp?: number | null): number {
+    if (Number.isFinite(timestamp) && Number(timestamp) > 0) {
+        return Number(timestamp) * 1000;
+    }
+    return Date.parse(isoValue);
+}

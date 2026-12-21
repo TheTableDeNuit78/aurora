@@ -1,0 +1,37 @@
+{
+    "_lire": "Le plafond en ms du son au début d'un film relayé (5-5, fenêtre 5, seule à écrire ce fichier). Médiane de 3 passages, de la demande du relais au 1er son décodé (audio-relay-start.cjs, lancé par audio-relay-start.sh sur le bureau caché). Le verrou de la cause, lui, est audio-relay-fragments.spec.ts. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "la sonde des pistes d'ffmpeg (buildAudioRelayProbeArgs), que 5-5 ne touche pas",
+        "max": 300,
+        "mesure_du": "au calme, 27 nov. 2026, 04:15-04:21 (sonde-relais de la fenêtre 5, le même serveur) : 173 à 177 ms"
+    },
+    "verrous": [
+        {
+            "nom": "H26-5-5 le son d'un film relayé, depuis 0 (un film dont le son passe par le relais, lancé du début)",
+            "chaine": "from_0",
+            "mesure": "sound",
+            "max": 550,
+            "commit": "H26-5-5 (-frag_duration 250000)",
+            "mesure_du": "au calme, 27 nov. 2026, sonde-relais de la fenêtre 5, 3 passages par série : avec le fragment de 0,25 s, 372 (368–374) ms à 04:20 et 373 (368–430) à 04:21 ; sans, 1 086 (1 082–1 088) à 04:20",
+            "raison": "posé le 27 nov. 2026 à 04:26 : 373 plus 177 ms de marge pour la charge ; sans le fragment (1 086), il tombe"
+        },
+        {
+            "nom": "H26-5-5 le son d'un film relayé, reprise à 1 min (une reprise, et chaque saut dans un film relayé)",
+            "chaine": "resume_60",
+            "mesure": "sound",
+            "max": 1700,
+            "commit": "H26-5-5 (-frag_duration 250000)",
+            "mesure_du": "au calme, 27 nov. 2026, sonde-relais de la fenêtre 5, 3 passages par série : avec le fragment de 0,25 s, 1 329 (1 327–1 335) ms à 04:20 et 1 327 (1 318–1 327) à 04:21 ; sans, 2 182 (2 173–2 186) à 04:20",
+            "raison": "posé le 27 nov. 2026 à 04:26 : 1 327 plus 373 ms de marge pour la charge ; sans le fragment (2 182), il tombe"
+        },
+        {
+            "nom": "H26-5-6 « Recommencer depuis le début » dans un film relayé (le relais joue à 1 min, puis repart à 0 dans le même <video>)",
+            "chaine": "restart_from_60",
+            "mesure": "sound",
+            "max": 550,
+            "commit": "H26-5-5 (-frag_duration 250000), qui fait 5-6",
+            "mesure_du": "au calme, 27 nov. 2026, audio-relay-start.cjs, 3 passages par série : avec le fragment de 0,25 s, 375 (373–381) ms à 04:45:48 ; sans (--old-args), 1 066 (1 063–1 067) à 04:45:02",
+            "raison": "posé le 27 nov. 2026 à 04:46 : 375 plus 175 ms de marge pour la charge, comme « depuis 0 » ; sans le fragment (1 066), il tombe"
+        }
+    ]
+}

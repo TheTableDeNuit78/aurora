@@ -1,0 +1,118 @@
+// « Tu regardes » (idea 24), adapted from the old player's `.phPauseFiche`:
+// the veil darker on the left, where the text reads; under the title, the
+// dock and their scrims (z-index 1 to 3), over the picture.
+:host {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 48px;
+    pointer-events: none;
+    background: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0.75) 0%,
+        rgba(0, 0, 0, 0.5) 55%,
+        rgba(0, 0, 0, 0.35) 100%
+    );
+    animation: player-pause-screen-in 600ms ease both;
+}
+
+.player-pause-screen__text {
+    max-width: 460px;
+    animation: player-pause-screen-rise 600ms ease both;
+}
+
+.player-pause-screen__kicker {
+    color: #c9c9d4;
+    font-size: 13px;
+}
+
+.player-pause-screen__title {
+    margin: 8px 0 4px;
+    color: #ffffff;
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+}
+
+.player-pause-screen__line {
+    margin: 0 0 10px;
+    color: #dddddd;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.player-pause-screen__overview {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: #c9c9d4;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-line-clamp: 5;
+    -webkit-box-orient: vertical;
+}
+
+// A player under the compact width (an inline player on a detail page) keeps
+// the screen, smaller; a tiny one leaves it out, as the old mini-player did.
+@container player-controls (max-width: 719px) {
+    :host {
+        padding: 0 24px;
+    }
+
+    .player-pause-screen__text {
+        max-width: 340px;
+    }
+
+    .player-pause-screen__kicker {
+        font-size: 11px;
+    }
+
+    .player-pause-screen__title {
+        margin: 4px 0 2px;
+        font-size: 26px;
+    }
+
+    .player-pause-screen__line {
+        margin: 0 0 6px;
+        font-size: 14px;
+    }
+
+    .player-pause-screen__overview {
+        font-size: 12.5px;
+        -webkit-line-clamp: 3;
+    }
+}
+
+@container player-controls (max-width: 479px) {
+    :host {
+        display: none;
+    }
+}
+
+@container player-controls (max-height: 239px) {
+    :host {
+        display: none;
+    }
+}
+
+@keyframes player-pause-screen-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes player-pause-screen-rise {
+    from {
+        transform: translateY(8px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :host,
+    .player-pause-screen__text {
+        animation: none;
+    }
+}

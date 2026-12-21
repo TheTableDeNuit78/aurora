@@ -1,0 +1,134 @@
+<div class="content-card">
+    <!-- The activation surface is its own element so the Remove control
+         below stays a sibling: an interactive control nested inside a
+         role="button" is an invalid accessibility structure. -->
+    <div
+        class="content-card__activation"
+        role="button"
+        tabindex="0"
+        [attr.aria-label]="title()"
+        [attr.aria-disabled]="disabled() || null"
+        appSheetPrefetch
+        [sheetPrefetchOff]="disabled() || type() === 'live'"
+        (sheetPrefetch)="cardPrefetch.emit($event)"
+        (click)="onCardClick()"
+        (keydown.enter)="onCardKey($event)"
+        (keydown.space)="onCardKey($event)"
+    >
+        <div class="thumbnail-wrapper">
+            @if (poster(); as src) {
+                <!-- One <img> per address, as Films' cards: a broken one is
+                     hidden, the next one is drawn by its own. -->
+                @for (cover of [{ src }]; track cover.src) {
+                    <img
+                        [src]="cover.src"
+                        [alt]="title()"
+                        (error)="artwork.broke($event, cover.src)"
+                        [appPosterDrawn]="artwork"
+                        class="poster"
+                        loading="lazy"
+                        decoding="async"
+                    />
+                }
+            } @else if (showPlaceholder()) {
+                <div class="poster-placeholder">
+                    <mat-icon [svgIcon]="getPlaceholderIcon()" />
+                </div>
+            } @else {
+                <img
+                    src="./assets/images/default-poster.png"
+                    [alt]="title()"
+                    class="poster"
+                    loading="lazy"
+                    decoding="async"
+                />
+            }
+
+            @if (postersOnly()) {
+                <!-- Hover/focus caption for the posters-only wall; pinned open
+                     when the cover cannot identify the item on its own. -->
+                <div
+                    class="cover-title-overlay"
+                    [class.cover-title-overlay--pinned]="artworkMissing()"
+                    aria-hidden="true"
+                >
+                    <span class="cover-title-overlay__text">{{ title() }}</span>
+                </div>
+            }
+
+            @if (typeBadge() && showTypeBadge()) {
+                <span class="type-badge" [class]="type()">
+                    {{ typeBadge() }}
+                </span>
+            }
+
+            @if (language(); as language) {
+                <!-- As on Films (`.posterLangue`): the language framed on the
+                     poster's bottom right, out of the name under it. -->
+                <span
+                    class="content-card__language"
+                    data-test-id="content-card-language"
+                    aria-hidden="true"
+                    >{{ language }}</span
+                >
+            }
+        </div>
+
+        @if (aurora() && !disabled() && !postersOnly()) {
+            <!-- The old `.cardOverlay` and `.cardPlay` (46px). -->
+            <span class="content-card__veil" aria-hidden="true">
+                <span class="content-card__play">
+                    <mat-icon svgIcon="chevron_right" />
+                </span>
+            </span>
+        }
+
+        @if (!postersOnly()) {
+            <div class="card-info">
+                <h3>{{ shownTitle() }}</h3>
+                @if (statusLabel()) {
+                    <p class="date-info" data-testid="favorite-catalog-status">
+                        {{ statusLabel() }}
+                    </p>
+                } @else if (date() && !aurora()) {
+                    <p class="date-info">
+                        {{
+                            date()
+                                | date
+                                    : 'd MMM, HH:mm'
+                                    : undefined
+                                    : currentLocale()
+                        }}
+                    </p>
+                }
+            </div>
+        }
+    </div>
+
+    @if (showRemoveButton() && aurora()) {
+        <!-- A favourite's star (`.favBtn.on`, 30px, #ffcf4a): Remove's
+             name and click, bottom left of the poster as on Films and Series
+             (C94 A, C68 A) — in a zone the poster's size, as theirs. -->
+        <span class="content-card__fav-zone"
+            ><button
+                type="button"
+                class="remove-button content-card__fav"
+                [attr.title]="removeTooltip() || ('REMOVE' | translate)"
+                [attr.aria-label]="removeTooltip() || ('REMOVE' | translate)"
+                (click)="onRemoveClick($event)"
+            >
+                <mat-icon svgIcon="star" /></button
+        ></span>
+    } @else if (showRemoveButton()) {
+        <button
+            mat-icon-button
+            type="button"
+            class="remove-button"
+            [matTooltip]="removeTooltip() || ('REMOVE' | translate)"
+            [attr.aria-label]="removeTooltip() || ('REMOVE' | translate)"
+            (click)="onRemoveClick($event)"
+        >
+            <mat-icon svgIcon="close" />
+        </button>
+    }
+</div>

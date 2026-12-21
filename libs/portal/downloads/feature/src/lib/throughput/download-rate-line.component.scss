@@ -1,0 +1,21 @@
+// Plain inline text with real spaces, so a screen reader hears
+// « 8,4 Mo/s 1,2 Go sur 3,1 Go reste 3 min 48 », words apart.
+:host {
+    display: inline;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.rate-line__rate {
+    color: var(--app-heading-color);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.rate-line__dot {
+    color: var(--app-muted-color);
+}
+
+.rate-line__remaining {
+    white-space: nowrap;
+}

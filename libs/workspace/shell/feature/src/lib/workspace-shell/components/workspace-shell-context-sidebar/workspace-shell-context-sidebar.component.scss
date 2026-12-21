@@ -1,0 +1,255 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+:host([hidden]) {
+    display: none;
+}
+
+// Dismiss affordance for the phone drawer; the desktop sidebar is not
+// dismissable, so the whole row only exists below the breakpoint.
+.context-drawer-header {
+    display: none;
+}
+
+.context-panel {
+    // No divider line: the panel and the content surface differ in colour,
+    // and the content's shadow and rounded corner mark the edge. The border
+    // stays transparent so the panel keeps its width and the resize handle
+    // its place.
+    border-right: 1px solid transparent;
+    background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    // Fills the host as a flex item rather than with `height: 100%`: without
+    // a border-box reset that height excludes the padding, so the panel ran
+    // its bottom padding past the window edge and items sat on it.
+    flex: 1 1 auto;
+    padding: 12px;
+    width: 300px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    transition:
+        width 180ms ease,
+        padding 180ms ease;
+}
+
+.context-panel--collapsed {
+    width: 0 !important;
+    min-width: 0 !important;
+    // !important: the `--route` variant sets its padding
+    // later in the cascade at equal specificity, and 22px of padding left a
+    // visible empty strip beside the channels rail while "collapsed".
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+
+    .resize-handle {
+        display: none;
+    }
+}
+
+// Back on the PC from the phone's drawer, the column's width and padding
+// change at once — the drawer's whole width to the PC's own, or to 0 folded
+// — and the transition above, there for a fold, played that change: the
+// folded column showed again, then slid away, the grid moving about 200 px
+// (3R-COLONNE-CACHEE-REVIENT-EN-ELARGISSANT-F5). `drawer-layout` follows the
+// breakpoint two frames late (drawer-layout.ts): still set at the first
+// style after the drawer is left, it holds the transition off there only.
+// Inside the drawer the column never needs it: its width is forced there.
+:host(.drawer-layout) .context-panel {
+    transition: none;
+}
+
+.context-panel--route {
+    padding: 12px 10px 10px 12px;
+    overflow: visible;
+}
+
+// Films' showcase (T7a F3): the old column (films.md § 2.4, § 5.2) on the
+// page's own background, its width counting its whole box (260px: 234 of
+// content, 10 of margin, the 16px scrollbar), then a 7px handle whose 3px
+// line takes the iris under the pointer. The panel lays out the inside.
+.context-panel--showcase {
+    box-sizing: border-box;
+    padding: 0;
+    gap: 0;
+    border-right: none;
+    background: transparent;
+
+    .resize-handle {
+        right: -7px;
+        width: 7px;
+
+        &::before {
+            inset: 0 2px;
+            width: auto;
+            border-radius: 3px;
+            background: var(--app-separator, #24242e);
+            transform: none;
+            transition: background 130ms;
+        }
+
+        &:hover::before,
+        &:active::before {
+            background: var(--app-iris-focus-ring, var(--app-focus-ring));
+        }
+    }
+
+    .resize-handle__line,
+    .resize-handle__grip {
+        display: none;
+    }
+}
+
+.context-panel--route app-workspace-context-panel {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+// Below this width the sidebar leaves the layout entirely and becomes an
+// off-canvas drawer: position: fixed takes the host out of the shell grid, so
+// the route content owns the full pane, and the workspace shell slides the
+// drawer in by toggling the `drawer-open` class on this host. Hidden state
+// uses visibility (delayed until the slide-out finishes) so the off-screen
+// panel can't be tabbed or scrolled into.
+@media (max-width: 640px) {
+    :host {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        // Narrower than the viewport so the backdrop stays tappable — it is
+        // one of the two ways to close the drawer.
+        width: min(320px, 85vw);
+        // Above every routed/app surface (settings action bar 100, EPG and
+        // update panels 900/901 — inert removes them from interaction but
+        // not from paint order), below the CDK overlay container (1000):
+        // dialogs opened from inside the drawer, e.g. Manage categories,
+        // must stack on top of it.
+        z-index: 951;
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition:
+            transform 200ms ease,
+            visibility 0s linear 200ms;
+        box-shadow: 8px 0 24px rgba(0, 0, 0, 0.3);
+    }
+
+    :host(.drawer-open) {
+        transform: translateX(0);
+        visibility: visible;
+        transition:
+            transform 200ms ease,
+            visibility 0s;
+    }
+
+    // Narrowing from the PC, the column turns into the closed drawer at
+    // once: its slide out, kept for a drawer the user closes, carried the
+    // column over the page for 200 ms. Until `drawer-layout` follows the
+    // breakpoint, two frames on, the drawer has no transition.
+    :host(:not(.drawer-layout)) {
+        transition: none;
+    }
+
+    :host {
+        display: flex;
+        flex-direction: column;
+        background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
+    }
+
+    .context-drawer-header {
+        display: flex;
+        justify-content: flex-end;
+        padding: 8px 8px 0;
+        flex-shrink: 0;
+    }
+
+    .context-drawer-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border: none;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--app-on-surface, var(--mat-sys-on-surface));
+        cursor: pointer;
+
+        &:hover {
+            background: var(--app-card-hover-bg, rgba(255, 255, 255, 0.08));
+        }
+    }
+
+    // `!important` is required because ResizableDirective writes the
+    // persisted desktop width as an inline style. Dragging is meaningless
+    // inside the drawer, so the handle goes away with it.
+    .context-panel {
+        width: 100% !important;
+        max-width: none !important;
+        // There is no global border-box reset, so the panel's own padding
+        // would push a 100%-wide panel past the drawer.
+        box-sizing: border-box;
+        // The close-button row above takes its share; the panel fills the
+        // rest of the drawer column.
+        height: auto;
+        flex: 1 1 auto;
+        min-height: 0;
+        // Forced to the drawer's width, the column has nothing to slide
+        // here; entering, its PC width would have slid to the drawer's.
+        transition: none;
+    }
+
+    // The live layout's collapse toggle folds the panel away beside the
+    // content on desktop. Inside the drawer that state is meaningless — the
+    // user explicitly opened it — and honouring it would show an empty strip.
+    .context-panel--collapsed {
+        width: 100% !important;
+        min-width: 0 !important;
+        padding: 12px 10px 10px 12px;
+    }
+
+    .context-panel :is(.resize-handle) {
+        display: none;
+    }
+
+    .context-panel--route {
+        overflow: hidden;
+    }
+
+    // In the drawer, the showcase column keeps the drawer's inset.
+    .context-panel--showcase {
+        padding: 12px 10px 10px 12px;
+    }
+
+    // On a phone held upright, Films' and Séries' drawer is their category
+    // page (T-CATEGORIES, `categories-tel.png`): the whole width, on the
+    // page's background, above the bottom bar, which stays usable; it comes
+    // from the right like a page, and its ‹ replaces the drawer's ✕. The
+    // shell sets the class on a phone only (`touchPhone`).
+    :host(.category-page) {
+        width: 100%;
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+        box-shadow: none;
+        background: var(--app-content-bg, var(--mat-sys-surface));
+
+        .context-drawer-header {
+            display: none;
+        }
+
+        .context-panel--showcase {
+            padding: 14px 16px 0;
+        }
+    }
+
+    :host(.category-page:not(.drawer-open)) {
+        transform: translateX(100%);
+    }
+}

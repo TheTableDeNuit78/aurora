@@ -1,0 +1,232 @@
+<!-- The old Aurora's « Catégories à afficher » (films.md § 2.5, § 5.5); its
+     changes wait for IPTVnator's Save. -->
+<app-dialog-shell
+    [heading]="'XTREAM.CATEGORY_MANAGEMENT.TITLE' | translate"
+    bodyLayout="column"
+    [showClose]="!isSaving()"
+>
+    <div class="category-management">
+        @if (isLoading()) {
+            <div class="loading-container">
+                <mat-spinner diameter="40" />
+                <p>{{ 'XTREAM.CATEGORY_MANAGEMENT.LOADING' | translate }}</p>
+            </div>
+        } @else {
+            <label class="search-inline">
+                <mat-icon class="search-inline__icon" svgIcon="search" />
+                <input
+                    type="search"
+                    spellcheck="false"
+                    [value]="searchTerm()"
+                    (input)="search($any($event.target).value)"
+                    [placeholder]="
+                        'XTREAM.CATEGORY_MANAGEMENT.SEARCH_PLACEHOLDER'
+                            | translate
+                    "
+                />
+                @if (searchTerm()) {
+                    <button
+                        type="button"
+                        mat-icon-button
+                        class="search-inline__clear"
+                        [attr.aria-label]="
+                            'EMBEDDED_MPV.PLAYER.CLEAR_SEARCH' | translate
+                        "
+                        (click)="clearSearch()"
+                    >
+                        <mat-icon svgIcon="close" />
+                    </button>
+                }
+            </label>
+
+            <!-- Hide/show is the PC's: in Electron, or on a phone its PC
+                 feeds; a PWA fed by the provider alone lists the categories
+                 without a selection count or bulk selection actions. -->
+            @if (supportsVisibility()) {
+                <div class="header-actions">
+                    <span class="selection-info" aria-live="polite">
+                        {{
+                            'XTREAM.CATEGORY_MANAGEMENT.SHOWN'
+                                | translate
+                                    : {
+                                          shown: selectedCount(),
+                                          total: totalCount(),
+                                      }
+                        }}
+                    </span>
+                    <div class="bulk-actions">
+                        <button
+                            type="button"
+                            class="bulk-action"
+                            [title]="selectAllTitle() | translate"
+                            (click)="selectAll()"
+                            [disabled]="isSaving() || allKeptSelected()"
+                        >
+                            {{ 'XTREAM.CATEGORY_MANAGEMENT.ALL' | translate }}
+                        </button>
+                        <button
+                            type="button"
+                            class="bulk-action"
+                            [title]="
+                                (searchTerm()
+                                    ? 'XTREAM.CATEGORY_MANAGEMENT.DESELECT_FILTERED'
+                                    : 'XTREAM.CATEGORY_MANAGEMENT.DESELECT_ALL'
+                                ) | translate
+                            "
+                            (click)="deselectAll()"
+                            [disabled]="
+                                isSaving() || filteredSelectedCount() === 0
+                            "
+                        >
+                            {{ 'XTREAM.CATEGORY_MANAGEMENT.NONE' | translate }}
+                        </button>
+                    </div>
+                </div>
+                <div class="category-notes">
+                    <p class="category-hint">
+                        {{ 'XTREAM.CATEGORY_MANAGEMENT.HINT' | translate }}
+                    </p>
+                    <!-- 4-3-TOAST-SUR-ENREGISTRER-F1: what « All » left
+                         hidden, said here while it is true (a snack-bar sat
+                         on « Save » on a phone). The region stays, empty and
+                         flat, so a screen reader hears it fill. -->
+                    <p class="category-foreign-note" role="status">
+                        @if (foreignNote.key(); as key) {
+                            <span class="category-foreign-note__text">{{
+                                key | translate: { count: foreignNote.left() }
+                            }}</span>
+                        }
+                    </p>
+                </div>
+            }
+
+            <div class="categories-list">
+                @for (group of groups(); track group.tag) {
+                    <div class="category-tag-group">
+                        @if (grouped()) {
+                            <div
+                                class="category-tag-head"
+                                (click)="
+                                    supportsVisibility() && toggleGroup(group)
+                                "
+                            >
+                                @if (supportsVisibility()) {
+                                    <mat-checkbox
+                                        [checked]="
+                                            shownIn(group) ===
+                                            group.items.length
+                                        "
+                                        [indeterminate]="
+                                            shownIn(group) > 0 &&
+                                            shownIn(group) < group.items.length
+                                        "
+                                        [aria-label]="
+                                            group.tag ??
+                                            ('XTREAM.CATEGORY_MANAGEMENT.OTHERS'
+                                                | translate)
+                                        "
+                                        (click)="$event.stopPropagation()"
+                                        (change)="toggleGroup(group)"
+                                    />
+                                }
+                                <strong>{{
+                                    group.tag ??
+                                        ('XTREAM.CATEGORY_MANAGEMENT.OTHERS'
+                                            | translate)
+                                }}</strong>
+                                @if (supportsVisibility()) {
+                                    <span class="category-tag-count"
+                                        >{{ shownIn(group) }}/{{
+                                            group.items.length
+                                        }}</span
+                                    >
+                                }
+                            </div>
+                        }
+                        @for (category of group.items; track category.id) {
+                            <div
+                                class="category-item"
+                                [attr.data-category-id]="category.xtream_id"
+                                [attr.title]="
+                                    category.foreign
+                                        ? ((category.selected
+                                              ? 'XTREAM.CATEGORY_MANAGEMENT.SHOWN_BY_HAND_HINT'
+                                              : 'XTREAM.CATEGORY_MANAGEMENT.OTHER_LANGUAGE_HINT'
+                                          ) | translate)
+                                        : null
+                                "
+                                (click)="toggleCategory(category)"
+                            >
+                                @if (supportsVisibility()) {
+                                    <mat-checkbox
+                                        [checked]="category.selected"
+                                        [aria-label]="category.name"
+                                        (click)="$event.stopPropagation()"
+                                        (change)="toggleCategory(category)"
+                                    />
+                                }
+                                <span class="category-name">{{
+                                    category.name
+                                }}</span>
+                                @if (category.foreign) {
+                                    <!-- "Show French content only" keeps it
+                                         off screen until it is checked by
+                                         hand. -->
+                                    <span class="category-language"
+                                        >·
+                                        {{
+                                            (category.selected
+                                                ? 'XTREAM.CATEGORY_MANAGEMENT.SHOWN_BY_HAND'
+                                                : 'XTREAM.CATEGORY_MANAGEMENT.OTHER_LANGUAGE'
+                                            ) | translate
+                                        }}</span
+                                    >
+                                }
+                                <span class="item-count"
+                                    >({{ getItemCount(category) }})</span
+                                >
+                            </div>
+                        }
+                    </div>
+                } @empty {
+                    <div class="empty-message">
+                        @if (searchTerm()) {
+                            {{
+                                'XTREAM.CATEGORY_MANAGEMENT.NO_RESULTS'
+                                    | translate
+                            }}
+                        } @else {
+                            {{
+                                'XTREAM.CATEGORY_MANAGEMENT.NO_CATEGORIES'
+                                    | translate
+                            }}
+                        }
+                    </div>
+                }
+            </div>
+            @if (saveFailureKey(); as key) {
+                <!-- Above « Save », until the next try: a snack-bar sat on
+                     it on a phone. -->
+                <p class="category-save-failure" role="alert">
+                    {{ key | translate }}
+                </p>
+            }
+        }
+    </div>
+    <div appDialogFooter>
+        <button mat-button (click)="cancel()" [disabled]="isSaving()">
+            {{ 'CLOSE' | translate }}
+        </button>
+        <button
+            mat-flat-button
+            (click)="save()"
+            [disabled]="isLoading() || isSaving()"
+        >
+            @if (isSaving()) {
+                <mat-spinner diameter="20" />
+            } @else {
+                {{ 'XTREAM.CATEGORY_MANAGEMENT.SAVE' | translate }}
+            }
+        </button>
+    </div>
+</app-dialog-shell>

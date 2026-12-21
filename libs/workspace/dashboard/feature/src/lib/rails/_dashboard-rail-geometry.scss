@@ -1,0 +1,272 @@
+// Geometry shared by the dashboard rail (`lib-dashboard-rail`) and its
+// loading skeleton (`lib-dashboard-rail-skeleton`): everything that decides
+// a rail's height. The skeleton draws its placeholders inside the same boxes
+// and text line boxes, so a rail that replaces its skeleton keeps the height
+// and the rails below it stay where they are.
+
+// The old Aurora's home rows (`notes/ecrans-ancien/accueil.md`, « Les
+// rangées » and « Les cartes de l'Accueil »): the title 15px above the
+// cards, a 13px title on two lines under a 132px poster, 18px between cards.
+$stack-gap: 15px;
+// The height of "See all ›" (13px / 1.5, 5px above and below): every row
+// head keeps it, with or without the button, and so does the skeleton's.
+$header-min-height: 13px * 1.5 + 2 * 5px;
+$card-stack-gap: 6px;
+$meta-gap: 0px;
+
+$card-title-font-size: 13px;
+$card-title-line-height: 1.35;
+// A title takes two lines at most, and every card keeps room for both, so
+// the cards of a row line up and a skeleton has the rail's height.
+$card-title-lines: 2;
+$card-meta-font-size: 12px;
+$card-meta-line-height: 1.5;
+
+$channel-logo-size: 40px;
+$channel-name-font-size: 14px;
+$channel-name-line-height: 1.5;
+$channel-now-font-size: 13px;
+$channel-now-line-height: 1.5;
+$channel-progress-font-size: 0.65rem;
+$channel-progress-line-height: 1.3;
+
+/// Height of one line of text set in `$font-size` / `$line-height`.
+@function line-box($font-size, $line-height) {
+    @return $font-size * $line-height;
+}
+
+/// Card size tokens, read from the cover-size setting (`_cover-size.scss`).
+/// The old Aurora's home posters are 132px where its grids are 172px: the
+/// setting's size scaled by the same ratio (132px at the default "medium"),
+/// so "small" and "large" still shrink and grow them. 18px between cards.
+@mixin host-tokens {
+    --rail-card-width: calc(var(--cover-rail-width, 172px) * 132 / 172);
+    --rail-gap: 18px;
+    // The old Aurora's poster corner (`--r-md`).
+    --rail-radius: 14px;
+    // How far the scrolling track bleeds past the viewport: room for a
+    // card's focus ring (2px outline + 3px offset) and its 5% hover growth
+    // (5px on a 198px poster), so neither is clipped. The negative margin
+    // takes it back on the top and the sides; below, it stays, as the old
+    // rows kept 10px under their cards before the scrollbar.
+    --rail-bleed: 10px;
+}
+
+/// The rail itself: header above the track.
+@mixin stack {
+    display: flex;
+    flex-direction: column;
+    gap: $stack-gap;
+}
+
+/// The title, then "See all ›" 11px after it: nothing at the right edge.
+@mixin header-box {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 11px;
+    padding: 0;
+    min-height: $header-min-height;
+}
+
+/// The track bleeds by `--rail-bleed` on every side and takes it back with a
+/// negative margin, except below: the old rows kept 10px under their cards.
+@mixin track-box {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--rail-gap);
+    padding: var(--rail-bleed);
+    margin: calc(-1 * var(--rail-bleed)) calc(-1 * var(--rail-bleed)) 0;
+}
+
+/// The old rows' visible scrollbar (`::-webkit-scrollbar`, 16px). A row
+/// always keeps its room, scrolling or not (`overflow-x: scroll`, a clear
+/// track): shown only when it overflowed, a full row was 16px taller than
+/// its skeleton and every row below moved down when the cards arrived
+/// (e2e skeleton-geometry, 17 Nov 2026: 326.59 against 310.59).
+$scrollbar-size: 16px;
+
+/// That room: the row's own scrollbar, always there; the skeleton, which
+/// must not scroll nor take the keyboard, stands in for it with padding.
+@mixin scrollbar-room($stand-in: false) {
+    @if $stand-in {
+        padding-bottom: calc(var(--rail-bleed) + #{$scrollbar-size});
+    } @else {
+        overflow-x: scroll;
+
+        &::-webkit-scrollbar {
+            width: $scrollbar-size;
+            height: $scrollbar-size;
+        }
+    }
+}
+
+/// Live channel cards: a logo, the name and the programme on one row.
+@mixin channel-track-tokens {
+    --rail-card-width: 224px;
+    --rail-gap: 18px;
+}
+
+// ── Cover cards: artwork, then the title and meta lines ────────────────────
+@mixin card-box {
+    // `min-width: 0` keeps a long title from widening the flex item past
+    // its basis (flex items default to `min-width: auto`).
+    flex: 0 0 var(--rail-card-width);
+    width: var(--rail-card-width);
+    max-width: var(--rail-card-width);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--rail-radius);
+}
+
+@mixin card-stack {
+    display: flex;
+    flex-direction: column;
+    gap: $card-stack-gap;
+    min-width: 0;
+}
+
+/// The artwork frame; its aspect ratio comes from the rail's
+/// `aspectRatio` input. The old Aurora's poster: a 1px `--border` edge
+/// (#24242e in the Aurora theme).
+@mixin art-frame {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--rail-radius);
+    border: 1px solid var(--app-widget-header-border, rgba(255, 255, 255, 0.05));
+}
+
+@mixin meta-stack {
+    display: flex;
+    flex-direction: column;
+    gap: $meta-gap;
+    padding: 0 2px;
+    min-width: 0;
+}
+
+@mixin card-title-type {
+    font-size: $card-title-font-size;
+    line-height: $card-title-line-height;
+}
+
+/// The title's two lines, reserved whether it needs one or two.
+@function card-title-box() {
+    @return line-box($card-title-font-size, $card-title-line-height) *
+        $card-title-lines;
+}
+
+@mixin card-meta-type {
+    font-size: $card-meta-font-size;
+    line-height: $card-meta-line-height;
+}
+
+/// The meta row is one meta line tall even when it holds only a chip.
+@mixin card-meta-row-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: line-box($card-meta-font-size, $card-meta-line-height);
+}
+
+// ── Channel cards: the logo, then the name over the programme ──────────────
+// The old Aurora's `.chaineCard`: one row, a filled card with no border.
+// IPTVnator's live progress row is not shown there. Its 224px held the
+// padding (`* { box-sizing: border-box }` there): without it, the card was
+// 252px (e2e dashboard-channel-card, 21 Nov 2026).
+@mixin channel-card-box {
+    padding: 12px 14px;
+    border: 0;
+    border-radius: var(--rail-radius);
+    box-sizing: border-box;
+}
+
+@mixin channel-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+@mixin channel-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+@mixin channel-logo-box {
+    flex: 0 0 auto;
+    width: $channel-logo-size;
+    height: $channel-logo-size;
+    border-radius: 12px;
+}
+
+@mixin channel-meta-stack {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+@mixin channel-name-type {
+    font-size: $channel-name-font-size;
+    line-height: $channel-name-line-height;
+}
+
+@mixin channel-now-type {
+    font-size: $channel-now-font-size;
+    line-height: $channel-now-line-height;
+}
+
+// ── A phone held upright (3R-TEL-ACCUEIL-F5) ───────────────────────────────
+// Its mock (`notes/maquettes-appareils/maquettes/accueil.html`; `.rangee`,
+// `.rang`, `.carte-reprendre` and `.tuile-chaine` of `appareils.css`): 112px
+// posters, 252px resume cards, 152px channel tiles, 12px between the cards
+// and under a row's head; the rows run to the screen's edges, with no
+// scrollbar. The posters keep their title under them and their language at
+// the bottom right, as on the PC (C265 a). The query is the shell's
+// `TOUCH_PHONE_MEDIA` (`libs/workspace/shell/util/src/lib/touch-phone.ts`),
+// which this library cannot import.
+$phone-media: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
+$phone-stack-gap: 12px;
+$phone-card-gap: 12px;
+$phone-poster-width: 112px;
+$phone-resume-width: 252px;
+$phone-channel-width: 152px;
+// Under the cards: the mock's 2px, no scrollbar room.
+$phone-track-foot: 2px;
+
+@mixin phone-host-tokens {
+    --rail-card-width: #{$phone-poster-width};
+    --rail-gap: #{$phone-card-gap};
+}
+
+@mixin phone-channel-track-tokens {
+    --rail-card-width: #{$phone-channel-width};
+    --rail-gap: #{$phone-card-gap};
+}
+
+/// The row runs to the screen's edges: the page's gutter (`--dashboard-gutter`,
+/// 16px on a phone) taken back on both sides and given to the first and the
+/// last card, where a swipe stops too.
+@mixin phone-track-box {
+    margin-inline: calc(-1 * var(--dashboard-gutter, 16px));
+    padding-inline: var(--dashboard-gutter, 16px);
+    padding-bottom: $phone-track-foot;
+    scroll-padding-inline: var(--dashboard-gutter, 16px);
+}
+
+/// One progress-text line tall, with or without the time range.
+@mixin channel-progress-row-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: $channel-progress-font-size;
+    line-height: $channel-progress-line-height;
+    min-height: line-box(
+        $channel-progress-font-size,
+        $channel-progress-line-height
+    );
+}

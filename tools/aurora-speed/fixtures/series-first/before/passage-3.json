@@ -1,0 +1,38 @@
+{
+ "port": "9342",
+ "debut": "2026-11-27T07:05:05.488Z",
+ "demarrage": {
+  "premierRegard": 214,
+  "introFinie": 3319,
+  "accueilContenu": 408,
+  "accueilComplet": 420,
+  "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-films/resources/app.asar/web/workspace/dashboard"
+ },
+ "etapes": [
+  {
+   "ecran": "series",
+   "contenu": 544,
+   "complet": 544,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-films/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/series",
+   "duree": 548,
+   "tour": 1
+  },
+  {
+   "ecran": "direct",
+   "contenu": 34,
+   "complet": 66,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-films/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/live",
+   "duree": 70,
+   "tour": 1
+  },
+  {
+   "ecran": "series",
+   "contenu": 29,
+   "complet": 46,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-films/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/series",
+   "duree": 57,
+   "tour": 2
+  }
+ ],
+ "fin": "2026-11-27T07:05:17.305Z"
+}

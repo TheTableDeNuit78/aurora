@@ -1,0 +1,43 @@
+<div class="error-view" [class.error-view--error]="viewType() === 'ERROR'">
+    @if (showIllustration()) {
+        @if (viewType() === 'ERROR') {
+            <mat-icon class="error-view__icon" svgIcon="warning" />
+        } @else {
+            <mat-icon class="error-view__icon" svgIcon="search" />
+        }
+    }
+    <div class="error-view__copy">
+        <h3 class="error-view__title">{{ title() }}</h3>
+        @if (description()) {
+            <p class="error-view__description">{{ description() }}</p>
+        }
+    </div>
+
+    <!-- The host's own way out (« Réessayer ») comes first, as the old
+         `ErrorState`'s button; the row hides when it holds nothing. -->
+    <div class="error-view__actions">
+        <ng-content />
+        @if (showActionButtons()) {
+            <button type="button" class="error-view__button" routerLink="/">
+                <mat-icon svgIcon="home" />
+                {{ 'PORTALS.ERROR_VIEW.HOME' | translate }}
+            </button>
+            <button
+                type="button"
+                class="error-view__button"
+                (click)="openPlaylistDetails()"
+            >
+                <mat-icon svgIcon="settings" />
+                {{ 'PORTALS.ERROR_VIEW.PLAYLIST_SETTINGS' | translate }}
+            </button>
+            <button
+                type="button"
+                class="error-view__button error-view__button--danger"
+                (click)="removeClicked()"
+            >
+                <mat-icon svgIcon="delete" />
+                {{ 'PORTALS.ERROR_VIEW.DELETE' | translate }}
+            </button>
+        }
+    </div>
+</div>

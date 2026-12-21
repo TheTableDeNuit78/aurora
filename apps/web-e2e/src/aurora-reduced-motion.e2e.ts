@@ -1,0 +1,198 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { configureMockProviderBackend } from './provider-target-route';
+import { createPwaMockIdentity } from './pwa-mock-state';
+import {
+    addXtreamPortal,
+    interceptXtreamRequests,
+} from './xtream-series-playback.fixture';
+
+/**
+ * When Windows turns its animations off, nothing moves on the four screens
+ * (C162 c, Hugo, 28 Nov 2026 at 01:30: « 162 C »). The rule is
+ * `apps/web/src/styles.scss` (« prefers-reduced-motion »): the old Aurora's
+ * one rule (`styles.css:318-330`), better — the pseudo-elements, one
+ * iteration, no smooth scroll. 54 of the 132 sheets that animate have no rule
+ * of their own, so without it a hover on a card, a category's reload or a
+ * sheet's rows still move.
+ *
+ * Every animation frame, the page lists `document.getAnimations()` — CSS
+ * animations, CSS transitions and the ones the code starts — and keeps each
+ * running one that lasts more than 1 ms. Under the rule every CSS one lasts
+ * 0.001 ms; the code's own (head-glide, season-fade, layout-slide, the hero)
+ * never start under prefers-reduced-motion. Its mutant: the rule taken out of
+ * styles.scss, this test falls (28 Nov 2026, the 5th window).
+ */
+test.use({
+    serviceWorkers: 'block',
+    testIdAttribute: 'data-test-id',
+    reducedMotion: 'reduce',
+    viewport: { width: 1600, height: 900 },
+});
+
+type Moved = {
+    type: string;
+    name: string;
+    target: string;
+    ms: string;
+};
+
+/** Installed before every page: the running animations longer than 1 ms. */
+function watchAnimations(): void {
+    const w = window as unknown as { __moved: Moved[] };
+    w.__moved = [];
+    const seen = new Set<string>();
+    const describeTarget = (el: Element | null | undefined): string => {
+        if (!el) return '?';
+        const cls =
+            typeof el.className === 'string' && el.className.trim()
+                ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.')
+                : '';
+        return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + cls;
+    };
+    const tick = (): void => {
+        for (const a of document.getAnimations()) {
+            if (a.playState !== 'running') continue;
+            const effect = a.effect as KeyframeEffect | null;
+            const timing = effect?.getComputedTiming();
+            const active = Number(timing?.activeDuration ?? 0);
+            if (!(active > 1)) continue;
+            const anim = a as Animation & {
+                animationName?: string;
+                transitionProperty?: string;
+            };
+            const name =
+                anim.animationName ?? anim.transitionProperty ?? a.id ?? '';
+            const target =
+                describeTarget(effect?.target) + (effect?.pseudoElement ?? '');
+            const key = `${a.constructor.name}|${name}|${target}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            w.__moved.push({
+                type: a.constructor.name,
+                name,
+                target,
+                ms: Number.isFinite(active) ? String(Math.round(active)) : '∞',
+            });
+        }
+        requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+}
+
+/**
+ * Every request of the screen over — its lists, its posters, its fonts —
+ * before the hunt: a poster that lands late starts its own fade, and no one
+ * element says « all of it is in ».
+ */
+async function settled(page: Page): Promise<void> {
+    // eslint-disable-next-line playwright/no-networkidle -- the screen's every request, not one element (see above)
+    await page.waitForLoadState('networkidle');
+}
+
+async function moved(page: Page): Promise<Moved[]> {
+    return page.evaluate(
+        () => (window as unknown as { __moved?: Moved[] }).__moved ?? []
+    );
+}
+
+/** Hovers the first visible cards one by one: their lift, their shade. */
+async function hoverCards(page: Page, selector: string): Promise<void> {
+    const cards = page.locator(selector);
+    const n = Math.min(await cards.count(), 4);
+    for (let i = 0; i < n; i++) {
+        const card = cards.nth(i);
+        if (!(await card.isVisible())) continue;
+        await card.hover();
+        await page.waitForTimeout(250);
+    }
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(250);
+}
+
+const CATEGORY = 'app-workspace-context-panel .category-item:visible';
+
+test('@xtream nothing moves on the four screens when Windows turns animations off', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    const { username, password } = createPwaMockIdentity(
+        testInfo.parallelIndex
+    );
+    await page.addInitScript(watchAnimations);
+    await configureMockProviderBackend(page);
+    await page.goto('/');
+    await interceptXtreamRequests(page);
+    await addXtreamPortal(page, { username, password });
+    const base = page.url().replace(/\/vod(?:[/?#].*)?$/, '');
+    expect(base).toMatch(/\/xtreams\/[^/]+$/);
+    expect(
+        await page.evaluate(
+            () => matchMedia('(prefers-reduced-motion: reduce)').matches
+        )
+    ).toBe(true);
+
+    const found: Record<string, Moved[]> = {};
+
+    await test.step('Accueil', async () => {
+        await page.goto('/workspace/dashboard');
+        await expect(page.locator('main').first()).toBeVisible({
+            timeout: 20_000,
+        });
+        await settled(page);
+        await hoverCards(page, 'main mat-card, main a[href*="/xtreams/"]');
+        found['Accueil'] = await moved(page);
+    });
+
+    for (const [screen, path] of [
+        ['Films', 'vod'],
+        ['Séries', 'series'],
+    ] as const) {
+        await test.step(screen, async () => {
+            await page.goto(`${base}/${path}`);
+            await page.locator(CATEGORY).first().click({ timeout: 20_000 });
+            const cards = page.locator('.category-content-layout mat-card');
+            await expect(cards.first()).toBeVisible({ timeout: 20_000 });
+            await settled(page);
+            await hoverCards(page, '.category-content-layout mat-card');
+            // a category's reload, then the sheet and its rows
+            await page.locator(CATEGORY).nth(1).click();
+            await expect(cards.first()).toBeVisible({ timeout: 20_000 });
+            await cards.first().click();
+            await expect(
+                page.locator('app-portal-detail-shell').first()
+            ).toBeVisible({ timeout: 20_000 });
+            await settled(page);
+            await page.waitForTimeout(500);
+            await hoverCards(
+                page,
+                'app-portal-detail-shell button:visible, app-portal-detail-shell mat-card'
+            );
+            found[screen] = await moved(page);
+        });
+    }
+
+    await test.step('Direct', async () => {
+        await page.goto(`${base}/live`);
+        await page.locator(CATEGORY).first().click({ timeout: 20_000 });
+        const tiles = page.locator('#live-channel-tiles mat-card');
+        await expect(tiles.first()).toBeVisible({ timeout: 20_000 });
+        await settled(page);
+        await hoverCards(page, '#live-channel-tiles mat-card');
+        await page.locator(CATEGORY).nth(1).click();
+        await expect(tiles.first()).toBeVisible({ timeout: 20_000 });
+        await page.waitForTimeout(500);
+        found['Direct'] = await moved(page);
+    });
+
+    await testInfo.attach('animations-vues.json', {
+        body: JSON.stringify(found, null, 2),
+        contentType: 'application/json',
+    });
+    expect(found).toEqual({
+        Accueil: [],
+        Films: [],
+        Séries: [],
+        Direct: [],
+    });
+});

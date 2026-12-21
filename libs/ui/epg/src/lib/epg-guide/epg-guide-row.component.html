@@ -1,0 +1,143 @@
+<div class="epg-guide-row__channel-cell" role="gridcell">
+    <div
+        class="epg-guide-row__channel"
+        role="button"
+        data-epg-guide-grid
+        [attr.tabindex]="channelTabIndex()"
+        [attr.aria-label]="channel().name"
+        [attr.aria-pressed]="active()"
+        (focus)="focusRequested.emit(null)"
+        (click)="onChannelClick($event)"
+        (dblclick)="commitGesture()"
+    >
+        <!-- Its letters, not a TV icon (`guide-tv.html` `.logo.l28`, as the
+             Direct list): a hundred identical icons tell no channel apart.
+             A logo that fails to load leaves its letters too. -->
+        <span class="epg-guide-row__logo">
+            @if (logoUrl(); as logo) {
+                <img
+                    [src]="logo"
+                    alt=""
+                    loading="lazy"
+                    (error)="onLogoError(logo)"
+                />
+            } @else {
+                <span class="epg-guide-row__initials">{{ initials() }}</span>
+            }
+        </span>
+        <!-- Idée 2 (guide-tv.html): the name alone; the watched channel
+             says « Tu regardes » above it, its lane already shows the rest. -->
+        <span class="epg-guide-row__name">
+            @if (active()) {
+                <small>{{ 'EPG.GUIDE.PLAYING' | translate }}</small>
+            }
+            <b>{{ channel().name }}</b>
+        </span>
+    </div>
+</div>
+
+<div
+    class="epg-guide-row__lane"
+    role="gridcell"
+    [style.width.px]="trackWidthPx()"
+>
+    <!-- Idée 2: what the provider does not give is a hatched band, its words
+         kept in view beside the channel column while the lane scrolls. -->
+    @if (status() === 'error') {
+        <span class="epg-guide-row__empty"
+            ><span>{{ 'EPG.ERROR' | translate }}</span></span
+        >
+    } @else if (showEmpty()) {
+        <span class="epg-guide-row__empty"
+            ><span>{{ emptyKey() | translate }}</span></span
+        >
+    } @else if (isLoading()) {
+        <!-- #16: IPTVnator drew these 24px from the lane's start, midnight —
+             out of view once the guide scrolls to now. One band over the whole
+             lane keeps them beside the channel column, as the hatched band's
+             words; same widths and gaps as before. -->
+        <span class="epg-guide-row__loading" aria-hidden="true"
+            ><span class="epg-guide-row__loading-track"
+                ><span
+                    class="epg-guide-row__skeleton"
+                    style="width: 180px"
+                ></span
+                ><span
+                    class="epg-guide-row__skeleton"
+                    style="width: 260px; margin-left: 16px"
+                ></span
+                ><span
+                    class="epg-guide-row__skeleton"
+                    style="width: 200px; margin-left: 20px"
+                ></span></span
+        ></span>
+    }
+    @for (item of blocks(); track item.key; let index = $index) {
+        @let replay = item.canCatchUp && item.block.when === 'past';
+        <div
+            class="epg-guide-row__block"
+            role="button"
+            data-epg-guide-grid
+            [attr.tabindex]="blockTabIndex(index)"
+            (focus)="focusRequested.emit(index)"
+            [attr.data-tier]="item.tier"
+            [class.is-past]="item.block.when === 'past'"
+            [class.is-now]="item.block.when === 'now'"
+            [class.is-future]="item.block.when === 'future'"
+            [class.is-playing]="active() && item.block.when === 'now'"
+            [class.is-cut-right]="rightCut().includes(item.key)"
+            [class.has-replay]="replay"
+            [class.is-focused]="focusedBlock() === index"
+            [style.left.px]="item.leftPx"
+            [style.width.px]="item.widthPx"
+            [matTooltip]="
+                item.tier === 'micro' || item.tier === 'narrow'
+                    ? item.block.program.title
+                    : ''
+            "
+            [attr.aria-label]="item.block.program.title"
+            (click)="onBlockClick(item, index, $event)"
+            (dblclick)="onBlockDoubleClick(item)"
+        >
+            <!-- Idée 2: the title first, then « HH:MM – HH:MM · catégorie »;
+                 no « on now » tag nor fill — the now line says it. One
+                 sticky box holds both, so a programme begun before the
+                 visible lane keeps them beside the channel column (#19). -->
+            <span class="epg-guide-row__words">
+                <span class="epg-guide-row__title">{{
+                    item.block.program.title
+                }}</span>
+                <span class="epg-guide-row__time">
+                    {{ item.block.startMs | date: 'HH:mm' }}
+                    @if (density() === 'comfortable') {
+                        &ndash; {{ item.block.stopMs | date: 'HH:mm' }}
+                        @if (item.block.program.category; as category) {
+                            &middot; {{ category }}
+                        }
+                    }
+                </span>
+            </span>
+            @if (replay) {
+                <button
+                    type="button"
+                    class="epg-guide-row__watch"
+                    (click)="onWatchClick($event, item)"
+                    [attr.aria-label]="'EPG.TIMELINE.WATCH' | translate"
+                >
+                    <mat-icon svgIcon="replay" />
+                </button>
+            }
+        </div>
+    }
+    @if (tail(); as tail) {
+        <span
+            class="epg-guide-row__tail"
+            [style.left.px]="tail.leftPx"
+            [style.width.px]="tail.widthPx"
+            ><span>{{
+                'EPG.GUIDE.NOTHING_AFTER'
+                    | translate: { time: (tail.afterMs | date: 'HH:mm') }
+            }}</span></span
+        >
+    }
+</div>

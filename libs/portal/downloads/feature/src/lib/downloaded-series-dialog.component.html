@@ -1,0 +1,99 @@
+<app-dialog-shell
+    icon="download_done"
+    [heading]="group.title"
+    [subtitle]="
+        (episodeCountKey(currentMembers().length)
+            | translate: { count: currentMembers().length }) +
+        (group.sourceName.trim() ? ' · ' + group.sourceName : '')
+    "
+>
+    <ol class="downloaded-series-dialog__list">
+        @for (member of currentMembers(); track member.id) {
+            <li
+                class="downloaded-series-dialog__episode"
+                [attr.data-test-id]="'downloaded-series-episode-' + member.id"
+                [attr.aria-busy]="isPending(member) ? 'true' : null"
+            >
+                <div class="downloaded-series-dialog__identity">
+                    <span class="downloaded-series-dialog__name">
+                        @if (episodeLabel(member); as label) {
+                            <span class="downloaded-series-dialog__number">{{
+                                label
+                            }}</span>
+                            ·
+                        }
+                        <span class="downloaded-series-dialog__title">{{
+                            episodeName(member) ||
+                                ('PORTALS.DETAIL.EPISODE_NUMBER'
+                                    | translate
+                                        : { episode: member.episodeNumber })
+                        }}</span>
+                    </span>
+                    <span class="downloaded-series-dialog__size">
+                        {{ formatBytes(member.bytesDownloaded) }}
+                    </span>
+                </div>
+
+                <div class="downloaded-series-dialog__actions">
+                    <button
+                        mat-flat-button
+                        type="button"
+                        [disabled]="isPending(member)"
+                        [attr.aria-label]="
+                            ('DOWNLOADS.PLAY' | translate) +
+                            ': ' +
+                            episodeIdentity(member)
+                        "
+                        (click)="emitAction('play', member)"
+                    >
+                        {{ 'DOWNLOADS.PLAY' | translate }}
+                    </button>
+                    <button
+                        mat-icon-button
+                        type="button"
+                        [disabled]="isPending(member)"
+                        [attr.aria-label]="
+                            ('DOWNLOADS.REVEAL' | translate) +
+                            ': ' +
+                            episodeIdentity(member)
+                        "
+                        [matTooltip]="'DOWNLOADS.REVEAL' | translate"
+                        (click)="emitAction('reveal', member)"
+                    >
+                        <mat-icon aria-hidden="true" svgIcon="folder_open" />
+                    </button>
+                    <button
+                        mat-icon-button
+                        type="button"
+                        [disabled]="isPending(member)"
+                        [attr.aria-label]="
+                            ('DOWNLOADS.COPY_URL' | translate) +
+                            ': ' +
+                            episodeIdentity(member)
+                        "
+                        [matTooltip]="'DOWNLOADS.COPY_URL' | translate"
+                        (click)="emitAction('copy-url', member)"
+                    >
+                        <mat-icon aria-hidden="true" svgIcon="content_copy" />
+                    </button>
+                    <button
+                        mat-icon-button
+                        type="button"
+                        [disabled]="isPending(member)"
+                        [attr.aria-label]="
+                            ('DOWNLOADS.REMOVE_FROM_DISK' | translate) +
+                            ': ' +
+                            episodeIdentity(member)
+                        "
+                        [matTooltip]="'DOWNLOADS.REMOVE_FROM_DISK' | translate"
+                        (click)="emitAction('remove', member)"
+                    >
+                        <!-- C214 a: an episode on the disk leaves with its
+                             file. -->
+                        <mat-icon aria-hidden="true" svgIcon="delete_outline" />
+                    </button>
+                </div>
+            </li>
+        }
+    </ol>
+</app-dialog-shell>

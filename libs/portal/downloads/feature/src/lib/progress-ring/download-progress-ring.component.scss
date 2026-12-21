@@ -1,0 +1,105 @@
+// The old Aurora's ring (`notes/ecrans-ancien/telechargements.md` l. 298-305,
+// l. 389-390): blue while it runs, orange in pause, grey in the queue or
+// canceled, green once done, red on a failure, on a `--border` track; the
+// figure, the check and the error icon in the arc's colour. Aurora's own
+// colours come from `--app-downloads-*`; the other themes keep theirs.
+// Static: no animation, no filter.
+:host {
+    --download-ring-color: var(
+        --app-downloads-running,
+        var(--app-selection-color)
+    );
+
+    position: relative;
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+}
+
+:host(.download-ring--paused) {
+    --download-ring-color: var(
+        --app-downloads-warn,
+        var(--app-expiry-warn-text, #f2b34a)
+    );
+}
+
+:host(.download-ring--queued),
+:host(.download-ring--canceled) {
+    --download-ring-color: var(--app-downloads-faint, var(--app-muted-color));
+}
+
+:host(.download-ring--done) {
+    --download-ring-color: var(
+        --app-downloads-ok,
+        var(--app-success-color, #38d18a)
+    );
+}
+
+:host(.download-ring--failed) {
+    --download-ring-color: var(
+        --app-downloads-danger,
+        var(--app-danger-text, #ff5d67)
+    );
+}
+
+.download-ring__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.download-ring__track,
+.download-ring__arc {
+    fill: none;
+    stroke-width: 4;
+}
+
+// `--download-ring-track`: set by a row whose own background changes (the
+// queue's, under the mouse).
+.download-ring__track {
+    stroke: var(
+        --download-ring-track,
+        var(
+            --app-downloads-line,
+            color-mix(in srgb, var(--app-heading-color) 10%, transparent)
+        )
+    );
+}
+
+.download-ring__arc {
+    stroke: var(--download-ring-color);
+    stroke-linecap: round;
+}
+
+// `.dlAnneauTexte`: 11 px, 600, digits of one width, the arc's colour.
+.download-ring__label {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    color: var(--download-ring-color);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.download-ring__check,
+.download-ring__error {
+    display: block;
+    width: 14px;
+    height: 14px;
+}
+
+.download-ring__check {
+    fill: none;
+    stroke: var(--download-ring-color);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.download-ring__error {
+    fill: var(--download-ring-color);
+}

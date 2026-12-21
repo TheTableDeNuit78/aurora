@@ -1,0 +1,117 @@
+@use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
+
+:host {
+    display: block;
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    container-type: inline-size;
+}
+
+.channels-list {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    width: 100%;
+}
+
+.scroll-viewport-portals {
+    height: 100%;
+    width: 100%;
+    padding: 4px 8px 12px;
+    box-sizing: border-box;
+
+    ::ng-deep .cdk-virtual-scroll-content-wrapper {
+        width: 100% !important;
+        max-width: 100% !important;
+        contain: layout style;
+    }
+}
+
+// The old Aurora's scrollbar, as every one of Direct (direct.md « La barre
+// de défilement (toutes) »): 16px, a #75757f thumb, not the shared thin bar
+// of `.app-scrollbar` and its arrows. The element raises the rule above that
+// doubled class (1.7, 24 Nov 2026).
+cdk-virtual-scroll-viewport.scroll-viewport-portals {
+    @include scrollbar.page;
+}
+
+.empty-search-state {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 24px;
+    text-align: center;
+    color: var(--app-muted-color);
+    animation: fade-in 0.3s ease-out;
+
+    .empty-state-icon {
+        width: 48px;
+        height: 48px;
+        font-size: 48px;
+        opacity: 0.5;
+        margin-bottom: 16px;
+    }
+
+    .empty-state-title {
+        font-size: 1.05rem;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        margin: 0 0 8px;
+        text-wrap: balance;
+    }
+
+    .empty-state-hint {
+        font-size: 0.85rem;
+        margin: 0;
+        opacity: 0.65;
+        line-height: 1.4;
+        max-width: 240px;
+        text-wrap: pretty;
+    }
+}
+
+.channels-loading-state {
+    display: grid;
+    gap: 14px;
+    height: 100%;
+    padding: 16px 12px 18px;
+}
+
+.channels-loading-state__copy {
+    padding: 0 4px;
+}
+
+.channels-loading-state__title {
+    font-size: 0.86rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--mat-sys-on-surface);
+}
+
+.channels-loading-state__list {
+    min-height: 0;
+    overflow: hidden;
+}
+
+@container (max-width: 350px) {
+    .scroll-viewport-portals {
+        padding-inline: 6px;
+    }
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

@@ -1,0 +1,352 @@
+import { computed, inject, Injectable, Signal, signal } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { Router } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
+import {
+    createLogger,
+    formatSeriesEpisodeCode,
+    getSeriesNextUp,
+    type SeriesQuickStartAction,
+} from '@iptvnator/portal/shared/util';
+import {
+    XTREAM_DATA_SOURCE,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
+import { captureHistoryOwner } from '@iptvnator/services/history-events';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import type {
+    PlaybackPositionData,
+    PlayerContentInfo,
+    ResolvedPortalPlayback,
+    XtreamCategory,
+} from '@iptvnator/shared/interfaces';
+import {
+    buildSeasonWatchedAction,
+    buildSeriesDownloadSections,
+    buildSeriesMenuSections,
+    SERIES_MENU_ACTION,
+    type SeasonContainerComponent,
+    type VodMoreMenuSection,
+} from '@iptvnator/ui/components';
+import type { XtreamSerieDetailsView } from './serial-details-playback.service';
+
+interface SerialDetailsMenuBindings {
+    readonly selectedItem: Signal<XtreamSerieDetailsView | null>;
+    readonly quickStart: Signal<SeriesQuickStartAction | null>;
+    readonly seasonContainer: Signal<SeasonContainerComponent | undefined>;
+    /** The route's category id; the name comes from the store's list. */
+    readonly categoryId: Signal<string>;
+    readonly episodePositions: Signal<
+        ReadonlyMap<number, PlaybackPositionData>
+    >;
+    /** An episode plays: its next tick would undo a reset. */
+    readonly playbackActive: Signal<boolean>;
+    readonly resetProgress: () => Promise<void>;
+}
+
+/**
+ * The Xtream series page's "…" menu (series watched toggle, reset progress,
+ * stream URL of the next episode, the category, Continue Watching) and the
+ * buttons beside it: the season watched toggle and the season download,
+ * both driven through the season container's presenters.
+ */
+@Injectable()
+export class SerialDetailsMenuService {
+    private readonly xtreamStore = inject(XtreamStore);
+    /** Optional: hosts without the data source simply get no history row. */
+    private readonly dataSource = inject(XTREAM_DATA_SOURCE, {
+        optional: true,
+    });
+    private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly router = inject(Router);
+    private readonly snackBar = inject(MatSnackBar);
+    private readonly translate = inject(TranslateService);
+    private readonly logger = createLogger('SerialDetailsMenu');
+    private readonly bindings = signal<SerialDetailsMenuBindings | null>(null);
+
+    bind(bindings: SerialDetailsMenuBindings): void {
+        this.bindings.set(bindings);
+        // The recently viewed list tells whether "Hide from Continue
+        // Watching" applies; the catalog does not load it on its own.
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        if (playlistId) {
+            this.xtreamStore.loadRecentItems({ id: playlistId });
+        }
+    }
+
+    private readonly seriesId = computed(() =>
+        Number(this.bindings()?.selectedItem()?.series_id ?? 0)
+    );
+
+    /**
+     * The episode the menu's rows act on. A completed series has a quick
+     * start too, a disabled one naming the last episode: nothing to launch
+     * or copy there.
+     */
+    private readonly startableQuickStart = computed(() => {
+        const quickStart = this.bindings()?.quickStart() ?? null;
+        return quickStart && !quickStart.disabled ? quickStart : null;
+    });
+
+    /** Any episode with a saved position: "Reset progress" applies. */
+    private readonly hasProgress = computed(
+        () => (this.bindings()?.episodePositions().size ?? 0) > 0
+    );
+
+    private readonly category = computed<Partial<XtreamCategory> | null>(() => {
+        const categoryId = this.bindings()?.categoryId() ?? '';
+        if (!categoryId) {
+            return null;
+        }
+        // Both data sources store `{ id, name, xtream_id }` (a title's
+        // `category_id` is that `id` on the desktop); the provider's shape is
+        // `{ category_id, category_name }` — the duality the film page reads.
+        const categories =
+            this.xtreamStore.serialCategories() as ReadonlyArray<{
+                category_id?: string | number;
+                category_name?: string;
+                id?: string | number;
+                name?: string;
+            }>;
+        const found = categories.find(
+            (candidate) =>
+                String(candidate.category_id ?? candidate.id) === categoryId
+        );
+        return {
+            category_id: String(found?.category_id ?? found?.id ?? categoryId),
+            category_name: found?.name ?? found?.category_name,
+        };
+    });
+
+    /** D1202: the category's name, the language of a title without a tag. */
+    readonly categoryName = computed(
+        () => this.category()?.category_name ?? null
+    );
+
+    /** Whether the series is on the dashboard's Continue Watching rail. */
+    private readonly inContinueWatching = computed(() => {
+        const seriesId = this.seriesId();
+        if (!seriesId || !this.dataSource) {
+            return false;
+        }
+        // The rail keeps a series while an unwatched episode follows the
+        // one watched last; this page's quick start may still offer an
+        // episode skipped before it.
+        const caughtUp =
+            getSeriesNextUp({
+                seasons: this.bindings()?.selectedItem()?.episodes ?? {},
+                playbackPositions:
+                    this.bindings()?.episodePositions() ?? new Map(),
+            })?.kind === 'caught-up';
+        // Xtream ids collide across live, movies and series: the row has to
+        // be the series' own.
+        return (
+            this.hasProgress() &&
+            !caughtUp &&
+            this.xtreamStore
+                .recentItems()
+                .some(
+                    (item) =>
+                        item.type === 'series' &&
+                        Number(item.xtream_id) === seriesId
+                )
+        );
+    });
+
+    /** « ✓ Saison vue », beside « ⋯ » (H26 4-5). */
+    readonly seasonWatched = computed(() => {
+        const container = this.bindings()?.seasonContainer();
+        const watch = container?.watchPresenter;
+        return buildSeasonWatchedAction({
+            seasonWatchVisible: watch?.seasonWatchToggleVisible() ?? false,
+            seasonFullyWatched: watch?.selectedSeasonFullyWatched() ?? false,
+            seasonEligibleCount: watch?.seasonWatchEligibleCount() ?? 0,
+            seasonActionDisabled:
+                (container?.seasonWatchBatchRunning() ?? false) ||
+                (!(watch?.selectedSeasonFullyWatched() ?? false) &&
+                    (watch?.seasonWatchEligibleCount() ?? 0) === 0),
+        });
+    });
+
+    readonly sections = computed<VodMoreMenuSection[]>(() => {
+        const container = this.bindings()?.seasonContainer();
+        const watch = container?.watchPresenter;
+        const quickStart = this.startableQuickStart();
+        const category = this.category();
+        const episodeCode = quickStart
+            ? formatSeriesEpisodeCode(
+                  quickStart.episode.season,
+                  quickStart.episode.episode_num
+              )
+            : null;
+        return buildSeriesMenuSections({
+            seriesMenuVisible: watch?.seriesMenuVisible() ?? false,
+            seriesFullyWatched: watch?.seriesFullyWatched() ?? false,
+            seriesEligibleCount: watch?.seriesWatchEligibleCount() ?? 0,
+            seriesCountKnown: watch?.seriesCountKnown() ?? true,
+            seriesActionDisabled: watch?.seriesActionDisabled() ?? true,
+            hasProgress: this.hasProgress(),
+            playbackActive: this.bindings()?.playbackActive() ?? false,
+            watchBatchRunning: container?.seasonWatchBatchRunning() ?? false,
+            sourcesCount: 0,
+            copyUrlEpisodeCode: episodeCode,
+            // The season's download has its own « Télécharger ▾ » beside
+            // the « ⋯ » (`downloadSections`), as on the old series sheet.
+            downloadVisible: false,
+            downloadCount: 0,
+            downloadDisabled: true,
+            downloadBusy: false,
+            categoryName: category?.category_name ?? null,
+            inContinueWatching: this.inContinueWatching(),
+        });
+    });
+
+    /** The list of « ⬇ Télécharger ▾ »; empty where downloads are not shown. */
+    readonly downloadSections = computed<VodMoreMenuSection[]>(() => {
+        const download = this.bindings()?.seasonContainer()?.downloadPresenter;
+        return buildSeriesDownloadSections({
+            downloadVisible: download?.presentationVisible() ?? false,
+            downloadCount: download?.eligibleEpisodeCount() ?? 0,
+            downloadDisabled: download?.seasonDisabled() ?? true,
+            downloadBusy: download?.batchRunning() ?? false,
+            // C262: the season's files on the disk (`?.`: fakes carry none).
+            diskCount: download?.disk?.count() ?? 0,
+            diskBusy: download?.disk?.running() ?? false,
+        });
+    });
+
+    async run(actionId: string): Promise<void> {
+        const container = this.bindings()?.seasonContainer();
+        switch (actionId) {
+            case SERIES_MENU_ACTION.SeasonWatched:
+                container?.watchPresenter.toggleSeasonWatched();
+                return;
+            case SERIES_MENU_ACTION.SeriesWatched:
+                container?.watchPresenter.toggleSeriesWatched();
+                return;
+            case SERIES_MENU_ACTION.ResetProgress:
+                await this.bindings()?.resetProgress();
+                return;
+            case SERIES_MENU_ACTION.DownloadSeason:
+                await container?.downloadPresenter.enqueueSeason();
+                return;
+            case SERIES_MENU_ACTION.SeasonRedownload:
+            case SERIES_MENU_ACTION.SeasonRemoveFromDisk:
+                await container?.downloadPresenter.disk.run(actionId);
+                return;
+            case SERIES_MENU_ACTION.CopyUrl:
+                await this.copyStreamUrl();
+                return;
+            case SERIES_MENU_ACTION.ShowInCategory:
+                this.showInCategory();
+                return;
+            case SERIES_MENU_ACTION.HideFromContinueWatching:
+                await this.hideFromContinueWatching();
+                return;
+        }
+    }
+
+    /** The next episode, resolved the way the inline player would play it. */
+    private buildEpisodePlayback(): ResolvedPortalPlayback | null {
+        const quickStart = this.startableQuickStart();
+        const item = this.bindings()?.selectedItem();
+        const playlist = this.xtreamStore.currentPlaylist();
+        if (!quickStart || !item || !playlist) {
+            return null;
+        }
+        const episode = quickStart.episode;
+        const contentInfo: PlayerContentInfo = {
+            playlistId: playlist.id,
+            contentXtreamId: Number(episode.id),
+            contentType: 'episode',
+            seriesXtreamId: Number(item.series_id),
+            seasonNumber: Number(episode.season),
+            episodeNumber: Number(episode.episode_num),
+        };
+        return {
+            streamUrl: this.xtreamStore.constructEpisodeStreamUrl(episode),
+            title: episode.title,
+            thumbnail: item.info?.cover,
+            ...(quickStart.position?.positionSeconds &&
+            quickStart.kind === 'resume'
+                ? { startTime: quickStart.position.positionSeconds }
+                : {}),
+            contentInfo,
+        };
+    }
+
+    private async copyStreamUrl(): Promise<void> {
+        const playback = this.buildEpisodePlayback();
+        if (!playback) {
+            return;
+        }
+        try {
+            await copyTextToClipboard(playback.streamUrl);
+            this.notify('PORTALS.STREAM_URL_COPIED');
+        } catch (error) {
+            this.logger.warn('Copying the stream URL failed', error);
+            this.notify('DOWNLOADS.URL_COPY_FAILED');
+        }
+    }
+
+    private showInCategory(): void {
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        const categoryId = this.category()?.category_id;
+        if (!playlistId || categoryId === undefined || categoryId === null) {
+            return;
+        }
+        void this.router.navigate([
+            '/workspace/xtreams',
+            playlistId,
+            'series',
+            String(categoryId),
+        ]);
+    }
+
+    private async hideFromContinueWatching(): Promise<void> {
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        const seriesId = this.seriesId();
+        if (!playlistId || !seriesId || !this.dataSource) {
+            return;
+        }
+        const current = captureHistoryOwner(
+            sourceConnection()?.instanceId,
+            playlistId,
+            () => sourceConnection()?.instanceId
+        );
+        try {
+            const content = await this.dataSource.getContentByXtreamId(
+                seriesId,
+                playlistId,
+                'series'
+            );
+            // Without SQLite (the phone), the history keys a series by its
+            // provider ID, as the write that put it there did.
+            const contentId =
+                content?.id ??
+                (this.runtime.supportsXtreamSqliteDataSource ? null : seriesId);
+            if (!contentId || !current()) {
+                return;
+            }
+            await this.dataSource.removeRecentItem(
+                { id: contentId, type: 'series', providerId: seriesId },
+                playlistId
+            );
+            if (!current()) return;
+            // The refreshed list drops the row, and brings it back once the
+            // series is played again.
+            this.xtreamStore.loadRecentItems({ id: playlistId });
+            this.notify('PORTALS.DETAIL.HIDDEN_FROM_CONTINUE_WATCHING');
+        } catch (error) {
+            this.logger.warn('Hiding the series from history failed', error);
+        }
+    }
+
+    private notify(key: string): void {
+        this.snackBar.open(this.translate.instant(key), undefined, {
+            duration: 3000,
+        });
+    }
+}

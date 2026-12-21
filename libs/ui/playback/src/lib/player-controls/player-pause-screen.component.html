@@ -1,0 +1,31 @@
+@let details = view();
+<div class="player-pause-screen__text">
+    <small class="player-pause-screen__kicker">{{
+        'EMBEDDED_MPV.PLAYER.PAUSE_WATCHING' | translate
+    }}</small>
+    <h2 class="player-pause-screen__title">{{ details.title }}</h2>
+    @if (details.season !== null && details.episode !== null) {
+        <h3 class="player-pause-screen__line">
+            {{
+                'EMBEDDED_MPV.PLAYER.PAUSE_EPISODE'
+                    | translate
+                        : { season: details.season, episode: details.episode }
+            }}
+            @if (details.episodeTitle) {
+                — {{ details.episodeTitle }}
+            }
+        </h3>
+    } @else if (details.label) {
+        <h3 class="player-pause-screen__line">
+            {{ details.label }}
+            @if (details.episodeTitle) {
+                — {{ details.episodeTitle }}
+            }
+        </h3>
+    } @else if (details.year) {
+        <h3 class="player-pause-screen__line">{{ details.year }}</h3>
+    }
+    @if (details.overview) {
+        <p class="player-pause-screen__overview">{{ details.overview }}</p>
+    }
+</div>

@@ -1,0 +1,58 @@
+<section
+    class="catalog-featured__box"
+    [attr.aria-label]="'WORKSPACE.DASHBOARD.HERO_LABEL' | translate"
+    [attr.aria-busy]="featured() === null"
+>
+    @if (featured(); as featured) {
+        <div class="catalog-featured__text">
+            <div class="catalog-featured__meta">
+                <span class="catalog-featured__pill">{{
+                    (featured.recentlyAdded
+                        ? 'WORKSPACE.DASHBOARD.HERO_RECENTLY_ADDED'
+                        : 'WORKSPACE.DASHBOARD.HERO_LABEL'
+                    ) | translate
+                }}</span>
+                @if (featured.year) {
+                    <span class="catalog-featured__fact">{{
+                        featured.year
+                    }}</span>
+                }
+                @if (featured.rating) {
+                    <span class="catalog-featured__fact">
+                        <mat-icon aria-hidden="true" svgIcon="star" />{{
+                            featured.rating
+                        }}
+                    </span>
+                }
+            </div>
+            <h3 class="catalog-featured__title">
+                {{ featured.title || ('PORTALS.UNTITLED' | translate) }}
+            </h3>
+            <button
+                type="button"
+                class="catalog-featured__open"
+                data-test-id="catalog-featured-open"
+                appSheetPrefetch
+                (sheetPrefetch)="
+                    prefetch.emit({
+                        item: featured.item,
+                        urgent: $event.urgent,
+                    })
+                "
+                (click)="open()"
+            >
+                <mat-icon aria-hidden="true" svgIcon="info" />
+                {{ 'WORKSPACE.DASHBOARD.HERO_DETAILS' | translate }}
+            </button>
+        </div>
+        @if (poster(); as poster) {
+            <img
+                class="catalog-featured__poster"
+                [src]="poster"
+                alt=""
+                decoding="async"
+                (error)="onPosterError()"
+            />
+        }
+    }
+</section>

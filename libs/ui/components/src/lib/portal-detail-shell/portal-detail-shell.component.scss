@@ -1,0 +1,292 @@
+@use '../../../../styles/focus-ring';
+@use '../../../../styles/page-scrollbar' as scrollbar;
+
+// ============================================================================
+// Portal detail shell — two-state (browse ↔ watch) layout + page scroll owner
+// ============================================================================
+
+:host {
+    // Shared surface palette (mirrors content-hero) so the area below the
+    // natural-height hero and the About block match the page background:
+    // the page's own ink, as on the old Aurora's sheet.
+    --surface-bg: var(--app-hero-page, var(--app-content-bg, #f5f6f8));
+    --text-primary: var(--app-heading-color, #1a1d23);
+    --text-secondary: var(--app-body-color, #4a5060);
+    --text-muted: var(--app-muted-color, #8891a4);
+    --tag-bg: color-mix(
+        in srgb,
+        var(--app-on-surface, #1d1b1e) 10%,
+        transparent
+    );
+    --tag-border: color-mix(
+        in srgb,
+        var(--app-on-surface, #1d1b1e) 14%,
+        transparent
+    );
+    --poster-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+    --content-max-width: 1400px;
+    // `.page`'s side padding, the old `--gouttiere`: the head (content-hero)
+    // and the rows under it share it, as the old sheet's one page did.
+    --detail-gutter: clamp(24px, 4.2vw, 100px);
+    // C263 a: what the top bar and its Back pill cover at the sheet's top
+    // while it runs under them (the workspace sets it, 0 elsewhere). The
+    // head keeps it clear, its image climbs into it.
+    --detail-under-bar: var(--workspace-sheet-top, 0px);
+
+    display: block;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: var(--surface-bg);
+    color: var(--text-primary);
+    // The hero and the rows size themselves to this pane, not the viewport:
+    // beside the categories panel it is narrower than the window.
+    container: detail / inline-size;
+
+    scrollbar-gutter: stable;
+    // Focus scrolling stops under the bar, not behind it.
+    scroll-padding-top: var(--detail-under-bar);
+    // The old sheet scrolled in its page, under the old page bar (D3): 16px,
+    // a #75757f thumb, as Films, Series, Live and the home page. Under the
+    // top bar (C263 a), its track starts below it, as the home page's.
+    @include scrollbar.page(var(--detail-under-bar));
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
+
+    // Clicked into, not tabbed to: no ring when a later key (arrow-key
+    // seeking) promotes the focus to :focus-visible.
+    &.shell-host--pointer-focus:focus-visible {
+        outline: none;
+    }
+}
+
+@media (display-mode: standalone) {
+    :host {
+        overscroll-behavior-y: none;
+    }
+}
+
+:host-context(.dark-theme) {
+    --poster-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+}
+
+// ============================================================================
+// Hero collapse (browse ↔ watch morph, ~300ms, no height measuring)
+// ============================================================================
+
+.shell__hero {
+    // The old Aurora's sheet: the 420px band fades out inside the hero itself
+    // (its mask and veil), so nothing runs on under the sections below.
+    display: grid;
+    grid-template-rows: 1fr;
+    // The bar mark below is placed from the hero's top.
+    position: relative;
+    transition:
+        grid-template-rows 300ms ease,
+        opacity 250ms ease;
+
+    &--collapsed {
+        grid-template-rows: 0fr;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        // Keep the hero visible while it collapses, hide it afterwards so it
+        // cannot receive focus in watch state.
+        transition:
+            grid-template-rows 300ms ease,
+            opacity 250ms ease,
+            visibility 0s linear 300ms;
+    }
+}
+
+// 3R-FICHE-DEFILE: one pixel at the top of the hero's clear zone, where the
+// title and the summary start (`--detail-under-bar` is the bar and the Back
+// pill it clears). While it is below the bar's foot only the image is under
+// the bar, which may drop its background; once it passes under, the text
+// would show through. Gone while the hero is collapsed (watching): the bar
+// keeps its background over the player.
+.shell__bar-mark {
+    position: absolute;
+    // 3R-LECTEUR-RETOUR-COUVRE-TITRE-DEFILE-F4: never below the bar's foot.
+    // With Back the clear zone starts under its band (the bar and 38px): a
+    // mark there let the text run under the still clear band for 38px of
+    // scroll. At the bar's foot, the bar and the band take their background
+    // as the clear zone's top passes the band's foot, as without Back.
+    top: min(var(--detail-under-bar), var(--workspace-bar-band, 90px));
+    left: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+
+    .shell__hero--collapsed & {
+        display: none;
+    }
+}
+
+// 3R-TEL-ENTETE-2-F5: on a phone held upright the head's text starts with
+// the poster, 112px under the bar (`content-hero.phone.scss`: the hero's 20px
+// and its content's 92px), and the bar is 56px, not the 90px band the bar
+// service watches (`SHEET_BAR_BAND`): the mark sits 34px lower still, so the
+// bar takes its veil as the poster reaches its foot.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .shell__bar-mark {
+        top: calc(var(--detail-under-bar) + 112px + 90px - 56px);
+    }
+}
+
+.shell__hero-inner {
+    min-height: 0;
+    overflow: hidden;
+    // Keeps the hero's layered scrim and content in their own stacking
+    // context, so the sections pulled up over the tail paint above them.
+    isolation: isolate;
+}
+
+.shell__player,
+.shell__episodes,
+.shell__about,
+.shell__extras {
+    position: relative;
+}
+
+// ============================================================================
+// Player region (full content width in watch state)
+// ============================================================================
+
+// On the episodes' gutter, so the inline player lines up with the list.
+.shell__player {
+    &--active {
+        // The hero folded away, the player starts under the bar (C263 a).
+        padding: calc(16px + var(--detail-under-bar)) var(--detail-gutter) 0;
+        animation: shell-fade-in 300ms ease 50ms both;
+    }
+}
+
+// The old sheet's episode list (`ul.epList`, fiche-serie.md § 2.10): on the
+// page's own gutter, as wide as the head — no 1 400 px bound.
+.shell__episodes {
+    padding: 0 var(--detail-gutter);
+
+    &:empty {
+        display: none;
+    }
+}
+
+.shell__player--active + .shell__episodes:not(:empty) {
+    margin-top: 24px;
+}
+
+// « À propos », on the same gutter as the player, the episodes and the rows
+// (H26 4-3): it sat in a 1 400 px column centred in the page.
+.shell__about {
+    display: block;
+    padding: 0 var(--detail-gutter);
+    // Air between the last episode row and the section divider.
+    margin-top: 32px;
+    animation: shell-fade-in 250ms ease 100ms both;
+}
+
+// The old sheet's rows (`.relatedRow`, fiche-film.md « Les rangées »): on the
+// page's own gutter, as wide as the head, 28px apart (their margin) and 24px
+// of page after the last one; 12px between a row's title and its cards
+// (app-detail-section-header).
+.shell__extras {
+    padding: 0 var(--detail-gutter) 24px;
+
+    &:empty {
+        display: none;
+    }
+
+    // The hosts project one wrapper with their rails; a rail without items
+    // renders nothing and must not leave a 28px hole.
+    ::ng-deep > [detail-extras] {
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+
+        > :empty {
+            display: none;
+        }
+    }
+}
+
+// The old `.relatedRow` (fiche-serie.md:84, 112, 414): 28 px under the
+// episodes, as between the rows — IPTVnator's 56 (#1859) was twice it.
+.shell__episodes:not(:empty) ~ .shell__extras {
+    margin-top: 28px;
+}
+
+@keyframes shell-fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+// 3R-TEL-LECTEUR-2-F5: on a phone the player covers the whole screen
+// (`position: fixed`, z-index 100, `portal-inline-player-phone.scss`), so on
+// the phone's two queries (`inline-player-phone.ts`) its region does not
+// animate at all. The fade-in kept by `both` traps it twice: its transform
+// — even `translateY(0)` — makes the region the player's frame (an 8 px
+// strip), and its opacity alone keeps a stacking context in which the
+// episode list, painted after, covers the player and takes its taps. The
+// player fades in by itself there instead.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px),
+    (hover: none) and (pointer: coarse) and (max-height: 499px) {
+    .shell__player--active {
+        animation: none;
+    }
+}
+
+// 3R-TEL-FICHE-FILM-F5 (Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres
+// ecrans de telephone »): on a phone held upright, the page on the mock's
+// 16 px margin (`--marge`, fiche-film.html, fiche-serie.html), the head's
+// own since 3R-TEL-FICHE — its rows and a series' episodes were left on the
+// PC's 24. The rows stand 24 px apart (`.rangee`), and 24 px under the head:
+// its 28, less 4. Under a series' episodes, 36: the last row's own 12, then
+// the 24 above a `.rangee` (3R-TEL-FICHE-SERIE-F5).
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    :host {
+        --detail-gutter: 16px;
+    }
+
+    .shell__extras {
+        margin-top: -4px;
+
+        ::ng-deep > [detail-extras] {
+            gap: 24px;
+        }
+    }
+
+    .shell__episodes:not(:empty) ~ .shell__extras {
+        margin-top: 36px;
+    }
+}
+
+@container detail (max-width: 800px) {
+    .shell__player--active {
+        padding-top: 8px;
+    }
+
+    .shell__player--active + .shell__episodes:not(:empty) {
+        margin-top: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shell__hero,
+    .shell__hero--collapsed {
+        transition: none;
+    }
+
+    .shell__player--active,
+    .shell__about {
+        animation: none;
+    }
+}

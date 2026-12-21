@@ -1,0 +1,334 @@
+@use '../../../../styles/app-controls' as controls;
+
+:host {
+    display: block;
+    min-width: 0;
+}
+
+.season-tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    // Up to four seasons are Aurora's season pills, each with its episode
+    // count; the chosen one wears the selection pill of the top bar's open
+    // screen, so one sign means "here" everywhere. Past four the toolbar
+    // picker, a small secondary button with a chevron, opens the season menu
+    // instead. Both are 32px, as tall as the list/grid switch at the header's
+    // far edge.
+    &__track {
+        display: inline-flex;
+        // Never wider than its container: four translated season names in
+        // the fullscreen episode panel or a narrow window wrap, unclipped.
+        flex-wrap: wrap;
+        box-sizing: border-box;
+        max-width: 100%;
+        gap: 8px;
+    }
+
+    &__pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 32px;
+        padding: 0 15px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--app-widget-bg);
+        color: var(--app-muted-color);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition:
+            background 150ms ease,
+            color 150ms ease;
+
+        &:hover {
+            background: var(--app-card-hover-bg);
+            color: var(--app-heading-color);
+        }
+
+        &--active {
+            &,
+            &:hover {
+                background: linear-gradient(
+                    145deg,
+                    var(--app-selection-surface-strong),
+                    var(--app-selection-surface)
+                );
+                box-shadow: inset 0 0 0 1px var(--app-selection-border);
+                color: var(--app-selection-text-color);
+                font-weight: 600;
+            }
+        }
+    }
+
+    // The pill's own ink at a lighter weight: as legible as its name.
+    &__count {
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__dropdown {
+        @include controls.secondary-button(sm);
+    }
+
+    &__chevron {
+        @include controls.trigger-chevron;
+    }
+
+    &__done {
+        font-size: 15px;
+        width: 15px;
+        height: 15px;
+        color: var(--app-success-color, #4ade80);
+    }
+
+    &__back-to-playing {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: 8px;
+        padding: 7px 14px;
+        border: 1px solid var(--tag-border, rgba(255, 255, 255, 0.2));
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+        font-size: 12.5px;
+        font-family: inherit;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--text-primary, #fff);
+            background: var(--tag-bg, rgba(255, 255, 255, 0.08));
+        }
+
+        mat-icon {
+            font-size: 16px;
+            width: 16px;
+            height: 16px;
+        }
+    }
+}
+
+// The season menu takes the global kit panel; its rows carry two columns,
+// the season name and its "N episodes · M watched" count. The chosen row is a
+// `menuitemradio` and gets the kit's selected tint.
+.season-tabs__menu-item {
+    // Material wraps the projected text in a span that must take the row.
+    ::ng-deep .mat-mdc-menu-item-text {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    &[aria-checked='true'] .season-tabs__menu-count {
+        color: inherit;
+    }
+}
+
+.season-tabs__menu-row {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    width: 100%;
+}
+
+.season-tabs__menu-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: inherit;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.season-tabs__menu-count {
+    flex: none;
+    color: var(--app-muted-color);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+// The old series sheet's seasons (`.seasonTabs .saisonsTrait`, fiche-serie.md
+// § 2.7), under a series sheet only (`look="text"`): words without a surface,
+// 6 px apart, 8px 12px around 14 px text; the others in the dim ink, the
+// chosen one 600 in the text ink. A hovered season greys its pill; the chosen
+// one never does. A 3 px accent line sits under the chosen word, between its
+// 12 px insides, and slides to the next one in 300 ms; with reduced motion it
+// jumps. The fullscreen episode panel keeps the pills above.
+.season-tabs--text {
+    position: relative;
+
+    .season-tabs__track {
+        gap: 6px;
+    }
+
+    .season-tabs__pill {
+        display: inline-block;
+        height: auto;
+        padding: 8px 12px;
+        border-radius: 999px;
+        background: none;
+        color: var(--app-muted-color, #9494a4);
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 1.3;
+        text-align: left;
+        white-space: nowrap;
+        transition: background 130ms ease;
+
+        &:hover {
+            background: var(--app-card-hover-bg, #24242e);
+            color: var(--app-heading-color, #eeeef2);
+        }
+    }
+
+    .season-tabs__pill--active {
+        &,
+        &:hover {
+            background: none;
+            box-shadow: none;
+            color: var(--app-heading-color, #eeeef2);
+            font-weight: 600;
+        }
+    }
+
+    // « Saison 1 6 »: the count right after a space, the same size, faded.
+    .season-tabs__count {
+        font-weight: inherit;
+        opacity: 0.55;
+    }
+
+    .season-tabs__done {
+        margin-left: 4px;
+        vertical-align: -2px;
+    }
+
+    .season-tabs__line {
+        position: absolute;
+        height: 3px;
+        border-radius: 3px;
+        background: var(
+            --app-series-season-line,
+            var(--app-selection-color, #7c5cff)
+        );
+        pointer-events: none;
+        transition-property: left, top, width;
+        transition-duration: 300ms;
+        transition-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+
+        @media (prefers-reduced-motion: reduce) {
+            transition: none;
+        }
+    }
+}
+
+// ============================================================================
+// A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
+// ============================================================================
+// 3R-TEL-FICHE-SERIE-F5 (Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres
+// ecrans de telephone »): the series sheet's seasons as fiche-serie.html and
+// appareils.css draw them, whatever their number (`usesSeasonMenu`). Several:
+// the mock-up's pills (`.pastilles`), 34 px, 8 px apart, in a row that
+// scrolls sideways out to the screen's edges, its first pill on the page's
+// margin, without a bar; the chosen one violet, no line under it (the
+// component draws none here). One: a title (`.saison-titre`), 18 px bold, its
+// count 15 px semi-bold in the dimmest grey 6 px after it, a 2 px violet line
+// under both, 6 px below. A touch leaves `:hover` on: it changes nothing.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .season-tabs--text {
+        display: block;
+
+        .season-tabs__track {
+            display: flex;
+            flex-wrap: nowrap;
+            gap: 8px;
+            max-width: none;
+            margin: 0 calc(-1 * var(--detail-gutter, 16px));
+            padding: 0 var(--detail-gutter, 16px) 2px;
+            overflow-x: auto;
+            scrollbar-width: none;
+
+            &::-webkit-scrollbar {
+                display: none;
+            }
+        }
+
+        .season-tabs__pill {
+            &,
+            &:hover {
+                display: inline-flex;
+                flex: none;
+                align-items: center;
+                gap: 6px;
+                height: 34px;
+                padding: 0 14px;
+                border: 1px solid #2a2a36;
+                background: #16161f;
+                color: #a3a3b3;
+                font-size: 14px;
+                line-height: 1.35;
+            }
+        }
+
+        .season-tabs__pill--active {
+            &,
+            &:hover {
+                border-color: rgba(124, 92, 255, 0.55);
+                background: rgba(124, 92, 255, 0.2);
+                color: #f1f1f5;
+                font-weight: 650;
+            }
+        }
+
+        .season-tabs__count {
+            color: #6f6f7d;
+            opacity: 1;
+        }
+
+        .season-tabs__done {
+            margin-left: 0;
+        }
+
+        // One season: its title, on the margin, nothing to scroll.
+        .season-tabs__track:has(> .season-tabs__pill:only-child) {
+            margin: 0;
+            padding: 0;
+        }
+
+        .season-tabs__pill:only-child {
+            &,
+            &:hover {
+                position: relative;
+                height: auto;
+                padding: 0 0 6px;
+                border: 0;
+                border-radius: 0;
+                background: none;
+                color: #f1f1f5;
+                font-size: 18px;
+                font-weight: 700;
+                cursor: default;
+            }
+
+            &::after {
+                content: '';
+                position: absolute;
+                right: 0;
+                bottom: 0;
+                left: 0;
+                height: 2px;
+                border-radius: 2px;
+                background: #7c5cff;
+            }
+
+            .season-tabs__count {
+                font-size: 15px;
+                font-weight: 600;
+            }
+        }
+    }
+}

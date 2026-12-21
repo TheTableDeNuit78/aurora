@@ -1,0 +1,166 @@
+@if (isOverview()) {
+    <header class="settings-overview__head">
+        <h1 class="settings-title" data-test-id="settings-page-header">
+            {{ 'SETTINGS.TITLE' | translate }}
+        </h1>
+        <p
+            class="settings-overview__summary"
+            data-test-id="settings-overview-summary"
+        >
+            {{
+                'SETTINGS.OVERVIEW_COUNT'
+                    | translate
+                        : {
+                              settings: overview().settings,
+                              sections: overview().sections,
+                          }
+            }}
+            @if (overview().changed > 0) {
+                ·
+                {{
+                    countKey('SETTINGS.OVERVIEW_CHANGED', overview().changed)
+                        | translate: { count: overview().changed }
+                }}
+            }
+        </p>
+        <label class="settings-search settings-search--hero">
+            <mat-icon aria-hidden="true" svgIcon="search" />
+            <input
+                #overviewSearch
+                type="search"
+                data-test-id="settings-page-search"
+                autocomplete="off"
+                [value]="search.query()"
+                [attr.aria-label]="'SETTINGS.TITLE' | translate"
+                [placeholder]="
+                    'SETTINGS.OVERVIEW_SEARCH_PLACEHOLDER' | translate
+                "
+                (input)="onSearchInput($event)"
+                (keydown.enter)="onSearchEnter($event)"
+            />
+        </label>
+    </header>
+} @else if (phone() && activeCard(); as card) {
+    <!-- A phone held upright (reglages.html:114-166): the bar's « ‹ » leads
+         back to the summary, its field and its lines, so a section heads
+         with itself — the square of its icon, its name, what changed there,
+         then its line — with no title of the page, field nor pills. -->
+    <header class="settings-phone-head" data-test-id="settings-phone-head">
+        <span class="settings-phone-head__icon">
+            <mat-icon aria-hidden="true" [svgIcon]="phoneIcon(card)" />
+        </span>
+        <h1
+            class="settings-phone-head__title"
+            data-test-id="settings-page-header"
+        >
+            {{ card.label | translate }}
+        </h1>
+        @if (card.changed > 0) {
+            <span
+                class="settings-phone-head__changed"
+                data-test-id="settings-phone-head-changed"
+                >{{
+                    countKey('SETTINGS.OVERVIEW_CHANGED', card.changed)
+                        | translate: { count: card.changed }
+                }}</span
+            >
+        }
+    </header>
+    @if (subtitleKey(); as subtitle) {
+        <p
+            class="settings-phone-head__sub"
+            data-test-id="settings-phone-head-sub"
+        >
+            {{ subtitle | translate }}
+        </p>
+    }
+} @else {
+    <header class="settings-section-head">
+        <h1 class="settings-title" data-test-id="settings-page-header">
+            <!-- The title leads back to the summary, like Back. -->
+            <button
+                type="button"
+                class="settings-title__link"
+                data-test-id="settings-open-overview"
+                (click)="openSection('overview')"
+            >
+                {{ 'SETTINGS.TITLE' | translate }}
+            </button>
+        </h1>
+        <label class="settings-search">
+            <mat-icon aria-hidden="true" svgIcon="search" />
+            <input
+                type="search"
+                data-test-id="settings-page-search"
+                autocomplete="off"
+                [value]="search.query()"
+                [attr.aria-label]="'SETTINGS.TITLE' | translate"
+                [placeholder]="
+                    'SETTINGS.SECTION_SEARCH_PLACEHOLDER'
+                        | translate: { count: overview().settings }
+                "
+                (input)="onSearchInput($event)"
+                (keydown.enter)="onSearchEnter($event)"
+            />
+        </label>
+    </header>
+    <nav
+        class="settings-nav settings-pills"
+        [attr.aria-label]="'SETTINGS.TITLE' | translate"
+    >
+        @for (section of sectionNav; track section.id) {
+            @let chosen = section.id === activeSection();
+            <button
+                type="button"
+                class="settings-pill nav-item settings-section-item"
+                [class.active]="chosen"
+                [class.has-no-matches]="
+                    matchCounts() !== null && !matchCounts()?.[section.id]
+                "
+                [attr.aria-current]="chosen ? 'page' : null"
+                [attr.data-test-id]="'settings-section-' + section.id"
+                (click)="openSection(section.id)"
+            >
+                <span class="nav-item-label">{{
+                    section.label | translate
+                }}</span>
+                <!-- While searching, each pill counts its matches. -->
+                @if (matchCounts(); as counts) {
+                    <span
+                        class="nav-item-meta"
+                        [attr.data-test-id]="
+                            'settings-section-matches-' + section.id
+                        "
+                        >{{ counts[section.id] ?? 0 }}</span
+                    >
+                } @else {
+                    @if (dirtySections().has(section.id)) {
+                        <!-- Staged edits wait on this page for Save. -->
+                        <span
+                            class="nav-item-dot"
+                            [attr.data-test-id]="
+                                'settings-section-dirty-' + section.id
+                            "
+                            [attr.aria-label]="
+                                'SETTINGS.UNSAVED_CHANGES' | translate
+                            "
+                            role="img"
+                        ></span>
+                    }
+                    <!-- The chosen pill says how many settings its
+                         page holds (« Apparence 9 »). -->
+                    @if (chosen && activeSectionSize() > 0) {
+                        <span
+                            class="nav-item-size"
+                            aria-hidden="true"
+                            [attr.data-test-id]="
+                                'settings-section-size-' + section.id
+                            "
+                            >{{ activeSectionSize() }}</span
+                        >
+                    }
+                }
+            </button>
+        }
+    </nav>
+}

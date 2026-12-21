@@ -1,0 +1,159 @@
+// « Tester le débit », inside the throughput panel, as the old Aurora drew it
+// (`notes/ecrans-ancien/telechargements.md` l. 268-283): a ghost `.btn.small`
+// with its 14 px icon; under the full panel the result (`.testResult`, 13 px,
+// the verdict coloured) and its detail (`.testDetail.muted.small`, a plain
+// 160 × 30 curve). The host and its wrapper step aside (`display: contents`)
+// so the button and the result take their places in the panel itself: at the
+// end of its line at rest, in its right column and under it once full.
+:host,
+.speed-test {
+    display: contents;
+}
+
+// `.btn.small.ghost`: 5 × 9 px, 13 px, no fill, no line until the mouse.
+.speed-test__button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--app-downloads-ink, var(--app-heading-color));
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background 130ms,
+        border-color 130ms,
+        transform 130ms;
+
+    mat-icon {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        line-height: 14px;
+    }
+
+    &:hover:not(:disabled) {
+        border-color: var(--app-downloads-line-strong, var(--app-line-strong));
+        background: var(--app-downloads-hover, var(--app-card-hover-bg));
+    }
+
+    &:active:not(:disabled) {
+        transform: translateY(1px);
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.45;
+    }
+
+    &:focus-visible {
+        outline: 2px solid
+            var(--app-downloads-accent, var(--app-focus-ring, currentColor));
+        outline-offset: 2px;
+    }
+}
+
+// `.spin`: a turn every 0.9 s.
+.speed-test__spin {
+    animation: speed-test-spin 0.9s linear infinite;
+}
+
+@keyframes speed-test-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+// Full panel: the button under the record and the session, 9 px below.
+:host-context(.throughput--live) .speed-test__button {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+    align-self: start;
+    margin-top: 9px;
+}
+
+// At rest the result has nothing to say yet.
+:host-context(.throughput--idle) .speed-test__result {
+    display: none;
+}
+
+:host-context(.throughput--live) .speed-test__result {
+    grid-column: 1 / -1;
+}
+
+.speed-test__result {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+
+    p {
+        margin: 0;
+    }
+}
+
+// The panel's 10 px between its rows, once there is a result.
+.speed-test__result--filled {
+    margin-top: 10px;
+}
+
+// `.testResult`: 13 px.
+.speed-test__rate {
+    font-size: 13px;
+}
+
+.speed-test__verdict {
+    font-weight: 600;
+
+    &--ok {
+        color: var(--app-downloads-ok, var(--app-success-color, #38d18a));
+    }
+
+    &--warn {
+        color: var(--app-downloads-warn, var(--app-expiry-warn-text));
+    }
+
+    &--danger {
+        color: var(--app-downloads-danger, var(--app-live-color));
+    }
+}
+
+// `.errText.small`: the test's failure in red, 12 px.
+.speed-test__problem {
+    color: var(--app-downloads-danger, var(--app-live-color));
+    font-size: 12px;
+}
+
+// `.testDetail.muted.small`: the curve, the amount and the note, 14 px apart.
+.speed-test__detail-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    color: var(--app-downloads-dim, var(--app-muted-color));
+    font-size: 12px;
+}
+
+.speed-test__curve {
+    flex: none;
+    width: 160px;
+    height: 30px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .speed-test__button {
+        transition: none;
+    }
+
+    .speed-test__spin {
+        animation: none;
+    }
+}

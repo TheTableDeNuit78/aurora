@@ -1,0 +1,286 @@
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// Window 5, 30 Nov 2026: with the search across every account gone (R3,
+// C215 a), the account's search is the only one left, and its LIKE folds
+// only ASCII case: "amelie" never reached "Amélie". Each word of 3 letters or
+// more now also goes through the trigram FTS index, which folds accents —
+// on a real SQLite database, with the account, the ticked types, the hidden
+// categories and « français seulement » still applied, each title once.
+it('finds an accented title typed without its accents, with every filter kept, on SQLite', () => {
+    const moduleUrl = (path: string) =>
+        pathToFileURL(resolve(process.cwd(), path)).href;
+    const script = `
+        const { default: Database } = await import('better-sqlite3');
+        const { drizzle } = await import('drizzle-orm/better-sqlite3');
+        const schema = await import('@iptvnator/shared/database/schema');
+        const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
+        const filter = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/content-language-filter.ts'))});
+        const content = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content.operations.ts'))});
+        const sqlite = new Database(':memory:');
+        for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
+            try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
+        }
+        // As the app opens its database (connection.ts): the title index is
+        // rebuilt with the accent-folding tokenizer.
+        const folded = hooks.upgradeContentTitleFtsTokenizer(sqlite);
+        filter.registerContentLanguageFunctions(sqlite);
+        const db = drizzle(sqlite, { schema });
+        db.insert(schema.playlists).values([
+            { id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' },
+            { id: 'synthetic-y', name: 'Other Source', type: 'xtream' },
+        ]).run();
+        db.insert(schema.categories).values([
+            { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Action', type: 'movies' },
+            { id: 2, playlistId: 'synthetic-x', xtreamId: 102, name: 'DE | Action', type: 'movies' },
+            { id: 3, playlistId: 'synthetic-x', xtreamId: 103, name: 'FR | Hidden', type: 'movies', hidden: true },
+            { id: 4, playlistId: 'synthetic-x', xtreamId: 104, name: 'FR | Séries', type: 'series' },
+            { id: 5, playlistId: 'synthetic-y', xtreamId: 105, name: 'FR | Films', type: 'movies' },
+        ]).run();
+        db.insert(schema.content).values([
+            { id: 11, categoryId: 1, xtreamId: 11, title: 'Le Fabuleux Destin d’Amélie Poulain', type: 'movie', added: '1700000011' },
+            { id: 12, categoryId: 2, xtreamId: 12, title: 'Amélie (DE)', type: 'movie', added: '1700000012' },
+            { id: 13, categoryId: 3, xtreamId: 13, title: 'Amélie Hidden', type: 'movie', added: '1700000013' },
+            { id: 14, categoryId: 4, xtreamId: 14, title: 'Amélie la série', type: 'series', added: '1700000014' },
+            { id: 15, categoryId: 5, xtreamId: 15, title: 'Amélie Other Account', type: 'movie', added: '1700000015' },
+            { id: 16, categoryId: 1, xtreamId: 16, title: 'Café de Flore', type: 'movie', added: '1700000016' },
+            { id: 17, categoryId: 1, xtreamId: 17, title: 'Amelie Plain', type: 'movie', added: '1700000017' },
+        ]).run();
+        const search = async (term, types = ['movie'], excludeHidden = false) =>
+            (await content.searchContent(db, 'synthetic-x', term, types, excludeHidden)).map((row) => row.title ?? row.name);
+        const read = async () => ({
+            bare: await search('amelie'),
+            accented: await search('Amélie'),
+            upper: await search('AMELIE'),
+            twoWords: await search('amelie poulain'),
+            cafe: await search('cafe de flore'),
+            withSeries: await search('amelie', ['movie', 'series']),
+            noHidden: await search('amelie', ['movie'], true),
+        });
+        const off = await read();
+        filter.setFrenchContentOnlyFilter(true);
+        const on = await read();
+        filter.setFrenchContentOnlyFilter(false);
+        // Without the FTS table, the same search on LIKE alone (a database
+        // that cannot read it): the accented spelling still finds.
+        sqlite.exec('DROP TABLE content_title_fts');
+        const scan = { bare: await search('amelie'), accented: await search('Amélie') };
+        console.log(JSON.stringify({ folded, off, on, scan }));
+        sqlite.close();
+    `;
+    const { folded, off, on, scan } = JSON.parse(
+        execFileSync(
+            createRequire(__filename)('electron'),
+            ['--import', 'tsx', '--eval', script],
+            {
+                cwd: process.cwd(),
+                encoding: 'utf8',
+                env: {
+                    ...process.env,
+                    ELECTRON_RUN_AS_NODE: '1',
+                    TSX_TSCONFIG_PATH: resolve(
+                        process.cwd(),
+                        'tsconfig.base.json'
+                    ),
+                },
+            }
+        )
+    );
+    const sorted = (titles: string[]) => [...titles].sort();
+    const moviesHere = [
+        'Amelie Plain',
+        'Amélie (DE)',
+        'Amélie Hidden',
+        'Le Fabuleux Destin d’Amélie Poulain',
+    ];
+
+    expect(folded).toBe(true);
+    // Typed without accents, in any case: the same titles as with them.
+    expect(sorted(off.bare)).toEqual(moviesHere);
+    expect(sorted(off.accented)).toEqual(moviesHere);
+    expect(sorted(off.upper)).toEqual(moviesHere);
+    // Each title once, though both arms reach "Amélie" typed with its accents.
+    expect(new Set(off.accented).size).toBe(off.accented.length);
+    expect(new Set(off.bare).size).toBe(off.bare.length);
+    // Every word still required; a 2-letter word ("de") stays on LIKE.
+    expect(off.twoWords).toEqual(['Le Fabuleux Destin d’Amélie Poulain']);
+    expect(off.cafe).toEqual(['Café de Flore']);
+    // The ticked types, the hidden categories, this account only.
+    expect(sorted(off.withSeries)).toEqual(
+        sorted([...moviesHere, 'Amélie la série'])
+    );
+    expect(sorted(off.noHidden)).toEqual(
+        moviesHere.filter((title) => title !== 'Amélie Hidden')
+    );
+    expect(off.bare).not.toContain('Amélie Other Account');
+    // « Français seulement »: the German category stays out on the FTS arm too.
+    expect(sorted(on.bare)).toEqual(
+        moviesHere.filter((title) => title !== 'Amélie (DE)')
+    );
+    expect(sorted(on.accented)).toEqual(sorted(on.bare));
+    // Without the FTS table: LIKE alone, the accented spelling still finds
+    // every accented title (the bare one only reaches its own spelling).
+    expect(sorted(scan.accented)).toEqual(moviesHere);
+    expect(scan.bare).toEqual(['Amelie Plain']);
+});
+
+// Window 1's measure, 30 Nov 2026 (R3-accents-noel): on the real catalogue,
+// « noel » gave 50 « Noël » and none of its 26 « Noel » — the search has no
+// order, and one query for both spellings let SQLite fill the places with the
+// accented ones. The titles written as typed come first, then those found
+// without their accents, each once.
+it('keeps the titles written as typed ahead of those found without their accents, on SQLite', () => {
+    const moduleUrl = (path: string) =>
+        pathToFileURL(resolve(process.cwd(), path)).href;
+    const script = `
+        const { default: Database } = await import('better-sqlite3');
+        const { drizzle } = await import('drizzle-orm/better-sqlite3');
+        const schema = await import('@iptvnator/shared/database/schema');
+        const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
+        const filter = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/content-language-filter.ts'))});
+        const content = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content.operations.ts'))});
+        const sqlite = new Database(':memory:');
+        for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
+            try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
+        }
+        hooks.upgradeContentTitleFtsTokenizer(sqlite);
+        filter.registerContentLanguageFunctions(sqlite);
+        const db = drizzle(sqlite, { schema });
+        db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
+        db.insert(schema.categories).values([
+            { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Films', type: 'movies' },
+        ]).run();
+        // More accented titles than the 200 candidates, stored first.
+        db.insert(schema.content).values(Array.from({ length: 240 }, (_, at) => (
+            { id: 100 + at, categoryId: 1, xtreamId: 100 + at, title: 'Joyeux Noël ' + at, type: 'movie', added: String(1700000100 + at) }
+        ))).run();
+        db.insert(schema.content).values([
+            { id: 1000, categoryId: 1, xtreamId: 1000, title: 'The Noel Diary', type: 'movie', added: '1700001000' },
+            { id: 1001, categoryId: 1, xtreamId: 1001, title: 'Joyeux Noel', type: 'movie', added: '1700001001' },
+            { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
+        ]).run();
+        const search = async (term) =>
+            (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
+        const off = { noel: await search('noel'), accented: await search('Noël'), two: await search('joyeux noel') };
+        filter.setFrenchContentOnlyFilter(true);
+        const on = await search('noel');
+        filter.setFrenchContentOnlyFilter(false);
+        console.log(JSON.stringify({ off, on }));
+        sqlite.close();
+    `;
+    const { off, on } = JSON.parse(
+        execFileSync(
+            createRequire(__filename)('electron'),
+            ['--import', 'tsx', '--eval', script],
+            {
+                cwd: process.cwd(),
+                encoding: 'utf8',
+                env: {
+                    ...process.env,
+                    ELECTRON_RUN_AS_NODE: '1',
+                    TSX_TSCONFIG_PATH: resolve(
+                        process.cwd(),
+                        'tsconfig.base.json'
+                    ),
+                },
+            }
+        )
+    );
+    const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
+    const accentedOnly = (titles: string[]) =>
+        titles.every((title) => /^Joyeux Noël \d+$/.test(title));
+
+    for (const titles of [off.noel, on]) {
+        // The 50 places: the three written as typed first, then the others.
+        expect(titles).toHaveLength(50);
+        expect([...titles.slice(0, 3)].sort()).toEqual(asTyped);
+        expect(accentedOnly(titles.slice(3))).toBe(true);
+        expect(new Set(titles).size).toBe(titles.length);
+    }
+    // Two words: the typed one first too.
+    expect(off.two[0]).toBe('Joyeux Noel');
+    expect(accentedOnly(off.two.slice(1))).toBe(true);
+    // Typed with its accent, its LIKE reaches both spellings, as before.
+    expect(off.accented).toHaveLength(50);
+    expect(new Set(off.accented).size).toBe(50);
+});
+
+// 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:
+// « si je mets pas d'accent … il ne trouve pas »): the letters no accent
+// comes off — 3 989 of a real catalogue's 154 200 titles hold one. The index
+// reads the titles folded, the search folds its words: each spelling finds
+// the title, through the app's own search.
+it('finds « Cœur », « Białystok », « weiße » or « ᴿᴬᵂ » typed either way, on SQLite', () => {
+    const moduleUrl = (path: string) =>
+        pathToFileURL(resolve(process.cwd(), path)).href;
+    const script = `
+        const { default: Database } = await import('better-sqlite3');
+        const { drizzle } = await import('drizzle-orm/better-sqlite3');
+        const schema = await import('@iptvnator/shared/database/schema');
+        const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
+        const filter = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/content-language-filter.ts'))});
+        const content = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content.operations.ts'))});
+        const sqlite = new Database(':memory:');
+        for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
+            try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
+        }
+        hooks.upgradeContentTitleFtsTokenizer(sqlite);
+        filter.registerContentLanguageFunctions(sqlite);
+        const db = drizzle(sqlite, { schema });
+        db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
+        db.insert(schema.categories).values([
+            { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Films', type: 'movies' },
+        ]).run();
+        db.insert(schema.content).values([
+            ['Le Cœur des hommes', 1], ['UEFA | Białystok vs Lillestrøm', 2], ['Mia und der weiße Löwe', 3],
+            ["FR - L'ÉQUIPE LIVE FOOT ᴿᴬᵂ", 4], ['PL - Łowcy skarbów', 5], ['Kafalar Karışık', 6], ['Coeur de pirate', 7],
+        ].map(([title, id]) => ({ id, categoryId: 1, xtreamId: id, title, type: 'movie', added: String(1700000000 + id) }))).run();
+        const search = async (term) =>
+            (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name).sort();
+        const found = {};
+        for (const term of ['coeur', 'cœur', 'CŒUR', 'coeur des hommes', 'bialystok', 'Białystok', 'lillestrom',
+            'weisse', 'weiße', 'raw', 'equipe live foot raw', 'lowcy', 'karisik', 'ışık']) {
+            found[term] = await search(term);
+        }
+        console.log(JSON.stringify(found));
+        sqlite.close();
+    `;
+    const found = JSON.parse(
+        execFileSync(
+            createRequire(__filename)('electron'),
+            ['--import', 'tsx', '--eval', script],
+            {
+                cwd: process.cwd(),
+                encoding: 'utf8',
+                env: {
+                    ...process.env,
+                    ELECTRON_RUN_AS_NODE: '1',
+                    TSX_TSCONFIG_PATH: resolve(
+                        process.cwd(),
+                        'tsconfig.base.json'
+                    ),
+                },
+            }
+        )
+    );
+    const hearts = ['Coeur de pirate', 'Le Cœur des hommes'];
+
+    expect(found).toEqual({
+        coeur: hearts,
+        cœur: hearts,
+        CŒUR: hearts,
+        'coeur des hommes': ['Le Cœur des hommes'],
+        bialystok: ['UEFA | Białystok vs Lillestrøm'],
+        Białystok: ['UEFA | Białystok vs Lillestrøm'],
+        lillestrom: ['UEFA | Białystok vs Lillestrøm'],
+        weisse: ['Mia und der weiße Löwe'],
+        weiße: ['Mia und der weiße Löwe'],
+        raw: ["FR - L'ÉQUIPE LIVE FOOT ᴿᴬᵂ"],
+        'equipe live foot raw': ["FR - L'ÉQUIPE LIVE FOOT ᴿᴬᵂ"],
+        lowcy: ['PL - Łowcy skarbów'],
+        karisik: ['Kafalar Karışık'],
+        ışık: ['Kafalar Karışık'],
+    });
+});

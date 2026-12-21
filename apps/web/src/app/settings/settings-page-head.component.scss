@@ -1,0 +1,336 @@
+@use '../../../../../libs/ui/styles/focus-ring';
+
+// The settings page's header: the summary's title, count and wide field; a
+// section's title, field and pills (reglages.html, frames 1 and 2). These
+// rules lived in settings.component.scss (over its 15 kB budget); the
+// component is not encapsulated, like the page, so they apply exactly as
+// before.
+
+// The header and the pills stay direct children of the page's column, 18px
+// apart.
+.settings-page-head {
+    display: contents;
+}
+
+// ─── Summary (frame 1) ─────────────────────────────────────────────────────
+.settings-title {
+    margin: 0;
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--app-heading-color);
+}
+
+.settings-overview__head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 46px;
+}
+
+.settings-overview__summary {
+    margin: 12px 0 24px;
+    font-size: 15px;
+    color: var(--app-muted-color);
+}
+
+.settings-search {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 320px;
+    max-width: 100%;
+    height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--settings-field-border);
+    border-radius: 999px;
+    background: var(--settings-field-bg);
+    color: var(--settings-field-placeholder);
+    font-size: 13.5px;
+    cursor: text;
+    transition:
+        border-color 0.2s,
+        box-shadow 0.2s;
+
+    mat-icon {
+        flex-shrink: 0;
+        width: 15px;
+        height: 15px;
+        font-size: 15px;
+    }
+
+    input {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: transparent;
+        color: var(--settings-field-fg);
+        font: inherit;
+
+        &::placeholder {
+            color: var(--settings-field-placeholder);
+            opacity: 1;
+        }
+    }
+
+    &:focus-within {
+        border-color: var(--settings-field-accent);
+        box-shadow: 0 0 0 4px var(--settings-field-ring);
+    }
+}
+
+// The summary's field: wide, accent-ringed, the cursor already in it.
+.settings-search--hero {
+    gap: 14px;
+    width: 700px;
+    height: 58px;
+    padding: 0 24px;
+    border-color: var(--settings-field-accent);
+    box-shadow: 0 0 0 4px var(--settings-field-ring);
+    font-size: 17px;
+
+    mat-icon {
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
+        color: var(--settings-field-accent);
+    }
+}
+
+// ─── A section open (frame 2) ──────────────────────────────────────────────
+.settings-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 26px;
+}
+
+// The title leads back to the summary: a plain button, styled as the title.
+.settings-title__link {
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.settings-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.settings-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--settings-pill-bg);
+    color: var(--settings-pill-fg);
+    font: inherit;
+    font-size: 13px;
+    line-height: normal;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        color 0.2s,
+        background 0.2s;
+
+    &:hover {
+        background: var(--settings-pill-hover-bg);
+        color: var(--settings-pill-hover-fg);
+    }
+
+    &.active {
+        // A solid colour under Aurora's gradient: what contrast checks read.
+        background-color: var(--settings-pill-active-bg);
+        background-image: var(--settings-pill-active-image);
+        color: var(--settings-pill-active-fg);
+        font-weight: 600;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    // While searching, a page without a match steps back.
+    &.has-no-matches:not(.active) {
+        opacity: 0.5;
+    }
+}
+
+// « Apparence 9 »: the chosen page's size, and while searching each count.
+.settings-pill .nav-item-size,
+.settings-pill .nav-item-meta {
+    opacity: 0.6;
+}
+
+// Staged edits waiting on that page for Save.
+.settings-pill .nav-item-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--settings-field-accent);
+}
+
+.settings-pill.active .nav-item-dot {
+    background: currentColor;
+}
+
+@container (max-width: 600px) {
+    .settings-title {
+        font-size: 34px;
+    }
+
+    .settings-overview__head {
+        padding-top: 24px;
+    }
+
+    // A page keeps its title and field on one line, and its pills on one
+    // row that scrolls sideways, so the settings start high on a phone.
+    .settings-section-head {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 12px;
+        padding-top: 16px;
+
+        .settings-title {
+            flex-shrink: 0;
+            font-size: 28px;
+        }
+
+        .settings-search {
+            flex: 1 1 0;
+            width: auto;
+            min-width: 0;
+            height: 40px;
+        }
+    }
+
+    .settings-pills {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        margin-inline: -16px;
+        padding-inline: 16px;
+    }
+
+    .settings-pill {
+        flex-shrink: 0;
+    }
+
+    .settings-search--hero {
+        width: 100%;
+    }
+
+    .settings-search--hero {
+        height: 50px;
+        padding: 0 18px;
+        font-size: 15px;
+    }
+}
+
+// A phone held upright: the bar says « ‹ Réglages » (T-ENTETE, 2nd step;
+// Hugo, 7 Dec 2026 at 19:53, #2170), so the summary starts with its count, at
+// the left, small, then the 46px field (`reglages.html` `.resume`, `.champ`).
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .settings-overview__head {
+        align-items: stretch;
+        padding-top: 4px;
+
+        .settings-title {
+            display: none;
+        }
+    }
+
+    .settings-overview__summary {
+        margin: 0 0 12px;
+        font-size: 13px;
+    }
+
+    .settings-search--hero {
+        height: 46px;
+    }
+}
+
+// A section's head on a phone held upright (reglages.html:21-23 `.sec-tete`,
+// `.sec-sous`; the summary's square and badge, settings-overview-cards): the
+// square of its icon, its name at 18px, then what changed; its line under it.
+// The template renders it there only (`touchPhone()`); 16px under the bar,
+// like the mock-up's first section (`.contenu .sec:first-of-type`).
+.settings-phone-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding-top: 16px;
+}
+
+.settings-phone-head__icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--settings-tile-icon-bg);
+    color: var(--settings-tile-icon-fg);
+
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+}
+
+.settings-phone-head__title {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.35;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--app-heading-color);
+}
+
+.settings-phone-head__changed {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--settings-changed-bg);
+    color: var(--settings-changed-fg);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1;
+}
+
+// 8px under the head (`.sec-sous`): the page column's 18px gap, less 10.
+.settings-phone-head__sub {
+    margin: -10px 0 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--settings-tile-meta);
+}

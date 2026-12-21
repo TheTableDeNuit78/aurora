@@ -1,0 +1,48 @@
+:host {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+#video-player {
+    width: 100%;
+    height: 100%;
+}
+
+// 3R-ST-SOUS-LA-BARRE: the element draws the subtitle lines itself, 3em up
+// from the bottom (video.js's global `video::-webkit-media-text-track-display`
+// rule, `video-js.css`, which this one replaces, so the 3em stays here). While
+// the shared dock shows, they sit at least as high as the room it takes, which
+// the controls measure and set on the surface (`controls-caption-lift.ts`;
+// inherited, so the line already on screen moves too), with the dock's own
+// slide timing. In the PC's mini they sit over its title
+// (`--player-captions-floor`, `_mini-desktop-box.scss`).
+#video-player::-webkit-media-text-track-display {
+    transform: translateY(
+        calc(
+            -1 *
+                max(
+                    3em,
+                    var(--player-captions-lift, 0px),
+                    var(--player-captions-floor, 0px)
+                )
+        )
+    );
+    transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #video-player::-webkit-media-text-track-display {
+        transition: none;
+    }
+}
+
+.html-video-player-shell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}

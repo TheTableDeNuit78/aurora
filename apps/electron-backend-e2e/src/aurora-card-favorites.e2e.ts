@@ -1,0 +1,314 @@
+import type { Locator, Page } from '@playwright/test';
+import {
+    addXtreamPortal,
+    closeElectronApp,
+    expect,
+    launchElectronApp,
+    openGlobalFavorites,
+    resetMockServers,
+    test,
+    waitForXtreamWorkspaceReady,
+} from './electron-test-fixtures';
+
+// ---------------------------------------------------------------------------
+// C68 A (Hugo, 18 Nov 2026 at 14:00: « Pour C68, faudrait pour chaque vignette
+// la mettre en favori. Faudrait la mettre en bas à gauche de chaque fiche dans
+// la série film et direct en haut à droite. »): the old card's star
+// (`films.md` § 7, `.favBtn`: 30px, shown on hover, yellow once a favourite),
+// on IPTVnator's favourites — bottom left of the Films and Series posters,
+// top right of the live tiles. A click toggles it and never opens the title.
+// ---------------------------------------------------------------------------
+
+const YELLOW = 'rgb(255, 207, 74)';
+
+async function box(locator: Locator) {
+    const found = await locator.boundingBox();
+    expect(found).not.toBeNull();
+    return found as NonNullable<typeof found>;
+}
+
+const opacity = (locator: Locator) =>
+    locator.evaluate((element) => getComputedStyle(element).opacity);
+
+/** Away from every card, so no hover is left on one. */
+async function moveAway(page: Page) {
+    await page.mouse.move(5, 880);
+}
+
+test.describe('The star on each card (C68 A)', () => {
+    test('stars a film from its card, bottom left, without opening it, and keeps it', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(240_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+            await page.getByTestId('bar-tab-movies').click();
+            await expect(page).toHaveURL(/\/vod/);
+
+            const grid = page.locator(
+                'app-grid-list.category-content-grid--showcase'
+            );
+            const first = grid.locator('mat-card').first();
+            await expect(first).toBeVisible({ timeout: 30_000 });
+            const star = first.getByTestId('grid-card-fav');
+            // The favourites read, each card has its star, hidden until hovered.
+            await expect(star).toHaveAttribute('aria-pressed', 'false', {
+                timeout: 20_000,
+            });
+            await moveAway(page);
+            await expect.poll(() => opacity(star)).toBe('0');
+
+            // 30px, 6px from the poster's bottom-left corner.
+            const poster = await box(
+                first.locator('.card-thumbnail-container')
+            );
+            const starBox = await box(star);
+            expect(Math.round(starBox.width)).toBe(30);
+            expect(Math.round(starBox.height)).toBe(30);
+            expect(Math.abs(starBox.x - poster.x - 6)).toBeLessThanOrEqual(1);
+            expect(
+                Math.abs(
+                    poster.y + poster.height - (starBox.y + starBox.height) - 6
+                )
+            ).toBeLessThanOrEqual(1.5);
+
+            // Hover shows it; a click stars the film and stays on Films.
+            await first.hover();
+            await expect.poll(() => opacity(star)).toBe('1');
+            // It lifts with the poster, as the language across from it: still
+            // 6px from the corner of the poster that rose 4px.
+            await expect
+                .poll(async () => {
+                    const lifted = await box(
+                        first.locator('.card-thumbnail-container')
+                    );
+                    const shown = await box(star);
+                    return Math.round(
+                        lifted.y + lifted.height - (shown.y + shown.height)
+                    );
+                })
+                .toBe(6);
+            const url = page.url();
+            const title = (
+                (await first.locator('.title').textContent()) ?? ''
+            ).trim();
+            expect(title).not.toBe('');
+            await star.click();
+            await expect(star).toHaveAttribute('aria-pressed', 'true');
+            await page.waitForTimeout(600);
+            expect(page.url()).toBe(url);
+            await expect(
+                page.locator('[data-testid="vod-watched-toggle"]')
+            ).toHaveCount(0);
+
+            // A favourite stays lit, yellow, with no hover.
+            await moveAway(page);
+            await expect.poll(() => opacity(star)).toBe('1');
+            expect(
+                await star.evaluate(
+                    (element) => getComputedStyle(element).color
+                )
+            ).toBe(YELLOW);
+
+            // Series has its stars too; back on Films, the film is still starred.
+            await page.getByTestId('bar-tab-series').click();
+            await expect(page).toHaveURL(/\/series/);
+            const series = page
+                .locator(
+                    'app-grid-list.category-content-grid--showcase mat-card'
+                )
+                .first();
+            await expect(series).toBeVisible({ timeout: 30_000 });
+            await expect(series.getByTestId('grid-card-fav')).toHaveAttribute(
+                'aria-pressed',
+                'false',
+                { timeout: 20_000 }
+            );
+
+            await page.getByTestId('bar-tab-movies').click();
+            await expect(page).toHaveURL(/\/vod/);
+            const again = grid
+                .locator('mat-card')
+                .filter({
+                    has: page.locator('.title', { hasText: title }),
+                })
+                .first();
+            await expect(again).toBeVisible({ timeout: 30_000 });
+            await expect(again.getByTestId('grid-card-fav')).toHaveAttribute(
+                'aria-pressed',
+                'true',
+                { timeout: 20_000 }
+            );
+            // One star lit: the one clicked.
+            await expect(
+                grid.locator('[data-test-id="grid-card-fav"].is-on')
+            ).toHaveCount(1);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    // C94 A (Hugo, 20 Nov 2026 at 03:33): on Favourites' « Tout », a cover's
+    // star sits bottom left of its poster too, as on Films and Series — it
+    // stood top right.
+    test('puts the star of a favourite cover bottom left on « Tout » (C94 A)', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(240_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+            await page.getByTestId('bar-tab-movies').click();
+            await expect(page).toHaveURL(/\/vod/);
+            const film = page
+                .locator(
+                    'app-grid-list.category-content-grid--showcase mat-card'
+                )
+                .first();
+            await expect(film).toBeVisible({ timeout: 30_000 });
+            const filmStar = film.getByTestId('grid-card-fav');
+            await expect(filmStar).toHaveAttribute('aria-pressed', 'false', {
+                timeout: 20_000,
+            });
+            await film.hover();
+            await filmStar.click();
+            await expect(filmStar).toHaveAttribute('aria-pressed', 'true');
+
+            await openGlobalFavorites(page);
+            const cover = page
+                .locator('app-content-card.content-card--aurora')
+                .first();
+            await expect(cover).toBeVisible({ timeout: 30_000 });
+            const poster = cover.locator('.thumbnail-wrapper');
+            const star = cover.locator('.content-card__fav');
+            await moveAway(page);
+            await page.screenshot({
+                path: test.info().outputPath('favoris-tout-etoile.png'),
+            });
+
+            // 30px, 6px from the poster's bottom-left corner, as on Films.
+            const posterBox = await box(poster);
+            const starBox = await box(star);
+            expect(Math.round(starBox.width)).toBe(30);
+            expect(Math.round(starBox.height)).toBe(30);
+            expect(Math.abs(starBox.x - posterBox.x - 6)).toBeLessThanOrEqual(
+                1
+            );
+            expect(
+                Math.abs(
+                    posterBox.y +
+                        posterBox.height -
+                        (starBox.y + starBox.height) -
+                        6
+                )
+            ).toBeLessThanOrEqual(1.5);
+            // The star itself is the yellow one, on its dark square.
+            expect(
+                await star
+                    .locator('mat-icon')
+                    .evaluate((element) => getComputedStyle(element).color)
+            ).toBe(YELLOW);
+
+            // It lifts with the poster: still 6px from the corner that rose.
+            await cover.hover();
+            await expect
+                .poll(async () => {
+                    const lifted = await box(poster);
+                    const shown = await box(star);
+                    return Math.round(
+                        lifted.y + lifted.height - (shown.y + shown.height)
+                    );
+                })
+                .toBe(6);
+            await page.screenshot({
+                path: test.info().outputPath('favoris-tout-etoile-survol.png'),
+            });
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('stars a channel from its tile, top right, without playing it', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(180_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+            await page.getByTestId('bar-tab-live').click();
+            await expect(page).toHaveURL(/\/live/);
+
+            const tile = page
+                .locator('app-grid-list.live-all-items-grid mat-card')
+                .first();
+            await expect(tile).toBeVisible({ timeout: 30_000 });
+            const star = tile.getByTestId('grid-card-fav');
+            await expect(star).toHaveAttribute('aria-pressed', 'false', {
+                timeout: 20_000,
+            });
+
+            // On the tile itself, 8px from its top-right corner, no plate.
+            // Both boxes from one frame: Direct arrives sliding 6px in 220ms
+            // (`live-stream-layout.component.scss:17-26`), and two
+            // boundingBox() calls could straddle that slide (1.7px apart in
+            // the common e2e of 26 Nov 2026 at 05:37).
+            const { tileBox, starBox } = await tile.evaluate((element) => {
+                const rect = (node: Element) => {
+                    const { x, y, width, height } =
+                        node.getBoundingClientRect();
+                    return { x, y, width, height };
+                };
+                const starElement = element.querySelector(
+                    '[data-test-id="grid-card-fav"]'
+                );
+                if (!starElement) throw new Error('No star on the tile');
+                return { tileBox: rect(element), starBox: rect(starElement) };
+            });
+            expect(Math.round(starBox.width)).toBe(30);
+            expect(Math.abs(starBox.y - tileBox.y - 8)).toBeLessThanOrEqual(1);
+            expect(
+                Math.abs(
+                    tileBox.x + tileBox.width - (starBox.x + starBox.width) - 8
+                )
+            ).toBeLessThanOrEqual(1);
+            expect(
+                await star.evaluate(
+                    (element) => getComputedStyle(element).backgroundColor
+                )
+            ).toBe('rgba(0, 0, 0, 0)');
+
+            await tile.hover();
+            await expect.poll(() => opacity(star)).toBe('1');
+            const url = page.url();
+            await star.click();
+            await expect(star).toHaveAttribute('aria-pressed', 'true');
+            await page.waitForTimeout(600);
+            expect(page.url()).toBe(url);
+            await moveAway(page);
+            await expect.poll(() => opacity(star)).toBe('1');
+            expect(
+                await star.evaluate(
+                    (element) => getComputedStyle(element).color
+                )
+            ).toBe(YELLOW);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+});

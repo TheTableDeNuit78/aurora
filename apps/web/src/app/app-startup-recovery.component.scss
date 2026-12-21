@@ -1,0 +1,41 @@
+@use '@angular/material' as mat;
+@use '../../../../libs/ui/styles/app-controls' as controls;
+
+:host,
+.startup-recovery-actions {
+    display: contents;
+}
+// The box's buttons, on one line (C589 B, the mock-up
+// `maquettes-demarrage-1219/demarrage.html`): the same as the native ones they
+// replace (`.startup-button`, app-startup-status.component.scss).
+button {
+    app-region: no-drag;
+}
+.startup-primary {
+    @include controls.accent-button;
+}
+.startup-secondary {
+    @include controls.secondary-button;
+}
+.startup-primary,
+.startup-secondary {
+    @include mat.button-overrides(
+        (
+            filled-container-height: 44px,
+            filled-container-shape: 12px,
+            filled-horizontal-padding: 22px,
+            filled-label-text-size: 14.5px,
+        )
+    );
+}
+.startup-primary {
+    @include mat.button-overrides(
+        (
+            filled-label-text-color: #fff,
+            filled-state-layer-color: #fff,
+        )
+    );
+
+    background-image: linear-gradient(120deg, #6a5cff, #8153f5 55%, #a54fd0);
+    box-shadow: 0 10px 30px rgb(106 92 255 / 28%);
+}

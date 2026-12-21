@@ -1,0 +1,193 @@
+// ─── The old Aurora's jaquette, on IPTVnator's card (T14 F4) ────────────────
+// `notes/ecrans-ancien/favoris.md` § « La jaquette » → `nouveautes.md` § 2
+// (`MediaCard`, styles.css:2584-2854, 3084-3111), drawn as Films draws it
+// (`grid-list-aurora.scss`): the poster framed (1px #24242e, 14px corners,
+// #1a1a22 under it), lifted 4px on hover with the violet shadow; the veil,
+// darker at its foot, and the 46px round « open » button that pops in; the
+// title 13px at 1.35 on two lines, 6px under the poster; the star of a
+// favourite (30px, #ffcf4a) bottom left, as on Films and Series (C94 A).
+// Only for `aurora` cards (Favourites).
+$ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+$ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+
+:host.content-card--aurora {
+    display: block;
+
+    .content-card {
+        // The card stays put, as the old one: its poster moves.
+        overflow: visible;
+        border-radius: 0;
+
+        &:hover {
+            transform: none;
+            box-shadow: none;
+        }
+    }
+
+    .thumbnail-wrapper {
+        box-sizing: border-box;
+        border: 1px solid var(--app-separator, #24242e);
+        // The old `--r-md`.
+        border-radius: 14px;
+        background: var(--app-widget-bg, #1a1a22);
+        transition:
+            border-color 130ms ease,
+            transform 220ms $ease,
+            box-shadow 220ms $ease;
+    }
+
+    .content-card:hover .thumbnail-wrapper {
+        transform: translateY(-4px);
+        border-color: color-mix(
+            in srgb,
+            var(--app-selection-color, #7c5cff) 60%,
+            var(--app-separator, #24242e)
+        );
+        box-shadow:
+            0 18px 50px rgba(0, 0, 0, 0.6),
+            0 10px 30px -6px
+                color-mix(
+                    in srgb,
+                    var(--app-selection-color, #7c5cff) 45%,
+                    transparent
+                );
+    }
+
+    // The old `.cardOverlay`: over the whole card, darker at its foot.
+    .content-card__veil {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(
+            180deg,
+            transparent 35%,
+            rgba(0, 0, 0, 0.62)
+        );
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 130ms ease;
+    }
+
+    .content-card__play {
+        display: grid;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        border-radius: 999px;
+        background: var(
+            --app-card-play-bg,
+            var(--app-selection-color, #7c5cff)
+        );
+        color: var(--app-card-play-ink, var(--mat-sys-on-primary, #fff));
+        box-shadow: 0 10px 30px -6px
+            color-mix(
+                in srgb,
+                var(--app-selection-color, #7c5cff) 45%,
+                transparent
+            );
+        transform: scale(0.7);
+        transition: transform 220ms $ease-back;
+
+        mat-icon {
+            width: 22px;
+            height: 22px;
+            font-size: 22px;
+        }
+    }
+
+    .content-card:hover {
+        .content-card__veil {
+            opacity: 1;
+        }
+
+        .content-card__play {
+            transform: scale(1);
+        }
+    }
+
+    // The old `.mediaTitle`: 13px, 1.35, two lines, the page's ink.
+    .card-info {
+        padding: 0;
+
+        h3 {
+            margin-top: 6px;
+            font-size: 13px;
+            font-weight: 400;
+            line-height: 1.35;
+            color: var(--app-heading-color, var(--mat-sys-on-surface));
+        }
+
+        .date-info {
+            margin-top: 2px;
+            font-size: 12px;
+        }
+    }
+
+    // The star's place, bottom left of the poster (C94 A), as Films' and
+    // Series' (`grid-list-aurora.scss`, C68 A): the star is the card's, beside
+    // its activation surface, so a zone over the poster places it and lifts it
+    // with the poster. The zone is the poster's frame — the same 1px border
+    // around the same 2/3 picture —, so it is exactly the poster's height.
+    .content-card__fav-zone {
+        position: absolute;
+        top: 0;
+        right: 0;
+        left: 0;
+        z-index: 2;
+        box-sizing: content-box;
+        border: 1px solid transparent;
+        aspect-ratio: 2 / 3;
+        pointer-events: none;
+        transition: transform 220ms $ease;
+    }
+
+    .content-card:hover .content-card__fav-zone {
+        transform: translateY(-4px);
+    }
+
+    // A favourite's star (`.favBtn.on` + `.cardFav`): 30px, 9px corners,
+    // a dark square, the star yellow, always shown; 5px inside the frame,
+    // 6px from the poster's edge, as on Films.
+    .content-card__fav {
+        top: auto;
+        right: auto;
+        bottom: 5px;
+        left: 5px;
+        z-index: 2;
+        pointer-events: auto;
+        display: grid;
+        place-items: center;
+        box-sizing: border-box;
+        width: 30px;
+        height: 30px;
+        border: none;
+        border-radius: 9px;
+        background: rgba(0, 0, 0, 0.55);
+        cursor: pointer;
+
+        mat-icon {
+            width: 16px;
+            height: 16px;
+            font-size: 16px;
+            line-height: 16px;
+            color: #ffcf4a;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--app-selection-color, #7c5cff);
+            outline-offset: 1px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .thumbnail-wrapper,
+        .content-card__veil,
+        .content-card__play,
+        .content-card__fav-zone {
+            transition: none;
+        }
+    }
+}

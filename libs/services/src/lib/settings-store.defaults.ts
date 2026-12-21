@@ -1,0 +1,302 @@
+import {
+    BAR_SCREEN_DEFAULT_ORDER,
+    DEFAULT_APP_LANGUAGE,
+    DEFAULT_DASHBOARD_RAILS_SETTINGS,
+    DEFAULT_TMDB_SETTINGS,
+    normalizeAppLanguage,
+    normalizeBarOrder,
+    normalizeDashboardRailsSettings,
+    normalizeEpgOffsetMinutes,
+    normalizePreferredTrackLanguage,
+    normalizeStartupWindowMode,
+    normalizeXtreamUpdatePeriod,
+    Settings,
+    StartupBehavior,
+    StreamFormat,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
+import {
+    coerceProvidedDefaultOnSettings,
+    resolveDefaultOnSettings,
+} from './settings-opt-out.util';
+
+/** Defaults and boot-time helpers of `SettingsStore`, split out for size. */
+export const DEFAULT_SETTINGS = {
+    // C316 b: the HTML5 player, the only one the sound relay serves.
+    player: VideoPlayer.Html5Player,
+    webPlayerSharedControls: true,
+    detailTrailerBackdrop: false,
+    seriesAutoplay: true,
+    playerUpNextRail: true,
+    playerUpNextCard: true,
+    fullscreenChannelPanel: true,
+    vodAutoFailover: false,
+    // Idea 36 (C105): no preferred track language, the stream's own default.
+    preferredAudioLanguage: '',
+    preferredSubtitleLanguage: '',
+    m3uVodDetails: true,
+    streamFormat: StreamFormat.AutoStreamFormat,
+    // Choice C33 A (Hugo, 16 Nov 2026): Aurora opens in French.
+    language: DEFAULT_APP_LANGUAGE,
+    showCaptions: false,
+    showDashboard: true,
+    startupBehavior: StartupBehavior.FirstView,
+    startupWindowMode: 'normal',
+    stripCountryPrefix: false,
+    epgEnabled: true,
+    epgUrl: [],
+    downloadFolder: '',
+    portalConnectivityGuard: true,
+    showFrenchContentOnly: true,
+    // « Nouveautés » (C369 1 d): the hour, today's rhythm while in use.
+    xtreamUpdatePeriod: '1h',
+    showLiveSectionTitles: false,
+    // C546 D: Stalker hidden until switched on or a portal is there.
+    showStalkerPortals: false,
+    coverSize: 'medium',
+    showCoverTitles: true,
+    // Idea 4 (4-20): the top bar in its order of origin.
+    barOrder: [...BAR_SCREEN_DEFAULT_ORDER],
+    epgViewMode: 'timeline',
+    epgOffsetMinutes: 0,
+    dashboardRails: DEFAULT_DASHBOARD_RAILS_SETTINGS,
+    preferUploadedEpgOverXtream: false,
+    trustedPrivateNetworkEpgUrls: [],
+    trustedInsecureTlsHosts: [],
+    tmdb: DEFAULT_TMDB_SETTINGS,
+    ageRatingCountry: 'auto',
+} satisfies Settings;
+
+/**
+ * C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »): ArtPlayer,
+ * Video.js and the embedded MPV are gone from the app, and MPV and VLC
+ * (3R-LECTEURS-HTML5-SEUL-F5: HTML5 only); the names a device saved for them
+ * before — strings: `VideoPlayer` holds HTML5 alone.
+ */
+const REMOVED_PLAYERS: readonly string[] = [
+    'artplayer',
+    'videojs',
+    'embedded-mpv',
+    'mpv',
+    'vlc',
+];
+
+/**
+ * C318 c: a saved ArtPlayer, Video.js, embedded MPV, MPV or VLC plays in the
+ * HTML5 player at every load, the C316 b mark set or not — nothing can choose
+ * them any more, so the move never undoes a choice made after it.
+ */
+export function isRemovedPlayer(player: unknown): boolean {
+    return typeof player === 'string' && REMOVED_PLAYERS.includes(player);
+}
+
+/**
+ * 3R-LECTEURS-HTML5-SEUL-F5: a removed player becomes the HTML5 one — at
+ * load, at a restore and from a backup file. True when it changed `patch`.
+ */
+export function retireRemovedPlayer(patch: { player?: unknown }): boolean {
+    if (!isRemovedPlayer(patch.player)) return false;
+    patch.player = VideoPlayer.Html5Player;
+    return true;
+}
+
+/**
+ * C514 A (Hugo, 11 Dec 2026 at 18:26: « 514A »): IPTVnator's hidden « open a
+ * channel on double-click » left the app, and one click starts a channel
+ * everywhere. Shown only with MPV or VLC, it still acted with HTML5, and a
+ * profile that had turned it on could no longer turn it off. The theme left
+ * too (Aurora alone, C99 A, Hugo, 20 Nov 2026 at 20:49), and the blurred fill
+ * behind the player (C181 a, 29 Nov 2026): nothing chose them any more. A
+ * value saved before — on this PC, in a restore or a backup file — is dropped
+ * there.
+ */
+const RETIRED_SETTINGS: readonly string[] = [
+    'openStreamOnDoubleClick',
+    'theme',
+    'playerAmbientMode',
+];
+
+export function dropRetiredSettings(patch: object): void {
+    for (const name of RETIRED_SETTINGS)
+        delete (patch as Record<string, unknown>)[name];
+}
+
+/**
+ * C316 b: the first move happened once per device, on the settings saved
+ * before it. Since C318 c every player it moved is removed and moves at each
+ * load anyway; the mark stays so a device keeps its history. Without a
+ * readable mark, nothing moves back and forth.
+ */
+export const HTML5_PLAYER_MOVE_MARK = 'aurora:c316-html5-player';
+
+export function playerMoveSettled(): boolean {
+    try {
+        return localStorage.getItem(HTML5_PLAYER_MOVE_MARK) !== null;
+    } catch {
+        return true;
+    }
+}
+
+export function settlePlayerMove(): void {
+    try {
+        localStorage.setItem(HTML5_PLAYER_MOVE_MARK, '1');
+    } catch {
+        // No mark, no move: `playerMoveSettled` reads true without storage.
+    }
+}
+
+/**
+ * Which half of the settings persistence round-trip failed, if any.
+ *
+ * Settings live in the renderer's IndexedDB, which can be unavailable for
+ * reasons the app cannot control (a second instance holding the Chromium
+ * storage lock, a corrupted profile, storage blocked by security software).
+ * Both failures used to be swallowed: `updateSettings` patches the in-memory
+ * state before persisting, so a failed write still looked applied until the
+ * next restart (issue #1156). Recording the failure lets the settings UI say
+ * so instead of pretending the change stuck.
+ */
+export type SettingsStorageFailure = 'load' | 'save';
+
+export interface SettingsStorageState {
+    storageFailure: SettingsStorageFailure | null;
+    savedTmdbApiKey: string | undefined;
+}
+
+export const TMDB_KEY_CHANGE = 'iptvnator:tmdb-key-change';
+
+export function notifyTmdbKeyChange(): void {
+    try {
+        // A storage event invalidates other tabs without carrying the key.
+        localStorage.setItem(TMDB_KEY_CHANGE, Math.random().toString(36));
+    } catch {
+        // Settings can persist in IndexedDB when localStorage is disabled.
+    }
+}
+
+export function normalizeSettingsPatch(
+    settings: Partial<Settings>
+): Partial<Settings> {
+    return {
+        ...settings,
+        ...(settings.language !== undefined
+            ? { language: normalizeAppLanguage(settings.language) }
+            : {}),
+        ...coerceProvidedDefaultOnSettings(settings),
+        ...(settings.dashboardRails !== undefined
+            ? {
+                  dashboardRails: normalizeDashboardRailsSettings(
+                      settings.dashboardRails
+                  ),
+              }
+            : {}),
+        ...(settings.epgOffsetMinutes !== undefined
+            ? {
+                  epgOffsetMinutes: normalizeEpgOffsetMinutes(
+                      settings.epgOffsetMinutes
+                  ),
+              }
+            : {}),
+        ...('preferredAudioLanguage' in settings
+            ? {
+                  preferredAudioLanguage: normalizePreferredTrackLanguage(
+                      settings.preferredAudioLanguage
+                  ),
+              }
+            : {}),
+        ...('preferredSubtitleLanguage' in settings
+            ? {
+                  preferredSubtitleLanguage: normalizePreferredTrackLanguage(
+                      settings.preferredSubtitleLanguage
+                  ),
+              }
+            : {}),
+        ...('xtreamUpdatePeriod' in settings
+            ? {
+                  xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
+                      settings.xtreamUpdatePeriod
+                  ),
+              }
+            : {}),
+        ...('barOrder' in settings
+            ? { barOrder: normalizeBarOrder(settings.barOrder) }
+            : {}),
+    };
+}
+
+/**
+ * The two preferred track languages of idea 36, each a code of
+ * `PREFERRED_TRACK_LANGUAGES` or `''`: an old or hand-edited value never
+ * reaches the players.
+ */
+export function normalizePreferredTrackLanguages(settings: Partial<Settings>): {
+    preferredAudioLanguage: string;
+    preferredSubtitleLanguage: string;
+} {
+    return {
+        preferredAudioLanguage: normalizePreferredTrackLanguage(
+            settings.preferredAudioLanguage
+        ),
+        preferredSubtitleLanguage: normalizePreferredTrackLanguage(
+            settings.preferredSubtitleLanguage
+        ),
+    };
+}
+
+const settingsKeys = Object.keys(DEFAULT_SETTINGS) as Array<
+    keyof typeof DEFAULT_SETTINGS
+>;
+type SettingsSnapshot = {
+    [Key in (typeof settingsKeys)[number]]-?: Settings[Key];
+};
+
+const nullishDefaults = [
+    'detailTrailerBackdrop',
+    'playerUpNextRail',
+    'playerUpNextCard',
+    'fullscreenChannelPanel',
+    'vodAutoFailover',
+    'm3uVodDetails',
+    'stripCountryPrefix',
+    'downloadFolder',
+    'coverSize',
+    'epgViewMode',
+    'preferUploadedEpgOverXtream',
+    'trustedPrivateNetworkEpgUrls',
+    'trustedInsecureTlsHosts',
+    'tmdb',
+    'ageRatingCountry',
+] as const;
+
+type DefaultedSettings = {
+    [Key in (typeof nullishDefaults)[number]]: NonNullable<Settings[Key]>;
+};
+
+export function snapshotSettings(current: Settings) {
+    // Copy only supported persisted settings, excluding store state and legacy fields.
+    const snapshot: Partial<
+        Record<keyof SettingsSnapshot, Settings[keyof Settings]>
+    > = {};
+    for (const key of settingsKeys) snapshot[key] = current[key];
+    for (const key of nullishDefaults) snapshot[key] ??= DEFAULT_SETTINGS[key];
+    return Object.assign(
+        snapshot as SettingsSnapshot & DefaultedSettings,
+        resolveDefaultOnSettings(current),
+        {
+            startupWindowMode: normalizeStartupWindowMode(
+                current.startupWindowMode
+            ),
+            xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
+                current.xtreamUpdatePeriod
+            ),
+            epgOffsetMinutes: normalizeEpgOffsetMinutes(
+                current.epgOffsetMinutes
+            ),
+            dashboardRails: normalizeDashboardRailsSettings(
+                current.dashboardRails
+            ),
+            barOrder: normalizeBarOrder(current.barOrder),
+        },
+        normalizePreferredTrackLanguages(current)
+    );
+}

@@ -1,0 +1,201 @@
+@use '../player-controls/player-palette' as palette;
+@use '../../../../styles/empty-state' as empty;
+@use 'episode-row' as row;
+
+// Stamped into the fullscreen panel's body, which is its single flex child;
+// the list below is the body's only scroll owner. Its rows are the series
+// sheet's episodes (`_episode-row.scss`, shared with the « Up next » rail).
+// The panel sits beside the controls host, outside its `--pc-*` scope, so it
+// declares the player's progress colour itself.
+:host {
+    @include palette.progress-token;
+    @include palette.focus-ring-token;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.episode-panel,
+.episode-panel__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.episode-panel__tabs {
+    flex-shrink: 0;
+    padding: 12px;
+    border-bottom: 1px solid var(--app-separator);
+    // What the « back to playing » chip of the season tabs reads; custom
+    // properties reach the child.
+    --text-primary: var(--app-heading-color);
+    --text-secondary: var(--app-muted-color);
+    --tag-bg: var(--app-card-hover-bg);
+    --tag-border: var(--app-separator);
+}
+
+// ─── Season strip: the shown season's poster, name and count above the tabs ──
+
+.episode-panel__season {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 12px;
+}
+
+.episode-panel__season-poster {
+    flex: none;
+    width: 44px;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: 8px;
+    background: var(--app-series-episode-still-bg, var(--app-widget-bg));
+}
+
+.episode-panel__season-meta {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.episode-panel__season-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--app-heading-color);
+}
+
+.episode-panel__season-count {
+    font-size: 12px;
+    color: var(--app-muted-color);
+}
+
+.episode-panel__list {
+    @include row.list;
+}
+
+.episode-panel__row {
+    display: block;
+}
+
+// Loading, empty and failed: the small states of every pane.
+.episode-panel__state {
+    @include empty.state;
+
+    > mat-icon {
+        @include empty.icon;
+    }
+
+    > span {
+        @include empty.text;
+    }
+}
+
+.episode-panel__state--failed {
+    @include empty.error;
+}
+
+.episode-panel__retry {
+    @include empty.button;
+}
+
+// ─── Row ─────────────────────────────────────────────────────────────────────
+
+.episode-panel__item {
+    @include row.item(112px auto minmax(0, 1fr));
+}
+
+.episode-panel__item--playing {
+    @include row.playing;
+}
+
+.episode-panel__thumb {
+    @include row.thumb;
+}
+
+.episode-panel__still {
+    @include row.still;
+}
+
+.episode-panel__number {
+    @include row.number;
+}
+
+.episode-panel__play {
+    @include row.play;
+}
+
+.episode-panel__item:hover .episode-panel__play,
+.episode-panel__item:focus-visible .episode-panel__play,
+.episode-panel__item--playing .episode-panel__play {
+    @include row.play-shown;
+}
+
+.episode-panel__play-glyph {
+    @include row.play-glyph;
+}
+
+.episode-panel__watched {
+    @include row.watched;
+}
+
+.episode-panel__progress {
+    @include row.progress;
+}
+
+.episode-panel__progress-bar {
+    display: block;
+    height: 100%;
+    background: var(--pc-progress);
+}
+
+// ─── Text ────────────────────────────────────────────────────────────────────
+
+.episode-panel__code {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--app-series-episode-number, var(--app-muted-color));
+    font-variant-numeric: tabular-nums;
+}
+
+.episode-panel__meta {
+    @include row.meta;
+}
+
+.episode-panel__now-playing {
+    @include row.now-playing;
+}
+
+.episode-panel__title {
+    @include row.title;
+}
+
+.episode-panel__overview {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--app-series-episode-plot, var(--app-muted-color));
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.episode-panel__duration {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--app-series-episode-time, var(--app-muted-color));
+    font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 560px) {
+    .episode-panel__item {
+        grid-template-columns: 96px auto minmax(0, 1fr);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .episode-panel__item,
+    .episode-panel__play {
+        transition: none;
+    }
+}

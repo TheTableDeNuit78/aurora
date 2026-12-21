@@ -1,0 +1,178 @@
+@use '../../../../../libs/ui/styles/empty-state' as empty;
+@use '../../../../../libs/ui/styles/focus-ring';
+
+// EPG page: the offset stepper and the sources list. Shared row and card
+// styles come from settings.component.scss (ViewEncapsulation.None).
+app-settings-epg-section {
+    display: contents;
+}
+
+// Number stepper (EPG offset).
+.settings-stepper {
+    display: flex;
+    align-items: center;
+    height: 34px;
+    border: 1px solid var(--settings-control-border);
+    border-radius: 8px;
+    background: var(--settings-control-bg);
+    overflow: hidden;
+
+    &:focus-within {
+        border-color: var(--app-focus-ring);
+    }
+
+    input {
+        width: 64px;
+        border: 0;
+        background: none;
+        color: var(--app-heading-color);
+        font: inherit;
+        font-size: 13px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        appearance: textfield;
+        -moz-appearance: textfield;
+
+        &:focus {
+            outline: none;
+        }
+
+        &::-webkit-inner-spin-button,
+        &::-webkit-outer-spin-button {
+            display: none;
+        }
+    }
+}
+
+.settings-stepper--invalid {
+    border-color: var(--mat-sys-error);
+}
+
+.settings-stepper__button {
+    width: 32px;
+    height: 100%;
+    border: 0;
+    background: none;
+    color: var(--app-body-color);
+    font-size: 15px;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+        color: var(--app-heading-color);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
+}
+
+.settings-stepper__unit {
+    padding-right: 10px;
+    color: var(--settings-muted);
+    font-size: 12px;
+}
+
+.settings-field-error {
+    margin: 0;
+    color: var(--mat-sys-error);
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: right;
+}
+
+// ─── EPG sources ───────────────────────────────────────────────────────────
+.epg-sources {
+    display: flex;
+    flex-direction: column;
+}
+
+// A source: its address, its state, what can be done with it. The three stand
+// under those of the row above, whatever its state says.
+.epg-source-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(124px, auto) auto;
+    align-items: start;
+    gap: 0 14px;
+    padding: 12px 14px 4px 20px;
+
+    & + & {
+        border-top: 1px solid var(--settings-item-border);
+    }
+
+    .mat-mdc-form-field {
+        width: 100%;
+    }
+
+    // The room of the line that says an address is wrong, kept beforehand:
+    // nothing under it moves when it comes or goes.
+    .mat-mdc-form-field-subscript-wrapper {
+        min-height: 26px;
+    }
+}
+
+// As tall as the address's box: an error under it moves neither.
+.epg-source-row__state,
+.epg-source-row__actions {
+    display: flex;
+    align-items: center;
+    height: 44px;
+}
+
+.epg-source-row__actions {
+    gap: 4px;
+}
+
+.epg-sources-empty {
+    @include empty.state;
+
+    .epg-sources-empty__icon {
+        @include empty.icon;
+    }
+
+    .epg-sources-empty__title {
+        @include empty.text;
+    }
+
+    .epg-sources-empty__hint {
+        @include empty.detail;
+    }
+}
+
+.epg-sources__formats-examples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 0;
+    padding: 12px 20px 14px;
+    border-top: 1px solid var(--settings-item-border);
+    color: var(--settings-muted);
+    font-size: 11.5px;
+
+    code {
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: var(--settings-chip-bg);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        white-space: nowrap;
+    }
+}
+
+// Pane width, see settings.component.scss.
+@container (max-width: 600px) {
+    .settings-field-error {
+        text-align: left;
+    }
+
+    // The address takes the line, its state and its buttons the next one.
+    .epg-source-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding: 12px 14px 4px;
+
+        .mat-mdc-form-field {
+            grid-column: 1 / -1;
+        }
+    }
+}

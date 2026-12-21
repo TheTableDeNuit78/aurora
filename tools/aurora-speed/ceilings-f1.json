@@ -1,0 +1,126 @@
+{
+    "_lire": "Les plafonds en ms de la fenêtre 1 (seule à écrire ce fichier ; la 4 et la 5 ont le leur). Médiane de 3 passages, du clic à l'écran (measure.cjs). coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Direct sans animations (2e tour), que 1-a ne touche pas",
+        "ecran": "direct",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 45,
+        "mesure_du": "27 nov. 2026, 00:32-00:39 : 33 (29–37) et 30 (24–37)"
+    },
+    "verrous": [
+        {
+            "nom": "1-a l'Accueil, 1er tour : le fondu de la vitrine et des rangées",
+            "ecran": "accueil",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 30,
+            "reduitMax": 85,
+            "commit": "1-a (fondu 16 ms en dedans)",
+            "mesure_du": "27 nov. 2026, 00:32-00:39 : coût 34 avant, 3 après ; sans animations 57 (54–73) avant, 69 (57–75) après. 01:04-01:10, le même code de l'Accueil (1-a, dans les deux exe de 1-h) : coût 8 et 25",
+            "raison": "posé à 25 le 27 nov. 2026 à 00:55 ; relevé à 30 à 01:12 : le même code a coûté 25 ms dans la série de 1-h (bruit de 3 passages, 3 à 25 ms) ; à 30, l'avant de 1-a (34, 37) tombe encore"
+        },
+        {
+            "nom": "1-a l'Accueil, 2e tour : le fondu de la vitrine et des rangées",
+            "ecran": "accueil",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 25,
+            "reduitMax": 72,
+            "commit": "1-a (fondu 16 ms en dedans)",
+            "mesure_du": "27 nov. 2026, 00:32-00:39 : coût 37 avant, 13 après ; sans animations 55 (50–74) avant, 57 (46–78) après",
+            "raison": "posé le 27 nov. 2026 ; le coût d'avant (37) tombe, celui d'après passe avec 12 ms de marge"
+        },
+        {
+            "nom": "1-h Films, 2e tour : les 5 affiches de la grille (leur fondu)",
+            "ecran": "films",
+            "tour": 2,
+            "mesure": "complet",
+            "coutMax": 45,
+            "reduitMax": 90,
+            "commit": "1-h (fondu des affiches 16 ms en dedans)",
+            "mesure_du": "27 nov. 2026, 01:04-01:10 : normal 103 (89–109) avant, 87 (75–120) après ; coût 22 avant, 21 après ; sans animations 81 (64–124) avant, 66 (66–71) après. Avant 1-a : 167 et 73, coût 94",
+            "raison": "posé le 27 nov. 2026 à 01:13. Le bruit : le même code (l'exe avec 1-a, sans 1-h) a coûté 38 à 00:32 et 22 à 01:04, soit 16 ms d'écart, plus que le gain de 1-h (une image, 16 ms). Le plafond tient donc le coût d'après (21) plus le plus grand écart vu sur un même code (22 ms, Séries 2e tour) ; un retour au fondu d'avant 1-a (coût 94) tombe. La 1re image vide, elle, est gardée par grid-list-poster-fade.spec.ts"
+        },
+        {
+            "nom": "1-h Séries, 1er tour : les 5 affiches de la grille (leur fondu)",
+            "ecran": "series",
+            "tour": 1,
+            "mesure": "complet",
+            "coutMax": 45,
+            "reduitMax": 100,
+            "commit": "1-h (fondu des affiches 16 ms en dedans)",
+            "mesure_du": "27 nov. 2026, 01:04-01:10 : normal 112 (106–130) avant, 90 (86–122) après ; coût 36 avant, 21 après ; sans animations 76 (65–134) avant, 69 (67–95) après",
+            "raison": "posé le 27 nov. 2026 à 01:13 : le coût d'après (21) plus le bruit de 3 passages (le même code : 28 à 00:32, 36 à 01:04) ; un retour au fondu d'avant 1-a (coût 104) tombe ; la 1re image vide : grid-list-poster-fade.spec.ts"
+        },
+        {
+            "nom": "1-h Séries, 2e tour : les 5 affiches de la grille (leur fondu)",
+            "ecran": "series",
+            "tour": 2,
+            "mesure": "complet",
+            "coutMax": 35,
+            "reduitMax": 80,
+            "commit": "1-h (fondu des affiches 16 ms en dedans)",
+            "mesure_du": "27 nov. 2026, 01:04-01:10 : normal 88 (76–105) avant, 65 (53–73) après ; coût 20 avant, 11 après ; sans animations 68 (60–86) avant, 54 (52–64) après",
+            "raison": "posé le 27 nov. 2026 à 01:13 : le coût d'après (11) plus le bruit de 3 passages (le même code : 42 à 00:32, 20 à 01:04, 22 ms d'écart) ; la 1re image vide : grid-list-poster-fade.spec.ts"
+        },
+        {
+            "nom": "Le démarrage : du lancement de l'exe au contenu de l'Accueil",
+            "ecran": "demarrage",
+            "mesure": "accueilContenu",
+            "reduitMax": 600,
+            "calme": { "temoinMax": 27, "reduitMax": 480 },
+            "commit": "une baisse d'avant le 27 nov. (C148 a) : 6b3c336c4, le thème posé avant Angular ; le verrou de sa cause : 119529f43 (early-theme.spec.ts)",
+            "mesure_du": "27 nov. 2026, médianes sans animations (3 passages) : sous la charge des autres fenêtres (témoin 30-34), 502, 530 (00:33), 527, 536 (01:05) ; au calme (témoin 23), 404 (05:30). Normal : 515-595 sous la charge (un passage à 1 088 à 00:34), 403 au calme",
+            "raison": "posé le 27 nov. 2026 à 06:19. Pas de coutMax : l'intro couvre la fenêtre mais ne retarde pas le contenu, et normal − sans animations n'est que du bruit (−33 à +81 sur les mêmes séries). Deux paliers, comme la machine : 600 toujours (la plus haute médiane vue, 536, plus 64), 480 au calme (404 plus 76). premierRegard ne se verrouille pas : c'est l'heure où la sonde se branche (measure.cjs), pas un temps de l'app"
+        },
+        {
+            "nom": "#11 Films, 1er tour : la 1re visite de Films, sans attendre la réécriture des statuts (B) et avec les catalogues publiés avant elle lus d'avance (A)",
+            "ecran": "films",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 1100,
+            "calme": { "temoinMax": 27, "reduitMax": 490 },
+            "commit": "B 51eed4ccb, A e52bfc674 ; les verrous de leur cause : with-content.feature.warm-status.spec.ts (B) et with-content.feature.warm-reads.spec.ts (A)",
+            "mesure_du": "27 nov. 2026, médianes sans animations (3 passages) : avant B et A, au calme (témoin 23), 515 (05:30), normal 567 ; sous la charge (témoin 30-34), 670, 697, 762, 975 (00:33-01:05). Avec B et A, au calme (témoin 23), 421 (421–428), normal 446 (410–455) (07:39). La sonde de la 1re carte (films-t1/creneau-1e-b.txt, 6 tours alternés) : Films 462 → 418, Séries 568 → 425",
+            "raison": "posé le 27 nov. 2026 à 07:49. Pas de coutMax : ce tour charge des données et n'a pas de fondu à lui (les affiches de Films sont au verrou 1-h), et normal − sans animations y va de −207 à +150 sous la charge. Deux paliers, comme le démarrage : 1100 toujours (la plus haute médiane vue, 975, avant B et A, plus 13 %), 490 au calme (421 plus 69) — l'avant de B et A au calme (515) tombe"
+        },
+        {
+            "nom": "1-m Direct, 1er tour : « Tout », avec les chaînes 4K et les chaînes multipliées en bas (le tri ne coûte rien)",
+            "ecran": "direct",
+            "tour": 1,
+            "mesure": "apresImage",
+            "calme": { "temoinMax": 27, "reduitMax": 63 },
+            "commit": "1-m 1dd0d5b94 ; le verrou de sa cause : sa spec (streaming-platforms.util.spec.ts)",
+            "mesure_du": "27 nov. 2026, sans animations, au calme. « apresImage » (l'image qui montre les chaînes, finie) : 24 passages de 4 exe en ABBA, 16:33-16:41 (notes/fenetre-1-27nov/verrou-1m/p4.txt) : 49 à 58, médiane 53 ; par exe 54,5 (11:10), 52 (r5), 53,5 (sans C155 b2), 51,5 (la tête avec b2) ; l'exe de 11:10 mesuré par measure.cjs à 16:41-16:48 (fixtures/fin-1110-image, témoin 24) : 50 (48–51), normal 54. Avant, sur « contenu » : 33 (05:30), 32 (07:39), puis 30 à 46 selon la course (p4)",
+            "raison": "posé le 27 nov. 2026 à 07:49 sur « contenu », 42 (32 plus 10) ; 1-m ajoute un tri à la liste « Tout » : ce plafond garde qu'il reste gratuit (le palier toujours et le coût sont au verrou H26-5-8 de la 5, 60 et 25, ceilings-f5.json). Passé sur « apresImage » le 27 nov. 2026 à 16:48, palier 63 (53, la médiane des 24 passages de p4, plus 10, la même marge) : tombé à 13:53 sur la tête, il ne tombait pas sur un commit — dans chaque exe, « contenu » a deux modes, 30-35 ou 40-46, selon que le tick d'Angular passe avant l'image de la sonde (setTimeout) ou dans la même image (requestAnimationFrame) : la course du planificateur (`ps`, scheduleCallbackWithRafRace, lue dans l'app.asar par verrou-1m/colonne.cjs à 16:20) ; l'image finie, ce que l'œil attend, est d'un seul tenant dans chaque exe (p4). Pas un relèvement : la mesure change, la marge reste 10"
+        },
+        {
+            "nom": "a la fiche rouverte (2e ouverture de la même carte) : sa 1re image sans renormaliser le catalogue pour « Similaires »",
+            "ecran": "fiche",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 25,
+            "reduitMax": 55,
+            "calme": { "temoinMax": 27, "reduitMax": 38 },
+            "commit": "une baisse d'avant le 27 nov. (C148 a) : 0bbc56f70, la 1re image 41 ms plus tôt (normalizeTitleKeys, 40,8 ms à chaque fiche) ; le verrou de sa cause : tmdb-similar.util.spec.ts et xtream-workspace-route-session.service.spec.ts (2 et 1 rouges sur ses mutants, au commit)",
+            "mesure_du": "27 nov. 2026, sans animations : 22 (08:06, un passage, exe sur e52bfc674) ; 23 (23–24) sur 3 passages à 11:10 (exe sur 10309b2d8, témoin 24) ; normal 24 (24–24), coût 1. La 1re ouverture de la même carte : 46",
+            "raison": "posé le 27 nov. 2026 à 11:23. Un retour de la cause rajoute environ 41 ms (23 + 41 = 64) : il tombe au calme (38 = 23 plus 15) comme sous la charge (55 = 23 plus 32, la place d'une machine chargée jusqu'au plafond du témoin, 45). coutMax 25, celui de la 4 sur la même fiche au 1er tour (4-11, ceilings-f4.json) : la fiche n'a pas de fondu à elle"
+        }
+    ],
+    "retires": [
+                {
+            "nom": "e Nouveautés, 1er tour : les premières cartes des films et des séries",
+            "ecran": "nouveautes",
+            "tour": 1,
+            "mesure": "apresImage",
+            "coutMax": 45,
+            "reduitMax": 121,
+            "calme": { "temoinMax": 27, "reduitMax": 81 },
+            "commit": "une baisse d'avant le 27 nov. (C148 a) : 86a512b60, un catalogue déjà importé lu dans la base pendant que le fournisseur répond (1re entrée : 618-712 → 440-528 ms) ; le verrou de sa cause : with-content.feature.warm-reads.spec.ts (16 rouges sur 18 sur le code d'avant) et xtream-workspace-route-session.service.spec.ts",
+            "mesure_du": "27 nov. 2026, sans animations : 35 (08:06, un passage, exe sur e52bfc674) ; 36 (35–36) sur 3 passages à 11:10 (exe sur 10309b2d8, témoin 24) ; normal 61 (60–69), coût 25 (24 à 34 d'un passage à l'autre). « apresImage », 28 nov. 2026 à 01:38 (notes/fenetre-1-28nov/a4-modes.txt, 12 passages par mode : fixtures/fin-1110-image et les séries .aurora/speed-locks/20261127-1940, -2127, -2227, au calme, témoin 22 à 26) : sans animations, contenu 33-44, image finie 66-86 (médiane 70,5) ; avec, 57-93 contre 59-96",
+            "raison": "posé le 27 nov. 2026 à 11:23 sur « contenu » ; passé à « apresImage » le 28 nov. 2026 (A 4 de la série 1) : sans animations, « contenu » sonnait 35 ms avant que l'image de la 1re carte soit finie (un seul mode, pas la course d'Angular de 1-m : c'est l'image elle-même) — le verrou voyait 35 ms quand l'œil en attend 70. Ce tour entre dans Nouveautés après l'Accueil : la 1re entrée du compte est déjà faite, et la cause de 86a512b60 n'y paraît pas — sa spec la garde. Ce plafond garde le temps de l'écran tel qu'il est : au calme 81 (la médiane 70,5 plus 10, la règle de 1-m) ; toujours 121 (le même écart de 40 qu'avant, 90 contre 50, faute d'une mesure de Nouveautés sous la charge) ; coutMax 45 gardé, le coût d'avant (25) plus l'écart vu d'un passage à l'autre (10) et la marge des fondus de 1-h",
+            "retire": "retiré le 30 nov. 2026 avec sa page (R3b ; Hugo, 29 nov. 2026 à 20:42 : « je veux complètement qu'ils disparaissent », et 20:48, C215 a : la page « Récemment ajoutés » s'efface pour de bon) : l'écran qu'il mesurait n'existe plus. Le verrou de sa cause reste, sur la recherche du compte qui lit la même portée « tout le compte » (with-content.feature.warm-reads.spec.ts, xtream-workspace-route-session.service.spec.ts) ; la rangée « Nouveautés » de l'Accueil garde ses plafonds (accueil). Gardé ici pour que check-speed-locks.test.mjs juge encore les séries du 27 et du 28 nov. comme elles étaient."
+        }
+    ]
+}

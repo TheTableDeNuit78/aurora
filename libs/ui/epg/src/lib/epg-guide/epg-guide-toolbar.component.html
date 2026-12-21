@@ -1,0 +1,218 @@
+<div class="guide-toolbar">
+    <!-- Idée 2 (`.i2-outils`): « Guide TV », then the day in a pill. -->
+    <span class="guide-toolbar__title">{{
+        'EPG.GUIDE.HEADING' | translate
+    }}</span>
+    <div class="guide-toolbar__day">
+        <button
+            type="button"
+            mat-icon-button
+            (click)="stepDay.emit('prev')"
+            [attr.aria-label]="'EPG.PREVIOUS_DAY' | translate"
+        >
+            <mat-icon svgIcon="chevron_left" />
+        </button>
+        <!-- Today reads « Aujourd'hui » alone; the date stays in its title
+             and is shown for any other day. -->
+        <span
+            class="guide-toolbar__date"
+            [attr.title]="dayMs() | date: 'EEEE d MMMM' : '' : currentLocale()"
+        >
+            @if (isToday()) {
+                {{ 'EPG.GUIDE.TODAY' | translate }}
+            } @else {
+                {{ dayMs() | date: 'EEE, d MMM' : '' : currentLocale() }}
+            }
+        </span>
+        <button
+            type="button"
+            mat-icon-button
+            (click)="stepDay.emit('next')"
+            [attr.aria-label]="'EPG.NEXT_DAY' | translate"
+        >
+            <mat-icon svgIcon="chevron_right" />
+        </button>
+    </div>
+
+    <!-- C65 A (1), the maquette's `.i2-groupe`: the span the lane shows. -->
+    <div
+        class="guide-toolbar__span"
+        role="group"
+        [attr.aria-label]="'EPG.GUIDE.SPAN' | translate"
+    >
+        @for (option of spanOptions; track option.hours) {
+            <button
+                type="button"
+                [class.is-chosen]="option.hours === spanHours()"
+                [attr.aria-pressed]="option.hours === spanHours()"
+                (click)="spanChange.emit(option.hours)"
+            >
+                {{ option.labelKey | translate }}
+            </button>
+        }
+    </div>
+
+    <!-- C65 A (2), the maquette's `.i2-cherche`: one field filters the
+         channels by name and, when the host can, searches the programmes
+         (their hits hang below the bar, as before). -->
+    <label class="guide-toolbar__input guide-toolbar__input--search">
+        <mat-icon svgIcon="search" />
+        <input
+            type="text"
+            [value]="filter()"
+            (input)="onFieldInput($event)"
+            (keydown.escape)="onFieldEscape($event)"
+            [placeholder]="
+                (searchEnabled()
+                    ? 'EPG.GUIDE.SEARCH_ALL'
+                    : 'EPG.GUIDE.FILTER_CHANNELS'
+                ) | translate
+            "
+            autocomplete="off"
+        />
+        @if (filter()) {
+            <span class="guide-toolbar__count"
+                >{{ shownCount() | epgGuideCount: currentLocale() }} /
+                {{ totalCount() | epgGuideCount: currentLocale() }}</span
+            >
+            <button
+                type="button"
+                mat-icon-button
+                (click)="clearField()"
+                [attr.aria-label]="
+                    (searchEnabled()
+                        ? 'CLEAR_SEARCH'
+                        : 'EPG.GUIDE.CLEAR_FILTER'
+                    ) | translate
+                "
+            >
+                <mat-icon svgIcon="close" />
+            </button>
+        }
+    </label>
+
+    <span class="guide-toolbar__spacer"></span>
+
+    <button
+        type="button"
+        class="guide-toolbar__now"
+        (click)="jumpNow.emit()"
+        [matTooltip]="'EPG.GUIDE.JUMP_NOW' | translate"
+    >
+        <mat-icon aria-hidden="true" svgIcon="schedule" />
+        {{ 'EPG.GUIDE.BACK_TO_NOW' | translate }}
+    </button>
+
+    <!-- C65 A (3), the maquette's `.btn-rond.r36` (`guide-tv.html:275`):
+         « Affichage » holds IPTVnator's scope, « Only with EPG » and
+         density, which had no place in its one-line bar. -->
+    <button
+        type="button"
+        mat-icon-button
+        class="guide-toolbar__display"
+        #displayButton
+        #displayTriggerRef="matMenuTrigger"
+        [matMenuTriggerFor]="displayMenu"
+        (menuOpened)="quietDisplayTooltip()"
+        [matTooltip]="'EPG.GUIDE.DISPLAY' | translate"
+        [matTooltipDisabled]="
+            displayTriggerRef.menuOpen || displayTooltipQuiet()
+        "
+        [attr.aria-label]="'EPG.GUIDE.DISPLAY' | translate"
+    >
+        <mat-icon aria-hidden="true" svgIcon="expand_more" />
+    </button>
+
+    <mat-menu
+        #displayMenu="matMenu"
+        class="guide-toolbar__display-menu"
+        xPosition="before"
+    >
+        <!-- The name carries the value: "Channels shown: Favorites". -->
+        <button
+            mat-menu-item
+            class="guide-toolbar__menu-scope"
+            [matMenuTriggerFor]="scopeMenu"
+            [attr.aria-label]="
+                ('EPG.GUIDE.SCOPE' | translate) + ': ' + scopeLabel()
+            "
+        >
+            <span class="guide-toolbar__menu-text">
+                <span>{{ 'EPG.GUIDE.SCOPE' | translate }}</span>
+                <small>{{ scopeLabel() }}</small>
+            </span>
+        </button>
+        <!-- The two switches keep the menu open (their click stops before
+             the panel's), so their thumb is seen moving. What « Only with
+             EPG » does is its second line, not a tooltip: over the open menu
+             a tooltip is the topmost overlay, and takes the menu's Escape. -->
+        <button
+            mat-menu-item
+            role="menuitemcheckbox"
+            class="guide-toolbar__menu-switch guide-toolbar__menu-epg"
+            [class.is-on]="onlyWithEpg()"
+            [attr.aria-checked]="onlyWithEpg()"
+            [disabled]="!coverageLoaded()"
+            [attr.aria-label]="'EPG.GUIDE.ONLY_WITH_EPG' | translate"
+            [attr.aria-describedby]="onlyWithEpgNoteId"
+            (click)="switchOnlyWithEpg($event)"
+        >
+            <span class="guide-toolbar__menu-row">
+                <span class="guide-toolbar__menu-text">
+                    <span>{{ 'EPG.GUIDE.ONLY_WITH_EPG' | translate }}</span>
+                    <small
+                        class="guide-toolbar__menu-note"
+                        [id]="onlyWithEpgNoteId"
+                        >{{ onlyWithEpgNoteKey() | translate }}</small
+                    >
+                </span>
+                <i class="guide-toolbar__switch" aria-hidden="true"></i>
+            </span>
+        </button>
+        <button
+            mat-menu-item
+            role="menuitemcheckbox"
+            class="guide-toolbar__menu-switch guide-toolbar__menu-density"
+            [class.is-on]="density() === 'compact'"
+            [attr.aria-checked]="density() === 'compact'"
+            (click)="switchDensity($event)"
+        >
+            <span class="guide-toolbar__menu-row">
+                <span class="guide-toolbar__menu-text">
+                    <span>{{ 'EPG.GUIDE.DENSITY_COMPACT' | translate }}</span>
+                </span>
+                <i class="guide-toolbar__switch" aria-hidden="true"></i>
+            </span>
+        </button>
+    </mat-menu>
+
+    <!-- Single-choice rows, as `appMenuItemRadio` renders them in
+         @iptvnator/ui/components, which depends on this library. -->
+    <mat-menu #scopeMenu="matMenu" class="guide-toolbar__scope-menu">
+        @for (scope of scopes(); track scope.id) {
+            @let checked = scope.id === scopeId();
+            <button
+                mat-menu-item
+                role="menuitemradio"
+                [attr.aria-checked]="checked"
+                (click)="scopeChange.emit(scope.id)"
+            >
+                <mat-icon
+                    class="app-menu-item-radio-check"
+                    aria-hidden="true"
+                    [style.visibility]="checked ? null : 'hidden'"
+                    svgIcon="check"
+                />
+                <span>{{ scope.label }}</span>
+            </button>
+        }
+    </mat-menu>
+
+    <!-- The coverage's loading or failure, still announced from the bar;
+         it is read inside « Affichage », beside the switch it holds. -->
+    <span class="guide-toolbar__status" role="status">
+        @if (coverageStatus() !== 'idle') {
+            {{ coverageStatusKey() | translate }}
+        }
+    </span>
+</div>

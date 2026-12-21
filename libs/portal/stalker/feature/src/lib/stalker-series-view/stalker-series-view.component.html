@@ -1,0 +1,266 @@
+@if (displayItem(); as serial) {
+    @let hero = heroPresenter.hero;
+    <app-portal-detail-shell
+        [title]="hero.title()"
+        [kindLabel]="hero.kindLabel()"
+        [description]="serial.info.description"
+        [posterUrl]="serial.info.movie_image"
+        [backdropUrl]="serial.info.tmdb_backdrop"
+        [trailerBackdropUrl]="heroPresenter.trailerBackdropUrl()"
+        [contentKey]="'stalker-series:' + currentSeriesKey()"
+        [playbackActive]="!!inlinePlayback()"
+        (backClicked)="goBack()"
+        (closePlayerRequested)="closeInlinePlayer()"
+    >
+        <!-- The old Aurora's « Skyline Sentinels (2025) »: the year on the
+             title's line, as on the Xtream sheet, plain text (C169 b). -->
+        <ng-template appDetailTitleSuffix>
+            @if (hero.year(); as year) {
+                <!-- One line, no space inside the brackets. -->
+                <!-- prettier-ignore -->
+                <span class="details__year" data-test-id="detail-year">(<span>{{ year }}</span>)</span>
+            }
+        </ng-template>
+
+        <!-- The old sheet's chips, in its order (fiche-serie.md, § 0), as on
+             the Xtream sheet: the provider's language, the genres in one
+             chip, the rating, the season count; then IPTVnator's title
+             season, status, age, countries and Kinopoisk. -->
+        <ng-template appDetailTags>
+            <!-- Idea 9: « Prochain épisode : S03E07, le jeudi 26 nov.
+                 (États-Unis) », a line of its own above the chips. -->
+            <app-next-episode-line
+                [tmdbId]="serial.info.tmdb_id"
+                [lastEpisode]="providerEpisodeState().last"
+                [ready]="
+                    !episodeListLoading() &&
+                    !hasUnloadedVodSeasons() &&
+                    providerEpisodeState().comparable
+                "
+            />
+            @if (heroPresenter.languageChip(); as language) {
+                <app-meta-chip
+                    variant="language"
+                    data-test-id="detail-language"
+                    [attr.title]="
+                        'PORTALS.DETAIL.LANGUAGE_HINT_SERIES' | translate
+                    "
+                    >{{ language }}</app-meta-chip
+                >
+            }
+            @if (hero.genreChips().length) {
+                <app-meta-chip>
+                    <!-- One line of text: « Drama, Thriller ». -->
+                    <span class="meta-chip__list">
+                        @for (genre of hero.genreChips(); track genre.label) {
+                            @if (!$first) {
+                                <span class="meta-chip__comma">, </span>
+                            }
+                            <!-- No space before the comma. -->
+                            <span>{{ genre.label }}</span>
+                        }
+                    </span>
+                </app-meta-chip>
+            }
+            @if (heroPresenter.ratingChip(); as rating) {
+                <app-meta-chip variant="rating">★ {{ rating }}</app-meta-chip>
+            }
+            @if (heroPresenter.seasonCount(); as seasons) {
+                <app-meta-chip data-test-id="series-season-count">{{
+                    (seasons === 1
+                        ? 'PORTALS.DETAIL.SEASON_COUNT_ONE'
+                        : 'PORTALS.DETAIL.SEASON_COUNT_OTHER'
+                    ) | translate: { count: seasons }
+                }}</app-meta-chip>
+            }
+            @if (hero.seasonChip(); as season) {
+                <app-meta-chip data-test-id="series-season-chip">
+                    {{ 'PORTALS.SEASON_TAB' | translate: { number: season } }}
+                </app-meta-chip>
+            }
+            @if (hero.statusLabel(); as status) {
+                <app-meta-chip
+                    variant="status"
+                    data-test-id="series-status-chip"
+                >
+                    {{ status }}
+                </app-meta-chip>
+            }
+            <app-age-rating-chip
+                [certifications]="serial.info.tmdb_certifications"
+            />
+            @for (country of hero.countryChips(); track country.label) {
+                <app-meta-chip>{{ country.label }}</app-meta-chip>
+            }
+            @if (serial.info.rating_kinopoisk) {
+                <app-meta-chip
+                    >KP {{ serial.info.rating_kinopoisk }}</app-meta-chip
+                >
+            }
+        </ng-template>
+
+        <!-- No credits in the head: the old series sheet had none, and the
+             cast and crew row under the episodes keeps every name. -->
+
+        <!-- No button row in the head: the old sheet put it under the
+             seasons (`.serieActions`, below). -->
+
+        @if (inlinePlayback(); as playback) {
+            <app-portal-inline-player
+                detail-player
+                [playbackSessionKey]="playbackSessionKey()"
+                [playback]="playback"
+                [episodeMetadata]="inlineEpisodeMetadata()"
+                [seriesTitle]="serial.info.name"
+                [seriesNavigation]="inlineSeriesNavigation()"
+                [upNextEpisodes]="upNextEpisodes()"
+                [seriesEpisodes]="mappedSeasons()"
+                [seasonPosters]="seasonPosters()"
+                [episodePlaybackPositions]="episodePlaybackPositions()"
+                [seasonLoadStates]="vodSeasonLoadStates()"
+                (playbackStarted)="handleInlinePlaybackStarted($event)"
+                (playbackFailed)="handleInlinePlaybackFailed()"
+                (timeUpdate)="handleInlineTimeUpdate($event)"
+                (closed)="closeInlinePlayer()"
+                (streamUrlCopied)="showCopyNotification()"
+                (playbackEnded)="handleInlinePlaybackEnded()"
+                (previousEpisodeRequested)="playPreviousEpisode()"
+                (nextEpisodeRequested)="playNextEpisode()"
+                (upNextEpisodeSelected)="playUpNextEpisode($event)"
+                (episodePanelSeasonSelected)="onSeasonSelected($event)"
+            />
+        }
+
+        <!-- Seasons & Episodes -->
+        @if (mappedSeasons()) {
+            <app-season-container
+                detail-episodes
+                [seasons]="mappedSeasons()"
+                [seriesId]="toSeriesId(serial.id)"
+                [playlistId]="stalkerStore.currentPlaylist()?._id ?? ''"
+                [seriesTitle]="serial.info.name"
+                [seriesDescription]="serial.info.description"
+                [seriesPosterUrl]="serial.info.movie_image"
+                [metadataLoading]="seasonMetadataLoading()"
+                [playbackPositions]="episodePlaybackPositions()"
+                [playingEpisodeId]="
+                    inlinePlayback()?.contentInfo?.contentXtreamId ?? null
+                "
+                [startingEpisodeId]="startingEpisodeId()"
+                [seasonDescriptions]="seasonDescriptions()"
+                [seasonPosters]="seasonPosters()"
+                [downloadsEnabled]="!providerOnly()"
+                [downloadAdapter]="episodeDownloadAdapter()"
+                [isLoading]="episodeListLoading()"
+                [seasonWatchBatchRunning]="seasonWatchBatchRunning()"
+                [hasUnloadedSeasons]="hasUnloadedVodSeasons()"
+                [seasonLoadStates]="vodSeasonLoadStates()"
+                [unloadedSeasonKeys]="unloadedVodSeasonKeys()"
+                (seasonSelected)="onSeasonSelected($event)"
+                (episodeClicked)="onEpisodeClicked($event)"
+                (episodeRestartRequested)="onEpisodeRestartRequested($event)"
+                (playbackToggleRequested)="
+                    handlePlaybackToggleRequestedFromUi($event)
+                "
+                (seasonPlaybackToggleRequested)="
+                    handleSeasonPlaybackToggleRequestedFromUi($event)
+                "
+                (seriesPlaybackToggleRequested)="
+                    handleSeriesPlaybackToggleRequestedFromUi($event)
+                "
+                #seasonContainer
+            >
+                <!-- The old `.serieActions` under the seasons: « ▶ Lire
+                     S01E01 » on one line, the trailer, the download, « ⋯ ».
+                     Gone while an episode plays inline, as the head's
+                     buttons were. -->
+                <ng-container season-actions>
+                    @if (!inlinePlayback()) {
+                        @if (hero.primaryActionLine(); as primary) {
+                            <app-detail-action-button
+                                [label]="primary.label"
+                                [tooltip]="primary.tooltip"
+                                [icon]="primary.icon"
+                                [disabled]="primary.disabled"
+                                testId="series-quick-start"
+                                (pressed)="playQuickStartEpisode()"
+                            />
+                        } @else if (episodeListLoading()) {
+                            <app-detail-action-skeleton />
+                        }
+                        @if (heroPresenter.trailerEmbedUrl()) {
+                            <app-detail-action-button
+                                variant="secondary"
+                                icon="smart_display"
+                                [label]="'PORTALS.DETAIL.TRAILER' | translate"
+                                testId="series-trailer"
+                                (pressed)="heroPresenter.openTrailer()"
+                            />
+                        }
+                        @if (menu.downloadSections().length) {
+                            <app-vod-more-menu
+                                [sections]="menu.downloadSections()"
+                                [label]="'DOWNLOADS.DOWNLOAD' | translate"
+                                [triggerLabel]="
+                                    'DOWNLOADS.DOWNLOAD' | translate
+                                "
+                                triggerIcon="download"
+                                testId="series-download-menu"
+                                (selected)="menu.run($event)"
+                            />
+                        }
+                        <!-- H26 4-5: the star and the season's watched
+                             toggle beside « ⋯ », as on the Xtream sheet. -->
+                        <app-favorites-button
+                            appearance="bar"
+                            [itemId]="serial.id"
+                            [item]="serial"
+                        />
+                        @if (menu.seasonWatched(); as season) {
+                            <app-detail-action-button
+                                variant="secondary"
+                                [label]="
+                                    'PORTALS.DETAIL.BAR_SEASON_WATCHED'
+                                        | translate
+                                "
+                                [tooltip]="
+                                    season.hintKey
+                                        | translate: season.hintParams
+                                "
+                                [icon]="
+                                    season.active ? 'check_circle' : 'check'
+                                "
+                                tone="watched"
+                                [active]="season.active"
+                                [pressedState]="season.active"
+                                [disabled]="season.disabled"
+                                testId="toggle-season-watched"
+                                (pressed)="menu.run(season.id)"
+                            />
+                        }
+                        <app-vod-more-menu
+                            [tmdbMatch]="tmdbMatch()"
+                            [sections]="menu.sections()"
+                            [label]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
+                            testId="series-more-menu"
+                            (selected)="menu.run($event)"
+                        />
+                    }
+                </ng-container>
+            </app-season-container>
+        }
+
+        <div detail-extras>
+            <app-cast-crew-row
+                [cast]="hero.castMembers()"
+                [directors]="hero.directorMembers()"
+                (personSelected)="openActor($event)"
+            />
+            <app-similar-rail
+                [title]="'XTREAM.SIMILAR_SERIES' | translate"
+                [items]="heroPresenter.similarRailItems()"
+                (selected)="heroPresenter.openSimilarRailItem($event)"
+            />
+        </div>
+    </app-portal-detail-shell>
+}

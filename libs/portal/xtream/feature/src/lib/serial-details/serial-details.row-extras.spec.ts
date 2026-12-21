@@ -1,0 +1,106 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { ContentHeroComponent } from '@iptvnator/ui/components';
+import { SerialDetailsComponent } from './serial-details.component';
+import {
+    configureSerialDetailsTestBed,
+    createSerialDetailsStubs,
+    resetSerialDetailsStubs,
+} from './serial-details.harness';
+
+/**
+ * H26 4-8 (27 Nov 2026): under Electron a series' list row carries neither
+ * its backdrop nor a year, so the head drawn from the list (C141 a) waited
+ * for the provider's detail for both. Its own row — the backdrop its list
+ * sent, the year a detail kept — fills them while the detail is on its way.
+ */
+describe('SerialDetailsComponent — its own row under Electron (H26 4-8)', () => {
+    let fixture: ComponentFixture<SerialDetailsComponent>;
+    const stubs = createSerialDetailsStubs();
+    const lookup = jest.fn();
+
+    beforeEach(async () => {
+        resetSerialDetailsStubs(stubs);
+        stubs.selectedItem.set(null);
+        lookup.mockReset();
+        lookup.mockResolvedValue({
+            xtream_id: 103,
+            backdrop_url: 'row-wide.jpg',
+            release_year: 2021,
+        });
+        stubs.serialStreams.set([
+            {
+                xtream_id: 103,
+                title: 'Series One',
+                rating: '8.4',
+                poster_url: 'list-poster.jpg',
+            },
+        ]);
+        stubs.serialStreamsPlaylistId.set('xtream-1');
+        await configureSerialDetailsTestBed(stubs, [
+            {
+                provide: RuntimeCapabilitiesService,
+                useValue: { supportsXtreamSqliteDataSource: true },
+            },
+            {
+                provide: XTREAM_DATA_SOURCE,
+                useValue: { getContentByXtreamId: lookup },
+            },
+        ]);
+        fixture = TestBed.createComponent(SerialDetailsComponent);
+    });
+
+    afterEach(() => fixture?.destroy());
+
+    const host = () => fixture.nativeElement as HTMLElement;
+    const hero = () =>
+        fixture.debugElement.query(By.directive(ContentHeroComponent))
+            .componentInstance as ContentHeroComponent;
+    const settle = async (until: () => boolean) => {
+        for (let attempt = 0; attempt < 30 && !until(); attempt += 1) {
+            fixture.detectChanges();
+            await new Promise<void>((resolve) => setTimeout(resolve));
+        }
+    };
+
+    it('draws the list at once, then takes the backdrop and year its row kept', async () => {
+        fixture.detectChanges();
+
+        expect(hero().pending()).toBe(true);
+        expect(host().querySelector('.details__title')?.textContent).toContain(
+            'Series One'
+        );
+        expect(hero().shownPosterUrl()).toBe('list-poster.jpg');
+
+        await settle(() => !!hero().backdropUrl());
+
+        expect(hero().backdropUrl()).toBe('row-wide.jpg');
+        expect(
+            host().querySelector('[data-test-id="detail-year"]')?.textContent
+        ).toContain('2021');
+        expect(hero().pending()).toBe(true);
+        expect(lookup).toHaveBeenCalledTimes(1);
+        expect(lookup).toHaveBeenCalledWith(103, 'xtream-1', 'series');
+    });
+
+    it("keeps the list's own backdrop and year first", async () => {
+        stubs.serialStreams.set([
+            {
+                xtream_id: 103,
+                title: 'Series One',
+                backdrop_path: ['list-wide.jpg'],
+                releaseDate: '2020-01-01',
+            },
+        ]);
+        fixture.detectChanges();
+        await settle(() => lookup.mock.calls.length > 0);
+        await settle(() => false);
+
+        expect(hero().backdropUrl()).toBe('list-wide.jpg');
+        expect(
+            host().querySelector('[data-test-id="detail-year"]')?.textContent
+        ).toContain('2020');
+    });
+});

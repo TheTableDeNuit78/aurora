@@ -1,0 +1,30 @@
+// The old Aurora's `PageHeader` on Direct (`notes/ecrans-ancien/direct.md`
+// § 1, `styles.css:1913-1926`, `:10214-10216`).
+:host {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.live-page-title {
+    margin: 0;
+    color: var(--app-on-surface, #eeeef2);
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+
+.live-page-counts {
+    margin: 4px 0 0;
+    color: var(--app-muted-color, #9494a4);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+// `--info`, the old blue: the only number that speaks of the user (D296).
+// Only Aurora declares it; the light themes keep their primary, readable on
+// their pale field.
+.live-page-favorites {
+    color: var(--app-info-color, var(--mat-sys-primary));
+}

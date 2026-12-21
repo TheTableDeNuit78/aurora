@@ -1,0 +1,113 @@
+import { m3uChannel } from './m3u-channels.helpers';
+import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect } from './fixtures';
+import { expectActiveSource, openAddPlaylist } from './workspace-bar.helpers';
+
+/**
+ * A one-channel M3U playlist whose only stream is the local test clip, served
+ * through route interception: the shared-controls specs play it in a web
+ * engine without any remote media.
+ */
+const FIXTURE_HOST = 'https://player-settings-fixture.local';
+export const CLIP_TITLE = 'Settings Clip';
+const PLAYLIST = [
+    '#EXTM3U',
+    `#EXTINF:-1 group-title="Movies",${CLIP_TITLE}`,
+    `${FIXTURE_HOST}/clip.mp4`,
+].join('\n');
+
+export async function serveClip(page: Page): Promise<void> {
+    const clip = readFileSync(
+        join(__dirname, 'fixtures/playback/episode.webm')
+    );
+    await page.route(`${FIXTURE_HOST}/**`, async (route) => {
+        const range = /^bytes=(\d*)-(\d*)$/.exec(
+            route.request().headers()['range'] ?? ''
+        );
+        const last = clip.length - 1;
+        const start = range?.[1]
+            ? Number(range[1])
+            : range?.[2]
+              ? Math.max(0, clip.length - Number(range[2]))
+              : 0;
+        const end =
+            range?.[1] && range[2] ? Math.min(Number(range[2]), last) : last;
+        await route.fulfill({
+            status: range ? 206 : 200,
+            headers: {
+                'content-type': 'video/webm',
+                'accept-ranges': 'bytes',
+                'content-length': String(end - start + 1),
+                ...(range
+                    ? {
+                          'content-range': `bytes ${start}-${end}/${clip.length}`,
+                      }
+                    : {}),
+            },
+            body: clip.subarray(start, end + 1),
+        });
+    });
+}
+
+/**
+ * Opens Settings → Playback once the library is ready. HTML5 is the only
+ * player (3R-LECTEURS-HTML5-SEUL-F5): there is no choice left to pick nor
+ * to save, its shared controls row shows instead.
+ */
+export async function selectPlayer(page: Page): Promise<void> {
+    await page.goto('/workspace/settings/playback');
+    // A cold start shows « Preparing your library » first: over 5 s with
+    // several workers on the machine (red on 30 Nov 2026 at 00:27, the
+    // select not found). aurora-live-zap and m3u-movie-details use it.
+    await expect(
+        page.locator('[data-test-id="web-player-shared-controls-setting"]')
+    ).toBeVisible({ timeout: 20_000 });
+}
+
+/** Imports the playlist and returns the URL of its channel list. */
+export async function importPlaylist(page: Page): Promise<string> {
+    await page.goto('/');
+    await openAddPlaylist(page);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await dialog.getByLabel('Insert m3u(8) playlist as text').fill(PLAYLIST);
+    await Promise.all([
+        page.waitForURL(/\/workspace\/playlists\/.+\/all$/),
+        dialog
+            .getByRole('button', { name: 'Add playlist', exact: true })
+            .click(),
+    ]);
+    await expectActiveSource(page, { detail: '1 channel' });
+    return page.url();
+}
+
+/**
+ * Starts the clip and pauses it with the dock revealed. The play button is
+ * found by test id, so this works in every app language.
+ */
+export async function startClip(page: Page) {
+    await m3uChannel(page, CLIP_TITLE).click();
+    const view = page.locator('app-web-player-view');
+    const video = view.locator('video');
+    await expect
+        .poll(() =>
+            video.evaluate(
+                (el: HTMLVideoElement) =>
+                    Number.isFinite(el.duration) &&
+                    el.duration > 5 &&
+                    !el.paused
+            )
+        )
+        .toBe(true);
+    // Reveal the dock and keep it revealed for the assertions below.
+    await view.hover();
+    const controls = view.locator('app-player-controls');
+    await controls.locator('[data-test-id="player-controls-play"]').click();
+    await expect
+        .poll(() => video.evaluate((el: HTMLVideoElement) => el.paused))
+        .toBe(true);
+    return { view, video, controls };
+}

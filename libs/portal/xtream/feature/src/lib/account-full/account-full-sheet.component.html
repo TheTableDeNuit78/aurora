@@ -1,0 +1,68 @@
+<section class="account-full-sheet" data-test-id="account-full-sheet">
+    <span class="account-full-sheet__label" id="account-full-label"
+        ><span class="account-full-sheet__dot" aria-hidden="true"></span
+        >{{ 'XTREAM.ACCOUNT_FULL.LABEL' | translate }}</span
+    >
+    @if (sheet.kind === 'download') {
+        <p class="account-full-sheet__phrase" id="account-full-phrase">
+            <b>{{ 'XTREAM.ACCOUNT_FULL.YOUR_DOWNLOAD' | translate }}</b>
+            {{ 'XTREAM.ACCOUNT_FULL.HOLDS_A_PLACE' | translate }}
+        </p>
+        <div class="account-full-sheet__places">
+            <div class="account-full-sheet__place">
+                @if (sheet.image) {
+                    <img
+                        class="account-full-sheet__image"
+                        [src]="sheet.image"
+                        alt=""
+                        loading="eager"
+                    />
+                } @else {
+                    <span
+                        class="account-full-sheet__image account-full-sheet__image--none"
+                        aria-hidden="true"
+                    ></span>
+                }
+                <span class="account-full-sheet__who"
+                    ><b data-test-id="account-full-title">{{
+                        sheet.title
+                    }}</b></span
+                >
+            </div>
+        </div>
+    } @else {
+        <p class="account-full-sheet__phrase" id="account-full-phrase">
+            {{ 'XTREAM.ACCOUNT_FULL.IN_USE_ON' | translate }}
+            <b>{{ whoKey | translate }}</b>{{
+                'XTREAM.ACCOUNT_FULL.IN_USE_END' | translate
+            }}
+        </p>
+    }
+    <div class="account-full-sheet__buttons">
+        <button
+            type="button"
+            class="account-full-sheet__pill"
+            data-test-id="account-full-start"
+            (click)="start()"
+        >
+            <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+            >
+                <path d="M7 4.5v15l12-7.5z" />
+            </svg>
+            {{ 'XTREAM.ACCOUNT_FULL.START_ANYWAY' | translate }}
+        </button>
+        <button
+            type="button"
+            class="account-full-sheet__pill account-full-sheet__pill--hollow"
+            data-test-id="account-full-cancel"
+            (click)="cancel()"
+        >
+            {{ 'CANCEL' | translate }}
+        </button>
+    </div>
+</section>

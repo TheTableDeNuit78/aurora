@@ -1,0 +1,923 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import {
+    judge,
+    median,
+    readPasses,
+    stat,
+    windows,
+} from './check-speed-locks.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const FIX = path.join(HERE, 'fixtures');
+const CEILINGS = path.join(HERE, 'ceilings-f1.json');
+const series = (name) => readPasses(path.join(FIX, name));
+const live = JSON.parse(
+    (await import('node:fs')).readFileSync(CEILINGS, 'utf8')
+);
+/**
+ * The live ceilings, plus the locks retired since (`retires`): Nouveautés (e) left with its page (R3b; Hugo, 29 Nov 2026 at 20:42
+ * and 20:48, C215 a). The frozen series of 27 and 28 Nov measured it, and these tests keep judging them as they were.
+ */
+const ceilings = {
+    ...live,
+    verrous: [...live.verrous, ...(live.retires ?? [])],
+};
+/** The same ceilings, with only the locks of one screen or more. */
+const only = (...screens) => ({
+    ...ceilings,
+    verrous: ceilings.verrous.filter((v) => screens.includes(v.ecran)),
+});
+const home = only('accueil');
+const grid = only('films', 'series');
+/**
+ * The same ceilings without the locks posed after a frozen series was measured, each named by its screen, its tour and, when two
+ * locks share them, its measure. Such a series never measured their step, and the judge rightly makes a lock with nothing measured
+ * fall ('rien mesuré'): a test on an older series judges only the locks that existed then, never « what happens to be measured »,
+ * which would hide a real 'rien mesuré'. The series of 27 Nov 2026 at 11:10 (fin-1110) judges them all.
+ */
+const without = (c, posed) => ({
+    ...c,
+    verrous: c.verrous.filter(
+        (v) =>
+            !posed.some(
+                ([ecran, tour, mesure]) =>
+                    v.ecran === ecran &&
+                    v.tour === tour &&
+                    (mesure === undefined || v.mesure === mesure)
+            )
+    ),
+});
+/** The locks of the 1 posed on 27 Nov 2026 at 11:23, on the series of 11:10: a, the reopened sheet; e, Nouveautés. */
+const POSED_F1_1123 = [
+    ['fiche', 2],
+    ['nouveautes', 1],
+];
+/**
+ * 1-m's Direct « Tout » (lock 7 of ceilings-f1.json) reads « apresImage » since 27 Nov 2026 at 16:45: its « contenu » has two modes,
+ * ~31-35 or ~40-46 ms, in every exe — whether Angular's tick wins its setTimeout/requestAnimationFrame race decides whether the probe
+ * reads before or after it — while the frame that shows the channels ends at 49-58 ms in every exe (notes/fenetre-1-27nov/verrou-1m/
+ * p4.txt, 24 passes, 16:33-16:41). The series before measure.cjs gave « apresImage » never measured it.
+ */
+const POSED_F1_1645 = [['direct', 1, 'apresImage']];
+/**
+ * Nouveautés (e) reads « apresImage » since 28 Nov 2026 (A 4 of series 1, notes/fenetre-1-28nov/a4-modes.txt): without animations its
+ * « contenu » rang 35 ms before the first card's image was finished (contenu 33-44, image 66-86 over 12 passes) — one mode, not 1-m's
+ * race. The series measured before (fin-1110) judged its « contenu » under the ceilings of 11:23 (90, 50 on a quiet machine):
+ * `asPosedAt1123` gives them back to those series, as they were then.
+ */
+const asPosedAt1123 = (c) => ({
+    ...c,
+    verrous: c.verrous.map((v) =>
+        v.ecran === 'nouveautes' && v.tour === 1
+            ? {
+                  ...v,
+                  mesure: 'contenu',
+                  reduitMax: 90,
+                  calme: { ...v.calme, reduitMax: 50 },
+              }
+            : v
+    ),
+});
+const before1123 = without(ceilings, [...POSED_F1_1123, ...POSED_F1_1645]);
+const beforeImage = asPosedAt1123(without(ceilings, POSED_F1_1645));
+
+test('median of odd and even lists', () => {
+    assert.equal(median([3, 1, 2]), 2);
+    assert.equal(median([1, 2, 3, 4]), 3);
+});
+
+// The series measured on 27 Nov 2026, 00:32-00:39 (3 passes each, hidden desktop): the exe before 1-a and the exe with it.
+test('the Home locks fall on the exe before 1-a (its fades cost 34 and 37 ms)', () => {
+    const r = judge(
+        series('1-a/before-normal'),
+        series('1-a/before-reduced'),
+        home
+    );
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, true);
+    assert.deepEqual(
+        r.rows.map((row) => row.cost),
+        [34, 37]
+    );
+    assert.ok(
+        r.rows.every((row) => row.faults.some((f) => f.startsWith('coût')))
+    );
+});
+
+test('the Home locks pass on the exe with 1-a (its fades cost 3 and 13 ms)', () => {
+    const r = judge(
+        series('1-a/after-normal'),
+        series('1-a/after-reduced'),
+        home
+    );
+    assert.equal(r.fell, false);
+    assert.deepEqual(
+        r.rows.map((row) => row.cost),
+        [3, 13]
+    );
+});
+
+// The series measured on 27 Nov 2026, 01:04-01:10: the exe with 1-a alone and the exe with 1-h too, in turns.
+test('every lock passes on the exe with 1-h (the posters cost 21, 21 and 11 ms)', () => {
+    const r = judge(
+        series('1-h/after-normal'),
+        series('1-h/after-reduced'),
+        before1123
+    );
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, false);
+    assert.deepEqual(
+        r.rows.map((row) => [row.lock.ecran, row.lock.tour, row.cost]),
+        [
+            ['accueil', 1, 25],
+            ['accueil', 2, -2],
+            ['films', 2, 21],
+            ['series', 1, 21],
+            ['series', 2, 11],
+            // The launch (no coutMax): sans animations 536, under the loose 600; the witness 32 is over the calm 27.
+            ['demarrage', undefined, 53],
+            // Films' 1st visit (#11, B and A): no coutMax, only its ceilings without animations. (1-m's Direct « Tout » reads
+            // « apresImage » since 16:45, which this series never measured: POSED_F1_1645.)
+            ['films', 1, 101],
+        ]
+    );
+    const launch = r.rows.find((row) => row.lock.ecran === 'demarrage');
+    assert.deepEqual(launch.reduced, { med: 536, min: 498, max: 555 });
+    assert.equal(launch.quiet, false);
+});
+
+// The series measured on 27 Nov 2026 on a quiet machine (witness 23): 05:29, the exe before B (51eed4ccb) and A (e52bfc674);
+// 07:38, the exe with both.
+const step = (ecran, tour) => ({
+    ...ceilings,
+    verrous: ceilings.verrous.filter(
+        (v) => v.ecran === ecran && v.tour === tour
+    ),
+});
+
+test('the lock of Films’ 1st visit falls on a quiet machine on the exe before B and A (515 > 490)', () => {
+    const r = judge(
+        series('films-t1/before-normal'),
+        series('films-t1/before-reduced'),
+        step('films', 1)
+    );
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, true);
+    const [row] = r.rows;
+    assert.deepEqual(row.reduced, { med: 515, min: 484, max: 535 });
+    assert.equal(row.quiet, true);
+    assert.deepEqual(row.faults, [
+        'au calme (témoin 23 ≤ 27) sans animations 515 > 490',
+    ]);
+});
+
+// (Until 16:45 this test also read 1-m's Direct « Tout » here, « contenu » 32: the fast mode of its race; POSED_F1_1645.)
+test('every lock of the 1 passes on the exe with B and A (Films’ 1st visit 421)', () => {
+    const r = judge(
+        series('films-t1/after-normal'),
+        series('films-t1/after-reduced'),
+        before1123
+    );
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, false);
+    const films = r.rows.find(
+        (row) => row.lock.ecran === 'films' && row.lock.tour === 1
+    );
+    assert.deepEqual(films.reduced, { med: 421, min: 421, max: 428 });
+    assert.equal(films.quiet, true);
+});
+
+// The short passes where Series is visited first (MESURE_SERIES_D_ABORD=1, 27 Nov 2026, 08:03-08:06, quiet machine): the exe
+// before A (B alone) and the exe with it, alternated, without animations. Judged on series-first-ceilings-f1.json, the same
+// directory given twice, as run-speed-locks.sh does.
+const SERIES_FIRST = JSON.parse(
+    (await import('node:fs')).readFileSync(
+        path.join(HERE, 'series-first-ceilings-f1.json'),
+        'utf8'
+    )
+);
+
+test('the lock of Series visited first falls on a quiet machine on the exe before A (588 > 500)', () => {
+    const before = series('series-first/before');
+    const r = judge(before, before, SERIES_FIRST);
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, true);
+    assert.deepEqual(r.rows[0].reduced, { med: 588, min: 544, max: 628 });
+    assert.deepEqual(r.rows[0].faults, [
+        'au calme (témoin 30 ≤ 33) sans animations 588 > 500',
+    ]);
+});
+
+test('the lock of Series visited first passes on the exe with A (424)', () => {
+    const after = series('series-first/after');
+    const r = judge(after, after, SERIES_FIRST);
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, false);
+    assert.deepEqual(r.rows[0].reduced, { med: 424, min: 400, max: 443 });
+    assert.equal(r.rows[0].quiet, true);
+});
+
+test('no ceilings-*.json glob takes the Series-first ceilings: the full series never judges them', () => {
+    assert.equal(
+        /^ceilings-.+\.json$/.test('series-first-ceilings-f1.json'),
+        false
+    );
+});
+
+test('the grid locks fall on the posters of before 1-a (their fade cost 94 and 104 ms)', () => {
+    const r = judge(
+        series('1-a/before-normal'),
+        series('1-a/before-reduced'),
+        grid
+    );
+    assert.equal(r.fell, true);
+    const fell = r.rows
+        .filter((row) => row.faults.some((f) => f.startsWith('coût')))
+        .map((row) => [row.lock.ecran, row.lock.tour, row.cost]);
+    assert.deepEqual(fell, [
+        ['films', 2, 94],
+        ['series', 1, 104],
+    ]);
+});
+
+test('a loaded machine (witness over its ceiling) skips the absolute ceilings, not the costs', () => {
+    const loaded = {
+        ...home,
+        temoin: { ...home.temoin, reduitMax: 10 },
+        verrous: home.verrous.map((v) => ({ ...v, reduitMax: 1 })),
+    };
+    const after = judge(
+        series('1-a/after-normal'),
+        series('1-a/after-reduced'),
+        loaded
+    );
+    assert.equal(after.witness.loaded, true);
+    assert.equal(after.fell, false);
+    const before = judge(
+        series('1-a/before-normal'),
+        series('1-a/before-reduced'),
+        loaded
+    );
+    assert.equal(before.fell, true);
+});
+
+test('a pass that saw nothing makes its lock fall', () => {
+    const normal = series('1-a/after-normal');
+    normal[0].etapes.find(
+        (e) => e.ecran === 'accueil' && e.tour === 1
+    ).contenu = null;
+    const r = judge(normal, series('1-a/after-reduced'), home);
+    assert.equal(r.fell, true);
+    assert.deepEqual(r.rows[0].faults, ['rien mesuré']);
+});
+
+test('the launch has no step: its measures are read from each pass’s demarrage', () => {
+    const passes = [835, 812, 860].map((ms) => ({
+        demarrage: { premierRegard: 370, accueilContenu: ms },
+        etapes: [{ ecran: 'demarrage', tour: 1, accueilContenu: 1 }],
+    }));
+    const launch = { ecran: 'demarrage', mesure: 'accueilContenu' };
+    assert.deepEqual(stat(passes, launch), { med: 835, min: 812, max: 860 });
+    // A pass whose launch was not seen makes the lock fall, as a step does.
+    assert.equal(stat([...passes, { etapes: [] }], launch), null);
+    const lock = { nom: 'démarrage', ...launch, coutMax: 30, reduitMax: 820 };
+    const reduced = [790, 800, 805].map((ms) => ({
+        demarrage: { accueilContenu: ms },
+        etapes: [{ ecran: 'direct', tour: 2, contenu: 30 }],
+    }));
+    const result = judge(passes, reduced, {
+        temoin: {
+            nom: 'témoin',
+            ecran: 'direct',
+            tour: 2,
+            mesure: 'contenu',
+            reduitMax: 45,
+        },
+        verrous: [lock],
+    });
+    assert.deepEqual(result.rows[0].faults, ['coût 35 > 30']);
+});
+
+test('a calm ceiling is judged only when the witness is at or under its temoinMax', () => {
+    const passes = (launch, witness) =>
+        [0, 1, 2].map(() => ({
+            demarrage: { accueilContenu: launch },
+            etapes: [{ ecran: 'direct', tour: 2, contenu: witness }],
+        }));
+    const twoTiers = {
+        temoin: {
+            nom: 'témoin',
+            ecran: 'direct',
+            tour: 2,
+            mesure: 'contenu',
+            reduitMax: 45,
+        },
+        verrous: [
+            {
+                nom: 'démarrage',
+                ecran: 'demarrage',
+                mesure: 'accueilContenu',
+                coutMax: 60,
+                reduitMax: 600,
+                calme: { temoinMax: 27, reduitMax: 480 },
+            },
+        ],
+    };
+    const judged = (launch, witness, c = twoTiers) =>
+        judge(passes(launch, witness), passes(launch, witness), c);
+    // A quiet machine (witness 23): 520 is over the calm 480, so the lock falls.
+    assert.deepEqual(judged(520, 23).rows[0].faults, [
+        'au calme (témoin 23 ≤ 27) sans animations 520 > 480',
+    ]);
+    assert.equal(judged(520, 23).rows[0].quiet, true);
+    assert.equal(judged(520, 23).fell, true);
+    // The other windows' load (witness 33): the same 520 is only judged against 600, and passes.
+    assert.deepEqual(judged(520, 33).rows[0].faults, []);
+    assert.equal(judged(520, 33).rows[0].quiet, false);
+    // At exactly temoinMax the calm ceiling is judged; under it, 470 passes.
+    assert.deepEqual(judged(470, 27).rows[0].faults, []);
+    assert.equal(judged(470, 27).rows[0].quiet, true);
+    // Over the loose ceiling, even under load, the lock still falls.
+    assert.deepEqual(judged(640, 33).rows[0].faults, [
+        'sans animations 640 > 600',
+    ]);
+    // No calm block: nothing changes for the locks that have none.
+    const plain = {
+        ...twoTiers,
+        verrous: [{ ...twoTiers.verrous[0], calme: undefined }],
+    };
+    assert.deepEqual(judged(520, 23, plain).rows[0].faults, []);
+});
+
+// The real lock of ceilings-f1.json on the series of 01:04 (sans animations 536, witness 32: under load).
+test('the launch lock of the 1 passes under load at 536 and falls on the same launch on a quiet machine', () => {
+    const launchOnly = only('demarrage');
+    assert.equal(launchOnly.verrous.length, 1);
+    const ok = judge(
+        series('1-h/after-normal'),
+        series('1-h/after-reduced'),
+        launchOnly
+    );
+    assert.equal(ok.fell, false);
+    // The same passes with the witness at 23 (05:30, a quiet machine): 536 is over the calm 480.
+    const quiet = (passes) =>
+        passes.map((p) => ({
+            ...p,
+            etapes: p.etapes.map((e) =>
+                e.ecran === 'direct' && e.tour === 2 ? { ...e, contenu: 23 } : e
+            ),
+        }));
+    const r = judge(
+        quiet(series('1-h/after-normal')),
+        quiet(series('1-h/after-reduced')),
+        launchOnly
+    );
+    assert.equal(r.fell, true);
+    assert.deepEqual(r.rows[0].faults, [
+        'au calme (témoin 23 ≤ 27) sans animations 536 > 480',
+    ]);
+});
+
+// The whole ceilings file, as run-speed-locks.sh gives it: 1-h's series (01:04) never measured the locks posed at 11:23 (its 0 is in
+// « every lock passes on the exe with 1-h », on before1123); the series of 11:10 measured every lock but 1-m's « apresImage »
+// (POSED_F1_1645), so the command falls on it (« rien mesuré »: a probe that stops giving the measure cannot pass unseen); the same
+// exe measured again at 16:41 with the probe that gives it (fin-1110-image) measures every lock of today.
+test('the command exits 1 before 1-a, 1 on the series of 11:10 (no « apresImage ») and 0 on the same exe measured at 16:41', () => {
+    const run = (n, r) =>
+        spawnSync(
+            process.execPath,
+            [
+                path.join(HERE, 'check-speed-locks.mjs'),
+                path.join(FIX, n),
+                path.join(FIX, r),
+                CEILINGS,
+            ],
+            {
+                encoding: 'utf8',
+            }
+        ).status;
+    assert.equal(run('1-a/before-normal', '1-a/before-reduced'), 1);
+    assert.equal(run('fin-1110/after-normal', 'fin-1110/after-reduced'), 1);
+    assert.equal(
+        run('fin-1110-image/after-normal', 'fin-1110-image/after-reduced'),
+        0
+    );
+});
+
+// The series of the end of series 1 (27 Nov 2026, 11:10-11:16, run-speed-locks.sh on the exe of 11:08, built on 10309b2d8, hidden
+// desktop, 3 passes with and 3 without animations, witness 24): the reopened sheet (a, 0bbc56f70) and Nouveautés (e, 86a512b60)
+// have their ceilings, posed at 11:23 on this very series.
+const fin = () => [
+    series('fin-1110/after-normal'),
+    series('fin-1110/after-reduced'),
+];
+const lockOf = (r, ecran, tour) =>
+    r.rows.find((row) => row.lock.ecran === ecran && row.lock.tour === tour);
+
+test('every lock of the 1 passes on the exe of 11:10 (the reopened sheet 23, Nouveautés 36, both on a quiet machine)', () => {
+    const r = judge(...fin(), beforeImage);
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, false);
+    assert.equal(r.rows.length, ceilings.verrous.length - 1);
+    const a = lockOf(r, 'fiche', 2);
+    const e = lockOf(r, 'nouveautes', 1);
+    assert.deepEqual(
+        [a.reduced, a.cost, a.quiet],
+        [{ med: 23, min: 23, max: 24 }, 1, true]
+    );
+    assert.deepEqual(
+        [e.reduced, e.cost, e.quiet],
+        [{ med: 36, min: 35, max: 36 }, 25, true]
+    );
+});
+
+/** The same passes with `ms` more on one step, with and without animations: its cause back, as a mutant would bring it. */
+const slower = (passes, ecran, tour, ms) =>
+    passes.map((p) => ({
+        ...p,
+        etapes: p.etapes.map((s) =>
+            s.ecran === ecran && s.tour === tour
+                ? {
+                      ...s,
+                      contenu: s.contenu + ms,
+                      complet: s.complet + ms,
+                      ...(typeof s.apresImage === 'number'
+                          ? { apresImage: s.apresImage + ms }
+                          : {}),
+                  }
+                : s
+        ),
+    }));
+const judgedSlower = (ecran, tour, ms, c = asPosedAt1123(ceilings)) => {
+    const [n, r] = fin();
+    return judge(slower(n, ecran, tour, ms), slower(r, ecran, tour, ms), {
+        ...c,
+        verrous: c.verrous.filter((v) => v.ecran === ecran && v.tour === tour),
+    });
+};
+
+// The same exe of 11:10 measured again on 27 Nov 2026 at 16:41-16:48 by measure.cjs with « apresImage » (hidden desktop, 3 passes with
+// and 3 without animations, alternated, witness 24): every lock of today, 1-m on its finished frame (POSED_F1_1645).
+const finImage = () => [
+    series('fin-1110-image/after-normal'),
+    series('fin-1110-image/after-reduced'),
+];
+const lock1m = {
+    ...ceilings,
+    verrous: ceilings.verrous.filter(
+        (v) => v.ecran === 'direct' && v.tour === 1
+    ),
+};
+
+test('every lock of the 1 passes on the exe of 11:10 measured at 16:41, 1-m on its finished frame (50, under 63 on a quiet machine)', () => {
+    const r = judge(...finImage(), ceilings);
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, false);
+    assert.equal(r.rows.length, ceilings.verrous.length);
+    const m = lockOf(r, 'direct', 1);
+    assert.equal(m.lock.mesure, 'apresImage');
+    assert.deepEqual(
+        [m.reduced, m.quiet],
+        [{ med: 50, min: 48, max: 51 }, true]
+    );
+});
+
+test('the 1-m lock falls 14 ms over its finished frame on a quiet machine, not 13, and falls when the probe stops giving it', () => {
+    const [n, r] = finImage();
+    const at = (ms) =>
+        judge(slower(n, 'direct', 1, ms), slower(r, 'direct', 1, ms), lock1m);
+    assert.deepEqual(at(14).rows[0].faults, [
+        'au calme (témoin 24 ≤ 27) sans animations 64 > 63',
+    ]);
+    assert.equal(at(13).fell, false);
+    // The series of 11:10, before measure.cjs gave the finished frame: « contenu » alone is no longer judged, so the lock falls.
+    assert.deepEqual(judge(...fin(), lock1m).rows[0].faults, ['rien mesuré']);
+});
+
+test('the reopened sheet lock falls when its cause comes back (the catalogue renormalised: 41 ms more), not within its margin', () => {
+    const back = judgedSlower('fiche', 2, 41);
+    assert.equal(back.fell, true);
+    assert.deepEqual(back.rows[0].faults, [
+        'sans animations 64 > 55',
+        'au calme (témoin 24 ≤ 27) sans animations 64 > 38',
+    ]);
+    assert.equal(judgedSlower('fiche', 2, 14).fell, false);
+    assert.equal(judgedSlower('fiche', 2, 16).fell, true);
+});
+
+test('the Nouveautés lock as posed at 11:23 (« contenu ») fell on a quiet machine 15 ms over its 36, not within its margin', () => {
+    const back = judgedSlower('nouveautes', 1, 20);
+    assert.equal(back.fell, true);
+    assert.deepEqual(back.rows[0].faults, [
+        'au calme (témoin 24 ≤ 27) sans animations 56 > 50',
+    ]);
+    assert.equal(judgedSlower('nouveautes', 1, 14).fell, false);
+    assert.equal(judgedSlower('nouveautes', 1, 15).fell, true);
+});
+
+// A 4 (28 Nov 2026): the same lock on the first card's finished image, judged on the exe of 11:10 measured at 16:41 (fin-1110-image:
+// without animations 66, 66, 70; with, 63, 60, 61 — the fades cost nothing here, -5). On a quiet machine it falls 16 ms over, not 15
+// (66 + 16 > 81); under load, 56 over (66 + 56 > 121). The series of 11:10 has no « apresImage »: the lock falls there (« rien mesuré »).
+test('the Nouveautés lock reads the finished image: 66 on a quiet machine, falls 16 ms over, not 15, and falls when the probe stops giving it', () => {
+    const lockE = {
+        ...ceilings,
+        verrous: ceilings.verrous.filter(
+            (v) => v.ecran === 'nouveautes' && v.tour === 1
+        ),
+    };
+    assert.equal(lockE.verrous[0].mesure, 'apresImage');
+    const [n, r] = finImage();
+    const at = (ms) =>
+        judge(
+            slower(n, 'nouveautes', 1, ms),
+            slower(r, 'nouveautes', 1, ms),
+            lockE
+        );
+    const now = at(0);
+    assert.equal(now.fell, false);
+    assert.deepEqual(
+        [now.rows[0].reduced, now.rows[0].cost, now.rows[0].quiet],
+        [{ med: 66, min: 66, max: 70 }, -5, true]
+    );
+    assert.equal(at(15).fell, false);
+    assert.deepEqual(at(16).rows[0].faults, [
+        'au calme (témoin 24 ≤ 27) sans animations 82 > 81',
+    ]);
+    assert.deepEqual(judge(...fin(), lockE).rows[0].faults, ['rien mesuré']);
+});
+
+// The locks of the 4 (ceilings-f4.json), on the series measured on 27 Nov 2026, 06:00-06:12 (the 4, H26 4-11, hidden desktop, 12
+// passes in turns): the exe before 4-11 (the poster flew from its card for 380 ms while the sheet's own poster stayed hidden) and the
+// exe with it, 3 passes each, with and without animations.
+const CEILINGS_F4 = path.join(HERE, 'ceilings-f4.json');
+const ceilingsF4 = JSON.parse(
+    (await import('node:fs')).readFileSync(CEILINGS_F4, 'utf8')
+);
+/**
+ * The locks of the 4 posed after these series (06:15): H26 4-7 (0f3eb04f0, the address) and 4-6 (70e8ba192, the first image), both
+ * on the sheet's 1st tour, posed at 08:45-08:46 on their own series. Both sides here are before them: the tests of 4-11 judge the
+ * locks of 06:15, and the series of 11:10 judges them all.
+ */
+const POSED_F4_0845 = [
+    ['fiche', 1, 'adresse'],
+    ['fiche', 1, 'contenu'],
+];
+/** The lock of the 4 posed at 16:00 on its own series (4-9, below): H26 4-9, C156 b (53239dbd4), the hovered series' first image. */
+const POSED_F4_1600 = [['fiche-survol-serie', 1, 'contenu']];
+const ceilingsF4At0615 = without(ceilingsF4, [
+    ...POSED_F4_0845,
+    ...POSED_F4_1600,
+]);
+const ceilingsF4At1110 = without(ceilingsF4, POSED_F4_1600);
+/** The locks of the 4 of 06:15, with only those of one screen or more. */
+const onlyF4 = (...screens) => ({
+    ...ceilingsF4At0615,
+    verrous: ceilingsF4At0615.verrous.filter((v) => screens.includes(v.ecran)),
+});
+
+// The three sheets opened as Hugo does (the pointer 1 s on a card never opened, then a real click: H26 4-2 and 4-9), measured from
+// the press. A series' whole may be missing: its provider can still be on its way at 3 s (« Stick », one pass of after-normal).
+for (const [tour, mesures] of [
+    ['fiche-survol-accueil', ['contenu', 'complet']],
+    ['fiche-survol', ['contenu', 'complet']],
+    ['fiche-survol-serie', ['contenu']],
+]) {
+    test(`the hover tour ${tour} is measured in every pass, both sides, with and without animations`, () => {
+        for (const side of [
+            'before-normal',
+            'before-reduced',
+            'after-normal',
+            'after-reduced',
+        ]) {
+            const passes = series(`4-11/${side}`);
+            for (const mesure of mesures) {
+                // stat() is null as soon as one pass misses it: a value in every pass, never before the press.
+                const s = stat(passes, { ecran: tour, tour: 1, mesure });
+                assert.ok(s, `${side} ${tour} ${mesure}`);
+                assert.ok(s.min >= 0, `${side} ${tour} ${mesure} min ${s.min}`);
+            }
+        }
+    });
+}
+
+test('the sheet lock of the 4 falls on the exe before 4-11 (its flight cost 187 ms)', () => {
+    const r = judge(
+        series('4-11/before-normal'),
+        series('4-11/before-reduced'),
+        onlyF4('fiche')
+    );
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, true);
+    assert.deepEqual(
+        r.rows.map((row) => row.cost),
+        [187]
+    );
+    assert.deepEqual(r.rows[0].faults, ['coût 187 > 25']);
+});
+
+test('every lock of the 4 passes on the exe with 4-11 (the sheet costs 2 ms, the Home sheet its 6 px rise)', () => {
+    const r = judge(
+        series('4-11/after-normal'),
+        series('4-11/after-reduced'),
+        ceilingsF4At0615
+    );
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, false);
+    assert.deepEqual(
+        r.rows.map((row) => [row.lock.ecran, row.lock.tour, row.cost]),
+        [
+            ['fiche', 1, 2],
+            ['fiche-survol-accueil', 1, 119],
+        ]
+    );
+});
+
+test('every lock of the 4 passes on the exe of 11:10 (4-11, 4-2, 4-7 and 4-6)', () => {
+    const r = judge(...fin(), ceilingsF4At1110);
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, false);
+    assert.deepEqual(
+        r.rows.map((row) => [
+            row.lock.ecran,
+            row.lock.tour,
+            row.lock.mesure,
+            row.cost,
+            row.reduced.med,
+        ]),
+        [
+            ['fiche', 1, 'complet', 1, 31],
+            ['fiche-survol-accueil', 1, 'complet', 116, 21],
+            ['fiche', 1, 'adresse', 0, 5],
+            ['fiche', 1, 'contenu', 1, 31],
+        ]
+    );
+});
+
+test('a hover pass whose press never came makes its lock fall', () => {
+    const normal = series('4-11/after-normal');
+    const step = normal[0].etapes.find(
+        (e) => e.ecran === 'fiche-survol-accueil' && e.tour === 1
+    );
+    step.contenu = null;
+    step.complet = null;
+    const r = judge(
+        normal,
+        series('4-11/after-reduced'),
+        onlyF4('fiche-survol-accueil')
+    );
+    assert.equal(r.fell, true);
+    assert.deepEqual(r.rows[0].faults, ['rien mesuré']);
+});
+
+test('the command exits 1 before 4-11 and 0 with it, on the ceilings of the 4', () => {
+    const run = (n, r) =>
+        spawnSync(
+            process.execPath,
+            [
+                path.join(HERE, 'check-speed-locks.mjs'),
+                path.join(FIX, n),
+                path.join(FIX, r),
+                CEILINGS_F4,
+            ],
+            { encoding: 'utf8' }
+        ).status;
+    assert.equal(run('4-11/before-normal', '4-11/before-reduced'), 1);
+    assert.equal(run('4-11/after-normal', '4-11/after-reduced'), 0);
+});
+
+// H26 4-9, C156 b (53239dbd4): a series hovered 1 s then pressed keeps the grid until the provider's answer asked on the hover, at most
+// 0.15 s. Measured on 27 Nov 2026, 15:47-15:59 (the 4, hidden desktop, 12 passes in turns): the exe of 53239dbd4 against the one of
+// 3f0dfaa31. The answer lands from 80 ms before to 150 ms after the press depending on the pass (the address 5 to 155 ms): the lock
+// judges the first image, the price of that wait; the return of the cause (the sheet « pending », then another head) draws earlier,
+// and its own lock is the e2e aurora-series-opening-wait.
+const seriesHover = {
+    ...ceilingsF4,
+    verrous: ceilingsF4.verrous.filter((v) => v.ecran === 'fiche-survol-serie'),
+};
+const hover49 = (side) => [
+    series(`4-9/${side}-normal`),
+    series(`4-9/${side}-reduced`),
+];
+
+test('the C156 b lock passes on its exe: the first image after the wait, 85 ms and 171 ms without animations', () => {
+    const r = judge(...hover49('after'), seriesHover);
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, false);
+    assert.deepEqual(
+        r.rows.map((row) => [row.normal.med, row.reduced.med, row.faults]),
+        [[85, 171, []]]
+    );
+});
+
+test('the C156 b lock does not price the return of its cause: the exe before it draws its first image earlier', () => {
+    const r = judge(...hover49('before'), seriesHover);
+    assert.equal(r.fell, false);
+    assert.deepEqual(
+        r.rows.map((row) => [row.normal.med, row.reduced.med]),
+        [[26, 22]]
+    );
+});
+
+test('60 ms more on the hovered series first image (a longer wait, a slower sheet) makes the C156 b lock fall', () => {
+    const [n, r] = hover49('after');
+    const judged = judge(
+        slower(n, 'fiche-survol-serie', 1, 60),
+        slower(r, 'fiche-survol-serie', 1, 60),
+        seriesHover
+    );
+    assert.equal(judged.fell, true);
+    assert.deepEqual(judged.rows[0].faults, ['sans animations 231 > 230']);
+});
+
+test('every lock of the 4 passes on the exe of C156 b (16:00), witness quiet', () => {
+    const r = judge(...hover49('after'), ceilingsF4);
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, false);
+    assert.equal(r.rows.length, ceilingsF4.verrous.length);
+});
+
+// R3b (Hugo, 29 Nov 2026 at 20:42 and 20:48, C215 a): the « Recently added » page left the app, and its ceiling with it — kept,
+// with its reason, under « retires »; its cause's lock stays on the account search, which reads the same whole-account scope.
+test('Nouveautés left with its page: no live lock, no tour in measure.cjs, its ceiling kept with its reason', async () => {
+    assert.equal(
+        live.verrous.some((v) => v.ecran === 'nouveautes'),
+        false
+    );
+    const e = live.retires.find((v) => v.ecran === 'nouveautes');
+    assert.equal(e.reduitMax, 121);
+    assert.match(e.retire, /C215 a/);
+    const measure = (await import('node:fs')).readFileSync(
+        path.join(HERE, 'measure.cjs'),
+        'utf8'
+    );
+    // The page's route, its probe and its « ⋯ » step; the Accueil's own « Nouveautés » rail
+    // (dashboard-xtream-recently-added-rail) stays, with its ceilings.
+    assert.equal(
+        /\/recently-added|nouveautes:|'nouveautes'|'plus:|startsWith\('plus:'\)/.test(
+            measure
+        ),
+        false
+    );
+});
+
+// 3R-VERROUS-TOMBES-12DEC-F5 (the 4, 15 Dec 2026): three ceilings fell on 12 Dec without animations (H26 4-6, H26-5-8 Direct's 1st
+// tour, A 6 a logos), to be measured again on a quiet machine AND a known screen — on the screen switched off, the hidden desktop is
+// 1024×768 (C541), and nothing proved that two passes measured the same window. measure.cjs now reads it once per pass (« vue »),
+// and the command judges nothing when it changed. The window below is the one window 2's probe saw on the hidden desktop.
+const VUE = {
+    largeur: 1264,
+    hauteur: 681,
+    dpr: 1,
+    ecran: { largeur: 1024, hauteur: 768 },
+    place: { x: -54, y: 132 },
+};
+const withView = (passes, vue) => passes.map((p) => ({ ...p, vue }));
+
+test('measure.cjs reads the window once after the launch: the page in CSS px, its density, the screen and the place', () => {
+    const src = fs.readFileSync(path.join(HERE, 'measure.cjs'), 'utf8');
+    const fn = src.match(/^function vueDansLaPage\(\) \{[\s\S]*?^\}/m);
+    assert.ok(fn, 'vueDansLaPage in measure.cjs');
+    const fake = {
+        innerWidth: 1264,
+        innerHeight: 681,
+        devicePixelRatio: 1,
+        screen: { width: 1024, height: 768 },
+        screenX: -54,
+        screenY: 132,
+    };
+    assert.deepEqual(new Function('window', `return (${fn[0]})();`)(fake), VUE);
+    assert.match(src, /vue: await page\.evaluate\(vueDansLaPage\)/);
+});
+
+test('windows(): one window over every pass, its screen listed once', () => {
+    assert.deepEqual(windows(withView(series('4-11/after-normal'), VUE)), {
+        views: [{ fenetre: '1264×681 à 1', ecrans: ['1024×768'], passes: 3 }],
+        unknown: 0,
+        same: true,
+    });
+});
+
+test('windows(): the same window on two screens is one window; a bigger one, or another density, is another', () => {
+    const [a, b, c] = series('4-11/after-normal');
+    const r = windows([
+        { ...a, vue: VUE },
+        { ...b, vue: { ...VUE, ecran: { largeur: 2560, hauteur: 1440 } } },
+        { ...c, vue: { ...VUE, largeur: 1280, hauteur: 720 } },
+    ]);
+    assert.deepEqual(
+        r.views.map((v) => [v.fenetre, v.ecrans, v.passes]),
+        [
+            ['1264×681 à 1', ['1024×768', '2560×1440'], 2],
+            ['1280×720 à 1', ['1024×768'], 1],
+        ]
+    );
+    assert.equal(r.same, false);
+    const dense = windows([
+        { ...a, vue: VUE },
+        { ...b, vue: { ...VUE, dpr: 1.25 } },
+    ]);
+    assert.equal(dense.views.length, 2);
+    assert.equal(dense.same, false);
+});
+
+test('windows(): a series measured before the « vue » is unknown and judged as before; a known window beside an unknown one is not the same', () => {
+    assert.deepEqual(windows(series('4-11/after-normal')), {
+        views: [],
+        unknown: 3,
+        same: true,
+    });
+    const [a, ...rest] = series('4-11/after-normal');
+    const r = windows([{ ...a, vue: VUE }, ...rest]);
+    assert.equal(r.unknown, 2);
+    assert.equal(r.same, false);
+});
+
+/** The series of 4-11 (the command exits 0 on them, ceilings of the 4), written again in a temporary folder, each pass's window from `vueOf`. */
+function seriesWithViews(t, vueOf) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verrous-vue-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    for (const side of ['normal', 'reduced']) {
+        fs.mkdirSync(path.join(dir, side));
+        series(`4-11/after-${side}`).forEach((p, i) => {
+            const vue = vueOf(side, i);
+            fs.writeFileSync(
+                path.join(dir, side, `passage-${i + 1}.json`),
+                JSON.stringify(vue ? { ...p, vue } : p)
+            );
+        });
+    }
+    return dir;
+}
+const runOn = (normal, reduced) =>
+    spawnSync(
+        process.execPath,
+        [
+            path.join(HERE, 'check-speed-locks.mjs'),
+            normal,
+            reduced,
+            CEILINGS_F4,
+        ],
+        { encoding: 'utf8' }
+    );
+
+test('the command says the window, and judges as before when every pass measured the same one (exit 0)', (t) => {
+    const dir = seriesWithViews(t, () => VUE);
+    const r = runOn(path.join(dir, 'normal'), path.join(dir, 'reduced'));
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(
+        r.stdout,
+        /fenêtre mesurée : 1264×681 à 1 \(écran 1024×768\) sur 6 passages\n/
+    );
+    assert.doesNotMatch(r.stdout, /LA FENÊTRE A CHANGÉ/);
+    assert.match(r.stdout, /\| Verrou \|/);
+});
+
+test('the command judges nothing and exits 3 when one pass measured a bigger window', (t) => {
+    const dir = seriesWithViews(t, (side, i) =>
+        side === 'reduced' && i === 1
+            ? { ...VUE, largeur: 1280, hauteur: 720 }
+            : VUE
+    );
+    const r = runOn(path.join(dir, 'normal'), path.join(dir, 'reduced'));
+    assert.equal(r.status, 3, r.stdout + r.stderr);
+    assert.match(
+        r.stdout,
+        /fenêtre mesurée : 1264×681 à 1 \(écran 1024×768\) sur 5 passages ; 1280×720 à 1 \(écran 1024×768\) sur 1 passage\n/
+    );
+    assert.match(r.stdout, /LA FENÊTRE A CHANGÉ d’un passage à l’autre/);
+    assert.doesNotMatch(r.stdout, /\| Verrou \|/);
+});
+
+test('the command exits 3 when one pass of a series that has the window lacks it', (t) => {
+    const dir = seriesWithViews(t, (side, i) =>
+        side === 'normal' && i === 2 ? null : VUE
+    );
+    const r = runOn(path.join(dir, 'normal'), path.join(dir, 'reduced'));
+    assert.equal(r.status, 3, r.stdout + r.stderr);
+    assert.match(r.stdout, /; 1 passage sans elle/);
+    assert.match(r.stdout, /LA FENÊTRE A CHANGÉ/);
+});
+
+test('the command on a series measured before the « vue »: « inconnue », judged as before', () => {
+    const r = runOn(
+        path.join(FIX, '4-11/after-normal'),
+        path.join(FIX, '4-11/after-reduced')
+    );
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(
+        r.stdout,
+        /fenêtre mesurée : inconnue ; 6 passages sans elle \(mesurés avant qu’elle se relève\)\n/
+    );
+});
+
+test('the same directory given twice (Series first) counts its passes once', (t) => {
+    const dir = seriesWithViews(t, () => VUE);
+    const r = runOn(path.join(dir, 'reduced'), path.join(dir, 'reduced'));
+    assert.match(r.stdout, /sur 3 passages\n/);
+});

@@ -1,0 +1,560 @@
+@use '../../../../../../ui/styles/focus-ring';
+
+// T19 « Comptes », `notes/maquettes-validees/comptes.html` (validated by Hugo
+// on 17 Nov 2026 at 13:22): every size, gap and colour below is the mock-up's.
+// The Aurora theme gives its exact inks (`--app-accounts-*`); another theme
+// falls back on IPTVnator's own roles.
+:host {
+    --ink: var(--app-heading-color);
+    --dim: var(--app-muted-color);
+    --faint: var(--app-accounts-faint, var(--app-muted-color));
+    --soft: var(--app-accounts-soft, var(--app-body-color));
+    --box-bg: var(--app-accounts-box-bg, var(--app-widget-bg));
+    --track: var(--app-widget-bg);
+    --card-line: var(--app-accounts-card-line, var(--app-separator));
+    --line-strong: var(--app-line-strong, var(--app-separator));
+    --ok: var(--app-success-color);
+    --danger: var(--app-accounts-danger, var(--app-live-color));
+    --button-bg: var(--app-accounts-button-bg, var(--app-heading-color));
+    --button-hover: var(--app-accounts-button-hover, var(--button-bg));
+    --page: var(--app-shell-bg);
+
+    display: flex;
+    flex-direction: column;
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+// The frame's content: `padding: 42px 64px 36px`, a column. The mock-up's
+// 800 px frame put the boxes at its foot; on a whole screen that left a big
+// hole above them, so they follow the time left (S2-5, below `.boxes`).
+.poster {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 42px 64px 36px;
+}
+
+// The name, its state, then Préparer, Modifier and the bin (gap 12).
+.poster__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+// `.rangee`: 18 px, 600.
+.poster__name {
+    margin: 0;
+    min-width: 0;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: inherit;
+    overflow-wrap: anywhere;
+}
+
+.poster__gap,
+.card__gap,
+.add-row__gap {
+    flex: 1;
+}
+
+// `.etat`: the pill, its 6 px dot; green and alive when active, red when
+// over, grey when unknown.
+.state {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 11px 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.state__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.state--ok {
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
+    color: var(--ok);
+}
+
+.state--ko {
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+    color: var(--danger);
+}
+
+.state--neutral {
+    background: var(--track);
+    color: var(--dim);
+}
+
+@keyframes account-alive {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.4;
+    }
+}
+
+.state__dot--alive {
+    animation: account-alive 2.2s ease-in-out infinite;
+}
+
+// `.btn` at `10px 22px`: the light pill, 15 px, 600; white under the mouse.
+.poster__prepare {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 22px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--button-bg);
+    color: var(--page);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 200ms;
+
+    &:hover {
+        background: var(--button-hover);
+    }
+}
+
+// `.btn2` at `9px 20px`: the outlined pill and its pencil; the line lights
+// under the mouse.
+.poster__edit {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 20px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 200ms;
+
+    &:hover {
+        border-color: var(--ink);
+    }
+}
+
+// `.rond.rge`: the 44 px round bin, red.
+.poster__delete {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--page) 50%, transparent);
+    color: var(--danger);
+    cursor: pointer;
+}
+
+.poster__prepare,
+.poster__delete {
+    &:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+}
+
+.poster__prepare:disabled:hover {
+    background: var(--button-bg);
+}
+
+// C184 a: a long delete, under the head — its step and its share in the
+// boxes' 12.5 px label ink, Stop as a red outlined pill like the bin, and a
+// thin bar under them (the timeline's track, the danger ink).
+.poster__busy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: 18px;
+    color: var(--dim);
+    font-size: 12.5px;
+}
+
+.poster__busy-value {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.poster__stop {
+    flex: none;
+    padding: 5px 14px;
+    border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--danger);
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.poster__busy-track {
+    flex-basis: 100%;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--track);
+}
+
+.poster__busy-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--danger);
+    transition: width 200ms;
+}
+
+// Before the database counts the rows: the whole bar, dimmed.
+.poster__busy-fill--unknown {
+    opacity: 0.35;
+}
+
+.poster__prepare,
+.poster__edit,
+.poster__delete,
+.poster__stop,
+.card,
+.add-row__add {
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+// The time left: 150 px, 700, line 0.9, -0.055em, the prism as its ink.
+// It follows the height as well as the width (C227 b, Hugo, 30 Nov 2026 at
+// 15:24: « Le choix 227B. »): in his 1280×720 window (681 px inside) the
+// poster took 600 px for 591 and the page scrolled 9 px; 20vh gives ~136 px
+// there, and a window from ~750 px high keeps the mock-up's 150.
+.poster__big {
+    margin: 36px 0 0;
+    font-size: clamp(64px, min(11.72vw, 20vh), 150px);
+    font-weight: 700;
+    line-height: 0.9;
+    letter-spacing: -0.055em;
+    background: linear-gradient(110deg, #6a5cff, #9d5cff 45%, #ff6cab);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+// 22 px, `.doux`; the date in the ink, 600.
+.poster__sentence {
+    margin: 14px 0 0;
+    color: var(--soft);
+    font-size: 22px;
+
+    b {
+        color: var(--ink);
+        font-weight: 600;
+    }
+}
+
+// From today to the end: the 10 px bar, filled; the warning's 2 × 22 px
+// mark; the three labels under it, 12.5 px.
+.timeline {
+    position: relative;
+    margin-top: 34px;
+}
+
+.timeline__track {
+    height: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--track);
+}
+
+.timeline__fill {
+    width: 100%;
+    height: 10px;
+    background: var(
+        --app-progress-fill,
+        linear-gradient(90deg, #6a5cff, #ff6cab)
+    );
+}
+
+.timeline__mark {
+    position: absolute;
+    top: -6px;
+    width: 2px;
+    height: 22px;
+    background: var(--button-bg);
+}
+
+.timeline__labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    color: var(--faint);
+    font-size: 12.5px;
+}
+
+.timeline__warns {
+    margin-right: 40px;
+    margin-left: auto;
+    color: var(--soft);
+}
+
+// Connexions, Serveur, Catalogue: three boxes, gap 16; `18px 20px`, 16 px
+// round; the label, the 24 px value, the detail. S2-5 (Hugo, 28 Nov 2026 at
+// 21:09: « le réduire fortement […] pas trop le coller non plus, mais un
+// petit espace »): 40 px under the time left, a little more than the
+// mock-up's 34-36 px between its other blocks, whatever the window's height.
+.boxes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 40px;
+}
+
+.box {
+    min-width: 0;
+    padding: 18px 20px;
+    border-radius: 16px;
+    background: var(--box-bg);
+}
+
+.box__label {
+    color: var(--dim);
+    font-size: 12.5px;
+}
+
+.box__value {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.box__detail {
+    min-height: 1.5em;
+    color: var(--faint);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+// The other accounts: cards aligned on the boxes, 24 px under them; they
+// rise 5 px under the mouse (220 ms).
+.cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 24px;
+}
+
+.card {
+    display: block;
+    min-width: 0;
+    padding: 14px 18px;
+    border: 1px solid var(--card-line);
+    border-radius: 16px;
+    background: var(--box-bg);
+    color: var(--ink);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition:
+        transform 220ms,
+        box-shadow 220ms,
+        border-color 220ms;
+
+    &:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+        border-color: var(--line-strong);
+    }
+}
+
+.card__top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+// `.avatar` at 36 px, 11 px round, 13 px, 700, its 140° gradient.
+.card__avatar {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    color: var(--page);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.card__avatar--blue {
+    background: linear-gradient(140deg, #4ea8f5, #6a5cff);
+}
+
+.card__avatar--amber {
+    background: linear-gradient(140deg, #f5a524, #ff6cab);
+}
+
+.card__avatar--grey {
+    background: linear-gradient(140deg, #3a3a47, #8b8b94);
+}
+
+.card__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.card__name--ended {
+    color: var(--dim);
+}
+
+.card__bottom {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.card__big {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.card__big--urgent {
+    color: var(--danger);
+}
+
+.card__note {
+    color: var(--faint);
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+// « + Ajouter un second compte », 13 px, `.sec`, 20 px under the rest.
+.add-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 20px;
+    color: var(--dim);
+    font-size: 13px;
+}
+
+.add-row__add {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+        color: var(--ink);
+    }
+}
+
+.add-row__hint {
+    color: var(--faint);
+    font-size: 12.5px;
+}
+
+// C188 b: « Nettoyer les sources inactives… » beside « Ajouter un compte »,
+// the same quiet link; its count in the red of an account that is over.
+.add-row__clean {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+        color: var(--ink);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.add-row__sep {
+    color: var(--faint);
+}
+
+.add-row__count {
+    min-width: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+    color: var(--danger);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .state__dot--alive {
+        animation: none;
+    }
+
+    .poster__prepare,
+    .poster__edit,
+    .card {
+        transition: none;
+    }
+
+    .card:hover {
+        transform: none;
+    }
+}
+
+@media (max-width: 900px) {
+    .poster {
+        padding: 28px 24px 24px;
+    }
+
+    .poster__head {
+        flex-wrap: wrap;
+    }
+
+    .boxes,
+    .cards {
+        grid-template-columns: 1fr;
+    }
+}

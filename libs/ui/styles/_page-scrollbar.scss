@@ -1,0 +1,46 @@
+// The old Aurora's scrollbar of a page (`styles.css:416-471`, D566, D624 and
+// D1427): 16px — 10 visible in a 3px clear frame —, at least 50px long, its
+// track starting under the bar that lies over the page ($top).
+//
+// An inherited or set `scrollbar-color` (or `-width`) would replace these
+// rules, hence the two resets.
+@mixin page($top: 0px) {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+
+    &::-webkit-scrollbar {
+        width: 16px;
+        height: 16px;
+    }
+
+    &::-webkit-scrollbar-track,
+    &::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+
+    &::-webkit-scrollbar-track {
+        margin-top: $top;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        min-width: 56px;
+        min-height: 56px;
+        border: 3px solid transparent;
+        border-radius: 8px;
+        background-color: var(--app-scroll-thumb, #75757f);
+        background-clip: content-box;
+
+        &:hover {
+            border-width: 2px;
+            background-color: var(--app-muted-color, #9494a4);
+        }
+
+        &:active {
+            border-width: 2px;
+            background-color: var(
+                --app-iris-focus-ring,
+                var(--app-selection-color, #7c5cff)
+            );
+        }
+    }
+}

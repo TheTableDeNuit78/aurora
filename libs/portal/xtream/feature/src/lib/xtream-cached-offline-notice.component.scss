@@ -1,0 +1,38 @@
+@use '../../../../../ui/styles/status-notice' as notice;
+
+:host {
+    display: block;
+    flex: none;
+    min-width: 0;
+}
+
+// Its look is shared with the home page's strip (4-2): `_status-notice.scss`.
+.xtream-cached-offline-notice {
+    @include notice.band;
+
+    &--error {
+        @include notice.band-error;
+    }
+
+    &--checking {
+        @include notice.band-checking;
+    }
+}
+
+.xtream-cached-offline-notice__copy {
+    @include notice.copy;
+}
+
+.xtream-cached-offline-notice__retry {
+    @include notice.retry;
+}
+
+@media (max-width: 640px) {
+    .xtream-cached-offline-notice {
+        @include notice.band-narrow;
+    }
+
+    .xtream-cached-offline-notice__retry {
+        @include notice.retry-narrow;
+    }
+}

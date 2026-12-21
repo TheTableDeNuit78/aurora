@@ -1,0 +1,637 @@
+// The app's colour roles: the light base on html, the dark mode boundary and
+// Aurora's own, the only theme (C99 A). The other presets and the settings
+// samples left with them (4 b, C38 point 8: « il faut enlever »).
+
+@mixin light() {
+    --app-shell-bg: #eef0f3;
+    --app-rail-bg: #eef0f3;
+    --app-content-bg: #f5f6f8;
+    --app-widget-bg: #ffffff;
+    --app-heading-color: #1a1d23;
+    --app-muted-color: #535d6d;
+    --app-selection-color: #2f7bff;
+
+    // ── Light theme design tokens ─────────────────────────────────────────
+    --app-header-bg: #eef0f3;
+    --app-rail-border: transparent;
+    --app-on-surface: #1d1b1e;
+    --app-hover-overlay: rgba(0, 0, 0, 0.06);
+    --app-search-bg: rgba(255, 255, 255, 0.7);
+    --app-search-border: rgba(0, 0, 0, 0.1);
+    --app-selection-text-color: #164fa3;
+    --app-selection-on-color: #eef4ff;
+    --app-selection-surface: color-mix(
+        in srgb,
+        var(--app-selection-color) 14%,
+        transparent
+    );
+    --app-selection-surface-strong: color-mix(
+        in srgb,
+        var(--app-selection-color) 22%,
+        transparent
+    );
+    --app-selection-border: color-mix(
+        in srgb,
+        var(--app-selection-color) 52%,
+        transparent
+    );
+    --app-selection-glow: color-mix(
+        in srgb,
+        var(--app-selection-color) 34%,
+        transparent
+    );
+    // Watch progress in app chrome (rail cards, catalog capsules, the hero).
+    // Over video the player's fixed `--pc-progress` applies instead.
+    --app-progress-color: var(--app-selection-color);
+    // Keyboard focus ring (`libs/ui/styles/_focus-ring.scss`), drawn 2px
+    // outside the focused element. A deeper blue than the selection colour:
+    // at least 3.6:1 on every light surface and selection tint, where
+    // #2f7bff falls to 2.6:1 on the stronger tint.
+    --app-focus-ring: #1d63e0;
+
+    // Live / on-air accent (broadcast indicator)
+    --app-live-color: #d12c2c;
+
+    // Done / watched status (episode watched toggle)
+    --app-success-color: #15803d;
+    // What is written on it (« VU » on a card): white reads 5.02:1 here.
+    --app-on-success-color: #fff;
+
+    // Content area
+    --app-content-shadow: -2px 4px 12px rgba(0, 0, 0, 0.06);
+
+    // Widget surfaces — no borders, layered backgrounds
+    --app-widget-header-bg: #fafbfc;
+    --app-widget-border: transparent;
+    --app-widget-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+    --app-widget-header-border: rgba(0, 0, 0, 0.06);
+    --app-card-hover-bg: #f0f2f5;
+    --app-separator: rgba(0, 0, 0, 0.14);
+
+    // Typography — subdued, not pure black
+    --app-body-color: #4a5060;
+    --app-eyebrow-color: #535d6d;
+
+    // Provider accent colors
+    --app-provider-xtream: #2f7bff;
+    --app-provider-stalker: #10b981;
+    --app-provider-m3u: #d97706;
+
+    // Warning tone: the status notices, the Comptes tiles, the downloads
+    // warnings (the dashboard source cards it was made for are gone).
+    // Text/surface pairs are picked per theme to keep >= 4.5:1 small-text
+    // contrast against the composited background.
+    --app-expiry-warn-text: #8a5300;
+    --app-expiry-warn-surface: color-mix(in srgb, #d97706 16%, transparent);
+
+    // Hero
+    --app-accent-gradient: linear-gradient(
+        135deg,
+        rgba(47, 123, 255, 0.08) 0%,
+        rgba(92, 214, 255, 0.05) 100%
+    );
+    --app-hero-surface: rgba(47, 123, 255, 0.04);
+
+    // Detail / hero call to action. The dark theme's light primary (#f2f4f8
+    // on #0a0e14) inverts to a dark button on the light theme, so it reads as
+    // the one solid CTA on either page background.
+    --app-cta-bg: #1a1d23;
+    --app-cta-fg: #f5f6f8;
+    --app-cta-hover-bg: #2a2f3a;
+    --app-cta-meta-fg: rgba(245, 246, 248, 0.68);
+    // Star rating chip: a deep amber, since the chip's 12px text needs
+    // 4.5:1 over hero artwork under the light scrim (#a16207 measured 3.4:1).
+    --app-rating-color: #7a4a00;
+
+    // Source lists (the Comptes page) and their popovers.
+    --app-line-strong: rgba(0, 0, 0, 0.12);
+    --app-font-mono:
+        'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    // A failing source's tag and destructive menu items.
+    --app-danger-text: #b3261e;
+    --app-danger-surface: color-mix(in srgb, #d12c2c 12%, transparent);
+    --app-neutral-tag-surface: rgba(0, 0, 0, 0.06);
+    // One selected-row look for side lists and a list's current row:
+    // the Settings navigation's soft tint, plus an outline in light theme
+    // (selection reads as outline + tint here, not a solid slab). Light
+    // text stays the heading colour: the blue on its own tint is 3.3:1.
+    --app-list-selected-bg: var(--app-selection-surface);
+    --app-list-selected-fg: var(--app-heading-color);
+    --app-list-selected-outline: var(--app-selection-border);
+    --app-popover-shadow: 0 24px 70px rgba(15, 20, 28, 0.18);
+    --app-popover-backdrop: rgba(20, 24, 32, 0.28);
+}
+
+@mixin dark() {
+    --app-shell-bg: #0d0f12;
+    --app-rail-bg: #111318;
+    --app-content-bg: #161a22;
+    --app-widget-bg: #1e2330;
+    --app-heading-color: #d8dce8;
+    --app-muted-color: #a1aabd;
+    --app-selection-color: #78adff;
+
+    // ── Dark graphite theme ────────────────────────────────────────────
+    // Inspired by both Slack (sidebar distinction) and GitButler (data density)
+    // Key principle: clearly distinct surface layers using graphite steps
+    // Darkest → lightest: #0d0f12 → #141720 → #1c2030 → #222840
+
+    // App shell & navigation
+    --app-header-bg: #111318;
+    --app-rail-border: transparent;
+    --app-on-surface: #e6e1e5;
+    --app-hover-overlay: rgba(255, 255, 255, 0.08);
+    --app-search-bg: rgba(255, 255, 255, 0.05);
+    --app-search-border: rgba(255, 255, 255, 0.09);
+    --app-selection-text-color: #a9caff;
+    --app-selection-on-color: #071225;
+    --app-selection-surface: color-mix(
+        in srgb,
+        var(--app-selection-color) 18%,
+        transparent
+    );
+    --app-selection-surface-strong: color-mix(
+        in srgb,
+        var(--app-selection-color) 28%,
+        transparent
+    );
+    --app-selection-border: color-mix(
+        in srgb,
+        var(--app-selection-color) 62%,
+        transparent
+    );
+    --app-selection-glow: color-mix(
+        in srgb,
+        var(--app-selection-color) 44%,
+        transparent
+    );
+    // Re-declared so it resolves against this context's selection colour
+    // rather than inheriting the light value computed on `html`.
+    --app-progress-color: var(--app-selection-color);
+    // Keyboard focus ring: at least 4.1:1 on every dark surface and
+    // selection tint.
+    --app-focus-ring: #8cbaff;
+
+    // Live / on-air accent (broadcast indicator)
+    --app-live-color: #ff8f8f;
+
+    // Done / watched status (episode watched toggle)
+    --app-success-color: #4ade80;
+    // What is written on it (choice C62 B, Hugo, 18 Nov 2026): a dark
+    // ink, 11.05:1, where white read 1.74:1.
+    --app-on-success-color: #0e0e12;
+
+    // Content area
+    --app-content-shadow: -4px 8px 20px rgba(0, 0, 0, 0.18);
+
+    // Widget surfaces — NO border, surface contrast does the work
+    // Widgets sit on content-bg (#161a22), so widget-bg is notably lighter
+    --app-widget-header-bg: #232840;
+    --app-widget-border: transparent;
+    --app-widget-shadow: none;
+    --app-widget-header-border: rgba(255, 255, 255, 0.05);
+    --app-card-hover-bg: #252b3a;
+    --app-separator: rgba(255, 255, 255, 0.14);
+
+    // Typography — NOT pure white. Warm graphite-tinted whites
+    // soft off-white, not #fff
+    --app-body-color: #8b93a8; // muted blue-grey
+    // readable secondary metadata
+    --app-eyebrow-color: #a1aabd; // eyebrow labels
+
+    // Provider accents (slightly brighter for dark bg)
+    --app-provider-xtream: #78adff;
+    --app-provider-stalker: #34d399;
+    --app-provider-m3u: #fbbf24;
+
+    // Warning tone — brighter text for the dark surfaces.
+    --app-expiry-warn-text: #fbbf24;
+    --app-expiry-warn-surface: color-mix(in srgb, #fbbf24 16%, transparent);
+
+    // Hero section
+    --app-accent-gradient: linear-gradient(
+        135deg,
+        rgba(120, 173, 255, 0.12) 0%,
+        rgba(92, 214, 255, 0.07) 100%
+    );
+    --app-hero-surface: rgba(30, 35, 48, 0.9);
+
+    // Detail / hero call to action (light primary) and rating accent
+    --app-cta-bg: #f2f4f8;
+    --app-cta-fg: #0a0e14;
+    --app-cta-hover-bg: #ffffff;
+    --app-cta-meta-fg: #5a6274;
+    --app-rating-color: #ffcf5c;
+
+    // Source lists and popovers. The selected-row tokens are
+    // re-declared so they resolve against this context's selection
+    // colour, not the light values computed on `html`.
+    --app-line-strong: rgba(255, 255, 255, 0.1);
+    --app-danger-text: #ff8d9b;
+    --app-danger-surface: rgba(255, 91, 110, 0.14);
+    --app-neutral-tag-surface: rgba(255, 255, 255, 0.08);
+    --app-list-selected-bg: var(--app-selection-surface);
+    --app-list-selected-fg: var(--app-selection-color);
+    --app-list-selected-outline: transparent;
+    --app-popover-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+    --app-popover-backdrop: rgba(4, 6, 10, 0.5);
+}
+
+// Aurora: night ink, iris accent. Surfaces are the old Aurora layers (page
+// #0e0e12, raised #15151c, card #1a1a22, hover #24242e); every text pair below
+// is measured by `notes/mesures-hooks/contrastes-aurora.cjs` (17 Nov. 2026):
+// text-dim #9494a4 ≥ 4.74:1 up to the 18 % selection tint, iris text #957bff
+// 5.40:1 on cards, the light iris #b9a8ff 6.81:1 on the selection tint where
+// #957bff falls to 4.42:1, white on the prism start #6a5cff 4.58:1 (on the
+// iris #7c5cff itself only 4.35:1, so the solid call to action uses #6a5cff).
+@mixin aurora() {
+    // The mode class declares shared roles on this same body element; the
+    // seven base colours below replace its own.
+    --app-shell-bg: #0e0e12;
+    --app-rail-bg: #0e0e12;
+    --app-content-bg: #15151c;
+    --app-widget-bg: #1a1a22;
+    --app-heading-color: #eeeef2;
+    --app-muted-color: #9494a4;
+    --app-selection-color: #957bff;
+
+    --app-header-bg: #0e0e12;
+    --app-widget-header-bg: #1a1a22;
+    --app-card-hover-bg: #24242e;
+    --app-on-surface: #eeeef2;
+    --app-body-color: #9494a4;
+    --app-eyebrow-color: #9494a4;
+    --app-hover-overlay: rgba(238, 238, 242, 0.06);
+    --app-search-bg: rgba(238, 238, 242, 0.04);
+    --app-search-border: #24242e;
+    --app-selection-text-color: #b9a8ff;
+    --app-selection-on-color: #0e0e12;
+    --app-focus-ring: #b9a8ff;
+    --app-live-color: #ff5d67;
+    --app-success-color: #38d18a;
+    // Its ink beside it (C62 B): 9.77:1, where white read 1.97:1.
+    --app-on-success-color: #0e0e12;
+    // What is downloaded, beside the green of what is watched (Serie.html).
+    --app-offline-color: #4ea8f5;
+    --app-widget-header-border: #24242e;
+    --app-separator: #24242e;
+    --app-line-strong: #3a3a47;
+    --app-provider-xtream: #957bff;
+    --app-provider-stalker: #38d18a;
+    --app-provider-m3u: #f2b34a;
+    --app-expiry-warn-text: #f2b34a;
+    --app-expiry-warn-surface: color-mix(in srgb, #f2b34a 16%, transparent);
+    // The prism (#6a5cff → #9d5cff → #ff6cab), kept faint behind heroes.
+    --app-accent-gradient: linear-gradient(
+        120deg,
+        rgba(106, 92, 255, 0.14) 0%,
+        rgba(157, 92, 255, 0.08) 48%,
+        rgba(255, 108, 171, 0.05) 100%
+    );
+    --app-hero-surface: rgba(21, 21, 28, 0.9);
+    // The showcase fades into the old page (#0e0e12), not the raised
+    // #15151c of IPTVnator's content surface.
+    --app-hero-page: #0e0e12;
+    // Watched-so-far bars on the showcase's cards: the prism, solid.
+    --app-progress-fill: linear-gradient(90deg, #6a5cff, #ff6cab);
+    // The round "open" button on a hovered Films card: the old
+    // `--accent-grad` (`.cardPlay`, films.md § 6.2), its arrow white.
+    --app-card-play-ink: #fff;
+    --app-card-play-bg: linear-gradient(
+        120deg,
+        #6a5cff 0%,
+        #9d5cff 48%,
+        #ff6cab 100%
+    );
+    --app-cta-bg: #6a5cff;
+    --app-cta-fg: #ffffff;
+    --app-cta-hover-bg: #6a45ff;
+    // A lit button of the Films / Series / Live toolbar (« Masquer les
+    // vus », « Sans doublons », « Catégories » hiding some): the old
+    // `.btn.primary` — `--accent-grad` and `--shadow-accent`; hovered,
+    // the glow grows (films.md § 5 bis). Its white words read all along it:
+    // the old three hues, the last two deeper (Hugo, 18 Dec 2026). White read
+    // 3.88:1 on the old middle and 2.63:1 on the old pink, 4.57:1 and 4.59:1
+    // on these.
+    --app-toolbar-on-bg: linear-gradient(
+        120deg,
+        #6a5cff 0%,
+        #914ff1 48%,
+        #cd3d80 100%
+    );
+    // What is chosen, in violet alone (a pill, a tab, a tick, a switch): one
+    // gradient for the whole app, its white words read all along it
+    // (Hugo, 18 Dec 2026): 4.57:1 at its end, 3.88:1 on the old #9d5cff.
+    --app-chosen-bg: linear-gradient(120deg, #6a5cff, #914ff1);
+    --app-toolbar-on-shadow: 0 10px 30px -6px rgba(124, 92, 255, 0.45);
+    --app-toolbar-on-hover-shadow: 0 12px 34px -6px rgba(124, 92, 255, 0.45);
+    // Pure white: any transparency drops the small meta line under 4.5:1.
+    --app-cta-meta-fg: #ffffff;
+    --app-rating-color: #f2b34a;
+    --app-danger-text: #ff5d67;
+    --app-danger-surface: color-mix(in srgb, #ff5d67 14%, transparent);
+    --app-neutral-tag-surface: rgba(238, 238, 242, 0.08);
+    --app-list-selected-fg: #b9a8ff;
+    // The popover shadow is the shared dark one, inherited.
+    --app-popover-backdrop: rgba(14, 14, 18, 0.55);
+    // The old Aurora's page (barre.md § 1.5): one flat surface under its
+    // single bar — #0e0e12 with three halos (iris top left, pink top
+    // right, sky blue at the bottom), the bar at 90 % over it, no frame.
+    --app-shell-gradient:
+        radial-gradient(
+            1150px 640px at 8% -12%,
+            rgba(124, 92, 255, 0.2),
+            transparent 60%
+        ),
+        radial-gradient(
+            1000px 620px at 102% -4%,
+            rgba(255, 108, 171, 0.12),
+            transparent 55%
+        ),
+        radial-gradient(
+            900px 900px at 60% 120%,
+            rgba(56, 189, 248, 0.08),
+            transparent 60%
+        );
+    --app-bar-bg: color-mix(in srgb, #0e0e12 90%, transparent);
+    // C263 a: where nothing scrolls under it, no bar of its own — the
+    // halos above run up to the window's top (the rail's stylesheet).
+    --app-bar-rest-bg: transparent;
+    // The old Aurora's keyboard ring, its iris (`styles.css:393-397`), for
+    // what is redrawn after it on its own ink (the top bar: 4.43:1 there,
+    // 3.61:1 on the open screen's pill, 3.54:1 on a hovered round,
+    // measured again by the bar's spec). Every other theme declares none,
+    // so those places take its `--app-focus-ring`.
+    --app-iris-focus-ring: #7c5cff;
+    // The old Aurora's faint text (`--text-faint`), its waiting texts:
+    // only Aurora declares it, the other themes fall back on their muted
+    // text, readable on their light fields.
+    --app-faint-color: #8b8b94;
+    // The old Films column's chosen category (`.catBtn.active`: iris at
+    // 16 %, `--accent-texte`, films.md § 5.3), 5.18:1 on the page. Only
+    // Aurora declares it: the other themes keep their selected row.
+    --app-category-chosen-bg: rgba(124, 92, 255, 0.16);
+    --app-category-chosen-fg: #957bff;
+    // The old Direct page (direct.md § 1, `.pageDirect::before`): two
+    // more halos over the shell's, iris top left and pink top right,
+    // 640px high from 40px above the page; and its blue `--info`, the
+    // « · 12 dans tes favoris » of its header. Only Aurora declares them.
+    --app-live-page-halos:
+        radial-gradient(
+            1150px 640px at 8% -12%,
+            rgba(124, 92, 255, 0.2),
+            transparent 60%
+        ),
+        radial-gradient(
+            1000px 620px at 102% -4%,
+            rgba(255, 108, 171, 0.12),
+            transparent 55%
+        );
+    --app-info-color: #4ea8f5;
+    // The old toast (`styles.css`: `.toastHost`, `.toast`,
+    // `.toastTitle`): 18px off the corner, 380px at most, 9px corners,
+    // a 3px accent on its left, green when something went well, red when
+    // it failed.
+    --app-toast-margin: 18px;
+    --app-toast-bg: #15151c;
+    --app-toast-radius: 9px;
+    --app-toast-size: 13.5px;
+    --app-toast-weight: 600;
+    --app-toast-min-width: 0;
+    --app-toast-max-width: 380px;
+    --app-toast-edge: #24242e;
+    --app-toast-accent: 3px solid #7c5cff;
+    --app-toast-failure: var(--app-danger-text);
+    --app-toast-success: var(--app-success-color);
+    --app-toast-padding-block: 12px;
+    --app-toast-padding-inline: 14px;
+    // The old modal (`notes/ecrans-ancien/communs.md` § D: `.modalOverlay`,
+    // `.modalBox`, `.modalHead`, `.toastClose`, `.modalBody`) for every
+    // dialog in the kit's shell: a black 55 % veil without blur, the
+    // raised #15151c box, its #24242e line, 18px corners, the 2nd shadow;
+    // a 52px head (14px 16px) with a 15px bold title and no icon tile;
+    // the grey 16px cross at the old icon's place, in a 24px target (the
+    // old 20px one fell under WCAG 2.5.8's minimum); a 16px body, the
+    // buttons 14px under it with no line; and `fadeUp`, 130ms. Only
+    // Aurora declares them: the other themes keep the kit's dialog.
+    --app-dialog-backdrop: rgba(0, 0, 0, 0.55);
+    --app-dialog-backdrop-filter: none;
+    --app-dialog-radius: 18px;
+    --app-dialog-bg: #15151c;
+    --app-dialog-edge: #24242e;
+    --app-dialog-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+    --app-dialog-header-padding: 14px 38px 14px 16px;
+    --app-dialog-header-align: center;
+    --app-dialog-heading-min-height: 24px;
+    --app-dialog-icon-display: none;
+    --app-dialog-title-size: 15px;
+    --app-dialog-title-weight: 700;
+    --app-dialog-title-tracking: normal;
+    --app-dialog-title-line-height: 1.5;
+    --app-dialog-close-top: 12px;
+    --app-dialog-close-size: 24px;
+    --app-dialog-close-icon-size: 16px;
+    --app-dialog-close-color: #8b8b94;
+    --app-dialog-close-hover-layer: 0;
+    --app-dialog-body-padding: 16px;
+    --app-dialog-body-padding-bottom-with-footer: 0px;
+    --app-dialog-footer-padding: 14px 16px 16px;
+    --app-dialog-footer-edge: none;
+    --app-dialog-enter-transform: translateY(6px);
+    --app-dialog-enter-easing: cubic-bezier(0.2, 0.7, 0.3, 1);
+    --app-dialog-enter-duration: 130ms;
+    // The Guide TV of Idée 2 (`notes/maquettes-validees/guide-tv.html`,
+    // `.i2-*`): its panel, its 5 % lines, the watched row's iris tint,
+    // the watched programme's ink and ring, the chosen one's prism, the
+    // now badge, line and glow. Only Aurora declares them: the other
+    // themes fall back on their own surfaces and live colour.
+    --app-guide-panel: #131318;
+    --app-guide-line: rgba(238, 238, 242, 0.05);
+    --app-guide-watched-row: rgba(149, 123, 255, 0.07);
+    --app-guide-watched-bg: #201d33;
+    --app-guide-watched-ring: rgba(149, 123, 255, 0.75);
+    --app-guide-chosen-bg: var(--app-chosen-bg);
+    --app-guide-chosen-end: #914ff1;
+    // Its white « 21:12 » reads to the end: 4.58:1, 2.63:1 on the old pink.
+    --app-guide-now-badge: linear-gradient(90deg, #6a5cff, #cd3d80);
+    --app-guide-now-line: linear-gradient(180deg, #ff6cab, #6a5cff);
+    --app-guide-now-glow: 0 0 14px 2px rgba(124, 92, 255, 0.5);
+    // The toolbar's pills (`.pastille`, `--doux`) and its chosen
+    // segment's ink.
+    --app-guide-soft: #b6b6c4;
+    // No key strip under the maquette's grid (the keys still work).
+    --app-guide-keys-display: none;
+    // « Sur le disque » (`notes/maquettes-validees/telechargements.html`,
+    // `.pas`, `.pas.on`): its page, its pills' ink,
+    // their counts, the chosen pill's iris gradient, the filter's ink.
+    // Only Aurora declares them: the other themes keep their own.
+    --app-library-page-bg: #0e0e12;
+    --app-library-pill-ink: #b6b6c4;
+    --app-library-count-ink: #8b8b94;
+    --app-library-chosen-bg: var(--app-chosen-bg);
+    --app-library-chosen-ink: #fff;
+    // Pure white, as --app-cta-meta-fg: at 80 % the count read 3.05:1.
+    --app-library-chosen-count-ink: #fff;
+    --app-library-field-ink: #8b8b94;
+    // The list (Idée 4, l. 118-120 and 198-202): the box's line, the
+    // bar's fill, the red of « Retirer ».
+    --app-library-check-line: #3a3a47;
+    --app-library-bar-bg: #1a1a22;
+    --app-library-danger: #ff6b7a;
+    // « Affiches », the old Aurora's series row (`ecrans-ancien/
+    // bibliotheque.md` l. 199-207): `--bg-elev`, `--border`, `--bg-hover`;
+    // its poster on `--bg-elev2` inside the same line.
+    --app-library-row-bg: #15151c;
+    --app-library-row-line: #24242e;
+    --app-library-row-hover: #24242e;
+    --app-library-row-poster-bg: #1a1a22;
+    --app-library-row-poster-line: #24242e;
+    // A film's poster under the mouse (l. 250-252).
+    --app-library-card-hover-line: color-mix(in srgb, #7c5cff 60%, #24242e);
+    --app-library-card-hover-shadow:
+        0 18px 50px rgba(0, 0, 0, 0.6),
+        0 10px 30px -6px rgba(124, 92, 255, 0.45);
+    // « Playlists M3U » as the old Aurora drew it (T18, `notes/ecrans-
+    // ancien/playlists.md` §2): a card (`--bg-elev`, `--border`), its
+    // buttons (`--bg-elev2`, `--bg-hover`, `--border-strong`), the inks
+    // (`--text`, `--text-dim`), the red of « Supprimer », the accent of
+    // the active card (`.acctCard.active`), the empty screen's halo and
+    // its two tints (`--sec-direct`, `--sec-vod`). The card's shadow is the
+    // old `--shadow-1` (playlists.md §2).
+    --app-m3u-card-bg: #15151c;
+    --app-m3u-card-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 20px rgba(0, 0, 0, 0.35);
+    --app-m3u-line: #24242e;
+    --app-m3u-line-strong: #3a3a47;
+    --app-m3u-button-bg: #1a1a22;
+    --app-m3u-hover: #24242e;
+    --app-m3u-ink: #eeeef2;
+    --app-m3u-dim: #9494a4;
+    --app-m3u-danger: #ff5d67;
+    --app-m3u-danger-soft: rgba(255, 93, 103, 0.14);
+    --app-m3u-accent: #7c5cff;
+    --app-m3u-halo: linear-gradient(
+        120deg,
+        rgba(106, 92, 255, 0.18),
+        rgba(255, 108, 171, 0.14)
+    );
+    --app-m3u-live: #4ea8f5;
+    --app-m3u-vod: #f57ab8;
+    // « Téléchargements » as the old Aurora drew it (`notes/ecrans-ancien/
+    // telechargements.md`): the page (`--bg`), the panel at rest
+    // (`--bg-elev`, `--border`), a row (`--bg-elev2`), under the mouse
+    // (`--bg-hover`, `--border-strong`), the inks (`--text`, `--text-dim`,
+    // `--text-faint`), the states (`--ok`, `--warn`, `--danger`,
+    // `--etat-cours`), the accent and the live panel's fixed gradient.
+    // The page itself has none (Hugo, 1 Dec 2026 at 14:13: « Téléchargement,
+    // c'est le bas qui est en bloc noir »): the window's #0e0e12 and its
+    // halos run under it, one surface (C263 a); its panels keep theirs.
+    --app-downloads-page-bg: transparent;
+    --app-downloads-panel-bg: #15151c;
+    --app-downloads-frise: #131318;
+    --app-downloads-line: #24242e;
+    --app-downloads-line-strong: #3a3a47;
+    --app-downloads-row-bg: #1a1a22;
+    --app-downloads-hover: #24242e;
+    --app-downloads-ink: #eeeef2;
+    --app-downloads-dim: #9494a4;
+    --app-downloads-faint: #8b8b94;
+    --app-downloads-ok: #38d18a;
+    --app-downloads-warn: #f2b34a;
+    --app-downloads-warn-soft: rgba(242, 179, 74, 0.14);
+    --app-downloads-danger: #ff5d67;
+    --app-downloads-danger-soft: rgba(255, 93, 103, 0.14);
+    --app-downloads-running: #4ea8f5;
+    --app-downloads-accent: #7c5cff;
+    --app-downloads-live-bg: linear-gradient(
+        120deg,
+        #1d1836 0%,
+        #16161f 52%,
+        #241a2c 100%
+    );
+    // Tokens that pages read with a literal fallback and nothing declared
+    // (styles:theme-references, 3R-THEME-REFS-VAR-MORTES-2-F5): declared
+    // here at that same fallback, so every theme draws exactly as before.
+    // The scrollbar thumb (`_page-scrollbar.scss`, the dashboard rails),
+    // the credits line of a detail page and the guide's « now » badge ink.
+    --app-scroll-thumb: #75757f;
+    --app-credits-color: #b6b6c4;
+    --app-guide-now-badge-ink: #fff;
+    // « Favoris » as the old Aurora drew it (`notes/ecrans-ancien/
+    // favoris.md`): `--text`, `--text-dim`, `--border`, `--bg-elev` (the
+    // pills' frame), `--bg-elev2` (a pill, a card), `--bg-hover`, the
+    // chosen pill's `--accent-grad`, the halo and the three tints.
+    --app-favorites-ink: #eeeef2;
+    --app-favorites-dim: #9494a4;
+    --app-favorites-line: #24242e;
+    --app-favorites-pills-bg: #15151c;
+    --app-favorites-pill-bg: #1a1a22;
+    --app-favorites-card-bg: #1a1a22;
+    --app-favorites-hover: #24242e;
+    --app-favorites-chosen-bg: var(--app-toolbar-on-bg);
+    --app-favorites-chosen-ink: #fff;
+    // « Ce compte / Tous les comptes » chosen: `--accent-soft`, `--accent-texte`.
+    --app-favorites-scope-chosen-bg: rgba(124, 92, 255, 0.16);
+    --app-favorites-scope-chosen-ink: #957bff;
+    --app-favorites-focus: #7c5cff;
+    --app-favorites-halo: linear-gradient(
+        120deg,
+        rgba(106, 92, 255, 0.18),
+        rgba(255, 108, 171, 0.14)
+    );
+    --app-favorites-star: #f5a524;
+    --app-favorites-live: #4ea8f5;
+    --app-favorites-movies: #f57ab8;
+    --app-favorites-series: #f5a524;
+    // The old series sheet's line under the chosen season
+    // (`.saisonTrait`, fiche-serie.md § 2.7): `--accent`. The other
+    // themes take their selection colour.
+    --app-series-season-line: #7c5cff;
+    // The old `ul.epList` (fiche-serie.md § 2.10): a #131318 card whose
+    // rows end on a 6 % white line; the stills sit on #1a1a22, unframed.
+    --app-series-episodes-bg: #131318;
+    --app-series-episode-line: rgba(255, 255, 255, 0.06);
+    --app-series-episode-still-bg: #1a1a22;
+    --app-series-episode-still-border: none;
+    --app-series-episode-number: #8b8b94;
+    --app-series-episode-plot: #9494a4;
+    --app-series-episode-time: #9494a4;
+    --app-series-episode-watched: #38d18a;
+    --app-series-episode-progress: #4ea8f5;
+    --app-series-episode-next: #957bff;
+    --app-series-episode-next-line: #7c5cff;
+    --app-series-episode-button-bg: #1a1a22;
+    --app-series-episode-button-line: #24242e;
+    --app-series-skeleton-base: #1a1a22;
+    --app-series-skeleton-highlight: #24242e;
+    // The accounts page (comptes.html, T19c): the mock-up's own tones,
+    // which no Aurora role carries; the other themes keep IPTVnator's.
+    --app-accounts-faint: #8b8b94;
+    --app-accounts-soft: #b6b6c4;
+    --app-accounts-box-bg: #131318;
+    --app-accounts-card-line: rgba(238, 238, 242, 0.05);
+    --app-accounts-danger: #ff6b7a;
+    --app-accounts-button-bg: #f4f4f6;
+    --app-accounts-button-hover: #ffffff;
+    // `.i2-haut`: the 512 × 288 image with its sheet beside it, no band
+    // behind them; `.i2-grille`: the guide as a rounded panel below.
+    --app-guide-dock-height: 308px;
+    --app-guide-dock-gap: 24px;
+    --app-guide-dock-padding: 20px 24px 0;
+    --app-guide-dock-collapsed-padding: 6px 24px;
+    --app-guide-dock-bg: transparent;
+    --app-guide-dock-border: none;
+    --app-guide-dock-radius: 16px;
+    --app-guide-host-margin: 16px 24px 20px;
+    --app-guide-host-radius: 16px;
+    --app-guide-host-overflow: clip;
+    // `.barre`: the track under the sheet's progress.
+    --app-guide-track: rgba(238, 238, 242, 0.12);
+    // Where the page scrolls under it (the home page): its 18px blur.
+    --app-bar-under-filter: blur(18px);
+    --app-body-bg: transparent;
+    --app-page-bg: transparent;
+    --app-content-radius: 0px;
+    --app-content-frame-shadow: none;
+}

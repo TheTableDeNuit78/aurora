@@ -1,0 +1,49 @@
+@if (cards().length) {
+    <app-detail-rail [title]="title()" [attr.data-test-id]="testId()">
+        @for (card of cards(); track card.item.key) {
+            <!-- The bubble keeps the provider's whole name. -->
+            <button
+                type="button"
+                class="similar-card"
+                [title]="card.item.tooltip ?? card.item.title"
+                appSheetPrefetch
+                (sheetPrefetch)="
+                    itemPrefetch.emit({
+                        item: card.item,
+                        urgent: $event.urgent,
+                    })
+                "
+                (click)="selected.emit(card.item)"
+            >
+                <span class="similar-card__frame">
+                    @if (posterFor(card.item); as poster) {
+                        <img
+                            class="similar-card__poster"
+                            [src]="poster"
+                            [alt]="card.name"
+                            loading="lazy"
+                            (error)="markFailed(poster)"
+                        />
+                    } @else {
+                        <span
+                            class="similar-card__poster similar-card__poster--fallback"
+                            aria-hidden="true"
+                            >{{ card.name.charAt(0) }}</span
+                        >
+                    }
+                    @if (card.language; as language) {
+                        <span
+                            class="similar-card__language"
+                            aria-hidden="true"
+                            >{{ language }}</span
+                        >
+                    }
+                </span>
+                <span class="similar-card__title">{{ card.name }}</span>
+                @if (card.year) {
+                    <span class="similar-card__year">{{ card.year }}</span>
+                }
+            </button>
+        }
+    </app-detail-rail>
+}

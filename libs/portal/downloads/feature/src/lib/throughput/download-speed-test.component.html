@@ -1,0 +1,101 @@
+<div class="speed-test" data-test-id="downloads-speed-test">
+    <button
+        type="button"
+        class="speed-test__button"
+        data-test-id="downloads-speed-test-run"
+        [disabled]="running()"
+        (click)="run()"
+    >
+        @if (running()) {
+            <mat-icon
+                class="speed-test__spin"
+                aria-hidden="true"
+                svgIcon="autorenew"
+            />
+        } @else {
+            <mat-icon aria-hidden="true" svgIcon="bolt" />
+        }
+        <span data-test-id="downloads-speed-test-label">{{
+            buttonKey() | translate
+        }}</span>
+    </button>
+    <div
+        class="speed-test__result"
+        aria-live="polite"
+        [class.speed-test__result--filled]="state().kind === 'done'"
+    >
+        @if (measure(); as measure) {
+            <p
+                class="speed-test__rate"
+                data-test-id="downloads-speed-test-rate"
+            >
+                {{ measure.rate.value }}
+                {{ 'DOWNLOADS.THROUGHPUT.UNIT.' + measure.rate.unit | translate
+                }}{{ 'DOWNLOADS.THROUGHPUT.PER_SECOND' | translate }}
+                ·
+                {{
+                    'DOWNLOADS.THROUGHPUT.MEGABITS'
+                        | translate: { value: measure.megabits }
+                }}
+                —
+                <strong
+                    [class]="
+                        'speed-test__verdict speed-test__verdict--' +
+                        measure.verdictTone
+                    "
+                    >{{
+                        'DOWNLOADS.THROUGHPUT.TEST.VERDICT.' +
+                            measure.verdictKey | translate
+                    }}</strong
+                >
+            </p>
+            <div class="speed-test__detail-row">
+                <app-throughput-sparkline
+                    class="speed-test__curve"
+                    [points]="measure.samples"
+                    [capacity]="measure.samples.length"
+                    [plain]="true"
+                    [label]="
+                        'DOWNLOADS.THROUGHPUT.TEST.CHART_LABEL' | translate
+                    "
+                />
+                <span
+                    class="speed-test__detail"
+                    data-test-id="downloads-speed-test-detail"
+                >
+                    {{
+                        'DOWNLOADS.THROUGHPUT.TEST.DETAIL'
+                            | translate
+                                : {
+                                      amount: measure.amount,
+                                      seconds: measure.seconds,
+                                      server: measure.server,
+                                  }
+                    }}
+                </span>
+                @if (measure.limitedNow) {
+                    <span
+                        class="speed-test__limited"
+                        data-test-id="downloads-speed-test-limited"
+                    >
+                        {{ 'DOWNLOADS.THROUGHPUT.TEST.LIMITED' | translate }}
+                    </span>
+                }
+            </div>
+        } @else if (problem() === 'nothing-to-test') {
+            <p
+                class="speed-test__problem"
+                data-test-id="downloads-speed-test-nothing"
+            >
+                {{ 'DOWNLOADS.THROUGHPUT.TEST.NOTHING' | translate }}
+            </p>
+        } @else if (problem() === 'failed') {
+            <p
+                class="speed-test__problem"
+                data-test-id="downloads-speed-test-failed"
+            >
+                {{ 'DOWNLOADS.THROUGHPUT.TEST.FAILED' | translate }}
+            </p>
+        }
+    </div>
+</div>

@@ -1,0 +1,272 @@
+@use '../../../../../libs/ui/styles/focus-ring';
+
+// The trial of the mock-up (reglages.html, frame 3, idea 1): `.titre-rangee`
+// « Aperçu », `.i1-apercu` drawn in the current theme's colours (the staged
+// theme is already applied), then `.panneau` with `.pilule` and
+// `.pilule.sombre`. Tokens: `_settings-theme.scss` (`--settings-trial-*`).
+
+// Its width is the page's (`.settings-trial-layout--on` in
+// settings.component.scss): 424 px beside the cards, under them when narrow.
+:host {
+    display: block;
+}
+
+.settings-trial {
+    display: flex;
+    flex-direction: column;
+}
+
+.settings-trial__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 6px 0 12px;
+}
+
+.settings-trial__heading {
+    margin: 0;
+    color: var(--app-heading-color);
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.settings-trial__hint {
+    color: var(--settings-muted);
+    font-size: 12.5px;
+}
+
+// ─── The preview ───────────────────────────────────────────────────────────
+.settings-trial__preview {
+    --trial-columns: 7;
+    position: relative;
+    height: 300px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--app-shell-bg);
+    box-shadow: 0 0 0 1px var(--settings-vig-edge);
+}
+
+.settings-trial__nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+
+    i {
+        display: block;
+        width: 26px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--settings-trial-nav);
+    }
+    span {
+        flex-grow: 1;
+    }
+}
+
+.settings-trial__nav .settings-trial__nav-on {
+    width: 40px;
+    background: var(--app-heading-color);
+}
+
+.settings-trial__nav .settings-trial__nav-round {
+    width: 14px;
+    height: 14px;
+}
+
+// The hero is a picture: its colours do not follow the theme.
+.settings-trial__hero {
+    position: relative;
+    height: 118px;
+    margin: 2px 14px 0;
+    padding: 16px;
+    box-sizing: border-box;
+    border-radius: 10px;
+    background:
+        radial-gradient(
+            260px 140px at 75% 30%,
+            rgba(255, 176, 92, 0.35),
+            transparent 70%
+        ),
+        linear-gradient(120deg, #24406b, #0e1a2c);
+    color: #eeeef2;
+}
+
+.settings-trial__kicker {
+    color: #b6b6c4;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.settings-trial__film {
+    margin-top: 6px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
+}
+
+.settings-trial__hero-actions {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.settings-trial__resume {
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: #f4f4f6;
+    color: #0e0e12;
+    font-size: 9px;
+    font-weight: 600;
+}
+
+.settings-trial__details {
+    color: var(--app-selection-color);
+    font-size: 9px;
+    font-weight: 600;
+}
+
+.settings-trial__hero-progress {
+    position: absolute;
+    right: 16px;
+    bottom: 20px;
+    width: 90px;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(238, 238, 242, 0.15);
+
+    span {
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: 999px;
+        background: var(--app-selection-color);
+    }
+}
+
+.settings-trial__covers {
+    display: grid;
+    grid-template-columns: repeat(var(--trial-columns), minmax(0, 1fr));
+    gap: 7px;
+    padding: 14px;
+}
+
+.settings-trial__art {
+    position: relative;
+    display: block;
+    aspect-ratio: 2 / 3;
+    border-radius: 6px;
+    overflow: hidden;
+
+    i {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        height: 3px;
+        background: var(--app-selection-color);
+    }
+}
+
+// « Titres sous les jaquettes » in trial: a line under each cover.
+.settings-trial__covers--titles .settings-trial__cover::after {
+    content: '';
+    display: block;
+    width: 80%;
+    height: 4px;
+    margin-top: 5px;
+    border-radius: 999px;
+    background: var(--settings-trial-nav);
+}
+
+// ─── « Essai : X » ─────────────────────────────────────────────────────────
+.settings-trial__box {
+    margin-top: 16px;
+    padding: 18px 20px;
+    border-radius: 16px;
+    background: var(--settings-card-bg);
+}
+
+.settings-trial__name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--app-heading-color);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.settings-trial__swatch {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    background: var(--app-selection-color);
+}
+
+.settings-trial__note {
+    margin: 6px 0 16px;
+    color: var(--settings-trial-note);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.settings-trial__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.settings-trial__keep,
+.settings-trial__revert {
+    display: inline-flex;
+    align-items: center;
+    padding: 12px 27px;
+    border: 0;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.2s;
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 2px);
+    }
+}
+
+.settings-trial__keep {
+    background: var(--settings-trial-keep-bg);
+    color: var(--settings-trial-keep-fg);
+
+    &:hover:not(:disabled) {
+        background: var(--settings-trial-keep-hover);
+    }
+    &:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+}
+
+.settings-trial__revert {
+    border: 1px solid var(--settings-trial-revert-border);
+    background: var(--settings-trial-revert-bg);
+    color: var(--settings-trial-revert-fg);
+
+    &:hover {
+        background: var(--settings-trial-revert-hover);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-trial__keep,
+    .settings-trial__revert {
+        transition: none;
+    }
+}

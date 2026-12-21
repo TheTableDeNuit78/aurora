@@ -1,0 +1,109 @@
+<!-- Poster results: the next chunk is asked for two rows (~303 px each) ahead. -->
+<app-search-layout
+    [nearEndThresholdPx]="640"
+    [searchTerm]="searchTerm()"
+    [minSearchLength]="minSearchLength"
+    initialDescriptionKey="PORTALS.SEARCH_VIEW.STALKER_INITIAL_DESCRIPTION"
+    [resultsCount]="paging.searchResultsFound()"
+    [ownInitialState]="accountStart.owned()"
+    [isLoading]="isInitialSearchLoading()"
+    [hasError]="paging.searchError()"
+    (retryClick)="paging.retrySearchPage()"
+    [showResultsCount]="true"
+    [backAvailable]="true"
+    [showDetails]="showingDetails"
+    [nearEndHasMore]="searchHasMore()"
+    [nearEndAppending]="isAppendingSearchResults()"
+    [nearEndRenderedCount]="resultsCount"
+    [nearEndResetKey]="searchScrollResetKey()"
+    (backClick)="goBack()"
+    (nearEnd)="loadMoreSearchResults()"
+>
+    @if (showingDetails) {
+        <app-stalker-inline-detail
+            details
+            [playbackSessionKey]="playbackSessionKey()"
+            [categoryId]="inlineDetail().categoryId"
+            [seriesItem]="inlineDetail().seriesItem"
+            [isSeries]="inlineDetail().isSeries"
+            [vodDetailsItem]="inlineDetail().vodDetailsItem"
+            [isFavorite]="isSelectedVodFavorite()"
+            [playbackPosition]="selectedVodPlaybackPosition()"
+            [playbackDurationSeconds]="selectedVodPlaybackDuration()"
+            [sourceLabel]="sourceLabel()"
+            [inlinePlayback]="inlinePlayback()"
+            [playbackStartPending]="playbackStartPending()"
+            [similarSearchReturn]="similarSearchReturn"
+            (playClicked)="onVodPlay($event)"
+            (resumeClicked)="onVodResume($event)"
+            (inlineTimeUpdated)="handleInlineTimeUpdate($event)"
+            (inlinePlaybackClosed)="closeInlinePlayer()"
+            (streamUrlCopied)="showCopyNotification()"
+            (favoriteToggled)="onVodFavoriteToggled($event)"
+            (backClicked)="onVodBack()"
+            (resetProgressRequested)="vodDetailActions.resetProgress($event)"
+        />
+    }
+
+    <!-- The portal searches one catalog at a time: one choice, never two
+         boxes of which only one could be ticked. -->
+    <ng-container filters>
+        <div
+            class="search-kinds"
+            data-test-id="stalker-search-kinds"
+            appRadioGroup
+            [attr.aria-label]="'PORTALS.SEARCH_VIEW.KINDS_LABEL' | translate"
+        >
+            @for (filter of filterConfig; track filter.key) {
+                <button
+                    type="button"
+                    class="search-kind"
+                    [appRadioOption]="filters()[filter.key]"
+                    [class.is-active]="filters()[filter.key]"
+                    (click)="updateFilter(filter.key, true)"
+                >
+                    {{ filter.translationKey | translate }}
+                </button>
+            }
+        </div>
+    </ng-container>
+
+    <!-- Results -->
+    <ng-container results>
+        <div class="results-grid">
+            @for (item of searchResults(); track item.id) {
+                <app-content-card
+                    [allowPostersOnly]="false"
+                    [title]="item.o_name || item.name || ''"
+                    [posterUrl]="item.screenshot_uri"
+                    [type]="selectedFilterType() === 'vod' ? 'movie' : 'series'"
+                    [showPlaceholder]="true"
+                    (cardClick)="selectItem(item)"
+                />
+            }
+        </div>
+        <!-- Explicit retry: repeated append failures exhaust the scroll
+             auto-fill budget while the user sits at the bottom, so recovery
+             must not depend on producing another scroll event. -->
+        @if (searchAppendError()) {
+            <div class="search-append-error" role="alert">
+                <span>{{ 'PORTALS.GRID.LOAD_MORE_FAILED' | translate }}</span>
+                <button
+                    type="button"
+                    mat-flat-button
+                    (click)="loadMoreSearchResults()"
+                >
+                    {{ 'PORTALS.GRID.RETRY' | translate }}
+                </button>
+            </div>
+        }
+    </ng-container>
+    <ng-container initial>
+        <!-- « Avant même de taper », as on the account's search. -->
+        @if (accountStart.component(); as start) {
+            <ng-container
+                *ngComponentOutlet="start; inputs: accountStart.inputs"
+            />
+        }
+    </ng-container>
+</app-search-layout>

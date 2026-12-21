@@ -1,0 +1,2 @@
+landmark-unique | moderate | 1
+page-has-heading-one | moderate | 1

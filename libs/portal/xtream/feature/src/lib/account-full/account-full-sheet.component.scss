@@ -1,0 +1,191 @@
+// « Compte plein », the values of `notes/maquettes-validees/compte-plein.html`
+// (lines 65-93). Not encapsulated: the backdrop and the dialog surface are
+// Material's, outside the component; every rule is scoped by a class of its own.
+
+.cdk-overlay-backdrop.account-full-backdrop {
+    background: rgba(8, 8, 12, 0.72);
+    backdrop-filter: blur(5px);
+}
+
+// The sheet draws its own frame: Material's surface stays transparent.
+.account-full-panel .mat-mdc-dialog-surface {
+    background: transparent;
+    box-shadow: none;
+    border-radius: 16px;
+    overflow: visible;
+}
+
+.account-full-sheet {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    background: #131318;
+    border: 1px solid #3a3a47;
+    border-radius: 16px;
+    padding: 34px 40px 30px;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65);
+    color: #eeeef2;
+    font-size: 15px;
+    line-height: 1.45;
+    text-align: left;
+}
+
+.account-full-sheet__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    color: #ff6b7a;
+    background: rgba(255, 107, 122, 0.1);
+}
+
+.account-full-sheet__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.account-full-sheet__phrase {
+    margin: 0;
+    color: #b6b6c4;
+
+    // Hugo, 27 Nov 2026 at 02:27: the label « collé à la phrase », moved up.
+    .account-full-sheet__label + & {
+        margin-top: 16px;
+    }
+
+    b {
+        color: #eeeef2;
+        font-weight: 600;
+    }
+}
+
+.account-full-sheet__places {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 22px 0 26px;
+}
+
+.account-full-sheet__place {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: #1a1a22;
+    border-radius: 14px;
+    padding: 12px 16px 12px 12px;
+}
+
+.account-full-sheet__image {
+    display: block;
+    width: 66px;
+    height: 40px;
+    border-radius: 8px;
+    flex: none;
+    object-fit: cover;
+}
+
+.account-full-sheet__image--none {
+    background: rgba(238, 238, 242, 0.06);
+}
+
+.account-full-sheet__who {
+    flex: 1;
+    min-width: 0;
+
+    b {
+        display: block;
+        font-size: 15px;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.account-full-sheet__buttons {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+// Without the line of a download, the buttons sit 26 px under the sentence.
+.account-full-sheet__phrase + .account-full-sheet__buttons {
+    margin-top: 26px;
+}
+
+// « Lancer quand même » in the app's own colour — the violet of a chosen tab
+// (`actor-view.component.scss`, the mock-up's `--choisi`), a little bigger
+// than the mock-up's white pill (Hugo, 27 Nov 2026 at 02:24: « de la couleur
+// en gros comme l'app »).
+.account-full-sheet__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0;
+    border: 0;
+    background: var(--app-chosen-bg, #6a5cff);
+    color: #ffffff;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.45;
+    padding: 14px 30px;
+    border-radius: 999px;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(106, 92, 255, 0.35);
+    transition:
+        filter 0.15s ease,
+        background 0.15s ease,
+        border-color 0.15s ease;
+
+    svg {
+        display: block;
+    }
+
+    &:hover {
+        filter: brightness(1.12);
+    }
+
+    &:focus-visible {
+        outline: 2px solid #957bff;
+        outline-offset: 2px;
+    }
+}
+
+.account-full-sheet__pill--hollow {
+    background: rgba(14, 14, 18, 0.5);
+    color: #eeeef2;
+    border: 1px solid #3a3a47;
+    padding: 13px 29px;
+    box-shadow: none;
+
+    &:hover {
+        filter: none;
+        background: rgba(238, 238, 242, 0.08);
+        border-color: #4a4a59;
+    }
+}
+
+// A phone held upright (3R-TEL-COMPTE-PLEIN-ANNULER-DEPASSE-F5): side by side,
+// the two pills are 354 px wide and the sheet holds 276 at 390: « Annuler » ran
+// out of the sheet and of the screen. One under the other, on the whole width.
+@media (max-width: 480px) {
+    .account-full-sheet {
+        padding: 26px 22px 22px;
+    }
+
+    .account-full-sheet__buttons {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .account-full-sheet__pill {
+        justify-content: center;
+    }
+}

@@ -1,0 +1,167 @@
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
+import { EpgItem } from '@iptvnator/shared/interfaces';
+import { LiveStreamLayoutComponent } from './live-stream-layout.component';
+import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
+import {
+    sampleChannel,
+    StubGridListComponent,
+    StubWebPlayerViewComponent,
+} from './live-stream-layout-stubs.spec-data';
+
+/**
+ * C88 A (Hugo, 19 Nov 2026 at 19:12, « C88 A »): Direct's tiles on screen ask
+ * the guide queue for their programme; its answer comes back to the grid
+ * under the tile's id. Apart from `live-stream-layout.component.spec.ts`,
+ * which sits at the spec line cap.
+ */
+describe("LiveStreamLayoutComponent — the programme under Direct's tiles", () => {
+    const { emptyList, restoreElectron, xtreamStore } =
+        setupLiveStreamLayoutNativeFixture();
+
+    afterEach(restoreElectron);
+
+    it('hands the grid the programme the queue found for a tile on screen', () => {
+        const channel = { xtream_id: 7, name: 'TF1', category_id: '7' };
+        xtreamStore.selectedItem.set(null);
+        xtreamStore.selectedCategoryId.set(null);
+        emptyList.set([channel]);
+        const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+        fixture.detectChanges();
+        const grid = fixture.debugElement.query(
+            By.directive(StubGridListComponent)
+        ).componentInstance as StubGridListComponent;
+        expect(grid.tilePrograms()).toEqual(new Map());
+
+        grid.visibleItemsChange.emit([channel]);
+        const start = Math.floor(Date.now() / 1000) - 600;
+        TestBed.inject(EpgQueueService).epgResult$.next({
+            streamId: 7,
+            items: [
+                {
+                    title: 'Le Journal',
+                    start_timestamp: String(start),
+                    stop_timestamp: String(start + 3600),
+                } as EpgItem,
+            ],
+        });
+        fixture.detectChanges();
+        const entry = grid.tilePrograms()?.get('7') as
+            { program: { title: string }; progress: number } | undefined;
+        expect(entry?.program.title).toBe('Le Journal');
+        expect(entry?.progress).toBeCloseTo(100 / 6, 0);
+        fixture.destroy();
+    });
+
+    // The 4K badge of Direct (Hugo, 27 Nov 2026 at 12:45): the grid reads a
+    // channel's category name on the account's live categories, by the id
+    // the channel carries — not on the list the column shows, which follows
+    // the selected type.
+    it("hands the grid Direct's category names, by the id a channel carries", () => {
+        xtreamStore.selectedItem.set(null);
+        xtreamStore.liveCategories.set([
+            { id: 1, xtream_id: 1, name: 'News' },
+            { id: 4, xtream_id: 40, name: '|AR| BEIN SPORTS 4K' },
+        ]);
+        const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+        fixture.detectChanges();
+        const grid = fixture.debugElement.query(
+            By.directive(StubGridListComponent)
+        ).componentInstance as StubGridListComponent;
+        expect(grid.categoryNames()).toEqual(
+            new Map([
+                ['1', 'News'],
+                ['4', '|AR| BEIN SPORTS 4K'],
+            ])
+        );
+
+        xtreamStore.liveCategories.set([]);
+        fixture.detectChanges();
+        expect(grid.categoryNames()).toBeNull();
+        fixture.destroy();
+        xtreamStore.liveCategories.set([{ id: 1, xtream_id: 1, name: 'News' }]);
+    });
+
+    // Moved from `live-stream-layout.component.spec.ts` (at its line cap),
+    // unchanged but for this harness's names.
+    it('plays a live all-items grid card and selects its category', () => {
+        const channel = {
+            xtream_id: 301,
+            name: 'Grid Channel',
+            category_id: '7',
+            added: String(
+                Math.floor(Date.parse('2026-04-04T12:00:00Z') / 1000)
+            ),
+        };
+        xtreamStore.selectedItem.set(null);
+        xtreamStore.selectedCategoryId.set(null);
+        xtreamStore.selectedTypeContentLoading.set(false);
+        emptyList.set([channel]);
+        xtreamStore.selectItemsFromSelectedCategory.mockReturnValue([channel]);
+        const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+
+        fixture.detectChanges();
+
+        const grid = fixture.debugElement.query(
+            By.directive(StubGridListComponent)
+        );
+        grid.componentInstance.itemClicked.emit(channel);
+        fixture.detectChanges();
+
+        expect(xtreamStore.constructStreamUrl).toHaveBeenCalledWith(channel);
+        expect(xtreamStore.setSelectedCategory).toHaveBeenCalledWith(7);
+        expect(
+            fixture.debugElement.query(By.directive(StubWebPlayerViewComponent))
+        ).not.toBeNull();
+        fixture.destroy();
+    });
+
+    // The phone's side of the case above (3R-TEL-MINI-DIRECT-F5): the phone
+    // has no list on the left, and its mini finds the tiles where they were
+    // left — « Tout » stays « Tout ».
+    it('keeps the category on a phone: its mini finds the tiles where they were left', () => {
+        // The phone held upright (`inline-player-phone.ts`), read when the
+        // component is built.
+        const onPhone = (query: string) =>
+            query.includes('(pointer: coarse)') &&
+            query.includes('(max-width: 699px)');
+        const saved = window.matchMedia;
+        Object.defineProperty(window, 'matchMedia', {
+            configurable: true,
+            writable: true,
+            value: (query: string) => ({
+                matches: onPhone(query),
+                media: query,
+                onchange: null,
+                addListener: () => undefined,
+                removeListener: () => undefined,
+                addEventListener: () => undefined,
+                removeEventListener: () => undefined,
+                dispatchEvent: () => false,
+            }),
+        });
+        try {
+            const channel = { ...sampleChannel, category_id: '7' };
+            xtreamStore.selectedItem.set(null);
+            xtreamStore.selectedCategoryId.set(null);
+            xtreamStore.setSelectedCategory.mockClear();
+            const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+            fixture.detectChanges();
+
+            fixture.componentInstance.playLive(channel);
+
+            expect(xtreamStore.constructStreamUrl).toHaveBeenCalledWith(
+                channel
+            );
+            expect(xtreamStore.setSelectedCategory).not.toHaveBeenCalled();
+            fixture.destroy();
+        } finally {
+            Object.defineProperty(window, 'matchMedia', {
+                configurable: true,
+                writable: true,
+                value: saved,
+            });
+        }
+    });
+});

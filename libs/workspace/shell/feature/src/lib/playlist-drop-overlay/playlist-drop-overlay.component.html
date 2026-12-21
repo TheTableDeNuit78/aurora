@@ -1,0 +1,20 @@
+@if (isVisible()) {
+    <div class="drop-overlay__backdrop" aria-hidden="true"></div>
+    <div
+        class="drop-overlay__card"
+        [class.is-rejected]="isRejected()"
+        role="status"
+        aria-live="polite"
+    >
+        <mat-icon
+            class="drop-overlay__icon"
+            [svgIcon]="isRejected() ? 'error_outline' : 'file_download'"
+        />
+        <h2 class="drop-overlay__title">
+            {{ titleKey() | translate }}
+        </h2>
+        <p class="drop-overlay__body">
+            {{ bodyKey() | translate }}
+        </p>
+    </div>
+}

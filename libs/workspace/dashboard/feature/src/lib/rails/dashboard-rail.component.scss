@@ -1,0 +1,850 @@
+@use '@angular/material' as mat;
+@use '../../../../../../ui/styles/focus-ring';
+// Everything that sets the rail's height comes from the geometry partial,
+// which the loading skeleton (`lib-dashboard-rail-skeleton`) shares.
+@use 'dashboard-rail-geometry' as geometry;
+
+// The old Aurora's iris (`--accent`, #7c5cff): only Aurora declares it, as
+// `--app-iris-focus-ring`; every other theme keeps its selection colour.
+$iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+
+:host {
+    display: block;
+    @include geometry.host-tokens;
+}
+
+.rail {
+    @include geometry.stack;
+}
+
+.rail__header {
+    @include geometry.header-box;
+}
+
+// The old Aurora's row title (`.homeRowHead h2`): 19px, semi-bold, tight.
+.rail__title {
+    margin: 0;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    color: var(--app-heading-color, #1a1d23);
+}
+
+// The old rows had no count beside their title.
+.rail__count {
+    display: none;
+}
+
+// "See all ›" (`btn small ghost`): 13px text with no fill or edge, a fill on
+// hover, the chevron 14px and 6px from the text.
+// 3R-NOUVEAUTES-ECRAN: « Nouveautés › » beside « Tout voir › », at the right.
+.rail__new-titles {
+    margin-left: auto;
+}
+
+.rail__see-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.5;
+    white-space: nowrap;
+    color: var(--app-heading-color, #1a1d23);
+    text-decoration: none;
+    transition: background-color 130ms ease;
+
+    mat-icon {
+        font-size: 14px;
+        width: 14px;
+        height: 14px;
+    }
+
+    &:hover {
+        background: var(--app-card-hover-bg, rgba(127, 127, 127, 0.14));
+    }
+
+    &:active {
+        transform: translateY(1px);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.rail__viewport {
+    position: relative;
+    min-width: 0;
+
+    // IPTVnator's scroll buttons stay, shown only while the pointer is on
+    // the row: the old rows had none at rest, only their scrollbar.
+    &:hover .rail__chev--visible {
+        opacity: 1;
+        transform: translateY(-50%) scale(1);
+    }
+}
+
+// The old rows scroll with a visible scrollbar (`::-webkit-scrollbar`, 16px,
+// a rounded #75757f thumb inset by 3px), and snap gently.
+.rail__track {
+    @include geometry.track-box;
+    // Its room kept even without overflow, as under the skeleton.
+    @include geometry.scrollbar-room;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline-start: var(--rail-bleed);
+    // An inherited `scrollbar-color` would replace the styled scrollbar.
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+
+    &::-webkit-scrollbar-track,
+    &::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        min-width: 56px;
+        border: 3px solid transparent;
+        border-radius: 8px;
+        background-color: var(--app-scroll-thumb, #75757f);
+        background-clip: content-box;
+
+        &:hover {
+            border-width: 2px;
+            background-color: var(--app-muted-color, #9494a4);
+        }
+
+        &:active {
+            border-width: 2px;
+            background-color: $iris;
+        }
+    }
+}
+
+.rail__card {
+    @include geometry.card-box;
+    scroll-snap-align: start;
+    position: relative;
+    color: inherit;
+
+    // The old home cards (`.mediaCard.apercu`): the poster grows by 5% and
+    // takes an accent edge and a deep shadow; the card itself stays put.
+    &:hover,
+    &:has(.rail__card-link:focus-visible) {
+        .rail__art {
+            transform: scale(1.05);
+            border-color: color-mix(
+                in srgb,
+                $iris 60%,
+                var(--app-widget-header-border, #24242e)
+            );
+            box-shadow:
+                0 18px 50px rgba(0, 0, 0, 0.6),
+                0 10px 30px -6px color-mix(in srgb, $iris 45%, transparent);
+        }
+    }
+}
+
+.rail__card-link {
+    @include geometry.card-stack;
+    color: inherit;
+    text-decoration: none;
+    border-radius: inherit;
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 3px);
+    }
+}
+
+.rail__art {
+    @include geometry.art-frame;
+    background: var(--app-widget-bg, #1e2330);
+    transition:
+        border-color 130ms ease,
+        transform 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
+        box-shadow 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+}
+
+.rail__art-fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+        radial-gradient(
+            circle at 30% 20%,
+            var(--app-selection-surface, rgba(120, 173, 255, 0.18)) 0%,
+            transparent 55%
+        ),
+        var(--app-widget-bg, #1e2330);
+
+    mat-icon {
+        font-size: 44px;
+        width: 44px;
+        height: 44px;
+        color: var(--app-selection-color, #78adff);
+        opacity: 0.55;
+    }
+}
+
+// Live TV channel logos are typically small (100–256px square) and look terrible
+// when stretched to fill a 2:3 portrait card with `object-fit: cover`. The
+// `--live` modifier centers the contained logo over a soft blurred wash sampled
+// from the logo itself — same pattern as Apple Podcasts / Plex Live TV tiles.
+.rail__art--live {
+    img {
+        box-sizing: border-box;
+        object-fit: contain;
+        padding: 26% 18%;
+        position: relative;
+        z-index: 1;
+        filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+    }
+}
+
+// Thin "watched-up-to-here" bar pinned to the bottom of the poster art.
+// Mirrors the Netflix / Plex resume-card pattern: the bar is the user's
+// quick "did I finish this?" cue without needing to read the metadata
+// strip below the card.
+.rail__art-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 2;
+    pointer-events: none;
+
+    // A theme may paint the bar with its own fill: Aurora's prism.
+    i {
+        display: block;
+        height: 100%;
+        background: var(--app-progress-fill, var(--app-progress-color));
+        transition: width 0.4s ease;
+    }
+}
+
+// The language a film's name opened with, on the poster's corner: the old
+// `.posterLangue` (styles.css:2887-2901), under the resume pill.
+.rail__art-language {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    z-index: 2;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background-color: rgba(12, 12, 16, 0.78);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    pointer-events: none;
+}
+
+// The old `.cardTags` and `.qTag` (styles.css:2811-2846), as Films' cards
+// draw them (grid-list-aurora.scss): stacked on the top-right corner, under
+// the ⋮ when the card has one (8px down, 30px tall).
+.rail__art-tags {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    pointer-events: none;
+
+    &.rail__art-tags--under-actions {
+        top: 40px;
+    }
+}
+
+.rail__art-tag {
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.66);
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    backdrop-filter: blur(2px);
+}
+
+.rail__art-tag--4k {
+    background: linear-gradient(120deg, #6a5cff, #cd3d80);
+}
+
+.rail__art-tag--hdr {
+    background: linear-gradient(120deg, #f0902c, #ffca5c);
+    color: #1a1400;
+}
+
+// The old `.cardBadge`: « Nouveau » on the poster's top-left corner (C46).
+.rail__art-badge {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    z-index: 2;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: normal;
+    pointer-events: none;
+}
+
+.rail__art-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    filter: blur(28px) saturate(1.4);
+    transform: scale(1.4);
+    opacity: 0.55;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.rail__action-trigger {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 3;
+    width: 30px;
+    height: 30px;
+    padding: 3px;
+    border-radius: 50%;
+    color: #fff;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    opacity: 0.92;
+    transition:
+        opacity 0.15s ease,
+        transform 0.15s ease;
+    @include mat.icon-button-overrides(
+        (
+            state-layer-size: 30px,
+        )
+    );
+
+    mat-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+        line-height: 18px;
+    }
+
+    &:hover,
+    &:focus-visible {
+        opacity: 1;
+        transform: translateY(-1px);
+    }
+}
+
+// On a channel card the ⋮ sits on the card's own fill, not on a picture:
+// the text colour, so it reads in the light theme too, and the corner the
+// card's padding leaves free.
+.rail__action-trigger--channel {
+    top: 4px;
+    right: 4px;
+    color: var(--app-heading-color, #1a1d23);
+    opacity: 0.7;
+}
+
+// The ⋮ sits 4px from the right and is 30px wide: the channel's name and
+// programme stop before it instead of running under it (seen 17 Nov 2026 at
+// 22:27 on « FR - TF1+ STAR ACADEMY … »). The card's own 14px padding is
+// already on that side, so the text stops 34px from the card's edge, no more.
+.rail__card--has-actions .rail__channel-link {
+    padding-right: calc(4px + 30px - 14px);
+}
+
+// "Remove all" in a rail's header: the same quiet button as "See all ›",
+// just before it, as the old Aurora's "Vider".
+.rail__clear-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: nowrap;
+    color: var(--app-heading-color, #1a1d23);
+    cursor: pointer;
+    transition: background-color 130ms ease;
+
+    // 14px, as « Tout voir »'s chevron beside it (the old `.btn` icons).
+    mat-icon {
+        font-size: 14px;
+        width: 14px;
+        height: 14px;
+    }
+
+    &:hover {
+        background: var(--app-card-hover-bg, rgba(127, 127, 127, 0.14));
+    }
+
+    &:active {
+        transform: translateY(1px);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.rail__meta {
+    @include geometry.meta-stack;
+}
+
+// The old `.mediaTitle`: 13px, regular, two lines at most.
+.rail__card-title {
+    @include geometry.card-title-type;
+    font-weight: 400;
+    color: var(--app-heading-color, #1a1d23);
+    min-height: geometry.card-title-box();
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.rail__card-meta-row {
+    @include geometry.card-meta-row-box;
+}
+
+.rail__card-episode {
+    flex: 0 0 auto;
+    font-size: 0.66rem;
+    font-weight: 700;
+    line-height: 1;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: color-mix(
+        in srgb,
+        var(--app-selection-color, #2f86ff) 14%,
+        transparent
+    );
+    color: var(--app-selection-color, #2f86ff);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+// "12 min left" beside the episode chip: same tone as the subtitle, but it
+// keeps its digits whole instead of truncating when the row runs short.
+.rail__card-remaining {
+    @include geometry.card-meta-type;
+    flex: 0 1 auto;
+    min-width: 0;
+    font-weight: 500;
+    color: var(--app-muted-color, #8891a4);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+
+.rail__card-subtitle {
+    @include geometry.card-meta-type;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 500;
+    color: var(--app-muted-color, #8891a4);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: 0.005em;
+}
+
+// ── "Continue watching" (the old `.resumeCard`) ─────────────────────────────
+// 254px wide, the picture in 16:9 cropped from its top (a poster keeps its
+// faces and title), the watched bar across its foot in the old "in progress"
+// blue, the title 15px under it and "12 min left" in 13px.
+.rail--resume {
+    --rail-card-width: 254px;
+
+    .rail__card-link {
+        gap: 10px;
+    }
+
+    .rail__art img {
+        object-position: center 12%;
+    }
+
+    .rail__art-progress {
+        background: rgba(255, 255, 255, 0.18);
+
+        i {
+            background: var(--app-offline-color, #4ea8f5);
+        }
+    }
+
+    .rail__meta {
+        gap: 2px;
+    }
+
+    .rail__card-title {
+        min-height: 0;
+        font-size: 15px;
+        font-weight: 500;
+        line-height: 1.5;
+    }
+
+    .rail__card-remaining,
+    .rail__card-subtitle {
+        font-size: 13px;
+    }
+
+    // The picture grows and its edge takes the accent; no shadow here.
+    .rail__card:hover .rail__art,
+    .rail__card:has(.rail__card-link:focus-visible) .rail__art {
+        border-color: $iris;
+        box-shadow: none;
+    }
+}
+
+// "▶ Resume", a white pill at the picture's foot, shown after the pointer
+// has rested 300ms (at once for the keyboard).
+.rail__resume-pill {
+    position: absolute;
+    left: 10px;
+    bottom: 14px;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: #fff;
+    color: #0b0b0f;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 130ms ease;
+
+    mat-icon {
+        font-size: 12px;
+        width: 12px;
+        height: 12px;
+    }
+
+    .rail__card:hover & {
+        opacity: 1;
+        transition: opacity 130ms cubic-bezier(0.2, 0.7, 0.3, 1) 300ms;
+    }
+
+    .rail__card:has(.rail__card-link:focus-visible) & {
+        opacity: 1;
+        transition-delay: 0s;
+    }
+}
+
+// Circular chevron — streaming-app pattern (Netflix/Apple TV+). High-contrast
+// dark glass works against any card color, including the muted fallback tiles
+// which previously camouflaged the buttons.
+.rail__chev {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%) scale(0.96);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #fff;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+        opacity 0.18s ease,
+        background-color 0.18s ease,
+        transform 0.18s ease,
+        box-shadow 0.18s ease;
+    z-index: 2;
+    box-shadow:
+        0 4px 14px -4px rgba(0, 0, 0, 0.55),
+        0 0 0 0 rgba(255, 255, 255, 0); // slot for hover ring
+
+    mat-icon {
+        font-size: 24px;
+        width: 24px;
+        height: 24px;
+        line-height: 24px;
+        // Keep icon crisp over bright content
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+    }
+
+    // Usable when scroll is possible, seen once the pointer is on the row.
+    &--visible {
+        opacity: 0;
+        pointer-events: auto;
+    }
+
+    &:hover {
+        background: rgba(0, 0, 0, 0.88);
+        transform: translateY(-50%) scale(1.08);
+        box-shadow:
+            0 8px 22px -6px rgba(0, 0, 0, 0.65),
+            0 0 0 4px rgba(255, 255, 255, 0.06);
+    }
+
+    &:active {
+        transform: translateY(-50%) scale(0.96);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 3px);
+    }
+
+    &--left {
+        left: 6px;
+    }
+
+    &--right {
+        right: 6px;
+    }
+}
+
+@media (hover: none) {
+    .rail__chev {
+        display: none;
+    }
+
+    .rail__viewport::before,
+    .rail__viewport::after {
+        display: none;
+    }
+}
+
+// ── Channel layout (compact horizontal info row) ────────────────────────────
+// Used by the "Live now on your favorites" rail. Two stacked rows:
+//   1. logo + channel name + current programme title
+//   2. LIVE chip + progress bar + time range
+// Card is wider but much shorter than the 2:3 poster — TV station logos are
+// small (100–256px square) so a poster card wastes most of its height on
+// padding. Mirrors the live strip in the v0.22 mockup.
+.rail__track[data-layout='channel'] {
+    @include geometry.channel-track-tokens;
+    scroll-snap-type: x mandatory;
+}
+
+// The old `.chaineCard`: a filled card that only lightens on hover.
+.rail__card--channel {
+    @include geometry.channel-card-box;
+    // Holds the ⋮ button of a recently watched channel.
+    position: relative;
+    background: var(--app-widget-bg, #1e2330);
+    transition: background-color 130ms cubic-bezier(0.2, 0.7, 0.3, 1);
+
+    &:hover {
+        background: var(--app-card-hover-bg, var(--app-widget-bg, #1e2330));
+    }
+}
+
+.rail__channel-link {
+    @include geometry.channel-stack;
+    color: inherit;
+    text-decoration: none;
+    border-radius: inherit;
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 3px);
+    }
+}
+
+.rail__channel-row {
+    @include geometry.channel-row;
+}
+
+.rail__channel-logo {
+    @include geometry.channel-logo-box;
+    // The page's own ground under the logo (`--bg`).
+    background: var(--app-shell-bg, var(--app-content-bg, #161a22));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+
+    img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        // Drop-shadow gives small logos some lift against the card surface
+        // without the dark wash from the poster-style live treatment.
+        filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+    }
+
+    &--fallback mat-icon {
+        font-size: 22px;
+        width: 22px;
+        height: 22px;
+        color: var(--app-selection-color, #78adff);
+        opacity: 0.7;
+    }
+}
+
+.rail__channel-meta {
+    @include geometry.channel-meta-stack;
+}
+
+.rail__channel-name {
+    @include geometry.channel-name-type;
+    font-weight: 500;
+    color: var(--app-heading-color, #1a1d23);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rail__channel-now {
+    @include geometry.channel-now-type;
+    font-weight: 400;
+    color: var(--app-muted-color, #8891a4);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 1.35em;
+}
+
+// Shown while a portal card's first "now on air" answer is on its way: a
+// quiet shimmer bar in the programme slot, sized like one line of text.
+.rail__channel-now-placeholder {
+    display: inline-block;
+    width: 62%;
+    height: 0.66em;
+    margin-top: 0.3em;
+    border-radius: 4px;
+    vertical-align: top;
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--app-muted-color, #8891a4) 18%, transparent) 25%,
+        color-mix(in srgb, var(--app-muted-color, #8891a4) 34%, transparent) 50%,
+        color-mix(in srgb, var(--app-muted-color, #8891a4) 18%, transparent) 75%
+    );
+    background-size: 200% 100%;
+    animation: rail-now-placeholder-shimmer 1.4s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+@keyframes rail-now-placeholder-shimmer {
+    from {
+        background-position: 200% 0;
+    }
+    to {
+        background-position: -200% 0;
+    }
+}
+
+// The old channel card had no live row under the name: kept in the page
+// (the live clock still moves it) but not shown.
+.rail__channel-progress-row {
+    @include geometry.channel-progress-row-box;
+    color: var(--app-muted-color, #8891a4);
+    display: none;
+}
+
+.rail__channel-live-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--app-live-color, #ff8f8f);
+    text-transform: uppercase;
+
+    &::before {
+        content: '';
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--app-live-color, #ff8f8f);
+        box-shadow: 0 0 5px var(--app-live-color, #ff8f8f);
+    }
+}
+
+.rail__channel-progress {
+    position: relative;
+    flex: 1;
+    height: 3px;
+    border-radius: 2px;
+    background: color-mix(
+        in srgb,
+        var(--app-on-surface, #e6e1e5) 12%,
+        transparent
+    );
+    overflow: hidden;
+
+    i {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: var(--app-live-color, #ff8f8f);
+        border-radius: 2px;
+        // A full-width fill slid into place, neither a width nor animated: a
+        // live-EPG tick moves it by under one percent, so an animation was
+        // invisible yet cost a layout pass (width) or a burst of compositor
+        // frames (transform transition) on every tick.
+        transform: translateX(calc(var(--live-progress, 0) * 1% - 100%));
+    }
+
+    &--idle i {
+        // No EPG data yet — keep the bar neutral so it doesn't look like
+        // "0% watched".
+        background: color-mix(
+            in srgb,
+            var(--app-on-surface, #e6e1e5) 18%,
+            transparent
+        );
+    }
+}
+
+.rail__channel-time {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+}

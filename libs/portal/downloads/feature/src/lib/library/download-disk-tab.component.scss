@@ -1,0 +1,207 @@
+@use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
+
+// The « Sur le disque » tab of Téléchargements (C205 b, C215 a, Hugo,
+// 29 Nov 2026 at 20:48): what the Library page showed, under the page's own
+// head and tabs — the head of the mock-up
+// (`notes/maquettes-validees/telechargements.html#disque-liste`, the Library's
+// Idée 4 of 17 Nov 2026 redrawn on the screen, 5 Dec 2026) without its title:
+// « 13,3 Go · 14 fichiers », the 300 px filter pill, then the pills (`.pas`,
+// `.pas.on`). The gutter is the page's (`--downloads-gutter`). Aurora's own
+// colours come from `--app-library-*`; the other themes fall back on their
+// own surfaces and selection colour.
+:host {
+    display: flex;
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+
+.downloads-disk {
+    // Holds the list's bar (B3), so it stays put while the rows scroll.
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    color: var(--app-heading-color, var(--mat-sys-on-surface));
+}
+
+.downloads-disk__head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 9px;
+    padding: 0 var(--downloads-gutter, 40px) 18px;
+}
+
+.downloads-disk__total {
+    color: var(--app-muted-color);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.downloads-disk__filter {
+    display: flex;
+    box-sizing: border-box;
+    width: 300px;
+    min-width: 0;
+    margin-left: auto;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 15px;
+    border-radius: 999px;
+    background: var(--app-widget-bg);
+    color: var(--app-library-field-ink, var(--app-muted-color));
+    font-size: 13px;
+
+    mat-icon {
+        width: 15px;
+        height: 15px;
+        flex: none;
+        font-size: 15px;
+        line-height: 15px;
+    }
+
+    input {
+        flex: 1;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--app-heading-color);
+        font: inherit;
+
+        &::placeholder {
+            color: var(--app-library-field-ink, var(--app-muted-color));
+            opacity: 1;
+        }
+    }
+
+    &:focus-within {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.downloads-disk__views {
+    display: inline-flex;
+    gap: 9px;
+}
+
+.downloads-disk__rescanned:empty {
+    display: none;
+}
+
+.downloads-disk__rescanned {
+    color: var(--app-muted-color);
+    font-size: 13px;
+}
+
+// The mock-up's `.pas`: 7 × 14 px, 13 px, its count in 600.
+.downloads-disk__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--app-widget-bg);
+    color: var(--app-library-pill-ink, var(--app-body-color));
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.3;
+    white-space: nowrap;
+    transition: background 160ms;
+
+    mat-icon {
+        width: 15px;
+        height: 15px;
+        font-size: 15px;
+        line-height: 15px;
+    }
+
+    &:hover:not(.is-on):not(:disabled) {
+        background: var(--app-card-hover-bg, var(--app-hover-overlay));
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    &.is-on {
+        background: var(--app-library-chosen-bg, var(--app-selection-color));
+        color: var(--app-library-chosen-ink, var(--app-selection-on-color));
+        font-weight: 600;
+    }
+}
+
+.downloads-disk__count {
+    color: var(--app-library-count-ink, var(--app-muted-color));
+    font-weight: 600;
+
+    .is-on & {
+        color: var(--app-library-chosen-count-ink, inherit);
+    }
+}
+
+.downloads-disk__kinds {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0 var(--downloads-gutter, 40px) 16px;
+}
+
+.downloads-disk__content {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 0 var(--downloads-gutter, 40px) 24px;
+    // C114: the old page's scrollbar (16px, a #75757f thumb; D566), as every
+    // page has it, not the app-wide 6px one.
+    @include scrollbar.page;
+}
+
+.downloads-disk__message {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    margin: 64px auto 0;
+    color: var(--app-muted-color);
+    font-size: 14px;
+    text-align: center;
+
+    mat-icon {
+        width: 40px;
+        height: 40px;
+        font-size: 40px;
+        color: var(--app-selection-color);
+    }
+
+    h2 {
+        margin: 0;
+        color: var(--app-heading-color);
+        font-size: 18px;
+        font-weight: 600;
+    }
+
+    p {
+        margin: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .downloads-disk__pill {
+        transition: none;
+    }
+}

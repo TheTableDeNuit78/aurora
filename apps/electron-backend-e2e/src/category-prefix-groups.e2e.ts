@@ -1,0 +1,300 @@
+import { Locator, Page } from '@playwright/test';
+import {
+    addXtreamPortal,
+    closeElectronApp,
+    expect,
+    launchElectronApp,
+    openWorkspaceSection,
+    resetMockServers,
+    test,
+    waitForXtreamWorkspaceReady,
+} from './electron-test-fixtures';
+
+/**
+ * The old Aurora's categories column (C69 A, Hugo 18 Nov 2026 at 14:00;
+ * `notes/ecrans-ancien/films.md` § 2.4, capture `125224.png`): a long list
+ * grouped by its providers' prefixes under headers that fold, the names
+ * without the prefix the header shows; and « Categories (N) », lit, once the
+ * manage dialog masks some. The `prefixes` account names 16 categories of
+ * each type so (`apps/xtream-mock-server/src/app/scenarios.ts`).
+ */
+const LOOSE = [
+    'Nouveautés',
+    'CINÉ - Classiques',
+    'Documentaires',
+    'SPORT: Football',
+];
+const GROUPED = [
+    '4K 3',
+    'Aventure',
+    'Nature',
+    'Espace',
+    'FR 5',
+    'Action',
+    'Comédie',
+    'Drame',
+    'Enfants',
+    'Policier',
+    'VOD 4',
+    'Drame',
+    'Enfants',
+    'Action',
+    'Science-fiction',
+];
+/**
+ * Direct's column: its group of 4K categories alone (« |4K| Aventure »,
+ * « Nature », « Espace ») goes after the others — Hugo, 27 Nov 2026 at
+ * 02:38: « tous les trucs 4K […] vont tout en bas ». Films and Series keep
+ * theirs A to Z.
+ */
+const LIVE_GROUPED = [...GROUPED.slice(4), ...GROUPED.slice(0, 4)];
+
+/**
+ * The manage dialog's groups (C112, Hugo, 24 Nov 2026 at 16:00), each A to
+ * Z — the dialog lists the categories as the database gives them, by name.
+ */
+const FR_NAMES = [
+    'FR - Action',
+    'FR - Comédie',
+    'FR - Drame',
+    'FR - Enfants',
+    'FR - Policier',
+];
+const VOD_NAMES = [
+    'VOD | Action',
+    'VOD | Drame',
+    'VOD | Enfants',
+    'VOD | Science-fiction',
+];
+const FOUR_K_NAMES = ['|4K| Aventure', '|4K| Espace', '|4K| Nature'];
+const UNTAGGED_NAMES = [
+    'CINÉ - Classiques',
+    'Documentaires',
+    'Nouveautés',
+    'SPORT: Football',
+];
+
+/** Each group of the dialog: its head, « shown/all », its categories. */
+async function readDialogGroups(
+    dialog: Locator
+): Promise<[string, string, string[]][]> {
+    return dialog
+        .locator('.category-tag-group')
+        .evaluateAll((groups) =>
+            groups.map((group): [string, string, string[]] => [
+                group
+                    .querySelector('.category-tag-head strong')
+                    ?.textContent?.trim() ?? '',
+                group
+                    .querySelector('.category-tag-count')
+                    ?.textContent?.trim() ?? '',
+                Array.from(
+                    group.querySelectorAll('.category-item .category-name')
+                ).map((name) => name.textContent?.trim() ?? ''),
+            ])
+        );
+}
+
+function column(page: Page): Locator {
+    return page.locator('app-workspace-context-panel');
+}
+
+/** The column's lines as read: a header « PREFIX N », a category its name. */
+async function readColumn(page: Page): Promise<string[]> {
+    return column(page)
+        .locator('.category-item .nav-item-label, .category-group__head')
+        .evaluateAll((elements) =>
+            elements.map((element) =>
+                element.classList.contains('category-group__head')
+                    ? [
+                          element.querySelector('.category-group__name'),
+                          element.querySelector('.category-group__count'),
+                      ]
+                          .map((part) => part?.textContent?.trim())
+                          .join(' ')
+                    : (element.textContent?.trim() ?? '')
+            )
+        );
+}
+
+function groupHead(page: Page, prefix: string): Locator {
+    return column(page)
+        .locator('.category-group__head')
+        .filter({
+            has: page.locator('.category-group__name', {
+                hasText: new RegExp(`^${prefix}$`),
+            }),
+        });
+}
+
+/**
+ * On Films the column starts below the showcase and rises with the grid's
+ * scroll until it stays under the bar (T7a): its last lines are below the
+ * window until then, as Hugo sees it — the grid is scrolled first, as he
+ * does.
+ */
+async function raiseColumnUnderBar(page: Page): Promise<void> {
+    const card = page.locator('app-grid-list mat-card').first();
+    await card.waitFor({ timeout: 30_000 });
+    const box = await card.boundingBox();
+    if (box) {
+        await page.mouse.move(box.x + box.width / 2, box.y + 10);
+    }
+    const last = groupHead(page, 'VOD');
+    await expect
+        .poll(
+            async () => {
+                await page.mouse.wheel(0, 400);
+                const head = await last.boundingBox();
+                const height = await page.evaluate(() => innerHeight);
+                return head ? head.y + head.height <= height : false;
+            },
+            { timeout: 15_000 }
+        )
+        .toBe(true);
+}
+
+test.describe("Electron Xtream: the old column's prefix groups", () => {
+    test('groups Films by prefix, folds a group, opens a grouped category and lights « Categories (N) »', async ({
+        dataDir,
+        request,
+    }) => {
+        test.slow();
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await addXtreamPortal(page, {
+                username: 'prefixes',
+                password: 'prefixes',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            await openWorkspaceSection(page, 'Movies');
+            await expect(
+                column(page).locator('.category-group__head')
+            ).toHaveCount(3, { timeout: 30_000 });
+            await expect
+                .poll(() => readColumn(page))
+                .toEqual([...LOOSE, ...GROUPED]);
+            const fr = groupHead(page, 'FR');
+            await expect(fr).toHaveAttribute('aria-expanded', 'true');
+            await expect(fr).toHaveAttribute('title', 'FR — 5 categories');
+            const policier = column(page).locator('.category-item', {
+                hasText: 'Policier',
+            });
+            await expect(policier).toHaveAttribute('title', 'FR - Policier');
+
+            // Folded, its categories leave; unfolded, they come back.
+            await raiseColumnUnderBar(page);
+            await fr.click();
+            await expect(fr).toHaveAttribute('aria-expanded', 'false');
+            await expect(policier).toHaveCount(0);
+            await fr.click();
+            await expect(policier).toHaveCount(1);
+
+            // A grouped category opens as any other.
+            const fiction = column(page).locator('.category-item', {
+                hasText: 'Science-fiction',
+            });
+            await fiction.click();
+            await expect(fiction).toHaveAttribute('aria-current', 'true');
+
+            // Nothing masked: « Categories », unlit.
+            const categories = page.getByTestId('catalog-manage-categories');
+            await expect(categories).toHaveText(/Categories$/);
+            await expect(categories).not.toHaveClass(/\bis-on\b/);
+
+            // One masked in the manage dialog: « Categories (15) », lit.
+            await categories.click();
+            const dialog = page.locator('mat-dialog-container').last();
+            await expect(dialog.locator('.category-item').first()).toBeVisible({
+                timeout: 15_000,
+            });
+
+            // C112: the dialog lists them by their tag, the fullest first, a
+            // tag used once (CINÉ, SPORT) with the untagged, last.
+            await expect
+                .poll(() => readDialogGroups(dialog))
+                .toEqual([
+                    ['FR', '5/5', FR_NAMES],
+                    ['VOD', '4/4', VOD_NAMES],
+                    ['4K', '3/3', FOUR_K_NAMES],
+                    ['OTHERS', '4/4', UNTAGGED_NAMES],
+                ]);
+            // A group's box clears the whole group, then shows it again.
+            const vod = dialog
+                .locator('.category-tag-group')
+                .nth(1)
+                .locator('.category-tag-head mat-checkbox input');
+            await vod.uncheck();
+            await expect
+                .poll(async () => (await readDialogGroups(dialog))[1])
+                .toEqual(['VOD', '0/4', VOD_NAMES]);
+            await vod.check();
+            await expect
+                .poll(async () => (await readDialogGroups(dialog))[1])
+                .toEqual(['VOD', '4/4', VOD_NAMES]);
+            await page.screenshot({
+                path: test.info().outputPath('categories-par-etiquette.png'),
+            });
+
+            await dialog.locator('input[type="search"]').fill('FR - Policier');
+            const checkbox = dialog
+                .locator('.category-item', { hasText: 'FR - Policier' })
+                .locator('mat-checkbox input');
+            await checkbox.uncheck();
+            await expect(checkbox).not.toBeChecked();
+            await dialog
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+            await expect(dialog).toBeHidden();
+
+            await expect(categories).toHaveText(/Categories \(15\)$/, {
+                timeout: 15_000,
+            });
+            await expect(categories).toHaveClass(/\bis-on\b/);
+            await expect(groupHead(page, 'FR')).toHaveAttribute(
+                'title',
+                'FR — 4 categories'
+            );
+            await expect(policier).toHaveCount(0);
+
+            // Series groups its own list, nothing masked there.
+            await openWorkspaceSection(page, 'Series');
+            await expect
+                .poll(() => readColumn(page), { timeout: 30_000 })
+                .toEqual([...LOOSE, ...GROUPED]);
+            await expect(
+                page.getByTestId('catalog-manage-categories')
+            ).not.toHaveClass(/\bis-on\b/);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('groups the channels of Direct the same way', async ({
+        dataDir,
+        request,
+    }) => {
+        test.slow();
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await addXtreamPortal(page, {
+                username: 'prefixes',
+                password: 'prefixes',
+            });
+            await openWorkspaceSection(page, 'Live TV');
+            await waitForXtreamWorkspaceReady(page);
+            await expect
+                .poll(() => readColumn(page), { timeout: 30_000 })
+                .toEqual([...LOOSE, ...LIVE_GROUPED]);
+            await expect(
+                page.getByTestId('live-manage-categories')
+            ).not.toHaveClass(/\bis-on\b/);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+});

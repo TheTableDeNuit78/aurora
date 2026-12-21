@@ -1,0 +1,689 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable, Injector } from '@angular/core';
+import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
+import { Store } from '@ngrx/store';
+import { TranslateService } from '@ngx-translate/core';
+import { PlaylistActions } from '@iptvnator/m3u-state';
+import { catchError, firstValueFrom, Observable, throwError } from 'rxjs';
+import { DataService, isGatewayOutage } from '@iptvnator/services';
+import {
+    CONNECTIVITY_GUARD_RESET,
+    isHostConnectivityFastFailMessage,
+    Playlist,
+    PLAYLIST_PARSE_BY_URL,
+    PLAYLIST_UPDATE,
+    STALKER_REQUEST,
+    XTREAM_REQUEST,
+} from '@iptvnator/shared/interfaces';
+import type { PwaXtreamRequest } from './pwa-xtream-request';
+import {
+    createPortalDebugErrorEvent,
+    createPortalDebugRequestContext,
+    createPortalDebugSuccessEvent,
+    logPortalDebugEvent,
+    logPortalDebugRequest,
+    createLogger,
+} from '@iptvnator/portal/shared/util/logger';
+import { getRuntimeBackendUrl } from './runtime-config';
+import { isSourceBackendRequest } from '@iptvnator/services/source-sync/connection';
+import { ProviderTargetClient } from './provider-target-client';
+
+/**
+ * How long to wait for the backend to forget a host before giving up.
+ *
+ * This talks to the user's own backend, not a provider, so it should answer
+ * immediately; the bound exists so a stuck one cannot hold up the retry that
+ * asked for the reset. Short on purpose — the reset is best effort, and the
+ * caller's own request reports the real state either way.
+ */
+const CONNECTIVITY_GUARD_RESET_TIMEOUT_MS = 5_000;
+
+/**
+ * 3R-TEL-BANDEAU-STALKER-PC-MUET-F4: the mark of a request the backend — on
+ * the phone, the PC — did not answer at all, read by its toast
+ * (`isPcNoAnswer`, request-failure-toast.ts, by this same name: an import
+ * would bring that module into the startup chunk). The error itself is kept:
+ * the Stalker discovery and the sources' health read its text.
+ */
+const PC_NO_ANSWER = Symbol.for('aurora.pcNoAnswer');
+
+interface ErrorStatus {
+    readonly message?: string;
+    readonly status?: number;
+}
+
+interface ProviderTargetRegistration {
+    readonly targetId: string;
+}
+
+@Injectable({
+    providedIn: 'root',
+})
+export class PwaService extends DataService {
+    private messageListeners = new Map<string, EventListener>();
+    private readonly http = inject(HttpClient);
+    private readonly snackBar = inject(LazySnackBar);
+    private readonly store = inject(Store);
+    private readonly translateService = inject(TranslateService);
+    private readonly logger = createLogger('PwaService');
+    private readonly providerTargets = new ProviderTargetClient((url) =>
+        firstValueFrom(
+            this.http.post<ProviderTargetRegistration>(
+                `${this.corsProxyUrl}/provider-targets`,
+                { url },
+                { timeout: 30_000 }
+            )
+        ).then((response) => response.targetId)
+    );
+
+    /** The backend's URL as configured: `/` for the page's own origin. */
+    private readonly backendUrl = getRuntimeBackendUrl();
+
+    /**
+     * Proxy URL to avoid CORS issues, without trailing slashes: paths are
+     * appended to it, and `BACKEND_URL=/` must give `/xtream`, never the
+     * protocol-relative `//xtream` (another host).
+     */
+    corsProxyUrl = this.backendUrl.replace(/\/+$/, '');
+
+    /** A portal request's failure toasts, off the startup path. */
+    loadRequestFailureToasts = () => import('./request-failure-toast');
+    /**
+     * The helper once a Stalker failure loaded it — until then no toast of a
+     * passing failure of this service can be on screen, so an answer has
+     * nothing to close (3R-TEL-BANDEAU-STALKER-RESTE-APRES-RETOUR-F5).
+     */
+    private failureToasts: Awaited<
+        ReturnType<PwaService['loadRequestFailureToasts']>
+    > | null = null;
+
+    private readonly injector = inject(Injector);
+
+    /**
+     * 3R-TEL-PC-INJOIGNABLE-QUESTION-F4: what says « Ton PC ne répond pas »,
+     * fetched with the phone's service, while the PC still answers — once
+     * it has gone, it could no longer be (`pwa-pc-unreachable.ts`). Off the
+     * startup path; the desktop never creates this service.
+     */
+    readonly pcUnreachable: Promise<void> = import('./pwa-pc-unreachable')
+        .then(({ watchPcUnreachable }) =>
+            watchPcUnreachable(
+                this.injector,
+                this.snackBar,
+                this.translateService
+            )
+        )
+        .catch(() => undefined);
+
+    override fetchPlaylistDefinition(
+        url: string,
+        userAgent?: string
+    ): Promise<Playlist> {
+        return firstValueFrom(this.getPlaylistFromUrl(url, userAgent));
+    }
+
+    /**
+     * Handles incoming IPC commands
+     * @param type ipc command type
+     * @param payload payload
+     */
+    sendIpcEvent<T = unknown>(
+        type: string,
+        payload?: unknown,
+        signal?: AbortSignal
+    ): T {
+        if (type === PLAYLIST_PARSE_BY_URL) {
+            this.fetchFromUrl(payload as Partial<Playlist>);
+            return undefined as T;
+        }
+
+        if (type === PLAYLIST_UPDATE) {
+            // Settles when the refresh does, so callers keep the source busy.
+            return this.refreshPlaylist(
+                payload as Partial<Playlist & { id: string }>
+            ) as T;
+        }
+
+        if (type === XTREAM_REQUEST) {
+            return this.forwardXtreamRequest(
+                payload as { url: string; params: Record<string, string> },
+                signal
+            ) as T;
+        }
+
+        if (type === STALKER_REQUEST) {
+            return this.forwardStalkerRequest(
+                payload as {
+                    url: string;
+                    macAddress: string;
+                    params: Record<string, string>;
+                    token?: string;
+                    serialNumber?: string;
+                    silent?: boolean;
+                    skipConnectionGuard?: boolean;
+                }
+            ) as T;
+        }
+
+        if (type === CONNECTIVITY_GUARD_RESET) {
+            return this.resetConnectivityGuard(
+                payload as { url?: string }
+            ) as T;
+        }
+
+        return undefined as T;
+    }
+
+    /**
+     * Clears the web backend's per-host failure record, so the next request
+     * contacts the host for real instead of being fast-failed.
+     *
+     * The breaker lives in the backend process, not the browser, so this is an
+     * HTTP call rather than a local reset. Best effort by design — the caller's
+     * own request reports the real state, and `resetHostConnectivityGuard`
+     * swallows whatever this rejects with.
+     */
+    private async resetConnectivityGuard(payload: {
+        url?: string;
+    }): Promise<{ reset: boolean }> {
+        if (!payload?.url) {
+            return { reset: false };
+        }
+
+        // Bounded, because every caller awaits this BEFORE issuing the request
+        // it is clearing the way for. `fetch` has no timeout of its own, so a
+        // backend or reverse proxy that accepts the POST and then goes quiet
+        // would leave Retry doing nothing at all — the failure this whole
+        // change exists to stop, reintroduced one layer up. The abort rejects,
+        // `resetHostConnectivityGuard` swallows it, and the caller proceeds.
+        const controller = new AbortController();
+        const abortTimer = setTimeout(
+            () => controller.abort(),
+            CONNECTIVITY_GUARD_RESET_TIMEOUT_MS
+        );
+
+        try {
+            const response = await this.backendFetch(
+                `${this.corsProxyUrl}/connectivity-guard/reset`,
+                {
+                    body: JSON.stringify({ url: payload.url }),
+                    headers: {
+                        'content-type': 'application/json',
+                    },
+                    method: 'POST',
+                    signal: controller.signal,
+                }
+            );
+
+            if (!response.ok) {
+                return { reset: false };
+            }
+
+            return (await response.json()) as { reset: boolean };
+        } finally {
+            clearTimeout(abortTimer);
+        }
+    }
+
+    /** Resolves once the backend has answered, whether it succeeded or not. */
+    refreshPlaylist(
+        payload?: Partial<Playlist & { id: string }>
+    ): Promise<void> {
+        if (!payload?.url || !payload?.id) {
+            return Promise.resolve();
+        }
+
+        const playlistId = payload.id;
+        const { url } = payload;
+        const userAgent = payload.userAgent?.trim() || undefined;
+
+        return new Promise<void>((resolve) => {
+            this.getPlaylistFromUrl(url, userAgent).subscribe({
+                next: (playlist: Playlist) => {
+                    this.store.dispatch(
+                        PlaylistActions.updatePlaylist({
+                            playlist: { ...playlist, url, userAgent },
+                            playlistId,
+                            refreshEpg: true,
+                        })
+                    );
+
+                    void this.snackBar.open(
+                        this.translateService.instant(
+                            'HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS'
+                        ),
+                        undefined,
+                        { duration: 2000 }
+                    );
+                },
+                error: (error: unknown) => {
+                    // Redacted: the error can carry the playlist URL.
+                    this.logger.error('Playlist refresh error:', error);
+                    void this.openPlaylistFailureToast(error, () =>
+                        this.getPlaylistRefreshErrorMessage(error)
+                    ).finally(() => resolve());
+                },
+                complete: () => resolve(),
+            });
+        });
+    }
+
+    private getPlaylistRefreshErrorMessage(error: unknown): string {
+        const statusCode =
+            this.getErrorDetails(error)?.status ??
+            this.extractHttpStatusCode(error);
+
+        if (statusCode === 404) {
+            return this.translateService.instant('HOME.URL_UPLOAD.ERROR_404');
+        }
+        if (statusCode === 403) {
+            return this.translateService.instant('HOME.URL_UPLOAD.ERROR_403');
+        }
+        if (statusCode === 401) {
+            return this.translateService.instant('HOME.URL_UPLOAD.ERROR_401');
+        }
+        return this.translateService.instant(
+            'HOME.URL_UPLOAD.ERROR_FETCH_FAILED'
+        );
+    }
+
+    /**
+     * Fetches playlist from the specified url
+     * @param payload playlist payload
+     */
+    fetchFromUrl(payload?: Partial<Playlist>): void {
+        if (!payload?.url) {
+            return;
+        }
+
+        const title = payload.title?.trim() || undefined;
+
+        this.getPlaylistFromUrl(payload.url, payload.userAgent)
+            .pipe(
+                catchError((error) => {
+                    void this.openPlaylistFailureToast(error, () =>
+                        this.getErrorMessageByStatusCode(
+                            this.extractHttpStatusCode(error)
+                        )
+                    );
+                    return throwError(() => error);
+                })
+            )
+            .subscribe((response: Playlist) => {
+                const playlist = title
+                    ? {
+                          ...response,
+                          filename: title,
+                          title,
+                      }
+                    : response;
+
+                this.store.dispatch(
+                    PlaylistActions.handleAddingPlaylistByUrl({
+                        isTemporary: !!payload?.isTemporary,
+                        playlist,
+                    })
+                );
+            });
+    }
+
+    getErrorMessageByStatusCode(status: number | null | undefined) {
+        let messageKey = 'HOME.URL_UPLOAD.ERROR_FETCH_FAILED';
+        switch (status) {
+            case 413:
+                messageKey = 'HOME.URL_UPLOAD.ERROR_413';
+                break;
+            case 403:
+                messageKey = 'HOME.URL_UPLOAD.ERROR_403';
+                break;
+            case 404:
+                messageKey = 'HOME.URL_UPLOAD.ERROR_404';
+                break;
+            case 401:
+                messageKey = 'HOME.URL_UPLOAD.ERROR_401';
+                break;
+            default:
+                break;
+        }
+        return this.translateService.instant(messageKey);
+    }
+
+    /**
+     * A list's failure toast. The web backend attaches the underlying Node
+     * network code (ETIMEDOUT, ENETUNREACH, ...) to proxy error bodies
+     * (#1400: without it every connection failure looked the same);
+     * 3R-TEL-BANDEAU-LISTE-CODE-F4 (C481 C) says it in plain words instead of
+     * the raw code, as the PC does (`playlistFailureSentence`, loaded with the
+     * first failure: the initial-bytes ratchet). Settles once the toast is
+     * asked for; a helper that did not load keeps `detailed`.
+     */
+    private async openPlaylistFailureToast(
+        error: unknown,
+        detailed: () => string
+    ): Promise<void> {
+        const helper = await this.loadRequestFailureToasts().catch(() => null);
+        void this.snackBar.open(
+            helper
+                ? helper.playlistFailureSentence(
+                      this.translateService,
+                      error,
+                      detailed
+                  )
+                : detailed(),
+            this.translateService.instant('CLOSE'),
+            { duration: 5000 }
+        );
+    }
+
+    private extractHttpStatusCode(error: unknown): number | null {
+        if (
+            error &&
+            typeof error === 'object' &&
+            'status' in error &&
+            typeof error.status === 'number'
+        ) {
+            return error.status;
+        }
+
+        const msg = String((error as { message?: string })?.message ?? error);
+        const match = msg.match(
+            /(?:status code|HTTP Error|Status:)\s*(\d{3})/i
+        );
+        return match ? parseInt(match[1], 10) : null;
+    }
+
+    async forwardXtreamRequest(
+        payload: PwaXtreamRequest,
+        signal?: AbortSignal
+    ) {
+        signal?.throwIfAborted();
+        const { forwardPwaXtreamRequest } =
+            await import('./pwa-xtream-request');
+        return forwardPwaXtreamRequest(
+            {
+                http: this.http,
+                proxyUrl: this.corsProxyUrl,
+                providerTargets: this.providerTargets,
+                logger: this.logger,
+                translate: this.translateService,
+                snackBar: this.snackBar,
+                errorStatus: (error) => this.getErrorDetails(error)?.status,
+            },
+            payload,
+            signal
+        );
+    }
+
+    private getErrorDetails(error: unknown): ErrorStatus | null {
+        if (error && typeof error === 'object') {
+            return error as ErrorStatus;
+        }
+        return null;
+    }
+
+    async forwardStalkerRequest(payload: {
+        url: string;
+        params: Record<string, string>;
+        macAddress: string;
+        token?: string;
+        serialNumber?: string;
+        /** Endpoint-discovery probes expect failures; no error snackbar. */
+        silent?: boolean;
+        /**
+         * Endpoint-discovery probes are exempt from the backend's per-host
+         * connectivity guard: they walk several candidates on one host and
+         * expect most to fail, so counting them would declare a working portal
+         * unreachable. Mirrors the Electron `STALKER_REQUEST` payload flag.
+         */
+        skipConnectionGuard?: boolean;
+    }) {
+        let context = createPortalDebugRequestContext({
+            provider: 'stalker',
+            operation: payload.params?.action ?? 'unknown',
+            transport: 'pwa-http',
+            request: {
+                method: 'GET',
+                params: payload.params,
+                url: `${this.corsProxyUrl}/stalker`,
+            },
+        });
+
+        try {
+            const response = await this.providerTargets.fetch(
+                payload.url,
+                async (targetId) => {
+                    const token = payload.token ?? payload.params.token;
+                    // `macAddress`, `token` and `serialNumber` are control params for
+                    // the /stalker proxy: it turns them into the portal-facing
+                    // Cookie / Authorization / SN headers and strips them from the
+                    // query it forwards to the portal.
+                    const requestParams = {
+                        targetId,
+                        ...payload.params,
+                        macAddress: payload.macAddress,
+                        ...(token ? { token } : {}),
+                        ...(payload.serialNumber
+                            ? { serialNumber: payload.serialNumber }
+                            : {}),
+                        // Endpoint-discovery probes are exempt from the backend's
+                        // connectivity guard. Dropping this here would let two probes
+                        // that time out open the breaker and fast-fail the healthy
+                        // candidate discovery is looking for.
+                        ...(payload.skipConnectionGuard
+                            ? { skipConnectionGuard: 'true' }
+                            : {}),
+                    };
+                    const params = new URLSearchParams(requestParams);
+                    const requestUrl = `${this.corsProxyUrl}/stalker?${params.toString()}`;
+                    context = createPortalDebugRequestContext({
+                        provider: 'stalker',
+                        operation: payload.params?.action ?? 'unknown',
+                        transport: 'pwa-http',
+                        request: {
+                            method: 'GET',
+                            params: requestParams,
+                            url: requestUrl,
+                        },
+                    });
+                    logPortalDebugRequest(context);
+
+                    // Make the fetch request
+                    return this.backendFetch(requestUrl, {});
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    `Error: ${response.statusText} (Status: ${response.status})`
+                );
+            }
+
+            // Parse and return the JSON response
+            const responseBody = await response.json();
+
+            // The proxy converts upstream provider failures (404 on an
+            // absent endpoint, 5xx) into an HTTP 200 `{ message, status }`
+            // body WITHOUT a `payload` key. Surface those as errors carrying
+            // the status so endpoint discovery and the lazy portal repair
+            // can classify them — unwrapping `payload` here silently
+            // returned `undefined`, making a dead endpoint look like an
+            // empty answer and unreachable to the repair.
+            // The connectivity guard refused to contact the host. This one must
+            // NOT go through the branch below: an `HTTP Error <code>` prefix
+            // and a numeric `status` both read as "the endpoint answered", so
+            // endpoint discovery would keep walking candidates instead of
+            // aborting, and a 4xx reading would additionally fire lazy portal
+            // repair against a host just declared unreachable. Thrown bare, the
+            // message lands in the connection-level-failure slot — which is
+            // exactly what a tripped breaker means.
+            if (
+                responseBody &&
+                typeof responseBody === 'object' &&
+                !('payload' in responseBody) &&
+                isHostConnectivityFastFailMessage(responseBody.message)
+            ) {
+                throw new Error(String(responseBody.message));
+            }
+
+            if (
+                responseBody &&
+                typeof responseBody === 'object' &&
+                !('payload' in responseBody) &&
+                typeof responseBody.status === 'number'
+            ) {
+                const proxyError = new Error(
+                    `HTTP Error ${responseBody.status}: ${
+                        responseBody.message ?? ''
+                    }`
+                ) as Error & { status: number };
+                proxyError.status = responseBody.status;
+                throw proxyError;
+            }
+
+            logPortalDebugEvent(
+                createPortalDebugSuccessEvent(context, responseBody)
+            );
+            // 3R-TEL-BANDEAU-STALKER-RESTE-APRES-RETOUR-F5: the network, the
+            // PC and the portal answered — a toast that said otherwise goes
+            // now, as for Xtream (`pwa-xtream-request.ts`) and on the PC.
+            this.failureToasts?.dismissPassingFailureToast(this.snackBar);
+            return responseBody.payload;
+        } catch (err: unknown) {
+            const errorInfo = this.getErrorDetails(err);
+            logPortalDebugEvent(createPortalDebugErrorEvent(context, err));
+            this.logger.error('Stalker request error:', err);
+
+            if (!payload.silent) {
+                const detailed = () =>
+                    this.translateService.instant(
+                        'PORTALS.REQUEST_ERRORS.STALKER',
+                        {
+                            message:
+                                errorInfo?.message ??
+                                this.translateService.instant(
+                                    'PORTALS.REQUEST_ERRORS.NOT_FOUND'
+                                ),
+                            status:
+                                errorInfo?.status ??
+                                this.extractHttpStatusCode(err) ??
+                                '—',
+                        }
+                    );
+                // 3R-TEL-BANDEAU-STALKER-F4: a portal that let no connection
+                // in is said in plain words (request-failure-toast.ts, loaded
+                // with the first failure); the thrown error keeps the wording
+                // endpoint discovery and source health read.
+                await this.loadRequestFailureToasts().then(
+                    (toasts) => {
+                        this.failureToasts = toasts;
+                        toasts.openPortalFailureToast(
+                            this.snackBar,
+                            this.translateService,
+                            err,
+                            detailed
+                        );
+                    },
+                    () =>
+                        void this.snackBar.open(
+                            detailed(),
+                            this.translateService.instant('CLOSE'),
+                            { duration: 5000 }
+                        )
+                );
+            }
+            throw err;
+        }
+    }
+
+    getPlaylistFromUrl(url: string, userAgent?: string): Observable<Playlist> {
+        const normalizedUserAgent = userAgent?.trim();
+        return this.providerTargets.request(url, (targetId) =>
+            this.http.get<Playlist>(`${this.corsProxyUrl}/parse`, {
+                params: {
+                    targetId,
+                    ...(normalizedUserAgent
+                        ? { userAgent: normalizedUserAgent }
+                        : {}),
+                },
+            })
+        );
+    }
+
+    removeAllListeners(type: string): void {
+        if (type === 'all') {
+            this.messageListeners.forEach((listener) =>
+                window.removeEventListener('message', listener)
+            );
+            this.messageListeners.clear();
+            return;
+        }
+
+        const messageListener = this.messageListeners.get(type);
+        if (messageListener) {
+            window.removeEventListener('message', messageListener);
+            this.messageListeners.delete(type);
+        }
+    }
+
+    listenOn(command: string, callback: (...args: unknown[]) => void): void {
+        // Drop any existing listener for this command so calling listenOn()
+        // again rebinds rather than accumulating duplicates.
+        const existing = this.messageListeners.get(command);
+        if (existing) {
+            window.removeEventListener('message', existing);
+        }
+
+        const listener = callback as EventListener;
+        window.addEventListener('message', listener);
+        this.messageListeners.set(command, listener);
+    }
+
+    getAppEnvironment(): string {
+        return 'pwa';
+    }
+
+    /**
+     * `fetch` to the backend. A PC that stops answering (no answer, or a
+     * gateway's 502/503/504) is checked again before its token goes out. A
+     * timeout of this page's own is no outage: the backend may be slow.
+     */
+    private async backendFetch(
+        url: string,
+        init: RequestInit
+    ): Promise<Response> {
+        const proxy = isSourceBackendRequest(url)
+            ? await import('./source-proxy')
+            : undefined;
+        if (proxy) await proxy.ensureSourceProxy(url);
+        const authorization = proxy?.sourceProxyHeaders(url);
+        let response: Response;
+        try {
+            response = await fetch(url, {
+                ...init,
+                redirect: 'error',
+                headers: {
+                    ...(init.headers as Record<string, string> | undefined),
+                    ...authorization,
+                },
+            });
+        } catch (error) {
+            if (!(
+                error instanceof DOMException && error.name === 'AbortError'
+            )) {
+                proxy?.invalidateSourceVerification();
+                if (error instanceof Object)
+                    (error as Record<symbol, unknown>)[PC_NO_ANSWER] = true;
+            }
+            throw error;
+        }
+        if (
+            isGatewayOutage(
+                response.status,
+                response.headers?.get('content-type')
+            )
+        ) {
+            proxy?.invalidateSourceVerification();
+        }
+        return response;
+    }
+}

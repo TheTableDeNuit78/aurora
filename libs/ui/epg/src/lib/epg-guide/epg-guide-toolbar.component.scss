@@ -1,0 +1,391 @@
+@use '@angular/material' as mat;
+@use '../epg-theme' as *;
+@use '../../../../styles/focus-ring';
+
+// Idée 2 « La frise sous l'image » (`notes/maquettes-validees/guide-tv.html`,
+// `.i2-outils`, `.i2-groupe`, `.i2-cherche`, `.pastille`): a 52px bar on the
+// guide's panel, « Guide TV », then pills on the dim surface. Only Aurora
+// declares the `--app-guide-*` colours; the other themes keep their own.
+$guide-line: var(--app-guide-line, #{$line});
+$pill: $surface-1;
+$faint: var(--app-faint-color, #{$text-tertiary});
+$soft: var(--app-guide-soft, #{$text-secondary});
+
+// The « Uniquement avec EPG » switch: a 30 × 16 track, its 12px thumb moving
+// right on the chosen gradient. Drawn by the two switches of « Affichage »
+// (C65 A, 3).
+@mixin guide-switch-track {
+    width: 30px;
+    height: 16px;
+    border-radius: 99px;
+    background: $surface-3;
+    position: relative;
+    transition: background 120ms;
+
+    &::after {
+        content: '';
+        position: absolute;
+        left: 2px;
+        top: 2px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: $text-tertiary;
+        transition:
+            left 120ms,
+            background 120ms;
+    }
+}
+
+@mixin guide-switch-on {
+    background: var(--app-guide-chosen-bg, #{$accent-blue});
+
+    &::after {
+        left: 16px;
+        background: #fff;
+    }
+}
+
+:host {
+    display: block;
+}
+
+// The guide lives in a lane that clips its overflow (the player dock, a split
+// pane), so a toolbar that cannot fit one row must wrap: pushed-out controls
+// would simply be unreachable. Everything but the two text fields keeps its
+// size; the fields shrink first, then the row breaks.
+.guide-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    row-gap: 8px;
+    // `.barre`: 52px, its 1px rule included, the 36px round « Affichage »
+    // button centred 25.5px down. Its 0 padding, made 7px so a wrapped bar
+    // keeps its rows off the edges: one line stays 52px (7 + 36 + 7 + 1 = 51)
+    // and centred at the same 25.5px (8px made it 53, 19 Nov 2026).
+    min-height: 52px;
+    padding: 7px 12px 7px 18px;
+    box-sizing: border-box;
+    border-bottom: 1px solid $guide-line;
+    background: transparent;
+    color: $text-primary;
+    font-size: 13px;
+
+    // `:where` keeps this reset under each control's own size and weight
+    // (`.guide-toolbar__now` 13px / 500…), which it used to override.
+    :where(button, label, input) {
+        font: inherit;
+    }
+}
+
+.guide-toolbar__title,
+.guide-toolbar__day,
+.guide-toolbar__now,
+.guide-toolbar__span {
+    flex: 0 0 auto;
+}
+
+// `.titre-rangee`: 18px, 600.
+.guide-toolbar__title {
+    margin-right: 8px;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+// `.i2-groupe`: segments 26px high in a 3px pill.
+.guide-toolbar__day {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: $pill;
+
+    button {
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        border-radius: 999px;
+        color: $faint;
+        @include mat.icon-button-overrides(
+            (
+                state-layer-size: 26px,
+            )
+        );
+
+        mat-icon {
+            width: 16px;
+            height: 16px;
+            font-size: 16px;
+        }
+    }
+}
+
+.guide-toolbar__date {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    color: $text-primary;
+    white-space: nowrap;
+}
+
+// C65 A (1), `.i2-groupe` (`guide-tv.html:197-199`): « 1 h · 2 h 30 · 5 h »,
+// 26px segments in a 3px pill, the chosen one on the gradient.
+.guide-toolbar__span {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: $pill;
+
+    button {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 26px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: $faint;
+        font-size: 12.5px;
+        cursor: pointer;
+        white-space: nowrap;
+
+        &:hover:not(.is-chosen) {
+            color: $text-primary;
+        }
+        &:focus-visible {
+            @include focus-ring.focus-ring-declarations($offset: 1px);
+        }
+        &.is-chosen {
+            background: var(--app-guide-chosen-bg, #{$accent-blue});
+            color: #fff;
+            font-weight: 600;
+        }
+    }
+}
+
+.guide-toolbar__spacer {
+    flex: 1;
+    min-width: 8px;
+}
+
+// `.i2-cherche`: 32px pills, 14px in, 13px faint words.
+.guide-toolbar__input {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    height: 32px;
+    padding: 0 4px 0 14px;
+    box-sizing: border-box;
+    // Grows to its old fixed width when there is room and shrinks before the
+    // row wraps; `max-width` keeps the wide-window layout unchanged.
+    flex: 1 1 160px;
+    width: auto;
+    min-width: 120px;
+    max-width: 200px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: $pill;
+    color: $faint;
+    font-size: 13px;
+
+    mat-icon {
+        flex: 0 0 auto;
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+    input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        background: transparent;
+        color: $text-primary;
+        font-size: 13px;
+        outline: none;
+
+        &::placeholder {
+            color: $faint;
+        }
+    }
+    button {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+
+        mat-icon {
+            font-size: 14px;
+        }
+    }
+    &:focus-within {
+        border-color: var(--app-focus-ring);
+    }
+}
+
+// C65 A (2), `.i2-cherche` (`guide-tv.html:200-201`): the one field is
+// 330px, and only shrinks before the row would wrap; 14px in on both sides
+// while empty, its clear button keeping the old 4px once there are words.
+.guide-toolbar__input--search {
+    // Its results hang under it (`.epg-guide__search-results`).
+    anchor-name: --epg-guide-search;
+    flex: 0 1 330px;
+    max-width: 330px;
+    padding-right: 14px;
+
+    &:has(button) {
+        padding-right: 4px;
+    }
+}
+
+// C65 A (3), `.btn-rond.r36` (`guide-tv.html:69-71`, `:275`; measured by
+// `mesure-maquette-affichage.cjs`): 36px round, a 1px #3a3a47 rim (Aurora's
+// `--app-line-strong`), the page ink at 50 % under the light ink and a 16px
+// chevron. 8px after « Revenir à maintenant » (the maquette's `.droite` gap,
+// the bar's is 10px) and 12px from its edge.
+.guide-toolbar__display {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    margin-left: -2px;
+    padding: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--app-line-strong, #{$line-strong});
+    border-radius: 50%;
+    background: color-mix(
+        in srgb,
+        var(--app-shell-bg, transparent) 50%,
+        transparent
+    );
+    color: $text-primary;
+    @include mat.icon-button-overrides(
+        (
+            state-layer-size: 34px,
+        )
+    );
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+}
+
+// « Affichage »'s rows: the name, its value or the coverage's state in small
+// faint words under it, the two switches' track at the end. The row fills the
+// item's text box: sized by its words, « Compact rows » had its track against
+// its name, 157px left of the other (seen in the app on 20 Nov 2026 at 01:15).
+.guide-toolbar__menu-row {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.guide-toolbar__menu-text {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    small {
+        font-size: 12px;
+        color: $faint;
+        white-space: nowrap;
+    }
+    // What « Only with EPG » does: wider than a row of the 280px panel.
+    .guide-toolbar__menu-note {
+        white-space: normal;
+        line-height: 1.35;
+    }
+}
+
+.guide-toolbar__switch {
+    flex: 0 0 auto;
+    @include guide-switch-track;
+}
+
+.guide-toolbar__menu-switch.is-on .guide-toolbar__switch {
+    @include guide-switch-on;
+}
+
+// The coverage's loading or failure, announced from the bar and read in
+// « Affichage »: out of sight, and out of the flex row (no gap of its own).
+.guide-toolbar__status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+// `.pastille` with its clock: « Revenir à maintenant ».
+.guide-toolbar__now {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: $pill;
+    color: $soft;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+    &:hover {
+        background: $surface-2;
+        color: $text-primary;
+    }
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 1px);
+    }
+}
+
+@media (max-width: 720px) {
+    // Too narrow for one row: the flexible spacer goes and the programme
+    // search takes the second row.
+    .guide-toolbar__spacer {
+        display: none;
+    }
+
+    .guide-toolbar__input--search {
+        flex: 1 1 100%;
+        max-width: none;
+    }
+}
+
+.guide-toolbar__count {
+    font: 10.5px $font-mono;
+    color: $text-tertiary;
+    white-space: nowrap;
+}
+
+@media (max-height: 400px) {
+    .guide-toolbar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+    }
+    .guide-toolbar__input--search {
+        flex-basis: 160px;
+    }
+}

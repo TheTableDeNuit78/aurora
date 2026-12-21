@@ -1,0 +1,16 @@
+@use '../../../../../ui/styles/empty-state' as empty;
+
+.xtream-content-gate {
+    display: grid;
+    gap: 16px;
+    justify-items: center;
+    padding: 24px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+}
+
+// « Réessayer », first among the error's buttons (the old `ErrorState`'s
+// `.btn`).
+.xtream-content-gate__retry {
+    @include empty.button;
+}

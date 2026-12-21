@@ -1,0 +1,143 @@
+@use 'source-tag' as tag;
+@use '../../../../styles/focus-ring';
+
+// Its own width decides: the same row lies in the sheet's menu (660px), in the
+// phone's, and in the error screen's card (420px).
+:host {
+    display: block;
+    container-type: inline-size;
+}
+
+// Status colours shared with the tag list and the copy row.
+@include tag.source-tag-theme-vars;
+
+// Base tag look for the check chip below; the value tags themselves render
+// inside <app-vod-source-tag-list>, which carries its own copy of these rules.
+@include tag.source-tag-base;
+
+// The words' buttons, shared with the copy row.
+@include tag.source-action('.source-row__action');
+
+// A row of the « ⋯ » menu it opens in (the old « .ctxItem »).
+.source-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    box-sizing: border-box;
+    transition: background 0.15s ease;
+
+    &:hover {
+        background: var(--app-card-hover-bg);
+    }
+
+    &--active,
+    &--active:hover {
+        background: var(--app-selection-surface);
+    }
+}
+
+.source-row__info {
+    flex: 1;
+    min-width: 0;
+    // One line: the tags take what they need, the name the room they leave.
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.source-row__name-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    // Shrinks before the tags do — the status tags are the deciding
+    // information, the label only has to stay recognizable.
+    flex: 1 1 auto;
+}
+
+.source-row__name {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--app-on-surface);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    .source-row--active & {
+        font-weight: 600;
+    }
+}
+
+.source-row__badge {
+    @include tag.source-badge;
+}
+
+.source-row__tags {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex: 0 0 auto;
+    max-width: 70%;
+    // Never wrap to a second line; overflowing tags are clipped from the left
+    // so the trailing status tag (the one that matters) always stays visible.
+    flex-wrap: nowrap;
+    overflow: hidden;
+}
+
+.source-tag {
+    // The one tag the user can act on: no fill, dashed edge, so an unknown
+    // never reads as a value.
+    &--action {
+        border: 1px dashed var(--app-separator);
+        background: transparent;
+        color: var(--app-eyebrow-color);
+        font-family: inherit;
+        font-size: 11px;
+        padding: 3px 7px;
+        cursor: pointer;
+        transition:
+            color 0.15s ease,
+            border-color 0.15s ease,
+            background 0.15s ease;
+
+        &:hover {
+            color: var(--app-on-surface);
+            border-color: var(--app-selection-color);
+            background: color-mix(
+                in srgb,
+                var(--app-selection-color) 8%,
+                transparent
+            );
+        }
+
+        // Inside: its line of tags clips what goes past it.
+        &:focus-visible {
+            @include focus-ring.focus-ring-declarations(-2px);
+        }
+    }
+}
+
+.source-row__actions {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+// A phone: the tags go under the name, which keeps the whole line.
+@container (max-width: 400px) {
+    .source-row__info {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+    }
+
+    .source-row__tags {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        max-width: none;
+    }
+}

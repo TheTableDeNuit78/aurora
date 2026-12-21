@@ -1,0 +1,72 @@
+@use '../../../../styles/focus-ring';
+
+// The old `p.muted.small` (CSS:510-512, 4584-4586, 4599-4602): 12 px at 1.5,
+// the grey #b6b6c4, 62ch wide, a soft shadow over the backdrop; 12 px
+// between the two lines.
+:host {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--app-credits-color, #b6b6c4);
+    text-shadow: 0 1px 8px rgba(10, 10, 14, 0.7);
+}
+
+.credits__line {
+    margin: 0;
+    max-width: 62ch;
+}
+
+.credits__more {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+
+    &:hover {
+        color: var(--text-primary, #eeeef2);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+        border-radius: 2px;
+    }
+}
+
+// A phone held upright (the shell's `TOUCH_PHONE_MEDIA`; Hugo, 7 Dec 2026 at
+// 19:53, #2170): 13 px of the mock-up's grey, « et plus » a light violet word,
+// bold and not underlined; a touch leaves `:hover` on. 3R-TEL-FICHE-FILM-F5:
+// the mock's `.credits` — its two lines 4 px apart, each cut at two lines,
+// « Réalisation : » and « Avec : » in the dimmest grey.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    :host {
+        gap: 4px;
+        color: #a3a3b3;
+        font-size: 13px;
+    }
+
+    .credits__line {
+        display: -webkit-box;
+        max-width: none;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    .credits__label {
+        color: #6f6f7d;
+    }
+
+    .credits__more,
+    .credits__more:hover {
+        color: #b3a1ff;
+        font-weight: 700;
+        text-decoration: none;
+    }
+}

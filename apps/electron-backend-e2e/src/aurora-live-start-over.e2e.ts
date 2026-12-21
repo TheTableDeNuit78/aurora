@@ -1,0 +1,184 @@
+import {
+    addXtreamPortal,
+    channelItemByTitle,
+    clickCategoryByNameExact,
+    closeElectronApp,
+    expect,
+    launchElectronApp,
+    openSettings,
+    openSettingsSection,
+    resetMockServers,
+    saveSettings,
+    test,
+    waitForXtreamWorkspaceReady,
+} from './electron-test-fixtures';
+import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
+import {
+    configureLiveFormat,
+    expectLiveFormatPlaying,
+} from './xtream-live-format.fixture';
+
+// ---------------------------------------------------------------------------
+// Idea 17 (CHOISIES.md:80-83; Hugo, 22 Nov 2026 at 14:56, C105, then 15:09
+// « commencer a code »): « Revoir depuis le début » — on a channel whose
+// provider keeps an archive, the player's corner names the programme on air
+// and replays it from its start; while it replays, the same corner brings the
+// broadcast back. The old app never built it (IDEES.md:46, « Reste, pas
+// détaillé », D628): it stands on IPTVnator's own catch-up — its timeshift
+// playback and the shared controls' corner. The `debut` portal is the EPG
+// fixture played without the network: its live .ts loops a real clip, and
+// its timeshift answers the local one.
+// ---------------------------------------------------------------------------
+
+const CHANNEL = 'Timezone News';
+const ON_AIR = 'Global Headlines';
+
+test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
+    test('the corner replays the programme on air from its start, then brings the broadcast back; the guide replays it too', async ({
+        dataDir,
+        request,
+    }, testInfo) => {
+        test.setTimeout(240_000);
+        const credentials = { username: 'debut', password: 'debut' };
+        await resetMockServers(request, ['xtream']);
+        const fixture = await fetchXtreamEpgFixture(request, credentials);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            // Hugo's player, on the provider's own MPEG-TS.
+            await configureLiveFormat(page, 'html5', 'ts');
+            await addXtreamPortal(page, credentials);
+            await waitForXtreamWorkspaceReady(page);
+
+            // The suite runs in English (e2e-english-ui.preload.cjs); Hugo
+            // sees Aurora in French (C33 A), and the button's words are read
+            // here: switch the way he would, in Settings.
+            await openSettings(page);
+            await openSettingsSection(page, 'general');
+            await page.getByTestId('select-language').click();
+            await page.getByTestId('fr').click();
+            await saveSettings(page);
+            await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+            await page.getByTestId('bar-tab-live').click();
+            await clickCategoryByNameExact(page, fixture.categoryName);
+            const row = channelItemByTitle(page, CHANNEL).first();
+            await expect(row).toBeVisible({ timeout: 20_000 });
+            await row.click();
+            await expectLiveFormatPlaying(page, 'html5');
+
+            const player = page.locator('app-web-player-view');
+            const startOver = page.getByTestId('player-controls-start-over');
+            const backToLive = page.getByTestId(
+                'player-controls-start-over-live'
+            );
+            const replayed = player.locator(
+                `.player-controls__timeline-segment[data-segment-title="${ON_AIR}"]`
+            );
+            const titledSegments = player.locator(
+                '.player-controls__timeline-segment--titled'
+            );
+
+            // Live: the corner names the programme on air.
+            await player.hover();
+            await expect(startOver).toBeVisible({ timeout: 20_000 });
+            await expect(startOver).toHaveAttribute(
+                'aria-label',
+                `Revoir depuis le début\u00a0: ${ON_AIR}`
+            );
+            await expect(backToLive).toHaveCount(0);
+            await expect(titledSegments).toHaveCount(0);
+            await page.screenshot({
+                path: testInfo.outputPath('direct-revoir-depuis-le-debut.png'),
+            });
+
+            // The click replays it out of the archive, from its start: the
+            // seek bar draws it, and the corner offers the broadcast back.
+            await startOver.click();
+            await expect(replayed).toHaveCount(1, { timeout: 30_000 });
+            await expectLiveFormatPlaying(page, 'html5');
+            await player.hover();
+            await expect(backToLive).toBeVisible({ timeout: 20_000 });
+            await expect(backToLive).toHaveAttribute(
+                'aria-label',
+                'Revenir au direct'
+            );
+            await expect(startOver).toHaveCount(0);
+            await page.screenshot({
+                path: testInfo.outputPath('direct-revoir-en-cours.png'),
+            });
+
+            // Back to the broadcast: no programme on the bar any more, and
+            // the corner names the programme on air again.
+            await backToLive.click();
+            await expect(titledSegments).toHaveCount(0, { timeout: 20_000 });
+            await player.hover();
+            await expect(startOver).toBeVisible({ timeout: 20_000 });
+            await expect(backToLive).toHaveCount(0);
+            await page.screenshot({
+                path: testInfo.outputPath('direct-revoir-revenu.png'),
+            });
+
+            // The guide offers it too (the 5th window's #23, 900302806): the
+            // programme on air, opened in its row, has « Revoir depuis le
+            // début » beside « Regarder », which replays it out of the
+            // archive the same way. A click on a card on air tunes its
+            // channel (`onBlockClick`); its sheet opens with the I key.
+            const guide = page.locator('app-epg-guide');
+            await page.getByTestId('xtream-epg-guide').click();
+            const onAirCard = guide
+                .locator('app-epg-guide-row')
+                .filter({
+                    has: page
+                        .locator('.epg-guide-row__channel')
+                        .and(page.getByLabel(CHANNEL, { exact: true })),
+                })
+                .locator('.epg-guide-row__block.is-now')
+                .first();
+            await expect(onAirCard).toBeInViewport({ timeout: 30_000 });
+            await onAirCard.click();
+            await expect(onAirCard).toBeFocused();
+            await page.keyboard.press('i');
+            // By its name, as Hugo reads it: the suite's test ids are
+            // `data-test-id`, the guide's button carries `data-testid`.
+            const sheet = page.locator('app-epg-guide-now-playing');
+            const guideStartOver = sheet.getByRole('button', {
+                name: 'Revoir depuis le début',
+                exact: true,
+            });
+            await expect(guideStartOver).toBeVisible({ timeout: 20_000 });
+            await expect(guideStartOver).toHaveAttribute(
+                'data-testid',
+                'start-over'
+            );
+            await expect(
+                sheet.getByRole('button', { name: `Regarder ${CHANNEL}` })
+            ).toBeVisible();
+            await page.mouse.move(8, 890);
+            await page.screenshot({
+                path: testInfo.outputPath('guide-revoir-depuis-le-debut.png'),
+            });
+            const archive = page.waitForRequest((sent) =>
+                sent.url().includes('/timeshift/debut/debut/')
+            );
+            await guideStartOver.click();
+            await archive;
+            await expect(guideStartOver).toHaveCount(0);
+            await expectLiveFormatPlaying(page, 'html5');
+
+            // Out of the guide, the bar draws the programme replayed, and the
+            // corner offers the broadcast back.
+            await page.keyboard.press('Escape');
+            await expect(guide).toBeHidden({ timeout: 20_000 });
+            await expect(replayed).toHaveCount(1, { timeout: 30_000 });
+            await player.hover();
+            await expect(backToLive).toBeVisible({ timeout: 20_000 });
+            await expect(startOver).toHaveCount(0);
+            await page.screenshot({
+                path: testInfo.outputPath('guide-revoir-en-cours.png'),
+            });
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+});

@@ -1,0 +1,89 @@
+// The old Aurora's modal (notes/ecrans-ancien/communs.md:294-331): its veil
+// without a blur, its box, its 15px title. The colours come from the app's
+// theme, never from the system's colour scheme.
+:host {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: none;
+    pointer-events: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+:host.is-visible {
+    display: flex;
+    animation: drop-overlay-fade 130ms ease-out;
+}
+
+.drop-overlay__backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--app-dialog-backdrop, rgba(0, 0, 0, 0.55));
+}
+
+.drop-overlay__card {
+    position: relative;
+    box-sizing: border-box;
+    width: min(480px, 92vw);
+    padding: 24px;
+    border: 1px solid var(--app-separator);
+    border-radius: 18px;
+    background: var(--app-content-bg);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+    text-align: center;
+    animation: drop-overlay-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.drop-overlay__icon {
+    width: 28px;
+    height: 28px;
+    font-size: 28px;
+    line-height: 28px;
+    color: var(--app-selection-text-color);
+
+    .is-rejected & {
+        color: var(--app-danger-text);
+    }
+}
+
+.drop-overlay__title {
+    margin: 10px 0 4px;
+    color: var(--app-on-surface);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.drop-overlay__body {
+    margin: 0;
+    color: var(--app-muted-color);
+    font-size: 13px;
+    line-height: 1.5;
+    text-wrap: balance;
+}
+
+@keyframes drop-overlay-fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes drop-overlay-rise {
+    from {
+        transform: translateY(6px);
+    }
+    to {
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .drop-overlay__card {
+        animation: none;
+    }
+}

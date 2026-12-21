@@ -1,0 +1,58 @@
+@for (application of renderedApplications(); track application.token) {
+    @if (application.binding; as binding) {
+        @defer (on immediate) {
+            @if (channel(); as channel) {
+                <app-html-video-player
+                    [channel]="$any(channel)"
+                    [audioCodec]="resolvedPlayback().audioCodec ?? null"
+                    [videoNalLengthSize]="
+                        resolvedPlayback().videoNalLengthSize ?? null
+                    "
+                    [knownDurationSeconds]="
+                        resolvedPlayback().knownDurationSeconds ?? null
+                    "
+                    [fullscreenTarget]="fullscreenSurface"
+                    [mediaTitle]="resolvedMediaTitle()"
+                    [upNext]="upNext()"
+                    [timelineSegments]="timelineSegments()"
+                    [volume]="volume()"
+                    [showCaptions]="showCaptions()"
+                    [isLive]="resolvedIsLive()"
+                    [interactionEnabled]="playbackInteractionEnabled()"
+                    [startTime]="effectiveStartTime()"
+                    [seriesNavigation]="seriesNavigation()"
+                    (timeUpdate)="handleTimeUpdate($event, application)"
+                    (playbackIssue)="handlePlaybackIssue($event, binding)"
+                    (playbackStarted)="handlePlaybackStarted(binding)"
+                    (playbackReconnecting)="handlePlaybackReconnecting(binding)"
+                    (playbackEnded)="handleActivityEnded(application)"
+                    (previousEpisodeRequested)="previousEpisodeRequested.emit()"
+                    (nextEpisodeRequested)="nextEpisodeRequested.emit()"
+                />
+            }
+        } @placeholder {
+            <div class="web-player-defer-placeholder" aria-hidden="true"></div>
+        }
+    }
+}
+
+<!-- Sibling of the engine, inside the fullscreen host: survives the engine
+     remount a channel switch causes and stays visible in fullscreen. -->
+<app-fullscreen-channel-panel [stage]="fullscreenSurface" />
+
+@if (visiblePlaybackDiagnostic(); as issue) {
+    <app-playback-diagnostic-panel
+        [diagnostic]="issue"
+        [recommendations]="recommendations()"
+        [playback]="resolvedPlayback()"
+        [isDesktop]="runtime.isElectron"
+        [playbackExternallyTransferable]="playbackExternallyTransferable()"
+        [alternativeSources]="alternativeSources()"
+        [accountInUse]="accountInUse()"
+        [providerSilent]="providerSilent()"
+        [pending]="recoveryPending()"
+        (retryRequested)="retryPlayback()"
+        (alternativeSourceRequested)="alternativeSourceRequested.emit($event)"
+        (sourceCheckRequested)="sourceCheckRequested.emit($event)"
+    />
+}

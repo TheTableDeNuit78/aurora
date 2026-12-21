@@ -1,0 +1,7 @@
+// The history's « Tout vider » and bar (T16), in a sheet of their own: the
+// build's `anyComponentStyle` budget (15 kB, apps/web/project.json, production
+// and pwa) counts each sheet, and the page's own reached 15.85 kB with them
+// (20 Nov 2026). Listed first in `styleUrls`, so the rules keep their order.
+@use './unified-history-bar' as history-bar;
+
+@include history-bar.styles;

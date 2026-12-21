@@ -1,0 +1,275 @@
+<section class="settings-group settings-group--page" id="backup">
+    <header class="settings-group__header">
+        <h2>{{ 'SETTINGS.NAV_BACKUP' | translate }}</h2>
+        @if (supportsExport()) {
+            <p>{{ 'SETTINGS.BACKUP_DESCRIPTION' | translate }}</p>
+        }
+    </header>
+
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.BACKUP' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="import-export-data">
+                <div class="setting-item__meta">
+                    <h4>
+                        {{
+                            (supportsExport()
+                                ? 'SETTINGS.IMPORT_EXPORT_DATA'
+                                : 'SETTINGS.IMPORT_DATA'
+                            ) | translate
+                        }}
+                    </h4>
+                    @if (supportsExport()) {
+                        <p>
+                            {{
+                                'SETTINGS.IMPORT_EXPORT_DATA_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    }
+                </div>
+                <div class="setting-item__control inline-actions">
+                    <button
+                        #importButton
+                        mat-flat-button
+                        class="inline-actions__button"
+                        [attr.aria-busy]="isImportingData()"
+                        [disabled]="
+                            unavailable() ||
+                            isRemovingAllPlaylists() ||
+                            isBackupBusy()
+                        "
+                        (click)="
+                            $event.preventDefault();
+                            $event.stopPropagation();
+                            importData.emit()
+                        "
+                    >
+                        @if (isImportingData()) {
+                            <mat-progress-spinner
+                                class="button-spinner"
+                                diameter="16"
+                                mode="indeterminate"
+                                aria-hidden="true"
+                            />
+                        }
+                        <span class="inline-actions__label">{{
+                            (isImportingData()
+                                ? 'SETTINGS.IMPORTING_DATA'
+                                : 'SETTINGS.IMPORT_DATA'
+                            ) | translate
+                        }}</span>
+                    </button>
+                    @if (supportsExport()) {
+                        <button
+                            mat-flat-button
+                            class="inline-actions__button"
+                            [class.inline-actions__button--busy]="
+                                isExportingData()
+                            "
+                            [disabled]="
+                                unavailable() ||
+                                isRemovingAllPlaylists() ||
+                                isBackupBusy()
+                            "
+                            [attr.aria-busy]="isExportingData()"
+                            (click)="
+                                $event.preventDefault();
+                                $event.stopPropagation();
+                                exportData.emit()
+                            "
+                        >
+                            @if (isExportingData()) {
+                                <mat-progress-spinner
+                                    class="button-spinner"
+                                    diameter="16"
+                                    mode="indeterminate"
+                                />
+                                <span class="inline-actions__label">{{
+                                    'SETTINGS.EXPORTING_DATA' | translate
+                                }}</span>
+                            } @else {
+                                <span class="inline-actions__label">{{
+                                    'SETTINGS.EXPORT_DATA' | translate
+                                }}</span>
+                            }
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div
+                class="backup-result"
+                role="status"
+                aria-live="polite"
+                aria-atomic="false"
+            >
+                @if (isImportingData()) {
+                    <p>{{ 'SETTINGS.IMPORTING_DATA' | translate }}</p>
+                } @else if (importFailed()) {
+                    <p>{{ 'SETTINGS.BACKUP_IMPORT_FAILED' | translate }}</p>
+                } @else if (importSummary(); as summary) {
+                    <p>
+                        {{
+                            'SETTINGS.BACKUP_IMPORT_SUMMARY'
+                                | translate: summary
+                        }}
+                    </p>
+                    @if (summary.failed > 0) {
+                        <p>{{ 'SETTINGS.BACKUP_IMPORT_ISSUES' | translate }}</p>
+                    }
+                    @if (downloadFolderOffer(); as folder) {
+                        <p id="backup-download-folder-offer">
+                            {{
+                                'SETTINGS.BACKUP_DOWNLOAD_FOLDER_OFFER'
+                                    | translate: { folder: folder }
+                            }}
+                        </p>
+                        <button
+                            mat-flat-button
+                            type="button"
+                            class="inline-actions__button"
+                            aria-describedby="backup-download-folder-offer"
+                            [attr.aria-busy]="isChoosingDownloadFolder()"
+                            [disabled]="
+                                isChoosingDownloadFolder() || isBackupBusy()
+                            "
+                            (click)="
+                                $event.preventDefault();
+                                $event.stopPropagation();
+                                onChooseDownloadFolder()
+                            "
+                        >
+                            <span class="inline-actions__label">{{
+                                'SETTINGS.BACKUP_DOWNLOAD_FOLDER_CHOOSE'
+                                    | translate
+                            }}</span>
+                        </button>
+                    } @else if (downloadFolderChosen(); as folder) {
+                        <p>
+                            {{
+                                'SETTINGS.BACKUP_DOWNLOAD_FOLDER_CHOSEN'
+                                    | translate: { folder: folder }
+                            }}
+                        </p>
+                    }
+                }
+            </div>
+        </div>
+    </section>
+
+    <!-- 3R-FIREBASE: the Firebase backup, on the PC only (nothing without
+         window.electron). 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1: on a PC not
+         connected yet, it offers this section's import, greyed as it. -->
+    <app-settings-firebase-backup
+        [importDisabled]="
+            unavailable() || isRemovingAllPlaylists() || isBackupBusy()
+        "
+        [importing]="isImportingData()"
+        [importSummary]="importSummary()"
+        (importBackup)="importData.emit()"
+    />
+
+    <!-- The former Reset page: one destructive action, so it is this
+         page's last card rather than a page of its own. -->
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.RESET' | translate }}</h3>
+        </div>
+        <p class="settings-section__desc">
+            {{ 'SETTINGS.RESET_DESCRIPTION' | translate }}
+        </p>
+        <div class="settings-card settings-card--danger">
+            <div
+                class="setting-item danger-zone"
+                data-setting-id="remove-all-playlists"
+            >
+                <div class="setting-item__meta">
+                    <h4>{{ 'SETTINGS.REMOVE_ALL' | translate }}</h4>
+                    <p>{{ 'SETTINGS.REMOVE_ALL_DESCRIPTION' | translate }}</p>
+                    <div class="danger-zone__summary" aria-live="polite">
+                        <span class="danger-zone__summary-pill">
+                            <mat-icon
+                                class="danger-zone__summary-icon"
+                                [svgIcon]="sourceIcons.m3u"
+                            />
+                            <span class="danger-zone__summary-label">{{
+                                'HOME.PLAYLIST_TYPES.M3U' | translate
+                            }}</span>
+                            <span class="danger-zone__summary-count">{{
+                                playlistDeleteSummary().m3u
+                            }}</span>
+                        </span>
+                        <span class="danger-zone__summary-pill">
+                            <mat-icon
+                                class="danger-zone__summary-icon"
+                                [svgIcon]="sourceIcons.xtream"
+                            />
+                            <span class="danger-zone__summary-label">{{
+                                'HOME.PLAYLIST_TYPES.XTREAM' | translate
+                            }}</span>
+                            <span class="danger-zone__summary-count">{{
+                                playlistDeleteSummary().xtream
+                            }}</span>
+                        </span>
+                        @if (playlistDeleteSummary().stalker > 0) {
+                            <span
+                                class="danger-zone__summary-pill"
+                                data-test-id="remove-all-stalker-count"
+                            >
+                                <mat-icon
+                                    class="danger-zone__summary-icon"
+                                    [svgIcon]="sourceIcons.stalker"
+                                />
+                                <span class="danger-zone__summary-label">{{
+                                    'HOME.PLAYLIST_TYPES.STALKER' | translate
+                                }}</span>
+                                <span class="danger-zone__summary-count">{{
+                                    playlistDeleteSummary().stalker
+                                }}</span>
+                            </span>
+                        }
+                    </div>
+                    @if (removeAllProgressLabel(); as progressLabel) {
+                        <p class="danger-zone__progress">
+                            {{ progressLabel }}
+                        </p>
+                    }
+                </div>
+                <div class="setting-item__control">
+                    <button
+                        mat-stroked-button
+                        class="danger-zone__button app-destructive-button"
+                        [class.danger-zone__button--busy]="
+                            isRemovingAllPlaylists()
+                        "
+                        [disabled]="!canRemoveAllPlaylists() || isBackupBusy()"
+                        [attr.aria-busy]="isRemovingAllPlaylists()"
+                        (click)="
+                            $event.preventDefault();
+                            $event.stopPropagation();
+                            removeAll.emit()
+                        "
+                    >
+                        @if (isRemovingAllPlaylists()) {
+                            <mat-progress-spinner
+                                class="button-spinner"
+                                diameter="16"
+                                mode="indeterminate"
+                            />
+                            <span class="inline-actions__label">{{
+                                'SETTINGS.REMOVE_ALL_IN_PROGRESS' | translate
+                            }}</span>
+                        } @else {
+                            <span class="inline-actions__label">{{
+                                'SETTINGS.REMOVE_ALL_BUTTON' | translate
+                            }}</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+</section>

@@ -1,0 +1,403 @@
+<section
+    class="settings-group settings-group--page"
+    id="general"
+    [formGroup]="form()"
+>
+    <header class="settings-group__header">
+        <h2>{{ 'SETTINGS.GENERAL' | translate }}</h2>
+        <p>{{ 'SETTINGS.GENERAL_SUBTITLE' | translate }}</p>
+    </header>
+
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.LANGUAGE' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="language">
+                <div class="setting-item__meta">
+                    <h4 id="language-label">
+                        {{ 'SETTINGS.LANGUAGE' | translate }}
+                    </h4>
+                    <p>{{ 'SETTINGS.LANGUAGE_DESCRIPTION' | translate }}</p>
+                </div>
+                <div class="setting-item__control">
+                    <mat-form-field
+                        class="settings-select"
+                        appearance="outline"
+                        subscriptSizing="dynamic"
+                    >
+                        <mat-select
+                            formControlName="language"
+                            aria-labelledby="language-label"
+                            data-test-id="select-language"
+                        >
+                            @for (
+                                language of offeredLanguages();
+                                track language.value
+                            ) {
+                                <mat-option
+                                    [value]="language.value"
+                                    [attr.data-test-id]="language.value"
+                                    >{{
+                                        'LANGUAGES.' + language.key | translate
+                                    }}</mat-option
+                                >
+                            }
+                        </mat-select>
+                    </mat-form-field>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.CARD_STARTUP' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="startup-behavior">
+                <div class="setting-item__meta">
+                    <h4 id="startup-behavior-label">
+                        {{ 'SETTINGS.STARTUP_BEHAVIOR' | translate }}
+                    </h4>
+                    <p>
+                        {{
+                            'SETTINGS.STARTUP_BEHAVIOR_DESCRIPTION' | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <mat-form-field
+                        class="settings-select"
+                        appearance="outline"
+                        subscriptSizing="dynamic"
+                    >
+                        <mat-select
+                            formControlName="startupBehavior"
+                            aria-labelledby="startup-behavior-label"
+                            data-test-id="select-startup-behavior"
+                        >
+                            @for (
+                                option of startupBehaviorOptions();
+                                track option.value
+                            ) {
+                                <mat-option
+                                    [value]="option.value"
+                                    [attr.data-test-id]="option.value"
+                                >
+                                    {{ option.labelKey | translate }}
+                                </mat-option>
+                            }
+                        </mat-select>
+                    </mat-form-field>
+                </div>
+            </div>
+
+            @if (supportsStartupWindowMode()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="startup-window-mode"
+                    data-test-id="startup-window-mode-setting"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="startup-window-mode-label">
+                            {{ 'SETTINGS.STARTUP_WINDOW_MODE' | translate }}
+                            <span class="settings-chip">{{
+                                'SETTINGS.CHIP_RESTART' | translate
+                            }}</span>
+                        </h4>
+                        <p>
+                            {{
+                                'SETTINGS.STARTUP_WINDOW_MODE_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <mat-form-field
+                            class="settings-select"
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                        >
+                            <mat-select
+                                formControlName="startupWindowMode"
+                                aria-labelledby="startup-window-mode-label"
+                                data-test-id="select-startup-window-mode"
+                            >
+                                @for (
+                                    option of startupWindowModeOptions();
+                                    track option.value
+                                ) {
+                                    <mat-option
+                                        [value]="option.value"
+                                        [attr.data-test-id]="
+                                            'startup-window-mode-' +
+                                            option.value
+                                        "
+                                    >
+                                        {{ option.labelKey | translate }}
+                                    </mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.CARD_CONTENT_LANGUAGE' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div
+                class="setting-item"
+                data-setting-id="show-french-content-only"
+            >
+                <div class="setting-item__meta">
+                    <h4 id="show-french-content-only-label">
+                        {{ 'SETTINGS.SHOW_FRENCH_CONTENT_ONLY' | translate }}
+                    </h4>
+                    <p id="show-french-content-only-description">
+                        {{
+                            'SETTINGS.SHOW_FRENCH_CONTENT_ONLY_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        formControlName="showFrenchContentOnly"
+                        aria-labelledby="show-french-content-only-label"
+                        aria-describedby="show-french-content-only-description"
+                        data-test-id="show-french-content-only-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- The settings page's form always has it (SettingsFormFacade); the app
+         on the PC alone runs the update, so only it shows the row. -->
+    @if (supportsXtreamUpdatePeriod() && form().get('xtreamUpdatePeriod')) {
+        <section
+            class="settings-section"
+            data-test-id="xtream-update-period-setting"
+        >
+            <div class="settings-section__header">
+                <h3>{{ 'SETTINGS.XTREAM_UPDATE_PERIOD' | translate }}</h3>
+            </div>
+            <div class="settings-card">
+                <div
+                    class="setting-item"
+                    data-setting-id="xtream-update-period"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="xtream-update-period-label">
+                            {{
+                                'SETTINGS.XTREAM_UPDATE_PERIOD_LABEL'
+                                    | translate
+                            }}
+                        </h4>
+                        <p id="xtream-update-period-description">
+                            {{
+                                'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <mat-form-field
+                            class="settings-select"
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                        >
+                            <mat-select
+                                formControlName="xtreamUpdatePeriod"
+                                aria-labelledby="xtream-update-period-label"
+                                aria-describedby="xtream-update-period-description"
+                                data-test-id="select-xtream-update-period"
+                            >
+                                @for (
+                                    option of xtreamUpdatePeriodOptions;
+                                    track option.value
+                                ) {
+                                    <mat-option
+                                        [value]="option.value"
+                                        [attr.data-test-id]="
+                                            'xtream-update-period-' +
+                                            option.value
+                                        "
+                                    >
+                                        {{ option.labelKey | translate }}
+                                    </mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.CARD_CHANNELS' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="strip-country-prefix">
+                <div class="setting-item__meta">
+                    <h4 id="strip-country-prefix-label">
+                        {{ 'SETTINGS.STRIP_COUNTRY_PREFIX' | translate }}
+                    </h4>
+                    <p id="strip-country-prefix-description">
+                        {{
+                            'SETTINGS.STRIP_COUNTRY_PREFIX_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        formControlName="stripCountryPrefix"
+                        aria-labelledby="strip-country-prefix-label"
+                        aria-describedby="strip-country-prefix-description"
+                        data-test-id="strip-country-prefix-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+            <div
+                class="setting-item"
+                data-setting-id="show-live-section-titles"
+            >
+                <div class="setting-item__meta">
+                    <h4 id="show-live-section-titles-label">
+                        {{ 'SETTINGS.SHOW_LIVE_SECTION_TITLES' | translate }}
+                    </h4>
+                    <p id="show-live-section-titles-description">
+                        {{
+                            'SETTINGS.SHOW_LIVE_SECTION_TITLES_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        formControlName="showLiveSectionTitles"
+                        aria-labelledby="show-live-section-titles-label"
+                        aria-describedby="show-live-section-titles-description"
+                        data-test-id="show-live-section-titles-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- C546 D: Stalker hidden where an account is added until switched on
+         here; a portal already there always shows (stalkerPortalsShown). -->
+    <section class="settings-section" data-test-id="account-kinds-setting">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.CARD_ACCOUNT_KINDS' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="show-stalker-portals">
+                <div class="setting-item__meta">
+                    <h4 id="show-stalker-portals-label">
+                        {{ 'SETTINGS.SHOW_STALKER_PORTALS' | translate }}
+                    </h4>
+                    <p id="show-stalker-portals-description">
+                        {{
+                            'SETTINGS.SHOW_STALKER_PORTALS_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        formControlName="showStalkerPortals"
+                        aria-labelledby="show-stalker-portals-label"
+                        aria-describedby="show-stalker-portals-description"
+                        data-test-id="show-stalker-portals-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if (supportsPortalConnectivityGuard()) {
+        <section
+            class="settings-section"
+            data-test-id="portal-connectivity-setting"
+        >
+            <div class="settings-section__header">
+                <h3>{{ 'SETTINGS.PORTAL_CONNECTIONS' | translate }}</h3>
+            </div>
+            <div class="settings-card">
+                <div
+                    class="setting-item"
+                    data-setting-id="portal-connectivity-guard"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="portal-connectivity-label">
+                            {{
+                                'SETTINGS.PORTAL_CONNECTIVITY_GUARD' | translate
+                            }}
+                        </h4>
+                        <p id="portal-connectivity-description">
+                            {{
+                                'SETTINGS.PORTAL_CONNECTIVITY_GUARD_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                        @if (
+                            form().get('portalConnectivityGuard')?.value ===
+                            false
+                        ) {
+                            <p>
+                                {{
+                                    'SETTINGS.PORTAL_CONNECTIVITY_GUARD_DISABLED'
+                                        | translate
+                                }}
+                            </p>
+                        }
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="portalConnectivityGuard"
+                            aria-labelledby="portal-connectivity-label"
+                            aria-describedby="portal-connectivity-description"
+                            data-test-id="portal-connectivity-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+
+    <section class="settings-section" data-test-id="hidden-titles-setting">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.CARD_HIDDEN_TITLES' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div
+                class="setting-item setting-item--full-control"
+                data-setting-id="hidden-titles"
+            >
+                <div class="setting-item__meta">
+                    <h4 id="hidden-titles-label">
+                        {{ 'SETTINGS.HIDDEN_TITLES' | translate }}
+                    </h4>
+                    <p>
+                        {{ 'SETTINGS.HIDDEN_TITLES_DESCRIPTION' | translate }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-settings-hidden-titles
+                        aria-labelledby="hidden-titles-label"
+                    />
+                </div>
+            </div>
+        </div>
+    </section>
+</section>

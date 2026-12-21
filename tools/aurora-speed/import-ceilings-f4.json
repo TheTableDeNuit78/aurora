@@ -1,0 +1,15 @@
+{
+    "_lire": "Le plafond de l'import des séries (la fenêtre 4 seule écrit ce fichier ; import-speed.sh le juge). Il porte sur le rapport import/témoin de chaque tour (import-speed.mts : 25 435 séries avec leur fond, une base neuve en mémoire par tour, le témoin juste à côté dans le même tour), pas sur les ms de l'import : une machine plus lente ralentit les deux. La règle : la plus haute médiane du rapport vue au calme, plus l'écart entre la plus basse et la plus haute de ces médianes, arrondi au dixième du dessus. Au-dessus de son plafond, l'import « tombe » si le témoin est sous le sien, sinon la machine est chargée (relancer). Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Les mêmes 25 435 lignes écrites par une requête préparée dans une table simple, sans le code de l'app",
+        "maxMs": 55,
+        "mesure_du": "27 nov. 2026 : médianes de 46,1 à 47,8 ms sur 11 mesures au calme (f4 à 10:45, 10:46 et 11:22 ; f1 à 11:20)"
+    },
+    "rapport": {
+        "nom": "H26 4-8 : l'import de 25 435 séries garde le fond de la liste (backdrop_url), divisé par le témoin du même tour ; sa cause est gardée par content-identity-lookup.spec (12 paramètres par ligne)",
+        "max": 14.2,
+        "commit": "H26-4-R4b",
+        "mesure_du": "27 nov. 2026, 11 mesures au calme de 7 tours, sur 4dc309878 et 10309b2d8 (notes/fenetre-4-travail/h26/r4/rapports.cjs) : médianes du rapport de 13,37 à 13,75 (l'import de 620,5 à 659,6 ms) → 13,75 + 0,38 = 14,13, arrondi à 14,2. Le mutant INSERT_ROWS_PER_STATEMENT 100 → 10 : 18,71 (tombé). Avant 4-8 : 612 ms (sans fond) contre 632 (avec), creneau-4g à 08:27.",
+        "raison": "27 nov. 2026, 11:30 : le plafond de 645 ms (10:45, marge de 3,7 %) tombait 4 fois sur 4 dans f1 à 11:19-11:20 sur le même commit (647 à 660 ms), témoin calme (47-48 ms) : la machine était 2 à 6 % plus lente. Le rapport bouge deux fois moins entre deux séances (2,8 % contre 6,3 %)."
+    }
+}

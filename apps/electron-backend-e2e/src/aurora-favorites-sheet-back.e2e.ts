@@ -1,0 +1,99 @@
+import type { Page } from '@playwright/test';
+import {
+    addXtreamPortal,
+    closeElectronApp,
+    expect,
+    launchElectronApp,
+    openGlobalFavorites,
+    resetMockServers,
+    test,
+    waitForXtreamWorkspaceReady,
+} from './electron-test-fixtures';
+
+// ---------------------------------------------------------------------------
+// H26 4-R10 (window 1, 27 Nov 2026 at 12:10, the exe of 12:05: Favoris ›
+// « FR Allen (2026) », its star taken off in its sheet, then « Retour »: the
+// list still showed it, though its row was gone from the base). The page
+// stays alive under the sheet and reloads on `iptvnator-favorites-changed`,
+// which the grid's star sent and the sheet's did not.
+// ---------------------------------------------------------------------------
+
+/** Stars the film card at `rank` of Films' first grid; its title. */
+async function starFilm(page: Page, rank: number): Promise<string> {
+    const card = page
+        .locator('app-grid-list.category-content-grid--showcase mat-card')
+        .nth(rank);
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    const star = card.getByTestId('grid-card-fav');
+    await expect(star).toHaveAttribute('aria-pressed', 'false', {
+        timeout: 20_000,
+    });
+    await card.hover();
+    await star.click();
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
+    const title = ((await card.locator('.title').textContent()) ?? '').trim();
+    expect(title).not.toBe('');
+    return title;
+}
+
+test.describe('Favourites: a star taken off in a sheet (H26 4-R10)', () => {
+    test('a film unstarred in its sheet is gone from Favourites on « Retour », the other one stays', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(240_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+            await page.getByTestId('bar-tab-movies').click();
+            await expect(page).toHaveURL(/\/vod/);
+            const kept = await starFilm(page, 0);
+            const taken = await starFilm(page, 1);
+            expect(taken).not.toBe(kept);
+
+            await openGlobalFavorites(page);
+            const cover = (title: string) =>
+                page
+                    .locator('app-content-card.content-card--aurora')
+                    .filter({ hasText: title });
+            await expect(cover(kept)).toHaveCount(1, { timeout: 30_000 });
+            await expect(cover(taken)).toHaveCount(1);
+
+            // The sheet opens over the page, at the same address
+            // (`global-collection-route.component.ts`): the list stays alive.
+            await cover(taken).locator('.content-card__activation').click();
+            const sheetStar = page
+                .locator('[data-testid="vod-favorite-toggle"]:visible')
+                .first();
+            await expect(sheetStar).toHaveAttribute('aria-pressed', 'true', {
+                timeout: 20_000,
+            });
+            await sheetStar.click();
+            await expect(sheetStar).toHaveAttribute('aria-pressed', 'false');
+            // The sheet stays open: its star can be put back.
+            await page.waitForTimeout(1_500);
+            await expect(sheetStar).toBeVisible();
+            await expect(sheetStar).toHaveAttribute('aria-pressed', 'false');
+
+            const back = page.locator('[data-test-id="workspace-header-back"]');
+            await back.click();
+            const clicked = Date.now();
+            await expect(cover(kept)).toBeVisible({ timeout: 10_000 });
+            // Gone on « Retour », without leaving the page; the other stays.
+            await expect(cover(taken)).toHaveCount(0, { timeout: 5_000 });
+            console.log(
+                `4-R10 : sorti de la liste ${Date.now() - clicked} ms après « Retour »`
+            );
+            await expect(page).toHaveURL(
+                /\/workspace\/global-favorites(?:\?.*)?$/
+            );
+            await expect(cover(kept)).toHaveCount(1);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+});

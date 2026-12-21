@@ -1,0 +1,24 @@
+{
+    "fr": {
+        "DOWNLOADS.SEASON_QUEUE_RESULT": {
+            "en": "Added {{added}} · Skipped {{skipped}}",
+            "translation": "{{added}} épisode(s) ajouté(s) à la file",
+            "why": "Shown only when nothing was skipped (seasonQueueResultKey); French says what Aurora's old series sheet said (fiche-serie.md:89), English keeps IPTVnator's words, which its e2e read (6047be352)."
+        },
+        "XTREAM.ACTOR_FROM_BILLED": {
+            "en": "billed #{{n}}",
+            "translation": "{{n}}<sup>e</sup> nom de l'affiche",
+            "why": "French ordinal with its superscript, as on the actor page mock-up Hugo validated (d2f919843); English has no superscript ordinal."
+        },
+        "XTREAM.ACTOR_FROM_BILLED_FIRST": {
+            "en": "top billed",
+            "translation": "1<sup>er</sup> nom de l'affiche",
+            "why": "French ordinal with its superscript, as on the actor page mock-up Hugo validated (d2f919843); English has no superscript ordinal."
+        },
+        "XTREAM.MARK_SEASON_WATCHED": {
+            "en": "Mark season as watched ({{count}})",
+            "translation": "Marquer vue",
+            "why": "French says what Aurora's old series sheet said, without the count; English keeps IPTVnator's words, which its e2e read: « Mark season as watched (8) » (6047be352)."
+        }
+    }
+}

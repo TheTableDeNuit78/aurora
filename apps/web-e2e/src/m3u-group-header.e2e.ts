@@ -1,0 +1,121 @@
+import type { Locator, Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test } from './fixtures';
+import { m3uChannel } from './m3u-channels.helpers';
+import { selectPlayer } from './player-settings-panel.fixture';
+import { openAddPlaylist } from './workspace-bar.helpers';
+
+// ---------------------------------------------------------------------------
+// 3R-M3U-GROUPE-TITRE-COUPE-SANS-POINTS-F4 (seen on 20 Dec 2026 while playing
+// Hugo's phone case): « Groupes » of an M3U playlist, a channel playing — the
+// group's name and its count above the list were cut clean (« Ciném »,
+// « 8 éléme »). On a phone both are now whole, under the three buttons; on the
+// PC a long name ends in « … » inside its box.
+// ---------------------------------------------------------------------------
+
+test.use({ serviceWorkers: 'block' });
+
+const HOST = 'https://aurora-group-header.local';
+const SHORT = 'Cinéma';
+const LONG =
+    'Documentaires et découvertes du monde entier, en haute définition';
+
+async function openGroupAndPlay(page: Page, group: string): Promise<void> {
+    const clip = readFileSync(
+        join(__dirname, 'fixtures/playback/episode.webm')
+    );
+    await page.route(`${HOST}/**`, (route) =>
+        route.fulfill({
+            status: 200,
+            headers: { 'content-type': 'video/webm' },
+            body: clip,
+        })
+    );
+    await selectPlayer(page);
+    // `.ogv`: see aurora-live-zap.e2e.ts, the browser plays it itself.
+    const playlist = [
+        '#EXTM3U',
+        ...Array.from({ length: 8 }, (_, index) => [
+            `#EXTINF:-1 group-title="${group}",Channel ${index + 1}`,
+            `${HOST}/live/${index + 1}.ogv`,
+        ]).flat(),
+    ].join('\n');
+    await page.goto('/');
+    await openAddPlaylist(page);
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await dialog.getByLabel('Insert m3u(8) playlist as text').fill(playlist);
+    await Promise.all([
+        page.waitForURL(/\/workspace\/playlists\/.+\/all$/),
+        dialog
+            .getByRole('button', { name: 'Add playlist', exact: true })
+            .click(),
+    ]);
+    await page.goto(page.url().replace(/\/all$/, '/groups'));
+    await page.locator('.group-nav-item').first().click();
+    await m3uChannel(page, 'Channel 1').click();
+    await expect(header(page)).toBeVisible();
+}
+
+const header = (page: Page): Locator => page.locator('.groups-content-header');
+
+/** Whether a text leaves its box (cut clean), and whether it ends in « … ». */
+const fit = (part: Locator) =>
+    part.evaluate((element) => {
+        const box = element.parentElement?.getBoundingClientRect();
+        const own = element.getBoundingClientRect();
+        return {
+            leavesItsBox: !box || own.right > box.right + 0.5,
+            shortened: element.scrollWidth > element.clientWidth,
+        };
+    });
+
+const WHOLE = { leavesItsBox: false, shortened: false };
+
+test('@m3u on a phone, the group’s name and its count are whole, the three buttons above', async ({
+    page,
+}) => {
+    await openGroupAndPlay(page, SHORT);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    const title = header(page).locator('.category-title');
+    const count = header(page).locator('.category-subtitle');
+    await expect(title).toHaveText(SHORT);
+    await expect.poll(() => fit(title)).toEqual(WHOLE);
+    await expect.poll(() => fit(count)).toEqual(WHOLE);
+
+    const buttons = header(page).locator('button');
+    await expect(buttons).toHaveCount(3);
+    const name = await title.boundingBox();
+    for (const button of await buttons.all()) {
+        const box = await button.boundingBox();
+        expect(box && name && box.y + box.height).toBeLessThanOrEqual(
+            (name?.y ?? 0) + 1
+        );
+        expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(390);
+    }
+});
+
+test('@m3u on the PC, a long group’s name ends in « … » inside its box', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openGroupAndPlay(page, LONG);
+
+    const title = header(page).locator('.category-title');
+    await expect
+        .poll(() => fit(title))
+        .toEqual({ leavesItsBox: false, shortened: true });
+    await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+    await expect
+        .poll(() => fit(header(page).locator('.category-subtitle')))
+        .toEqual(WHOLE);
+
+    // Name above count, beside the buttons, as before.
+    const name = await title.boundingBox();
+    const back = await header(page).locator('button').first().boundingBox();
+    expect(name?.x ?? 0).toBeGreaterThanOrEqual(
+        (back?.x ?? 999) + (back?.width ?? 0) - 8
+    );
+});

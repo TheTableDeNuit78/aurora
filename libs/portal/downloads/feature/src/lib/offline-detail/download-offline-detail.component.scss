@@ -1,0 +1,464 @@
+@use '../../../../../../ui/styles/focus-ring';
+
+// 3R-ECRANS-IPTVNATOR (Hugo, 19 Dec 2026 at 01:12): a downloaded title's
+// sheet is drawn as the series sheet it stands for. Its buttons are that
+// sheet's own components; its seasons and its rows take the values of
+// `season-tabs.component.scss` (`look="text"`) and of
+// `episode-item.component.scss` (a list row).
+:host {
+    display: block;
+    height: 100%;
+    min-height: 0;
+}
+
+button,
+.offline-detail__portal-action {
+    -webkit-app-region: no-drag;
+}
+
+.offline-detail__available {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+}
+
+.offline-detail__portal-action {
+    display: inline-flex;
+}
+
+.offline-detail__visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.offline-detail__episodes {
+    // One sheet shows at a time: a single line under a single chosen season.
+    --offline-hover-bg: var(--app-card-hover-bg, #252b3a);
+    --offline-faint: var(--app-eyebrow-color, #6b7494);
+
+    display: block;
+    padding: 24px 0 40px;
+}
+
+// ============================================================================
+// Seasons
+// ============================================================================
+
+.offline-detail__season-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-bottom: 12px;
+}
+
+// A 3 px violet line under the chosen word, between its 12 px insides,
+// sliding to the next one in 300 ms.
+.offline-detail__season-tabs {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+
+    &::after {
+        content: '';
+        position: absolute;
+        position-anchor: --offline-season;
+        top: calc(anchor(bottom) - 3px);
+        right: calc(anchor(right) + 12px);
+        left: calc(anchor(left) + 12px);
+        height: 3px;
+        border-radius: 3px;
+        background: var(
+            --app-series-season-line,
+            var(--app-selection-color, #7c5cff)
+        );
+        pointer-events: none;
+        transition-property: left, right, top;
+        transition-duration: 300ms;
+        transition-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+    }
+}
+
+.offline-detail__season-tab {
+    position: relative;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--app-muted-color, #9494a4);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.3;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 130ms ease;
+
+    &:hover {
+        background: var(--app-card-hover-bg, #24242e);
+        color: var(--app-heading-color, #eeeef2);
+    }
+
+    &--selected,
+    &--selected:hover {
+        background: none;
+        color: var(--app-heading-color, #eeeef2);
+        font-weight: 600;
+        anchor-name: --offline-season;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.offline-detail__season-count {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.55;
+}
+
+.offline-detail__season-total {
+    margin-left: auto;
+    color: var(--app-muted-color, #9494a4);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+// ============================================================================
+// Episodes
+// ============================================================================
+
+.offline-detail__episode-list {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 18px;
+    background: var(--app-series-episodes-bg, var(--app-widget-bg));
+}
+
+.offline-detail__episode {
+    position: relative;
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr) 136px 72px auto;
+    align-items: center;
+    column-gap: 15px;
+    min-width: 0;
+    padding: 8px 18px;
+    border-bottom: 1px solid
+        var(
+            --app-series-episode-line,
+            color-mix(in srgb, var(--app-on-surface) 7%, transparent)
+        );
+    color: var(--app-heading-color, #d8dce8);
+    cursor: pointer;
+    transition:
+        background-color 130ms ease,
+        padding-left 130ms ease;
+
+    &:hover,
+    &:focus-within {
+        background: var(--offline-hover-bg);
+
+        .offline-detail__play {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    &:hover {
+        padding-left: 22px;
+    }
+}
+
+// The whole row plays: a click anywhere outside « ⋯ », or Enter once Tab has
+// landed here.
+.offline-detail__target {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
+
+    &:disabled {
+        cursor: progress;
+    }
+
+    &:focus-visible ~ .offline-detail__main .offline-detail__episode-title {
+        text-decoration: underline;
+    }
+
+    &:disabled ~ .offline-detail__episode-actions {
+        opacity: 0.45;
+    }
+}
+
+.offline-detail__thumb {
+    position: relative;
+    box-sizing: border-box;
+    height: 84px;
+    overflow: hidden;
+    border: var(
+        --app-series-episode-still-border,
+        1px solid color-mix(in srgb, var(--app-on-surface) 12%, transparent)
+    );
+    border-radius: 8px;
+    background: var(
+        --app-series-episode-still-bg,
+        color-mix(in srgb, var(--app-on-surface) 8%, transparent)
+    );
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+// No image at all: the episode's number.
+.offline-detail__still-number {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    color: var(--app-faint-color, var(--offline-faint));
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.offline-detail__play {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(14, 14, 18, 0.55);
+    color: #fff;
+    opacity: 0;
+    transform: scale(0.8);
+    transition:
+        opacity 130ms ease,
+        transform 220ms cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+
+.offline-detail__play-glyph {
+    display: block;
+    width: 14px;
+    height: 14px;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='6 3 20 12 6 21 6 3'/%3E%3C/svg%3E")
+        center / 14px 14px no-repeat;
+}
+
+.offline-detail__main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.offline-detail__coordinate {
+    flex: none;
+    color: var(--app-series-episode-number, var(--offline-faint));
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.offline-detail__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.offline-detail__episode-title,
+.offline-detail__plot {
+    margin: 0;
+    overflow: hidden;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+// Over the row's target, so the mouse reaches it: underlined while hovered.
+.offline-detail__episode-title {
+    position: relative;
+    z-index: 2;
+    align-self: flex-start;
+    max-width: 100%;
+    font-size: 14px;
+    font-weight: 400;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.offline-detail__plot {
+    color: var(--app-series-episode-plot, var(--app-body-color, #8b93a8));
+    font-size: 12.5px;
+}
+
+.offline-detail__episode-available {
+    color: var(--app-offline-color, var(--offline-faint));
+    font-size: 12.5px;
+    line-height: 1.5;
+    text-align: right;
+}
+
+.offline-detail__episode-size {
+    color: var(--app-series-episode-time, var(--offline-faint));
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+    text-align: right;
+    white-space: nowrap;
+}
+
+// The slot lets a click through to the row's target, under ▶.
+.offline-detail__episode-actions {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    pointer-events: none;
+
+    > button {
+        pointer-events: auto;
+    }
+}
+
+.offline-detail__action {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 35px;
+    height: 27px;
+    padding: 5px 9px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: none;
+    color: var(--app-heading-color, #d8dce8);
+    cursor: pointer;
+
+    mat-icon {
+        width: 15px;
+        height: 15px;
+        font-size: 15px;
+        line-height: 15px;
+    }
+
+    &:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--app-on-surface) 12%, transparent);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
+
+    &:disabled {
+        cursor: default;
+    }
+
+    &--filled {
+        border-color: var(--app-series-episode-button-line, transparent);
+        background: var(--app-series-episode-button-bg, transparent);
+    }
+}
+
+// ============================================================================
+// A file or a title that is not there any more
+// ============================================================================
+
+.offline-detail__not-found-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    color: var(--app-body-color);
+
+    p {
+        flex: 1 0 100%;
+        margin: 0;
+        text-align: center;
+    }
+}
+
+// Narrow details pane: the state, the size and the buttons go under the text,
+// as on the series sheet.
+@container detail (max-width: 640px) {
+    .offline-detail__episode {
+        grid-template-columns: 112px auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            'thumb main main main'
+            'thumb size state actions';
+        column-gap: 12px;
+        row-gap: 2px;
+    }
+
+    .offline-detail__thumb {
+        grid-area: thumb;
+        height: auto;
+        aspect-ratio: 16 / 9;
+    }
+
+    .offline-detail__main {
+        grid-area: main;
+    }
+
+    .offline-detail__episode-size {
+        grid-area: size;
+        text-align: left;
+    }
+
+    .offline-detail__episode-available {
+        grid-area: state;
+        text-align: left;
+    }
+
+    .offline-detail__episode-actions {
+        grid-area: actions;
+    }
+}
+
+@container detail (max-width: 480px) {
+    .offline-detail__episode {
+        grid-template-columns: 96px auto minmax(0, 1fr) auto;
+        padding: 8px 8px 8px 4px;
+
+        &:hover {
+            padding-left: 8px;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .offline-detail__season-tabs::after,
+    .offline-detail__episode,
+    .offline-detail__play {
+        transition: none;
+    }
+}

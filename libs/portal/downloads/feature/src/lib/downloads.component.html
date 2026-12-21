@@ -1,0 +1,322 @@
+<section class="downloads" aria-labelledby="downloads-title">
+    <!-- The old Aurora's `PageHeader`: the title alone on the left. -->
+    <header class="downloads__header" data-test-id="downloads-header">
+        <h1 id="downloads-title" class="downloads__title">
+            {{ 'DOWNLOADS.TITLE' | translate }}
+        </h1>
+
+        @if (isAvailable()) {
+            <div class="downloads__header-actions">
+                <!-- C200 b: the page's own field while the bar's
+                     magnifier looks through the whole account; « Sur le
+                     disque » has its own title filter. -->
+                @if (!diskTab() && showPageSearch() && listSearch; as list) {
+                    <app-list-search-field
+                        class="downloads__search"
+                        [value]="list.query()"
+                        (valueInput)="list.input($event)"
+                    />
+                }
+                <div
+                    class="downloads__folder"
+                    data-test-id="downloads-folder"
+                    [matTooltip]="
+                        downloadFolder() || ('DOWNLOADS.NO_FOLDER' | translate)
+                    "
+                    [attr.title]="downloadFolder() || null"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="folder_open" />
+                    @if (downloadFolder(); as folder) {
+                        <span
+                            class="downloads__folder-path"
+                            [attr.aria-label]="folder"
+                        >
+                            @if (downloadFolderParts().prefix) {
+                                <span
+                                    class="downloads__folder-prefix"
+                                    aria-hidden="true"
+                                >
+                                    {{ downloadFolderParts().prefix }}
+                                </span>
+                            }
+                            <span
+                                class="downloads__folder-tail"
+                                aria-hidden="true"
+                            >
+                                {{ downloadFolderParts().tail }}
+                            </span>
+                        </span>
+                    } @else {
+                        <span>{{ 'DOWNLOADS.NO_FOLDER' | translate }}</span>
+                    }
+                </div>
+                <button
+                    type="button"
+                    class="downloads__btn downloads__btn--ghost"
+                    data-test-id="downloads-change-folder"
+                    (click)="changeFolder()"
+                >
+                    {{ 'DOWNLOADS.CHANGE_FOLDER' | translate }}
+                </button>
+                <!-- « Effacer les échoués » (C214 a): what failed, was
+                     canceled or left the disk — never a file on the disk. -->
+                @if (!diskTab() && model().hasClearable) {
+                    <button
+                        type="button"
+                        class="downloads__btn"
+                        data-test-id="downloads-clear-finished"
+                        [disabled]="isClearing()"
+                        (click)="clearFinished()"
+                    >
+                        {{ 'DOWNLOADS.CLEAR_FINISHED' | translate }}
+                    </button>
+                }
+            </div>
+        }
+    </header>
+
+    @if (isAvailable()) {
+        <!-- C205 b: one « Téléchargements », two tabs; the Library page is
+             « Sur le disque » now (C215 a). -->
+        <div
+            class="downloads__tabs"
+            role="tablist"
+            data-test-id="downloads-tabs"
+            [attr.aria-label]="'DOWNLOADS.TABS.LABEL' | translate"
+        >
+            <button
+                #activeTabButton
+                type="button"
+                role="tab"
+                id="downloads-tab-active"
+                class="downloads__tab"
+                data-test-id="downloads-tab-active"
+                aria-controls="downloads-panel-active"
+                [class.is-selected]="!diskTab()"
+                [attr.aria-selected]="!diskTab()"
+                [attr.tabindex]="diskTab() ? -1 : 0"
+                (click)="chooseTab('active')"
+                (keydown.arrowRight)="chooseTab('disk'); diskTabButton.focus()"
+                (keydown.arrowLeft)="chooseTab('disk'); diskTabButton.focus()"
+            >
+                {{ 'DOWNLOADS.TABS.ACTIVE' | translate }}
+                <span class="downloads__tab-count">{{ activeTabCount() }}</span>
+            </button>
+            <button
+                #diskTabButton
+                type="button"
+                role="tab"
+                id="downloads-tab-disk"
+                class="downloads__tab"
+                data-test-id="downloads-tab-disk"
+                aria-controls="downloads-panel-disk"
+                [class.is-selected]="diskTab()"
+                [attr.aria-selected]="diskTab()"
+                [attr.tabindex]="diskTab() ? 0 : -1"
+                (click)="chooseTab('disk')"
+                (keydown.arrowRight)="
+                    chooseTab('active'); activeTabButton.focus()
+                "
+                (keydown.arrowLeft)="
+                    chooseTab('active'); activeTabButton.focus()
+                "
+            >
+                {{ 'DOWNLOADS.TABS.DISK' | translate }}
+                <span class="downloads__tab-count">{{
+                    model().tabCounts.disk
+                }}</span>
+            </button>
+        </div>
+    }
+
+    @if (diskTab() && isAvailable()) {
+        <app-download-disk-tab
+            [entities]="model().disk"
+            [loaded]="libraryLoaded()"
+            [pendingIds]="pendingIds()"
+            [rescanState]="rescanState()"
+            (itemAction)="runAction($event)"
+            (openRequested)="openOfflineDetail($event)"
+            (episodesOpened)="openDownloadedSeries($event)"
+            (rescanRequested)="rescanLibrary()"
+            (removeMany)="removeLibraryItems($event)"
+        />
+    } @else {
+        <div
+            class="downloads__panel"
+            id="downloads-panel-active"
+            data-test-id="downloads-panel-active"
+            [attr.role]="isAvailable() ? 'tabpanel' : null"
+            [attr.aria-labelledby]="
+                isAvailable() ? 'downloads-tab-active' : null
+            "
+        >
+            @if (isAvailable()) {
+                <app-download-throughput-panel
+                    class="downloads__throughput"
+                    [snapshot]="throughput()"
+                >
+                    <app-download-speed-test
+                        [playlistId]="playlistId()"
+                        [record]="throughput().record"
+                        [busy]="throughput().busy"
+                    />
+                </app-download-throughput-panel>
+            }
+
+            @if (
+                isAvailable() &&
+                playlistsLoaded() &&
+                (!hasNoPlaylists() || hasScopedDownloads())
+            ) {
+                <nav
+                    class="downloads__filters"
+                    data-test-id="downloads-filters"
+                    [attr.aria-label]="'DOWNLOADS.FILTER.LABEL' | translate"
+                >
+                    <div class="downloads__filter-track">
+                        @for (
+                            category of categories();
+                            track category.category_id
+                        ) {
+                            <button
+                                type="button"
+                                class="downloads__filter"
+                                [class.is-selected]="
+                                    selectedCategoryId() ===
+                                    category.category_id
+                                "
+                                [attr.aria-pressed]="
+                                    selectedCategoryId() ===
+                                    category.category_id
+                                "
+                                [attr.data-test-id]="
+                                    'downloads-filter-' + category.category_id
+                                "
+                                (click)="setFilter(category.category_id)"
+                            >
+                                <span>{{ category.category_name }}</span>
+                                <span class="downloads__filter-count">{{
+                                    category.count
+                                }}</span>
+                            </button>
+                        }
+                    </div>
+                </nav>
+            }
+
+            <main class="downloads__content" data-test-id="downloads-content">
+                @if (!isAvailable()) {
+                    <div class="downloads__message">
+                        <mat-icon
+                            aria-hidden="true"
+                            svgIcon="desktop_access_disabled"
+                        />
+                        <h2>{{ 'DOWNLOADS.NOT_AVAILABLE' | translate }}</h2>
+                        <p>{{ 'DOWNLOADS.DESKTOP_ONLY' | translate }}</p>
+                    </div>
+                } @else if (!playlistsLoaded() || showDownloadSkeleton()) {
+                    <div
+                        class="downloads__skeleton"
+                        aria-live="polite"
+                        aria-busy="true"
+                    >
+                        <span class="downloads__sr-only">{{
+                            'CHANNELS.LOADING' | translate
+                        }}</span>
+                        @for (slot of skeletonItems; track slot) {
+                            <div
+                                class="downloads__skeleton-row"
+                                aria-hidden="true"
+                            >
+                                <span class="downloads__skeleton-poster"></span>
+                                <span class="downloads__skeleton-copy"></span>
+                                <span class="downloads__skeleton-action"></span>
+                            </div>
+                        }
+                        <div
+                            class="downloads__skeleton-library"
+                            data-test-id="downloads-library-skeleton"
+                            aria-hidden="true"
+                        >
+                            <span class="downloads__skeleton-heading"></span>
+                            <div class="downloads__skeleton-cards">
+                                @for (card of skeletonCards; track card) {
+                                    <div class="downloads__skeleton-card">
+                                        <span
+                                            class="downloads__skeleton-card-artwork"
+                                        ></span>
+                                        <span
+                                            class="downloads__skeleton-card-copy"
+                                        ></span>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                } @else if (hasNoPlaylists() && !hasScopedDownloads()) {
+                    <app-empty-state
+                        type="no-data"
+                        icon="download_for_offline"
+                        titleKey="DOWNLOADS.NO_PLAYLISTS_TITLE"
+                        descriptionKey="DOWNLOADS.NO_PLAYLISTS_BODY"
+                        primaryActionLabelKey="HOME.PLAYLISTS.ADD_YOUR_FIRST"
+                        secondaryActionLabelKey="WORKSPACE.SHELL.GO_TO_SOURCES"
+                        (primaryActionClicked)="addPlaylist()"
+                        (secondaryActionClicked)="goToSources()"
+                    />
+                } @else if (!hasScopedDownloads()) {
+                    <!-- The old Aurora's `.state`: one line, centred. -->
+                    <div
+                        class="downloads__state"
+                        data-test-id="downloads-empty"
+                    >
+                        {{ 'DOWNLOADS.EMPTY' | translate }}
+                    </div>
+                } @else if (!hasScopedActive()) {
+                    <!-- Nothing running nor to look at: the files are in
+                         « Sur le disque », one click away. -->
+                    <div
+                        class="downloads__state"
+                        data-test-id="downloads-active-empty"
+                    >
+                        <span>{{
+                            'DOWNLOADS.TABS.ACTIVE_EMPTY' | translate
+                        }}</span>
+                        <button
+                            type="button"
+                            class="downloads__btn downloads__btn--ghost"
+                            data-test-id="downloads-active-empty-open-disk"
+                            (click)="chooseTab('disk')"
+                        >
+                            {{ 'DOWNLOADS.TABS.OPEN_DISK' | translate }}
+                        </button>
+                    </div>
+                } @else if (!hasVisibleDownloads()) {
+                    <div class="downloads__message downloads__message--compact">
+                        <mat-icon aria-hidden="true" svgIcon="search_off" />
+                        <h2>{{ 'DOWNLOADS.NO_FILTER_MATCH' | translate }}</h2>
+                        <p>
+                            {{ 'DOWNLOADS.NO_FILTER_MATCH_HINT' | translate }}
+                        </p>
+                    </div>
+                } @else {
+                    <!-- « En cours (N) » then « Historique »: what failed,
+                         was canceled or left the disk; the files on the
+                         disk are in « Sur le disque ». -->
+                    <app-download-queue
+                        [activeItems]="model().active"
+                        [historyItems]="model().history"
+                        [pendingIds]="pendingIds()"
+                        [rateOf]="rateOf"
+                        [canMove]="canMove()"
+                        [waitsBehindActive]="waitsBehindActive()"
+                        (itemAction)="runAction($event)"
+                        (openRequested)="openInLibrary($event)"
+                        (offlineRequested)="openOfflineDetail($event)"
+                    />
+                }
+            </main>
+        </div>
+    }
+</section>

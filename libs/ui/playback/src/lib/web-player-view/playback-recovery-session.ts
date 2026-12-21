@@ -1,0 +1,128 @@
+import { signal, type Signal } from '@angular/core';
+import type { InlinePlaybackPlayer } from '@iptvnator/playback/util';
+
+export interface PlaybackBinding {
+    readonly generation: number;
+    readonly target: InlinePlaybackPlayer;
+}
+
+export class PlaybackRecoverySession {
+    private readonly switchPendingState = signal(false);
+    private readonly activeBindingState = signal<PlaybackBinding | null>(null);
+    private readonly sessionKey = signal<string | null>(null);
+    private readonly generation = signal(0);
+    private readonly resumePosition = signal<number | null>(null);
+    private sourceRevision: symbol | null = null;
+
+    public readonly switchPending: Signal<boolean> =
+        this.switchPendingState.asReadonly();
+    public readonly activeBinding: Signal<PlaybackBinding | null> =
+        this.activeBindingState.asReadonly();
+
+    syncSession(key: string): boolean {
+        if (this.sessionKey() === key) {
+            return false;
+        }
+
+        this.sessionKey.set(key);
+        this.switchPendingState.set(false);
+        this.resumePosition.set(null);
+        this.sourceRevision = null;
+        this.activeBindingState.set(null);
+        this.generation.update((generation) => generation + 1);
+        return true;
+    }
+
+    syncSourceRevision(revision: symbol): boolean {
+        if (this.sourceRevision === revision) {
+            return false;
+        }
+
+        this.sourceRevision = revision;
+        this.resumePosition.set(null);
+        return true;
+    }
+
+    beginPlayback(target: InlinePlaybackPlayer): PlaybackBinding {
+        const generation = this.generation() + 1;
+        const binding: PlaybackBinding = Object.freeze({
+            generation,
+            target,
+        });
+        this.generation.set(generation);
+        this.activeBindingState.set(binding);
+        return binding;
+    }
+
+    clearPlaybackBinding(): void {
+        this.invalidatePlaybackBinding();
+    }
+
+    endPlayback(): void {
+        this.switchPendingState.set(false);
+        this.invalidatePlaybackBinding();
+    }
+
+    recordFailure(binding: PlaybackBinding): boolean {
+        if (!this.accepts(binding)) {
+            return false;
+        }
+
+        this.switchPendingState.set(false);
+        return true;
+    }
+
+    recordTimeUpdate(
+        event: { readonly currentTime: number; readonly duration: number },
+        isLive: boolean
+    ): void {
+        if (
+            !isLive &&
+            Number.isFinite(event.currentTime) &&
+            event.currentTime >= 0
+        ) {
+            this.resumePosition.set(event.currentTime);
+        }
+    }
+
+    beginRetry(): boolean {
+        if (this.switchPendingState() || this.activeBindingState() === null) {
+            return false;
+        }
+
+        this.switchPendingState.set(true);
+        this.invalidatePlaybackBinding();
+        return true;
+    }
+
+    settle(binding: PlaybackBinding): void {
+        if (this.accepts(binding)) {
+            this.switchPendingState.set(false);
+        }
+    }
+
+    resumeStartTime(inputStartTime: number, isLive: boolean): number {
+        if (isLive) {
+            return 0;
+        }
+
+        const position = this.resumePosition();
+        return position !== null && Number.isFinite(position) && position >= 0
+            ? position
+            : inputStartTime;
+    }
+
+    accepts(binding: PlaybackBinding): boolean {
+        const activeBinding = this.activeBindingState();
+        return (
+            activeBinding !== null &&
+            activeBinding.generation === binding.generation &&
+            activeBinding.target === binding.target
+        );
+    }
+
+    private invalidatePlaybackBinding(): void {
+        this.generation.update((generation) => generation + 1);
+        this.activeBindingState.set(null);
+    }
+}

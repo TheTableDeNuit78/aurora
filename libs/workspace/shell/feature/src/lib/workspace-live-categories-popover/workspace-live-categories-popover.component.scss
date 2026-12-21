@@ -1,0 +1,42 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+
+// Height-capped by the overlay to the space below the anchor: the embedded
+// panel's own list scrolls, header and footer stay put.
+//
+// Aurora's floating panel (3R-ECRAN-DIRECT-FENETRE-CATEGORIES-F1): the TV
+// bar's episodes card wears it too — the widget surface, the menu's hairline,
+// the popover shadow, a 12px radius. The padding keeps every row clear of the
+// rounded corners, so nothing needs clipping: the host stays unclipped, a
+// rounded clip over the list's scroller would cost a mask layer.
+:host {
+    @include controls.floating-panel;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 100%;
+    width: 300px;
+    padding: 8px 6px 6px;
+}
+
+.popover-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+// The floating panel's own hairline, mirrored: its header has it under, this
+// footer above.
+.popover-footer {
+    flex: none;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--app-widget-header-border);
+}
+
+// A secondary way back to the rail: the kit's ghost text action, not an
+// accent link, across the panel's width.
+.popover-footer__action {
+    @include controls.ghost-button(sm);
+    width: 100%;
+    justify-content: flex-start;
+}

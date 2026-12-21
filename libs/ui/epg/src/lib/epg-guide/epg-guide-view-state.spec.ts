@@ -1,0 +1,239 @@
+import { TestBed } from '@angular/core/testing';
+import { EpgProgram } from '@iptvnator/shared/interfaces';
+import { getTodayEpgDateKey } from '../epg-date';
+import {
+    EPG_GUIDE_DENSITY_KEY,
+    EPG_GUIDE_ONLY_WITH_EPG_KEY,
+    EPG_GUIDE_SPAN_KEY,
+    EPG_GUIDE_ZOOM_KEY,
+} from './epg-guide-preferences';
+import { EpgGuideChannel } from './epg-guide-source';
+import { EpgGuideViewState } from './epg-guide-view-state';
+
+const MINUTE_MS = 60_000;
+
+function channel(id: string, name = `Channel ${id}`): EpgGuideChannel {
+    return { id, number: 1, name, logoUrl: null, epgKey: id };
+}
+
+function create(): EpgGuideViewState {
+    return TestBed.runInInjectionContext(() => new EpgGuideViewState());
+}
+
+describe('EpgGuideViewState', () => {
+    let state: EpgGuideViewState;
+
+    beforeEach(() => {
+        localStorage.clear();
+        TestBed.configureTestingModule({});
+    });
+
+    afterEach(() => {
+        state?.destroy();
+    });
+
+    it('starts from the persisted preferences and writes changes back', () => {
+        localStorage.setItem(EPG_GUIDE_DENSITY_KEY, 'compact');
+        localStorage.setItem(EPG_GUIDE_SPAN_KEY, '1');
+        localStorage.setItem(EPG_GUIDE_ONLY_WITH_EPG_KEY, '1');
+
+        state = create();
+        expect(state.density()).toBe('compact');
+        expect(state.spanHours()).toBe(1);
+        expect(state.onlyWithEpg()).toBe(true);
+        expect(state.rowHeightPx()).toBe(44);
+
+        state.spanHours.set(5);
+        state.density.set('comfortable');
+        TestBed.tick();
+
+        expect(localStorage.getItem(EPG_GUIDE_SPAN_KEY)).toBe('5');
+        expect(localStorage.getItem(EPG_GUIDE_DENSITY_KEY)).toBe('comfortable');
+    });
+
+    // C65 A (1): the span sets the zoom, and IPTVnator's stored slider zoom is
+    // kept — written back as read, never replaced by the zoom the span makes.
+    it("keeps the slider's stored zoom while the span sets the zoom", () => {
+        localStorage.setItem(EPG_GUIDE_ZOOM_KEY, '300');
+
+        state = create();
+        TestBed.tick();
+        expect(state.zoom()).toBe(240);
+        expect(localStorage.getItem(EPG_GUIDE_ZOOM_KEY)).toBe('300');
+
+        state.laneWidthPx.set(1046);
+        state.spanHours.set(1);
+        TestBed.tick();
+        expect(state.zoom()).toBe(1046);
+        expect(localStorage.getItem(EPG_GUIDE_SPAN_KEY)).toBe('1');
+        expect(localStorage.getItem(EPG_GUIDE_ZOOM_KEY)).toBe('300');
+    });
+
+    // C65 A (1): the chosen span fills the measured lane; before the viewport
+    // has measured itself, 2 h 30 reads the old default 240px/h.
+    it('derives the zoom from the chosen span and the measured lane', () => {
+        state = create();
+        expect(state.spanHours()).toBe(2.5);
+        expect(state.laneWidthPx()).toBe(0);
+        expect(state.zoom()).toBe(240);
+
+        state.laneWidthPx.set(1046);
+        expect(state.zoom()).toBeCloseTo(418.4, 5);
+        state.spanHours.set(1);
+        expect(state.zoom()).toBe(1046);
+        state.spanHours.set(5);
+        expect(state.zoom()).toBeCloseTo(209.2, 5);
+        // The ruler, the track and the rows follow it.
+        expect(state.trackWidthPx()).toBeCloseTo(24 * 209.2, 5);
+        expect(state.ticks()[1].leftPx).toBeCloseTo(209.2 / 2, 5);
+
+        // A lane too narrow for 5 h keeps the slider's narrowest hour.
+        state.laneWidthPx.set(400);
+        expect(state.zoom()).toBe(120);
+    });
+
+    it('filters rows by name and by EPG coverage', () => {
+        state = create();
+        const rows = [channel('a', 'News HD'), channel('b', 'Sports')];
+        const covered = new Set(['b']);
+        const isCovered = (id: string) => covered.has(id);
+
+        expect(state.filterRows(rows, isCovered)).toEqual(rows);
+
+        state.filter.set('  NEWS ');
+        expect(state.filterRows(rows, isCovered).map((row) => row.id)).toEqual([
+            'a',
+        ]);
+
+        state.filter.set('');
+        state.onlyWithEpg.set(true);
+        expect(state.filterRows(rows, isCovered).map((row) => row.id)).toEqual([
+            'b',
+        ]);
+    });
+
+    it('steps the day and returns to today', () => {
+        state = create();
+        const today = state.dayKey();
+
+        state.stepDay('next');
+        expect(state.dayKey()).not.toBe(today);
+        expect(state.axis().dayKey).toBe(state.dayKey());
+
+        state.goToToday();
+        expect(state.dayKey()).toBe(getTodayEpgDateKey());
+    });
+
+    it('hides the now-line once it scrolls behind the channel column', () => {
+        state = create();
+        const nowX = state.nowLeftPx();
+        expect(nowX).not.toBeNull();
+
+        state.scrollLeft.set(Number(nowX) - 10);
+        expect(state.nowLineLeftPx()).toBe(10);
+
+        state.scrollLeft.set(Number(nowX) + 10);
+        expect(state.nowLineLeftPx()).toBeNull();
+    });
+
+    // T11, Idée 2: the hour under the now badge hides its words.
+    it('names the hours the now badge lies over, and none off today', () => {
+        state = create();
+        const startMs = state.axis().startMs;
+        state.nowMs.set(startMs + (11 * 60 + 12) * MINUTE_MS);
+        expect([...state.coveredTicks()]).toEqual([
+            startMs + 11 * 60 * MINUTE_MS,
+        ]);
+
+        state.nowMs.set(startMs + (11 * 60 + 20) * MINUTE_MS);
+        expect([...state.coveredTicks()]).toEqual([]);
+
+        state.stepDay('next');
+        expect(state.nowLeftPx()).toBeNull();
+        expect(state.coveredTicks().size).toBe(0);
+    });
+
+    // C65 A (5): just after midnight the badge no longer goes under the
+    // channel column; the hours it lies over follow where it is drawn.
+    it('draws the now badge whole in the lane, and hides the hours under it there', () => {
+        state = create();
+        state.laneWidthPx.set(1092);
+        state.spanHours.set(5);
+        const startMs = state.axis().startMs;
+        state.nowMs.set(startMs + 3 * MINUTE_MS);
+        expect(state.nowLeftPx()).toBeCloseTo(10.92, 5);
+        expect(state.nowBadgeLeftPx()).toBe(24);
+        expect([...state.coveredTicks()]).toEqual([startMs]);
+
+        // At 00:16 the line is past the badge's half: centred again, as before.
+        state.nowMs.set(startMs + 16 * MINUTE_MS);
+        expect(state.nowBadgeLeftPx()).toBe(state.nowLeftPx());
+
+        // 23:58, the lane at the day's end: whole on the right too.
+        state.nowMs.set(startMs + (23 * 60 + 58) * MINUTE_MS);
+        state.scrollLeft.set(state.trackWidthPx() - 1092);
+        expect(state.nowBadgeLeftPx()).toBeCloseTo(
+            state.trackWidthPx() - 24,
+            5
+        );
+
+        // 11:22 scrolled 2px from the column: centred, the badge would lie
+        // over no hour; kept whole, it lies over 11:30, whose words hide.
+        state.nowMs.set(startMs + (11 * 60 + 22) * MINUTE_MS);
+        state.scrollLeft.set(Number(state.nowLeftPx()) - 2);
+        expect(state.nowBadgeLeftPx()).toBeCloseTo(state.scrollLeft() + 24, 5);
+        expect([...state.coveredTicks()]).toEqual([
+            startMs + (11 * 60 + 30) * MINUTE_MS,
+        ]);
+
+        state.stepDay('next');
+        expect(state.nowBadgeLeftPx()).toBeNull();
+    });
+
+    it('lays out a row against the current day, zoom and clock', () => {
+        state = create();
+        const startMs = state.axis().startMs + 10 * 60 * MINUTE_MS;
+        state.nowMs.set(startMs + 5 * MINUTE_MS);
+        const program: EpgProgram = {
+            start: new Date(startMs).toISOString(),
+            stop: new Date(startMs + 30 * MINUTE_MS).toISOString(),
+            channel: 'a',
+            title: 'On now',
+            desc: null,
+            category: null,
+        };
+
+        const blocks = state.blocksFor([program], 0);
+
+        expect(blocks).toHaveLength(1);
+        expect(blocks[0].block.when).toBe('now');
+        // 10 hours into the day at the default 240px/hour zoom, 2px in.
+        expect(blocks[0].leftPx).toBeCloseTo(2402, 0);
+    });
+
+    it('knows where the visible lane ends, and nothing until it is measured', () => {
+        const state = create();
+        state.scrollLeft.set(500);
+        expect(state.visibleEndPx()).toBe(0);
+        state.laneWidthPx.set(1092);
+        expect(state.visibleEndPx()).toBe(1592);
+    });
+
+    it('stops its clock when destroyed', () => {
+        jest.useFakeTimers();
+        try {
+            state = create();
+            const first = state.nowMs();
+
+            jest.advanceTimersByTime(60_000);
+            expect(state.nowMs()).toBeGreaterThan(first);
+
+            const last = state.nowMs();
+            state.destroy();
+            jest.advanceTimersByTime(120_000);
+            expect(state.nowMs()).toBe(last);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+});

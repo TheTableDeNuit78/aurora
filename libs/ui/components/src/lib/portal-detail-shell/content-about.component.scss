@@ -1,0 +1,118 @@
+:host {
+    display: block;
+}
+
+// H26 4-3 (Hugo, 26 Nov 2026 at 23:48: « quand je regarde une serie/film
+// le a propos est decale a droite »): on the sheet's gutter, which its host
+// (`.shell__about`) gives it as the episodes and the rows get theirs — no
+// 1 400 px column centred inside it (IPTVnator's #1127), no inset of its
+// own: its divider and its text start and end where the player's do.
+.about {
+    padding: 24px 0 40px;
+    border-top: 1px solid var(--tag-border, rgba(255, 255, 255, 0.12));
+
+    &__heading {
+        font-size: 1.125rem;
+        font-weight: 700;
+        margin: 0 0 16px 0;
+        color: var(--text-primary, #fff);
+    }
+
+    &__body {
+        display: flex;
+        gap: 22px;
+        align-items: flex-start;
+    }
+
+    &__poster {
+        flex-shrink: 0;
+        width: 120px;
+        aspect-ratio: 2 / 3;
+        object-fit: cover;
+        border-radius: 10px;
+        box-shadow: var(--poster-shadow, 0 8px 40px rgba(0, 0, 0, 0.5));
+    }
+
+    &__info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    // The title and what follows it (« (2026) ») share one line, in the
+    // title's type; the heading itself keeps the title alone.
+    &__title-line {
+        font-size: 1rem;
+        font-weight: 600;
+        margin: 0 0 10px 0;
+        color: var(--text-primary, #fff);
+        overflow-wrap: anywhere;
+
+        // « (2026) » dim after the title, as in the sheet's heading
+        // (`content-hero`, the old h1): the same template fills both, and
+        // without this rule the year took the title's white here.
+        ::ng-deep .details__year {
+            color: var(--text-secondary);
+        }
+    }
+
+    &__title {
+        display: inline;
+        font: inherit;
+        margin: 0;
+    }
+
+    &__tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    &__description {
+        font-size: 0.9375rem;
+        line-height: 1.6;
+        color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+        margin: 0 0 14px 0;
+        max-width: 720px;
+    }
+
+    // The credit lines, then 16 px before the meta, as before the buttons
+    // in the hero.
+    &__credits {
+        margin-bottom: 16px;
+    }
+
+    &__meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px 32px;
+    }
+}
+
+// The stamped host templates reuse the hero markup classes; style them here
+// because component styles do not cross the template-outlet boundary.
+.about ::ng-deep .details__meta-item {
+    font-size: 0.875rem;
+
+    .label {
+        color: var(--text-muted, rgba(255, 255, 255, 0.5));
+        font-weight: 400;
+        margin-bottom: 2px;
+        display: block;
+    }
+
+    .value {
+        color: var(--text-primary, #fff);
+        font-weight: 500;
+    }
+}
+
+@media (max-width: 800px) {
+    .about {
+        padding: 20px 0 32px;
+
+        &__poster {
+            width: 92px;
+        }
+    }
+}

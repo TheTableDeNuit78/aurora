@@ -1,0 +1,23 @@
+:host {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+}
+
+// Where Direct's toolbar stands once the channels are there.
+.all-items-progress {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    margin: 0 var(--catalog-gutter, 20px) 16px
+        var(--catalog-aside, var(--catalog-gutter, 20px));
+    color: var(--app-muted-color);
+    font-size: 13px;
+
+    &__count {
+        font-variant-numeric: tabular-nums;
+    }
+}

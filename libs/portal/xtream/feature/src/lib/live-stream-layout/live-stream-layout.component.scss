@@ -1,0 +1,143 @@
+@use '@angular/material' as mat;
+@use '../../../../../../ui/styles/panel-header' as panel;
+@use '../../../../../../ui/styles/portal-layout' as portal;
+@use '../../../../../../ui/styles/epg-guide-dock' as guide;
+@use '../../../../../../ui/styles/portal-sidebar';
+@use '../../../../../../ui/styles/live-tiles-page' as live;
+
+@include portal.live-layout;
+@include guide.dock;
+
+// ─── The old page's entrance ───────────────────────────────────────────────
+// Direct arrives as the old `.page` (styles.css:966; `fadeUp`, :500-505;
+// direct.md:134-137): from 6px lower and transparent, in 220ms. Once a visit:
+// one route keeps this page through the categories (`matchLiveRoute`). It
+// keeps no transform once there (`backwards`), so nothing under it gets a new
+// containing block; still when the system asks for less motion. 16 ms in
+// (one 60 Hz frame, H26-5-8): the old fade's first frame was drawn at opacity
+// 0, an empty frame before Direct showed; this one's first frame already
+// shows the page, on the same curve and for the same length.
+:host {
+    animation: live-page-fade-up 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms
+        backwards;
+}
+
+@keyframes live-page-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :host {
+        animation: none;
+    }
+}
+
+// ─── Sidebar-header overrides ──────────────────────────────────────────────
+// Base .sidebar-header styles come from portal-sidebar
+.sidebar-header button {
+    @include mat.form-field-density(-5);
+}
+
+// ─── Side-panel channel list ───────────────────────────────────────────────
+.sidebar {
+    app-portal-channels-list {
+        flex: 1;
+        overflow: hidden;
+        width: 100%;
+    }
+}
+
+// The old « Rechercher dans cette liste… » (C70 A): at the head of a
+// category's channels, across the list; over the tiles, the shared sheet's.
+.sidebar app-live-list-search.sidebar-list-search {
+    flex: none;
+    margin: 8px 12px 4px;
+}
+
+.live-loading-content {
+    align-self: stretch;
+    width: min(520px, 100%);
+    height: 100%;
+}
+
+.live-loading-content app-portal-channels-list {
+    display: block;
+    height: 100%;
+}
+
+// The page of tiles: its header, toolbar and grid, drawn as every account.
+@include live.page;
+
+// Floats over the header's leading edge (the header reserves the room) so
+// it can stay one element while the view swaps between loading and ready.
+.all-items-show-categories {
+    position: absolute;
+    // Clear of the bar's band where the page runs under it (the showcase).
+    top: calc(var(--workspace-under-bar, 0px) + 6px);
+    inset-inline-start: 12px;
+    z-index: 6;
+    app-region: no-drag;
+}
+
+.category-title {
+    @include panel.standard-panel-title();
+}
+
+// C236 a: under the player, once the stream playing failed — the channel's
+// other versions, one line, between the player and its guide; it takes its
+// own height and leaves the rest to the player, as the guide does.
+.live-versions {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+.live-versions__label {
+    color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
+}
+
+.live-versions__choice {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+// 3R-ROND-LECTEUR: the row's spinner (`.channel-list-item-starting`) in the
+// middle of the player, in the tile's dark round (`.grid-card-starting`); it
+// fades in after 300 ms, so a quick start never flashes it, and takes no
+// click. The player is its containing block only while the round is in the
+// page (its first, still transparent 300 ms included), so the player's frame
+// is untouched otherwise. On a phone the player is fixed, the round's box
+// already (3R-TEL-LECTEUR-DIRECT-F5): never `relative` there.
+.video-player:not(.live-player-phone):has(> .live-player-starting) {
+    position: relative;
+}
+
+.live-player-starting {
+    position: absolute;
+    inset: 0;
+    // Over the picture, under the player's own layers: its controls (2),
+    // their panels, its diagnostic (5).
+    z-index: 1;
+    margin: auto;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    pointer-events: none;
+    animation: live-player-starting-in 150ms ease-out 300ms forwards;
+}
+
+@keyframes live-player-starting-in {
+    to {
+        opacity: 1;
+    }
+}

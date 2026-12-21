@@ -1,0 +1,256 @@
+@use '../epg-theme' as *;
+
+// Ruler strip height (`.i2-heures`, Idée 2); the now-line clip layer starts
+// below it.
+$ruler-height: 32px;
+// Idée 2 (`notes/maquettes-validees/guide-tv.html`): the guide's panel and
+// its 5 % lines; only Aurora declares them.
+$guide-line: var(--app-guide-line, #{$line-strong});
+$guide-panel: var(--app-guide-panel, var(--app-content-bg));
+$faint: var(--app-faint-color, #{$text-tertiary});
+
+:host {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: $guide-panel;
+    color: $text-primary;
+    position: relative;
+}
+
+// Anchors the search results panel: the toolbar wraps in narrow windows, so
+// its height is not a constant the panel could be offset by.
+.epg-guide__head {
+    position: relative;
+    flex: 0 0 auto;
+    z-index: 20;
+}
+
+.epg-guide__grid {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+// `.i2-heures`: 32px, its line under it.
+.epg-guide__ruler {
+    display: flex;
+    height: $ruler-height;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    border-bottom: 1px solid $guide-line;
+    background: $guide-panel;
+    z-index: 4;
+}
+
+// `.c0`: « 6 chaînes sur 10 », 12px, faint, 8px 14px in.
+.epg-guide__corner {
+    flex: 0 0 var(--epg-guide-channel-col);
+    padding: 8px 14px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: $faint;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-right: 1px solid $guide-line;
+    box-sizing: border-box;
+}
+
+.epg-guide__ruler-clip {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+}
+
+.epg-guide__ruler-track {
+    position: relative;
+    height: 100%;
+    will-change: transform;
+}
+
+// `.piste span`: each half hour alike, 12px faint, top left of its line.
+.epg-guide__tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    padding: 8px 0 0 8px;
+    box-sizing: border-box;
+    border-left: 1px solid $guide-line;
+    font-size: 12px;
+    line-height: 1.35;
+    color: $faint;
+    font-variant-numeric: tabular-nums;
+
+    // Under the now badge: the words hide, the line stays.
+    &.is-covered {
+        color: transparent;
+    }
+}
+
+// `.h-now`: « 21:12 » on the prism, 20px, a pill.
+.epg-guide__now-badge {
+    position: absolute;
+    top: 6px;
+    transform: translateX(-50%);
+    height: 20px;
+    line-height: 20px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--app-guide-now-badge, #{$accent-live});
+    color: var(--app-guide-now-badge-ink, #fff);
+    font-size: 11.5px;
+    font-weight: 600;
+    z-index: 5;
+    font-variant-numeric: tabular-nums;
+}
+
+.epg-guide__viewport {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.epg-guide__now-clip {
+    position: absolute;
+    left: var(--epg-guide-channel-col);
+    right: 0;
+    top: $ruler-height;
+    bottom: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 3;
+}
+
+// `.i2-trait`: 2px, the prism top to bottom, its iris glow.
+.epg-guide__now-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--app-guide-now-line, #{$accent-live});
+    box-shadow: var(
+        --app-guide-now-glow,
+        0 0 10px color-mix(in srgb, #{$accent-live} 60%, transparent)
+    );
+}
+
+.epg-guide__no-rows {
+    position: sticky;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 48px 16px;
+    color: $text-tertiary;
+
+    mat-icon {
+        font-size: 32px;
+        width: 32px;
+        height: 32px;
+    }
+}
+
+// Idée 2 has no key strip under its grid: Aurora hides it
+// (`--app-guide-keys-display`); the keys themselves all still work.
+.epg-guide__keys {
+    display: var(--app-guide-keys-display, flex);
+    align-items: center;
+    gap: 18px;
+    height: 34px;
+    padding: 0 18px;
+    border-top: 1px solid $line;
+    font-size: 11px;
+    color: $text-tertiary;
+    flex: 0 0 auto;
+
+    @media (max-height: 400px) {
+        display: none;
+    }
+
+    kbd {
+        font: 10px $font-mono;
+        color: $text-secondary;
+        border: 1px solid $line-strong;
+        border-radius: 4px;
+        padding: 1px 5px;
+        margin-right: 5px;
+    }
+}
+
+.epg-guide__search-results {
+    position: absolute;
+    top: 100%;
+    right: 18px;
+    box-sizing: border-box;
+    width: 420px;
+    max-width: calc(100% - 36px);
+    max-height: 50vh;
+    overflow: auto;
+    z-index: 20;
+    background: $surface-1;
+    border: 1px solid $line-strong;
+    border-radius: 10px;
+    box-shadow: var(--app-popover-shadow);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    // Under its field (`.guide-toolbar__input--search`), inside the guide.
+    @supports (left: anchor(--epg-guide-search left)) {
+        right: auto;
+        left: clamp(
+            18px,
+            anchor(--epg-guide-search left),
+            calc(100% - 420px - 18px)
+        );
+    }
+}
+
+.epg-guide__search-result {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: $text-primary;
+    cursor: pointer;
+    font: inherit;
+
+    &:hover,
+    &:focus-visible {
+        background: $surface-3;
+        outline: none;
+    }
+}
+
+.epg-guide__search-title {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.epg-guide__search-meta {
+    font: 10.5px $font-mono;
+    color: $text-tertiary;
+}
+
+.epg-guide__search-empty {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 6px;
+    padding: 14px;
+    text-align: center;
+    color: $text-tertiary;
+    font-size: 12.5px;
+}

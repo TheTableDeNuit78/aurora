@@ -1,0 +1,200 @@
+import { computed, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { Router } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
+import { of, Subject } from 'rxjs';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+import {
+    XTREAM_DATA_SOURCE,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
+import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
+
+import { WorkspaceContextPanelComponent } from './workspace-context-panel.component';
+import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/workspace-shell-search-sync.service';
+
+/**
+ * C69 A (Hugo, 18 Nov 2026 at 14:00): the old « Catégories (N) », lit while
+ * categories are masked, N the ones shown (films.md § 2.2, item 4). The
+ * column knows what it shows; the masked ones only the manage dialog's read
+ * of every category (`getAllCategories`) counts.
+ */
+describe('WorkspaceContextPanelComponent: the categories shown while some are masked', () => {
+    let fixture: ComponentFixture<WorkspaceContextPanelComponent>;
+    const shown = signal([
+        { id: 0, category_id: '*', name: 'All' },
+        { id: 1, category_id: 1, name: 'News' },
+        { id: 2, category_id: 2, name: 'Sports' },
+        { id: 3, category_id: 3, name: 'Kids' },
+    ]);
+    const everyCategory = jest.fn();
+    const ready = signal('ready');
+    const loadingCategories = signal(false);
+    const settle = async (): Promise<void> => {
+        for (let turn = 0; turn < 5; turn += 1) {
+            TestBed.flushEffects();
+            await new Promise((resolve) => setTimeout(resolve));
+        }
+    };
+
+    beforeEach(async () => {
+        shown.set([
+            { id: 0, category_id: '*', name: 'All' },
+            { id: 1, category_id: 1, name: 'News' },
+            { id: 2, category_id: 2, name: 'Sports' },
+            { id: 3, category_id: 3, name: 'Kids' },
+        ]);
+        everyCategory.mockReset();
+        everyCategory.mockResolvedValue(new Array(5).fill({}));
+        ready.set('ready');
+        loadingCategories.set(false);
+        await TestBed.configureTestingModule({
+            imports: [WorkspaceContextPanelComponent, NoopAnimationsModule],
+            providers: [
+                {
+                    provide: WorkspaceShellSearchSyncService,
+                    useValue: { searchQuery: signal('') },
+                },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string) => key,
+                        get: (key: string) => of(key),
+                        stream: (key: string) => of(key),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
+                        currentLang: 'en',
+                        defaultLang: 'en',
+                    },
+                },
+                {
+                    provide: XtreamStore,
+                    useValue: {
+                        getCategoriesBySelectedType: shown,
+                        liveStreams: signal([]),
+                        getCategoryItemCounts: signal(new Map()),
+                        selectedCategoryId: signal(null),
+                        selectedTypeContentState: ready,
+                        selectedTypeContentReady: computed(
+                            () => ready() === 'ready'
+                        ),
+                        selectedTypeCountsReady: computed(
+                            () => ready() === 'ready'
+                        ),
+                        isImporting: signal(false),
+                        currentImportPhase: signal<string | null>(null),
+                        isLoadingCategories: loadingCategories,
+                        isContentBlocked: signal(false),
+                        setSelectedItem: jest.fn(),
+                        setSelectedCategory: jest.fn(),
+                        reloadCategories: jest.fn(),
+                    },
+                },
+                {
+                    provide: XTREAM_DATA_SOURCE,
+                    useValue: { getAllCategories: everyCategory },
+                },
+                { provide: StalkerStore, useValue: {} },
+                { provide: Router, useValue: { navigate: jest.fn() } },
+                { provide: MatDialog, useValue: { open: jest.fn() } },
+                {
+                    provide: WorkspaceShellContextDrawerService,
+                    useValue: { close: jest.fn(), isOpen: signal(false) },
+                },
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(WorkspaceContextPanelComponent);
+        fixture.componentRef.setInput('context', {
+            provider: 'xtreams',
+            playlistId: 'playlist-1',
+        });
+        fixture.componentRef.setInput('section', 'vod');
+    });
+
+    it('gives the 3 shown when 5 exist, reading every film category of the account', async () => {
+        fixture.componentRef.setInput('showcase', true);
+        fixture.detectChanges();
+        await settle();
+
+        expect(everyCategory).toHaveBeenCalledWith('playlist-1', 'movies');
+        expect(fixture.componentInstance.xtreamShownCategoryCount()).toBe(3);
+    });
+
+    // R6 (18 Nov 2026, R1's measure): opening Films read every category
+    // twice before the first page — the empty list, then the loaded one.
+    it('reads once, when the categories and the section are loaded', async () => {
+        ready.set('loading');
+        loadingCategories.set(true);
+        const loaded = shown();
+        shown.set([]);
+        fixture.componentRef.setInput('showcase', true);
+        fixture.detectChanges();
+        await settle();
+        expect(everyCategory).not.toHaveBeenCalled();
+
+        shown.set(loaded);
+        loadingCategories.set(false);
+        await settle();
+        expect(everyCategory).not.toHaveBeenCalled();
+
+        // Not in the turn that renders the first page either: after it.
+        ready.set('ready');
+        TestBed.flushEffects();
+        expect(everyCategory).not.toHaveBeenCalled();
+        await settle();
+        expect(everyCategory).toHaveBeenCalledTimes(1);
+        expect(fixture.componentInstance.xtreamShownCategoryCount()).toBe(3);
+    });
+
+    it('gives nothing when none is masked', async () => {
+        everyCategory.mockResolvedValue(new Array(3).fill({}));
+        fixture.componentRef.setInput('showcase', true);
+        fixture.detectChanges();
+        await settle();
+
+        expect(fixture.componentInstance.xtreamShownCategoryCount()).toBeNull();
+    });
+
+    it('reads again once the manage dialog changed what shows', async () => {
+        fixture.componentRef.setInput('showcase', true);
+        fixture.detectChanges();
+        await settle();
+
+        shown.update((list) => [
+            ...list,
+            { id: 4, category_id: 4, name: 'Music' },
+        ]);
+        await settle();
+
+        expect(everyCategory).toHaveBeenCalledTimes(2);
+        expect(fixture.componentInstance.xtreamShownCategoryCount()).toBe(4);
+    });
+
+    it('reads the series of the account on Series, the channels on Direct', async () => {
+        fixture.componentRef.setInput('showcase', true);
+        fixture.componentRef.setInput('section', 'series');
+        fixture.detectChanges();
+        await settle();
+        fixture.componentRef.setInput('section', 'live');
+        fixture.detectChanges();
+        await settle();
+
+        expect(everyCategory.mock.calls.map((call) => call[1])).toEqual([
+            'series',
+            'live',
+        ]);
+    });
+
+    it("reads nothing in IPTVnator's own column (no showcase)", async () => {
+        fixture.componentRef.setInput('showcase', false);
+        fixture.detectChanges();
+        await settle();
+
+        expect(everyCategory).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.xtreamShownCategoryCount()).toBeNull();
+    });
+});

@@ -1,0 +1,208 @@
+import {
+    computed,
+    signal,
+    untracked,
+    type Signal,
+    type WritableSignal,
+} from '@angular/core';
+import {
+    PlaybackDiagnosticCode,
+    type PlaybackDiagnostic,
+} from '@iptvnator/playback/util';
+import {
+    VideoPlayer,
+    type ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
+import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
+import {
+    readsOverNetwork,
+    TRANSPORT_FAILURES,
+} from '../playback-diagnostic-panel/playback-offline.util';
+import type {
+    PlaybackBinding,
+    PlaybackRecoverySession,
+} from './playback-recovery-session';
+import type { WebPlayerApplicationHandoffCoordinator } from './web-player-application-handoff';
+import type { WebPlayerApplicationToken } from './web-player-application-state';
+import { createWebPlayerRecommendations } from './web-player-recovery-policy';
+
+export interface WebPlayerRecoveryControllerDeps {
+    readonly recoverySession: PlaybackRecoverySession;
+    readonly applicationHandoff: WebPlayerApplicationHandoffCoordinator;
+    readonly playbackSessionKey: Signal<string>;
+    readonly playback: Signal<ResolvedPortalPlayback | null>;
+    readonly streamUrl: Signal<string>;
+    readonly startTime: Signal<number>;
+    readonly selectedPlayer: Signal<VideoPlayer>;
+    readonly reloadToken: WritableSignal<number>;
+    readonly playbackApplicationToken: Signal<WebPlayerApplicationToken>;
+    readonly resolvedIsLive: Signal<boolean>;
+    readonly alternativeSourceCount: () => number;
+    readonly tryAutoLiveFormat?: (issue: PlaybackDiagnostic) => boolean;
+    /** The device says now it has no network. */
+    readonly offline: () => boolean;
+    readonly emitPlaybackFailed: (code: PlaybackDiagnosticCode) => void;
+}
+
+/**
+ * Owns the web player view's diagnostic/recovery surface: diagnostic
+ * ownership, retry, and session sync. The component remains the
+ * template-facing facade and delegates here.
+ */
+export class WebPlayerRecoveryController {
+    readonly playbackDiagnostic = signal<PlaybackDiagnostic | null>(null);
+    // Diagnostic ownership follows raw intent so an old action disappears;
+    // the application effect then clears its backing state before handoff.
+    // Keep this token opaque: it must never retain playback payload fields.
+    readonly diagnosticIntentToken = computed<WebPlayerApplicationToken>(() => {
+        if (this.deps.playback() === null) {
+            void this.deps.streamUrl();
+            void this.deps.startTime();
+        }
+        void this.deps.selectedPlayer();
+        void this.deps.reloadToken();
+        return Symbol();
+    });
+    private readonly diagnosticOwnerToken =
+        signal<WebPlayerApplicationToken | null>(null);
+    /**
+     * The failure shown came while the device had no network: the cut is its
+     * cause, whatever its name (3R-FILM-LANCE-HORS-LIGNE-REPART-PAS-F4).
+     */
+    private failedOffline = false;
+    private playbackState?: {
+        token: WebPlayerApplicationToken;
+        ended: boolean;
+    };
+    readonly visiblePlaybackDiagnostic = computed(() =>
+        this.diagnosticOwnerToken() !== this.diagnosticIntentToken()
+            ? null
+            : this.playbackDiagnostic()
+    );
+    readonly recommendations = computed(() => {
+        const binding = this.deps.recoverySession.activeBinding();
+        const token = this.deps.playbackApplicationToken();
+        return createWebPlayerRecommendations({
+            diagnostic: this.visiblePlaybackDiagnostic(),
+            binding:
+                binding && this.deps.applicationHandoff.owns(binding, token)
+                    ? binding
+                    : null,
+            isLive: this.deps.resolvedIsLive(),
+            alternativeSourceCount: this.deps.alternativeSourceCount(),
+        });
+    });
+
+    constructor(private readonly deps: WebPlayerRecoveryControllerDeps) {}
+
+    recordTimeUpdate(
+        token: WebPlayerApplicationToken,
+        playing?: boolean
+    ): boolean {
+        if (!playing) return false;
+        if (this.playbackState?.token === token && !this.playbackState.ended)
+            return false;
+        this.playbackState = { token, ended: false };
+        return true;
+    }
+
+    recordEnd(token: WebPlayerApplicationToken): void {
+        this.playbackState = { token, ended: true };
+    }
+
+    readonly hasStartedPlayback = (): boolean => {
+        const token = this.deps.playbackApplicationToken();
+        return (
+            this.playbackState?.token === token &&
+            !this.playbackState.ended &&
+            !this.visiblePlaybackDiagnostic()
+        );
+    };
+
+    /**
+     * Whether a retry makes sense. After a network cut (idea 37), only for
+     * what the cut broke: a network failure no server answered — an HTTP
+     * code means one did (404, a busy server…) —, a stream that could not
+     * even start without a network, or a live stream that stopped; never a
+     * film that simply ended.
+     */
+    canRetry(afterCut = false): boolean {
+        const issue = this.visiblePlaybackDiagnostic();
+        if (!afterCut) return this.hasEnded() || !!issue;
+        if (!issue) return this.deps.resolvedIsLive() && this.hasEnded();
+        return (
+            getDiagnosticHttpStatus(issue) === undefined &&
+            (issue.code === PlaybackDiagnosticCode.NetworkError ||
+                (this.failedOffline && TRANSPORT_FAILURES.has(issue.code)))
+        );
+    }
+
+    private hasEnded(): boolean {
+        return (
+            !!this.playbackState?.ended &&
+            this.playbackState.token === this.deps.playbackApplicationToken()
+        );
+    }
+
+    handlePlaybackIssue(
+        issue: PlaybackDiagnostic | null,
+        binding: PlaybackBinding
+    ): void {
+        const { recoverySession, applicationHandoff } = this.deps;
+        this.syncSession();
+        if (!recoverySession.accepts(binding)) {
+            return;
+        }
+        if (
+            !applicationHandoff.owns(
+                binding,
+                this.deps.playbackApplicationToken()
+            )
+        ) {
+            applicationHandoff.invalidate();
+            recoverySession.clearPlaybackBinding();
+            this.clearDiagnostic();
+            return;
+        }
+        if (!issue) {
+            recoverySession.settle(binding);
+            this.clearDiagnostic();
+            return;
+        }
+        if (this.deps.tryAutoLiveFormat?.(issue)) {
+            applicationHandoff.invalidate();
+            recoverySession.clearPlaybackBinding();
+            this.clearDiagnostic();
+            return;
+        }
+        if (!recoverySession.recordFailure(binding)) {
+            return;
+        }
+        this.failedOffline =
+            readsOverNetwork(issue.sourceUrl) && this.deps.offline();
+        this.diagnosticOwnerToken.set(this.diagnosticIntentToken());
+        this.playbackDiagnostic.set(issue);
+        this.deps.emitPlaybackFailed(issue.code);
+    }
+
+    retryPlayback(): void {
+        if (!this.deps.recoverySession.beginRetry()) {
+            return;
+        }
+        this.deps.reloadToken.update((value) => value + 1);
+    }
+
+    syncSession(): void {
+        const sessionKey = this.deps.playbackSessionKey();
+        if (
+            untracked(() => this.deps.recoverySession.syncSession(sessionKey))
+        ) {
+            this.clearDiagnostic();
+        }
+    }
+
+    clearDiagnostic(): void {
+        this.diagnosticOwnerToken.set(null);
+        this.playbackDiagnostic.set(null);
+    }
+}

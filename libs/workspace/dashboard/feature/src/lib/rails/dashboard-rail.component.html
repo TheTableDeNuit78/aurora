@@ -1,0 +1,470 @@
+<section
+    class="rail"
+    [class.rail--resume]="resume()"
+    [attr.data-test-id]="testId()"
+>
+    <header class="rail__header">
+        <h2 class="rail__title">
+            <span class="rail__label">{{ label() }}</span>
+            @if ((totalCount() ?? items().length) > 0) {
+                <span class="rail__count app-count-badge" aria-hidden="true">{{
+                    totalCount() ?? items().length
+                }}</span>
+            }
+        </h2>
+        @if (clearAllLabel(); as clearLabel) {
+            <button
+                type="button"
+                class="rail__clear-all"
+                [attr.data-test-id]="testId() ? testId() + '-clear-all' : null"
+                [attr.title]="clearAllHint()"
+                (click)="clearAllRequested.emit()"
+            >
+                <!-- The old « Vider »'s bin (its `remove` icon, Trash2). -->
+                <mat-icon svgIcon="delete" />
+                <span>{{ clearLabel }}</span>
+            </button>
+        }
+        @if (newTitlesLink(); as link) {
+            <!-- 3R-NOUVEAUTES-ECRAN (C371 2 b): the last update's titles. -->
+            <a
+                class="rail__see-all rail__new-titles"
+                [routerLink]="link"
+                [attr.data-test-id]="testId() ? testId() + '-new-titles' : null"
+            >
+                <span class="rail__see-all-label">{{
+                    'WORKSPACE.NEW_TITLES.TITLE' | translate
+                }}</span>
+                <mat-icon svgIcon="chevron_right" />
+            </a>
+        }
+        @if (seeAllLink(); as link) {
+            <a
+                class="rail__see-all"
+                [routerLink]="link"
+                [state]="seeAllState() ?? {}"
+                [attr.data-test-id]="testId() ? testId() + '-manage-all' : null"
+            >
+                <!-- The old Aurora's "Tout voir ›", without a count. -->
+                <span class="rail__see-all-label">{{
+                    'WORKSPACE.DASHBOARD.SEE_ALL' | translate
+                }}</span>
+                <mat-icon svgIcon="chevron_right" />
+            </a>
+        }
+    </header>
+
+    <div
+        #viewport
+        class="rail__viewport"
+        [attr.data-test-id]="testId() ? testId() + '-viewport' : null"
+    >
+        <button
+            type="button"
+            class="rail__chev rail__chev--left"
+            [class.rail__chev--visible]="canScrollLeft()"
+            (click)="scrollBy(-1)"
+            [attr.aria-label]="'PORTALS.SCROLL_LEFT' | translate"
+            tabindex="-1"
+        >
+            <mat-icon svgIcon="chevron_left" />
+        </button>
+
+        <div
+            #track
+            class="rail__track"
+            [attr.data-layout]="layout()"
+            [attr.data-test-id]="testId() ? testId() + '-track' : null"
+            [attr.data-workspace-scroll-key]="testId()"
+            (scroll)="onScroll()"
+            (focusin)="onTrackFocusIn($event)"
+            (pointerdown)="onTrackPointerDown($event)"
+            role="list"
+        >
+            @for (card of items(); track card.id) {
+                @if (layout() === 'channel') {
+                    <div
+                        #cardEl
+                        class="rail__card rail__card--channel"
+                        [class.rail__card--has-actions]="!!card.actions?.length"
+                        role="listitem"
+                        [attr.data-card-id]="card.id"
+                        [attr.title]="cardTitle(card)"
+                        [attr.data-test-id]="
+                            testId() ? testId() + '-card' : null
+                        "
+                    >
+                        <a
+                            class="rail__channel-link"
+                            [routerLink]="card.link"
+                            [attr.data-test-id]="
+                                testId() ? testId() + '-card-link' : null
+                            "
+                            [queryParams]="card.queryParams ?? null"
+                            [state]="card.state"
+                        >
+                            <div class="rail__channel-row">
+                                <div
+                                    class="rail__channel-logo"
+                                    [class.rail__channel-logo--fallback]="
+                                        !card.imageUrl ||
+                                        failedImages()[card.id]
+                                    "
+                                >
+                                    @if (
+                                        card.imageUrl &&
+                                        !failedImages()[card.id]
+                                    ) {
+                                        <img
+                                            [src]="card.imageUrl"
+                                            [alt]="cardTitle(card)"
+                                            loading="lazy"
+                                            decoding="async"
+                                            (error)="markFailed(card.id)"
+                                        />
+                                    } @else {
+                                        <mat-icon [svgIcon]="card.icon" />
+                                    }
+                                </div>
+                                <div class="rail__channel-meta">
+                                    <span class="rail__channel-name">{{
+                                        cardTitle(card)
+                                    }}</span>
+                                    <span class="rail__channel-now">
+                                        @if (card.nowPlayingTitle) {
+                                            {{ card.nowPlayingTitle }}
+                                        } @else if (
+                                            card.nowPlayingState === 'pending'
+                                        ) {
+                                            <span
+                                                class="rail__channel-now-placeholder"
+                                                aria-hidden="true"
+                                                data-test-id="rail-now-placeholder"
+                                            ></span>
+                                        } @else if (card.subtitle) {
+                                            {{ card.subtitle }}
+                                        }
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="rail__channel-progress-row">
+                                <span class="rail__channel-live-chip">{{
+                                    'EMBEDDED_MPV.PLAYER.LIVE_BADGE' | translate
+                                }}</span>
+                                <span
+                                    class="rail__channel-progress"
+                                    [class.rail__channel-progress--idle]="
+                                        card.nowPlayingProgress === null ||
+                                        card.nowPlayingProgress === undefined
+                                    "
+                                >
+                                    <i
+                                        [style.--live-progress]="
+                                            card.nowPlayingProgress ?? 0
+                                        "
+                                    ></i>
+                                </span>
+                                @if (card.nowPlayingTimeRange) {
+                                    <span class="rail__channel-time">{{
+                                        card.nowPlayingTimeRange
+                                    }}</span>
+                                }
+                            </div>
+                        </a>
+
+                        @if (card.actions && card.actions.length > 0) {
+                            <button
+                                type="button"
+                                mat-icon-button
+                                class="rail__action-trigger rail__action-trigger--channel"
+                                [matMenuTriggerFor]="cardActionMenu"
+                                [matMenuTriggerData]="{ card: card }"
+                                [attr.aria-label]="'SHOW_MORE' | translate"
+                                [attr.data-test-id]="
+                                    testId() ? testId() + '-card-actions' : null
+                                "
+                                (click)="stopActionEvent($event)"
+                            >
+                                <mat-icon svgIcon="more_vert" />
+                            </button>
+                        }
+                    </div>
+                } @else {
+                    @let seen = marks.seen(card);
+                    <div
+                        #cardEl
+                        class="rail__card"
+                        [class.rail__card--seen]="seen"
+                        role="listitem"
+                        [attr.data-card-id]="card.id"
+                        [attr.title]="cardTitle(card)"
+                        [attr.data-test-id]="
+                            testId() ? testId() + '-card' : null
+                        "
+                    >
+                        <a
+                            class="rail__card-link"
+                            [routerLink]="cardsPlay() ? null : card.link"
+                            [attr.role]="cardsPlay() ? 'button' : null"
+                            [attr.tabindex]="cardsPlay() ? 0 : null"
+                            (click)="playCard(card, $event)"
+                            (keydown.enter)="playCard(card, $event)"
+                            (keydown.space)="playCard(card, $event)"
+                            [attr.data-test-id]="
+                                testId() ? testId() + '-card-link' : null
+                            "
+                            [queryParams]="card.queryParams ?? null"
+                            [state]="card.state"
+                            appSheetPrefetch
+                            [sheetPrefetchOff]="
+                                card.contentType !== 'movie' &&
+                                card.contentType !== 'series'
+                            "
+                            (sheetPrefetch)="prefetchCard(card, $event.urgent)"
+                        >
+                            <div
+                                class="rail__art"
+                                [class.rail__art--live]="
+                                    card.contentType === 'live'
+                                "
+                                [style.aspect-ratio]="aspectRatio()"
+                            >
+                                @if (pictures.of(card); as src) {
+                                    @if (card.contentType === 'live') {
+                                        <span
+                                            class="rail__art-bg"
+                                            aria-hidden="true"
+                                            [style.background-image]="
+                                                'url(' + src + ')'
+                                            "
+                                        ></span>
+                                    }
+                                    <img
+                                        [src]="src"
+                                        [alt]="cardTitle(card)"
+                                        loading="lazy"
+                                        decoding="async"
+                                        (error)="pictures.broke(src)"
+                                    />
+                                } @else {
+                                    <div class="rail__art-fallback">
+                                        <mat-icon [svgIcon]="card.icon" />
+                                    </div>
+                                }
+
+                                @if (
+                                    card.watchProgress !== null &&
+                                    card.watchProgress !== undefined
+                                ) {
+                                    <span
+                                        class="rail__art-progress"
+                                        aria-hidden="true"
+                                    >
+                                        <i
+                                            [style.width.%]="card.watchProgress"
+                                        ></i>
+                                    </span>
+                                }
+                                @if (seen) {
+                                    <!-- 4-8 (C121 3): Films' « VU », in
+                                     the corner « Nouveau » takes, before it
+                                     as there; its hint as Films' bubble;
+                                     its ✓ drawn as the star (R1). -->
+                                    <span
+                                        class="rail__art-badge rail__art-seen"
+                                        data-test-id="rail-card-seen"
+                                        [attr.title]="
+                                            'WORKSPACE.SEEN_BADGE.HINT'
+                                                | translate
+                                        "
+                                        ><span
+                                            class="mat-icon notranslate mat-icon-no-color"
+                                            aria-hidden="true"
+                                            [innerHTML]="seenIcon"
+                                        ></span
+                                        >{{
+                                            'XTREAM.WATCHED' | translate
+                                        }}</span
+                                    >
+                                } @else if (card.posterBadge; as badge) {
+                                    <span
+                                        class="rail__art-badge"
+                                        data-test-id="rail-card-new"
+                                        >{{ badge }}</span
+                                    >
+                                }
+                                @if (cardLanguage(card); as language) {
+                                    <span
+                                        class="rail__art-language"
+                                        aria-hidden="true"
+                                        >{{ language }}</span
+                                    >
+                                }
+                                @let qualities = cardQualities(card);
+                                @if (qualities.length > 0) {
+                                    <span
+                                        class="rail__art-tags"
+                                        [class.rail__art-tags--under-actions]="
+                                            !!card.actions?.length
+                                        "
+                                        data-test-id="rail-card-tags"
+                                        aria-hidden="true"
+                                    >
+                                        @for (tag of qualities; track tag) {
+                                            <span
+                                                class="rail__art-tag"
+                                                [class.rail__art-tag--4k]="
+                                                    tag === '4K'
+                                                "
+                                                [class.rail__art-tag--hdr]="
+                                                    tag === 'HDR'
+                                                "
+                                                >{{ tag }}</span
+                                            >
+                                        }
+                                    </span>
+                                }
+                                @if (resume()) {
+                                    <span
+                                        class="rail__resume-pill"
+                                        aria-hidden="true"
+                                        ><mat-icon svgIcon="play_arrow" />{{
+                                            'XTREAM.RESUME' | translate
+                                        }}</span
+                                    >
+                                }
+                            </div>
+
+                            <div class="rail__meta">
+                                <span class="rail__card-title">{{
+                                    cardTitle(card)
+                                }}</span>
+                                @if (
+                                    card.episodeBadge ||
+                                    card.remainingLabel ||
+                                    card.subtitle ||
+                                    reserveMetaLine()
+                                ) {
+                                    <span class="rail__card-meta-row">
+                                        @if (card.episodeBadge) {
+                                            <span class="rail__card-episode">{{
+                                                card.episodeBadge
+                                            }}</span>
+                                        }
+                                        @if (
+                                            card.remainingLabel;
+                                            as remaining
+                                        ) {
+                                            <span
+                                                class="rail__card-remaining"
+                                                >{{
+                                                    remaining.key
+                                                        | translate
+                                                            : remaining.params
+                                                }}</span
+                                            >
+                                        }
+                                        @if (card.subtitle) {
+                                            <span class="rail__card-subtitle">{{
+                                                card.subtitle
+                                            }}</span>
+                                        }
+                                    </span>
+                                }
+                            </div>
+                        </a>
+
+                        <!-- 4-7 (C121 2 c): the old star, bottom left of the
+                         poster as on Films' cards (C68 A), in a zone the
+                         poster's size beside the link, never inside it; a
+                         real button, so Tab reaches it too. -->
+                        @if (card.favorite) {
+                            @let starOn = marks.star(card);
+                            <span
+                                class="rail__fav-zone"
+                                [style.aspect-ratio]="aspectRatio()"
+                                ><button
+                                    type="button"
+                                    class="rail__fav"
+                                    [class.is-on]="starOn"
+                                    data-test-id="rail-card-fav"
+                                    [attr.aria-pressed]="starOn"
+                                    [attr.aria-label]="
+                                        (starOn
+                                            ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                                            : 'PORTALS.ADD_TO_FAVORITES'
+                                        ) | translate
+                                    "
+                                    [attr.title]="
+                                        (starOn
+                                            ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                                            : 'PORTALS.ADD_TO_FAVORITES'
+                                        ) | translate
+                                    "
+                                    (click)="onFavoriteClick(card, $event)"
+                                >
+                                    <span
+                                        class="mat-icon notranslate mat-icon-no-color"
+                                        aria-hidden="true"
+                                        [innerHTML]="
+                                            starOn
+                                                ? starIcons.on
+                                                : starIcons.off
+                                        "
+                                    ></span></button
+                            ></span>
+                        }
+
+                        @if (card.actions && card.actions.length > 0) {
+                            <button
+                                type="button"
+                                mat-icon-button
+                                class="rail__action-trigger"
+                                [matMenuTriggerFor]="cardActionMenu"
+                                [matMenuTriggerData]="{ card: card }"
+                                [attr.aria-label]="'SHOW_MORE' | translate"
+                                [attr.data-test-id]="
+                                    testId() ? testId() + '-card-actions' : null
+                                "
+                                (click)="stopActionEvent($event)"
+                            >
+                                <mat-icon svgIcon="more_vert" />
+                            </button>
+                        }
+                    </div>
+                }
+            }
+        </div>
+
+        <mat-menu #cardActionMenu="matMenu" xPosition="before">
+            <ng-template matMenuContent let-card="card">
+                @for (action of card.actions ?? []; track action.id) {
+                    @if (action.separatorBefore) {
+                        <mat-divider />
+                    }
+                    <button
+                        mat-menu-item
+                        type="button"
+                        [disabled]="action.disabled"
+                        [class.app-menu-item--danger]="action.destructive"
+                        (click)="selectAction(card, action, $event)"
+                    >
+                        <mat-icon [svgIcon]="action.icon" />
+                        <span>{{ action.labelKey | translate }}</span>
+                    </button>
+                }
+            </ng-template>
+        </mat-menu>
+
+        <button
+            type="button"
+            class="rail__chev rail__chev--right"
+            [class.rail__chev--visible]="canScrollRight()"
+            (click)="scrollBy(1)"
+            [attr.aria-label]="'PORTALS.SCROLL_RIGHT' | translate"
+            tabindex="-1"
+        >
+            <mat-icon svgIcon="chevron_right" />
+        </button>
+    </div>
+</section>

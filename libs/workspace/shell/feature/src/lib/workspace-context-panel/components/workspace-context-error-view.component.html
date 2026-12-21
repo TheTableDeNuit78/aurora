@@ -1,0 +1,16 @@
+<div class="error-view" [class.error-view--error]="viewType() === 'ERROR'">
+    @if (showIllustration()) {
+        @if (viewType() === 'ERROR') {
+            <mat-icon class="error-view__icon" svgIcon="warning" />
+        } @else {
+            <mat-icon class="error-view__icon" svgIcon="search" />
+        }
+    }
+
+    <div class="error-view__copy">
+        <h3 class="error-view__title">{{ title() }}</h3>
+        @if (description()) {
+            <p class="error-view__description">{{ description() }}</p>
+        }
+    </div>
+</div>

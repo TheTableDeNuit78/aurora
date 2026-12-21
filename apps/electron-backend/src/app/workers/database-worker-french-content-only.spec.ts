@@ -1,0 +1,228 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type {
+    DbWorkerIncomingMessage,
+    DbWorkerMessage,
+} from './database-worker.types';
+import { createParentPortHarness } from './worker-performance-cancellation.test-helpers';
+
+/**
+ * "Show French content only" in the database worker (Hugo, 17 Nov 2026 at
+ * 03:51: « Français seul, coché d'office »): the real worker connection
+ * registers the two SQLite functions of the rule, and the worker follows the
+ * value the main process gives it — `workerData` at start, then the
+ * `french-content-only` control message.
+ */
+const ENV_NAMES = [
+    'IPTVNATOR_PERF_CAPTURE',
+    'IPTVNATOR_PERF_COUNT_SQL',
+    'IPTVNATOR_E2E_DATA_DIR',
+] as const;
+
+describe('database worker French-only content', () => {
+    const originalEnv = ENV_NAMES.map((name) => [name, process.env[name]]);
+    let originalExitListeners: Array<(code: number) => void>;
+    let dataDirectory: string | null = null;
+
+    beforeEach(() => {
+        originalExitListeners = process.listeners('exit');
+    });
+
+    afterEach(() => {
+        for (const listener of process.listeners('exit')) {
+            if (!originalExitListeners.includes(listener))
+                process.removeListener('exit', listener);
+        }
+        for (const [name, value] of originalEnv) {
+            if (value === undefined) delete process.env[name as string];
+            else process.env[name as string] = value;
+        }
+        if (dataDirectory) {
+            rmSync(dataDirectory, { force: true, recursive: true });
+            dataDirectory = null;
+        }
+        jest.restoreAllMocks();
+        // resetModules() empties the module cache, not the doMock factories:
+        // without these, a test after startWorker() imports its fake
+        // connection (getWorkerSqlite missing) once jest shuffles the order.
+        for (const mocked of [
+            'worker_threads',
+            './database.worker-connection',
+            '../database/operations/phone-catalog.operations',
+            '../database/operations/content.operations',
+        ]) {
+            jest.dontMock(mocked);
+        }
+        jest.resetModules();
+    });
+
+    it('opens its connection with the two functions of the language rule', async () => {
+        dataDirectory = mkdtempSync(join(tmpdir(), 'aurora-french-only-'));
+        delete process.env['IPTVNATOR_PERF_CAPTURE'];
+        delete process.env['IPTVNATOR_PERF_COUNT_SQL'];
+        process.env['IPTVNATOR_E2E_DATA_DIR'] = dataDirectory;
+        jest.doMock('worker_threads', () => ({
+            ...jest.requireActual('worker_threads'),
+            parentPort: null,
+            workerData: {},
+        }));
+        const connection = await import('./database.worker-connection');
+        await connection.getWorkerDatabase();
+
+        try {
+            expect(
+                connection
+                    .getWorkerSqlite()
+                    .prepare(
+                        `SELECT aurora_foreign_title('EN - Synthetic title') AS en,
+                                aurora_foreign_title('FR - Synthetic title') AS fr,
+                                aurora_foreign_category('DE | Synthetic') AS de,
+                                aurora_foreign_category('Synthetic') AS plain`
+                    )
+                    .get()
+            ).toEqual({ en: 1, fr: 0, de: 1, plain: 0 });
+        } finally {
+            connection.closeWorkerDatabase();
+        }
+    });
+
+    async function startWorker(workerData: unknown) {
+        const port = createParentPortHarness<
+            DbWorkerIncomingMessage,
+            DbWorkerMessage
+        >();
+        jest.doMock('worker_threads', () => ({
+            ...jest.requireActual('worker_threads'),
+            parentPort: port.parentPort,
+            workerData,
+        }));
+        jest.doMock('./database.worker-connection', () => ({
+            closeWorkerDatabase: jest.fn(),
+            flushWorkerSqlStatementCount: jest.fn(),
+            getWorkerDatabase: jest.fn().mockResolvedValue({}),
+        }));
+        await import('./database.worker');
+        const filter = await import('../database/content-language-filter');
+        const handle = port.getMessageHandler();
+        // What the worker posts when it starts is not this spec's subject.
+        port.postMessage.mockClear();
+        return { filter, handle, port };
+    }
+
+    it('filters from its first read when the main process seeds it on', async () => {
+        const { filter, handle, port } = await startWorker({
+            frenchContentOnly: true,
+        });
+        expect(filter.isFrenchContentOnlyFilterActive()).toBe(true);
+
+        await handle({ type: 'french-content-only', active: false });
+        expect(filter.isFrenchContentOnlyFilterActive()).toBe(false);
+        await handle({ type: 'french-content-only', active: true });
+        expect(filter.isFrenchContentOnlyFilterActive()).toBe(true);
+        // A control message, never answered.
+        expect(port.postMessage).not.toHaveBeenCalled();
+    });
+
+    it('stays off without the seed, until the main process turns it on', async () => {
+        const { filter, handle } = await startWorker({});
+        expect(filter.isFrenchContentOnlyFilterActive()).toBe(false);
+
+        await handle({ type: 'french-content-only', active: true });
+        expect(filter.isFrenchContentOnlyFilterActive()).toBe(true);
+    });
+
+    // 3R-ECOUTE-TOUT: a new PC's Firebase read-back wrote titles heard on the
+    // main process's connection; the worker's filter reads its rows again.
+    it('reads the titles heard again when the main process says a read-back wrote some', async () => {
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const { filter, handle, port } = await startWorker({
+            frenchContentOnly: true,
+        });
+        let rows: { key: string; value: string }[] = [];
+        filter.registerContentLanguageFunctions({
+            function: () => undefined,
+            prepare: () => ({
+                all: (like: string) =>
+                    like.startsWith('aurora:heard-french:') ? rows : [],
+            }),
+        } as never);
+        expect(filter.heardFrenchXtreamIds('account-r', 'movie')).toEqual([]);
+        rows = [
+            {
+                key: 'aurora:heard-french:account-r',
+                value: JSON.stringify({
+                    'movie:61': {
+                        f: true,
+                        v: 'french',
+                        n: 'NL - Synthetic Six',
+                        t: 1,
+                    },
+                }),
+            },
+        ];
+
+        await handle({
+            type: 'request',
+            requestId: 'reload-1',
+            operation: 'DB_RELOAD_HEARD_FRENCH',
+            payload: {},
+        });
+        expect(filter.heardFrenchXtreamIds('account-r', 'movie')).toEqual([61]);
+        expect(port.postMessage).toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: 'response',
+                requestId: 'reload-1',
+                success: true,
+                result: true,
+            })
+        );
+    });
+
+    // 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the PC's push asks the newest for the
+    // phone with the rule forced (`frenchRule`), whatever the PC's box; the
+    // PC's own Home asks without it, as before.
+    it('reads the newest for the phone under the rule it is given, else as the PC', async () => {
+        const phone = jest.fn().mockResolvedValue([{ title: 'phone' }]);
+        const pc = jest.fn().mockResolvedValue([{ title: 'pc' }]);
+        jest.doMock('../database/operations/phone-catalog.operations', () => ({
+            ...jest.requireActual(
+                '../database/operations/phone-catalog.operations'
+            ),
+            getPhoneRecentlyAdded: phone,
+        }));
+        jest.doMock('../database/operations/content.operations', () => ({
+            ...jest.requireActual('../database/operations/content.operations'),
+            getGlobalRecentlyAdded: pc,
+        }));
+        const { handle, port } = await startWorker({ frenchContentOnly: true });
+        const ask = async (requestId: string, payload: object) => {
+            await handle({
+                type: 'request',
+                requestId,
+                operation: 'DB_GET_GLOBAL_RECENTLY_ADDED',
+                payload,
+            });
+            return port.postMessage.mock.calls
+                .map(([message]) => message as { requestId?: string })
+                .find((message) => message.requestId === requestId);
+        };
+
+        expect(
+            await ask('unticked', { kind: 'vod', limit: 48, frenchRule: false })
+        ).toMatchObject({ success: true, result: [{ title: 'phone' }] });
+        expect(phone).toHaveBeenLastCalledWith({}, 'vod', 48, false);
+        await ask('ticked', { kind: 'series', limit: 48, frenchRule: true });
+        expect(phone).toHaveBeenLastCalledWith({}, 'series', 48, true);
+        expect(pc).not.toHaveBeenCalled();
+
+        expect(
+            await ask('pc', { kind: 'vod', limit: 24, playlistType: 'xtream' })
+        ).toMatchObject({ success: true, result: [{ title: 'pc' }] });
+        expect(pc).toHaveBeenLastCalledWith({}, 'vod', 24, 'xtream');
+        // Both kinds at once is the PC's own read, never the phone's.
+        await ask('all', { kind: 'all', limit: 24, frenchRule: true });
+        expect(pc).toHaveBeenLastCalledWith({}, 'all', 24, undefined);
+        expect(phone).toHaveBeenCalledTimes(2);
+    });
+});

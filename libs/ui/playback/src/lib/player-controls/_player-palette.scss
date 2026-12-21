@@ -1,0 +1,36 @@
+// Player colours that surfaces outside the controls host need too. The
+// controls declare their `--pc-*` palette on `app-player-controls`' `:host`;
+// the Up Next rail and the fullscreen episode panel render beside that host,
+// not inside it, so they include `progress-token` on their own `:host` to
+// draw watch progress in the same colour as the dock. The surfaces drawn
+// over video (those two, the controls, vendor chrome and the fullscreen
+// channel panel) include `focus-ring-token`.
+
+// Aurora's violet (`--app-selection-color` of its dark theme): what is on or
+// chosen over video, and the played part of a bar cut in programmes.
+$accent: #957bff;
+
+// The played part of a film: the prism of the validated mock-up (`mini.html`)
+// and of the app's own bars (`--app-progress-fill`). An image, so only a
+// `background` can read it.
+$progress: linear-gradient(90deg, #6a5cff, #ff6cab);
+
+// Overlay text, the keyboard focus ring over video. The controls host
+// declares `--pc-text` with the same literal; the palette spec keeps the two
+// in step.
+$text: #eeeef2;
+
+// `--pc-progress`, the watch-progress fill over video. Literal like the rest
+// of the overlay palette: the player is theme-independent, where the app's
+// token changes with the theme.
+@mixin progress-token {
+    --pc-progress: #{$progress};
+}
+
+// Points the app's `:focus-visible` fallback ring (`--app-focus-ring`, see
+// `libs/ui/styles/_focus-ring.scss`) at the overlay text colour, so a control
+// over video without a ring of its own gets the player's ring rather than
+// the theme's blue. Included on every surface that sits on video.
+@mixin focus-ring-token {
+    --app-focus-ring: #{$text};
+}

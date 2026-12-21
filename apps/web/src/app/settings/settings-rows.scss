@@ -1,0 +1,294 @@
+@use '../../../../../libs/ui/styles/focus-ring';
+
+// A section open (mock-up notes/maquettes-validees/reglages.html, frame 2,
+// idea 3): every setting is a card of its own that shows its control, nothing
+// to unfold. The pills under the page title name the section, so a page's own
+// title and blurb stay for screen readers only; a group keeps its title, in
+// the mock-up's row-title style. Settings sit two by two, a card of switches
+// only three by three; a setting alone in its group, a list, a full-width
+// field and a note under a row take the whole width.
+
+// ─── Groups ────────────────────────────────────────────────────────────────
+.settings-group {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+}
+
+.settings-group__header {
+    h2 {
+        margin: 0;
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: -0.3px;
+        line-height: 1.2;
+        color: var(--app-heading-color);
+    }
+
+    p {
+        margin: 6px 0 0;
+        color: var(--app-body-color);
+        font-size: 13.5px;
+        line-height: 1.45;
+    }
+}
+
+// The page's pill already says which section is open.
+.settings-group--page > .settings-group__header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.settings-section {
+    display: block;
+}
+
+// The mock-up's `.titre-rangee`.
+.settings-section__header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 2px 14px;
+    min-height: 32px;
+
+    h3 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--app-heading-color);
+    }
+}
+
+.settings-section__count {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--settings-chip-bg);
+    color: var(--settings-chip-fg);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.settings-section__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.settings-section__desc {
+    margin: -4px 2px 14px;
+    color: var(--settings-muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+    max-width: 72ch;
+}
+
+// ─── Cards ─────────────────────────────────────────────────────────────────
+// A panel of its own (sync, server, activity) stays one card; a card of
+// settings becomes the grid of their cards (`.i3-carte`).
+.settings-card {
+    background: var(--settings-card-bg);
+    border: 1px solid var(--settings-card-border);
+    border-radius: 16px;
+}
+
+// Each card keeps its own height (its padding around its content, as in
+// the mock-up's `.i3-carte`), unlike the mock-up's grid (reglages.html,
+// line 180, stretched by default): stretched to its row, a switch beside
+// a key field or a list stood about 125 to 230px tall, its lines centred
+// in the void (Hugo, 6 Dec 2026 at 23:05).
+.settings-card:has(> .setting-item) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px;
+    background: none;
+    border: 0;
+    border-radius: 0;
+}
+
+// A row of switches stays stretched, as in the mock-up (reglages.html,
+// line 216): its cards hold the same kind of content (a title, a sentence,
+// a switch), their lines centred.
+.settings-card--switches:has(> .setting-item) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+}
+
+.settings-card:has(> .setting-item) > :not(.setting-item),
+.setting-item:only-child,
+.setting-item--full-control,
+.setting-item--list {
+    grid-column: 1 / -1;
+}
+
+.setting-item {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    min-width: 0;
+    padding: 18px 20px;
+    position: relative;
+    border-radius: 16px;
+    background: var(--settings-card-bg);
+    border: 1px solid var(--settings-card-border);
+}
+
+.settings-card--danger > .setting-item {
+    border-color: var(--settings-item-danger-border);
+}
+
+// A switch keeps its sentence on the left and the switch on the right.
+.setting-item:has(> .setting-item__toggle) {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+
+    > .setting-item__meta {
+        flex: 1 1 auto;
+    }
+}
+
+.setting-item--full-control .setting-item__control {
+    justify-content: stretch;
+
+    > .mat-mdc-form-field {
+        width: 100%;
+    }
+}
+
+.setting-item--list {
+    display: block;
+    padding: 0;
+    overflow: hidden;
+}
+
+// A callout under the row it explains (player runtime note, nightly warning).
+.setting-item__sub {
+    padding: 0;
+}
+
+.setting-item__meta {
+    min-width: 0;
+
+    // h3 where a page has no section titles (Appearance), h4 elsewhere.
+    :is(h3, h4) {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--app-heading-color);
+    }
+
+    // « changé »: the row differs from its default (mock-up `.change`,
+    // put by SettingChangedDirective after the title).
+    .setting-change {
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--settings-changed-bg);
+        color: var(--settings-changed-fg);
+        font-size: 11px;
+        font-weight: 600;
+        line-height: normal;
+    }
+
+    p {
+        margin: 4px 0 0;
+        color: var(--settings-muted);
+        font-size: 12.5px;
+        line-height: 1.4;
+        text-wrap: pretty;
+    }
+
+    a {
+        color: var(--app-selection-color);
+    }
+}
+
+// The control sits under its sentence, from the left (the vignettes, steps
+// and slider of the mock-up); a switch stays at the right end of its row.
+.setting-item__control {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.setting-item__control--stack {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.setting-item__toggle {
+    flex: none;
+    justify-content: flex-end;
+}
+
+// Row revealed from settings search (the page's field). Choosing a
+// result with Enter focuses the row by script and keeps `:focus-visible`,
+// so it shows the app ring like any keyboard focus.
+.setting-item[data-setting-id],
+.settings-card[data-setting-id] {
+    scroll-margin: 96px 0 120px;
+
+    &:focus {
+        outline: none;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+        border-radius: 16px;
+    }
+}
+
+// The card flashes, then keeps its own surface.
+.setting-item--revealed {
+    animation: settings-reveal-fade 2.4s ease-out forwards;
+}
+
+@keyframes settings-reveal-fade {
+    0%,
+    60% {
+        background-color: color-mix(
+            in srgb,
+            var(--app-selection-color) 10%,
+            var(--settings-card-bg)
+        );
+    }
+
+    100% {
+        background-color: var(--settings-card-bg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .setting-item--revealed {
+        animation: none;
+    }
+}
+
+// Three switches a row need room; a phone takes one card a row.
+@container (max-width: 900px) {
+    .settings-card--switches:has(> .setting-item) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 600px) {
+    .settings-card:has(> .setting-item),
+    .settings-card--switches:has(> .setting-item) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

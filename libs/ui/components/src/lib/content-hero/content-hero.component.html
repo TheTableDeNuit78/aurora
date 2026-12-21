@@ -1,0 +1,317 @@
+<!-- Hero Section with Backdrop -->
+<!-- The skeleton keeps the stage height: whether the title has a backdrop
+     is unknown until it loads, and most detail pages do. -->
+<section
+    #heroEl
+    class="hero"
+    [class.hero--compact]="layout() === 'compact' && !isLoading()"
+>
+    @if (errorMessage()) {
+        <div class="hero__content hero__error">
+            <mat-icon class="error-icon" svgIcon="cloud_off" />
+            <h2 class="error-title">{{ errorMessage() }}</h2>
+            <ng-content select="[hero-error-actions]"></ng-content>
+        </div>
+    } @else if (isLoading()) {
+        <!-- Placeholders at the loaded hero's geometry, bottom-aligned like
+             it: eyebrow, title, chips, two description lines, the action
+             row and the credits. -->
+        <div
+            class="hero__content hero__content--skeleton"
+            [class.hero__content--flown]="!!flight.arrival()"
+            data-test-id="hero-skeleton"
+            aria-hidden="true"
+        >
+            <!-- D604 without its flight (C150 c): the poster the film card
+                 handed over, in its place from the first frame, rather than
+                 a shimmer. -->
+            <div class="poster">
+                @if (flight.arrival()?.src; as handed) {
+                    <!-- Shown as it is: the card painted it already. -->
+                    <img
+                        class="poster__image poster__image--shown"
+                        [src]="handed"
+                        alt=""
+                    />
+                } @else {
+                    <span class="skeleton skeleton--poster"></span>
+                }
+            </div>
+            <div class="details">
+                <span class="skeleton skeleton--kind"></span>
+                <span class="skeleton skeleton--title"></span>
+                @if (skeleton() === 'series') {
+                    <span class="details__title-after">
+                        <span class="skeleton skeleton--title-star"></span>
+                    </span>
+                }
+                <span class="details__tags">
+                    <span class="skeleton skeleton--chip"></span>
+                    <span class="skeleton skeleton--chip"></span>
+                    <span class="skeleton skeleton--chip"></span>
+                </span>
+                <span class="skeleton-lines">
+                    <span class="skeleton skeleton--line"></span>
+                    <span class="skeleton skeleton--line"></span>
+                </span>
+                @if (skeleton() !== 'series') {
+                    <span class="action-buttons">
+                        <span class="skeleton skeleton--primary"></span>
+                        <span class="skeleton skeleton--icon-button"></span>
+                        <span class="skeleton skeleton--icon-button"></span>
+                    </span>
+                    <span class="skeleton-lines skeleton-lines--meta">
+                        <span class="skeleton skeleton--line"></span>
+                        <span class="skeleton skeleton--line"></span>
+                    </span>
+                }
+            </div>
+        </div>
+    } @else {
+        <!-- The backdrop band: a real backdrop or none (the old sheet's
+             `{backdrop && <div className="backdrop">}`), shown once decoded,
+             at once. -->
+        @if (backdropImageUrl(); as backdropImage) {
+            <div class="hero__backdrop" data-test-id="hero-backdrop">
+                <img
+                    #backdropImg
+                    class="hero__backdrop-image"
+                    [class.hero__backdrop-image--shown]="
+                        shownBackdropUrl() === backdropImage
+                    "
+                    [src]="backdropImage"
+                    decoding="async"
+                    draggable="false"
+                    (load)="onBackdropLoad(backdropImg, backdropImage)"
+                    (error)="onBackdropError()"
+                    alt=""
+                    aria-hidden="true"
+                />
+            </div>
+        }
+
+        @if (trailerBackdropUrl(); as trailerUrl) {
+            <app-hero-trailer-backdrop
+                #trailer
+                class="hero__trailer"
+                [embedUrl]="trailerUrl"
+                [title]="formattedTitle()"
+            />
+            <!-- Above the content layer, or the content box would take the clicks -->
+            @if (trailer.playing()) {
+                <button
+                    type="button"
+                    class="hero__trailer-mute"
+                    [matTooltip]="
+                        (trailer.muted()
+                            ? 'PORTALS.DETAIL.TRAILER_UNMUTE'
+                            : 'PORTALS.DETAIL.TRAILER_MUTE'
+                        ) | translate
+                    "
+                    [attr.aria-label]="
+                        (trailer.muted()
+                            ? 'PORTALS.DETAIL.TRAILER_UNMUTE'
+                            : 'PORTALS.DETAIL.TRAILER_MUTE'
+                        ) | translate
+                    "
+                    [attr.aria-pressed]="!trailer.muted()"
+                    data-test-id="trailer-backdrop-mute"
+                    (click)="trailer.toggleMute()"
+                >
+                    <mat-icon
+                        aria-hidden="true"
+                        [svgIcon]="trailer.muted() ? 'volume_off' : 'volume_up'"
+                    />
+                </button>
+            }
+        }
+
+        <!-- Scrim: strong on the text side, fading into the page below -->
+        <div class="hero__vignette"></div>
+
+        <!-- Hero Content -->
+        <div
+            class="hero__content"
+            [class.hero__content--flown]="!!flight.arrival()"
+        >
+            <!-- Poster Card — never hidden: nothing flies to it (C150 c). The
+                 old `Poster` (common.tsx:384-465): the title's avatar under,
+                 the sheet's poster faded in over it once arrived, and the
+                 card's poster between the two while it loads (D1229). -->
+            @let poster =
+                shownPosterUrl() && !posterError() ? shownPosterUrl() : null;
+            <div #headPoster class="poster">
+                <span
+                    class="poster__initials"
+                    [class.poster__initials--waiting]="!!poster"
+                    [style.--poster-hue]="avatar().hue"
+                    [attr.data-initials]="avatar().letters"
+                    data-test-id="hero-poster-initials"
+                    aria-hidden="true"
+                ></span>
+                @if (poster; as posterSrc) {
+                    @for (picture of [posterPicture()]; track picture) {
+                        <img
+                            class="poster__image"
+                            [appPosterArrival]="posterSrc"
+                            decoding="async"
+                            (error)="onPosterError()"
+                            alt=""
+                        />
+                    }
+                    <!-- C145 d3: the picture a later address replaces (TMDB's
+                         after the provider's), over the new one until it has
+                         arrived, then faded out. -->
+                    @if (leavingPoster(); as leaving) {
+                        <img
+                            class="poster__leaving"
+                            [class.poster__leaving--gone]="leavingGone()"
+                            [src]="leaving"
+                            decoding="sync"
+                            (animationend)="leavingPoster.set(null)"
+                            alt=""
+                            aria-hidden="true"
+                            data-test-id="hero-poster-leaving"
+                        />
+                    }
+                }
+                @if (handedPoster(); as handed) {
+                    <img
+                        class="poster__handed"
+                        [src]="handed"
+                        decoding="async"
+                        (error)="failedHanded.set(handed)"
+                        alt=""
+                        aria-hidden="true"
+                    />
+                }
+            </div>
+
+            <div #headDetails class="details">
+                <!-- The old Aurora shows no eyebrow; screen readers still
+                     hear what kind of page this is. -->
+                @if (kindLabel(); as kind) {
+                    <p class="details__kind" data-test-id="detail-kind">
+                        {{ kind }}
+                    </p>
+                }
+
+                <!-- « Title (2026) » on one line, in the title's type; the
+                     heading's accessible name stays the title alone. -->
+                <div class="details__heading">
+                    <!-- One line: no space around the title, beside « (2026) ».
+                         The hint: the provider's name under TMDB's title. -->
+                    <!-- prettier-ignore -->
+                    <h1 class="details__title" [attr.title]="titleHint() || null">{{ formattedTitle() }}</h1>
+                    &ngsp;<ng-content select="[hero-title-suffix]"></ng-content>
+                </div>
+
+                <!-- The old `h1`'s flex star: a line of its own under the
+                     title, 8 px in. -->
+                <div class="details__title-after">
+                    <ng-content select="[hero-title-after]"></ng-content>
+                </div>
+
+                <!-- Tags Slot -->
+                <div class="details__tags">
+                    <ng-content select="[hero-tags]"></ng-content>
+                    <!-- C141 a: the chips the detail brings, still grey. -->
+                    @if (pending()) {
+                        <span
+                            class="skeleton skeleton--chip"
+                            data-test-id="hero-pending-chip"
+                            aria-hidden="true"
+                        ></span>
+                    }
+                </div>
+
+                <!-- Description -->
+                @if (description()) {
+                    <p
+                        #descriptionEl
+                        class="details__description"
+                        [class.details__description--expanded]="
+                            isDescriptionExpanded()
+                        "
+                    >
+                        {{ description() }}
+                    </p>
+                    @if (hasDescriptionOverflow() || isDescriptionExpanded()) {
+                        <button
+                            type="button"
+                            class="details__description-toggle"
+                            (click)="toggleDescription()"
+                            [attr.aria-expanded]="isDescriptionExpanded()"
+                        >
+                            <span>{{
+                                (isDescriptionExpanded()
+                                    ? 'SHOW_LESS'
+                                    : 'SHOW_MORE'
+                                ) | translate
+                            }}</span>
+                            <mat-icon
+                                aria-hidden="true"
+                                [svgIcon]="
+                                    isDescriptionExpanded()
+                                        ? 'expand_less'
+                                        : 'expand_more'
+                                "
+                            />
+                        </button>
+                    }
+                } @else if (pending()) {
+                    <!-- C141 a: the summary's place, as the skeleton's. -->
+                    <span
+                        class="skeleton-lines skeleton-lines--pending"
+                        data-test-id="hero-pending-description"
+                        aria-hidden="true"
+                    >
+                        <span class="skeleton skeleton--line"></span>
+                        <span class="skeleton skeleton--line"></span>
+                    </span>
+                }
+
+                <!-- « Réalisation : … » / « Avec : … », under the summary
+                     and before the buttons, as on the old sheet. -->
+                <div class="details__credits">
+                    <ng-content select="[hero-credits]"></ng-content>
+                    <!-- A film's credits, still grey (a series has none). -->
+                    @if (pending() && skeleton() !== 'series') {
+                        <span
+                            class="skeleton-lines skeleton-lines--meta"
+                            data-test-id="hero-pending-credits"
+                            aria-hidden="true"
+                        >
+                            <span class="skeleton skeleton--line"></span>
+                            <span class="skeleton skeleton--line"></span>
+                        </span>
+                    }
+                </div>
+
+                @if (progress() !== null) {
+                    <span
+                        class="details__progress"
+                        role="progressbar"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        [attr.aria-valuenow]="progress()"
+                        data-test-id="detail-progress"
+                    >
+                        <i [style.width.%]="progress()"></i>
+                    </span>
+                }
+
+                <!-- Action Buttons Slot: the PC's mini-player stands
+                     clear of each button (« ⋯ » was under it). -->
+                <div class="action-buttons" appMiniPlayerKeepClear="parts">
+                    <ng-content select="[hero-actions]"></ng-content>
+                </div>
+
+                <!-- Credits / metadata slot -->
+                <div class="details__meta">
+                    <ng-content select="[hero-meta]"></ng-content>
+                </div>
+            </div>
+        </div>
+    }
+</section>

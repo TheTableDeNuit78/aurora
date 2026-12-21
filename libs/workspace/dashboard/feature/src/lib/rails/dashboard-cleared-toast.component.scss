@@ -1,0 +1,82 @@
+// The old toast's inside (`styles.css`: `.toast`, `.toastIcon`, `.toastBody`,
+// `.toastTitle`, `.toastMsg`, `.btn.small`, `.toastClose`), as « Masquer ce
+// titre » draws it (`catalog-hidden-toast.component.scss`). Its frame is the
+// global `app-toast` of `styles.scss`.
+
+:host {
+    display: flex;
+    gap: 10px;
+    padding: 12px 14px;
+}
+
+.cleared-toast__icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    font-size: 18px;
+    color: var(--app-success-color);
+}
+
+// Material's label keeps its type; the host has its padding.
+.cleared-toast__body.mdc-snackbar__label {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+}
+
+.cleared-toast__detail {
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--app-body-color);
+}
+
+.cleared-toast__undo {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    border: 1px solid var(--app-separator, var(--app-line-strong));
+    border-radius: var(--app-toast-radius, 10px);
+    background: var(--app-widget-header-bg, transparent);
+    color: var(--app-heading-color);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    cursor: pointer;
+
+    &:hover {
+        border-color: var(--app-line-strong);
+        background: var(--app-card-hover-bg, var(--app-hover-overlay));
+    }
+}
+
+.cleared-toast__close {
+    display: flex;
+    flex: none;
+    align-self: flex-start;
+    padding: 2px;
+    border: 0;
+    background: transparent;
+    color: var(--app-faint-color, var(--app-body-color));
+    cursor: pointer;
+
+    mat-icon {
+        width: 15px;
+        height: 15px;
+        font-size: 15px;
+    }
+
+    &:hover {
+        color: var(--app-heading-color);
+    }
+}
+
+.cleared-toast__undo:focus-visible,
+.cleared-toast__close:focus-visible {
+    outline: 2px solid var(--app-focus-ring);
+    outline-offset: 2px;
+}

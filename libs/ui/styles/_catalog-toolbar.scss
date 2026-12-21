@@ -1,0 +1,230 @@
+// The old Aurora's toolbar buttons, shared by Films' toolbar (T7a F4,
+// `notes/ecrans-ancien/films.md` § 5 bis) and Direct's (T12 D4, `direct.md`
+// § 6 — the same `.btn.small`).
+
+// The old `.btn.small`: 5px 9px, 13px, radius 9, the raised surface and its
+// line; hover lifts both, a press sinks 1px. `.is-on` is the old
+// `.btn.primary` (a filter on); `.is-busy` turns its icon, the old « Maj… ».
+@mixin button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border: 1px solid var(--app-separator, #24242e);
+    border-radius: 9px;
+    background: var(--app-widget-bg, #1a1a22);
+    color: var(--app-heading-color, var(--mat-sys-on-surface));
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    app-region: no-drag;
+
+    mat-icon {
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+    }
+
+    &:hover:not(:disabled) {
+        background: var(--app-card-hover-bg, #24242e);
+        border-color: var(--app-line-strong, #3a3a47);
+    }
+
+    &:active:not(:disabled) {
+        transform: translateY(1px);
+    }
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--app-iris-focus-ring, var(--app-focus-ring));
+        outline-offset: 2px;
+    }
+
+    // A filter on (« Masquer les vus », « Sans doublons »…): the old
+    // `.btn.primary` — the theme's gradient at 160 % and its glow (Aurora:
+    // `--app-toolbar-on-*`; the other themes keep their flat call to action).
+    // Hovered, it stays lit: the gradient slides to 100 % and the glow grows,
+    // never the grey of an idle button's hover.
+    &.is-on,
+    &.is-on:hover:not(:disabled) {
+        border-color: transparent;
+        background: var(--app-toolbar-on-bg, var(--app-cta-bg, #6a5cff));
+        background-size: 160% 160%;
+        background-position: 0% 50%;
+        box-shadow: var(--app-toolbar-on-shadow, none);
+        color: var(--app-cta-fg, #fff);
+        transition:
+            background-position 220ms,
+            box-shadow 130ms,
+            transform 130ms;
+    }
+
+    &.is-on:hover:not(:disabled) {
+        background-position: 100% 50%;
+        box-shadow: var(--app-toolbar-on-hover-shadow, none);
+    }
+
+    // The old "Maj…": its icon turns while the refresh runs.
+    &.is-busy mat-icon {
+        animation: catalog-toolbar-spin 0.9s linear infinite;
+    }
+}
+
+// The old `select` (films.md § 5.4): 8px 10px, at least 150px wide. Films'
+// sort list and Direct's (C64 A).
+@mixin sort {
+    min-width: 150px;
+    padding: 8px 10px;
+    border: 1px solid var(--app-separator, #24242e);
+    border-radius: 9px;
+    background: var(--app-widget-bg, #1a1a22);
+    color: var(--app-heading-color, var(--mat-sys-on-surface));
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    app-region: no-drag;
+
+    &:focus-visible {
+        outline: 2px solid var(--app-iris-focus-ring, var(--app-focus-ring));
+        outline-offset: 2px;
+    }
+}
+
+// The old `.viewToggle` (C61 2 B, films.md § 5.4): a pill of icon buttons,
+// 4px inside and 2px apart, on the raised surface (`--bg-elev` #15151c);
+// the chosen one (`.is-on`) on the iris at 16 % (`--accent-soft`), in the
+// iris text (`--accent-texte` #957bff), bolder.
+@mixin pill {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    padding: 4px;
+    border: 1px solid var(--app-separator, #24242e);
+    border-radius: 999px;
+    background: var(--app-content-bg, #15151c);
+    app-region: no-drag;
+
+    button {
+        display: flex;
+        align-items: center;
+        padding: 6px 13px;
+        border: none;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--app-muted-color, #9494a4);
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+
+        mat-icon {
+            width: 15px;
+            height: 15px;
+            font-size: 15px;
+        }
+
+        &:hover {
+            color: var(--app-heading-color, var(--mat-sys-on-surface));
+        }
+
+        &.is-on {
+            background: color-mix(
+                in srgb,
+                var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff))
+                    16%,
+                transparent
+            );
+            // #957bff in Aurora, as `--accent-texte` (measured #b9a8ff with
+            // the selection's text colour, 18:30).
+            color: var(--app-selection-color, #957bff);
+            font-weight: 600;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--app-iris-focus-ring, var(--app-focus-ring));
+            outline-offset: 2px;
+        }
+    }
+}
+
+// The turn of `.is-busy`, declared once per stylesheet (component styles
+// scope their keyframes), still for those who ask for less motion.
+@mixin spin($button) {
+    @keyframes catalog-toolbar-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        #{$button}.is-busy mat-icon {
+            animation: none;
+        }
+    }
+}
+
+// The old « Rechercher dans cette liste… » (C61 1 B, films.md § 2.2, § 5.4):
+// its `.searchWrap` + `.searchBox` — the 15px magnifier 9px in, the field
+// 8px 10px 8px 30px, the column's « Catégories… » colours. Included in the
+// field's wrapper (its `&__icon` and its `input`); each page sizes the wrapper
+// itself: Films' toolbar and header, Direct's toolbar and channel list (C70 A).
+@mixin list-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    app-region: no-drag;
+
+    &__icon {
+        position: absolute;
+        left: 9px;
+        width: 15px;
+        height: 15px;
+        font-size: 15px;
+        color: var(--app-faint-color, var(--app-muted-color));
+        pointer-events: none;
+    }
+
+    input {
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 8px 10px 8px 30px;
+        border: 1px solid var(--app-search-border, #24242e);
+        border-radius: 9px;
+        outline: none;
+        background: var(--app-widget-bg, #1a1a22);
+        color: var(--app-heading-color, #eeeef2);
+        font: inherit;
+        font-size: 14px;
+        // The old field took its 1.5 from the page (`body { font: 14px/1.5 }`):
+        // 39px high, as measured on the old Direct (125224.png, rows 213-251),
+        // wherever it sits — inherited, it was 37px in Films, 35px in Direct.
+        line-height: 1.5;
+        text-overflow: ellipsis;
+        transition: border-color 130ms;
+
+        &::placeholder {
+            color: var(--app-faint-color, var(--app-muted-color));
+            opacity: 1;
+        }
+
+        &::-webkit-search-cancel-button {
+            display: none;
+        }
+
+        &:focus {
+            border-color: var(--app-iris-focus-ring, var(--app-focus-ring));
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--app-iris-focus-ring, var(--app-focus-ring));
+            outline-offset: -2px;
+        }
+    }
+}

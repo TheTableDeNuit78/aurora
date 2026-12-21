@@ -1,0 +1,36 @@
+// The home page's showcase at the head of Films' scrolling grid, as the old
+// Films page opened (`notes/ecrans-ancien/films.md` § 2.1): edge to edge,
+// from the window's top under the bar, 26px above the page title.
+:host {
+    // The home page's gutter, which the hero bleeds out of: the old page's.
+    --dashboard-gutter: clamp(24px, 4.2vw, 100px);
+    --dashboard-top-gutter: 0px;
+    // The hero keeps 26px under it, less this gap (the home page's rows).
+    --dashboard-gap: 0px;
+    // The page runs under the bar here too: the hero's text keeps clear of
+    // it, its image runs up to the window's top.
+    --workspace-under-bar: var(--workspace-bar-band, 0px);
+    // The room the old Films kept under its showcase for the first row of
+    // cards (`--sousLaVitrine`, medium cards: films.md § 0 ter); the home page
+    // keeps 426px for a rail.
+    --hero-below: 511px;
+
+    display: block;
+    // What the hero's own margins cancel; with no title to feature, the page
+    // title still starts under the bar.
+    padding: var(--workspace-under-bar) var(--dashboard-gutter) 0;
+}
+
+// The other sizes keep the old room for their own first row (films.md:187-189,
+// series.md:193-194; `styles.css:3715-3734`): very small, small and large.
+:host([data-cover-size='xsmall']) {
+    --hero-below: 418px;
+}
+
+:host([data-cover-size='small']) {
+    --hero-below: 445px;
+}
+
+:host([data-cover-size='large']) {
+    --hero-below: 622px;
+}

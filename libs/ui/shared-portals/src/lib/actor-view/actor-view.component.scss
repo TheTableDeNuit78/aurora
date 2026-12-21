@@ -1,0 +1,757 @@
+@use '../../../../styles/page-scrollbar' as scrollbar;
+
+// Theme variables mirror the detail-view scope (_detail-view.scss) — the
+// actor page lives outside content-hero, so it must define them itself.
+:host {
+    --surface-bg: #fffaf5;
+    --text-primary: #1a1a1a;
+    --text-muted: rgba(26, 26, 26, 0.5);
+    --chip-bg: rgba(0, 0, 0, 0.06);
+    --chip-border: rgba(0, 0, 0, 0.12);
+    --poster-fallback-bg: rgba(0, 0, 0, 0.08);
+    // The head of the validated mock-up (fiche-acteur.html, frame 1): the
+    // theme's own roles, the mock-up's greys under Aurora (below).
+    --actor-ink: var(--app-heading-color, var(--text-primary));
+    --actor-muted: var(--app-muted-color, var(--text-muted));
+    --actor-soft: var(--app-body-color, var(--text-primary));
+    --actor-pill-bg: var(--app-widget-bg, var(--chip-bg));
+    --actor-line: var(--app-line-strong, var(--chip-border));
+    // The rows (frames 1 and 2): the chosen pill, the IPTV pill, the
+    // dimmed texts; the theme's own call to action outside Aurora.
+    --actor-faint: var(--text-muted);
+    --actor-chosen-bg: var(--app-cta-bg, var(--chip-bg));
+    --actor-chosen-ink: var(--app-cta-fg, var(--text-primary));
+    --actor-iptv: var(--app-focus-ring, currentColor);
+    --actor-iptv-line: color-mix(in srgb, var(--actor-iptv) 55%, transparent);
+    // Where the viewer is (A4): « vu », the bar of a title started.
+    --actor-watched: var(--app-success-color, currentColor);
+    --actor-bar: var(--app-progress-fill, var(--app-progress-color, #fff));
+    // « ▶ Lire » and « ▶ Reprendre » (A2b, `.btn`): the page's ink as
+    // the button, its ground as the text.
+    --actor-play-bg: var(--text-primary);
+    --actor-play-ink: var(--surface-bg);
+    // Where the viewer came from (A5): the veil over its backdrop.
+    --actor-veil:
+        linear-gradient(
+            90deg,
+            var(--surface-bg) 0%,
+            color-mix(in srgb, var(--surface-bg) 78%, transparent) 32%,
+            color-mix(in srgb, var(--surface-bg) 25%, transparent) 70%,
+            color-mix(in srgb, var(--surface-bg) 10%, transparent)
+        ),
+        linear-gradient(0deg, var(--surface-bg) 0%, transparent 46%);
+
+    display: block;
+    height: 100%;
+    min-height: 0;
+}
+
+:host-context(.dark-theme) {
+    --surface-bg: #141414;
+    --text-primary: #fff;
+    --text-muted: rgba(255, 255, 255, 0.5);
+    --chip-bg: rgba(255, 255, 255, 0.1);
+    --chip-border: rgba(255, 255, 255, 0.2);
+    --poster-fallback-bg: rgba(255, 255, 255, 0.08);
+}
+
+// The mock-up's page (#0e0e12) and its soft ink for pills and biography.
+:host-context([data-app-theme='aurora']) {
+    --surface-bg: #0e0e12;
+    --actor-soft: #b6b6c4;
+    --actor-faint: #8b8b94;
+    --actor-chosen-bg: var(--app-chosen-bg);
+    --actor-chosen-ink: #fff;
+    --actor-iptv: #957bff;
+    --actor-iptv-line: rgba(149, 123, 255, 0.55);
+    --actor-watched: #38d18a;
+    --actor-bar: linear-gradient(90deg, #6a5cff, #9d5cff, #ff6cab);
+    --actor-play-bg: #f4f4f6;
+    --actor-play-ink: #0e0e12;
+    --actor-veil:
+        linear-gradient(
+            90deg,
+            #0e0e12 0%,
+            rgba(14, 14, 18, 0.78) 32%,
+            rgba(14, 14, 18, 0.25) 70%,
+            rgba(14, 14, 18, 0.1)
+        ),
+        linear-gradient(0deg, #0e0e12 0%, rgba(14, 14, 18, 0) 46%);
+}
+
+// The mock-up's `.btn`: a white pill, its dark triangle, 15px semibold.
+@mixin actor-play-button {
+    align-items: center;
+    background: var(--actor-play-bg);
+    border: 0;
+    border-radius: 999px;
+    box-sizing: border-box;
+    color: var(--actor-play-ink);
+    cursor: pointer;
+    display: inline-flex;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    gap: 10px;
+    line-height: 1.2;
+    white-space: nowrap;
+
+    svg {
+        flex: none;
+    }
+
+    &:hover {
+        filter: brightness(0.92);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--app-focus-ring, currentColor);
+        outline-offset: 2px;
+    }
+}
+
+.actor-view {
+    background: var(--surface-bg);
+    color: var(--text-primary);
+    display: block;
+    height: 100%;
+    overflow-y: auto;
+    padding: 0 40px 48px;
+    position: relative;
+    // The old page's scrollbar (D566): 16px, a #75757f thumb, as Films, the
+    // sheets and the home page. The page does not run under the top bar: its
+    // track starts at the pane's top.
+    @include scrollbar.page();
+
+    // Placed by the phone's sheet only; nothing on the PC.
+    &__bar-mark {
+        height: 1px;
+        left: 0;
+        pointer-events: none;
+        position: absolute;
+        top: 0;
+        width: 1px;
+    }
+
+    &__loading {
+        align-items: center;
+        display: flex;
+        justify-content: center;
+        min-height: 40vh;
+    }
+
+    // A5, `.i1-fond` and `.i1-voile`: the sheet the viewer came from, at
+    // the top right (860 × 440), fading to the page on the left and below.
+    &__origin-art,
+    &__origin-veil {
+        height: 440px;
+        max-width: 100%;
+        pointer-events: none;
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: 860px;
+    }
+
+    &__origin-art {
+        background-position: center 30%;
+        background-size: cover;
+
+        // The mock-up's drawing, when TMDB has no backdrop.
+        &--drawn {
+            background:
+                radial-gradient(
+                    42% 55% at 68% 38%,
+                    rgba(255, 108, 171, 0.42),
+                    transparent 70%
+                ),
+                radial-gradient(
+                    40% 50% at 40% 62%,
+                    rgba(78, 168, 245, 0.3),
+                    transparent 72%
+                ),
+                radial-gradient(
+                    30% 40% at 85% 75%,
+                    rgba(245, 165, 36, 0.18),
+                    transparent 70%
+                ),
+                linear-gradient(160deg, #1c2a46, #121622 60%, #0e0e12);
+        }
+    }
+
+    &__origin-veil {
+        background: var(--actor-veil);
+    }
+
+    // `.i1-legende`
+    &__origin-note {
+        color: var(--actor-faint);
+        font-size: 12.5px;
+        margin: 0;
+        position: absolute;
+        right: 40px;
+        top: 20px;
+        z-index: 2;
+    }
+
+    // `.i1-retour` (the round Back is the workspace header's own).
+    &__from {
+        color: var(--actor-muted);
+        font-size: 13px;
+        margin: 0;
+        padding-top: 22px;
+        position: relative;
+        z-index: 2;
+
+        b {
+            color: var(--actor-ink);
+            font-weight: 600;
+        }
+
+        sup {
+            font-size: 0.75em;
+        }
+    }
+
+    // Over the sheet the viewer came from.
+    &__header,
+    &__row {
+        position: relative;
+        z-index: 1;
+    }
+
+    // `.i1-tete`: the photo, then 36px to the text.
+    &__header {
+        display: flex;
+        gap: 36px;
+        margin-bottom: 34px;
+        padding-top: 20px;
+    }
+
+    &__photo {
+        border-radius: 16px;
+        flex: none;
+        height: 262px;
+        object-fit: cover;
+        width: 196px;
+
+        &--fallback {
+            background: radial-gradient(
+                120% 90% at 30% 15%,
+                #6d5a7c,
+                #2c2434 55%,
+                #17141c
+            );
+            display: block;
+            overflow: hidden;
+            position: relative;
+
+            svg {
+                bottom: 0;
+                display: block;
+                height: auto;
+                left: 0;
+                position: absolute;
+                width: 100%;
+            }
+        }
+    }
+
+    // `.i1-infos`
+    &__meta {
+        max-width: 640px;
+        min-width: 0;
+        padding-top: 6px;
+
+        h1 {
+            color: var(--actor-ink);
+            font-size: 52px;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            line-height: 1;
+            margin: 10px 0 12px;
+        }
+    }
+
+    &__career {
+        color: var(--actor-muted);
+        font-size: 13px;
+        letter-spacing: 0.02em;
+        line-height: 1.45;
+        margin: 0;
+    }
+
+    &__facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        list-style: none;
+        margin: 0 0 14px;
+        padding: 0;
+    }
+
+    // `.pastille`
+    &__fact {
+        align-items: center;
+        background: var(--actor-pill-bg);
+        border-radius: 999px;
+        color: var(--actor-soft);
+        display: inline-flex;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.45;
+        padding: 7px 14px;
+        white-space: nowrap;
+    }
+
+    &__bio {
+        -webkit-box-orient: vertical;
+        color: var(--actor-soft);
+        display: -webkit-box;
+        font-size: 15px;
+        -webkit-line-clamp: 3;
+        line-height: 1.5;
+        margin: 0;
+        overflow: hidden;
+
+        // Open, TMDB's paragraphs show (Hugo, TESTS.md, 20 Nov 2026: « tout
+        // est sur une ligne ») ; closed, the three lines of the mock-up.
+        &--open {
+            display: block;
+            -webkit-line-clamp: unset;
+            white-space: pre-line;
+        }
+
+        &--none {
+            color: var(--actor-faint);
+        }
+    }
+
+    // `.i1-actions`
+    &__actions {
+        align-items: center;
+        display: flex;
+        gap: 12px;
+        margin-top: 18px;
+    }
+
+    // `.i1-actions .btn`: « ▶ Reprendre « Le Dernier Phare » ».
+    &__resume {
+        @include actor-play-button;
+
+        padding: 12px 27px;
+    }
+
+    // The round button and its small line read as one control.
+    &__bio-toggle {
+        align-items: center;
+        background: none;
+        border: 0;
+        color: inherit;
+        cursor: pointer;
+        display: inline-flex;
+        font: inherit;
+        gap: 18px;
+        padding: 0;
+
+        &:hover .actor-view__round {
+            background: var(--app-card-hover-bg, var(--chip-bg));
+        }
+
+        &:focus-visible {
+            outline: none;
+
+            .actor-view__round {
+                outline: 2px solid var(--app-focus-ring, currentColor);
+                outline-offset: 2px;
+            }
+        }
+    }
+
+    // `.rond`
+    &__round {
+        background: rgba(14, 14, 18, 0.5);
+        border: 1px solid var(--actor-line);
+        border-radius: 50%;
+        box-sizing: border-box;
+        color: var(--actor-ink);
+        display: inline-grid;
+        flex: none;
+        height: 44px;
+        place-items: center;
+        transition: background-color 130ms ease;
+        width: 44px;
+    }
+
+    // `.petit`
+    &__hint {
+        color: var(--actor-muted);
+        font-size: 13px;
+    }
+
+    // `.i1-rangee`: frame 2's row 28px under the first.
+    &__row {
+        line-height: 1.45;
+
+        & + & {
+            margin-top: 28px;
+        }
+    }
+
+    // `.i1-rangee-tete`
+    &__row-head {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+
+    // `.rangee-titre`
+    &__row-title {
+        color: var(--actor-ink);
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        line-height: inherit;
+        margin: 0 10px 0 0;
+    }
+
+    // `.compte`
+    &__count {
+        color: var(--actor-faint);
+        font-weight: 500;
+        margin-left: 6px;
+    }
+
+    // The pills sit in the head's own flow.
+    &__pills {
+        display: contents;
+    }
+
+    &__scopes {
+        display: inline-flex;
+        gap: 10px;
+        margin-left: auto;
+    }
+
+    // `.pastille`, and `.pastille.choisie`
+    &__pill {
+        align-items: center;
+        background: var(--actor-pill-bg);
+        border: 0;
+        border-radius: 999px;
+        color: var(--actor-soft);
+        cursor: pointer;
+        display: inline-flex;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.45;
+        padding: 7px 14px;
+        white-space: nowrap;
+
+        &--chosen {
+            background: var(--actor-chosen-bg);
+            color: var(--actor-chosen-ink);
+            font-weight: 600;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--app-focus-ring, currentColor);
+            outline-offset: 2px;
+        }
+    }
+
+    // `.petit`: « 7 dans ton IPTV, 41 non · les plus connus d'abord »
+    &__split {
+        color: var(--actor-muted);
+        font-size: 13px;
+    }
+
+    // `.i1-cartes`
+    &__cards {
+        display: flex;
+        gap: 18px;
+
+        // Frame 1's row: one line, scrolled when it is longer; room above
+        // for a card lifted on hover.
+        &--rail {
+            margin-top: -6px;
+            overflow-x: auto;
+            padding-top: 6px;
+        }
+
+        // `.i1-grille`
+        &--grid {
+            flex-wrap: wrap;
+            row-gap: 28px;
+        }
+    }
+
+    &__matching {
+        display: flex;
+        justify-content: center;
+        padding: 32px 0;
+    }
+
+    &__empty {
+        color: var(--actor-muted);
+        font-size: 13px;
+        margin: 0;
+    }
+}
+
+// `.carte`
+.actor-card {
+    flex: none;
+    transition: transform 0.2s ease;
+    width: 132px;
+
+    &:hover {
+        transform: translateY(-5px);
+
+        .actor-card__poster {
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+        }
+    }
+
+    &__open {
+        background: none;
+        border: 0;
+        color: inherit;
+        cursor: pointer;
+        display: block;
+        font: inherit;
+        padding: 0;
+        text-align: left;
+        width: 132px;
+
+        &:focus-visible {
+            outline: none;
+
+            .actor-card__poster {
+                outline: 2px solid var(--app-focus-ring, currentColor);
+                outline-offset: 2px;
+            }
+        }
+    }
+
+    // `.affiche`; without a poster, one of the mock-up's drawn ones.
+    &__poster {
+        background: var(--actor-pill-bg);
+        border-radius: 14px;
+        display: block;
+        height: 198px;
+        overflow: hidden;
+        position: relative;
+        transition: box-shadow 0.2s ease;
+        width: 132px;
+
+        &[data-tone='0'] {
+            background: linear-gradient(170deg, #5d6b7a, #262c33);
+        }
+        &[data-tone='1'] {
+            background: linear-gradient(170deg, #3f6b5a, #18291f);
+        }
+        &[data-tone='2'] {
+            background: linear-gradient(170deg, #7a4b5d, #2b1820);
+        }
+        &[data-tone='3'] {
+            background: linear-gradient(170deg, #4b5d7a, #181f2b);
+        }
+        &[data-tone='4'] {
+            background: linear-gradient(170deg, #8a7a4a, #2e2817);
+        }
+        &[data-tone='5'] {
+            background: linear-gradient(170deg, #6a5a8a, #221c2e);
+        }
+    }
+
+    &__image {
+        display: block;
+        height: 100%;
+        object-fit: cover;
+        width: 100%;
+    }
+
+    // `.affiche .nom`
+    &__name {
+        bottom: 16px;
+        color: #fff;
+        font-size: 15px;
+        font-weight: 700;
+        left: 11px;
+        letter-spacing: -0.01em;
+        line-height: 1.02;
+        position: absolute;
+        right: 11px;
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+    }
+
+    // `.badge`: on the poster's top left, whatever the theme (a dark pill
+    // over a picture).
+    &__badge {
+        background: rgba(14, 14, 18, 0.82);
+        border-radius: 999px;
+        font-size: 12.5px;
+        font-weight: 600;
+        left: 8px;
+        line-height: 1.3;
+        // A longer translation stays on the poster, cut with an ellipsis.
+        box-sizing: border-box;
+        max-width: calc(100% - 16px);
+        overflow: hidden;
+        padding: 3px 9px;
+        position: absolute;
+        text-overflow: ellipsis;
+        top: 8px;
+        white-space: nowrap;
+
+        &--disk {
+            color: #4ea8f5;
+        }
+
+        &--new {
+            color: #f5a524;
+        }
+
+        // `.badge.venu`: the title the viewer came from (A5).
+        &--origin {
+            background: var(--actor-chosen-bg);
+            color: var(--actor-chosen-ink);
+        }
+    }
+
+    // `.barre`: 4px at the poster's foot, its fill gliding.
+    &__bar {
+        background: rgba(238, 238, 242, 0.16);
+        bottom: 0;
+        height: 4px;
+        left: 0;
+        position: absolute;
+        right: 0;
+
+        i {
+            animation: actor-card-glide 6s linear infinite;
+            background: var(--actor-bar);
+            background-size: 200% 100%;
+            display: block;
+            height: 100%;
+        }
+    }
+
+    // `.vu`
+    &__watched {
+        color: var(--actor-watched);
+        font-style: normal;
+    }
+
+    // `.meta`
+    &__meta {
+        display: block;
+        margin-top: 10px;
+        width: 132px;
+    }
+
+    &__title,
+    &__sub {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__title {
+        color: var(--actor-ink);
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    &__sub {
+        color: var(--actor-muted);
+        font-size: 12.5px;
+    }
+
+    // `.i1-dispo`
+    &__dispo {
+        align-items: flex-start;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 10px;
+        width: 132px;
+    }
+
+    // `.pastille.iptv`; the account's name under All portals.
+    &__iptv {
+        align-items: center;
+        background: var(--actor-pill-bg);
+        border-radius: 999px;
+        box-shadow: inset 0 0 0 1px var(--actor-iptv-line);
+        box-sizing: border-box;
+        color: var(--actor-iptv);
+        display: inline-block;
+        font-size: 12.5px;
+        font-weight: 600;
+        max-width: 100%;
+        overflow: hidden;
+        padding: 6px 10px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    // `.i1-dispo .btn`: « ▶ Lire », as wide as the column.
+    &__play {
+        @include actor-play-button;
+
+        justify-content: center;
+        padding: 12px 0;
+        width: 132px;
+    }
+
+    // `.i1-absent`
+    &__absent {
+        color: var(--actor-faint);
+        font-size: 12.5px;
+        white-space: nowrap;
+    }
+
+    // `.eteinte`
+    &--off {
+        .actor-card__poster {
+            filter: saturate(0.35) brightness(0.72);
+        }
+
+        .actor-card__title,
+        .actor-card__sub {
+            color: var(--actor-faint);
+        }
+    }
+}
+
+@keyframes actor-card-glide {
+    0% {
+        background-position: 0% 50%;
+    }
+
+    100% {
+        background-position: 200% 50%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .actor-view__round,
+    .actor-card,
+    .actor-card__poster {
+        transition: none;
+    }
+
+    .actor-card__bar i {
+        animation: none;
+    }
+
+    .actor-card:hover {
+        transform: none;
+    }
+}

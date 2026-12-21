@@ -1,0 +1,70 @@
+// `.btn.small` of the old Aurora (`notes/ecrans-ancien/telechargements.md`,
+// « Les boutons », l. 163-180), on the rows of Downloads: 5 × 9 px, 13 px,
+// `--bg-elev2`, a `--border` line, 9 px round, 6 px between the icon and the
+// words.
+@mixin small {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border: 1px solid var(--app-downloads-line, var(--app-separator));
+    border-radius: 9px;
+    background: var(--app-downloads-row-bg, var(--app-widget-bg));
+    color: var(--app-downloads-ink, var(--app-heading-color));
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background 130ms,
+        border-color 130ms,
+        transform 130ms;
+
+    mat-icon {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        line-height: 14px;
+    }
+
+    &:hover:not(:disabled) {
+        border-color: var(--app-downloads-line-strong, var(--app-line-strong));
+        background: var(--app-downloads-hover, var(--app-card-hover-bg));
+    }
+
+    &:active:not(:disabled) {
+        transform: translateY(1px);
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.45;
+    }
+
+    &:focus-visible {
+        outline: 2px solid
+            var(--app-downloads-accent, var(--app-focus-ring, currentColor));
+        outline-offset: 2px;
+    }
+
+    // `.btn.ghost`: no fill, no line, until the mouse comes.
+    &--ghost {
+        border-color: transparent;
+        background: transparent;
+    }
+
+    // `.btn.danger`: the red words; under the mouse its soft red and line.
+    &--danger {
+        color: var(--app-downloads-danger, var(--app-live-color));
+
+        &:hover:not(:disabled) {
+            border-color: var(--app-downloads-danger, var(--app-live-color));
+            background: var(
+                --app-downloads-danger-soft,
+                color-mix(in srgb, var(--app-live-color) 14%, transparent)
+            );
+        }
+    }
+}

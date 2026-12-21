@@ -1,0 +1,245 @@
+<div class="settings-container" data-test-id="settings-container">
+    <form
+        [formGroup]="settingsForm"
+        (ngSubmit)="onSubmit()"
+        class="settings-layout"
+        [class.settings-layout--server]="
+            activeSection() === 'server' && !search.isSearching()
+        "
+        novalidate
+    >
+        @if (!libraryReady()) {
+            <div
+                class="settings-library-status"
+                role="status"
+                data-test-id="settings-library-unavailable"
+            >
+                <p>{{ 'STARTUP.SETTINGS_LIMITED' | translate }}</p>
+                <button mat-button type="button" (click)="retryLibrary()">
+                    {{ 'RETRY' | translate }}
+                </button>
+            </div>
+        }
+        <!-- The page's own title and search, and on a section the pills of
+             every section: no side panel (mock-up reglages.html, ideas 2 and
+             3, validated by Hugo on 17 Nov 2026 at 13:22). -->
+        <app-settings-page-head [overview]="overview()" />
+
+        <!-- A saved change that only applies after a restart: said once,
+             at the top, until dismissed. -->
+        @if (form.restartPendingControls().length > 0) {
+            <div
+                class="settings-restart-bar"
+                role="status"
+                data-test-id="settings-restart-notice"
+            >
+                <mat-icon svgIcon="restart_alt" />
+                <span>{{
+                    'SETTINGS.RESTART_NOTICE'
+                        | translate: { settings: restartPendingLabels() }
+                }}</span>
+                <button
+                    mat-button
+                    type="button"
+                    (click)="form.dismissRestartNotice()"
+                    data-test-id="settings-restart-later"
+                >
+                    {{ 'SETTINGS.RESTART_LATER' | translate }}
+                </button>
+            </div>
+        }
+
+        <div
+            class="settings-content"
+            [class.settings-content--overview]="isOverview()"
+        >
+            <!-- Only the routed section renders. The parent keeps the shared
+                 form alive across section switches, so edits staged on one
+                 page survive a visit to another. -->
+            <!-- An active header search term (`q`) replaces the section page
+                 with ranked results across every section. -->
+            @if (search.isSearching()) {
+                <app-settings-search-results
+                    [query]="search.query()"
+                    [results]="search.results()"
+                    (selected)="search.select($event)"
+                />
+            } @else if (isOverview()) {
+                <!-- A card per section: its icon, its size, what differs from
+                     the defaults there (frame 1 of the mock-up). -->
+                <app-settings-overview-cards [cards]="overview().cards" />
+            } @else {
+                @switch (activeSection()) {
+                    @case ('appearance') {
+                        <!-- A look staged here is a trial (frame 3): the
+                             cards in one column, the preview and « Essai »
+                             at their right, in place of the save bar. -->
+                        <div
+                            class="settings-trial-layout"
+                            [class.settings-trial-layout--on]="showsTrial()"
+                        >
+                            <app-settings-appearance-section
+                                [form]="settingsForm"
+                                [coverSizeOptions]="coverSizeOptions"
+                                (selectCoverSize)="form.selectCoverSize($event)"
+                                (barOrderChange)="form.selectBarOrder($event)"
+                            />
+                            @if (showsTrial()) {
+                                <app-settings-trial-panel
+                                    [paths]="form.changedPaths()"
+                                    [form]="settingsForm"
+                                    [saved]="form.savedLook()"
+                                    [coverSizeOptions]="coverSizeOptions"
+                                    [canSave]="settingsForm.valid"
+                                    (revert)="discardChanges()"
+                                />
+                            }
+                        </div>
+                    }
+                    @case ('playback') {
+                        <app-settings-playback-section
+                            [form]="settingsForm"
+                            [streamFormatEnum]="streamFormatEnum"
+                            [supportsVodMultiSource]="supportsVodMultiSource"
+                        />
+                    }
+                    @case ('epg') {
+                        <app-settings-epg-section
+                            [form]="settingsForm"
+                            [epgUrl]="form.epgUrl"
+                            [isClearingEpgData]="epg.isClearing()"
+                            [sourceActionsUnavailable]="!libraryReady()"
+                            [canBrowseFiles]="epg.supportsFilePicker"
+                            [showsXmltvSources]="supportsEpg"
+                            [epgViewModeOptions]="epgViewModeOptions"
+                            (refreshEpg)="epg.refresh($event)"
+                            (browseEpgSource)="epg.browse($event)"
+                            (removeEpgSource)="form.removeEpgSource($event)"
+                            (addEpgSource)="form.addEpgSource()"
+                            (refreshAllEpg)="epg.refreshAll()"
+                            (clearEpgData)="epg.clear()"
+                            (selectEpgViewMode)="form.selectEpgViewMode($event)"
+                        />
+                    }
+                    @case ('dashboard') {
+                        <app-settings-dashboard-section [form]="settingsForm" />
+                    }
+                    @case ('tmdb') {
+                        <app-settings-tmdb-section [form]="settingsForm" />
+                    }
+                    @case ('server') {
+                        <app-settings-server-section />
+                    }
+                    @case ('backup') {
+                        <!-- Backup & data: the former Reset page is this
+                             page's last card, since it is one action. -->
+                        <app-settings-backup-section
+                            [unavailable]="!libraryReady()"
+                            [isRemovingAllPlaylists]="
+                                playlistReset.isRemovingAllPlaylists()
+                            "
+                            [isExportingData]="backup.isExportingData()"
+                            [supportsExport]="backup.supportsExport"
+                            [isImportingData]="backup.isImportingData()"
+                            [isBackupBusy]="backup.isBusy()"
+                            [importSummary]="backup.importSummary()"
+                            [importFailed]="backup.importFailed()"
+                            [downloadFolderOffer]="backup.downloadFolderOffer()"
+                            [downloadFolderChosen]="
+                                backup.downloadFolderChosen()
+                            "
+                            [isChoosingDownloadFolder]="
+                                backup.isChoosingDownloadFolder()
+                            "
+                            [canRemoveAllPlaylists]="
+                                libraryReady() && playlistReset.canRemoveAll()
+                            "
+                            [playlistDeleteSummary]="
+                                playlistReset.deleteSummary()
+                            "
+                            [removeAllProgressLabel]="
+                                playlistReset.removeAllProgressLabel()
+                            "
+                            (importData)="importData()"
+                            (exportData)="exportData()"
+                            (removeAll)="removeAll()"
+                            (chooseDownloadFolder)="
+                                backup.chooseOfferedDownloadFolder()
+                            "
+                        />
+                    }
+                    <!-- No About page: Aurora hid it (Hugo, 17 Nov 2026 at
+                         02:42: « il faudrait le cacher »), then deleted it on
+                         his word at 02:56; the TMDB credit is on the TMDB page.
+                         No parental lock page either: Aurora has no parental
+                         lock (Hugo, 17 Nov 2026 at 03:19); its old URL opens
+                         General like any unknown section. -->
+                    @default {
+                        <app-settings-general-section
+                            [form]="settingsForm"
+                            [languageEnum]="languageEnum"
+                            [startupBehaviorOptions]="startupBehaviorOptions"
+                            [startupWindowModeOptions]="
+                                startupWindowModeOptions
+                            "
+                            [supportsPortalConnectivityGuard]="
+                                supportsPortalConnectivityGuard
+                            "
+                            [supportsStartupWindowMode]="
+                                supportsStartupWindowMode
+                            "
+                            [supportsXtreamUpdatePeriod]="isDesktop"
+                        />
+                    }
+                }
+            }
+        </div>
+
+        <!-- Save bar: appears the moment any edit makes the form dirty — on
+             whichever section page — and vanishes once saved or discarded.
+             It floats over the content column and counts the staged
+             changes; the navigation marks the pages they are on. On
+             Appearance, a trial panel takes its place (`showsTrial`). The PC's
+             mini-player stands over it, never on « Enregistrer » (4b-1). -->
+        @if (!settingsForm.pristine && !showsTrial()) {
+            <footer
+                class="unsaved-bar"
+                appMiniPlayerKeepClear
+                data-test-id="settings-unsaved-bar"
+            >
+                <span class="unsaved-bar__dot" aria-hidden="true"></span>
+                <span
+                    class="unsaved-bar__message"
+                    data-test-id="settings-unsaved-message"
+                >
+                    {{
+                        unsavedMessageKey()
+                            | translate: { count: changeCount() }
+                    }}
+                </span>
+                <div class="unsaved-bar__actions">
+                    <button
+                        mat-button
+                        type="button"
+                        (click)="discardChanges()"
+                        data-test-id="discard-settings"
+                    >
+                        {{ 'SETTINGS.DISCARD_CHANGES' | translate }}
+                    </button>
+                    <button
+                        mat-flat-button
+                        type="submit"
+                        class="settings-save-button"
+                        [disabled]="!settingsForm.valid"
+                        data-test-id="save-settings"
+                    >
+                        {{ 'SETTINGS.SAVE_CHANGES' | translate }}
+                        <kbd class="settings-kbd" aria-hidden="true">{{
+                            saveShortcutLabel
+                        }}</kbd>
+                    </button>
+                </div>
+            </footer>
+        }
+    </form>
+</div>

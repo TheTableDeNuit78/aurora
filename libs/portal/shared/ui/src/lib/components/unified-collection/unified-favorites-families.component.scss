@@ -1,0 +1,81 @@
+@use '../../../../../../../ui/styles/page-scrollbar' as scrollbar;
+
+// Favourites' « Tout » (T14 F4): `notes/ecrans-ancien/favoris.md` § 2.
+// A family's head (`.favFamille`, styles.css:9557-9565): its title 15px 600
+// (`h3.sectionTitle`, 20px above, 12px under), its count 12px #9494a4, the
+// note pushed to the right; the channels on Direct's tiles, in columns of
+// 300px at least, 14px apart, 18px under them (`.grid.chaines`,
+// :9700-9704); the films and series on jaquettes of 172px at least, 16px
+// apart (`.grid`, :2577-2581). Each section 10px under the one above
+// (`.favSection`, :3054-3056).
+// The page's own gutter, as its header and pills.
+:host {
+    display: block;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 var(--app-favorites-gutter, clamp(24px, 4.2vw, 100px)) 24px;
+    // C114: the old page's scrollbar (16px, a #75757f thumb; D566), as every
+    // page has it, not the app-wide 6px one.
+    @include scrollbar.page;
+}
+
+.fav-family {
+    margin-top: 10px;
+}
+
+.fav-family__head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 0 13px;
+}
+
+.fav-family__title {
+    margin: 20px 0 12px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--app-favorites-ink, var(--mat-sys-on-surface));
+}
+
+.fav-family__count,
+.fav-family__note {
+    font-size: 12px;
+    color: var(--app-favorites-dim, var(--mat-sys-on-surface-variant));
+}
+
+.fav-family__note {
+    margin-left: auto;
+}
+
+.fav-family--channels app-grid-list {
+    display: block;
+    margin-bottom: 18px;
+}
+
+// Heavier than the grid's own `:host.grid-list--tiles .grid-list__grid`
+// (0,4,0 once encapsulated): 0,4,1.
+:host
+    ::ng-deep
+    .fav-family--channels
+    app-grid-list.grid-list--tiles
+    .grid-list__grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    gap: 14px;
+}
+
+.fav-family__covers {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(var(--cover-rail-width, 172px), 1fr)
+    );
+    gap: 16px;
+}
+
+.fav-family__none {
+    padding: 64px 24px;
+    text-align: center;
+    color: var(--app-favorites-dim, var(--mat-sys-on-surface-variant));
+}

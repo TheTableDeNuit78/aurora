@@ -1,0 +1,424 @@
+@use '../../../../../../ui/styles/focus-ring';
+
+// « Liste » of the mock-up « Téléchargements » (the Library's Idée 4, validated
+// 17 Nov 2026; `notes/maquettes-validees/telechargements.html#disque-liste`): rows of
+// 58 px, radius 12, the 12.5 px headers that sort (the chosen one in the
+// selection colour, 600), the 28 × 42 poster, the kind's tag, the size in 600
+// and the round buttons on hover. « Où vous en êtes » (C66 2 B), 250 px: how
+// far the same title was watched in streaming. No « Langue » (C66 1 A).
+:host {
+    display: block;
+    --library-movies: var(--app-selection-color, #7c5cff);
+    --library-series: #f5a524;
+    --library-replays: #4ea8f5;
+}
+
+// The bar covers the last 88 px: the last row stays reachable above it.
+:host(.has-bar) {
+    padding-bottom: 88px;
+}
+
+.library-list__row {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 130px 110px 250px 116px;
+    align-items: center;
+    column-gap: 8px;
+}
+
+.library-list__head {
+    padding: 0 12px 10px;
+    color: var(--app-library-count-ink, var(--app-muted-color));
+    font-size: 12.5px;
+}
+
+.library-list__sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+
+    &:hover {
+        color: var(--app-heading-color);
+    }
+
+    &.is-on {
+        color: var(--app-selection-color);
+        font-weight: 600;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.library-list__sep {
+    height: 1px;
+    margin-bottom: 6px;
+    background: var(--app-separator);
+}
+
+.library-list__line {
+    height: 58px;
+    padding: 0 12px;
+    border-radius: 12px;
+    transition: background 160ms;
+
+    &:hover,
+    &:focus-within {
+        background: var(--app-widget-bg);
+    }
+
+    // The mock-up's ticked row: the selection colour at 8 %.
+    &.is-chosen {
+        background: color-mix(
+            in srgb,
+            var(--app-selection-color) 8%,
+            transparent
+        );
+    }
+}
+
+// The mock-up's `.coche`: 20 px, radius 6, a 1.5 px line; ticked, the
+// gradient and a white tick.
+.library-list__check {
+    display: grid;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    place-content: center;
+    border: 1.5px solid var(--app-library-check-line, var(--app-separator));
+    border-radius: 6px;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+
+    &::after {
+        width: 10px;
+        height: 5px;
+        border-bottom: 2px solid var(--app-library-chosen-ink, #fff);
+        border-left: 2px solid var(--app-library-chosen-ink, #fff);
+        content: '';
+        opacity: 0;
+        transform: translateY(-1px) rotate(-45deg);
+    }
+
+    &:checked {
+        border-color: transparent;
+        background: var(--app-library-chosen-bg, var(--app-selection-color));
+
+        &::after {
+            opacity: 1;
+        }
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+// The mock-up's bar: 40 px from the sides, 24 px from the bottom, 64 px
+// high, radius 16, over the page (`.downloads-disk` holds it, not the
+// scrolled list).
+.library-list__bar {
+    position: absolute;
+    right: 40px;
+    bottom: 24px;
+    left: 40px;
+    display: flex;
+    height: 64px;
+    align-items: center;
+    gap: 16px;
+    padding: 0 14px 0 22px;
+    border-radius: 16px;
+    background: var(--app-library-bar-bg, var(--app-widget-bg));
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+    z-index: 2;
+}
+
+.library-list__bar-count {
+    color: var(--app-heading-color);
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.library-list__bar-titles {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--app-muted-color);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.library-list__bar-clear,
+.library-list__bar-remove {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    white-space: nowrap;
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.library-list__bar-clear {
+    margin-left: auto;
+    border: 0;
+    background: transparent;
+    color: var(--app-muted-color);
+
+    &:hover {
+        color: var(--app-heading-color);
+    }
+}
+
+// The mock-up's `.danger`: a red line at 45 %, red ink, its 8 % fill.
+.library-list__bar-remove {
+    border: 1px solid
+        color-mix(
+            in srgb,
+            var(--app-library-danger, var(--app-danger-text, #ff6b7a)) 45%,
+            transparent
+        );
+    background: color-mix(
+        in srgb,
+        var(--app-library-danger, var(--app-danger-text, #ff6b7a)) 8%,
+        transparent
+    );
+    color: var(--app-library-danger, var(--app-danger-text, #ff6b7a));
+    font-weight: 600;
+
+    mat-icon {
+        width: 15px;
+        height: 15px;
+        font-size: 15px;
+        line-height: 15px;
+    }
+
+    &:hover {
+        background: color-mix(
+            in srgb,
+            var(--app-library-danger, var(--app-danger-text, #ff6b7a)) 16%,
+            transparent
+        );
+    }
+}
+
+.library-list__title-cell {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 12px;
+}
+
+.library-list__poster {
+    display: block;
+    width: 28px;
+    height: 42px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 6px;
+    background: linear-gradient(160deg, #24406b, #0e1a2c);
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+.library-list__title {
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--app-heading-color);
+    cursor: pointer;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:hover:not(:disabled) {
+        text-decoration: underline;
+    }
+
+    &:disabled {
+        cursor: default;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.library-list__meta {
+    flex-shrink: 0;
+    color: var(--app-muted-color);
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+// The mock-up's `.etq`: 3 × 9 px, 11 px, 600, its colour on 16 % of itself.
+.library-list__kind {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--library-kind) 16%, transparent);
+    color: var(--library-kind);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+
+    &[data-kind='movies'] {
+        --library-kind: var(--library-movies);
+    }
+
+    &[data-kind='series'] {
+        --library-kind: var(--library-series);
+    }
+
+    &[data-kind='replays'] {
+        --library-kind: var(--library-replays);
+    }
+}
+
+.library-list__size {
+    color: var(--app-heading-color);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+// « Où vous en êtes »: the mock-up's `.piste` (120 × 4 px, its iris-to-pink
+// fill on 12 % white), then « reste 38 min » ; « Vu en entier » is its `.etq
+// ok` ; « 4 vus » is in its `.c-ok`.
+.library-list__progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+
+    .library-list__meta {
+        flex-shrink: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+.library-list__track {
+    display: block;
+    flex-shrink: 0;
+    width: 120px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(238, 238, 242, 0.12);
+    overflow: hidden;
+
+    > span {
+        display: block;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #6a5cff, #ff6cab);
+    }
+}
+
+.library-list__watched {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: color-mix(
+        in srgb,
+        var(--app-success-color, #38d18a) 16%,
+        transparent
+    );
+    color: var(--app-success-color, #38d18a);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.library-list__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    opacity: 0;
+    transition: opacity 160ms;
+
+    .library-list__line:hover &,
+    .library-list__line:focus-within & {
+        opacity: 1;
+    }
+}
+
+.library-list__round {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--app-line-strong, var(--app-separator));
+    border-radius: 999px;
+    background: none;
+    color: var(--app-heading-color);
+    cursor: pointer;
+
+    mat-icon {
+        width: 15px;
+        height: 15px;
+        font-size: 15px;
+        line-height: 15px;
+    }
+
+    &:hover:not(:disabled) {
+        background: var(--app-hover-overlay);
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.5;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    &--danger {
+        color: var(--app-library-danger, var(--app-danger-text, #ff6b7a));
+    }
+}
+
+.library-list__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .library-list__line,
+    .library-list__actions {
+        transition: none;
+    }
+}

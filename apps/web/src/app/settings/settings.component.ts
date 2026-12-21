@@ -1,0 +1,496 @@
+import { Store } from '@ngrx/store';
+import {
+    PlaylistActions,
+    selectPlaylistsLoadingFlag,
+} from '@iptvnator/m3u-state';
+import {
+    Component,
+    computed,
+    effect,
+    ElementRef,
+    HostListener,
+    inject,
+    OnDestroy,
+    OnInit,
+    signal,
+    ViewEncapsulation,
+    ChangeDetectionStrategy,
+} from '@angular/core';
+import { ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import {
+    MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS,
+    type MatSlideToggleDefaultOptions,
+} from '@angular/material/slide-toggle';
+import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import {
+    EpgSourceReconciliationError,
+    RuntimeCapabilitiesService,
+    injectTranslationTick,
+    waitForNextFrame,
+} from '@iptvnator/services';
+import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
+import { dialogSize } from '@iptvnator/ui/components/dialog-size';
+import { MiniPlayerKeepClearDirective } from '@iptvnator/ui/components/mini-player-keep-clear';
+import { Language, StreamFormat } from '@iptvnator/shared/interfaces';
+import { firstValueFrom } from 'rxjs';
+import { SettingsBackupSectionComponent } from './settings-backup-section.component';
+import {
+    changedSettingRows,
+    sectionOfSettingsPath,
+    SETTINGS_RESTART_CONTROLS,
+} from './settings-change-tracking';
+import {
+    SETTINGS_CHANGED_ROWS,
+    SettingsChangedRows,
+} from './setting-changed.directive';
+import { SettingsDashboardSectionComponent } from './settings-dashboard-section.component';
+import { SettingsEpgFacade } from './settings-epg.facade';
+import { SettingsEpgSectionComponent } from './settings-epg-section.component';
+import {
+    SettingsFormFacade,
+    SettingsRuntimeUpdateError,
+} from './settings-form.facade';
+import { SettingsAppearanceSectionComponent } from './settings-appearance-section.component';
+import { SettingsGeneralSectionComponent } from './settings-general-section.component';
+import { SettingsSection } from './settings.models';
+import { SettingsNavigationFacade } from './settings-navigation.facade';
+import { buildSettingsOverview } from './settings-overview';
+import { SettingsOverviewCardsComponent } from './settings-overview-cards.component';
+import { SettingsPageHeadComponent } from './settings-page-head.component';
+import {
+    SETTINGS_COVER_SIZE_OPTIONS,
+    SETTINGS_EPG_VIEW_MODE_OPTIONS,
+    SETTINGS_STARTUP_BEHAVIOR_OPTIONS,
+    SETTINGS_STARTUP_WINDOW_MODE_OPTIONS,
+} from './settings-options';
+import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
+import { SettingsServerSectionComponent } from './settings-server-section.component';
+import { SettingsSearchFacade } from './settings-search.facade';
+import { SettingsSearchResultsComponent } from './settings-search-results.component';
+import { SettingsTmdbSectionComponent } from './settings-tmdb-section.component';
+import {
+    isAppearanceTrial,
+    SettingsTrialPanelComponent,
+} from './settings-trial-panel.component';
+import {
+    SettingsUnsavedChangesChoice,
+    SettingsUnsavedChangesDialogComponent,
+} from './settings-unsaved-changes-dialog.component';
+import { SettingsLeaveConfirmation } from './settings-unsaved-changes.guard';
+import { SettingsUnloadGuardService } from './settings-unload-guard.service';
+import { SettingsBackupFacade } from './settings-backup.facade';
+import { SettingsPlaylistResetFacade } from './settings-playlist-reset.facade';
+import { SettingsSnackbarService } from './settings-snackbar.service';
+
+/**
+ * Thin coordinator for the settings page. The behaviour of each section lives
+ * in a dedicated facade the template binds to directly; what stays here is the
+ * page-level wiring: environment capabilities, the `:section` route param that
+ * selects which section page renders, and the save/discard flow that spans
+ * several facades.
+ *
+ * Routed as `/workspace/settings/:section`. Navigating between sections only
+ * changes the param — the component instance (and with it the form and its
+ * dirty state) survives until the user leaves settings entirely.
+ */
+@Component({
+    templateUrl: './settings.component.html',
+    // The rows and cards of a section first, so the page sheet's narrow-pane
+    // rules still come after them (T20, lot R2); the phone's lines last
+    // (3R-TEL-REGLAGES-F5).
+    styleUrls: [
+        './settings-rows.scss',
+        './settings.component.scss',
+        './settings-switch.scss',
+        './settings-phone.scss',
+        './settings-fields.scss',
+    ],
+    host: {
+        class: 'settings-page-host',
+    },
+    encapsulation: ViewEncapsulation.None,
+    imports: [
+        MatButtonModule,
+        MatIconModule,
+        ReactiveFormsModule,
+        TranslateModule,
+        MiniPlayerKeepClearDirective,
+        SettingsBackupSectionComponent,
+        SettingsDashboardSectionComponent,
+        SettingsEpgSectionComponent,
+        SettingsGeneralSectionComponent,
+        SettingsAppearanceSectionComponent,
+        SettingsTrialPanelComponent,
+        SettingsOverviewCardsComponent,
+        SettingsPageHeadComponent,
+        SettingsPlaybackSectionComponent,
+        SettingsSearchResultsComponent,
+        SettingsServerSectionComponent,
+        SettingsTmdbSectionComponent,
+    ],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    providers: [
+        SettingsBackupFacade,
+        SettingsEpgFacade,
+        SettingsFormFacade,
+        SettingsNavigationFacade,
+        SettingsPlaylistResetFacade,
+        SettingsSearchFacade,
+        SettingsSnackbarService,
+        SettingsUnloadGuardService,
+        // The mock-up's switch has no tick (libs/ui/styles/_switch.scss).
+        {
+            provide: MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS,
+            useValue: {
+                disableToggleValue: false,
+                disabledInteractive: false,
+                hideIcon: true,
+            } satisfies MatSlideToggleDefaultOptions,
+        },
+        // The « changé » chip of each row that differs from its default
+        // (mock-up reglages.html, T20 R2c): the rows read it, the page owns it.
+        {
+            provide: SETTINGS_CHANGED_ROWS,
+            useFactory: (): SettingsChangedRows => {
+                const form = inject(SettingsFormFacade);
+                const translate = inject(TranslateService);
+                const languageTick = injectTranslationTick();
+                return {
+                    rows: computed(() =>
+                        changedSettingRows(form.defaultChangedPaths())
+                    ),
+                    label: computed(() => {
+                        languageTick();
+                        return translate.instant('SETTINGS.ROW_CHANGED');
+                    }),
+                };
+            },
+        },
+    ],
+})
+export class SettingsComponent
+    implements OnInit, OnDestroy, SettingsLeaveConfirmation
+{
+    readonly backup = inject(SettingsBackupFacade);
+    readonly epg = inject(SettingsEpgFacade);
+    private readonly libraryStore = inject(Store);
+    readonly libraryReady = this.libraryStore.selectSignal(
+        selectPlaylistsLoadingFlag
+    );
+    retryLibrary(): void {
+        this.libraryStore.dispatch(PlaylistActions.loadPlaylists());
+    }
+
+    readonly form = inject(SettingsFormFacade);
+    readonly playlistReset = inject(SettingsPlaylistResetFacade);
+    readonly search = inject(SettingsSearchFacade);
+
+    private readonly settingsCtx = inject(SettingsContextService);
+    private readonly settingsSnackbar = inject(SettingsSnackbarService);
+    private readonly unloadGuard = inject(SettingsUnloadGuardService);
+    readonly confirmLeaveWithUnsavedChanges = this.unloadGuard.confirmLeave;
+    private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly vodSourceDiscovery = inject(VodSourceDiscoveryService);
+    private readonly matDialog = inject(MatDialog);
+    private readonly translate = inject(TranslateService);
+    private readonly hostElement = inject(ElementRef<HTMLElement>);
+    /** Summary, section pages, Back and Escape (mock-up reglages.html). */
+    private readonly navigation = inject(SettingsNavigationFacade);
+
+    /** List with available languages as enum */
+    readonly languageEnum = Language;
+
+    /** List with allowed formats as enum */
+    readonly streamFormatEnum = StreamFormat;
+
+    /** Flag that indicates whether the app runs in electron environment */
+    readonly isDesktop = this.runtime.isElectron;
+    readonly supportsEpg = this.form.supportsEpg;
+    readonly supportsVodMultiSource = this.vodSourceDiscovery.isAvailable;
+    readonly supportsStartupWindowMode = this.runtime.supportsStartupWindowMode;
+    readonly supportsPortalConnectivityGuard =
+        this.runtime.supportsPortalConnectivityGuard;
+
+    /** Settings form object */
+    readonly settingsForm = this.form.form;
+
+    /** Set once the form is hydrated, so form-dependent rows can render. */
+    private readonly formReady = signal(false);
+
+    /** Staged leaf values that differ from the saved settings */
+    readonly changeCount = computed(() => this.form.changedPaths().length);
+
+    /** Save bar text: a count once something actually differs */
+    readonly unsavedMessageKey = computed(() => {
+        const count = this.changeCount();
+        if (count === 1) return 'SETTINGS.UNSAVED_CHANGES_ONE';
+        return count > 1
+            ? 'SETTINGS.UNSAVED_CHANGES_COUNT'
+            : 'SETTINGS.UNSAVED_CHANGES';
+    });
+
+    /**
+     * Staged edits that are all Appearance ones, on the Appearance page: a
+     * trial (mock-up reglages.html, frame 3) — the trial panel replaces the
+     * save bar there.
+     */
+    readonly showsTrial = computed(
+        () =>
+            !this.search.isSearching() &&
+            !this.isOverview() &&
+            this.activeSection() === 'appearance' &&
+            isAppearanceTrial(this.form.changedPaths())
+    );
+
+    /** Re-reads translated text after a language switch */
+    private readonly languageTick = injectTranslationTick();
+
+    /** Rows whose saved change waits for a restart, as one readable list */
+    readonly restartPendingLabels = computed(() => {
+        this.languageTick();
+        return this.form
+            .restartPendingControls()
+            .map((control) =>
+                this.translate.instant(SETTINGS_RESTART_CONTROLS[control])
+            )
+            .join(', ');
+    });
+
+    /** The Save button advertises the platform's save chord */
+    readonly saveShortcutLabel = /mac|iphone|ipad/i.test(
+        navigator.platform || navigator.userAgent
+    )
+        ? '⌘S'
+        : 'Ctrl+S';
+
+    readonly coverSizeOptions = SETTINGS_COVER_SIZE_OPTIONS;
+    readonly startupBehaviorOptions = SETTINGS_STARTUP_BEHAVIOR_OPTIONS;
+    readonly startupWindowModeOptions = SETTINGS_STARTUP_WINDOW_MODE_OPTIONS;
+    readonly epgViewModeOptions = SETTINGS_EPG_VIEW_MODE_OPTIONS;
+
+    get sectionNav(): SettingsSection[] {
+        return this.navigation.sectionNav;
+    }
+
+    /** Page on screen: `overview` (the summary) or a section. */
+    readonly activeSection = this.navigation.activeSection;
+    readonly isOverview = this.navigation.isOverview;
+
+    /** Settings per section, once the search index has counted them. */
+    readonly sectionSizes = this.settingsCtx.sectionSizes;
+
+    /**
+     * « 82 réglages en 10 sections · 4 changés » and a card per section:
+     * changed means different from the app's default, saved or not.
+     */
+    readonly overview = computed(() =>
+        buildSettingsOverview(
+            this.sectionNav,
+            this.sectionSizes(),
+            this.form.defaultChangedPaths()
+        )
+    );
+
+    constructor() {
+        // Section pages share one scroll container (`main.workspace-content`);
+        // without this, opening a long section, scrolling, and switching to a
+        // short one strands the viewport past the new page's content. Instant
+        // on purpose — this is navigation, not an animated transition.
+        effect(() => {
+            this.activeSection();
+            this.search.isSearching();
+            this.hostElement.nativeElement
+                .closest('main.workspace-content')
+                ?.scrollTo({ top: 0 });
+        });
+
+        this.search.bindReveal({
+            activeSection: this.activeSection,
+            ready: this.formReady.asReadonly(),
+        });
+
+        // The navigation marks pages with staged edits.
+        effect(() => {
+            const sections = new Set<string>();
+            for (const path of this.form.changedPaths()) {
+                const section = sectionOfSettingsPath(path);
+                if (section) sections.add(section);
+            }
+            this.settingsCtx.setDirtySections(sections);
+        });
+    }
+
+    /**
+     * Cmd/Ctrl+S saves the staged edits. The browser's own save-page dialog
+     * is suppressed on every settings page, also while nothing is staged.
+     * While the page is inert (the phone drawer is open over it) or an
+     * overlay with a backdrop is up (the unsaved-changes dialog, a select
+     * panel), the chord belongs to that surface, not to the obscured form:
+     * saving under the leave dialog would make its Discard keep the edits.
+     */
+    @HostListener('document:keydown', ['$event'])
+    onSaveShortcut(event: KeyboardEvent): void {
+        const host = this.hostElement.nativeElement;
+        if (
+            event.defaultPrevented ||
+            !(event.metaKey || event.ctrlKey) ||
+            event.altKey ||
+            event.shiftKey ||
+            event.key.toLowerCase() !== 's' ||
+            host.closest('[inert]') ||
+            host.ownerDocument.querySelector('.cdk-overlay-backdrop')
+        ) {
+            return;
+        }
+        event.preventDefault();
+        if (!this.settingsForm.pristine && this.settingsForm.valid) {
+            this.onSubmit();
+        }
+    }
+
+    /** Esc is the header's Back, unless something closer owns it. */
+    @HostListener('document:keydown.escape', ['$event'])
+    onEscape(event: Event): void {
+        this.navigation.onEscape(
+            event as KeyboardEvent,
+            this.hostElement.nativeElement.ownerDocument
+        );
+    }
+
+    /**
+     * Reads the config object from the browsers
+     * storage (indexed db)
+     */
+    async ngOnInit(): Promise<void> {
+        // The router guard only covers in-app navigation; this protects the
+        // same edits against window close, app quit, and page reload.
+        this.unloadGuard.activate({
+            form: this.settingsForm,
+            confirmClose: () => this.confirmSettingsExit(),
+        });
+
+        // Wait for settings to load before setting the form
+        await this.form.loadSettings();
+        this.form.hydrateFromStore();
+        this.form.bindDashboardControlsEnabledState();
+        this.formReady.set(true);
+        // No app version and no update status: Aurora has no automatic
+        // updates (Hugo #434) and shows no version (17 Nov 2026 at 03:51).
+
+        this.settingsCtx.setSections(this.sectionNav);
+    }
+
+    ngOnDestroy(): void {
+        this.settingsCtx.reset();
+    }
+
+    /**
+     * Triggers on form submit and saves the config object to
+     * the indexed db store
+     */
+    onSubmit(): void {
+        void this.persistSettings();
+    }
+
+    /**
+     * Exit gate for `settingsUnsavedChangesGuard`: silently allows leaving
+     * while the form is pristine, otherwise lets the user save, discard, or
+     * stay. A failed save keeps the user in settings — navigating away on a
+     * write that did not land would silently lose the edits the dialog just
+     * promised to keep.
+     */
+    private async confirmSettingsExit(): Promise<boolean> {
+        if (this.settingsForm.pristine) return true;
+
+        const choice = await firstValueFrom(
+            this.matDialog
+                .open<
+                    SettingsUnsavedChangesDialogComponent,
+                    { canSave: boolean },
+                    SettingsUnsavedChangesChoice
+                >(SettingsUnsavedChangesDialogComponent, {
+                    ...dialogSize('sm'),
+                    data: { canSave: this.settingsForm.valid },
+                })
+                .afterClosed()
+        );
+
+        if (choice === 'save') {
+            return this.persistSettings();
+        }
+
+        if (choice === 'discard') {
+            this.discardChanges();
+            return true;
+        }
+
+        return false;
+    }
+
+    /** @returns whether saved/applied settings include every current edit */
+    private async persistSettings(): Promise<boolean> {
+        try {
+            await this.form.save(() => void this.applyChangedSettings());
+            return this.settingsForm.pristine;
+        } catch (error) {
+            if (error instanceof SettingsRuntimeUpdateError) {
+                this.settingsSnackbar.runtimeUpdateFailure(error.message);
+                return false;
+            }
+            if (error instanceof EpgSourceReconciliationError) {
+                this.settingsSnackbar.open(
+                    this.translate.instant('SETTINGS.EPG_DATA_CLEAR_FAILED')
+                );
+                return false;
+            }
+            // A failed storage write still patches the in-memory store. Keep
+            // edits available for retry and explain they will not survive restart.
+            this.settingsSnackbar.storageFailure('save');
+            return false;
+        }
+    }
+
+    /**
+     * Throws away every staged form edit and returns to the persisted
+     * settings. `applySavedSettings` marks the form pristine, which hides the
+     * unsaved-changes bar.
+     */
+    discardChanges(): void {
+        this.form.hydrateFromStore();
+        void this.form.applySavedSettings();
+    }
+
+    /**
+     * Applies the changed settings to the app. The confirmation waits for
+     * the saved language: read at once, a save that switched the app to
+     * French confirmed in English (choice C81 A, Hugo, 19 Nov 2026).
+     */
+    async applyChangedSettings(): Promise<void> {
+        const languageApplied = this.form.applySavedSettings();
+        this.epg.fetchConfiguredEpg();
+        await languageApplied;
+        if (this.form.confirmLanguageSwitch()) return;
+        this.settingsSnackbar.open(
+            this.translate.instant('SETTINGS.SETTINGS_SAVED')
+        );
+    }
+
+    async exportData(): Promise<void> {
+        if (this.playlistReset.isRemovingAllPlaylists()) return;
+        await this.backup.exportData(waitForNextFrame);
+    }
+
+    importData(): void {
+        if (this.playlistReset.isRemovingAllPlaylists()) return;
+        this.backup.importData(() => this.form.hydrateFromStore());
+    }
+
+    removeAll(): void {
+        if (this.backup.isBusy()) return;
+        this.playlistReset.confirmAndRemoveAll(waitForNextFrame);
+    }
+}

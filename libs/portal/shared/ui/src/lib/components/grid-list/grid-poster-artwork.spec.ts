@@ -1,0 +1,99 @@
+import type { PosterTwins } from '@iptvnator/ui/components';
+import { GridPosterArtwork, tmdbPosterOf } from './grid-poster-artwork';
+
+// C161 c (Hugo, 28 Nov 2026 at 01:30: « 161 C »): a film's or a series' card
+// whose addresses all broke draws last the poster TMDB gave its name — never a
+// channel's logo, never before its own address and its TMDB twin.
+describe('tmdbPosterOf', () => {
+    const posters = () => ({
+        posterOf: jest.fn(
+            (title: string | null | undefined, type: 'movie' | 'series') =>
+                `${type}:${title}`
+        ),
+    });
+
+    it('asks a film by the provider name, as a movie', () => {
+        const p = posters();
+        expect(tmdbPosterOf(p, { title: 'FR - Jo (1972)' }, 'vod')).toBe(
+            'movie:FR - Jo (1972)'
+        );
+        expect(tmdbPosterOf(p, { name: 'FR - Up (2009)' }, 'movie')).toBe(
+            'movie:FR - Up (2009)'
+        );
+    });
+
+    it('asks a series as a series', () => {
+        const p = posters();
+        expect(tmdbPosterOf(p, { name: 'FR - Dark' }, 'series')).toBe(
+            'series:FR - Dark'
+        );
+    });
+
+    it('takes the title, then the original name, then the name', () => {
+        const p = posters();
+        tmdbPosterOf(p, { title: 'T', o_name: 'O', name: 'N' }, 'vod');
+        tmdbPosterOf(p, { o_name: 'O', name: 'N' }, 'vod');
+        tmdbPosterOf(p, { name: 'N' }, 'vod');
+        expect(p.posterOf.mock.calls.map(([title]) => title)).toEqual([
+            'T',
+            'O',
+            'N',
+        ]);
+    });
+
+    it('never asks for a channel, nor for an unknown grid', () => {
+        const p = posters();
+        expect(tmdbPosterOf(p, { name: 'TF1' }, 'live')).toBeUndefined();
+        expect(tmdbPosterOf(p, { name: 'TF1' }, '')).toBeUndefined();
+        expect(p.posterOf).not.toHaveBeenCalled();
+    });
+});
+
+describe('GridPosterArtwork.shown, the TMDB poster last', () => {
+    const OWN = 'http://dead.example/poster.jpg';
+    const TWIN = 'https://image.tmdb.org/t/p/w500/poster.jpg';
+    const TMDB = 'https://image.tmdb.org/t/p/w500/fromPass.jpg';
+    const artwork = () =>
+        new GridPosterArtwork({
+            addresses: (poster: string) => [poster, TWIN],
+            broke: jest.fn(),
+            drew: jest.fn(),
+        } as unknown as PosterTwins);
+    const broken = (a: GridPosterArtwork, ...addresses: string[]) => {
+        for (const address of addresses) {
+            a.broke({ target: null } as unknown as Event, address);
+        }
+    };
+
+    it('keeps its own address, then its twin, before asking', () => {
+        const a = artwork();
+        const last = jest.fn(() => TMDB);
+        expect(a.shown(OWN, false, last)).toBe(OWN);
+        broken(a, OWN);
+        expect(a.shown(OWN, false, last)).toBe(TWIN);
+        expect(last).not.toHaveBeenCalled();
+    });
+
+    it('draws the TMDB poster once both broke, or with no address', () => {
+        const a = artwork();
+        broken(a, OWN, TWIN);
+        expect(a.shown(OWN, false, () => TMDB)).toBe(TMDB);
+        expect(a.shown(undefined, false, () => TMDB)).toBe(TMDB);
+    });
+
+    it('falls to the letters when the TMDB poster breaks too, or is unknown', () => {
+        const a = artwork();
+        broken(a, OWN, TWIN);
+        expect(a.shown(OWN, false, () => undefined)).toBeUndefined();
+        broken(a, TMDB);
+        expect(a.shown(OWN, false, () => TMDB)).toBeUndefined();
+    });
+
+    it('never asks for a logo, which keeps its one address', () => {
+        const a = artwork();
+        const last = jest.fn(() => TMDB);
+        broken(a, OWN);
+        expect(a.shown(OWN, true, last)).toBeUndefined();
+        expect(last).not.toHaveBeenCalled();
+    });
+});

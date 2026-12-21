@@ -1,0 +1,278 @@
+import { NgTemplateOutlet } from '@angular/common';
+import {
+    afterRenderEffect,
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    effect,
+    ElementRef,
+    inject,
+    input,
+    linkedSignal,
+    output,
+    signal,
+    viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { phoneUpright, SheetPrefetchDirective } from '@iptvnator/ui/components';
+import { map } from 'rxjs';
+import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access';
+import { SheetUnderBarService } from '@iptvnator/portal/shared/util';
+import { ActorFilmographyCredit, ActorProfile } from '@iptvnator/services';
+import {
+    ActorCardBadge,
+    ActorKindFilter,
+    ActorOrigin,
+    ActorTitleState,
+    ActorViewText,
+    cardBadge,
+    isActorOrigin,
+    leadBeforeTitle,
+    originLine,
+    resumeTitle,
+    cardProgress,
+    cardSubline,
+    careerTexts,
+    factTexts,
+    filmographyCounts,
+    filterByKind,
+    sortByFame,
+} from './actor-view.utils';
+
+/**
+ * One filmography entry as rendered on the actor page. `available` marks a
+ * confident catalog match (direct navigation); the rest open the portal
+ * search prefilled with the title.
+ */
+export interface ActorViewItem extends ActorFilmographyCredit, ActorTitleState {
+    available: boolean;
+    /** Playlist name shown in the badge (All-portals scope) */
+    availableIn?: string;
+}
+
+/** The actor page's « this portal » / « all portals » chip. */
+export type ActorViewScope = 'portal' | 'global';
+
+/** One card of a row: the credit, its grey line, its stand-in tone. */
+export interface ActorCard {
+    item: ActorViewItem;
+    /** The credit's kind, for the « Films » and « Séries » pills */
+    mediaType: ActorViewItem['mediaType'];
+    key: string;
+    subline: ActorViewText[];
+    /** Which of the mock-up's drawn posters stands in for a missing one */
+    tone: number;
+    /** « Sur le disque » or « Nouveau » on the poster */
+    badge: ActorCardBadge | null;
+    /** The bar of a title started, or null */
+    progress: number | null;
+}
+
+const POSTER_TONES = 6;
+
+/**
+ * An actor's sheet, drawn from the validated mock-up
+ * (notes/maquettes-validees/fiche-acteur.html, Idée 1): the photo, the
+ * career line, the name, the pills, a three-line biography that opens;
+ * then the « Dans ton IPTV » row and « Toute sa filmographie », the best
+ * known first, each title saying whether the IPTV has it.
+ */
+@Component({
+    selector: 'app-actor-view',
+    imports: [
+        MatProgressSpinnerModule,
+        NgTemplateOutlet,
+        SheetPrefetchDirective,
+        TranslatePipe,
+    ],
+    templateUrl: './actor-view.component.html',
+    // The phone's sheet after the PC's: its rules win where both apply.
+    styleUrls: ['./actor-view.component.scss', './actor-view.phone.scss'],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ActorViewComponent {
+    private readonly translate = inject(TranslateService);
+
+    readonly profile = input<ActorProfile | null>(null);
+    readonly items = input<ActorViewItem[]>([]);
+    readonly isLoading = input(false);
+    /** Cross-playlist matching in flight (All-portals scope) */
+    readonly isMatching = input(false);
+    /**
+     * Whether `available` is known — a local catalog, or the All-portals
+     * match: the « Dans ton IPTV » row, the pill or « Pas dans ton IPTV »
+     * on each card, the dimmed cards. Unknown, the cards say nothing of it.
+     */
+    readonly showAvailabilityFilter = input(false);
+    /** Shows the this-portal/all-portals scope switch (Electron only) */
+    readonly showScopeToggle = input(false);
+    readonly scope = input<ActorViewScope>('portal');
+    /**
+     * The title whose sheet opened this page (A5): its backdrop behind the
+     * head, the way back with the role, « D'où tu viens » on its card.
+     */
+    readonly origin = input<ActorOrigin | null>(null);
+
+    readonly itemClicked = output<ActorViewItem>();
+    /**
+     * « ▶ Lire » on a card the IPTV has, « ▶ Reprendre « X » » in the head
+     * (A2b): the title, to be opened and played.
+     */
+    readonly playClicked = output<ActorViewItem>();
+    /**
+     * C145 d2: the title whose card, « ▶ Lire » or « ▶ Reprendre » the
+     * pointer rests on (`urgent` once pressed): its sheet can be fetched
+     * before the click.
+     */
+    readonly itemPrefetch = output<{ item: ActorViewItem; urgent: boolean }>();
+    /** The workspace header's Back on this page. */
+    readonly backClicked = output<void>();
+    readonly scopeChanged = output<ActorViewScope>();
+
+    private readonly language = toSignal(
+        this.translate.onLangChange.pipe(map((event) => event.lang)),
+        {
+            initialValue:
+                this.translate.currentLang ||
+                this.translate.defaultLang ||
+                'en',
+        }
+    );
+
+    /** « Devant la caméra depuis 2004 · 46 rôles · 2 réalisations » */
+    readonly career = computed(() => careerTexts(this.profile()?.career));
+    /** « Naissance : 12 mars 1979 », « 47 ans », « Lyon, France » */
+    readonly facts = computed(() => {
+        const person = this.profile();
+        return person ? factTexts(person, this.language(), new Date()) : [];
+    });
+
+    /**
+     * The spinner belongs to the All-portals scope only: on this portal,
+     * a match still in flight must not hide its known cards.
+     */
+    readonly matchingVisible = computed(
+        () => this.isMatching() && this.scope() === 'global'
+    );
+
+    /** The origin's credit in this filmography, once it is there. */
+    readonly originItem = computed(() => {
+        const origin = this.origin();
+        return origin
+            ? (this.items().find((item) => isActorOrigin(item, origin)) ?? null)
+            : null;
+    });
+    /** « Distribution de X · rôle : Y · 2e nom de l'affiche » */
+    readonly originLine = computed(() => {
+        const item = this.originItem();
+        return item ? originLine(item) : null;
+    });
+    /** Its translated lead, then a space — none after « d' ». */
+    protected readonly leadBeforeTitle = leadBeforeTitle;
+
+    /** « ▶ Reprendre « X » »: the film started most recently, if any. */
+    readonly resume = computed(() =>
+        this.showAvailabilityFilter() ? resumeTitle(this.items()) : null
+    );
+
+    /** Every credit, the best known first, as cards. */
+    private readonly cards = computed<ActorCard[]>(() => {
+        const origin = this.origin();
+        return sortByFame(this.items()).map((item) => ({
+            item,
+            mediaType: item.mediaType,
+            key: `${item.mediaType}-${item.tmdbId}`,
+            subline: cardSubline(item),
+            tone: Math.abs(item.tmdbId) % POSTER_TONES,
+            badge: cardBadge(item, isActorOrigin(item, origin)),
+            progress: cardProgress(item),
+        }));
+    });
+    private readonly iptvCards = computed(() =>
+        this.showAvailabilityFilter()
+            ? this.cards().filter((card) => card.item.available)
+            : []
+    );
+
+    /** « Toute sa filmographie 48 », « Tout · 48 », « Films · 41 »… */
+    readonly allCounts = computed(() =>
+        filmographyCounts(this.cards().map((card) => card.item))
+    );
+    readonly iptvCounts = computed(() =>
+        filmographyCounts(this.iptvCards().map((card) => card.item))
+    );
+
+    /** Each row's pill; back to « Tout » for another person. */
+    readonly allKind = linkedSignal<ActorProfile | null, ActorKindFilter>({
+        source: this.profile,
+        computation: () => 'all',
+    });
+    readonly iptvKind = linkedSignal<ActorProfile | null, ActorKindFilter>({
+        source: this.profile,
+        computation: () => 'all',
+    });
+
+    readonly allVisible = computed(() =>
+        filterByKind(this.cards(), this.allKind())
+    );
+    readonly iptvVisible = computed(() =>
+        filterByKind(this.iptvCards(), this.iptvKind())
+    );
+
+    /** The « Dans ton IPTV » row: what the IPTV has, once it is known. */
+    readonly showIptvRow = computed(
+        () => !this.matchingVisible() && this.iptvCards().length > 0
+    );
+    /** « 7 dans ton IPTV, 41 non » under the whole filmography. */
+    readonly showSplit = computed(
+        () => this.showAvailabilityFilter() && !this.matchingVisible()
+    );
+    /** « les plus connus d'abord (popularité TMDB) » — only when it is so. */
+    readonly sortedByFame = computed(() =>
+        this.items().some(
+            (item) =>
+                typeof item.popularity === 'number' &&
+                Number.isFinite(item.popularity)
+        )
+    );
+
+    /** The biography is cut at three lines until it is opened. */
+    readonly bioOpen = signal(false);
+    /** Whether three lines hide some of it (the « read it all » shows). */
+    readonly bioCut = signal(false);
+    private readonly bio = viewChild<ElementRef<HTMLElement>>('bio');
+    /** The pixel the bar watches on a phone held upright (always there). */
+    private readonly barMark =
+        viewChild.required<ElementRef<HTMLElement>>('barMark');
+    private readonly phone = phoneUpright();
+
+    constructor() {
+        registerWorkspaceBack({ run: () => this.backClicked.emit() });
+        // 3R-TEL-FICHE-ACTEUR-F5: on a phone held upright the page runs under
+        // the bar, laid on the image of the sheet the viewer came from (the
+        // mock-up's `.entete.sur-image`), which drops its background until
+        // the portrait reaches it — as a film's sheet. Not on the PC, nor on
+        // a phone turned sideways: their page starts below the bar.
+        const underBar = inject(SheetUnderBarService);
+        effect((onCleanup) => {
+            if (this.phone()) {
+                onCleanup(underBar.watch(this, this.barMark().nativeElement));
+            }
+        });
+        afterRenderEffect(() => {
+            const element = this.bio()?.nativeElement;
+            this.profile();
+            if (element && !this.bioOpen()) {
+                this.bioCut.set(
+                    element.scrollHeight > element.clientHeight + 1
+                );
+            }
+        });
+    }
+
+    toggleBio(): void {
+        this.bioOpen.update((open) => !open);
+    }
+}

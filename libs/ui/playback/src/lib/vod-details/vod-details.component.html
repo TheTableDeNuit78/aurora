@@ -1,0 +1,227 @@
+@let meta = normalizedMeta();
+@let heading = hero.heading();
+
+<app-portal-detail-shell
+    [title]="heading.title"
+    [kindLabel]="hero.kindLabel()"
+    [description]="meta.description"
+    [posterUrl]="meta.posterUrl"
+    [backdropUrl]="meta.backdropUrl"
+    [progress]="hero.progress()"
+    [trailerBackdropUrl]="trailerBackdropUrl()"
+    [contentKey]="contentKey()"
+    [playbackActive]="!!inlinePlayback()"
+    (backClicked)="goBack()"
+    (closePlayerRequested)="closeInlinePlayback()"
+>
+    <!-- The old Aurora's « Black Harbor (2026) »: the year on the title's
+         line, plain text since Discover left the app (C169 b). -->
+    <ng-template appDetailTitleSuffix>
+        @if (meta.year; as year) {
+            <!-- One line, no space inside the brackets: « (2026) ». -->
+            <!-- prettier-ignore -->
+            <span class="details__year" data-test-id="detail-year">(<span>{{ year }}</span>)</span>
+        }
+    </ng-template>
+
+    <!-- The old sheet's chips, in its order (fiche-film.md:396), as on the
+         Xtream sheet: the provider's language, the genres, the rating, the
+         duration, then IPTVnator's age, countries and « offline » state. -->
+    <ng-template appDetailTags>
+        @if (heading.language; as language) {
+            <app-meta-chip
+                variant="language"
+                data-test-id="detail-language"
+                [attr.title]="'PORTALS.DETAIL.LANGUAGE_HINT_MOVIE' | translate"
+                >{{ language }}</app-meta-chip
+            >
+        }
+        @if (hero.genreChips().length) {
+            <app-meta-chip>
+                <!-- One line of text: « Drama, Thriller ». -->
+                <span class="meta-chip__list">
+                    @for (genre of hero.genreChips(); track genre.label) {
+                        @if (!$first) {
+                            <span class="meta-chip__comma">, </span>
+                        }
+                        <!-- No space before the comma. -->
+                        <span>{{ genre.label }}</span>
+                    }
+                </span>
+            </app-meta-chip>
+        }
+        @if (hero.ratingChip(); as rating) {
+            <app-meta-chip variant="rating">★ {{ rating }}</app-meta-chip>
+        }
+        @if (hero.durationLabel(); as duration) {
+            <app-meta-chip>{{ duration }}</app-meta-chip>
+        }
+        <app-age-rating-chip [certifications]="meta.certifications" />
+        @for (country of hero.countryChips(); track country.label) {
+            <app-meta-chip>{{ country.label }}</app-meta-chip>
+        }
+        @if (isDownloaded()) {
+            <app-meta-chip variant="status">
+                {{ 'DOWNLOADS.OFFLINE' | translate }}
+            </app-meta-chip>
+        }
+    </ng-template>
+
+    <!-- « Réalisation : … » / « Avec : … » under the summary, as on the old
+         sheet; Kinopoisk stays after the buttons. -->
+    <ng-template appDetailCredits>
+        <app-detail-credits
+            [cast]="hero.castNames()"
+            [directors]="hero.directorNames()"
+            (moreRequested)="scrollToCast()"
+        />
+    </ng-template>
+
+    <ng-template appDetailMeta>
+        @if (meta.ratingKinopoisk) {
+            <div class="details__meta-item">
+                <span class="label">{{
+                    'XTREAM.KINOPOISK_RATING' | translate
+                }}</span>
+                <span class="value">{{ meta.ratingKinopoisk }}</span>
+            </div>
+        }
+    </ng-template>
+
+    <!-- The old sheet's row (fiche-film.md « La rangée des boutons »):
+         Lire · Télécharger · ☆ · ⋯, IPTVnator's trailer and « watched »
+         kept. -->
+    <ng-template appDetailActions>
+        @let primary = hero.primaryAction();
+        <app-detail-action-button
+            [label]="primary.label"
+            [meta]="primary.meta"
+            [icon]="primary.icon"
+            [state]="primary.state"
+            [disabled]="playbackStartPending()"
+            testId="vod-primary-action"
+            (pressed)="onPrimaryAction()"
+        />
+        @if (trailerEmbedUrl()) {
+            <app-detail-action-button
+                variant="secondary"
+                icon="smart_display"
+                [label]="'PORTALS.DETAIL.TRAILER' | translate"
+                testId="vod-trailer"
+                (pressed)="openTrailer()"
+            />
+        }
+
+        <!-- Download (Electron only) -->
+        @if (isElectron() && !providerOnly()) {
+            @if (isDownloaded()) {
+                <app-detail-icon-button
+                    [label]="
+                        'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate
+                    "
+                    icon="play_arrow"
+                    testId="vod-play-provider"
+                    [disabled]="playbackStartPending()"
+                    (pressed)="onProviderAction()"
+                />
+            } @else if (isPausedDownload()) {
+                <app-detail-icon-button
+                    [label]="'DOWNLOADS.RESUME' | translate"
+                    icon="play_arrow"
+                    testId="vod-download-progress"
+                    (pressed)="resumePausedDownload()"
+                />
+            } @else if (isDownloading()) {
+                <app-detail-icon-button
+                    [label]="'DOWNLOADS.STATUS.DOWNLOADING' | translate"
+                    icon="downloading"
+                    [disabled]="true"
+                    testId="vod-download-progress"
+                />
+            } @else {
+                <!-- The old `.btn`: the icon and « Télécharger ». -->
+                <app-detail-action-button
+                    variant="secondary"
+                    icon="download"
+                    [label]="'DOWNLOADS.DOWNLOAD' | translate"
+                    testId="vod-download-start"
+                    (pressed)="onDownload()"
+                />
+            }
+        }
+
+        <!-- H26 4-5 (Hugo, 26 Nov 2026 at 23:48: « mettre en favoris je le
+             trouve pas […] mettre vu »): the old star and IPTVnator's
+             watched toggle, each with its word, at the size of
+             « Bande-annonce »; their whole action is their name. -->
+        <app-detail-action-button
+            variant="secondary"
+            [label]="'PORTALS.DETAIL.BAR_FAVORITES' | translate"
+            [ariaLabel]="
+                (isFavorite()
+                    ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                    : 'PORTALS.ADD_TO_FAVORITES'
+                ) | translate
+            "
+            [icon]="isFavorite() ? 'star' : 'star_border'"
+            tone="favorite"
+            [active]="isFavorite()"
+            [pulsing]="favoritePulse()"
+            [pressedState]="isFavorite()"
+            testId="vod-favorite-toggle"
+            (pressed)="toggleFavorite()"
+        />
+
+        <app-detail-action-button
+            variant="secondary"
+            [label]="'PORTALS.DETAIL.BAR_WATCHED' | translate"
+            [ariaLabel]="
+                (isWatched() ? 'XTREAM.MARK_UNWATCHED' : 'XTREAM.MARK_WATCHED')
+                    | translate
+            "
+            [icon]="isWatched() ? 'check_circle' : 'check'"
+            tone="watched"
+            [active]="isWatched()"
+            [pressedState]="isWatched()"
+            [disabled]="!canToggleWatched()"
+            testId="vod-watched-toggle"
+            (pressed)="toggleWatched()"
+        />
+
+        <app-vod-more-menu
+            [tmdbMatch]="tmdbMatch()"
+            [sections]="menuSections()"
+            [label]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
+            testId="vod-more-menu"
+            (selected)="runMenuAction($event)"
+        />
+    </ng-template>
+
+    @if (inlinePlayback(); as playback) {
+        <app-portal-inline-player
+            detail-player
+            [playbackSessionKey]="playbackSessionKey()"
+            [playback]="playback"
+            [overview]="meta.description ?? null"
+            [year]="meta.year ?? null"
+            (timeUpdate)="onInlineTimeUpdate($event)"
+            (closed)="closeInlinePlayback()"
+            (streamUrlCopied)="onStreamUrlCopied()"
+        />
+    }
+
+    <!-- « Titres similaires » right under the head, as on the old sheet
+         (MovieDetailPage.tsx:643-650); IPTVnator's cast and crew follows. -->
+    <div detail-extras>
+        <app-similar-rail
+            [title]="'XTREAM.SIMILAR' | translate"
+            [items]="similarRailItems()"
+            (selected)="openSimilarRailItem($event)"
+        />
+        <app-cast-crew-row
+            [cast]="hero.castMembers()"
+            [directors]="hero.directorMembers()"
+            (personSelected)="openActor($event)"
+        />
+    </div>
+</app-portal-detail-shell>

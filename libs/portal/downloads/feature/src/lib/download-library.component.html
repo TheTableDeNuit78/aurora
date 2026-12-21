@@ -1,0 +1,430 @@
+<!-- The posters of « On disk »: the tab above them holds the total, the
+     filter and « Rescan » (`download-disk-tab.component.html`). -->
+@if (entities().length > 0) {
+    <section
+        class="download-library"
+        data-test-id="downloads-library-section"
+        aria-labelledby="downloads-tab-disk"
+    >
+        @let room = space();
+        @if (room.total > 0) {
+            <div
+                class="download-library__space"
+                data-test-id="downloads-library-space"
+            >
+                <span class="download-library__space-bar" aria-hidden="true">
+                    @for (part of room.parts; track part.kind) {
+                        <span
+                            class="download-library__space-part"
+                            [attr.data-kind]="part.kind"
+                            [style.width.%]="part.share"
+                        ></span>
+                    }
+                </span>
+                <ul class="download-library__legend">
+                    @for (part of room.parts; track part.kind) {
+                        <li
+                            [attr.data-test-id]="
+                                'downloads-library-space-' + part.kind
+                            "
+                        >
+                            <span
+                                class="download-library__dot"
+                                [attr.data-kind]="part.kind"
+                                aria-hidden="true"
+                            ></span>
+                            {{ groupKeys[part.kind] | translate }}
+                            {{ part.sizeText }}
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+
+        @for (group of groups(); track group.kind) {
+            <section
+                class="download-library__group"
+                [attr.data-test-id]="'downloads-library-group-' + group.kind"
+                [attr.aria-labelledby]="
+                    'downloads-library-group-' + group.kind + '-heading'
+                "
+            >
+                <h3
+                    class="download-library__group-heading"
+                    [id]="'downloads-library-group-' + group.kind + '-heading'"
+                >
+                    <span
+                        class="download-library__dot"
+                        [attr.data-kind]="group.kind"
+                        aria-hidden="true"
+                    ></span>
+                    <span>{{ groupKeys[group.kind] | translate }}</span>
+                    <span
+                        class="download-library__group-count"
+                        aria-hidden="true"
+                        >{{ group.count }}</span
+                    >
+                </h3>
+                @if (group.rows.length > 0) {
+                    <div class="download-library__rows">
+                        @for (entity of group.rows; track entity.key) {
+                            <ng-container
+                                [ngTemplateOutlet]="seriesRow"
+                                [ngTemplateOutletContext]="{
+                                    $implicit: entity,
+                                }"
+                            />
+                        }
+                    </div>
+                }
+                @if (group.cards.length > 0) {
+                    <div class="download-library__grid">
+                        @for (entity of group.cards; track entity.key) {
+                            <ng-container
+                                [ngTemplateOutlet]="card"
+                                [ngTemplateOutletContext]="{
+                                    $implicit: entity,
+                                }"
+                            />
+                        }
+                    </div>
+                }
+            </section>
+        }
+    </section>
+}
+
+<!-- A series, as a row of the mock-up: small poster, « Saison 1 · 1 épisode
+     · 675 Mo », and the cells of its latest season. -->
+<ng-template #seriesRow let-entity>
+    <article
+        class="download-library__card download-library__card--row"
+        [attr.data-test-id]="libraryTestId(entity)"
+    >
+        <button
+            type="button"
+            class="download-library__artwork-button download-library__row-poster"
+            data-test-id="download-library-series-open"
+            [disabled]="isPending(entity.representative)"
+            [attr.aria-label]="
+                'DOWNLOADS.OPEN_ARTWORK' | translate: { title: entity.title }
+            "
+            (click)="openDetails(entity.representative)"
+        >
+            @if (artworkUrl(entity); as artwork) {
+                <img
+                    [src]="artwork"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    (error)="markArtworkFailed(entity, $event)"
+                />
+            } @else {
+                <span
+                    class="download-library__placeholder"
+                    role="img"
+                    [attr.aria-label]="
+                        ('DOWNLOADS.ARTWORK_UNAVAILABLE' | translate) +
+                        ': ' +
+                        entity.title
+                    "
+                >
+                    <mat-icon aria-hidden="true" svgIcon="tv" />
+                </span>
+            }
+        </button>
+
+        <div class="download-library__body">
+            <button
+                type="button"
+                class="download-library__title-button"
+                data-test-id="download-library-series-open"
+                [disabled]="isPending(entity.representative)"
+                [attr.aria-label]="
+                    ('DOWNLOADS.OPEN_DETAILS' | translate) + ': ' + entity.title
+                "
+                (click)="openDetails(entity.representative)"
+            >
+                {{ entity.title }}
+            </button>
+            <div class="download-library__facts">
+                @if (
+                    entity.firstSeason !== undefined &&
+                    entity.lastSeason !== undefined
+                ) {
+                    <span>
+                        @if (entity.firstSeason === entity.lastSeason) {
+                            {{
+                                'DOWNLOADS.SEASON'
+                                    | translate: { season: entity.firstSeason }
+                            }}
+                        } @else {
+                            {{
+                                'DOWNLOADS.SEASON_RANGE'
+                                    | translate
+                                        : {
+                                              first: entity.firstSeason,
+                                              last: entity.lastSeason,
+                                          }
+                            }}
+                        }
+                    </span>
+                    <span aria-hidden="true">·</span>
+                }
+                <button
+                    type="button"
+                    class="download-library__episodes-button"
+                    [attr.aria-label]="
+                        ('DOWNLOADS.OPEN_EPISODES' | translate) +
+                        ': ' +
+                        entity.title
+                    "
+                    (click)="openEpisodes(entity)"
+                >
+                    {{
+                        episodeCountKey(entity.members.length)
+                            | translate: { count: entity.members.length }
+                    }}
+                </button>
+                @if (entity.trackedBytes > 0) {
+                    <span aria-hidden="true">·</span>
+                    <span data-test-id="download-library-size">{{
+                        sizes().get(entity.key)
+                    }}</span>
+                }
+            </div>
+        </div>
+
+        @if (cells().get(entity.key); as seasonCells) {
+            <span
+                class="download-library__cells"
+                data-test-id="download-library-cells"
+                role="img"
+                [attr.aria-label]="
+                    'DOWNLOADS.LIBRARY.CELLS'
+                        | translate
+                            : {
+                                  season: seasonCells.season,
+                                  list: cellsList(seasonCells),
+                              }
+                "
+            >
+                @if (seasonCells.start > 1) {
+                    <span class="download-library__cells-more">…</span>
+                }
+                @for (on of seasonCells.cells; track $index) {
+                    <span
+                        class="download-library__cell"
+                        [class.is-on]="on"
+                    ></span>
+                }
+            </span>
+        }
+
+        <button
+            mat-icon-button
+            type="button"
+            class="download-library__more"
+            [matMenuTriggerFor]="seriesMenu"
+            #seriesMoreTrigger="matMenuTrigger"
+            [attr.aria-label]="
+                ('DOWNLOADS.MORE_ACTIONS' | translate) + ': ' + entity.title
+            "
+            [matTooltip]="'DOWNLOADS.MORE_ACTIONS' | translate"
+            [matTooltipDisabled]="seriesMoreTrigger.menuOpen"
+        >
+            <mat-icon aria-hidden="true" svgIcon="more_vert" />
+        </button>
+        <mat-menu #seriesMenu="matMenu" xPosition="before">
+            <app-download-source-menu-header [sourceName]="entity.sourceName" />
+            <button
+                mat-menu-item
+                type="button"
+                [attr.aria-label]="
+                    ('DOWNLOADS.OPEN_EPISODES' | translate) +
+                    ': ' +
+                    entity.title
+                "
+                (click)="openEpisodes(entity)"
+            >
+                <mat-icon aria-hidden="true" svgIcon="video_library" />
+                <span>{{ 'DOWNLOADS.OPEN_EPISODES' | translate }}</span>
+            </button>
+        </mat-menu>
+    </article>
+</ng-template>
+
+<!-- A film, a loose episode or a TV archive: IPTVnator's poster card, its
+     size on the poster like the mock-up. -->
+<ng-template #card let-entity>
+    <article
+        class="download-library__card"
+        [attr.data-test-id]="libraryTestId(entity)"
+    >
+        <div class="download-library__artwork">
+            <button
+                type="button"
+                class="download-library__artwork-button"
+                [disabled]="isPending(entity.item)"
+                [attr.aria-label]="
+                    (entity.kind === 'catchup'
+                        ? 'DOWNLOADS.PLAY'
+                        : 'DOWNLOADS.OPEN_ARTWORK'
+                    ) | translate: { title: entity.item.title }
+                "
+                (click)="openDetails(entity.item)"
+            >
+                @if (artworkUrl(entity); as artwork) {
+                    <img
+                        [src]="artwork"
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        (error)="markArtworkFailed(entity, $event)"
+                    />
+                } @else {
+                    <span
+                        class="download-library__placeholder"
+                        role="img"
+                        [attr.aria-label]="
+                            ('DOWNLOADS.ARTWORK_UNAVAILABLE' | translate) +
+                            ': ' +
+                            entity.item.title
+                        "
+                    >
+                        <mat-icon
+                            aria-hidden="true"
+                            [svgIcon]="placeholderIcon(entity)"
+                        />
+                    </span>
+                }
+            </button>
+
+            @if (entity.trackedBytes > 0) {
+                <span
+                    class="download-library__size"
+                    data-test-id="download-library-size"
+                >
+                    {{ sizes().get(entity.key) }}
+                </span>
+            }
+
+            <button
+                mat-icon-button
+                type="button"
+                class="download-library__more"
+                [matMenuTriggerFor]="itemMenu"
+                #itemMoreTrigger="matMenuTrigger"
+                [disabled]="isPending(entity.item)"
+                [attr.aria-label]="
+                    ('DOWNLOADS.MORE_ACTIONS' | translate) +
+                    ': ' +
+                    entity.item.title
+                "
+                [matTooltip]="'DOWNLOADS.MORE_ACTIONS' | translate"
+                [matTooltipDisabled]="itemMoreTrigger.menuOpen"
+            >
+                <mat-icon aria-hidden="true" svgIcon="more_vert" />
+            </button>
+            <mat-menu #itemMenu="matMenu" xPosition="before">
+                <app-download-source-menu-header
+                    [sourceName]="entity.sourceName"
+                />
+                <button
+                    mat-menu-item
+                    type="button"
+                    [disabled]="isPending(entity.item)"
+                    [attr.aria-label]="
+                        ('DOWNLOADS.PLAY' | translate) +
+                        ': ' +
+                        entity.item.title
+                    "
+                    (click)="emitAction('play', entity.item)"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="play_arrow" />
+                    <span>{{ 'DOWNLOADS.PLAY' | translate }}</span>
+                </button>
+                <button
+                    mat-menu-item
+                    type="button"
+                    [disabled]="isPending(entity.item)"
+                    [attr.aria-label]="
+                        ('DOWNLOADS.REVEAL' | translate) +
+                        ': ' +
+                        entity.item.title
+                    "
+                    (click)="emitAction('reveal', entity.item)"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="folder_open" />
+                    <span>{{ 'DOWNLOADS.REVEAL' | translate }}</span>
+                </button>
+                <button
+                    mat-menu-item
+                    type="button"
+                    [disabled]="isPending(entity.item)"
+                    [attr.aria-label]="
+                        ('DOWNLOADS.COPY_URL' | translate) +
+                        ': ' +
+                        entity.item.title
+                    "
+                    (click)="emitAction('copy-url', entity.item)"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="content_copy" />
+                    <span>{{ 'DOWNLOADS.COPY_URL' | translate }}</span>
+                </button>
+                <mat-divider />
+                <button
+                    mat-menu-item
+                    type="button"
+                    class="app-menu-item--danger"
+                    [disabled]="isPending(entity.item)"
+                    [attr.aria-label]="
+                        ('DOWNLOADS.REMOVE_FROM_DISK' | translate) +
+                        ': ' +
+                        entity.item.title
+                    "
+                    (click)="emitAction('remove', entity.item)"
+                >
+                    <!-- C214 a: a file on the disk leaves with its file. -->
+                    <mat-icon aria-hidden="true" svgIcon="delete_outline" />
+                    <span>
+                        {{ 'DOWNLOADS.REMOVE_FROM_DISK' | translate }}
+                    </span>
+                </button>
+            </mat-menu>
+        </div>
+
+        <div class="download-library__body">
+            <button
+                type="button"
+                class="download-library__title-button"
+                [disabled]="isPending(entity.item)"
+                [attr.aria-label]="
+                    ((entity.kind === 'catchup'
+                        ? 'DOWNLOADS.PLAY'
+                        : 'DOWNLOADS.OPEN_DETAILS'
+                    ) | translate) +
+                    ': ' +
+                    entity.item.title
+                "
+                (click)="openDetails(entity.item)"
+            >
+                {{ entity.item.title }}
+            </button>
+            @if (entity.kind === 'catchup' && entity.item.catchup; as archive) {
+                <div class="download-library__facts">
+                    {{ archive.channelName }} ·
+                    {{
+                        archive.startTimestamp * 1000
+                            | date: 'medium' : '' : dateLocale()
+                    }}
+                </div>
+            }
+            @if (entity.kind === 'episode' && entity.episodeLabel) {
+                <span class="download-library__episode-label">
+                    {{ entity.episodeLabel }}
+                </span>
+            }
+        </div>
+    </article>
+</ng-template>

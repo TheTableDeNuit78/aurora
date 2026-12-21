@@ -1,0 +1,48 @@
+// The old Aurora's confirmation (notes/ecrans-ancien/historique.md:119-134):
+// grey sentences, then what leaves, with no tile, capital or coloured band.
+:host {
+    display: block;
+}
+
+.settings-delete-dialog__text {
+    margin: 0;
+    text-wrap: pretty;
+}
+
+.settings-delete-dialog__title {
+    margin: 14px 0 6px;
+    color: var(--app-on-surface);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.settings-delete-dialog__summary {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.settings-delete-dialog__summary-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px;
+    border: 1px solid var(--app-separator);
+    border-radius: 9px;
+    color: var(--app-on-surface);
+
+    strong {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.settings-delete-dialog__list {
+    display: grid;
+    gap: 2px;
+    margin: 0 0 14px;
+    padding-inline-start: 18px;
+}

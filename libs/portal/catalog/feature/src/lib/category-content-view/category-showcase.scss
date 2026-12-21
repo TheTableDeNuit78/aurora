@@ -1,0 +1,291 @@
+@use '@angular/material' as mat;
+@use '../../../../../../ui/styles/catalog-toolbar' as toolbar;
+@use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
+@use './catalog-state' as state;
+
+// ─── The old Aurora's Films (showcaseMode) ──────────────────────────────────
+// One scrolling box, as the old page (`notes/ecrans-ancien/films.md` § 2.1):
+// the grid, from the window's top under the bar (the shell runs the page
+// there). The showcase and the title head it edge to edge; the header and the
+// cards sit right of the categories column the shell lays over the page
+// (`--catalog-column-width`, then the old 7px handle), and the header stays
+// under the bar as the cards scroll under it.
+.category-content-layout--showcase {
+    // The old page's gutter, the home page's (`--dashboard-gutter`).
+    --catalog-gutter: clamp(24px, 4.2vw, 100px);
+    // Then the old `.catMain`'s own 20px, after the column and its handle.
+    --catalog-aside: calc(
+        var(--catalog-gutter) + var(--catalog-column-width, 260px) + 7px + 20px
+    );
+
+    // Without the grid (a filter's state), the page is the scrolling box:
+    // its lead and its header where the grid has them, the state after them.
+    &:not(:has(> app-grid-list)) {
+        display: block;
+        overflow: hidden auto;
+        padding: 0 16px 16px;
+    }
+
+    // The state draws as the old page's, its buttons as the old ones:
+    // Material's height, gaps and state layer go.
+    > .watch-filter-state {
+        @include state.away;
+        overflow: visible;
+        padding: 0;
+
+        button {
+            @include state.button;
+            min-width: 0;
+            height: auto;
+            font-weight: 400;
+            letter-spacing: normal;
+            @include mat.button-overrides(
+                (
+                    text-hover-state-layer-opacity: 0,
+                    text-focus-state-layer-opacity: 0,
+                    text-pressed-state-layer-opacity: 0,
+                    filled-hover-state-layer-opacity: 0,
+                    filled-focus-state-layer-opacity: 0,
+                    filled-pressed-state-layer-opacity: 0,
+                )
+            );
+        }
+
+        .watch-filter-state-actions {
+            @include state.actions;
+        }
+    }
+}
+
+@include state.rise;
+
+.catalog-showcase-lead {
+    // Its children's margins stay inside: its height is where the column
+    // starts (`CatalogShowcaseLayoutService.leadHeight`).
+    display: flow-root;
+
+    // With no showcase (a search), the title starts under the bar, the old
+    // page's 20px below it.
+    &:not(:has(lib-catalog-hero)) {
+        padding-top: calc(var(--workspace-bar-band, 0px) + 20px);
+    }
+}
+
+// C276 a: one pixel at the title's top, taken back by its own margin — the
+// title stays where it was; the intersection observer sees an area.
+.catalog-page-title-mark {
+    height: 1px;
+    margin-bottom: -1px;
+    pointer-events: none;
+}
+
+// The old `.pageHeader h1` (films.md § 9): 28px, 600, -0.02em, 20px under it.
+.catalog-page-title {
+    margin: 0 0 20px;
+    padding: 0 var(--catalog-gutter);
+    color: var(--app-heading-color, var(--mat-sys-on-surface));
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+
+.catalog-showcase-header {
+    position: sticky;
+    top: var(--workspace-bar-band, 0px);
+    z-index: 2;
+    // The 16px above the cards are the toolbar's own (`.catalog-toolbar`):
+    // the cards scroll under them, as under the old `.catToolbar`.
+    margin-bottom: 0;
+    // The header's narrow layout follows its own width, right of the
+    // column, not the page's: at 1024px it has under 640px (e2e
+    // `catalog-sort-menus`, "narrow toolbar keeps a separate controls row").
+    container: category-content / inline-size;
+}
+
+// ─── The old Aurora's Films toolbar (T7a F4) ─────────────────────────────────
+// Its `.catToolbar` (films.md § 2.2, § 5.4): one wrapping row, 12px apart, on
+// the page's colour, no border, the 16px above the cards inside it; the
+// count last, at the far right.
+.category-content-header.catalog-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 0 16px;
+    min-height: 0;
+    border-bottom: 0;
+    background: var(--app-hero-page, var(--app-content-bg, #0e0e12));
+
+    .category-meta {
+        position: relative;
+        order: 1;
+        flex: none;
+        width: auto;
+        margin-left: auto;
+    }
+
+    // The old `.count`: 12px, dim.
+    .category-subtitle {
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
+    }
+}
+
+// The old `.btn.small` (films.md § 5 bis), shared with Direct (T12 D4).
+.catalog-toolbar__button {
+    @include toolbar.button;
+}
+
+@include toolbar.spin('.catalog-toolbar__button');
+
+// The old `.btn.small.ghost.catHiddenChip` (C73 B; films.md § 2.2 point 10,
+// § 5.4 and l. 748, `styles.css:1755-1761, 2387-2397`): no field nor line,
+// 11.5px in the faint text, its icon 12px, 4px over the toolbar's baseline;
+// hovered, `--bg-hover` and the iris text (`--accent-texte`).
+.catalog-toolbar__button.catalog-toolbar__chip {
+    margin-bottom: 4px;
+    border-color: transparent;
+    background: transparent;
+    color: var(
+        --app-faint-color,
+        var(--app-muted-color, var(--mat-sys-on-surface-variant))
+    );
+    font-size: 11.5px;
+
+    mat-icon {
+        width: 12px;
+        height: 12px;
+        font-size: 12px;
+    }
+
+    &:hover:not(:disabled) {
+        border-color: transparent;
+        background: var(--app-card-hover-bg, #24242e);
+        color: var(
+            --app-category-chosen-fg,
+            var(--app-selection-color, #957bff)
+        );
+    }
+}
+
+// The old grid / list pill (C61 2 B, films.md § 2.2 point 5).
+.catalog-toolbar__views {
+    @include toolbar.pill;
+}
+
+// The old `.tailleToggle` (films.md § 5.4): 2px inside, 25px buttons, the
+// little covers on one baseline — 31px high, under the toolbar's buttons.
+.catalog-toolbar__sizes {
+    padding: 2px;
+
+    button {
+        box-sizing: border-box;
+        align-items: flex-end;
+        height: 25px;
+        padding: 4px 9px;
+    }
+}
+
+// `.tailleJaquette`: drawn in the button's colour (dim, bright on hover,
+// the iris text when chosen); its size comes from the option.
+.catalog-toolbar__cover {
+    display: block;
+    box-sizing: border-box;
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
+}
+
+// The old `select` (films.md § 5.4), shared with Direct's (C64 A).
+.catalog-toolbar__sort {
+    @include toolbar.sort;
+}
+
+// The watch status beside it (C170 a), lit while it filters, as « Masquer
+// les vus » is: the toolbar's `is-on` gradient and glow. Its open list keeps
+// the page's dark rows (a gradient leaves an option no colour of its own).
+.catalog-toolbar__watch.is-on {
+    border-color: transparent;
+    background: var(--app-toolbar-on-bg, var(--app-cta-bg, #6a5cff));
+    background-size: 160% 160%;
+    background-position: 0% 50%;
+    box-shadow: var(--app-toolbar-on-shadow, none);
+    color: var(--app-cta-fg, #fff);
+
+    option {
+        background: var(--app-widget-bg, #1a1a22);
+        color: var(--app-heading-color, var(--mat-sys-on-surface));
+    }
+}
+
+// ─── The old « Rechercher dans cette liste… » (C61 1 B) ───────────────────────
+// Its look (films.md § 2.2, § 5.4, § 6) is shared with Direct's field
+// (C70 A): `catalog-toolbar.list-search`. 220px wide, as measured on the old
+// toolbar (125202.png), never over the old 320px; 39px high there, 2px more
+// than the sort list beside it (rows 962-1000 against 963-999, measured at
+// 22:52 by `notes/mesures-hooks/colonne-pixels.ps1`): no longer stretched to
+// the row, it sets the row's height as the old one did.
+.catalog-list-search {
+    flex: 0 1 220px;
+    min-width: 140px;
+    max-width: 320px;
+    @include toolbar.list-search;
+}
+
+// IPTVnator's header (no showcase: an account notice above): the field
+// between the title and the lists, its own row when narrow.
+.category-content-header--list-search:not(.catalog-toolbar) {
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 220px) auto;
+    grid-template-areas: 'meta search controls';
+
+    .catalog-list-search {
+        grid-area: search;
+        max-width: none;
+    }
+}
+
+@container category-content (max-width: 640px) {
+    .category-content-header--list-search:not(.catalog-toolbar) {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            'meta meta'
+            'search search'
+            'controls controls';
+    }
+}
+
+@media (min-width: 641px) {
+    app-grid-list.category-content-grid--showcase,
+    .category-content-layout--showcase:not(:has(> app-grid-list)) {
+        @include scrollbar.page(var(--workspace-bar-band, 0px));
+        padding: 0 var(--catalog-gutter) 20px var(--catalog-aside);
+        // The shell's column follows this scroll (`timeline-scope`).
+        scroll-timeline: --catalog-scroll block;
+        // Focus scrolling stops under the bar only. The sticky header lives
+        // in this scroller, under the bar: padded out with it, its own size
+        // buttons counted as hidden and Tab scrolled the grid 421px to reach
+        // them (4-FILMS-TAB-EN-TETE-SAUTE-F4). What scrolls under the header
+        // stops below it by its own margin.
+        scroll-padding-top: var(--workspace-bar-band, 0px);
+        // The cards' margin: the header's real height, set on this scroller
+        // (`catalog-header-line.ts`, 4-12), which grows a row when its
+        // toolbar wraps; 72px only until it is read. The cards are the
+        // grid's own: its stylesheet applies the margin
+        // (`grid-list.component.scss`), where no selector of this one reaches.
+        --grid-list-card-scroll-margin: var(--catalog-header-block, 72px);
+    }
+
+    // Without the grid (a filter's state), the page scrolls under the same
+    // sticky header: its buttons stop below it too, as they did when the
+    // header was the scroller's padding.
+    .category-content-layout--showcase > .watch-filter-state button {
+        scroll-margin-top: var(--catalog-header-block, 72px);
+    }
+
+    .catalog-showcase-lead {
+        margin: 0 calc(-1 * var(--catalog-gutter)) 0
+            calc(-1 * var(--catalog-aside));
+    }
+}

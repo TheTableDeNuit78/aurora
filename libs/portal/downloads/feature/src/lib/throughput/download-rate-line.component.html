@@ -1,0 +1,15 @@
+@if (rate(); as rate) {
+    <span class="rate-line__rate" data-test-id="download-rate"
+        >{{ rate.value }}&nbsp;{{
+            'DOWNLOADS.THROUGHPUT.UNIT.' + rate.unit | translate
+        }}{{ 'DOWNLOADS.THROUGHPUT.PER_SECOND' | translate }}</span
+    >{{ ' ' }}<span class="rate-line__dot" aria-hidden="true">·</span>{{ ' ' }}
+}
+<ng-content />
+@if (remaining(); as remaining) {
+    {{ ' ' }}<span class="rate-line__dot" aria-hidden="true">·</span>{{ ' '
+    }}<span class="rate-line__remaining" data-test-id="download-remaining">{{
+        'DOWNLOADS.THROUGHPUT.REMAINING'
+            | translate: { time: (remaining.key | translate: remaining.time) }
+    }}</span>
+}

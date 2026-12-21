@@ -1,0 +1,51 @@
+// The link looks like an Xtream account: the frame of the app's other boxes.
+.xtream-suggestion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 9px 12px;
+    border: 1px solid var(--app-separator);
+    border-radius: 9px;
+    font-size: 13px;
+    line-height: 1.5;
+
+    > div {
+        flex: 1 1 240px;
+        min-width: 0;
+    }
+
+    button {
+        flex: none;
+    }
+
+    &__title,
+    &__description {
+        margin: 0;
+    }
+
+    // Named: a Material dialog's body imposes its own grey on what inherits.
+    &__title {
+        color: var(--app-on-surface);
+        font-weight: 600;
+    }
+
+    &__description {
+        color: var(--app-muted-color);
+    }
+}
+
+.url-server-info {
+    > summary {
+        color: var(--app-muted-color);
+        font-weight: 400;
+    }
+
+    .cors-note {
+        margin: 0;
+        padding-block: 0 8px;
+        color: var(--app-muted-color);
+        font-size: 13px;
+        line-height: 1.5;
+    }
+}

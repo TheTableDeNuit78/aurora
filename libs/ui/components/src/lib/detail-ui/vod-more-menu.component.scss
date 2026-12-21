@@ -1,0 +1,296 @@
+@use '../../../../styles/detail-view-actions' as actions;
+
+:host {
+    display: inline-flex;
+}
+
+// C475 B: with no row, hidden — `display: inline-flex` above would otherwise
+// win over the `hidden` attribute.
+:host([hidden]) {
+    display: none;
+}
+
+// The old sheet's « ⋯ » (`.btn.ghost`, fiche-film.md « Le menu « ⋯ » »): no
+// surface and a transparent line, 8px 10px around a 16 px glyph — 38 × 34 —,
+// radius 9, the text ink; hovered or open, the hover grey.
+.more-trigger {
+    @include actions.ghost-action-surface;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-primary);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    cursor: pointer;
+    // The old `.btn` (styles.css:1720-1731): the ground and the line fade in
+    // 130 ms, and a press sinks it 1 px — never a greyed one.
+    transition:
+        background-color 130ms ease,
+        border-color 130ms ease,
+        transform 130ms ease;
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+        line-height: 16px;
+    }
+
+    &:hover:not(:disabled) {
+        background: var(--app-card-hover-bg, #24242e);
+    }
+
+    &:active:not(:disabled) {
+        transform: translateY(1px);
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.45;
+    }
+
+    &--open,
+    &--open:hover:not(:disabled) {
+        background: var(--app-card-hover-bg, #24242e);
+    }
+
+    // The old series sheet's « ⬇ Télécharger ▾ » (`.menuActions > .btn`,
+    // fiche-serie.md § 2.8): the plain `.btn` — the raised ink and its 1 px
+    // line, 8px 10px around a 15 px icon, 14 px of plain text and a 14 px
+    // chevron, 6 px apart; 39 px high, like the start beside it. Hovered or
+    // open, the hover grey and the strong line.
+    &--labelled {
+        gap: 6px;
+        border-color: var(--app-separator, #24242e);
+        background: var(--app-widget-bg, #1a1a22);
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 21px;
+        white-space: nowrap;
+
+        .more-trigger__icon {
+            width: 15px;
+            height: 15px;
+            font-size: 15px;
+            line-height: 15px;
+        }
+
+        .more-trigger__chevron {
+            width: 14px;
+            height: 14px;
+            font-size: 14px;
+            line-height: 14px;
+        }
+
+        &:hover:not(:disabled),
+        &.more-trigger--open,
+        &.more-trigger--open:hover:not(:disabled) {
+            border-color: var(--app-line-strong, #3a3a47);
+            background: var(--app-card-hover-bg, #24242e);
+        }
+    }
+}
+
+// The dropdown. An opaque surface: a CDK overlay floats over arbitrary page
+// content, so a missing background is not cosmetic. The old sheet's list
+// (`.ctxMenu`, styles.css:7166-7176): 200 px at least, the raised #15151c,
+// its #24242e line, radius 9, the deep shadow, 4 px inside, rising 6 px in
+// 130 ms. The Aurora roles are the card menu's (C80 B,
+// catalog-card-menu.component.ts).
+.more-menu {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: 200px;
+    max-width: calc(100vw - 24px);
+    max-height: min(380px, 60vh);
+    padding: 4px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    border: 1px solid var(--app-separator, #24242e);
+    border-radius: 9px;
+    background: var(--app-content-bg, #15151c);
+    color: var(--app-heading-color, #eeeef2);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+    animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1);
+
+    &--sources {
+        width: 660px;
+        max-height: min(560px, 80vh);
+    }
+
+    &__group {
+        padding: 8px 10px 4px;
+        color: var(--app-eyebrow-color, #6b7384);
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+    }
+
+    &__divider {
+        margin: 4px 2px;
+        border: 0;
+        border-top: 1px solid
+            var(--app-widget-header-border, rgba(255, 255, 255, 0.06));
+    }
+
+    // A row (`.ctxItem`, styles.css:7177-7204): 9 px between the icon and
+    // the words, 8px 10px, radius 9, 13 px words on 19.5 px — 35.5 px, as
+    // the card menu's rows; under the mouse or the keyboard, the hover grey.
+    &__item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 9px;
+        background: none;
+        color: inherit;
+        font-family: inherit;
+        font-size: 13px;
+        line-height: 1.5;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover:not(:disabled),
+        &:focus-visible {
+            background: var(--app-card-hover-bg, #24242e);
+            outline: none;
+        }
+
+        &:disabled {
+            cursor: default;
+            opacity: 0.45;
+        }
+
+        // The old « Supprimer du disque » (MovieDetailPage.tsx:420): its
+        // words and icon in the red of a removal.
+        &--danger {
+            color: var(--app-danger-text, #ff5d67);
+        }
+    }
+
+    // The old icon: 15 px, the colour of its words.
+    &__icon {
+        flex: 0 0 auto;
+        width: 15px;
+        height: 15px;
+        font-size: 15px;
+        line-height: 15px;
+        color: currentColor;
+    }
+
+    &__label {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    &__hint {
+        flex: 0 0 auto;
+        margin-left: auto;
+        max-width: 160px;
+        overflow: hidden;
+        color: var(--app-eyebrow-color, #6b7384);
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__chevron {
+        flex: 0 0 auto;
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+        line-height: 18px;
+        color: var(--app-eyebrow-color, #6b7384);
+    }
+
+    &__back {
+        margin-bottom: 4px;
+    }
+
+    &__sources {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+}
+
+// The old `fadeUp` (styles.css:500-505): from 6 px lower and transparent.
+@keyframes vod-more-menu-rise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+// The old app stilled every animation when Windows asks for less motion
+// (styles.css:318-322); the sheet's head does the same (content-hero).
+@media (prefers-reduced-motion: reduce) {
+    .more-menu {
+        animation: none;
+    }
+}
+
+// A phone held upright — the shell's `TOUCH_PHONE_MEDIA` (Hugo, 7 Dec 2026 at
+// 19:53, #2170): the bare « ⋯ » is the row's last round, 46 px, « Plus » under
+// it, as the sheet's other buttons; the round is drawn on the icon, so the
+// round and its name are one button to touch. A word on the button (a series'
+// « Télécharger ▾ ») keeps its look. A touch leaves `:hover` on, and an open
+// menu its grey: neither paints the button around the round.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .more-trigger:not(.more-trigger--labelled) {
+        &,
+        &:hover:not(:disabled),
+        &.more-trigger--open {
+            width: 100%;
+            flex-direction: column;
+            gap: 6px;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: none;
+            font-family: inherit;
+        }
+
+        mat-icon {
+            box-sizing: border-box;
+            width: 46px;
+            height: 46px;
+            padding: 12px;
+            border: 1px solid #2a2a36;
+            border-radius: 50%;
+            background: #16161f;
+            color: #f1f1f5;
+            font-size: 20px;
+            line-height: 20px;
+        }
+    }
+
+    .more-trigger__name {
+        display: block;
+        max-width: 100%;
+        overflow: hidden;
+        color: #a3a3b3;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 16px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

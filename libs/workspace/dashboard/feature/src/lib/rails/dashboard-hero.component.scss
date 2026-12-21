@@ -1,0 +1,790 @@
+// The old Aurora's showcase (notes/ecrans-ancien/accueil.md, « La vitrine »;
+// Hugo, 17 Nov 2026: the Home screen as before, its look at 100 %), on
+// IPTVnator's hero. Full width, no corner, its foot fading into the page; the
+// title in the bottom left, the five named thumbnails in the bottom right.
+//
+// Its colours are fixed, as the old ones laid over the artwork were: a dark
+// stage under light text in every theme. Only the foot fades into the page's
+// own colour (`--hero-page`).
+
+@use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/skeleton-shimmer' as shimmer;
+@use '../../../../../../ui/styles/showcase-phone-geometry' as geometry;
+
+// The host renders nothing when there is no slide and no skeleton; with
+// `display: contents` it then adds no flex gap to the rails page either.
+:host {
+    display: contents;
+}
+
+.hero {
+    // The page gutter: the title lines up with the rails below.
+    --hero-inset: var(--dashboard-gutter, 28px);
+    // What the bar covers above the hero: its band once the page runs under
+    // it (the shell's `--workspace-under-bar`, the old `.hero.sousLaBarre`).
+    --hero-top: var(--workspace-under-bar, 0px);
+    --hero-text-width: 540px;
+    --hero-text-edge: calc(
+        var(--hero-inset) + min(var(--hero-text-width), 55%)
+    );
+    --hero-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+    // The old page (#0e0e12), its raised layer (#15151c) and its accents.
+    --hero-scrim: #0e0e12;
+    --hero-raised: #15151c;
+    --hero-accent: #7c5cff;
+    --hero-pink: #f57ab8;
+    --hero-heading: #eeeef2;
+    // The foot fades into the page in the dark themes; on a light page the
+    // dark stage keeps its own colour to its edge, so the light text and
+    // the thumbnails' names at its foot keep their contrast.
+    --hero-page: #0e0e12;
+
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 24px;
+    align-items: end;
+    box-sizing: border-box;
+    // As tall as a 16:9 video across the window, less the bar, never under
+    // 360px, and stopping where the first row would leave the window: 90px
+    // of bar + the room the page keeps for that row (`--hero-below`: 426px
+    // for a rail on the home page; Films sets its own, films.md § 0 ter).
+    min-height: calc(
+        var(--hero-top) +
+            clamp(
+                360px,
+                56.25vw - 90px,
+                100vh - 90px - var(--hero-below, 426px)
+            )
+    );
+    padding: calc(var(--hero-top) + 24px) var(--hero-inset) 38px;
+    // Edge to edge: the page's top padding, the bar's band and the gutters
+    // are cancelled; 26px from its foot to the first rail, as the old
+    // showcase's.
+    margin: calc(-1 * (var(--dashboard-top-gutter, 20px) + var(--hero-top)))
+        calc(-1 * var(--hero-inset)) calc(26px - var(--dashboard-gap, 32px));
+    overflow: hidden;
+    isolation: isolate;
+    color: var(--hero-heading);
+    // Where no image is: the old showcase's own ground.
+    background: linear-gradient(
+        105deg,
+        color-mix(in srgb, var(--hero-accent) 14%, var(--hero-raised)) 0%,
+        var(--hero-raised) 58%,
+        var(--hero-scrim) 100%
+    );
+    // It comes in as the rows below do (the old showcase's `fadeUp`).
+    // Backwards only: no transform left on it once it has arrived.
+    // 16 ms in (one 60 Hz frame): the old fade's first frame was drawn at
+    // opacity 0, an empty frame before anything showed; this one's first
+    // frame already shows the showcase, on the same curve.
+    animation: hero-fade-up 220ms var(--hero-ease) -16ms backwards;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
+}
+
+// A phone held upright: its cards (`lib-dashboard-hero-phone`) carry their
+// own frames, ground and height. The section only holds them, under the bar,
+// edge to edge (the gutters stay cancelled), 26px above the first rail.
+.hero--phone {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    margin-top: 0;
+    background: none;
+}
+
+// Its skeleton comes in place, with no fade: Films and Series keep the same
+// grey cards while the showcase's code loads (`category-showcase-phone.scss`),
+// and a fade from nothing would blink them (3R-TEL-FILMS-SAUT-IMPORT-F5).
+.hero--skeleton.hero--phone {
+    animation: none;
+}
+
+@keyframes hero-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+// The page behind the dashboard (the old one's #0e0e12 in Aurora).
+:host-context(.dark-theme) .hero {
+    --hero-page: var(--app-hero-page, var(--app-content-bg, #0e0e12));
+}
+
+// A pixel at the hero's top: the bar reads its top edge on it (see
+// `WorkspaceBarOverlayService.watch`).
+.hero__top-mark {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+// ── Backdrops ──────────────────────────────────────────────────────────────
+.hero__stage {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.hero__backdrop {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 1.2s var(--hero-ease);
+
+    &--active {
+        opacity: 1;
+    }
+}
+
+.hero__backdrop-fallback,
+.hero__backdrop-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+// No artwork at all: the showcase's ground shows through.
+.hero__backdrop-fallback {
+    background: transparent;
+}
+
+// Cropped by `cover`, never stretched, centred at 30% of its height.
+.hero__backdrop-image {
+    display: block;
+    object-fit: cover;
+    object-position: center 30%;
+}
+
+// The slow zoom (16s, 1 → 1.06), on the compositor only. It runs while its
+// slide is shown and holds where it is otherwise, so the slide fading out
+// never jumps back.
+.hero--rotating .hero__backdrop-image {
+    animation: hero-zoom 16s linear both paused;
+}
+
+.hero--rotating:not(.hero--paused)
+    .hero__backdrop--active
+    .hero__backdrop-image {
+    animation-play-state: running;
+}
+
+@keyframes hero-zoom {
+    from {
+        transform: scale(1);
+    }
+    to {
+        transform: scale(1.06);
+    }
+}
+
+// No 16:9 backdrop: the poster, blurred past the edges and darkened, fills
+// the stage; its sharp copy (`.hero__poster`) stands on the right.
+.hero__backdrop--poster .hero__backdrop-image {
+    inset: -10%;
+    width: 120%;
+    height: 120%;
+    object-position: center;
+    filter: blur(48px) saturate(1.15) brightness(0.42);
+}
+
+// A live channel's logo is not a backdrop (the old showcase had no live
+// slide): a tinted glow, and the logo on the right as the slide's artwork.
+.hero__backdrop-keyart {
+    position: absolute;
+    top: 50%;
+    right: calc(var(--hero-inset) + 8%);
+    width: min(22%, 240px);
+    height: 50%;
+    object-fit: contain;
+    transform: translateY(-50%);
+    filter: drop-shadow(0 12px 32px rgba(0, 0, 0, 0.45));
+}
+
+.hero__backdrop--live {
+    .hero__backdrop-fallback {
+        background:
+            radial-gradient(
+                55% 120% at 78% 30%,
+                hsl(var(--hero-hue, 220) 60% 45% / 0.45),
+                transparent 70%
+            ),
+            radial-gradient(
+                40% 90% at 100% 100%,
+                color-mix(
+                    in srgb,
+                    var(--app-live-color, #ff5d67) 28%,
+                    transparent
+                ),
+                transparent 70%
+            ),
+            var(--hero-scrim);
+    }
+
+    .hero__backdrop-image {
+        inset: 10% 6% 10% auto;
+        width: 40%;
+        height: 80%;
+        object-fit: contain;
+        filter: blur(56px) saturate(1.6);
+        opacity: 0.5;
+        animation: none;
+    }
+}
+
+// The old veil: only the foot (30 % of the height) fades into the page.
+.hero__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        0deg,
+        var(--hero-page) 0%,
+        color-mix(in srgb, var(--hero-page) 62%, transparent) 13%,
+        transparent 30%
+    );
+}
+
+// ── Slide content ──────────────────────────────────────────────────────────
+// Every slide sits in the same cell, at the bottom: the hero is as tall as
+// the tallest one and a rotation never resizes it. The text crossfades.
+.hero__content {
+    grid-area: 1 / 1;
+    position: relative;
+    z-index: 1;
+    align-self: end;
+    justify-self: start;
+    min-width: 0;
+    max-width: var(--hero-text-width);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    transition:
+        opacity 0.6s var(--hero-ease),
+        visibility 0.6s;
+}
+
+.hero__content[inert] {
+    opacity: 0;
+    visibility: hidden;
+}
+
+// No shade behind the text: as the old showcase (Hugo's choice C45 B, 17
+// Nov 2026 at 17:40: « pour la vitrine tu fais comme l'ancie projet »),
+// the text holds by the foot veil above, the title's double shadow and the
+// plate's own dark ground.
+
+// The plate above the title: why it is here, its kind and its facts, on a
+// dark blurred plate of fixed colours.
+.hero__eyebrow {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 12px;
+    padding: 3px 10px 3px 3px;
+    border-radius: 999px;
+    background-color: rgba(12, 12, 16, 0.7);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    font-size: 11px;
+    line-height: 1.4;
+    color: #d0d0dc;
+}
+
+.hero__reason {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background-color: rgba(238, 238, 242, 0.12);
+    color: #f4f4f8;
+}
+
+.hero__type--live {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #ff8f96;
+
+    &::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+}
+
+.hero__meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+
+    &:empty {
+        display: none;
+    }
+}
+
+.hero__eyebrow .hero__pill {
+    padding: 0;
+    background: none;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #d0d0dc;
+
+    &.meta-chip--rating {
+        color: #f2b34a;
+    }
+
+    &--time {
+        font-variant-numeric: tabular-nums;
+    }
+
+    &--source {
+        max-width: 220px;
+    }
+}
+
+// 12px under it, whatever line comes next (the old showcase's title):
+// the channel's programme and the watch bar add nothing of their own.
+.hero__title {
+    margin: 0 0 12px;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    color: var(--hero-heading);
+    text-shadow:
+        0 1px 3px rgba(10, 10, 14, 0.6),
+        0 2px 12px rgba(10, 10, 14, 0.75);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+}
+
+// The title opens its page (C120 1): the old showcase's pointer, the
+// title's own colour and shadow. The title clips its two lines
+// (`overflow: hidden`), which would cut the link's ring: the title wears
+// the ring while the keyboard is on its link.
+.hero__title-link {
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: none;
+    }
+}
+
+.hero__title:has(> .hero__title-link:focus-visible) {
+    @include focus-ring.focus-ring-declarations($offset: 2px);
+    border-radius: 4px;
+}
+
+.hero__programme {
+    margin: 0;
+    max-width: 100%;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--hero-heading);
+    text-shadow: 0 1px 8px rgba(10, 10, 14, 0.7);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+// Off screen, as the old showcase's sentence was; screen readers keep it.
+.hero__description {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.hero__progress {
+    display: block;
+    width: 220px;
+    max-width: 100%;
+    height: 3px;
+    margin-top: 0;
+    border-radius: 2px;
+    overflow: hidden;
+    background: rgba(238, 238, 242, 0.22);
+
+    // Under a channel's programme, 12px between them, as under the title.
+    .hero__programme ~ & {
+        margin-top: 12px;
+    }
+
+    i {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: inherit;
+        // Watch progress is one colour across the app (the rail cards').
+        background: var(--app-progress-fill, var(--app-progress-color));
+        // Scaled from its start, never a width: a live-EPG tick costs no
+        // layout pass.
+        transform: scaleX(calc(var(--hero-progress, 0) / 100));
+        transform-origin: left center;
+    }
+
+    &--live i {
+        background: var(--app-live-color, #ff5d67);
+    }
+}
+
+.hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+// Pills: the pink « Lire » / « Voir les épisodes », then a 46px round.
+.hero__button {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    padding: 13px 32px;
+    border: 0;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+
+    > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    mat-icon {
+        flex: 0 0 auto;
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        line-height: 14px;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    &--primary {
+        background: var(--hero-pink);
+        color: #1a0f22;
+
+        &:hover {
+            background: color-mix(in srgb, var(--hero-pink) 86%, white);
+        }
+    }
+
+    &--secondary {
+        justify-content: center;
+        width: 46px;
+        height: 46px;
+        padding: 0;
+        background-color: rgba(12, 12, 16, 0.35);
+        background-image: linear-gradient(
+            rgba(238, 238, 242, 0.13),
+            rgba(238, 238, 242, 0.13)
+        );
+        color: var(--hero-heading);
+
+        &:hover {
+            background-image: linear-gradient(
+                rgba(238, 238, 242, 0.2),
+                rgba(238, 238, 242, 0.2)
+            );
+        }
+
+        mat-icon {
+            width: 18px;
+            height: 18px;
+            font-size: 18px;
+            line-height: 18px;
+        }
+    }
+}
+
+.hero__button-detail {
+    font-weight: 500;
+    opacity: 0.8;
+}
+
+// ── The titles' thumbnails ─────────────────────────────────────────────────
+// In the bottom right: ⏸ then one 16:9 thumbnail per title, its rail and its
+// name; the shown one ringed, its rail filling pink for one interval.
+.hero__controls {
+    --vignette: clamp(84px, 7vw, 116px);
+
+    grid-area: 1 / 2;
+    align-self: end;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.hero__pause {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-top: calc(var(--vignette) * 9 / 32 - 12px);
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(238, 238, 242, 0.13);
+    color: var(--hero-heading);
+    cursor: pointer;
+
+    mat-icon {
+        width: 12px;
+        height: 12px;
+        font-size: 12px;
+        line-height: 12px;
+    }
+
+    &:hover {
+        background: rgba(238, 238, 242, 0.2);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 1px);
+    }
+}
+
+.hero__dots {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.hero__dot {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: var(--vignette);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: color-mix(in srgb, var(--hero-heading) 82%, transparent);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover .hero__vignette {
+        opacity: 0.85;
+    }
+
+    &:focus-visible {
+        outline: none;
+
+        .hero__vignette {
+            @include focus-ring.focus-ring-declarations($offset: 2px);
+        }
+    }
+
+    &--active {
+        color: var(--hero-heading);
+
+        .hero__vignette {
+            opacity: 1;
+            outline: 2px solid var(--hero-heading);
+            outline-offset: 2px;
+        }
+
+        .hero__nom {
+            font-weight: 600;
+        }
+    }
+}
+
+.hero__vignette {
+    display: block;
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+    overflow: hidden;
+    // A title with no picture: the old thumbnail's faint grey.
+    background: rgba(238, 238, 242, 0.08);
+    opacity: 0.62;
+    outline: 1px solid rgba(238, 238, 242, 0.15);
+    transition: opacity 0.3s var(--hero-ease);
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    &--logo img {
+        box-sizing: border-box;
+        padding: 10%;
+        object-fit: contain;
+    }
+}
+
+.hero__trait {
+    position: relative;
+    display: block;
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(238, 238, 242, 0.22);
+    overflow: hidden;
+
+    // Not rotating (stopped, reduced motion): the shown title's rail is full.
+    .hero:not(.hero--rotating) .hero__dot--active & {
+        background: var(--hero-pink);
+    }
+}
+
+// The fill: scaled from its start, on the compositor only. Its
+// `animationend` advances the slide.
+.hero__dot-fill {
+    position: absolute;
+    inset: 0;
+    background: var(--hero-pink);
+    transform: scaleX(0);
+    transform-origin: left center;
+    visibility: hidden;
+    pointer-events: none;
+
+    .hero__dot--active & {
+        visibility: visible;
+    }
+
+    .hero--rotating .hero__dot--active & {
+        animation: hero-dot-fill var(--hero-rotation-ms, 6000ms) linear both;
+    }
+
+    .hero--paused .hero__dot--active & {
+        animation-play-state: paused;
+    }
+}
+
+@keyframes hero-dot-fill {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+
+.hero__nom {
+    font-size: 12px;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+// ── Skeleton ───────────────────────────────────────────────────────────────
+@include shimmer.keyframes;
+
+.hero__skeleton {
+    @include shimmer.block(6px);
+
+    &--eyebrow {
+        width: 180px;
+        height: 22px;
+        border-radius: 999px;
+        margin-bottom: 12px;
+    }
+
+    // Shaped like the slide it stands for: the same title and button heights.
+    &--title {
+        width: 380px;
+        max-width: 100%;
+        height: 35px;
+    }
+
+    &--meta {
+        display: none;
+    }
+
+    &--button {
+        width: 130px;
+        height: 46px;
+        border-radius: 999px;
+        margin-top: 20px;
+    }
+}
+
+// On a phone: the cards' box, the next one showing at the edge, and the row
+// of bars under them (3R-TEL-FILMS-SAUT-IMPORT-F5).
+.hero__phone-skeleton {
+    @include geometry.track;
+    overflow: hidden;
+}
+
+.hero__phone-skeleton-card {
+    @include shimmer.block;
+    @include geometry.card;
+}
+
+.hero__phone-skeleton-points {
+    @include geometry.points;
+}
+
+// ── Narrow content area ────────────────────────────────────────────────────
+// The thumbnails go under the title, as the old showcase wrapped them.
+@container dashboard (max-width: 720px) {
+    .hero {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .hero__content {
+        max-width: none;
+    }
+
+    .hero__controls {
+        grid-area: 2 / 1;
+        justify-self: start;
+        margin-top: 24px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero__backdrop,
+    .hero__content,
+    .hero__vignette {
+        transition: none;
+    }
+}

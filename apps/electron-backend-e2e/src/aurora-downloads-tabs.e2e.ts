@@ -1,0 +1,218 @@
+import { existsSync, mkdirSync, unlinkSync } from 'fs';
+import { join } from 'path';
+import type { Page } from '@playwright/test';
+import {
+    addXtreamPortal,
+    closeElectronApp,
+    createMutableTextServer,
+    expect,
+    launchElectronApp,
+    openSettings,
+    resetMockServers,
+    test,
+    waitForXtreamWorkspaceReady,
+} from './electron-test-fixtures';
+import { startDownload } from './downloads.e2e-support';
+import { openDownloads } from './workspace-bar.helpers';
+import {
+    chooseDownloadsTab,
+    DOWNLOADS_DISK_URL,
+} from './downloads-disk.helpers';
+
+/**
+ * C205 b, C214 a, C215 a (Hugo, 29 Nov 2026 at 20:41, 20:42 and 20:48): one
+ * « Téléchargements », two tabs. « En cours » holds what runs, failed or left
+ * the disk; « Sur le disque » the files there. Opened without a tab, the page
+ * says where the files are; a file deleted outside the app leaves the disk
+ * tab as soon as the tab changes (the defect of 20 Nov 2026: it stayed
+ * « Lire »); « Effacer les échoués » never takes a file on the disk.
+ */
+
+async function getPlaylistId(page: Page, title: string): Promise<string> {
+    const playlists = await page.evaluate(
+        async () => (await window.electron?.dbGetAppPlaylistMetas?.()) ?? []
+    );
+    const playlist = playlists.find((entry) => entry.title === title);
+    expect(playlist, `playlist "${title}" should exist`).toBeDefined();
+    return playlist?._id ?? '';
+}
+
+/** Each finished download's file, by its id. */
+async function finishedPaths(
+    page: Page,
+    playlistId: string,
+    count: number
+): Promise<Map<number, string>> {
+    let paths = new Map<number, string>();
+    await expect
+        .poll(
+            async () => {
+                const list = await page.evaluate(
+                    async (id) =>
+                        (await window.electron?.downloadsGetList?.(id)) ?? [],
+                    playlistId
+                );
+                paths = new Map(
+                    list
+                        .filter(
+                            (item) =>
+                                item.status === 'completed' && !!item.filePath
+                        )
+                        .map((item) => [item.id, item.filePath as string])
+                );
+                return paths.size;
+            },
+            { timeout: 30_000 }
+        )
+        .toBe(count);
+    return paths;
+}
+
+test('@downloads @electron the two tabs: where the files are, read again, and « Effacer les échoués » leaves the disk alone', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(180_000);
+    await resetMockServers(request, ['xtream']);
+    const file = await createMutableTextServer('T'.repeat(2000), {
+        contentType: 'video/mp4',
+        resourcePath: '/media/tabs.mp4',
+    });
+    const app = await launchElectronApp(dataDir);
+    const page = app.mainWindow;
+
+    try {
+        await page.setViewportSize({ width: 1600, height: 900 });
+        await addXtreamPortal(page, {
+            name: 'Tabs Source',
+            username: 'multisrc1',
+            password: 'multisrc1',
+        });
+        await waitForXtreamWorkspaceReady(page);
+        const playlistId = await getPlaylistId(page, 'Tabs Source');
+        const downloadFolder = join(dataDir, 'e2e-downloads-tabs');
+        mkdirSync(downloadFolder, { recursive: true });
+        await openDownloads(page);
+        await app.electronApp.evaluate(({ dialog }, folder) => {
+            dialog.showOpenDialog = async () =>
+                ({
+                    canceled: false,
+                    filePaths: [folder],
+                }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
+        }, downloadFolder);
+        await page.getByRole('button', { name: 'Change Folder' }).click();
+        await expect(page.getByTestId('downloads-folder')).toContainText(
+            'e2e-downloads-tabs'
+        );
+
+        const kept = await startDownload(page, {
+            downloadFolder,
+            url: file.resourceUrl,
+            playlistId,
+            xtreamId: 8601,
+            contentType: 'vod',
+            title: 'Le Phare du Nord',
+        });
+        const lost = await startDownload(page, {
+            downloadFolder,
+            url: file.resourceUrl,
+            playlistId,
+            xtreamId: 8602,
+            contentType: 'vod',
+            title: 'La Ville Engloutie',
+        });
+        const paths = await finishedPaths(page, playlistId, 2);
+        const keptPath = paths.get(kept) ?? '';
+        const lostPath = paths.get(lost) ?? '';
+        expect(existsSync(keptPath) && existsSync(lostPath)).toBe(true);
+        const keptCard = page.getByTestId(`download-library-movie-${kept}`);
+        const lostCard = page.getByTestId(`download-library-movie-${lost}`);
+        const lostRow = page.getByTestId(`download-queue-item-${lost}`);
+
+        // Back on the page, nothing running: it opens on « Sur le disque ».
+        await openSettings(page);
+        await openDownloads(page);
+        await expect(page.getByTestId('downloads-tab-disk')).toHaveAttribute(
+            'aria-selected',
+            'true',
+            { timeout: 20_000 }
+        );
+        const count = (tab: 'active' | 'disk') =>
+            page
+                .getByTestId(`downloads-tab-${tab}`)
+                .locator('.downloads__tab-count');
+        await expect(count('disk')).toHaveText('2');
+        await expect(count('active')).toHaveText('0');
+        await expect(keptCard).toBeVisible();
+        await expect(lostCard).toBeVisible();
+        // No page « Bibliothèque », no « Effacer » on the disk.
+        await expect(
+            page.getByRole('heading', { name: 'Library', exact: true })
+        ).toHaveCount(0);
+        await expect(page.getByTestId('downloads-clear-finished')).toHaveCount(
+            0
+        );
+
+        // « En cours » with nothing in it points to the disk.
+        await chooseDownloadsTab(page, 'active');
+        await expect(page.getByTestId('downloads-active-empty')).toBeVisible();
+        await expect(lostRow).toHaveCount(0);
+        await page.getByTestId('downloads-active-empty-open-disk').click();
+        await page.waitForURL(DOWNLOADS_DISK_URL);
+        await expect(keptCard).toBeVisible();
+
+        // A file deleted outside the app: the next tab change reads the list
+        // again, so the disk no longer offers it and « En cours » says it.
+        await chooseDownloadsTab(page, 'active');
+        unlinkSync(lostPath);
+        await chooseDownloadsTab(page, 'disk');
+        await expect(lostCard).toHaveCount(0, { timeout: 20_000 });
+        await expect(keptCard).toBeVisible();
+        await expect(count('disk')).toHaveText('1');
+        await expect(count('active')).toHaveText('1');
+        await chooseDownloadsTab(page, 'active');
+        await expect(
+            page
+                .getByTestId('downloads-history-section')
+                .getByTestId(`download-queue-item-${lost}`)
+                .getByTestId('download-file-not-found')
+        ).toContainText('File not found');
+        await expect(
+            page.getByTestId(`download-queue-item-${kept}`)
+        ).toHaveCount(0);
+
+        // « Effacer les échoués »: the row of the gone file leaves; the file
+        // on the disk and its poster stay.
+        await page.getByTestId('downloads-clear-finished').click();
+        const dialog = page.getByRole('dialog', {
+            name: 'Clear failed downloads?',
+        });
+        await dialog
+            .getByRole('button', { name: 'Clear failed', exact: true })
+            .click();
+        await expect(lostRow).toHaveCount(0, { timeout: 20_000 });
+        await expect(page.getByTestId('downloads-active-empty')).toBeVisible();
+        expect(existsSync(keptPath)).toBe(true);
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    async (id) =>
+                        (
+                            (await window.electron?.downloadsGetList?.(id)) ??
+                            []
+                        ).map((item) => item.id),
+                    playlistId
+                )
+            )
+            .toEqual([kept]);
+        await chooseDownloadsTab(page, 'disk');
+        await expect(keptCard).toBeVisible();
+
+        await page.screenshot({
+            path: test.info().outputPath('telechargements-deux-onglets.png'),
+        });
+    } finally {
+        await closeElectronApp(app);
+        await file.close();
+    }
+});

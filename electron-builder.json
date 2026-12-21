@@ -1,0 +1,79 @@
+{
+    "appId": "com.fourgray.iptvnator",
+    "productName": "Aurora",
+    "artifactName": "${name}-${version}-${os}-${arch}.${ext}",
+    "fileAssociations": [
+        {
+            "ext": "m3u",
+            "name": "Aurora M3U Playlist",
+            "description": "Playlist IPTV",
+            "mimeType": "audio/x-mpegurl",
+            "role": "Viewer"
+        },
+        {
+            "ext": "m3u8",
+            "name": "Aurora M3U8 Playlist",
+            "description": "Playlist IPTV",
+            "mimeType": "application/vnd.apple.mpegurl",
+            "role": "Viewer"
+        }
+    ],
+    "publish": null,
+    "directories": {
+        "buildResources": "dist/apps",
+        "output": "dist/executables"
+    },
+    "files": [
+        {
+            "from": "dist/apps/web-backend",
+            "to": "hosted-backend",
+            "filter": ["main.cjs", "tv-setup/**/*"]
+        },
+        {
+            "from": "dist/apps/hosted-pwa/browser",
+            "to": "hosted-pwa",
+            "filter": ["**/*"]
+        },
+        "electron-backend/**/*",
+        "!electron-backend/native{,/**/*}",
+        "web/**/*",
+        "!**/*.map",
+        "!**/better-sqlite3/prebuilds/!(win32-x64).node",
+        "!**/better-sqlite3/{deps,src}{,/**/*}"
+    ],
+    "asarUnpack": [
+        "**/better-sqlite3/**",
+        "**/bindings/**",
+        "**/file-uri-to-path/**",
+        "**/ffmpeg-static/**",
+        "**/*.node",
+        "**/*.dll"
+    ],
+    "extraMetadata": {
+        "name": "iptvnator",
+        "productName": "Aurora",
+        "desktopName": "iptvnator",
+        "main": "electron-backend/main.js"
+    },
+    "extraResources": ["dist/apps/electron-backend/workers"],
+    "afterPack": "./tools/packaging/electron-after-pack.cjs",
+    "win": {
+        "appId": "com.hugo.aurora",
+        "compression": "maximum",
+        "target": [
+            {
+                "target": "nsis",
+                "arch": ["x64"]
+            }
+        ],
+        "artifactName": "${productName}-${version}-windows-${arch}-setup.${ext}",
+        "icon": "apps/web/src/assets/icons/icon.png"
+    },
+    "nsis": {
+        "artifactName": "${productName}-${version}-windows-${arch}-setup.${ext}",
+        "oneClick": false,
+        "perMachine": false,
+        "allowToChangeInstallationDirectory": true,
+        "include": "tools/packaging/nsis/aurora-file-associations.nsh"
+    }
+}

@@ -1,0 +1,98 @@
+{
+    "demarrage": {
+        "premierRegard": 228,
+        "introFinie": 230,
+        "accueilContenu": 517,
+        "accueilComplet": 562
+    },
+    "etapes": [
+        {
+            "ecran": "films",
+            "tour": 1,
+            "contenu": 531,
+            "complet": 531
+        },
+        {
+            "ecran": "fiche",
+            "tour": 1,
+            "contenu": 46,
+            "complet": 437,
+            "adresse": 9
+        },
+        {
+            "ecran": "series",
+            "tour": 1,
+            "contenu": 48,
+            "complet": 64
+        },
+        {
+            "ecran": "direct",
+            "tour": 1,
+            "contenu": 32,
+            "complet": 67
+        },
+        {
+            "ecran": "accueil",
+            "tour": 1,
+            "contenu": 46,
+            "complet": 46
+        },
+        {
+            "ecran": "films",
+            "tour": 2,
+            "contenu": 36,
+            "complet": 60
+        },
+        {
+            "ecran": "series",
+            "tour": 2,
+            "contenu": 22,
+            "complet": 43
+        },
+        {
+            "ecran": "direct",
+            "tour": 2,
+            "contenu": 25,
+            "complet": 25
+        },
+        {
+            "ecran": "accueil",
+            "tour": 2,
+            "contenu": 43,
+            "complet": 43
+        },
+        {
+            "ecran": "fiche-survol-accueil",
+            "tour": 1,
+            "contenu": 26,
+            "complet": 136,
+            "adresse": 4
+        },
+        {
+            "ecran": "films",
+            "tour": 3,
+            "contenu": 28,
+            "complet": 54
+        },
+        {
+            "ecran": "fiche-survol",
+            "tour": 1,
+            "contenu": 22,
+            "complet": 22,
+            "adresse": 4
+        },
+        {
+            "ecran": "series",
+            "tour": 3,
+            "contenu": 32,
+            "complet": 69
+        },
+        {
+            "ecran": "fiche-survol-serie",
+            "tour": 1,
+            "contenu": 33,
+            "complet": 275,
+            "adresse": 6
+        }
+    ]
+}

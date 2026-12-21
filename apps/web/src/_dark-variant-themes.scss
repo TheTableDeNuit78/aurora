@@ -1,0 +1,92 @@
+@use 'sass:map';
+@use '@angular/material' as mat;
+
+// Complete neutral ramps keep every Material surface (including overlays)
+// within the preset family. The error ramp retains Material's semantic red.
+//
+// Aurora's neutral greys (old Aurora `styles.css`, the « C2 » mock-up Hugo
+// validated on 19 Sept. 2026): page #0e0e12 (tone 6, Material's dark surface),
+// raised #15151c, card #1a1a22, hover #24242e, strong border #3a3a47, faint
+// text #8b8b94, text #eeeef2. Plain neutral greys, no blue cast.
+$aurora-neutral: (
+    0: #000000,
+    4: #0b0b0e,
+    6: #0e0e12,
+    10: #131318,
+    12: #15151c,
+    17: #1a1a22,
+    20: #1f1f28,
+    22: #24242e,
+    24: #282833,
+    25: #2a2a35,
+    30: #33333f,
+    35: #3a3a47,
+    40: #4a4a57,
+    50: #63636f,
+    60: #8b8b94,
+    70: #a6a6b2,
+    80: #c2c2cc,
+    87: #d6d6de,
+    90: #e0e0e7,
+    92: #e6e6ec,
+    94: #eeeef2,
+    95: #f1f1f5,
+    96: #f4f4f7,
+    98: #f9f9fb,
+    99: #fcfcfd,
+    100: #ffffff,
+);
+
+// `$primary` gives the primary tones (containers, fixed tones, surface tint,
+// inverse primary).
+@function palette($neutral, $secondary, $primary) {
+    $variant: map.get($primary, neutral-variant);
+    @each $tone, $color in $variant {
+        $variant: map.set($variant, $tone, map.get($neutral, $tone));
+    }
+    @return map.merge(
+        $primary,
+        (
+            neutral: $neutral,
+            neutral-variant: $variant,
+            secondary: map.get($secondary, secondary),
+        )
+    );
+}
+
+$aurora: mat.define-theme(
+    (
+        color: (
+            theme-type: dark,
+            use-system-variables: true,
+            // Violet primary tones too: with azure ones, tonal buttons,
+            // selected chips and the elevation tint stayed blue.
+            primary:
+                palette(
+                    $aurora-neutral,
+                    mat.$violet-palette,
+                    mat.$violet-palette
+                ),
+            tertiary: mat.$magenta-palette,
+        ),
+    )
+);
+
+// Material uses primary both as a fill and as text (links, text buttons,
+// checkboxes): the iris text tone #957bff reads 6.01:1 on the page, with the
+// page ink on it at the same 6.01:1. The iris #7c5cff itself would give 4.35:1
+// under white text (`notes/mesures-hooks/contrastes-aurora.cjs`).
+@mixin aurora {
+    @include mat.system-level-colors(
+        $aurora,
+        (
+            primary: #957bff,
+            on-primary: #0e0e12,
+            background: #0e0e12,
+            surface: #0e0e12,
+            on-surface: #eeeef2,
+            on-surface-variant: #9494a4,
+            error: #ff5d67,
+        )
+    );
+}

@@ -1,0 +1,298 @@
+@if (skeleton()) {
+    <!-- Loading: grey rows where the first day's rows come (no jump). -->
+    <ul class="hist-list hist-list--skeleton" aria-hidden="true">
+        @for (row of skeletonRows; track row) {
+            <li class="hist-row">
+                <span class="hist-poster"></span>
+                <span class="hist-info">
+                    <span class="hist-line hist-line--title"></span>
+                    <span class="hist-line hist-line--time"></span>
+                </span>
+            </li>
+        }
+    </ul>
+} @else if (empty(); as view) {
+    <div class="hist-empty">
+        <h2 class="hist-empty__title">
+            {{ view.titleKey | translate: { query: view.query } }}
+        </h2>
+        @if (view.sentenceKey) {
+            <p class="hist-empty__sentence">
+                {{ view.sentenceKey | translate }}
+            </p>
+        }
+        @if (view.showAll || view.sectionKey || view.clearSearch) {
+            <div class="hist-empty__actions">
+                @if (view.showAll) {
+                    <button
+                        type="button"
+                        class="hist-btn hist-btn--primary"
+                        (click)="showAllRequested.emit()"
+                    >
+                        {{ 'WORKSPACE.HISTORY.SHOW_ALL' | translate }}
+                    </button>
+                }
+                @if (view.sectionKey) {
+                    <button
+                        type="button"
+                        class="hist-btn hist-btn--ghost"
+                        (click)="openSection()"
+                    >
+                        {{ view.sectionKey | translate }}
+                    </button>
+                }
+                @if (view.clearSearch) {
+                    <button
+                        type="button"
+                        class="hist-btn"
+                        [class.hist-btn--primary]="!view.showAll"
+                        [class.hist-btn--ghost]="view.showAll"
+                        (click)="searchCleared.emit()"
+                    >
+                        {{ 'CLEAR_SEARCH' | translate }}
+                    </button>
+                }
+            </div>
+        }
+    </div>
+} @else {
+    @let cards = resumeCards();
+    @if (cards.length > 0) {
+        <!-- The old app's « Reprendre » row: what is left of a title, never
+             how long it was watched (C90 A). -->
+        <section class="hist-resume">
+            <h2 class="hist-resume__title">
+                {{ 'WORKSPACE.DASHBOARD.CONTINUE_WATCHING' | translate }}
+            </h2>
+            <div class="hist-resume__row">
+                @for (card of cards; track card.item.uid) {
+                    @let cardSrc = picture(card.item);
+                    @let cardTime = time(card.item);
+                    <button
+                        type="button"
+                        class="hist-resume__card"
+                        [attr.title]="card.item.name"
+                        (click)="resume(card)"
+                        (keydown.enter)="onResumeKey($event, card)"
+                    >
+                        <span
+                            class="hist-poster hist-resume__poster"
+                            aria-hidden="true"
+                        >
+                            @if (cardSrc) {
+                                <!-- One <img> per address, as Films' cards. -->
+                                @for (
+                                    cover of [{ src: cardSrc }];
+                                    track cover.src
+                                ) {
+                                    <img
+                                        [src]="cover.src"
+                                        alt=""
+                                        loading="lazy"
+                                        decoding="async"
+                                        (load)="onPictureLoaded($event)"
+                                        (error)="
+                                            artwork.broke($event, cover.src)
+                                        "
+                                        [appPosterDrawn]="artwork"
+                                    />
+                                }
+                            }
+                            <span class="hist-fallback">{{
+                                initials(card.item.name)
+                            }}</span>
+                        </span>
+                        <span class="hist-resume__text">
+                            <span class="hist-resume__name">{{
+                                card.item.name
+                            }}</span>
+                            <span class="hist-resume__when">
+                                @if (card.episode; as ep) {
+                                    <span class="hist-resume__episode">{{
+                                        'WORKSPACE.DASHBOARD.SEASON_EPISODE_BADGE'
+                                            | translate: ep
+                                    }}</span>
+                                    @if (cardTime) {
+                                        ·
+                                    }
+                                }
+                                {{ cardTime }}
+                            </span>
+                            <span class="hist-resume__bar" aria-hidden="true">
+                                <span
+                                    class="hist-resume__fill"
+                                    [style.width.%]="card.percent"
+                                ></span>
+                            </span>
+                            <span class="hist-resume__foot">
+                                @if (card.remaining; as left) {
+                                    <span class="hist-resume__left">{{
+                                        left.key | translate: left.params
+                                    }}</span>
+                                }
+                                <span class="hist-resume__go">
+                                    {{
+                                        'WORKSPACE.DASHBOARD.CONTINUE_WATCHING'
+                                            | translate
+                                    }}
+                                    <span aria-hidden="true">→</span>
+                                </span>
+                            </span>
+                        </span>
+                    </button>
+                }
+            </div>
+        </section>
+    }
+    <!-- The days together: on a phone held upright, the mock's timeline runs
+         along them (`unified-history-days-phone.scss`); nothing on the PC. -->
+    <div class="hist-days">
+        @for (day of days(); track day.key) {
+            <section class="hist-day">
+                @if (day.titleKey || day.title) {
+                    <h2 class="hist-day__title">
+                        {{
+                            day.titleKey
+                                ? (day.titleKey | translate)
+                                : day.title
+                        }}
+                    </h2>
+                }
+                <ul class="hist-list">
+                    @for (item of day.items; track item.uid) {
+                        @let unavailable = isUnavailable(item);
+                        @let status = statusKeys(item);
+                        @let src = picture(item);
+                        @let share = progress(item);
+                        @let left = remaining(item);
+                        <li
+                            class="hist-row"
+                            [class.hist-row--unavailable]="unavailable"
+                            [attr.data-kind]="item.contentType"
+                        >
+                            <button
+                                type="button"
+                                class="hist-main"
+                                [disabled]="unavailable"
+                                (click)="open(item)"
+                            >
+                                <span
+                                    class="hist-poster"
+                                    [class.hist-poster--logo]="
+                                        item.contentType === 'live'
+                                    "
+                                    aria-hidden="true"
+                                >
+                                    @if (src) {
+                                        @for (
+                                            cover of [{ src }];
+                                            track cover.src
+                                        ) {
+                                            <img
+                                                [src]="cover.src"
+                                                alt=""
+                                                loading="lazy"
+                                                decoding="async"
+                                                (load)="onPictureLoaded($event)"
+                                                (error)="
+                                                    artwork.broke(
+                                                        $event,
+                                                        cover.src
+                                                    )
+                                                "
+                                                [appPosterDrawn]="artwork"
+                                            />
+                                        }
+                                    }
+                                    <span class="hist-fallback">{{
+                                        initials(item.name)
+                                    }}</span>
+                                    @if (share !== null) {
+                                        <!-- A started title: its thin bar
+                                             along the picture's foot, so the
+                                             row never moves when it
+                                             arrives. -->
+                                        <span class="hist-progress">
+                                            <span
+                                                class="hist-progress__fill"
+                                                [style.width.%]="share"
+                                            ></span>
+                                        </span>
+                                    }
+                                </span>
+                                <span class="hist-info">
+                                    <strong class="hist-title">{{
+                                        item.name
+                                    }}</strong>
+                                    <span class="hist-time"
+                                        >{{ time(item) }}
+                                        @if (left) {
+                                            <!-- What is left of a started
+                                                 title: the phone's only. -->
+                                            <span
+                                                class="hist-left"
+                                                data-test-id="history-row-remaining"
+                                                >{{ time(item) ? '· ' : ''
+                                                }}{{
+                                                    left.key
+                                                        | translate: left.params
+                                                }}</span
+                                            >
+                                        }
+                                        @if (status.length > 0) {
+                                            @if (time(item)) {
+                                                ·
+                                            }
+                                            @for (
+                                                key of status;
+                                                track key;
+                                                let last = $last
+                                            ) {
+                                                {{ key | translate
+                                                }}{{ last ? '' : ' — ' }}
+                                            }
+                                        }
+                                    </span>
+                                    @if (share !== null) {
+                                        <!-- The phone's thin bar, under the
+                                             words (the PC keeps the
+                                             picture's). -->
+                                        <span
+                                            class="hist-bar"
+                                            data-test-id="history-row-bar"
+                                            aria-hidden="true"
+                                        >
+                                            <span
+                                                class="hist-bar__fill"
+                                                [style.width.%]="share"
+                                            ></span>
+                                        </span>
+                                    }
+                                </span>
+                            </button>
+                            <div class="hist-actions">
+                                <button
+                                    type="button"
+                                    class="hist-btn hist-btn--small hist-btn--danger hist-remove"
+                                    [matTooltip]="
+                                        'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY'
+                                            | translate
+                                    "
+                                    [attr.aria-label]="
+                                        ('WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY'
+                                            | translate) +
+                                        ' — ' +
+                                        item.name
+                                    "
+                                    (click)="removed.emit(item)"
+                                >
+                                    <mat-icon svgIcon="delete" />
+                                </button>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+}

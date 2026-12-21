@@ -1,0 +1,44 @@
+@if (suggestions().length > 0) {
+    <section class="fav-suggestions" data-test-id="favorites-suggestions">
+        <div class="fav-suggestions__head">
+            <h3 class="fav-suggestions__title">
+                {{ 'WORKSPACE.GLOBAL_FAVORITES.SUGGESTIONS_TITLE' | translate }}
+            </h3>
+            <span class="fav-suggestions__note">{{
+                'WORKSPACE.GLOBAL_FAVORITES.SUGGESTIONS_NOTE' | translate
+            }}</span>
+        </div>
+        <div class="fav-suggestions__row">
+            @for (suggestion of suggestions(); track suggestion.item.uid) {
+                <button
+                    type="button"
+                    class="fav-suggestions__item"
+                    [attr.title]="suggestion.item.name"
+                    (click)="opened.emit(suggestion.item)"
+                    appSheetPrefetch
+                    (sheetPrefetch)="prefetch(suggestion.item, $event.urgent)"
+                >
+                    <span class="fav-suggestions__image">
+                        @if (suggestion.image; as image) {
+                            <img
+                                appLogoLoaded
+                                [src]="image"
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                            />
+                        }
+                        <span
+                            class="fav-suggestions__initials"
+                            aria-hidden="true"
+                            >{{ suggestion.initials }}</span
+                        >
+                    </span>
+                    <span class="fav-suggestions__name">{{
+                        suggestion.item.name
+                    }}</span>
+                </button>
+            }
+        </div>
+    </section>
+}

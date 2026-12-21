@@ -1,0 +1,135 @@
+:host {
+    display: block;
+    width: 100%;
+}
+
+// The old `.state.muted` (`styles.css:527`): a 22px glass over 14px of dim
+// text, in the middle of 220px.
+.catalog-empty {
+    display: flex;
+    box-sizing: border-box;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 220px;
+    padding: 24px;
+    color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
+    text-align: center;
+
+    mat-icon {
+        width: 22px;
+        height: 22px;
+        font-size: 22px;
+        line-height: 22px;
+    }
+
+    p {
+        margin: 0;
+        max-width: 380px;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+}
+
+// The old `.videAilleurs` (`styles.css:9490`).
+.catalog-empty-genre {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    max-width: 640px;
+    margin: 56px auto 0;
+    text-align: center;
+    animation: catalog-empty-rise 380ms cubic-bezier(0.2, 0.7, 0.3, 1);
+
+    h2 {
+        margin: 0;
+        color: var(--app-heading-color, var(--mat-sys-on-surface));
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: normal;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+
+    p {
+        margin: 0;
+        max-width: 480px;
+        color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
+        font-size: 14px;
+        line-height: 1.5;
+    }
+}
+
+@keyframes catalog-empty-rise {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .catalog-empty-genre {
+        animation: none;
+    }
+}
+
+.catalog-empty-genre__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+// The old `.btn.ghost`, and its `.btn.primary` (the toolbar's lit look).
+.catalog-empty-genre__button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 13px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--app-heading-color, var(--mat-sys-on-surface));
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    app-region: no-drag;
+
+    &:hover {
+        background: var(--app-card-hover-bg, #24242e);
+        border-color: var(--app-line-strong, #3a3a47);
+    }
+
+    &:active {
+        transform: translateY(1px);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--app-iris-focus-ring, var(--app-focus-ring));
+        outline-offset: 2px;
+    }
+
+    &.is-primary,
+    &.is-primary:hover {
+        border-color: transparent;
+        background: var(--app-toolbar-on-bg, var(--app-cta-bg, #6a5cff));
+        background-size: 160% 160%;
+        background-position: 0% 50%;
+        box-shadow: var(--app-toolbar-on-shadow, none);
+        color: var(--app-cta-fg, #fff);
+        transition:
+            background-position 220ms,
+            box-shadow 130ms,
+            transform 130ms;
+    }
+
+    &.is-primary:hover {
+        background-position: 100% 50%;
+        box-shadow: var(--app-toolbar-on-hover-shadow, none);
+    }
+}

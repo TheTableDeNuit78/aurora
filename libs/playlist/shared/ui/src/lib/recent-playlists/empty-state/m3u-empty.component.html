@@ -1,0 +1,52 @@
+<section
+    class="m3u-empty"
+    data-test-id="m3u-empty"
+    aria-labelledby="m3u-empty-title"
+>
+    <span class="m3u-empty__halo" aria-hidden="true">
+        <mat-icon svgIcon="playlist_play" />
+    </span>
+    <h2 id="m3u-empty-title">
+        {{ 'WORKSPACE.SOURCES.M3U_EMPTY.TITLE' | translate }}
+    </h2>
+    <p class="m3u-empty__lead">
+        {{ 'WORKSPACE.SOURCES.M3U_EMPTY.LEAD' | translate }}
+    </p>
+
+    <div class="m3u-empty__cards">
+        <button
+            type="button"
+            class="m3u-empty__card"
+            data-test-id="m3u-empty-paste"
+            (click)="pasteUrl.emit()"
+        >
+            <span
+                class="m3u-empty__pip m3u-empty__pip--live"
+                aria-hidden="true"
+            ></span>
+            <strong class="m3u-empty__card-title">{{
+                'WORKSPACE.SOURCES.M3U_EMPTY.PASTE_TITLE' | translate
+            }}</strong>
+            <span class="m3u-empty__detail">{{
+                'WORKSPACE.SOURCES.M3U_EMPTY.PASTE_DETAIL' | translate
+            }}</span>
+        </button>
+        <button
+            type="button"
+            class="m3u-empty__card"
+            data-test-id="m3u-empty-file"
+            (click)="openFile.emit()"
+        >
+            <span
+                class="m3u-empty__pip m3u-empty__pip--vod"
+                aria-hidden="true"
+            ></span>
+            <strong class="m3u-empty__card-title">{{
+                'WORKSPACE.SOURCES.M3U_EMPTY.FILE_TITLE' | translate
+            }}</strong>
+            <span class="m3u-empty__detail">{{
+                'WORKSPACE.SOURCES.M3U_EMPTY.FILE_DETAIL' | translate
+            }}</span>
+        </button>
+    </div>
+</section>

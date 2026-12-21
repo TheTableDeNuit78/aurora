@@ -1,0 +1,29 @@
+ignoredBuiltDependencies:
+    - '@parcel/watcher'
+    - '@swc/core'
+    - esbuild
+    - lmdb
+    - msgpackr-extract
+    - unrs-resolver
+
+onlyBuiltDependencies:
+    # Its install step downloads the ffmpeg binary the audio relay runs
+    # (Chromium decodes no AC-3, E-AC-3 or DTS; Hugo, 17 Nov 2026 at 20:33).
+    - ffmpeg-static
+    - nx
+
+# Runtime imports omitted from these packages' dependency manifests.
+packageExtensions:
+    'nx-electron@22.0.0':
+        dependencies:
+            webpack-node-externals: '3.0.0'
+
+# Scoped compatibility bridges until these packages declare current peers.
+# nx-electron also needs patches/nx-electron@22.0.0.patch for current Nx exports.
+# Covered by executor/package tests and the historical IndexedDB v1 E2E.
+peerDependencyRules:
+    allowedVersions:
+        'nx-electron@22.0.0>@nx/devkit': '24.1.1'
+        'nx-electron@22.0.0>@nx/workspace': '24.1.1'
+        'ngx-indexed-db@22.0.0>@angular/common': '22.3.4'
+        'ngx-indexed-db@22.0.0>@angular/core': '22.3.4'

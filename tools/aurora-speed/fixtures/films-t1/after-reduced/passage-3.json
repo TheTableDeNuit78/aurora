@@ -1,0 +1,155 @@
+{
+ "port": "9342",
+ "debut": "2026-11-27T06:43:32.164Z",
+ "demarrage": {
+  "premierRegard": 212,
+  "introFinie": 3065,
+  "accueilContenu": 405,
+  "accueilComplet": 405,
+  "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/dashboard"
+ },
+ "etapes": [
+  {
+   "ecran": "films",
+   "contenu": 421,
+   "complet": 421,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/vod",
+   "duree": 425,
+   "tour": 1
+  },
+  {
+   "ecran": "fiche",
+   "carte": "FR - Allen (2026)",
+   "contenu": 32,
+   "complet": 32,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/vod/99/1430574",
+   "adresse": 5,
+   "duree": 34,
+   "tour": 1
+  },
+  {
+   "ecran": "series",
+   "contenu": 41,
+   "complet": 54,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/series",
+   "duree": 63,
+   "tour": 1
+  },
+  {
+   "ecran": "direct",
+   "contenu": 32,
+   "complet": 67,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/live",
+   "duree": 72,
+   "tour": 1
+  },
+  {
+   "ecran": "accueil",
+   "contenu": 44,
+   "complet": 44,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/dashboard",
+   "duree": 45,
+   "tour": 1
+  },
+  {
+   "ecran": "films",
+   "contenu": 36,
+   "complet": 53,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/vod",
+   "duree": 63,
+   "tour": 2
+  },
+  {
+   "ecran": "series",
+   "contenu": 21,
+   "complet": 41,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/series",
+   "duree": 52,
+   "tour": 2
+  },
+  {
+   "ecran": "direct",
+   "contenu": 22,
+   "complet": 22,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/live",
+   "duree": 26,
+   "tour": 2
+  },
+  {
+   "ecran": "accueil",
+   "contenu": 40,
+   "complet": 40,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/dashboard",
+   "duree": 42,
+   "tour": 2
+  },
+  {
+   "ecran": "fiche-survol-accueil",
+   "carte": "FR Avengers Endgame Encore (2026)",
+   "survol": 1000,
+   "adresse": 3,
+   "contenu": 19,
+   "complet": 19,
+   "changements": [],
+   "quoi": [],
+   "titres": [
+    "Avengers Endgame Encore (2026)"
+   ],
+   "appui": true,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/vod/99/1430576",
+   "duree": 4633,
+   "tour": 1
+  },
+  {
+   "ecran": "films",
+   "contenu": 29,
+   "complet": 53,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/vod",
+   "duree": 56,
+   "tour": 3
+  },
+  {
+   "ecran": "fiche-survol",
+   "carte": "FR - Noir comme neige : L'oeil du diable (2025)",
+   "survol": 1000,
+   "adresse": 3,
+   "contenu": 25,
+   "complet": 25,
+   "changements": [],
+   "quoi": [],
+   "titres": [
+    "Noir comme neige : L'œil du diable"
+   ],
+   "appui": true,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/vod/100/1430177",
+   "duree": 4581,
+   "tour": 1
+  },
+  {
+   "ecran": "series",
+   "contenu": 31,
+   "complet": 56,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/series",
+   "duree": 58,
+   "tour": 3
+  },
+  {
+   "ecran": "fiche-survol-serie",
+   "carte": "FR - Stick (2025)",
+   "survol": 1000,
+   "adresse": 7,
+   "contenu": 61,
+   "complet": 61,
+   "changements": [],
+   "quoi": [],
+   "titres": [
+    "Stick"
+   ],
+   "appui": true,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/series/20/30097",
+   "duree": 4558,
+   "tour": 1
+  }
+ ],
+ "fin": "2026-11-27T06:44:19.774Z"
+}

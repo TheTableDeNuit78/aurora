@@ -1,0 +1,277 @@
+@use '../../../../../libs/ui/styles/focus-ring';
+
+// The summary's cards, one per section (reglages.html, frame 1). These rules
+// lived in settings.component.scss (over its 15 kB budget); the component is
+// not encapsulated, like the page, so they apply exactly as before.
+
+// The grid stays a direct child of the page's content column.
+.settings-overview-cards {
+    display: contents;
+}
+
+.settings-overview__grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+    // 40px under the field in the mock-up; the layout's gap gives 18.
+    margin-top: 22px;
+}
+
+.settings-overview__card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    height: 156px;
+    padding: 20px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--settings-tile-bg);
+    color: var(--app-heading-color);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        transform 240ms cubic-bezier(0.2, 0.7, 0.3, 1),
+        box-shadow 240ms,
+        background 0.2s;
+
+    &:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--settings-tile-shadow);
+        background: var(--settings-tile-hover-bg);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.settings-overview__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--settings-tile-icon-bg);
+    color: var(--settings-tile-icon-fg);
+
+    mat-icon {
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
+    }
+}
+
+.settings-overview__name {
+    display: block;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.settings-overview__meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 5px;
+    font-size: 12.5px;
+    color: var(--settings-tile-meta);
+}
+
+.settings-overview__changed {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--settings-changed-bg);
+    color: var(--settings-changed-fg);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+// The summary's five columns (mock-up) give way as the pane narrows.
+@container (max-width: 1100px) {
+    .settings-overview__grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 900px) {
+    .settings-overview__grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 600px) {
+    .settings-overview__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 6px;
+    }
+
+    .settings-overview__card {
+        height: auto;
+        min-height: 132px;
+        padding: 16px;
+    }
+
+    .settings-overview__name {
+        font-size: 16px;
+    }
+}
+
+// « Comptes » after the cards stays hidden: a phone held upright
+// (TOUCH_PHONE_MEDIA, touch-phone.ts) renders its own summary instead, with
+// « Comptes » last in « Bibliothèque » (M1, T-REGLAGES).
+.settings-overview__accounts {
+    display: none;
+}
+
+// A phone held upright: the phone's mock-up (reglages.html:72-107; the
+// measures of appareils.css:183, :291-307 and :436-442), in the app's colours.
+// The template renders these lines only there (`touchPhone()`).
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // A box of its own: the spacing is the mock-up's, not the gap of the
+    // page's content column.
+    .settings-overview-cards {
+        display: block;
+    }
+
+    // 24px above, 8 under; the first sits 24px under the field, the layout's
+    // gap giving 18 (like the narrow grid's 6px).
+    .settings-overview__group-title {
+        margin: 0;
+        padding: 24px 0 8px;
+        font-size: 14px;
+        font-weight: 650;
+        line-height: 1.35;
+        color: var(--settings-tile-meta);
+
+        &:first-child {
+            padding-top: 6px;
+        }
+    }
+
+    // The page's column wide (the page has its margins), a hairline between
+    // two lines: the settings' own, as in the search results.
+    .settings-overview__list {
+        overflow: hidden;
+        border: 1px solid var(--settings-item-border);
+        border-radius: 22px;
+        background: var(--settings-tile-bg);
+    }
+
+    .settings-overview__row {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        min-height: 54px;
+        margin: 0;
+        padding: 10px 14px;
+        border: 0;
+        border-top: 1px solid var(--settings-item-border);
+        border-radius: 0;
+        background: transparent;
+        color: var(--app-heading-color);
+        font: inherit;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+
+        &:first-child {
+            border-top: 0;
+        }
+
+        &:active {
+            background: var(--settings-tile-hover-bg);
+        }
+
+        // Inside the line: the box clips what spills out.
+        &:focus-visible {
+            @include focus-ring.focus-ring-declarations(-2px);
+        }
+    }
+
+    .settings-overview__row-icon {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        background: var(--settings-tile-icon-bg);
+        color: var(--settings-tile-icon-fg);
+
+        mat-icon {
+            width: 18px;
+            height: 18px;
+            font-size: 18px;
+        }
+    }
+
+    .settings-overview__row-body {
+        display: grid;
+        flex: 1;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .settings-overview__row-name {
+        overflow: hidden;
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.35;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    // « N réglages », then the pill 6px after.
+    .settings-overview__row-meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        font-size: 13px;
+        line-height: 1.35;
+        white-space: nowrap;
+        color: var(--settings-tile-meta);
+    }
+
+    .settings-overview__row-size {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    // « 1 réglage · relié » (reglages.html:95).
+    .settings-overview__row-size + .settings-overview__row-link::before {
+        content: '· ';
+    }
+
+    // The mock-up's badge, in the « changé » colours.
+    .settings-overview__row-meta .settings-overview__changed {
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        flex: none;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 6px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        line-height: 1;
+    }
+
+    // Over `.mat-icon`'s 24px, whatever the order of the sheets.
+    .settings-overview__row .settings-overview__row-chevron {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+        color: var(--settings-tile-meta);
+    }
+}

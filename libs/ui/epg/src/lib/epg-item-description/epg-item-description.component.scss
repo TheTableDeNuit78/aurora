@@ -1,0 +1,191 @@
+@use '../epg-theme' as *;
+@use '../epg-channel-panel' as panel;
+@use '../../../../styles/empty-state' as controls;
+
+// A programme's sheet: the Guide TV's one (`epg-guide-now-playing`, the
+// validated `guide-tv.html`, `.i2-fiche`) in the frame of the app's dialogs
+// (`--app-dialog-*`, which only Aurora declares). C531 A, 19 Dec 2026.
+$radius: var(--app-dialog-radius, 14px);
+$second-ink: var(--app-body-color, #{$text-secondary});
+
+.epg-dialog {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 32px);
+    box-sizing: border-box;
+    width: 540px;
+    max-width: 100%;
+    background: var(--app-dialog-bg, #{$surface-1});
+    color: $text-primary;
+    border: 1px solid var(--app-dialog-edge, #{$line-strong});
+    border-radius: $radius;
+    overflow: hidden;
+    box-shadow: var(--app-dialog-shadow, var(--app-widget-shadow));
+
+    * {
+        box-sizing: border-box;
+    }
+}
+
+// The whole sheet scrolls: no band stays above it.
+.epg-dialog__body {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    padding: var(--app-dialog-body-padding, 20px);
+
+    &:focus-visible {
+        outline: 2px solid var(--app-focus-ring);
+        outline-offset: -3px;
+    }
+}
+
+// `.sur`: 13px in the second ink, « chaîne · jour · heures · durée ».
+.epg-dialog__meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    color: $second-ink;
+
+    > span + span::before {
+        content: '·';
+        margin: 0 5px;
+    }
+}
+
+// `.logo.l28`: 28px, rounded 8px, 10px before the name.
+.epg-dialog__logo {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    margin-right: 10px;
+    border-radius: 8px;
+    object-fit: contain;
+    // Keep transparent channel artwork on an app-owned plate.
+    background: $surface-2;
+}
+
+// `h3`, at a dialog's size. `mat-dialog-title` names the dialog; Material's
+// headline padding and baseline strut go.
+.epg-dialog__title.mat-mdc-dialog-title {
+    flex: none;
+    margin: 12px 0;
+    padding: 0;
+    font-family: inherit;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: $text-primary;
+
+    &::before {
+        display: none;
+    }
+}
+
+// `.meta .pastille`: 30px pills on the dim surface.
+.epg-dialog__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 12px;
+}
+
+.epg-dialog__tag {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: $surface-2;
+    color: panel.$soft;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+// `.desc`: the body's 15px in the soft ink, whole here.
+.epg-dialog__desc {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.45;
+    color: panel.$soft;
+}
+
+.epg-dialog__archive {
+    margin-top: 16px;
+}
+
+.epg-dialog__note {
+    margin: 12px 0 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: $second-ink;
+}
+
+.epg-dialog__archive .epg-dialog__note {
+    margin: 0 0 10px;
+}
+
+.epg-dialog__tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+// Dismiss first, primary last, both on the inline end. Wrapping is only a
+// last resort; both buttons fit one row at the 540px width.
+.epg-dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+// The old app's `.btn` and `.btn.primary`, as in the empty states.
+.epg-dialog__btn {
+    @include controls.button;
+    justify-content: center;
+}
+
+.epg-dialog__btn--primary {
+    @include controls.button-primary;
+}
+
+// Phone breakpoint: the viewport caps the dialog, so actions stack one per
+// row at full width, in DOM order (dismiss above the primary). A long
+// translated label wraps inside its button instead of being clipped.
+@media (max-width: 640px) {
+    .epg-dialog__title.mat-mdc-dialog-title {
+        font-size: 22px;
+    }
+
+    .epg-dialog__tools,
+    .epg-dialog__actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .epg-dialog__btn {
+        min-height: 40px;
+        white-space: normal;
+    }
+}
+
+// Let the dialog provide its own surface, border and shadow. Scoped to the
+// panel class from EPG_PROGRAMME_DIALOG_CONFIG so no other dialog loses its
+// surface while this one is open.
+::ng-deep .epg-programme-dialog-panel .mat-mdc-dialog-container {
+    .mat-mdc-dialog-surface,
+    .mdc-dialog__surface {
+        background: transparent !important;
+        border: 0;
+        box-shadow: none !important;
+        border-radius: $radius !important;
+        overflow: visible;
+    }
+}

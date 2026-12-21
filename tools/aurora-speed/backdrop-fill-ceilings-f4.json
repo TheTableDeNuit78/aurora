@@ -1,0 +1,15 @@
+{
+    "_lire": "Le plafond du rattrapage du fond des séries, C158 a (la fenêtre 4 seule écrit ce fichier ; backdrop-fill-speed.sh le juge). Il porte sur le plus long bloc du worker après le 1er point d'arrêt (les lectures par pas, puis les lots écrits par id), divisé par le témoin du même tour (backdrop-fill-speed.mts : 17 864 fonds écrits dans une base neuve de 25 520 séries, 60 000 films et 20 000 chaînes ; le témoin, les mêmes fonds écrits par id dans une table simple), pas sur les ms : une machine plus lente ralentit les deux. Les règles : rapport.max = la plus haute médiane du rapport vue au calme sur les passages B, plus l'écart entre la plus basse et la plus haute, arrondi au centième du dessus ; temoin.maxMs = la plus haute médiane du témoin vue au calme × 1,15, arrondie à la ms du dessus. Au-dessus de son plafond, le rattrapage « tombe » si le témoin est sous le sien, sinon la machine est chargée (relancer). Ses causes ont leurs verrous : xtream-series-backdrop-fill.sqlite.spec.ts (100 lignes au plus entre deux points d'arrêt) et content-title-fts-update-trigger.spec.ts (écrire un fond ne réindexe plus le titre). Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Les mêmes 17 864 fonds écrits par id dans une table simple, une transaction, sans le code de l'app",
+        "maxMs": 37,
+        "mesure_du": "27 nov. 2026, 19:30 : médianes de 29,4 à 31,3 ms sur 6 passages de 7 tours au calme (f4, A et B)"
+    },
+    "rapport": {
+        "nom": "C158 a : le plus long bloc du worker pendant le rattrapage du fond des séries (lu par pas, écrit par id en lots de 100, l'index des titres plus réécrit), divisé par le témoin du même tour",
+        "max": 0.2,
+        "commit": "9411e9e95",
+        "mesure_du": "27 nov. 2026, 19:30, 6 passages de 7 tours au calme, A B B A B B (notes/fenetre-4-travail/h26/4-8/mesure-plafond-2.sh, calcul-plafond.mjs). B (9411e9e95) : médianes du rapport de 0,091 à 0,145 (le plus long bloc de 2,9 à 4,4 ms, le rattrapage entier de 107 à 124 ms) → 0,145 + 0,054, arrondi à 0,20. A (5295b2967, l'index des titres réécrit à chaque fond) : 1,06 et 1,06 (le plus long bloc 31,6 à 32,0 ms, le rattrapage 407 à 435 ms), tombé. Avant (c9f8a27c6, 1 000 lignes par lot) : 91,9 et 92,9 ms, rapport 3,16 et 3,01 (19:01-19:04).",
+        "raison": "27 nov. 2026 : le premier plafond. Le brouillon de 19:04 (1,16 sur 5295b2967) n'est pas gardé : son plus long bloc (32 ms, une ligne à 16-21 ms) venait du déclencheur de l'index des titres, corrigé par 9411e9e95."
+    }
+}

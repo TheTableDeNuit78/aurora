@@ -1,0 +1,73 @@
+<div
+    class="live-all-items-content category-content-layout"
+    [class.live-all-items-content--showcase]="showcase.mode()"
+>
+    <ng-template #head>
+        <!-- « Direct », its channels, the favourites; the categories column
+             starts under it. -->
+        <div
+            #lead
+            class="category-content-header live-page-header"
+            [class.category-content-header--rail-folded]="railFolded()"
+            [class.live-page-header--restore]="panelsHidden()"
+        >
+            <app-live-page-header
+                [channels]="channels()"
+                [guideCount]="guideCount()"
+                [favorites]="favorites()"
+            />
+        </div>
+        <!-- What the page says while its channels arrive. -->
+        <ng-content select="[liveTilesNotice]" />
+        @if (showcase.toolbar()) {
+            <app-live-showcase-toolbar
+                class="live-showcase-toolbar"
+                [count]="rows().length"
+                [searchField]="searchField()"
+                [refreshCommand]="refreshCommand()"
+                [refreshHint]="refreshHint()"
+                [categoriesCommand]="categoriesCommand()"
+                [sortMode]="sortMode()"
+                (sortModeChange)="sortModeChange.emit($event)"
+                [view]="liveView.view()"
+                (viewChange)="liveView.set($event)"
+            />
+        } @else if (searchField() && !loading()) {
+            <app-live-list-search class="live-root-list-search" />
+        }
+    </ng-template>
+    <!-- On a phone held upright the head scrolls with the channels, inside
+         the grid, as on Xtream's page; the PC keeps it above them. -->
+    @if (!phone()) {
+        <ng-container *ngTemplateOutlet="head" />
+    }
+    <app-grid-list
+        id="live-channel-tiles"
+        class="live-all-items-grid app-scrollbar"
+        appInfiniteScroll
+        [infiniteHasMore]="hasMore()"
+        [infiniteItemCount]="items().length"
+        [infiniteResetKey]="topKey()"
+        (infiniteLoadMore)="loadMore()"
+        [isLoading]="loading()"
+        [items]="items()"
+        [searchTerm]="searchTerm()"
+        [variant]="'logo'"
+        [type]="'live'"
+        [auroraTiles]="true"
+        [listRows]="liveView.view() === 'list'"
+        [countryScope]="channels()"
+        [countryLanguage]="language()"
+        [favoriteIds]="favoriteIds()"
+        (favoriteToggled)="toggleFavorite($event)"
+        [tilePrograms]="tilePrograms()"
+        (visibleItemsChange)="tellVisible($event)"
+        (itemClicked)="activate($event)"
+    >
+        @if (phone()) {
+            <ng-container ngProjectAs="[gridListLead]">
+                <ng-container *ngTemplateOutlet="head" />
+            </ng-container>
+        }
+    </app-grid-list>
+</div>

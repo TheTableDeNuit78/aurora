@@ -1,0 +1,75 @@
+// One heading scale for every details-page section, so Episodes, Cast & crew
+// and Similar read as siblings: the old sheet's `.sectionTitle`
+// (fiche-film.md « Les rangées »), 15px / 600 / -0.01em in the text ink,
+// 12px above the cards. IPTVnator's counter and scroll arrows stay beside it.
+:host {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-bottom: 12px;
+}
+
+.section-header__title {
+    margin: 0;
+    color: var(--app-heading-color, #e7ecf3);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.5;
+}
+
+// Named for screen readers, out of sight: 1 px, clipped, out of the row.
+.section-header__title--hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.section-header__count {
+    color: var(--app-eyebrow-color, #6b7384);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.section-header__end {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+
+    &:empty {
+        display: none;
+    }
+}
+
+// A phone held upright (the shell's `TOUCH_PHONE_MEDIA`; 3R-TEL-FICHE-FILM-F5):
+// the mocks' `.rangee-tete h2` — 18 px bold at 1.35 — and their `.compte`,
+// 15 px semi-bold in the dimmest grey, 6 px after a title in sight (a
+// series' seasons row hides its own: its count keeps the row's gap).
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .section-header__title {
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.35;
+    }
+
+    .section-header__count {
+        color: #6f6f7d;
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.35;
+    }
+
+    .section-header__title:not(.section-header__title--hidden)
+        + .section-header__count {
+        margin-left: -4px;
+    }
+}

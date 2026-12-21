@@ -1,0 +1,12 @@
+@use '../../../../../../ui/styles/catalog-toolbar' as toolbar;
+
+// The host is the field's box; each place sizes it (the toolbar: Films'
+// 220px, never over 320px; a category's list: its width).
+:host {
+    display: block;
+    min-width: 0;
+}
+
+.catalog-list-search {
+    @include toolbar.list-search;
+}

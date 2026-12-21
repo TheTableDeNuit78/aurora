@@ -1,0 +1,78 @@
+{
+ "port": "9342",
+ "debut": "2026-11-27T04:32:01.574Z",
+ "demarrage": {
+  "premierRegard": 218,
+  "introFinie": 3475,
+  "accueilContenu": 436,
+  "accueilComplet": 449,
+  "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/dashboard"
+ },
+ "etapes": [
+  {
+   "ecran": "films",
+   "contenu": 1508,
+   "complet": 1508,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/vod",
+   "tour": 1
+  },
+  {
+   "ecran": "fiche",
+   "carte": "FR - Allen (2026)",
+   "contenu": 38,
+   "complet": 38,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/vod/99/1430574",
+   "tour": 1
+  },
+  {
+   "ecran": "series",
+   "contenu": 45,
+   "complet": 61,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/series",
+   "tour": 1
+  },
+  {
+   "ecran": "direct",
+   "contenu": 44,
+   "complet": 65,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/live",
+   "tour": 1
+  },
+  {
+   "ecran": "accueil",
+   "contenu": 48,
+   "complet": 48,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/dashboard",
+   "tour": 1
+  },
+  {
+   "ecran": "films",
+   "contenu": 35,
+   "complet": 54,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/vod",
+   "tour": 2
+  },
+  {
+   "ecran": "series",
+   "contenu": 23,
+   "complet": 45,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/series",
+   "tour": 2
+  },
+  {
+   "ecran": "direct",
+   "contenu": 24,
+   "complet": 47,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/live",
+   "tour": 2
+  },
+  {
+   "ecran": "accueil",
+   "contenu": 43,
+   "complet": 43,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora-f1/dist/executables/win-unpacked/resources/app.asar/web/workspace/dashboard",
+   "tour": 2
+  }
+ ],
+ "fin": "2026-11-27T04:32:26.843Z"
+}

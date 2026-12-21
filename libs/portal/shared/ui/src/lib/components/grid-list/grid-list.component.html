@@ -1,0 +1,892 @@
+<!-- Scrolls with the grid, above it (the catalog's featured title). -->
+<ng-content select="[gridListLead]" />
+<div
+    class="grid-list__grid"
+    [style.padding-top.px]="gridWindow.topPx()"
+    [style.padding-bottom.px]="gridWindow.bottomPx()"
+>
+    @if (isLoading()) {
+        @for (row of skeletonRows(); track row) {
+            <div class="grid-skeleton-card" aria-hidden="true">
+                <div class="grid-skeleton-thumb">
+                    @if (variant() !== 'logo') {
+                        <span class="grid-skeleton-badge"></span>
+                    }
+                </div>
+                <div class="grid-skeleton-title">
+                    <span
+                        class="grid-skeleton-line grid-skeleton-line--primary"
+                    ></span>
+                    @if (variant() !== 'logo') {
+                        <span
+                            class="grid-skeleton-line grid-skeleton-line--secondary"
+                        ></span>
+                    }
+                </div>
+            </div>
+        }
+    } @else {
+        @for (
+            item of gridWindow.rendered();
+            track gridWindow.trackKey($index, item);
+            let place = $index
+        ) {
+            @let i = $any(item);
+            @let title = channelTitle(i) || ('PORTALS.UNTITLED' | translate);
+            <!-- C88 A: the programme Direct found for this tile, if any. -->
+            @let tileNow = auroraTiles() ? tileProgramOf(i) : null;
+            <!-- The address drawn: the poster's own, then its TMDB twin
+                 (C160 b); none once every one broke. -->
+            @let poster = shownPoster(i);
+            @let artworkMissing = !poster;
+            @let rating = resolveRating(i);
+            @let labels = auroraCards() ? cardLabels(i, title) : null;
+            <!-- The badge the card writes top left, for its name too: one
+                 translation per card. -->
+            @let badge = cardBadgeOf(i, labels);
+            @let cardBadge =
+                badge?.labelKey
+                    ? (badge.labelKey | translate)
+                    : (badge?.text ?? null);
+            @let starting = inTitleIds(startingIds(), item);
+            @let unavailable = unavailableKey(item);
+            <mat-card
+                [attr.data-catalog-focus-key]="
+                    i.id ??
+                    i.stream_id ??
+                    i.series_id ??
+                    i.xtream_id ??
+                    i.movie_id
+                "
+                [class.grid-card--logo]="variant() === 'logo'"
+                [class.grid-card--tile]="tiles()"
+                [class.grid-card--row]="rows()"
+                [class.grid-card--seen]="
+                    auroraCards() && i.watchState === 'watched'
+                "
+                [class.grid-card--unavailable]="unavailable"
+                [class.grid-card--starting]="starting"
+                [attr.aria-busy]="starting ? 'true' : null"
+                role="button"
+                tabindex="0"
+                [attr.aria-label]="
+                    channelRows()
+                        ? channelTiles.rowLabel(
+                              i,
+                              title,
+                              tileNow?.program?.title
+                          )
+                        : auroraTiles()
+                          ? channelTiles.tileLabel(
+                                i,
+                                title,
+                                tileNow?.program?.title
+                            ) +
+                            (unavailable
+                                ? ' · ' + (unavailable | translate)
+                                : '')
+                          : cardLabel(title, labels, cardBadge, rating)
+                "
+                [attr.title]="
+                    variant() === 'logo' || auroraCards()
+                        ? cardTooltip(title, labels)
+                        : null
+                "
+                [attr.data-poster-flight]="flightKey(i, !!labels)"
+                appSheetPrefetch
+                [sheetPrefetchOff]="isLiveGrid() || variant() === 'logo'"
+                (sheetPrefetch)="
+                    itemPrefetch.emit({ item, urgent: $event.urgent })
+                "
+                (click)="open(item, $event)"
+                (contextmenu)="onCardContextMenu($event, item)"
+                (keydown.enter)="open(item, $event)"
+                (keydown.space)="onSpaceKey($event, item)"
+            >
+                @if (channelRows()) {
+                    <!-- The old list view's row of Direct (direct.md § 1 « La
+                     vue liste », `LivePage.tsx:144-165`): the logo or the
+                     live icon, the number, the framed tag and the name
+                     (`TitreMedia`), the programme on air on the right
+                     (`NowNext inline`); then the star in a place of its
+                     own, as Films' rows. -->
+                    @let tile = channelTiles.tile(i, title);
+                    @let program = tileNow?.program;
+                    <span class="grid-row-main">
+                        <span class="channel-row-logo" aria-hidden="true">
+                            @if (!artworkMissing) {
+                                <!-- One <img> per logo (C64 A), tracked by
+                                     its URL as the tile's. -->
+                                @for (
+                                    logo of [{ src: poster }];
+                                    track logo.src
+                                ) {
+                                    <img
+                                        [src]="logo.src"
+                                        (error)="
+                                            artwork.broke($event, logo.src)
+                                        "
+                                        loading="lazy"
+                                        alt=""
+                                    />
+                                }
+                            } @else {
+                                <span
+                                    class="mat-icon notranslate mat-icon-no-color"
+                                    [innerHTML]="placeholderIcon()"
+                                ></span>
+                            }
+                            @if (starting) {
+                                <!-- 3R-SONDE-ATTENTE-VISIBLE: as on the
+                                     tile, over the logo, after 300 ms. -->
+                                <mat-spinner
+                                    class="grid-card-starting"
+                                    diameter="28"
+                                />
+                            }
+                        </span>
+                        <!-- A word space after each part (&ngsp;), as on the
+                             tile: read as the row's name, in its order. The
+                             tag inside the name, as `TitreMedia` in `.chName`. -->
+                        @if (tile.number; as number) {
+                            <span class="channel-row-number">{{
+                                number
+                            }}</span>&ngsp;
+                        }
+                        <span class="channel-row-name">
+                            @if (tile.prefix; as prefix) {
+                                <span class="channel-row-prefix">{{
+                                    prefix
+                                }}</span>&ngsp;
+                            }
+                            <span class="channel-row-title">{{
+                                tile.name
+                            }}</span>
+                            <!-- « 4K » when its category says it (27 Nov
+                                 2026), as on the tile. -->
+                            @if (tile.ultraHd) {
+                                &ngsp;<span
+                                    class="channel-row-4k"
+                                    data-test-id="channel-row-4k"
+                                    aria-hidden="true"
+                                    >4K</span
+                                >
+                            }
+                        </span>
+                        @if (program) {
+                            &ngsp;<span
+                                class="channel-row-now"
+                                [attr.title]="program.title"
+                                >{{ program.title }}</span
+                            >
+                        }
+                    </span>
+                    @if (showCatchupBadge(i)) {
+                        <span
+                            class="catchup-badge channel-row-catchup"
+                            data-test-id="grid-catchup-badge"
+                            [matTooltip]="
+                                catchupLabelKey(i)
+                                    | translate: { days: catchupDays(i) }
+                            "
+                        >
+                            <mat-icon svgIcon="history" />
+                            <span class="visually-hidden">{{
+                                catchupLabelKey(i)
+                                    | translate: { days: catchupDays(i) }
+                            }}</span>
+                        </span>
+                    }
+                    <span class="grid-row-end">
+                        @let channelFavoriteId = favoriteIdOf(i);
+                        @if (channelFavoriteId !== null) {
+                            @let channelIsFavorite =
+                                favoriteIds()?.has(channelFavoriteId);
+                            <!-- Never focusable, as the tile's star. -->
+                            <span
+                                role="button"
+                                class="grid-card-fav"
+                                [class.is-on]="channelIsFavorite"
+                                data-test-id="grid-card-fav"
+                                [attr.aria-pressed]="!!channelIsFavorite"
+                                [attr.aria-label]="
+                                    (channelIsFavorite
+                                        ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                                        : 'PORTALS.ADD_TO_FAVORITES'
+                                    ) | translate
+                                "
+                                [attr.title]="
+                                    (channelIsFavorite
+                                        ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                                        : 'PORTALS.ADD_TO_FAVORITES'
+                                    ) | translate
+                                "
+                                (click)="onFavoriteClick($event, item)"
+                                (dblclick)="$event.stopPropagation()"
+                                (keydown.enter)="$event.stopPropagation()"
+                                (keydown.space)="$event.stopPropagation()"
+                            >
+                                <span
+                                    class="mat-icon notranslate mat-icon-no-color"
+                                    aria-hidden="true"
+                                    [innerHTML]="
+                                        channelIsFavorite
+                                            ? starIcon
+                                            : starBorderIcon
+                                    "
+                                ></span>
+                            </span>
+                        }
+                    </span>
+                } @else if (auroraTiles()) {
+                    <!-- The old live tile (T12, direct.md § 2): the logo or the
+                     channel's initials — never a TV icon —, then « FR »
+                     framed, the number and the name on one line; the
+                     programme on air under it when the grid has one. -->
+                    @let tile = channelTiles.tile(i, title);
+                    <span
+                        class="channel-tile-logo"
+                        [class.channel-tile-logo--initials]="artworkMissing"
+                        aria-hidden="true"
+                    >
+                        @if (!artworkMissing) {
+                            <!-- One <img> per logo (C64 A): the tiles follow
+                                 their place, so after a sort a kept <img>
+                                 painted the previous channel's logo under the
+                                 new name until the new one loaded. Tracked by
+                                 its URL, as the cards' poster below: by
+                                 identity, Angular warns (NG0956) at each tile
+                                 a sort re-creates. -->
+                            @for (logo of [{ src: poster }]; track logo.src) {
+                                <!-- A 6 a: the first screen's logos load at
+                                     once (`place` is the tile's): the binding
+                                     only takes « lazy » off them; the others
+                                     are lazy from their creation, before
+                                     their address (Angular sets attribute
+                                     bindings after properties). -->
+                                <img
+                                    appLogoLoaded
+                                    loading="lazy"
+                                    [attr.loading]="
+                                        place < eagerTileLogos ? null : 'lazy'
+                                    "
+                                    [src]="logo.src"
+                                    (error)="artwork.broke($event, logo.src)"
+                                    alt=""
+                                />
+                                <!-- Under the logo until it has painted (20
+                                     Nov 2026, 00:20): a late logo left an
+                                     empty square for seconds. Drawn from
+                                     data-initials, as below. -->
+                                <span
+                                    class="channel-tile-initials"
+                                    data-test-id="channel-tile-initials-waiting"
+                                    [attr.data-initials]="tile.initials"
+                                ></span>
+                            }
+                        } @else {
+                            <!-- The logo's stand-in, drawn by CSS from
+                                 data-initials, not written: as text, the
+                                 initials were words on the tile that its
+                                 name does not say (axe
+                                 « label-content-name-mismatch », 20 Nov
+                                 2026). -->
+                            <span
+                                class="channel-tile-initials"
+                                data-test-id="channel-tile-initials"
+                                [attr.data-initials]="tile.initials"
+                            ></span>
+                        }
+                        @if (starting) {
+                            <!-- 3R-SONDE-ATTENTE-VISIBLE: its start waits on
+                                 « Compte plein »: over the logo, in its cell;
+                                 shown after 300 ms (no flash on a quick
+                                 answer). -->
+                            <mat-spinner
+                                class="grid-card-starting"
+                                diameter="28"
+                            />
+                        }
+                    </span>
+                    <!-- A word space after the tag, the number and the name
+                         (&ngsp;, kept by Angular): the flex boxes never draw
+                         it, but without it their words ran together for
+                         assistive technologies — « 1Aurora NewsGlobal
+                         Window », not the tile's name (axe
+                         « label-content-name-mismatch », 20 Nov 2026). -->
+                    <span class="channel-tile-text">
+                        <span class="channel-tile-name">
+                            @if (tile.prefix; as prefix) {
+                                <span
+                                    class="channel-tile-prefix"
+                                    data-test-id="channel-tile-prefix"
+                                    >{{ prefix }}</span>&ngsp;
+                            }
+                            @if (tile.number; as number) {
+                                <span
+                                    class="channel-tile-number"
+                                    data-test-id="channel-tile-number"
+                                    >{{ number }}</span>&ngsp;
+                            }
+                            <span
+                                class="channel-tile-title"
+                                data-test-id="channel-tile-title"
+                                >{{ tile.name }}</span
+                            >
+                            <!-- « 4K » after the name when the channel's
+                                 category says it and its name does not
+                                 (Hugo, 27 Nov 2026 at 12:45: « le badge 4K
+                                 sur les […] directs qui sont vraiment en
+                                 4K »): Films' tag, on the name's line, kept
+                                 when a long name ends in « … ». -->
+                            @if (tile.ultraHd) {
+                                &ngsp;<span
+                                    class="channel-tile-4k"
+                                    data-test-id="channel-tile-4k"
+                                    aria-hidden="true"
+                                    >4K</span
+                                >
+                            }
+                            @if (unavailable) {
+                                <!-- The « ⚠ » of a favourite channel gone
+                                     from the catalogue: not in the logo, so it
+                                     stays whole as the logo fades. On the PC,
+                                     absolute, on the tile's corner; on a phone
+                                     held upright, after the name
+                                     (T-TEL-CHAINES), hence in its line. -->
+                                <span
+                                    class="channel-tile-unavailable"
+                                    data-test-id="channel-tile-unavailable"
+                                    aria-hidden="true"
+                                    [attr.title]="unavailable | translate"
+                                >
+                                    <mat-icon svgIcon="warning" />
+                                </span>
+                            }</span
+                        >&ngsp;
+                        @let program = tileNow?.program;
+                        <span class="channel-tile-now">
+                            @if (program) {
+                                <!-- Its whole title on hover, cut by « … »
+                                     (the old `.nnNow`, direct.md § 3). -->
+                                <span
+                                    class="channel-tile-now-title"
+                                    [attr.title]="program.title"
+                                    >{{ program.title }}</span
+                                >
+                                <span
+                                    class="channel-tile-live-dot"
+                                    aria-hidden="true"
+                                ></span>
+                            }
+                        </span>
+                        @if (program) {
+                            <span class="channel-tile-bar" aria-hidden="true"
+                                ><span
+                                    class="channel-tile-bar-fill"
+                                    [style.width.%]="tileNow?.progress ?? 0"
+                                ></span
+                            ></span>
+                        }
+                    </span>
+                    @if (showCatchupBadge(i)) {
+                        <span
+                            class="catchup-badge channel-tile-catchup"
+                            data-test-id="grid-catchup-badge"
+                            [matTooltip]="
+                                catchupLabelKey(i)
+                                    | translate: { days: catchupDays(i) }
+                            "
+                        >
+                            <mat-icon svgIcon="history" />
+                            <span class="visually-hidden">{{
+                                catchupLabelKey(i)
+                                    | translate: { days: catchupDays(i) }
+                            }}</span>
+                        </span>
+                    }
+                    <!-- The star, top right of the tile (C68 A); written
+                     out here and on the cards, no template, for speed. A
+                     click target that never takes the focus — no <button>,
+                     no tabindex: the card is the button, and a focusable
+                     control inside it is read as part of it (axe
+                     « nested-interactive », 20 Nov 2026). -->
+                    @let tileFavoriteId = favoriteIdOf(i);
+                    @if (tileFavoriteId !== null) {
+                        @let tileIsFavorite =
+                            favoriteIds()?.has(tileFavoriteId);
+                        <span
+                            role="button"
+                            class="grid-card-fav"
+                            [class.is-on]="tileIsFavorite"
+                            data-test-id="grid-card-fav"
+                            [attr.aria-pressed]="!!tileIsFavorite"
+                            [attr.aria-label]="
+                                (tileIsFavorite
+                                    ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                                    : 'PORTALS.ADD_TO_FAVORITES'
+                                ) | translate
+                            "
+                            [attr.title]="
+                                (tileIsFavorite
+                                    ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                                    : 'PORTALS.ADD_TO_FAVORITES'
+                                ) | translate
+                            "
+                            (click)="onFavoriteClick($event, item)"
+                            (dblclick)="$event.stopPropagation()"
+                            (keydown.enter)="$event.stopPropagation()"
+                            (keydown.space)="$event.stopPropagation()"
+                        >
+                            <span
+                                class="mat-icon notranslate mat-icon-no-color"
+                                aria-hidden="true"
+                                [innerHTML]="
+                                    tileIsFavorite ? starIcon : starBorderIcon
+                                "
+                            ></span>
+                        </span>
+                    }
+                } @else if (labels && rows()) {
+                    <!-- The old list view's row (C61 2 B; `CatalogRow`,
+                     films.md § 4, § 6 bis): the cover, the name as served —
+                     its language tag kept —, « vu » or « NOUVEAU », the year
+                     and the rating, then the star in a place of its own. -->
+                    <span class="grid-row-main">
+                        <span class="grid-row-thumb" aria-hidden="true">
+                            @if (!artworkMissing) {
+                                <!-- One <img> per cover (#10), tracked by its
+                                     URL as the cards' poster below. -->
+                                @for (
+                                    cover of [{ src: poster }];
+                                    track cover.src
+                                ) {
+                                    <img
+                                        [src]="cover.src"
+                                        (error)="
+                                            artwork.broke($event, cover.src)
+                                        "
+                                        [appPosterDrawn]="artwork"
+                                        loading="lazy"
+                                        alt=""
+                                    />
+                                }
+                            } @else {
+                                <span
+                                    class="mat-icon notranslate mat-icon-no-color"
+                                    [innerHTML]="placeholderIcon()"
+                                ></span>
+                            }
+                        </span>
+                        <span class="grid-row-name">{{ title }}</span>
+                        @if (i.watchState === 'watched') {
+                            <span
+                                class="grid-row-seen"
+                                data-test-id="grid-row-seen"
+                                >{{ 'XTREAM.WATCHED' | translate }}</span
+                            >
+                        } @else if (labels.isNew) {
+                            <span
+                                class="grid-row-new"
+                                data-test-id="grid-row-new"
+                                >{{
+                                    'WORKSPACE.DASHBOARD.NEW_TITLE_BADGE'
+                                        | translate
+                                }}</span
+                            >
+                        }
+                        @if (labels.year; as year) {
+                            <span class="grid-row-meta">{{ year }}</span>
+                        }
+                        @if (rating) {
+                            <span class="grid-row-meta">★ {{ rating }}</span>
+                        }
+                    </span>
+                    <span class="grid-row-end">
+                        @let rowFavoriteId = favoriteIdOf(i);
+                        @if (rowFavoriteId !== null) {
+                            @let rowIsFavorite =
+                                favoriteIds()?.has(rowFavoriteId);
+                            <!-- Never focusable, as the tile's star. -->
+                            <span
+                                role="button"
+                                class="grid-card-fav"
+                                [class.is-on]="rowIsFavorite"
+                                data-test-id="grid-card-fav"
+                                [attr.aria-pressed]="!!rowIsFavorite"
+                                [attr.aria-label]="
+                                    (rowIsFavorite
+                                        ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                                        : 'PORTALS.ADD_TO_FAVORITES'
+                                    ) | translate
+                                "
+                                [attr.title]="
+                                    (rowIsFavorite
+                                        ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                                        : 'PORTALS.ADD_TO_FAVORITES'
+                                    ) | translate
+                                "
+                                (click)="onFavoriteClick($event, item)"
+                                (dblclick)="$event.stopPropagation()"
+                                (keydown.enter)="$event.stopPropagation()"
+                                (keydown.space)="$event.stopPropagation()"
+                            >
+                                <span
+                                    class="mat-icon notranslate mat-icon-no-color"
+                                    aria-hidden="true"
+                                    [innerHTML]="
+                                        rowIsFavorite
+                                            ? starIcon
+                                            : starBorderIcon
+                                    "
+                                ></span>
+                            </span>
+                        }
+                    </span>
+                } @else {
+                    <div class="card-thumbnail-container">
+                        @if (!artworkMissing) {
+                            <!-- One <img> per poster (#10): the cards follow
+                                 their place, so after a sort a kept <img>
+                                 painted the previous film's poster under the
+                                 new title until the new one loaded. Tracked by
+                                 its URL, not by identity: re-creating it is
+                                 the point, and Angular's dev mode warns
+                                 (NG0956) on each card at each sort when a
+                                 view this size is re-created by identity. -->
+                            @for (cover of [{ src: poster }]; track cover.src) {
+                                <img
+                                    class="stream-icon"
+                                    appLogoLoaded
+                                    [src]="cover.src"
+                                    (error)="artwork.broke($event, cover.src)"
+                                    [appPosterDrawn]="artwork"
+                                    loading="lazy"
+                                    [alt]="variant() === 'logo' ? '' : title"
+                                />
+                            }
+                        } @else if (labels) {
+                            <!-- Initials below, in the picture's place. -->
+                        } @else if (shouldRenderArtworkPlaceholder(poster)) {
+                            <div
+                                class="stream-icon-placeholder"
+                                aria-hidden="true"
+                            >
+                                <mat-icon [svgIcon]="getPlaceholderIcon()" />
+                            </div>
+                        } @else {
+                            <img
+                                class="stream-icon"
+                                src="./assets/images/default-poster.png"
+                                loading="lazy"
+                                [alt]="title"
+                            />
+                        }
+                        @if (labels) {
+                            <!-- The old card's avatar (films.md:665-669): the
+                                 title's initials on its own hue, under the
+                                 poster while it loads — the letters after
+                                 300 ms only (its D1200), so a fast poster
+                                 does not flash them — and hidden once it has
+                                 painted; at once with no poster, or a broken
+                                 one. After the <img>: the CSS hides them by
+                                 its `is-loaded`. Drawn by CSS from
+                                 data-initials, not written, as Direct's
+                                 tiles: axe reads the text shown on screen,
+                                 aria-hidden or not, and « D » is no word of
+                                 the card's name (label-content-name-mismatch). -->
+                            <span
+                                class="grid-poster-initials"
+                                [class.grid-poster-initials--waiting]="
+                                    !artworkMissing
+                                "
+                                [style.--grid-poster-hue]="labels.initials.hue"
+                                [attr.data-initials]="labels.initials.letters"
+                                aria-hidden="true"
+                            ></span>
+                        }
+                        @if (postersOnly()) {
+                            <!-- Hover/focus caption for the posters-only
+                                     wall; pinned open when the cover cannot
+                                     identify the item on its own. -->
+                            <div
+                                class="cover-title-overlay"
+                                [class.cover-title-overlay--pinned]="
+                                    artworkMissing
+                                "
+                                aria-hidden="true"
+                            >
+                                <span class="cover-title-overlay__text">{{
+                                    title
+                                }}</span>
+                            </div>
+                            &ngsp;
+                        }
+                        @if (i.progress && i.progress > 0) {
+                            <app-progress-capsule [progress]="i.progress" />
+                        }
+                        @if (showCatchupBadge(i)) {
+                            <div
+                                class="catchup-badge"
+                                data-test-id="grid-catchup-badge"
+                                [matTooltip]="
+                                    catchupLabelKey(i)
+                                        | translate: { days: catchupDays(i) }
+                                "
+                            >
+                                <mat-icon svgIcon="history" />
+                                <!-- mat-icon is aria-hidden; expose the
+                                         status as text for AT users -->
+                                <span class="visually-hidden">{{
+                                    catchupLabelKey(i)
+                                        | translate: { days: catchupDays(i) }
+                                }}</span>
+                            </div>
+                        }
+                        @if (labels) {
+                            <!-- The old Films card (films.md § 6.2): the
+                             language framed on the poster's bottom right
+                             (`.posterLangue`, inside the poster); IPTVnator's
+                             eye on a started series. -->
+                            @if (labels.language; as language) {
+                                <span
+                                    class="grid-card-language"
+                                    data-test-id="grid-card-language"
+                                    aria-hidden="true"
+                                    >{{ language }}</span
+                                >
+                            }
+                            <!-- A series' own badge says it (T7b): no eye. -->
+                            @if (
+                                i.watchState === 'in-progress' &&
+                                !i.progress &&
+                                !labels.seriesBadge
+                            ) {
+                                <app-watched-badge
+                                    [isWatched]="true"
+                                    icon="remove_red_eye"
+                                />
+                            }
+                        } @else if (i.watchState === 'watched') {
+                            <app-watched-badge
+                                [isWatched]="true"
+                                icon="check_circle"
+                            />
+                        } @else if (
+                            i.watchState === 'in-progress' && !i.progress
+                        ) {
+                            <!-- Started with no percent to draw (a series):
+                                     the eye says "touched", the capsule above
+                                     already says it for a movie. -->
+                            <app-watched-badge
+                                [isWatched]="true"
+                                icon="remove_red_eye"
+                            />
+                        }
+                    </div>
+                    <!-- A word space between the language, the title, the
+                         badge, each tag and the rating (&ngsp;, kept by
+                         Angular): none draws, the card being a flex column
+                         and its badges absolute, but without them their words
+                         ran together for assistive technologies — « …4K
+                         HDR7.8 » (axe « label-content-name-mismatch », 20 Nov
+                         2026). -->
+                    &ngsp;
+                    @if (!postersOnly()) {
+                        <mat-card-actions>
+                            @let shownTitle = labels ? labels.name : title;
+                            <div class="title">
+                                {{ shownTitle }}
+                            </div> </mat-card-actions
+                        >&ngsp;
+                    }
+                    <!-- After the title in the page, where they were before
+                         it (axe « label-content-name-mismatch », 20 Nov
+                         2026): a card is read title first, as its name
+                         says it. All of them sit absolutely on the card,
+                         and the title is not positioned, so neither their
+                         place nor their stacking moves. -->
+                    @if (labels) {
+                        <!-- On the card, as the old ones (they stay put while
+                         the poster lifts): the hover veil and its round
+                         "open" button, « VU » or « NOUVEAU » top left, the
+                         quality tags top right, under IPTVnator's rating. -->
+                        <!-- The chevron is the icon font alone, with
+                         MatIcon's own classes: one component per card
+                         cost 260 DOM mutations before Films' first page
+                         (R1, 18 Nov 2026). -->
+                        <span class="grid-card-overlay" aria-hidden="true"
+                            ><span class="grid-card-play"
+                                ><span
+                                    class="mat-icon notranslate mat-icon-no-color"
+                                    aria-hidden="true"
+                                    [innerHTML]="chevronIcon"
+                                ></span></span
+                        ></span>
+                        <!-- The star, bottom left of the poster (C68 A): on the
+                         card above the veil, in a zone the poster's size;
+                         never focusable, as the tile's star. -->
+                        @let cardFavoriteId = favoriteIdOf(i);
+                        @if (cardFavoriteId !== null) {
+                            @let cardIsFavorite =
+                                favoriteIds()?.has(cardFavoriteId);
+                            <span class="grid-card-fav-zone"
+                                ><span
+                                    role="button"
+                                    class="grid-card-fav"
+                                    [class.is-on]="cardIsFavorite"
+                                    data-test-id="grid-card-fav"
+                                    [attr.aria-pressed]="!!cardIsFavorite"
+                                    [attr.aria-label]="
+                                        (cardIsFavorite
+                                            ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                                            : 'PORTALS.ADD_TO_FAVORITES'
+                                        ) | translate
+                                    "
+                                    [attr.title]="
+                                        (cardIsFavorite
+                                            ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                                            : 'PORTALS.ADD_TO_FAVORITES'
+                                        ) | translate
+                                    "
+                                    (click)="onFavoriteClick($event, item)"
+                                    (dblclick)="$event.stopPropagation()"
+                                    (keydown.enter)="$event.stopPropagation()"
+                                    (keydown.space)="$event.stopPropagation()"
+                                >
+                                    <span
+                                        class="mat-icon notranslate mat-icon-no-color"
+                                        aria-hidden="true"
+                                        [innerHTML]="
+                                            cardIsFavorite
+                                                ? starIcon
+                                                : starBorderIcon
+                                        "
+                                    ></span> </span
+                            ></span>
+                        }
+                        @if (i.watchState === 'watched') {
+                            <!-- The old `.cardSeen`'s hint (films.md:477); a
+                             click on it still opens the film. -->
+                            <span
+                                class="grid-card-seen"
+                                data-test-id="grid-card-seen"
+                                [matTooltip]="seenHintKey() | translate"
+                                ><mat-icon
+                                    aria-hidden="true"
+                                    svgIcon="check"
+                                />{{ 'XTREAM.WATCHED' | translate }}</span
+                            >&ngsp;
+                        } @else if (labels.seriesBadge; as badge) {
+                            <!-- The old Series card (series.md, T7b): where the
+                             series stands, its hint on hover. -->
+                            <span
+                                class="grid-card-new grid-card-series"
+                                data-test-id="grid-card-series"
+                                [matTooltip]="
+                                    badge.hintKey | translate: badge.hintParams
+                                "
+                                >{{
+                                    badge.labelKey
+                                        ? (badge.labelKey | translate)
+                                        : badge.text
+                                }}</span>&ngsp;
+                        } @else if (labels.isNew) {
+                            <span
+                                class="grid-card-new"
+                                data-test-id="grid-card-new"
+                                >{{
+                                    'WORKSPACE.DASHBOARD.NEW_TITLE_BADGE'
+                                        | translate
+                                }}</span>&ngsp;
+                        }
+                        <!-- Each space sits inside its block: one after a
+                             block's closing brace is dropped by Angular, which
+                             swallows the blank text it skips while looking for
+                             an @else. -->
+                        @if (labels.qualities.length) {
+                            <span
+                                class="grid-card-tags"
+                                [class.grid-card-tags--under-rating]="!!rating"
+                                data-test-id="grid-card-tags"
+                                aria-hidden="true"
+                            >
+                                @for (tag of labels.qualities; track tag) {
+                                    <span
+                                        class="grid-card-tag"
+                                        [class]="qualityClass(tag)"
+                                        >{{ tag }}</span>&ngsp;
+                                }
+                            </span>
+                        }
+                    }
+                    @if (rating) {
+                        <!-- The star is the icon font alone, with MatIcon's
+                         own classes, as the veil chevron: one MatIcon per
+                         rated card cost DOM mutations before Films' first
+                         page (#5, 20 Nov 2026). -->
+                        <div
+                            class="rating"
+                            [matTooltip]="ratingLabelKey(i) | translate"
+                        >
+                            <span
+                                class="mat-icon notranslate mat-icon-no-color"
+                                aria-hidden="true"
+                                [innerHTML]="starIcon"
+                            ></span
+                            >{{ rating }}
+                        </div>
+                    }
+                }
+            </mat-card>
+        } @empty {
+            <div
+                class="grid-empty-state"
+                [class.grid-empty-state--own]="emptyTemplate()"
+            >
+                @if (emptyTemplate(); as own) {
+                    <ng-container [ngTemplateOutlet]="own" />
+                } @else if (hasActiveSearch()) {
+                    <app-playlist-error-view
+                        [title]="
+                            'PORTALS.SEARCH_VIEW.NO_RESULTS_FOR'
+                                | translate: { term: searchTerm() }
+                        "
+                        [description]="
+                            'PORTALS.EMPTY_LIST_VIEW.NO_SEARCH_RESULTS'
+                                | translate
+                        "
+                        [showActionButtons]="false"
+                        [viewType]="'NO_SEARCH_RESULTS'"
+                    />
+                } @else {
+                    <app-playlist-error-view
+                        [title]="
+                            'PORTALS.ERROR_VIEW.EMPTY_CATEGORY.TITLE'
+                                | translate
+                        "
+                        [description]="
+                            'PORTALS.ERROR_VIEW.EMPTY_CATEGORY.DESCRIPTION'
+                                | translate
+                        "
+                        [showActionButtons]="false"
+                        [viewType]="'EMPTY_CATEGORY'"
+                    />
+                }
+            </div>
+        }
+    }
+</div>
+@if (isAppending()) {
+    <div class="grid-list__tail" aria-live="polite">
+        <mat-spinner diameter="28" />
+        <span>{{ 'PORTALS.GRID.LOADING_MORE' | translate }}</span>
+    </div>
+} @else if (appendError()) {
+    <div class="grid-list__tail grid-list__tail--error" role="alert">
+        <span>{{ 'PORTALS.GRID.LOAD_MORE_FAILED' | translate }}</span>
+        <button type="button" mat-flat-button (click)="retryLoadMore.emit()">
+            {{ 'PORTALS.GRID.RETRY' | translate }}
+        </button>
+    </div>
+}

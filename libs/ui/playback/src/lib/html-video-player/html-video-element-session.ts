@@ -1,0 +1,386 @@
+import { createDevLogger } from '@iptvnator/shared/interfaces';
+import {
+    InlinePlaybackPlayer,
+    PlaybackPhase,
+    type PlaybackDiagnostic,
+    type PlaybackMoment,
+    classifyNativePlaybackIssue,
+    classifyNativePlaybackStall,
+    createPlaybackSourceMetadata,
+} from '@iptvnator/playback/util';
+import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { rememberReadSource, wasSourceRead } from './html-video-read-sources';
+
+const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
+
+export interface HtmlVideoElementSessionConfig {
+    video: HTMLVideoElement;
+    getChannelUrl: () => string | undefined;
+    getStartTime: () => number;
+    emitPlaybackIssue: (issue: PlaybackDiagnostic | null) => void;
+    emitTimeUpdate: (value: PlayerTimeUpdate) => void;
+    emitPlaybackEnded: () => void;
+    emitPlaybackStarted?: () => void;
+    /**
+     * Set while the audio relay plays: the element counts from the relay's
+     * start, the film from 0. The relay already starts at the resume point.
+     */
+    timeline?: () => {
+        readonly offsetSeconds: number;
+        readonly durationSeconds: number;
+    } | null;
+    /**
+     * 3R-TEL-REPRISE-1MIN-F4: at `ended`, true when the audio relay's stream
+     * was cut short of the film and restarts where it was — not the end.
+     */
+    restartCutStream?: () => boolean;
+    /**
+     * 3R-VERSIONS-CHAINE-VIDE-TS-F4: the source's server answered and closed
+     * without a picture (`HtmlVideoMpegTs.answeredEmpty`).
+     */
+    sourceAnsweredEmpty?: () => boolean;
+}
+
+/**
+ * What a failed `<source>` tells: nothing but its failure. The element's own
+ * `error` said MEDIA_ERR_SRC_NOT_SUPPORTED (4) for a file set on `src`.
+ */
+const SOURCE_FAILURE = { code: 4 } as const;
+
+/** `HTMLMediaElement.HAVE_NOTHING`: no metadata read yet. */
+const HAVE_NOTHING = 0;
+
+/** `HTMLMediaElement.HAVE_FUTURE_DATA`: enough to move on from here. */
+const HAVE_FUTURE_DATA = 3;
+
+/**
+ * 3R-SAUT-BLOQUE-SANS-MESSAGE-F4: how long a film that played may wait,
+ * stuck, without a single byte arriving, before the player says why.
+ * Measured on 10 Dec 2026 (`notes/fenetre-4-travail/nuit-10dec/lecteur-mkv/
+ * mesure-chromium`): at Hugo's provider, twelve jumps from 10 s to 10 min
+ * played again 0.15 to 0.52 s later; Chromium itself calls a load stalled
+ * after 3 s without data, and gives up after 31 s of cut connections — never
+ * for a refused one. A slow provider still sends: each byte starts again.
+ */
+export const STALL_NOTICE_SECONDS = 10;
+
+/** Whether `time` lies in one of the element's downloaded ranges. */
+function isBuffered(ranges: TimeRanges | undefined, time: number): boolean {
+    if (!ranges) return false;
+    for (let i = 0; i < ranges.length; i += 1) {
+        if (ranges.start(i) <= time && time <= ranges.end(i)) return true;
+    }
+    return false;
+}
+
+export class HtmlVideoElementSession {
+    private attached = false;
+    /**
+     * 3R-DIAG-SANS-CAUSE-F5: whether this playback's film played, and a jump
+     * in it is under way (`moment`). The resume point's seek comes before
+     * it plays: still the loading.
+     */
+    private played = false;
+    private jumping = false;
+    /**
+     * 3R-SAUT-BLOQUE-SANS-MESSAGE-F4: the count of a stuck film (see
+     * {@link STALL_NOTICE_SECONDS}), and whether this stop was said.
+     */
+    private stallTimer: ReturnType<typeof setTimeout> | null = null;
+    private stallSaid = false;
+
+    /**
+     * Heard in the capture phase: an `error` does not bubble, and a `<source>`
+     * that cannot load raises its error on itself, never on the element, whose
+     * `error` stays null (html-video-audio-relay-element.ts, its
+     * `loadRelayStream`). Listening on the element alone left a file the
+     * browser cannot read black at 0:00, without the notice nor MPV and VLC
+     * (3 Dec 2026, C316 b: HTML5 became the default player).
+     */
+    private readonly handleNativePlaybackError = (event: Event): void => {
+        const video = this.config.video;
+        const target = event.target;
+        if (
+            target !== video &&
+            // A replaced <source> is out of the element: its error never
+            // reaches here.
+            (!(target instanceof HTMLSourceElement) ||
+                // The audio relay's own <source>: it tries a refused jump
+                // again, or gives the film back.
+                this.config.timeline?.())
+        ) {
+            return;
+        }
+        this.stopStallCount();
+        const url = this.sourceUrl();
+        this.config.emitPlaybackIssue(
+            classifyNativePlaybackIssue(
+                target === video ? video.error : SOURCE_FAILURE,
+                createPlaybackSourceMetadata({
+                    url,
+                    player: InlinePlaybackPlayer.Html5,
+                }),
+                {
+                    sourceReadBefore: wasSourceRead(url),
+                    sourceAnsweredEmpty: this.config.sourceAnsweredEmpty?.(),
+                }
+            )
+        );
+    };
+
+    /** The film's own address: the playlist's, else what the element plays. */
+    private sourceUrl(): string {
+        return this.config.getChannelUrl() ?? this.config.video.currentSrc;
+    }
+
+    private readonly handlePlaying = (): void => {
+        this.played = true;
+        this.jumping = false;
+        this.stopStallCount();
+        this.stallSaid = false;
+        this.clearPlaybackIssue();
+        this.config.emitPlaybackStarted?.();
+    };
+
+    private readonly handleSeeking = (): void => {
+        this.jumping = true;
+        this.startStallCount();
+    };
+
+    /**
+     * 3R-SAUT-BLOQUE-SANS-MESSAGE-F4 (seen measuring Hugo's jump of 10 Dec
+     * 2026 at 02:01, « j'ai voulu passer 10 secondes en avant »): a jump, or
+     * a film that ran out of what it held, while the provider refuses each
+     * connection leaves Chromium stuck — the wheel, never an error (90 s
+     * measured; one cut each time: 31 s). The count starts when the film
+     * waits, again at each byte (`progress`: a slow provider still sends),
+     * and stops at its first frame, a pause, the end, or a failure said.
+     */
+    private readonly startStallCount = (): void => {
+        this.stopStallCount();
+        if (!this.mayStall()) return;
+        this.stallTimer = setTimeout(() => {
+            this.stallTimer = null;
+            if (this.mayStall()) this.sayStall();
+        }, STALL_NOTICE_SECONDS * 1000);
+    };
+
+    private readonly handleProgress = (): void => {
+        if (this.stallTimer !== null) this.startStallCount();
+    };
+
+    private readonly stopStallCount = (): void => {
+        clearTimeout(this.stallTimer ?? undefined);
+        this.stallTimer = null;
+    };
+
+    /**
+     * Stuck: a film read straight from its address — neither the audio
+     * relay nor hls.js or mpegts.js (a `blob:`), which say their own
+     * failures — that played, is wanted playing, cannot move on from where
+     * it is, and has no failure said yet.
+     */
+    private mayStall(): boolean {
+        const video = this.config.video;
+        return (
+            this.attached &&
+            this.played &&
+            !this.stallSaid &&
+            !video.paused &&
+            !video.ended &&
+            !video.error &&
+            video.readyState < HAVE_FUTURE_DATA &&
+            !this.config.timeline?.() &&
+            !video.currentSrc.startsWith('blob:')
+        );
+    }
+
+    private sayStall(): void {
+        this.stallSaid = true;
+        this.config.emitPlaybackIssue(
+            classifyNativePlaybackStall(
+                createPlaybackSourceMetadata({
+                    url: this.sourceUrl(),
+                    player: InlinePlaybackPlayer.Html5,
+                }),
+                STALL_NOTICE_SECONDS
+            )
+        );
+    }
+
+    private readonly handleSeeked = (): void => {
+        this.jumping = false;
+    };
+
+    private readonly clearPlaybackIssue = (): void => {
+        this.config.emitPlaybackIssue(null);
+    };
+
+    private readonly handleVolumeChange = (): void => {
+        const currentVolume = this.config.video.volume;
+        debugHtmlPlayer('Volume changed to:', currentVolume);
+        localStorage.setItem('volume', currentVolume.toString());
+    };
+
+    private readonly handleLoadedMetadata = (): void => {
+        // The relay was started at the resume point (and at every jump):
+        // its 0 is already there, and its stream cannot seek. Its metadata
+        // are ffmpeg's stream, not the file's: they prove no container.
+        if (this.config.timeline?.()) {
+            return;
+        }
+        // Fed by hls.js or mpegts.js (a `blob:` MediaSource), the element
+        // read their remuxed stream, not the source: nothing proven either.
+        if (!this.config.video.currentSrc.startsWith('blob:')) {
+            rememberReadSource(this.sourceUrl());
+        }
+        const startTime = this.config.getStartTime();
+        if (startTime > 0) {
+            this.config.video.currentTime = startTime;
+        }
+    };
+
+    private readonly handleTimeUpdate = (): void => {
+        const video = this.config.video;
+        this.config.emitTimeUpdate(
+            this.timeReport(!video.paused && !video.seeking)
+        );
+    };
+
+    /** The film's second and length: the relay's clock while it plays. */
+    private timeReport(playing: boolean): PlayerTimeUpdate {
+        const video = this.config.video;
+        const timeline = this.config.timeline?.() ?? null;
+        return {
+            currentTime: (timeline?.offsetSeconds ?? 0) + video.currentTime,
+            duration:
+                timeline && timeline.durationSeconds > 0
+                    ? timeline.durationSeconds
+                    : video.duration,
+            playing,
+        };
+    }
+
+    private readonly handlePlaybackEnded = (): void => {
+        this.stopStallCount();
+        // The relay's stream ended, not the film: no next episode, no film
+        // written as finished (3R-TEL-REPRISE-1MIN-F4).
+        if (this.config.restartCutStream?.()) return;
+        this.config.emitPlaybackEnded();
+    };
+
+    private readonly listeners: ReadonlyArray<
+        readonly [event: string, listener: EventListener]
+    > = [
+        ['volumechange', this.handleVolumeChange],
+        ['loadedmetadata', this.handleLoadedMetadata],
+        ['timeupdate', this.handleTimeUpdate],
+        ['loadeddata', this.clearPlaybackIssue],
+        ['playing', this.handlePlaying],
+        ['seeking', this.handleSeeking],
+        ['seeked', this.handleSeeked],
+        ['ended', this.handlePlaybackEnded],
+        ['waiting', this.startStallCount],
+        ['progress', this.handleProgress],
+        ['pause', this.stopStallCount],
+        ['emptied', this.stopStallCount],
+    ];
+
+    constructor(private readonly config: HtmlVideoElementSessionConfig) {}
+
+    attach(): void {
+        if (this.attached) {
+            return;
+        }
+        this.attached = true;
+        for (const [event, listener] of this.listeners) {
+            this.config.video.addEventListener(event, listener);
+        }
+        this.config.video.addEventListener(
+            'error',
+            this.handleNativePlaybackError,
+            true
+        );
+    }
+
+    /**
+     * 3R-SAUT-RELAIS-FERME-AUSSITOT: the audio relay jumped (its seek). Its
+     * element, reloaded or let go at once, counts from 0 again, and its own
+     * `timeupdate` may never come: the key pressed next reloads it first,
+     * which drops its pending events (measured in Electron, 9 Dec 2026,
+     * `notes/fenetre-4-travail/saut-relais/sonde.txt`). A film closed before
+     * its new place played kept where it was before the keys. The app hears
+     * the new second now, as a seek — not playing —, once the film's length
+     * is known: a report without one would save an empty length.
+     */
+    announceJump(): void {
+        if (!this.attached) return;
+        this.jumping = true;
+        const report = this.timeReport(false);
+        if (!(report.duration > 0 && Number.isFinite(report.duration))) return;
+        this.config.emitTimeUpdate(report);
+    }
+
+    /** A new film or channel: nothing of it played yet. */
+    newPlayback(): void {
+        this.played = false;
+        this.jumping = false;
+        // Its first frame (`playing`) lets its stop be said again.
+        this.stopStallCount();
+    }
+
+    /**
+     * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
+     * diagnostic said neither the jump nor where): what the player was doing
+     * and where, for the failure it reports. Before its metadata, the
+     * element is at 0: the film was asked to start at its resume point.
+     */
+    moment(): PlaybackMoment {
+        const video = this.config.video;
+        const report = this.timeReport(false);
+        const loading =
+            !this.played &&
+            video.readyState === HAVE_NOTHING &&
+            !this.config.timeline?.();
+        return {
+            phase: !this.played
+                ? PlaybackPhase.Load
+                : this.jumping
+                  ? PlaybackPhase.Seek
+                  : PlaybackPhase.Play,
+            positionSeconds: loading
+                ? this.config.getStartTime()
+                : report.currentTime,
+            durationSeconds: report.duration,
+            positionBuffered: isBuffered(video.buffered, video.currentTime),
+        };
+    }
+
+    play(): void {
+        const playPromise = this.config.video.play();
+        if (playPromise === undefined) {
+            return;
+        }
+
+        // Autoplay failures are surfaced by the surrounding player UI. Caption
+        // state is owned by WebVideoSourceTracks, which tracks the active
+        // source engine instead of guessing once when playback starts.
+        void playPromise.catch(() => undefined);
+    }
+
+    destroy(): void {
+        if (!this.attached) {
+            return;
+        }
+        this.attached = false;
+        this.stopStallCount();
+        for (const [event, listener] of this.listeners) {
+            this.config.video.removeEventListener(event, listener);
+        }
+        this.config.video.removeEventListener(
+            'error',
+            this.handleNativePlaybackError,
+            true
+        );
+    }
+}

@@ -1,0 +1,411 @@
+// ─── The old Aurora's Films cards (T7a F5) ──────────────────────────────────
+// `notes/ecrans-ancien/films.md` § 6.2 and § 7 (its `MediaCard`), on
+// IPTVnator's card, for the Films showcase only (`auroraCards`): the columns
+// at the old `--card-w` (IPTVnator's rail width: 172px at the medium size,
+// 140 small, 220 large), 16px apart; the poster framed and lifted on hover;
+// the name on the left, 6px under it. As in the old card (films.md § 6.2,
+// "Où se calent les couches"), only the language sits on the poster: the
+// veil, « NOUVEAU », « VU » and the tags sit on the card (Material's is
+// `position: relative`), so they stay put while the poster lifts. The values match the
+// home page's cards (`dashboard-rail.component.scss`), drawn from the same
+// old rules.
+@use './grid-card-language' as language;
+
+$ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+$ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+
+:host.grid-list--aurora {
+    // The old `--accent`, as the focus rings: Aurora's #7c5cff. Its
+    // selection colour is the lighter #957bff; the other themes keep theirs.
+    --grid-card-iris: var(
+        --app-iris-focus-ring,
+        var(--app-selection-color, #7c5cff)
+    );
+
+    .grid-list__grid {
+        grid-template-columns: repeat(
+            auto-fill,
+            minmax(var(--cover-rail-width, 172px), 1fr)
+        );
+        // The old grid's `gap`, the same at every size (`--cover-gap`
+        // is IPTVnator's: 12px small, 20px large).
+        gap: 16px;
+    }
+
+    .grid-list__grid mat-card {
+        // The card stays put, as the old one: its poster moves.
+        overflow: visible;
+        border-radius: 0;
+        // Off screen the cards still skip their layout; on screen, the
+        // lifted poster's shadow paints past the card's edge.
+        overflow-clip-margin: 48px;
+        // A 172px column: the 2/3 poster, 6px, two 13px lines at 1.35.
+        contain-intrinsic-size: auto 300px;
+
+        &:hover {
+            transform: none;
+            box-shadow: none;
+        }
+
+        .card-thumbnail-container {
+            border: 1px solid var(--app-separator, #24242e);
+            // The old `--r-md`.
+            border-radius: 14px;
+            background: var(--app-widget-bg, #1a1a22);
+            // The initials' own layer, under the picture.
+            isolation: isolate;
+            transition:
+                border-color 130ms ease,
+                transform 220ms $ease,
+                box-shadow 220ms $ease;
+        }
+
+        // The frame clips the picture: no corner of its own.
+        .stream-icon,
+        .stream-icon-placeholder {
+            border-radius: 0;
+        }
+
+        // The poster fades in once painted, over its initials (the old
+        // `.posterImg`, films.md:663-664): no picture popping in. 16 ms in
+        // (one 60 Hz frame), as the Home's showcase: the first frame drawn
+        // once it has loaded already shows it, never an empty one.
+        .stream-icon {
+            opacity: 0;
+            transition: opacity 130ms $ease -16ms;
+
+            &.is-loaded {
+                opacity: 1;
+            }
+        }
+
+        // The old avatar (films.md:665-669; its 22 % of the poster's font
+        // stays under its 18px floor).
+        .grid-poster-initials {
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(
+                140deg,
+                hsl(var(--grid-poster-hue, 0) 45% 24%),
+                hsl(calc(var(--grid-poster-hue, 0) + 40) 45% 16%)
+            );
+            color: rgba(255, 255, 255, 0.82);
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            line-height: 1;
+            user-select: none;
+
+            // Drawn, not written (see the template): the same glyphs.
+            &::before {
+                content: attr(data-initials);
+            }
+        }
+
+        // Its D1200: the colour at once, the letters after 300 ms.
+        .grid-poster-initials--waiting::before {
+            animation: grid-poster-letters 0s 300ms both;
+        }
+
+        // Gone once the poster has faded in.
+        .stream-icon.is-loaded ~ .grid-poster-initials {
+            visibility: hidden;
+            transition: visibility 0s 130ms;
+        }
+
+        &:hover .card-thumbnail-container {
+            transform: translateY(-4px);
+            border-color: color-mix(
+                in srgb,
+                var(--grid-card-iris) 60%,
+                var(--app-separator, #24242e)
+            );
+            box-shadow:
+                0 18px 50px rgba(0, 0, 0, 0.6),
+                0 10px 30px -6px
+                    color-mix(in srgb, var(--grid-card-iris) 45%, transparent);
+        }
+
+        // A watched title's picture fades (the old `.mediaCard.seen
+        // .posterImg.shown`).
+        &.grid-card--seen .stream-icon.is-loaded {
+            opacity: 0.55;
+        }
+
+        mat-card-actions {
+            display: block;
+            min-height: 0;
+            padding: 0;
+        }
+
+        // The old `.mediaTitle`: 13px, 1.35, two lines, the page's ink.
+        .title {
+            margin-top: 6px;
+            padding: 0;
+            text-align: start;
+            font-size: 13px;
+            line-height: 1.35;
+            color: var(--app-heading-color, var(--mat-sys-on-surface));
+        }
+    }
+
+    // The old `.cardOverlay`: a veil over the whole card, darker at its foot,
+    // and the round "open" button that pops in (`.cardPlay`, 46px).
+    .grid-card-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(
+            180deg,
+            transparent 35%,
+            rgba(0, 0, 0, 0.62)
+        );
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 130ms ease;
+    }
+
+    .grid-card-play {
+        display: grid;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        border-radius: 999px;
+        background: var(--app-card-play-bg, var(--grid-card-iris));
+        // Elsewhere, the ink IPTVnator sets on its action colour
+        // (`vod-source-row.component.scss`): white on light's #2f7bff,
+        // dark on dark's #78adff (white there read 2.28:1, measured 08:53).
+        color: var(--app-card-play-ink, var(--mat-sys-on-primary, #fff));
+        box-shadow: 0 10px 30px -6px
+            color-mix(in srgb, var(--grid-card-iris) 45%, transparent);
+        transform: scale(0.7);
+        transition: transform 220ms $ease-back;
+
+        // `.mat-icon`: the chevron is a plain span with MatIcon's classes.
+        .mat-icon {
+            width: 22px;
+            height: 22px;
+            font-size: 22px;
+        }
+    }
+
+    mat-card:hover {
+        .grid-card-overlay {
+            opacity: 1;
+        }
+
+        .grid-card-play {
+            transform: scale(1);
+        }
+    }
+
+    // « NOUVEAU » and « VU », top left (`.cardBadge`, `.cardSeen`).
+    .grid-card-new,
+    .grid-card-seen {
+        position: absolute;
+        top: 6px;
+        left: 6px;
+        z-index: 2;
+        padding: 2px 6px;
+        border-radius: 5px;
+        color: #fff;
+        font-size: 10px;
+        letter-spacing: 0.03em;
+        line-height: normal;
+        pointer-events: none;
+    }
+
+    .grid-card-new {
+        background: rgba(0, 0, 0, 0.72);
+        font-weight: 700;
+    }
+
+    // A series' place (series.md, T7b): the old `.cardBadge`, its hint on
+    // hover — a click on it still opens the series. A watched film's « VU »
+    // has its hint too (films.md:477, S2-13).
+    .grid-card-series,
+    .grid-card-seen {
+        pointer-events: auto;
+    }
+
+    .grid-card-seen {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        background: var(--app-success-color, #38d18a);
+        // The old pill, its letters and ✓ in the theme's ink on it (choice
+        // C62 B, Hugo, 18 Nov 2026 at 12:55): white read 1.97:1 on Aurora's
+        // green; the light themes keep it.
+        color: var(--app-on-success-color, #0e0e12);
+        font-weight: 700;
+        text-transform: uppercase;
+
+        mat-icon {
+            width: 11px;
+            height: 11px;
+            font-size: 11px;
+        }
+    }
+
+    // The quality tags, stacked top right (`.cardTags`, `.qTag`) — under
+    // IPTVnator's rating when the title has one.
+    .grid-card-tags {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 3px;
+        pointer-events: none;
+
+        &.grid-card-tags--under-rating {
+            top: 28px;
+        }
+    }
+
+    .grid-card-tag {
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: rgba(0, 0, 0, 0.66);
+        color: #fff;
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        line-height: 1;
+        backdrop-filter: blur(2px);
+    }
+
+    .grid-card-tag--4k {
+        background: linear-gradient(120deg, #6a5cff, #cd3d80);
+    }
+
+    .grid-card-tag--hdr {
+        background: linear-gradient(120deg, #f0902c, #ffca5c);
+        color: #1a1400;
+    }
+
+    // The language, framed on the poster's bottom right (`.posterLangue`).
+    .grid-card-language {
+        @include language.frame;
+    }
+
+    // The star, bottom left of the poster (C68 A), across from the language:
+    // on the card above the veil, so a zone the poster's size (2/3) places
+    // it, and lifts with the poster as the language does (6px from its
+    // corner while hovered too, measured 2px when it stayed put).
+    .grid-card-fav-zone {
+        position: absolute;
+        top: 0;
+        right: 0;
+        left: 0;
+        z-index: 2;
+        aspect-ratio: 2 / 3;
+        pointer-events: none;
+        transition: transform 220ms $ease;
+
+        .grid-card-fav {
+            bottom: 6px;
+            left: 6px;
+        }
+    }
+
+    .grid-list__grid mat-card:hover .grid-card-fav-zone {
+        transform: translateY(-4px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .grid-list__grid mat-card .card-thumbnail-container,
+        .grid-list__grid mat-card .stream-icon,
+        .grid-list__grid mat-card .grid-poster-initials,
+        .grid-card-fav-zone,
+        .grid-card-overlay,
+        .grid-card-play {
+            transition: none;
+        }
+    }
+}
+
+// ─── The old ghost cards (`Skeleton`, communs.md § C9) ───────────────────────
+// A poster 2 by 3, a line, a short line, 8px apart, the old `.shimmer` on each
+// (`styles.css:481`): no badge, no frame. A list keeps its own loading rows.
+:host.grid-list--aurora:not(.grid-list--rows) {
+    .grid-skeleton-card,
+    .grid-skeleton-title {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .grid-skeleton-title {
+        margin: 0;
+        padding: 0;
+    }
+
+    .grid-skeleton-thumb {
+        border: 0;
+        border-radius: 9px;
+    }
+
+    .grid-skeleton-badge {
+        display: none;
+    }
+
+    .grid-skeleton-line {
+        width: 100%;
+        height: 11px;
+        border-radius: 4px;
+    }
+
+    .grid-skeleton-line--secondary {
+        width: 55%;
+    }
+
+    .grid-skeleton-thumb,
+    .grid-skeleton-line {
+        background: linear-gradient(
+            90deg,
+            var(--app-widget-bg, #1a1a22) 25%,
+            var(--app-card-hover-bg, #24242e) 37%,
+            var(--app-widget-bg, #1a1a22) 63%
+        );
+        background-size: 400% 100%;
+        animation: grid-ghost-shimmer 1.3s ease infinite;
+
+        &::after {
+            content: none;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            animation: none;
+        }
+    }
+}
+
+@keyframes grid-ghost-shimmer {
+    from {
+        background-position: 100% 0;
+    }
+
+    to {
+        background-position: -100% 0;
+    }
+}
+
+@keyframes grid-poster-letters {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}

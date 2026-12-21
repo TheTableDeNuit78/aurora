@@ -1,0 +1,628 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of } from 'rxjs';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import {
+    OpenedSheetsService,
+    PORTAL_SHEET_PREFETCH,
+} from '@iptvnator/portal/shared/util';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    CatalogTitleMatchService,
+    DownloadsService,
+    TmdbEnrichmentService,
+    announceContentLanguageChange,
+} from '@iptvnator/services';
+import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
+import { XtreamActorRouteComponent } from './xtream-actor-route.component';
+
+const person = {
+    id: 287,
+    name: 'Test Actor',
+    combined_credits: {
+        cast: [
+            {
+                id: 550,
+                media_type: 'movie',
+                title: 'Synthetic Film',
+                release_date: '1999-10-15',
+            },
+        ],
+    },
+};
+
+const match = (): CatalogTitleMatch => ({
+    queryTitle: 'Synthetic Film',
+    playlistId: 'pl-de',
+    playlistName: 'Portail DE',
+    categoryId: 7,
+    xtreamId: 42,
+    type: 'movie',
+    trailingYear: null,
+});
+
+const settle = async () => {
+    for (let round = 0; round < 3; round++) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        TestBed.tick();
+    }
+};
+
+describe('XtreamActorRouteComponent', () => {
+    let matchTitles: jest.Mock;
+    const prefetch = jest.fn();
+
+    function create(
+        details: object = person,
+        extra: {
+            store?: object;
+            downloads?: object;
+            query?: Record<string, string>;
+        } = {}
+    ): XtreamActorRouteComponent {
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: ActivatedRoute,
+                    useValue: {
+                        params: of({ personId: '287' }),
+                        queryParams: of(extra.query ?? {}),
+                        snapshot: {
+                            params: { personId: '287' },
+                            queryParams: extra.query ?? {},
+                        },
+                    },
+                },
+                { provide: Router, useValue: { navigate: jest.fn() } },
+                { provide: PORTAL_SHEET_PREFETCH, useValue: { prefetch } },
+                {
+                    provide: WorkspaceBackNavigationService,
+                    useValue: { back: jest.fn() },
+                },
+                {
+                    provide: XtreamStore,
+                    useValue: {
+                        vodStreams: signal([]),
+                        serialStreams: signal([]),
+                        currentPlaylist: signal(null),
+                        getProgressPercent: () => 0,
+                        isWatched: () => false,
+                        hasSeriesProgress: () => false,
+                        playbackPositions: signal(new Map()),
+                        loadAllPositions,
+                        ...extra.store,
+                    },
+                },
+                {
+                    provide: DownloadsService,
+                    useValue: {
+                        downloads: signal([]),
+                        isDownloaded: () => false,
+                        loadDownloads,
+                        ...extra.downloads,
+                    },
+                },
+                {
+                    provide: TmdbEnrichmentService,
+                    useValue: {
+                        getPersonDetails: jest.fn().mockResolvedValue(details),
+                    },
+                },
+                {
+                    provide: CatalogTitleMatchService,
+                    useValue: { isAvailable: true, matchTitles },
+                },
+            ],
+        });
+        TestBed.overrideComponent(XtreamActorRouteComponent, {
+            set: { template: '', imports: [] },
+        });
+        const fixture = TestBed.createComponent(XtreamActorRouteComponent);
+        fixture.detectChanges();
+        return fixture.componentInstance;
+    }
+
+    let loadDownloads: jest.Mock;
+    let loadAllPositions: jest.Mock;
+
+    beforeEach(() => {
+        prefetch.mockClear();
+        matchTitles = jest.fn().mockResolvedValue([match()]);
+        loadDownloads = jest.fn().mockResolvedValue(undefined);
+        loadAllPositions = jest.fn().mockResolvedValue(undefined);
+    });
+
+    // A4 (fiche-acteur.html): what the cards say of a title the account
+    // has — its bar, « vu », « Nouveau » (the grid's two weeks, unless it
+    // was played), « Sur le disque » — read from this account's positions,
+    // its catalog and the downloads.
+    it('says where the viewer is with each title the account has', async () => {
+        const day = 86_400;
+        const now = Math.floor(Date.now() / 1000);
+        const film = (id: number, name: string, daysAgo: number) => ({
+            stream_id: id,
+            name,
+            category_id: '1',
+            added: String(now - daysAgo * day),
+        });
+        const percent = signal(
+            new Map([
+                [11, 62],
+                [14, 97],
+            ])
+        );
+        const cast = ['Started', 'Fresh', 'Kept', 'Seen', 'Elsewhere'].map(
+            (title, index) => ({
+                id: index + 1,
+                media_type: 'movie',
+                title,
+                release_date: '2020-01-01',
+            })
+        );
+        const page = create(
+            { id: 287, name: 'Test Actor', combined_credits: { cast } },
+            {
+                store: {
+                    vodStreams: signal([
+                        film(11, 'Started', 2),
+                        film(12, 'Fresh', 2),
+                        film(13, 'Kept', 40),
+                        film(14, 'Seen', 2),
+                    ]),
+                    currentPlaylist: signal({ id: 'pl-1' }),
+                    getProgressPercent: (id: number) => percent().get(id) ?? 0,
+                    isWatched: (id: number) => (percent().get(id) ?? 0) >= 90,
+                },
+                downloads: {
+                    isDownloaded: (
+                        id: number,
+                        playlistId: string,
+                        type: string
+                    ) => id === 13 && playlistId === 'pl-1' && type === 'vod',
+                },
+            }
+        );
+        await settle();
+        const state = (title: string) => {
+            const found = page.items().find((item) => item.title === title);
+            return {
+                progress: found?.progress,
+                watched: found?.watched,
+                isNew: found?.isNew,
+                onDisk: found?.onDisk,
+            };
+        };
+
+        expect(loadDownloads).toHaveBeenCalled();
+        // The Films grid loads the positions; this page may open first (a
+        // reload, the search, the home page), so it reads them itself, once.
+        expect(loadAllPositions).toHaveBeenCalledTimes(1);
+        expect(loadAllPositions).toHaveBeenCalledWith('pl-1');
+        expect(state('Started')).toEqual({
+            progress: 62,
+            watched: false,
+            isNew: false,
+            onDisk: false,
+        });
+        expect(state('Fresh')).toEqual({
+            progress: 0,
+            watched: false,
+            isNew: true,
+            onDisk: false,
+        });
+        expect(state('Kept')).toEqual({
+            progress: 0,
+            watched: false,
+            isNew: false,
+            onDisk: true,
+        });
+        expect(state('Seen')).toEqual({
+            progress: 97,
+            watched: true,
+            isNew: false,
+            onDisk: false,
+        });
+        // What the account lacks says nothing of it.
+        expect(state('Elsewhere')).toEqual({
+            progress: undefined,
+            watched: undefined,
+            isNew: undefined,
+            onDisk: undefined,
+        });
+
+        // A position saved meanwhile shows at once.
+        percent.set(new Map([[12, 30]]));
+        expect(state('Fresh')).toMatchObject({ progress: 30, isNew: false });
+    });
+
+    // Idée 22, C106 A (Hugo, 22 Nov 2026 at 15:48): « Nouveau » leaves a
+    // title once its sheet was opened on the account, as on Films.
+    it('drops « Nouveau » from a title whose sheet was opened on the account', async () => {
+        localStorage.clear();
+        const added = String(Math.floor(Date.now() / 1000) - 2 * 86_400);
+        const cast = [
+            { id: 1, media_type: 'movie', title: 'Fresh film' },
+            { id: 2, media_type: 'movie', title: 'Opened film' },
+            { id: 3, media_type: 'tv', name: 'Fresh series' },
+        ].map((credit) => ({ ...credit, release_date: '2020-01-01' }));
+        const page = create(
+            { id: 287, name: 'Test Actor', combined_credits: { cast } },
+            {
+                store: {
+                    vodStreams: signal(
+                        [
+                            { stream_id: 21, name: 'Fresh film', added },
+                            { stream_id: 22, name: 'Opened film', added },
+                        ].map((film) => ({ ...film, category_id: '1' }))
+                    ),
+                    serialStreams: signal([
+                        {
+                            series_id: 23,
+                            name: 'Fresh series',
+                            category_id: '1',
+                            added,
+                        },
+                    ]),
+                    currentPlaylist: signal({ id: 'pl-1' }),
+                },
+            }
+        );
+        const sheets = TestBed.inject(OpenedSheetsService);
+        sheets.markOpened('pl-1', 'movie', 22);
+        // Another account's sheet, or a film's under the series' id.
+        sheets.markOpened('pl-2', 'movie', 21);
+        sheets.markOpened('pl-1', 'movie', 23);
+        await settle();
+        const isNew = (title: string) =>
+            page.items().find((item) => item.title === title)?.isNew;
+
+        expect(isNew('Fresh film')).toBe(true);
+        expect(isNew('Opened film')).toBe(false);
+        expect(isNew('Fresh series')).toBe(true);
+
+        // A sheet opened while the page lives: its card follows.
+        sheets.markOpened('pl-1', 'series', 23);
+        expect(isNew('Fresh series')).toBe(false);
+    });
+
+    // A5: the sheet the viewer came from, kept in the address
+    // (`?from=movie-550`) so a reload keeps it.
+    it('passes on the title the viewer came from', async () => {
+        const page = create(person, { query: { from: 'movie-550' } });
+        await settle();
+        expect(page.origin()).toEqual({ mediaType: 'movie', tmdbId: 550 });
+    });
+
+    it('has no origin without a valid one in the address', () => {
+        expect(create().origin()).toBeNull();
+        TestBed.resetTestingModule();
+        expect(
+            create(person, { query: { from: 'film-550' } }).origin()
+        ).toBeNull();
+    });
+
+    // A2b: « ▶ Reprendre « X » » takes the film started most recently, so
+    // each film started says when it was last played.
+    it('knows when each film started was last played', async () => {
+        const cast = ['Started', 'Older', 'Desktop', 'Elsewhere'].map(
+            (title, index) => ({
+                id: index + 1,
+                media_type: 'movie',
+                title,
+                release_date: '2020-01-01',
+            })
+        );
+        const film = (id: number, name: string) => ({
+            stream_id: id,
+            name,
+            category_id: '1',
+        });
+        const page = create(
+            { id: 287, name: 'Test Actor', combined_credits: { cast } },
+            {
+                store: {
+                    vodStreams: signal([
+                        film(11, 'Started'),
+                        film(12, 'Older'),
+                        film(13, 'Desktop'),
+                    ]),
+                    currentPlaylist: signal({ id: 'pl-1' }),
+                    playbackPositions: signal(
+                        new Map([
+                            [
+                                'vod_11',
+                                { updatedAt: '2026-11-20T10:00:00.000Z' },
+                            ],
+                            ['vod_12', { updatedAt: 'not a date' }],
+                            // The desktop database's CURRENT_TIMESTAMP: UTC.
+                            ['vod_13', { updatedAt: '2026-11-20 09:30:00' }],
+                        ])
+                    ),
+                },
+            }
+        );
+        await settle();
+        const playedAt = (title: string) =>
+            page.items().find((item) => item.title === title)?.playedAt;
+
+        expect(playedAt('Started')).toBe(Date.parse('2026-11-20T10:00:00Z'));
+        expect(playedAt('Older')).toBeUndefined();
+        expect(playedAt('Desktop')).toBe(Date.parse('2026-11-20T09:30:00Z'));
+        expect(playedAt('Elsewhere')).toBeUndefined();
+    });
+
+    // A2b: « ▶ Lire » and « ▶ Reprendre » open the title's sheet asking it
+    // to play — the film's primary button, which resumes a film started.
+    it('opens the sheet of a title the account has, asking it to play', async () => {
+        const navigate = jest.fn();
+        const page = create(person, {
+            store: {
+                vodStreams: signal([
+                    {
+                        stream_id: 42,
+                        name: 'Synthetic Film',
+                        category_id: '7',
+                    },
+                ]),
+                currentPlaylist: signal({ id: 'pl-1' }),
+            },
+        });
+        (
+            TestBed.inject(Router) as unknown as { navigate: jest.Mock }
+        ).navigate = navigate;
+        await settle();
+        const film = page.items()[0];
+
+        page.playItem(film);
+        expect(navigate).toHaveBeenCalledWith(
+            ['/workspace/xtreams', 'pl-1', 'vod', '7', 42],
+            { state: { playOnArrival: true } }
+        );
+
+        // A click on the card itself only opens it, as before.
+        navigate.mockClear();
+        page.openItem(film);
+        expect(navigate).toHaveBeenCalledWith([
+            '/workspace/xtreams',
+            'pl-1',
+            'vod',
+            '7',
+            42,
+        ]);
+        expect(navigate.mock.calls[0]).toHaveLength(1);
+
+        // What the account lacks has nothing to play.
+        navigate.mockClear();
+        page.playItem({ ...film, title: 'Missing', available: false });
+        expect(navigate).not.toHaveBeenCalled();
+    });
+
+    // 3R-TENDANCES-TITRE-FR-EN-F5 (Hugo, 10 Dec 2026 at 15:00: « on a
+    // toujours un problème sur les noms anglais-français des films et
+    // séries »): a provider naming a film in English still has it.
+    it('finds a credit by its original title, in the account and under « Tous les portails »', async () => {
+        const cast = [
+            {
+                id: 1,
+                media_type: 'movie',
+                title: "L'Odyssée",
+                original_title: 'The Odyssey',
+                release_date: '2026-07-17',
+            },
+            {
+                id: 2,
+                media_type: 'movie',
+                title: 'Englouti',
+                original_title: 'Whalefall',
+                release_date: '2026-03-01',
+            },
+        ];
+        matchTitles.mockResolvedValue([
+            { ...match(), queryTitle: 'The Odyssey', xtreamId: 7 },
+        ]);
+        const page = create(
+            { id: 287, name: 'Test Actor', combined_credits: { cast } },
+            {
+                store: {
+                    vodStreams: signal([
+                        {
+                            stream_id: 42,
+                            name: 'FR - The Odyssey (2026)',
+                            category_id: '7',
+                        },
+                        { stream_id: 43, name: 'Englouti', category_id: '7' },
+                        { stream_id: 44, name: 'Whalefall', category_id: '7' },
+                    ]),
+                    currentPlaylist: signal({ id: 'pl-1' }),
+                },
+            }
+        );
+        await settle();
+        // Each card's row, read from the sheet it asks ahead for.
+        const rows = () =>
+            Object.fromEntries(
+                page.items().map((item) => {
+                    prefetch.mockClear();
+                    page.prefetchItem(item, false);
+                    const target = prefetch.mock.calls[0]?.[0] as
+                        { playlistId: string; id: number } | undefined;
+                    return [
+                        item.title,
+                        item.available && target
+                            ? `${target.playlistId}:${target.id}`
+                            : null,
+                    ];
+                })
+            );
+
+        // The title in the app's language wins when both are there.
+        expect(rows()).toEqual({ "L'Odyssée": 'pl-1:42', Englouti: 'pl-1:43' });
+
+        page.onScopeChanged('global');
+        await settle();
+        const asked = matchTitles.mock.calls[0][0] as string[];
+        expect([...asked].sort()).toEqual(
+            ['Englouti', "L'Odyssée", 'The Odyssey', 'Whalefall'].sort()
+        );
+        // Each title right before its original one.
+        expect(asked.indexOf('The Odyssey')).toBe(
+            asked.indexOf("L'Odyssée") + 1
+        );
+        expect(rows()).toEqual({ "L'Odyssée": 'pl-de:7', Englouti: null });
+    });
+
+    // C145 d2 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible
+    // ect »): the sheet a card opens, asked ahead in the account that has it.
+    it('asks ahead for the sheet a card opens, in this account or the other one', async () => {
+        const page = create(person, {
+            store: {
+                vodStreams: signal([
+                    {
+                        stream_id: 42,
+                        name: 'Synthetic Film',
+                        category_id: '7',
+                    },
+                ]),
+                currentPlaylist: signal({ id: 'pl-1' }),
+            },
+        });
+        await settle();
+        const film = page.items()[0];
+
+        page.prefetchItem(film, false);
+        // What the account lacks opens the search: nothing to ask.
+        page.prefetchItem(
+            { ...film, title: 'Missing', available: false },
+            true
+        );
+        page.onScopeChanged('global');
+        await settle();
+        page.prefetchItem(page.items()[0], true);
+
+        expect(prefetch.mock.calls).toEqual([
+            [
+                { playlistId: 'pl-1', kind: 'vod', categoryId: '7', id: 42 },
+                false,
+            ],
+            [{ playlistId: 'pl-de', kind: 'vod', categoryId: 7, id: 42 }, true],
+        ]);
+    });
+
+    it('opens the other account’s sheet under « Tous les portails », asking it to play', async () => {
+        const navigate = jest.fn();
+        const page = create();
+        (
+            TestBed.inject(Router) as unknown as { navigate: jest.Mock }
+        ).navigate = navigate;
+        await settle();
+        page.onScopeChanged('global');
+        await settle();
+        expect(page.items()[0].available).toBe(true);
+
+        page.playItem(page.items()[0]);
+        expect(navigate).toHaveBeenCalledWith(
+            ['/workspace/xtreams', 'pl-de', 'vod', 7, 42],
+            { state: { playOnArrival: true } }
+        );
+    });
+
+    // Hugo, 17 Nov 2026 at 20:28-20:30: a film the library holds only in
+    // German shown « dans votre bibliothèque », and the change shows at once.
+    it('reads the library matches again when "French content only" changes', async () => {
+        const page = create();
+        await settle();
+        page.onScopeChanged('global');
+        await settle();
+        expect(page.items()[0].available).toBe(true);
+
+        matchTitles.mockResolvedValue([]);
+        announceContentLanguageChange();
+        TestBed.tick();
+        // The cards stay as they are until the new matches come.
+        expect(page.items()[0].available).toBe(true);
+        await settle();
+
+        expect(matchTitles).toHaveBeenCalledTimes(2);
+        expect(page.items()[0].available).toBe(false);
+    });
+
+    it('drops matches kept aside, and reads them again when "All portals" opens', async () => {
+        const page = create();
+        await settle();
+        page.onScopeChanged('global');
+        await settle();
+        page.onScopeChanged('portal');
+
+        matchTitles.mockResolvedValue([]);
+        announceContentLanguageChange();
+        TestBed.tick();
+        await settle();
+        expect(matchTitles).toHaveBeenCalledTimes(1);
+
+        page.onScopeChanged('global');
+        await settle();
+        expect(matchTitles).toHaveBeenCalledTimes(2);
+        expect(page.items()[0].available).toBe(false);
+    });
+
+    it('drops an answer still on its way when "All portals" was left', async () => {
+        let answer: (matches: CatalogTitleMatch[]) => void = () => undefined;
+        const page = create();
+        await settle();
+        matchTitles.mockReturnValueOnce(
+            new Promise<CatalogTitleMatch[]>((resolve) => (answer = resolve))
+        );
+        page.onScopeChanged('global');
+        page.onScopeChanged('portal');
+
+        announceContentLanguageChange();
+        TestBed.tick();
+        answer([match()]);
+        await settle();
+        expect(page.isMatchingGlobal()).toBe(false);
+
+        matchTitles.mockResolvedValue([]);
+        page.onScopeChanged('global');
+        await settle();
+        expect(page.items()[0].available).toBe(false);
+    });
+
+    // « tout les films et series qu'il a fait » (Hugo, 17 Nov 2026 at
+    // 13:22): every credit, not the 80 newest; the library is asked for the
+    // best known first, so its cap on titles never drops a famous one.
+    it('lists every credit and asks the library for the best known first', async () => {
+        const cast = Array.from({ length: 85 }, (_, index) => ({
+            id: index + 1,
+            media_type: 'movie',
+            title: `Film ${index + 1}`,
+            release_date: `${1940 + index}-01-01`,
+            popularity: index === 0 ? 99 : 1,
+        }));
+        const page = create({
+            id: 287,
+            name: 'Prolific Actor',
+            combined_credits: { cast },
+        });
+        await settle();
+        expect(page.items()).toHaveLength(85);
+
+        page.onScopeChanged('global');
+        await settle();
+        const asked = matchTitles.mock.calls[0][0] as string[];
+        expect(asked).toHaveLength(85);
+        // The oldest, but the best known.
+        expect(asked[0]).toBe('Film 1');
+    });
+
+    it('reads nothing on a change before any library match', async () => {
+        create();
+        await settle();
+
+        announceContentLanguageChange();
+        TestBed.tick();
+        await settle();
+
+        expect(matchTitles).not.toHaveBeenCalled();
+    });
+});

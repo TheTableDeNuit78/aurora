@@ -1,0 +1,217 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type {
+    PlaylistBackupManifestV1,
+    XtreamPlaylistBackupEntry,
+} from '@iptvnator/shared/interfaces';
+import {
+    addXtreamPortal,
+    closeElectronApp,
+    expect,
+    launchElectronApp,
+    openSettings,
+    openSettingsSection,
+    expectActiveAccount,
+    restartElectronApp,
+    test,
+} from './electron-test-fixtures';
+import { enterAccountFirstSection } from './support/open-active-account';
+import { fetchXtreamVodFixture } from './portal-mock-fixtures';
+import {
+    catalogActions,
+    recordCatalogRequests,
+} from './xtream-selection.e2e-support';
+
+test('Live-only backup restores a complete selected cache offline and keeps Movie state dormant', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(120000);
+    const recorder = await recordCatalogRequests();
+    const movie = await fetchXtreamVodFixture(request);
+    const app = await launchElectronApp(dataDir);
+    const page = app.mainWindow;
+    const title = 'Offline selective backup';
+    let closed = false;
+    try {
+        await addXtreamPortal(page, {
+            name: title,
+            serverUrl: recorder.url,
+            username: 'minimal',
+            password: 'minimal',
+            contentTypes: ['live'],
+        });
+        await expect
+            .poll(() =>
+                page.evaluate(async (title) => {
+                    const source = (
+                        await window.electron.dbGetAppPlaylists()
+                    ).find((row) => row.title === title);
+                    return (
+                        source &&
+                        (await window.electron.dbGetAppState(
+                            `xtream-import-status:${source._id}:live`
+                        ))
+                    );
+                }, title)
+            )
+            .toBe('completed');
+        const saved = await page.evaluate(async (title) => {
+            const source = (await window.electron.dbGetAppPlaylists()).find(
+                (row) => row.title === title
+            )!;
+            const [live] = await window.electron.dbGetContent(
+                source._id,
+                'live'
+            );
+            if (!live) throw new Error('Missing Live fixture');
+            return { id: source._id, live: live.xtream_id };
+        }, title);
+        const entry: XtreamPlaylistBackupEntry = {
+            portalType: 'xtream',
+            exportedId: saved.id,
+            title,
+            autoRefresh: false,
+            xtreamContentTypes: ['live'],
+            connection: {
+                serverUrl: recorder.url,
+                username: 'minimal',
+                password: 'minimal',
+            },
+            userState: {
+                favorites: [],
+                playbackPositions: [],
+                hiddenCategories: [
+                    {
+                        categoryType: 'movies',
+                        xtreamId: Number(movie.categoryId),
+                    },
+                ],
+                recentlyViewed: [
+                    {
+                        contentType: 'live',
+                        xtreamId: saved.live,
+                        viewedAt: '2026-01-01',
+                    },
+                    {
+                        contentType: 'movie',
+                        xtreamId: Number(movie.items[0].stream_id),
+                        viewedAt: '2026-01-02',
+                    },
+                ],
+            },
+        };
+        const manifest: PlaylistBackupManifestV1 = {
+            kind: 'iptvnator-playlist-backup',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            includeSecrets: true,
+            playlists: [entry],
+        };
+        const input = join(dataDir, 'offline-selection.json');
+        writeFileSync(input, JSON.stringify(manifest));
+        await recorder.close();
+        closed = true;
+        await openSettings(page);
+        await openSettingsSection(page, 'backup');
+        const chooser = page.waitForEvent('filechooser');
+        await page
+            .locator('#backup')
+            .getByRole('button', { name: 'Import', exact: true })
+            .click();
+        await (await chooser).setFiles(input);
+        await expect(page.getByText(/Backup import finished:/)).toBeVisible();
+        expect(
+            await page.evaluate(
+                (id) => localStorage.getItem(`xtream-restore-${id}`),
+                saved.id
+            )
+        ).toBeNull();
+        expect(
+            (
+                await page.evaluate(
+                    (id) => window.electron.dbGetRecentItems(id, { all: true }),
+                    saved.id
+                )
+            ).map((row) => row.xtream_id)
+        ).toEqual([saved.live]);
+        const dormant = await page.evaluate(
+            (id) =>
+                JSON.parse(
+                    localStorage.getItem(`xtream-catalog-restore-${id}`)!
+                ),
+            saved.id
+        );
+        expect(dormant.recentlyViewed).toEqual(
+            entry.userState.recentlyViewed.slice(1)
+        );
+        expect(dormant.hiddenCategories).toEqual(
+            entry.userState.hiddenCategories
+        );
+        await enterAccountFirstSection(page, title);
+        await expect(
+            page.locator('app-workspace-context-panel .category-item').first()
+        ).toBeVisible({ timeout: 30000 });
+        expect(
+            await page.evaluate(
+                (id) => window.electron.dbHasContent(id, 'live'),
+                saved.id
+            )
+        ).toBe(true);
+    } finally {
+        await closeElectronApp(app);
+        if (!closed) await recorder.close();
+    }
+});
+
+test('offline disabled catalog bookmarks settle category loading without importing data', async ({
+    dataDir,
+}) => {
+    const recorder = await recordCatalogRequests();
+    let app = await launchElectronApp(dataDir);
+    let page = app.mainWindow;
+    const title = 'Offline empty source';
+    let closed = false;
+    try {
+        await addXtreamPortal(page, {
+            name: title,
+            serverUrl: recorder.url,
+            contentTypes: [],
+        });
+        const id = await page.evaluate(
+            async (title) =>
+                (await window.electron.dbGetAppPlaylists()).find(
+                    (row) => row.title === title
+                )!._id,
+            title
+        );
+        await recorder.close();
+        closed = true;
+        app = await restartElectronApp(app, dataDir);
+        page = app.mainWindow;
+        await enterAccountFirstSection(page, title);
+        // A bookmark can still name a section disabled by the saved selection.
+        await page.evaluate((id) => {
+            const root = location.pathname.split('/workspace/')[0];
+            history.pushState({}, '', `${root}/workspace/xtreams/${id}/vod`);
+            window.dispatchEvent(new PopStateEvent('popstate'));
+        }, id);
+        await expect(page).toHaveURL(/\/vod$/);
+        // The bookmarked source is the current one. The bar no longer names
+        // it (R3 took the switcher out), so its title is read, not seen.
+        await expectActiveAccount(page, title, { exact: true });
+        await expect(
+            page.locator('app-workspace-context-panel .context-skeleton')
+        ).toHaveCount(0);
+        expect(catalogActions(recorder.actions)).toEqual([]);
+        expect(
+            await page.evaluate(
+                (id) => window.electron.dbHasContent(id, 'movie'),
+                id
+            )
+        ).toBe(false);
+    } finally {
+        await closeElectronApp(app);
+        if (!closed) await recorder.close();
+    }
+});

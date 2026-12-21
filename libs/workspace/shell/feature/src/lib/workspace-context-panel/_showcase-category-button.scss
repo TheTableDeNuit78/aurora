@@ -1,0 +1,50 @@
+// The old Aurora's category button (`.catBtn`, notes/ecrans-ancien/films.md
+// § 5.3): a plain line of text, 7px 9px of padding and a 9px corner, the dim
+// text of the page; the hovered one lifts, the chosen one takes the iris
+// tint in bold. Long names wrap, never cut. Its theme's values where the
+// theme names them (Aurora's are the old page's), the old iris otherwise.
+@mixin button {
+    flex: none;
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 7px 9px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    color: var(--app-muted-color, #9494a4);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.3;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    unicode-bidi: plaintext;
+    cursor: pointer;
+    transition: background 130ms;
+
+    &:hover {
+        background: var(--app-card-hover-bg, #24242e);
+        color: var(--app-heading-color, #eeeef2);
+    }
+
+    // The column clips: the keyboard ring is drawn inside (films.md § 5.3),
+    // the old iris in Aurora, every other theme its own ring.
+    &:focus-visible {
+        outline: 3px solid var(--app-iris-focus-ring, var(--app-focus-ring));
+        outline-offset: -3px;
+    }
+}
+
+// Aurora declares the old page's chosen tint (iris 16 %, `--accent-texte`);
+// every other theme keeps its own selected row, readable on its surface (the
+// old iris on a light theme's tint fell to 2.92:1).
+@mixin chosen {
+    background: var(--app-category-chosen-bg, var(--app-list-selected-bg));
+    color: var(--app-category-chosen-fg, var(--app-list-selected-fg));
+    font-weight: 600;
+}

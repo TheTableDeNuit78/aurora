@@ -1,0 +1,169 @@
+@if (items().length > 0) {
+    <div
+        class="nav-list"
+        [attr.id]="columnHandoff() ? 'portal-categories' : null"
+    >
+        @if (statusText()) {
+            <div class="context-inline-status">
+                {{ statusText() }}
+            </div>
+        }
+        @if (prefixGroups(); as grouped) {
+            <!-- The old column's groups (C69 A, films.md § 2.4): the
+                 categories without a shared prefix first, then each group
+                 A to Z under a header that folds. What goes to the bottom
+                 (Direct: the platforms and the 4K ones) comes last, in the
+                 same order. -->
+            @for (item of grouped.loose; track $index) {
+                <ng-container
+                    *ngTemplateOutlet="row; context: { $implicit: item }"
+                />
+            }
+            @for (group of grouped.groups; track group.prefix) {
+                <ng-container
+                    *ngTemplateOutlet="
+                        groupBlock;
+                        context: { $implicit: group }
+                    "
+                />
+            }
+            @for (item of grouped.sunkLoose; track $index) {
+                <ng-container
+                    *ngTemplateOutlet="row; context: { $implicit: item }"
+                />
+            }
+            @for (group of grouped.sunkGroups; track group.prefix) {
+                <ng-container
+                    *ngTemplateOutlet="
+                        groupBlock;
+                        context: { $implicit: group }
+                    "
+                />
+            }
+        } @else {
+            @for (item of items(); track $index) {
+                <ng-container
+                    *ngTemplateOutlet="row; context: { $implicit: item }"
+                />
+            } @empty {
+                <app-workspace-context-error-view
+                    [title]="'PORTALS.EMPTY_LIST_VIEW.TITLE' | translate"
+                    [description]="
+                        'PORTALS.EMPTY_LIST_VIEW.NO_SEARCH_RESULTS' | translate
+                    "
+                    [showActionButtons]="false"
+                    [viewType]="'NO_SEARCH_RESULTS'"
+                />
+            }
+        }
+    </div>
+} @else {
+    <div class="category-empty-state">
+        <app-workspace-context-error-view
+            [title]="'PORTALS.NO_CATEGORIES' | translate"
+            [showIllustration]="false"
+            [showActionButtons]="false"
+            [viewType]="'EMPTY_CATEGORY'"
+        />
+    </div>
+}
+
+<ng-template #groupBlock let-group>
+    @let folded = isGroupFolded(group.prefix);
+    <div class="category-group">
+        <button
+            type="button"
+            class="category-group__head"
+            [attr.aria-expanded]="!folded"
+            [attr.title]="
+                'WORKSPACE.CONTEXT.CATEGORY_GROUP_TITLE'
+                    | translate
+                        : {
+                              prefix: group.prefix,
+                              count: group.items.length,
+                          }
+            "
+            (click)="toggleGroup(group.prefix)"
+        >
+            <mat-icon
+                class="category-group__caret"
+                aria-hidden="true"
+                [svgIcon]="folded ? 'chevron_right' : 'expand_more'"
+            />
+            <span class="category-group__name">{{ group.prefix }}</span>
+            <span class="category-group__count">{{ group.items.length }}</span>
+        </button>
+        @if (!folded) {
+            @for (item of group.items; track $index) {
+                <ng-container
+                    *ngTemplateOutlet="
+                        row;
+                        context: { $implicit: item, sub: true }
+                    "
+                />
+            }
+        }
+    </div>
+</ng-template>
+
+<ng-template #row let-item let-sub="sub">
+    <!-- The showcase's old buttons draw no IPTVnator row. -->
+    <button
+        type="button"
+        class="category-item"
+        [class.nav-item]="!showcase()"
+        [class.category-item--sub]="sub"
+        (keydown)="onCategoryKeydown($event)"
+        [attr.data-category-id]="
+            $any(item).category_id ?? $any(item).xtream_id ?? item.id
+        "
+        [attr.title]="sub ? categoryName(item) : null"
+        [class.selected]="isSelected(item)"
+        [class.category-item--selected]="isSelected(item)"
+        [class.category-item--disabled]="!interactionEnabled()"
+        [attr.aria-current]="isSelected(item) ? 'true' : null"
+        [attr.aria-disabled]="!interactionEnabled()"
+        [disabled]="!interactionEnabled()"
+        (click)="onCategoryClick(item)"
+    >
+        <span class="nav-item-label">
+            @if (item.labelKey) {
+                {{ item.labelKey | translate }}
+            } @else if (sub) {
+                {{ groupedName(item) }}
+            } @else {
+                {{
+                    item.category_name ||
+                        $any(item).name ||
+                        ('PORTALS.UNNAMED_CATEGORY' | translate)
+                }}
+            }
+        </span>
+        <!-- The showcase's old column shows the names alone: its
+             counts stay for screen readers. The phone's category page
+             shows them (T-CATEGORIES). -->
+        @if (showCounts()) {
+            @if (countDisplayMode() === 'loading') {
+                <div
+                    class="item-count item-count--loading"
+                    [class.visually-hidden]="showcase() && !phone()"
+                    aria-hidden="true"
+                ></div>
+            } @else if (hasItemCount(item)) {
+                <div
+                    class="item-count app-count-badge"
+                    [class.visually-hidden]="showcase() && !phone()"
+                >
+                    {{ getItemCount(item) }}
+                </div>
+            }
+        } @else if ($any(item).count !== undefined) {
+            <div
+                class="item-count app-count-badge"
+                [class.visually-hidden]="showcase() && !phone()"
+            >
+                {{ $any(item).count }}
+            </div>
+        }
+    </button>
+</ng-template>

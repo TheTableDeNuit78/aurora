@@ -1,0 +1,301 @@
+@use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/catalog-toolbar' as toolbar;
+
+.seasons-section {
+    width: 100%;
+}
+
+// Idea 23: the old `.catToolbar` (marginTop 8) and its `.searchBox` (320 px
+// at most), drawn by the toolbar's `list-search` (39 px, the 15 px magnifier
+// 9 px in), as in Films and Direct. The seasons sit 24 px under it, the old
+// `.seasonTabs` margin-top (--s6), into which the toolbar's 16 px
+// margin-bottom collapsed (styles.css:2457-2464, 4884-4890). The Xtream
+// sheet's skeleton keeps this same box (serial-details.component.ts).
+.episode-search {
+    max-width: 320px;
+    margin: 8px 0 24px;
+    @include toolbar.list-search;
+}
+
+.episode-search__partial {
+    margin: 12px 0 0 18px;
+    color: var(--app-muted-color, #9494a4);
+    font-size: 13px;
+}
+
+// A search that finds no episode: the old sheet wrote nothing, the list
+// simply stayed empty (fiche-serie.md:446-448). The sentence stays for
+// screen readers (`role="status"`), hidden as the old `.srOnly` was
+// (CSS:5580-5590; as `channel-list-loading-state.component.scss`).
+.episode-search__none {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.empty-state-panel {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    width: min(100%, 520px);
+    margin: 0 auto;
+    padding: 32px 28px;
+    // The theme's panel surface (white in light, raised slate in dark) and
+    // on-surface hairlines, so the panel shows in both themes; white tints
+    // vanished on the light content background.
+    border: 1px solid color-mix(in srgb, var(--app-on-surface) 8%, transparent);
+    border-radius: 16px;
+    background: var(--app-widget-bg);
+    box-shadow: var(--app-widget-shadow);
+    text-align: center;
+
+    &__icon {
+        display: grid;
+        place-items: center;
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--app-on-surface) 5%, transparent);
+        border: 1px solid
+            color-mix(in srgb, var(--app-on-surface) 8%, transparent);
+        color: color-mix(in srgb, var(--app-on-surface) 52%, transparent);
+
+        mat-icon {
+            font-size: 30px;
+            width: 30px;
+            height: 30px;
+        }
+    }
+
+    &__title {
+        margin: 0;
+        color: var(--text-primary);
+        font-size: 1.125rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+    }
+
+    &__message {
+        max-width: 40ch;
+        margin: 0;
+        color: var(--text-secondary);
+        font-size: 0.9375rem;
+        line-height: 1.6;
+    }
+
+    &--season {
+        border-color: color-mix(
+            in srgb,
+            var(--app-on-surface) 10%,
+            transparent
+        );
+    }
+}
+
+// Episodes header: the shared section header with the season picker after
+// the title and the view toggle at the far edge.
+.episodes-header {
+    &__tabs {
+        display: block;
+        min-width: 0;
+    }
+
+    // The old `.serieDisque` at the row's far end: muted, small.
+    &__disk {
+        color: var(--app-muted-color, #9494a4);
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    // The list/grid switch: the kit's segmented control with 30×26
+    // icon-only segments, 32px tall like the season picker in this header.
+    .view-toggle mat-button-toggle-group {
+        @include controls.segmented-control(26px, 16px, 30px);
+    }
+}
+
+// The old `.serieActions` (CSS:5102-5108, fiche-serie.md § 2.8): a row of
+// buttons 8 px apart under the seasons — 12 px below them (its 10 px meet the
+// header's 12), 14 px above the list. Empty, it takes no room.
+.season-actions {
+    // « Reprendre E04 »'s `play` is 15 px here, not the film's 16
+    // (fiche-serie.md:49, 313; SDP:868-874).
+    --detail-action-icon: 15px;
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0 14px;
+
+    // Empty, or hidden while a search lists every season (idea 23): `flex`
+    // would otherwise win over the `hidden` attribute.
+    &:empty,
+    &[hidden] {
+        display: none;
+    }
+}
+
+// The selected season's own synopsis under the header, offset by the
+// row's start (episode-item.component.scss) so it lines up with the stills,
+// or a bare row's numbers.
+// One that repeats the hero's series description is dropped by the
+// container, and without a synopsis nothing renders.
+.season-description {
+    display: block;
+    max-width: 72ch;
+    margin: 4px 0 24px;
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+
+@container detail (max-width: 480px) {
+    .season-description {
+        padding-left: 4px;
+    }
+}
+
+// ============================================================================
+// Episodes: list rows and grid cards (app-episode-item)
+// ============================================================================
+
+.episodes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+    gap: 20px 16px;
+    width: 100%;
+}
+
+// The old `ul.epList` (fiche-serie.md § 2.10, CSS:4901-4920): one card
+// (Aurora's #131318, else the theme's panel), radius 18, clipping its rows;
+// each row ends on its own line (episode-item.component.scss).
+.episodes-list {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 18px;
+    background: var(--app-series-episodes-bg, var(--app-widget-bg));
+}
+
+// ============================================================================
+// A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
+// ============================================================================
+// Hugo, 7 Dec 2026 at 19:53, #2170 (« fait les autres ecrans de telephone »):
+// as the mock-up, the series' buttons come first, above the episode search —
+// « Reprendre » pink across the row, then the rounds with their name, four to
+// a row, as on the sheet's head (`content-hero.phone.scss`; the buttons' own
+// sheets draw them) —, then the search across the width, then the seasons.
+// Still hidden while a search lists every season (`[hidden]` above wins).
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .seasons-section {
+        display: flex;
+        flex-direction: column;
+    }
+
+    // 3R-TEL-FICHE-SERIE-F5: 32 px above the episodes' part
+    // (`.episodes-partie`).
+    .season-actions {
+        order: -1;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px 4px;
+        margin: 0 0 32px;
+
+        ::ng-deep > [data-variant='primary'] {
+            grid-column: 1 / -1;
+        }
+    }
+
+    // The mock-up's field (`.champ`): 46 px, radius 14, on the surface with
+    // its line, the 22 px magnifier in the second grey 15 px in, 10 px before
+    // the 15 px text; the hint in the dimmest grey, the line violet on focus.
+    .episode-search {
+        max-width: none;
+        margin: 0 0 16px;
+
+        input {
+            height: 46px;
+            padding: 0 14px 0 46px;
+            border-color: #2a2a36;
+            border-radius: 14px;
+            background: #16161f;
+            color: #f1f1f5;
+            font-size: 15px;
+            line-height: 1.35;
+
+            &::placeholder {
+                color: #6f6f7d;
+            }
+
+            &:focus {
+                border-color: #7c5cff;
+            }
+        }
+
+        .episode-search__icon {
+            left: 15px;
+            width: 22px;
+            height: 22px;
+            font-size: 22px;
+            color: #a3a3b3;
+        }
+    }
+
+    // The seasons (`.saison-tete`) across the row, 4 px above what follows;
+    // the first episode 24 px under them (its 4, the list's 8, the row's 12).
+    .episodes-header {
+        margin-bottom: 4px;
+    }
+
+    .episodes-header__tabs {
+        flex: 1 1 100%;
+    }
+
+    .content-container {
+        padding-top: 20px;
+    }
+
+    // The season's own synopsis (the mock-up has none): 12 px under the
+    // seasons, on the margin like the stills, 24 px above the first episode.
+    .season-description {
+        margin: 8px 0 0;
+        padding-left: 0;
+    }
+
+    // Its « Plus » as the head's (`content-hero.phone.scss`, the mock-up's
+    // `.lien.fort`): light violet, 13 px bold, in its own case, no arrow.
+    .season-description ::ng-deep button.expandable-text__toggle {
+        color: #b3a1ff;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0;
+        text-transform: none;
+        opacity: 1;
+
+        mat-icon {
+            display: none;
+        }
+    }
+
+    .season-description + .content-container {
+        padding-top: 24px;
+    }
+
+    // The episodes without a card around them, 24 px apart (each row's 12
+    // above and below), as the mock-up (`episode-item.phone.scss` draws each
+    // row); bare rows keep their card.
+    .episodes-list:not(.episodes-list--bare) {
+        gap: 24px;
+        overflow: visible;
+        border-radius: 0;
+        background: none;
+    }
+}

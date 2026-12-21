@@ -1,0 +1,105 @@
+<section
+    class="settings-trial"
+    data-test-id="settings-trial"
+    aria-labelledby="settings-trial-title"
+>
+    <!-- The Home page drawn with the staged look (frame 3, `.i1-apercu`):
+         a picture, so screen readers skip it. -->
+    <div class="settings-trial__head">
+        <h3 class="settings-trial__heading">
+            {{ 'SETTINGS.TRIAL_PREVIEW' | translate }}
+        </h3>
+        <span class="settings-trial__hint">{{
+            'SETTINGS.TRIAL_PREVIEW_HINT' | translate
+        }}</span>
+    </div>
+    <div
+        class="settings-trial__preview"
+        data-test-id="settings-trial-preview"
+        aria-hidden="true"
+        [style.--trial-columns]="columns()"
+    >
+        <div class="settings-trial__nav">
+            <i class="settings-trial__nav-on"></i><i></i><i></i><i></i>
+            <span></span>
+            <i class="settings-trial__nav-round"></i>
+        </div>
+        <div class="settings-trial__hero">
+            <div class="settings-trial__kicker">
+                {{ 'SETTINGS.TRIAL_HERO_KICKER' | translate }}
+            </div>
+            <div class="settings-trial__film">
+                {{ 'SETTINGS.TRIAL_HERO_TITLE' | translate }}
+            </div>
+            <div class="settings-trial__hero-actions">
+                <span class="settings-trial__resume">{{
+                    'SETTINGS.TRIAL_HERO_RESUME' | translate
+                }}</span>
+                <span class="settings-trial__details">{{
+                    'SETTINGS.TRIAL_HERO_DETAILS' | translate
+                }}</span>
+            </div>
+            <span class="settings-trial__hero-progress"><span></span></span>
+        </div>
+        <div
+            class="settings-trial__covers"
+            [class.settings-trial__covers--titles]="titles()"
+        >
+            @for (cover of covers(); track $index) {
+                <span class="settings-trial__cover">
+                    <span
+                        class="settings-trial__art"
+                        [style.background]="cover.art"
+                    >
+                        @if (cover.progress) {
+                            <i [style.width.%]="cover.progress"></i>
+                        }
+                    </span>
+                </span>
+            }
+        </div>
+    </div>
+
+    <!-- « Essai : X » — Keep saves (the same button as the bar's Save),
+         « Revenir à Y » discards. -->
+    <div class="settings-trial__box" appMiniPlayerKeepClear>
+        <div class="settings-trial__name">
+            <span class="settings-trial__swatch" aria-hidden="true"></span>
+            <span id="settings-trial-title" data-test-id="settings-trial-title"
+                >{{ 'SETTINGS.TRIAL_TITLE' | translate }}
+                @for (part of parts(); track part.path; let last = $last) {
+                    {{ part.staged | translate }}{{ last ? '' : ' · ' }}
+                }
+            </span>
+        </div>
+        <p class="settings-trial__note" data-test-id="settings-trial-note">
+            {{ 'SETTINGS.TRIAL_NOTE_STAGED' | translate }}
+        </p>
+        <div class="settings-trial__buttons">
+            <button
+                type="submit"
+                class="settings-trial__keep"
+                [disabled]="!canSave()"
+                aria-keyshortcuts="Control+S"
+                data-test-id="save-settings"
+            >
+                {{ 'SETTINGS.TRIAL_KEEP' | translate }}
+            </button>
+            <button
+                type="button"
+                class="settings-trial__revert"
+                (click)="revert.emit()"
+                data-test-id="discard-settings"
+            >
+                @if (revertToKey(); as savedName) {
+                    {{
+                        'SETTINGS.TRIAL_REVERT_TO'
+                            | translate: { name: (savedName | translate) }
+                    }}
+                } @else {
+                    {{ 'SETTINGS.TRIAL_REVERT' | translate }}
+                }
+            </button>
+        </div>
+    </div>
+</section>

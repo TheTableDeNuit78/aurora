@@ -1,0 +1,242 @@
+@use '@angular/material' as mat;
+
+$settings-select-density: mat.define-theme(
+    (
+        density: (
+            scale: -5,
+        ),
+    )
+);
+
+// Settings surfaces: rows in titled cards on the page background. Light
+// keeps white cards with hairline borders; dark uses the widget surface with
+// a faint light border, per the UI guidelines' theme split.
+.settings-container {
+    // Compact select without a floating label (the row title names it).
+    .settings-select.mat-mdc-form-field {
+        @include mat.form-field-density($settings-select-density);
+    }
+
+    // Save is the page's one solid call to action: the app CTA pair (light
+    // on dark, dark on light), not the theme primary. Set through the button
+    // tokens, which a plain background rule cannot beat.
+    .settings-save-button {
+        @include mat.button-overrides(
+            (
+                filled-container-color: var(--app-cta-bg),
+                filled-label-text-color: var(--app-cta-fg),
+                filled-state-layer-color: var(--app-cta-fg),
+                filled-container-shape: 8px,
+            )
+        );
+    }
+
+    --settings-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --settings-card-bg: var(--app-widget-bg, #ffffff);
+    --settings-card-border: rgba(0, 0, 0, 0.08);
+    --settings-item-border: rgba(0, 0, 0, 0.07);
+    --settings-control-bg: #ffffff;
+    --settings-control-border: rgba(0, 0, 0, 0.14);
+    --settings-control-hover-border: rgba(0, 0, 0, 0.26);
+    --settings-chip-bg: rgba(0, 0, 0, 0.07);
+    --settings-chip-fg: var(--app-body-color);
+    --settings-callout-info-bg: color-mix(
+        in srgb,
+        var(--app-selection-color) 6%,
+        var(--settings-card-bg)
+    );
+    --settings-callout-info-border: color-mix(
+        in srgb,
+        var(--app-selection-color) 24%,
+        transparent
+    );
+    --settings-callout-warn-bg: color-mix(in srgb, #d97706 9%, transparent);
+    --settings-callout-warn-border: color-mix(
+        in srgb,
+        #d97706 32%,
+        transparent
+    );
+    --settings-callout-warn-icon: #8a5300;
+    --settings-item-danger-border: color-mix(
+        in srgb,
+        var(--mat-sys-error) 22%,
+        transparent
+    );
+    --settings-action-bar-bg: #ffffff;
+    --settings-action-bar-border: rgba(0, 0, 0, 0.1);
+    --settings-action-bar-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
+    --settings-restart-bar-bg: color-mix(
+        in srgb,
+        var(--app-selection-color) 8%,
+        var(--app-content-bg)
+    );
+    --settings-muted: color-mix(
+        in srgb,
+        var(--mat-sys-on-surface) 64%,
+        transparent
+    );
+
+    // The summary's cards, the section pills and the page's search fields
+    // (mock-up reglages.html, frames 1 and 2). Every theme derives them from
+    // its own roles; Aurora takes the mock-up's values, further down.
+    --settings-tile-bg: var(--settings-card-bg);
+    --settings-tile-hover-bg: var(--app-card-hover-bg, var(--settings-card-bg));
+    --settings-tile-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+    --settings-tile-icon-bg: var(--settings-chip-bg);
+    --settings-tile-icon-fg: var(--app-body-color);
+    --settings-tile-meta: var(--settings-muted);
+    --settings-changed-bg: color-mix(
+        in srgb,
+        var(--app-selection-color) 16%,
+        transparent
+    );
+    --settings-changed-fg: var(--app-heading-color);
+    --settings-pill-bg: var(--settings-chip-bg);
+    --settings-pill-fg: var(--app-muted-color);
+    --settings-pill-hover-bg: var(--app-card-hover-bg, var(--settings-chip-bg));
+    --settings-pill-hover-fg: var(--app-heading-color);
+    --settings-pill-active-bg: var(--app-cta-bg);
+    --settings-pill-active-image: none;
+    --settings-pill-active-fg: var(--app-cta-fg);
+    --settings-field-bg: var(--settings-control-bg);
+    --settings-field-border: var(--settings-control-border);
+    --settings-field-fg: var(--app-heading-color);
+    --settings-field-placeholder: var(--settings-muted);
+    --settings-field-accent: var(--app-selection-color);
+    --settings-field-ring: color-mix(
+        in srgb,
+        var(--app-selection-color) 16%,
+        transparent
+    );
+
+    // Appearance's theme screens and cover-size slider (frame 2, `.i3-vig`,
+    // `.i3-glisse`). Resolved here, not on a screen: a screen carries the
+    // colours of the theme it shows.
+    --settings-vig-edge: var(--settings-control-border);
+    --settings-vig-gap: var(--settings-card-bg);
+    --settings-vig-ring: var(--app-selection-color);
+    --settings-vig-name: var(--settings-muted);
+    --settings-vig-name-chosen: var(--app-heading-color);
+    --settings-slider-track: color-mix(
+        in srgb,
+        var(--app-heading-color) 14%,
+        transparent
+    );
+    --settings-slider-fill: var(--app-selection-color);
+    --settings-slider-knob: #ffffff;
+    --settings-slider-knob-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --settings-notch-chosen: var(--app-heading-color);
+    // The trial (frame 3, `.i1-mnav`, `.panneau`'s note, `.pilule` and
+    // `.pilule.sombre`).
+    --settings-trial-nav: color-mix(
+        in srgb,
+        var(--app-heading-color) 22%,
+        transparent
+    );
+    --settings-trial-note: var(--settings-muted);
+    --settings-trial-keep-bg: var(--app-heading-color);
+    --settings-trial-keep-fg: var(--app-shell-bg);
+    --settings-trial-keep-hover: color-mix(
+        in srgb,
+        var(--app-heading-color) 88%,
+        var(--app-shell-bg)
+    );
+    --settings-trial-revert-bg: var(--settings-control-bg);
+    --settings-trial-revert-fg: var(--app-heading-color);
+    --settings-trial-revert-border: var(--settings-control-border);
+    --settings-trial-revert-hover: color-mix(
+        in srgb,
+        var(--settings-control-bg) 85%,
+        var(--app-heading-color)
+    );
+}
+
+:where(.dark-theme, [data-theme='dark'], .mat-app-background.dark)
+    .settings-container {
+    --settings-card-bg: var(--app-widget-bg, #1e2330);
+    --settings-card-border: rgba(255, 255, 255, 0.07);
+    --settings-item-border: rgba(255, 255, 255, 0.06);
+    --settings-control-bg: color-mix(
+        in srgb,
+        var(--app-widget-bg) 90%,
+        white 6%
+    );
+    --settings-control-border: rgba(255, 255, 255, 0.12);
+    --settings-control-hover-border: rgba(255, 255, 255, 0.22);
+    --settings-chip-bg: rgba(255, 255, 255, 0.1);
+    --settings-chip-fg: var(--app-heading-color);
+    --settings-callout-warn-bg: color-mix(in srgb, #fbbf24 10%, transparent);
+    --settings-callout-warn-border: color-mix(
+        in srgb,
+        #fbbf24 30%,
+        transparent
+    );
+    --settings-callout-warn-icon: #fbbf24;
+    --settings-item-danger-border: color-mix(
+        in srgb,
+        var(--mat-sys-error) 30%,
+        transparent
+    );
+    --settings-action-bar-bg: var(--app-card-hover-bg, #252b3a);
+    --settings-action-bar-border: rgba(255, 255, 255, 0.1);
+    --settings-action-bar-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    --settings-restart-bar-bg: color-mix(
+        in srgb,
+        var(--app-selection-color) 12%,
+        var(--app-content-bg)
+    );
+    --settings-muted: color-mix(
+        in srgb,
+        var(--mat-sys-on-surface) 68%,
+        transparent
+    );
+    --settings-tile-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+}
+
+// Aurora: the mock-up's own values (reglages.html, `.i2-carte`, `.i3-carte`
+// and its `.s`, `.pastille`, `.cherche`, `.i2-champ`, `.change`, `.i3-vig`,
+// `.i3-glisse`).
+[data-app-theme='aurora'] .settings-container {
+    --settings-card-bg: #131318;
+    --settings-card-border: transparent;
+    --settings-muted: #8b8b94;
+    --settings-tile-bg: #131318;
+    --settings-tile-hover-bg: #17171e;
+    --settings-tile-icon-bg: #1a1a22;
+    --settings-tile-icon-fg: #b6b6c4;
+    --settings-tile-meta: #8b8b94;
+    --settings-changed-bg: rgba(149, 123, 255, 0.18);
+    --settings-changed-fg: #c9bcff;
+    --settings-pill-bg: #1a1a22;
+    --settings-pill-fg: #9494a4;
+    --settings-pill-hover-bg: #24242e;
+    --settings-pill-hover-fg: #eeeef2;
+    --settings-pill-active-bg: #6a5cff;
+    --settings-pill-active-image: var(--app-chosen-bg);
+    --settings-pill-active-fg: #ffffff;
+    --settings-field-bg: #131318;
+    --settings-field-border: #3a3a47;
+    --settings-field-fg: #eeeef2;
+    --settings-field-placeholder: #8b8b94;
+    --settings-field-accent: #957bff;
+    --settings-field-ring: rgba(149, 123, 255, 0.14);
+    --settings-vig-edge: #3a3a47;
+    --settings-vig-gap: #0e0e12;
+    --settings-vig-ring: #957bff;
+    --settings-vig-name: #b6b6c4;
+    --settings-vig-name-chosen: #eeeef2;
+    --settings-slider-track: rgba(238, 238, 242, 0.14);
+    --settings-slider-fill: linear-gradient(90deg, #6a5cff, #9d5cff);
+    --settings-slider-knob: #ffffff;
+    --settings-slider-knob-shadow: none;
+    --settings-notch-chosen: #eeeef2;
+    --settings-trial-nav: rgba(238, 238, 242, 0.22);
+    --settings-trial-note: #9494a4;
+    --settings-trial-keep-bg: #f4f4f6;
+    --settings-trial-keep-fg: #0e0e12;
+    --settings-trial-keep-hover: #ffffff;
+    --settings-trial-revert-bg: #1a1a22;
+    --settings-trial-revert-fg: #eeeef2;
+    --settings-trial-revert-border: #3a3a47;
+    --settings-trial-revert-hover: #24242e;
+}

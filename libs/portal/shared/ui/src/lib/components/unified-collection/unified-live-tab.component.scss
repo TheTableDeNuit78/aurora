@@ -1,0 +1,61 @@
+@use '../../styles/portal-layout' as portal;
+
+@include portal.live-layout;
+@include portal.live-layout-phone-player;
+
+.sidebar {
+    > app-global-favorites-list {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        transition: opacity var(--collection-reload-dim-duration, 160ms) ease;
+    }
+
+    // Reload feedback dims the channel list only; the player in
+    // .content-container keeps playing at full opacity.
+    &--reloading > app-global-favorites-list {
+        opacity: var(--collection-reload-dim-opacity, 0.6);
+    }
+}
+
+.content-container {
+    background: var(--app-content-bg);
+
+    &:has(> app-portal-empty-state) {
+        align-items: center;
+        justify-content: center;
+    }
+}
+
+.video-player {
+    background: #000;
+    display: flex;
+    flex-direction: column;
+
+    > app-html-video-player {
+        flex: 1;
+        min-height: 0;
+        display: block;
+    }
+}
+
+.epg {
+    border-top: 1px solid var(--app-separator);
+    background: var(--app-content-bg);
+    display: flex;
+    flex-direction: column;
+}
+
+.epg-content {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+
+    > app-epg-timeline,
+    > app-epg-list-view {
+        flex: 1;
+        min-height: 0;
+    }
+}

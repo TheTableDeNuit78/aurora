@@ -1,0 +1,110 @@
+// The details of a channel, as the other boxes of Aurora (« Choisir le bon
+// guide », opened from here): a grey name, its value, in a frame with the old
+// Aurora's line. No band, no tiles, no code lettering; what the list leaves
+// out is not said.
+:host {
+    display: block;
+    color: var(--app-on-surface);
+}
+
+.channel-dialog__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+
+    p {
+        margin: 0;
+        color: var(--app-muted-color);
+        font-size: 13px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+
+    // Named: a Material dialog's body imposes its own grey on what inherits.
+    strong {
+        color: var(--app-on-surface);
+        font-weight: 600;
+    }
+}
+
+// As in the list of channels.
+.channel-dialog__logo {
+    flex: none;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    padding: 6px;
+    border-radius: 10px;
+    background: var(--app-widget-bg);
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+}
+
+.channel-dialog__section {
+    & + & {
+        margin-top: 14px;
+    }
+
+    h3 {
+        margin: 0 0 6px;
+        color: var(--app-muted-color);
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.5;
+    }
+
+    dl {
+        margin: 0;
+        border: 1px solid var(--app-separator);
+        border-radius: 9px;
+    }
+}
+
+.channel-dialog__row {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 9px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+
+    & + & {
+        border-top: 1px solid var(--app-separator);
+    }
+
+    dt {
+        flex: 0 0 110px;
+        color: var(--app-muted-color);
+    }
+
+    // An address has no space to break at.
+    dd {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        color: var(--app-on-surface);
+        overflow-wrap: anywhere;
+    }
+
+    button {
+        flex: none;
+    }
+}
+
+// The name over its value: an address keeps the width of the box.
+@media (max-width: 480px) {
+    .channel-dialog__row {
+        flex-wrap: wrap;
+        row-gap: 2px;
+
+        dt {
+            flex-basis: 100%;
+        }
+    }
+}

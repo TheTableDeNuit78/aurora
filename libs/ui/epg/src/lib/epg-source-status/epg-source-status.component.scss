@@ -1,0 +1,51 @@
+// The state of a guide source, told as « Santé des serveurs » tells a
+// server's (`server-health.component.scss`, Hugo's mock-up): a dot, its word.
+:host {
+    display: inline-flex;
+    align-items: center;
+}
+
+.status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--app-body-color);
+    font-size: 12.5px;
+    line-height: 1.4;
+    white-space: nowrap;
+
+    &::before {
+        content: '';
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--app-muted-color);
+    }
+
+    mat-progress-spinner {
+        flex: none;
+    }
+}
+
+// The turning ring stands where the dot will.
+.status--loading::before {
+    display: none;
+}
+
+.status--fresh::before {
+    background: var(--app-success-color);
+}
+
+.status--stale::before {
+    background: #f5a524;
+}
+
+.status--error {
+    color: var(--app-danger-text);
+    cursor: help;
+
+    &::before {
+        background: currentcolor;
+    }
+}

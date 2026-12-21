@@ -1,0 +1,441 @@
+import { expect, test } from './fixtures';
+import { setSwitch } from './e2e-helpers';
+import {
+    interceptXtreamRequests,
+    MOCK_SERVER,
+    playFirstSeriesEpisode,
+    playFirstSeriesEpisodeUpright,
+    rewriteSeriesEpisodesToMp4,
+    routeEpisodeClip,
+    selectWebPlayer,
+} from './xtream-series-playback.fixture';
+
+/**
+ * Xtream inline series playback in fullscreen: episode switches, the
+ * fullscreen episode panel and the vendor-chrome shortcuts. Split out of
+ * `xtream.e2e.ts` for size; same mock server and default scenario
+ * (3 seasons × 8 episodes per series).
+ *
+ * Tag: @xtream
+ */
+
+test.beforeEach(async ({ page, request }) => {
+    await request.post(`${MOCK_SERVER}/reset?username=user1&password=pass1`);
+    await page.goto('/');
+    await interceptXtreamRequests(page);
+});
+
+// ---------------------------------------------------------------------------
+// Fullscreen survives an episode switch
+//
+// app-web-player-view remounts the engine component for every playback
+// application (next episode, channel, or alternative source). DOM fullscreen
+// used to be owned by that engine's shell, so the Fullscreen API exited the
+// moment the old shell left the document — every "next episode" click and
+// every autoplay hand-off dropped the viewer back to the page. The owner is
+// now the app-web-player-view host, which spans all applications of one mount.
+// ---------------------------------------------------------------------------
+
+test.describe('@xtream inline series fullscreen', () => {
+    // No autoplay-policy flag is needed: the episode click is a user
+    // activation and the fixture clip carries no audio track.
+    test.skip(
+        ({ browserName }) => browserName !== 'chromium',
+        'DOM fullscreen assertions target Chromium'
+    );
+
+    test('stays in fullscreen across manual and automatic episode switches', async ({
+        page,
+        request,
+    }) => {
+        await routeEpisodeClip(page);
+        await rewriteSeriesEpisodesToMp4(page);
+
+        // The HTML5 engine, the one inline player (C318 c), chosen first.
+        await selectWebPlayer(page, 'HTML5 video player');
+        const { playerView, video } = await playFirstSeriesEpisode(
+            page,
+            request
+        );
+        await expect(playerView.locator('app-html-video-player')).toBeVisible({
+            timeout: 15_000,
+        });
+        const actions = page.locator(
+            'app-portal-inline-player .player-shell__actions'
+        );
+        const close = actions.getByRole('button', {
+            name: 'Close player',
+            exact: true,
+        });
+        await expect(close).toHaveCSS('border-top-left-radius', '10px');
+        await expect(close).toHaveCSS('border-top-style', 'none');
+        await expect(
+            actions.getByRole('button', {
+                name: 'Copy Stream URL',
+                exact: true,
+            })
+        ).toHaveCSS('height', '40px');
+        const waitForMetadata = () =>
+            expect
+                .poll(() =>
+                    video.evaluate((el) => (el as HTMLVideoElement).readyState)
+                )
+                .toBeGreaterThanOrEqual(1);
+        await waitForMetadata();
+
+        // The bar auto-hides during playback; a hover reveals it. The
+        // overlay title renders only while the controls consider themselves
+        // fullscreen, so it doubles as the controls-state assertion.
+        // Asserted as "some element is fullscreen" rather than by owner tag,
+        // so the test guards the behavior, not the wiring.
+        const fullscreenOwner = () =>
+            page.evaluate(() => document.fullscreenElement?.tagName ?? null);
+        const overlayTitle = playerView.locator(
+            '[data-test-id="player-controls-media-title"]'
+        );
+        await playerView.hover();
+        await playerView
+            .getByRole('button', { name: 'Enter fullscreen' })
+            .click();
+        await expect.poll(fullscreenOwner).not.toBeNull();
+        await expect(overlayTitle).toContainText('S01E01');
+
+        // Chromium leaves the clicked button focused; the shared controls
+        // release that focus so Space reaches the playback shortcut instead
+        // of activating the button again (which left fullscreen while the
+        // video kept playing).
+        const paused = () =>
+            video.evaluate((el) => (el as HTMLVideoElement).paused);
+        await expect.poll(paused).toBe(false);
+        await page.keyboard.press('Space');
+        await expect.poll(paused).toBe(true);
+        expect(await fullscreenOwner()).not.toBeNull();
+        await page.keyboard.press('Space');
+        await expect.poll(paused).toBe(false);
+
+        // Manual switch from the shared controls' own next-episode button.
+        await playerView.hover();
+        await playerView
+            .locator('[data-test-id="player-controls-next-episode"]')
+            .click();
+        await expect(overlayTitle).toContainText('S01E02', {
+            timeout: 15_000,
+        });
+        expect(await fullscreenOwner()).not.toBeNull();
+
+        // Automatic switch: the clip reaching its end autoplays the next
+        // episode with no user activation anywhere near it.
+        await waitForMetadata();
+        await video.evaluate(async (el) => {
+            const media = el as HTMLVideoElement;
+            media.currentTime = Math.max(0, media.duration - 0.2);
+            // Headless autoplay is not guaranteed for a remounted element;
+            // the document already carries user activation from the clicks.
+            await media.play();
+        });
+        await expect(overlayTitle).toContainText('S01E03', {
+            timeout: 15_000,
+        });
+        expect(await fullscreenOwner()).not.toBeNull();
+    });
+
+    test('stops at the end of an episode when series autoplay is turned off', async ({
+        page,
+        request,
+    }) => {
+        await routeEpisodeClip(page);
+        await rewriteSeriesEpisodesToMp4(page);
+        await selectWebPlayer(page, 'HTML5 video player');
+        const autoplay = page.getByRole('switch', {
+            name: 'Automatically play the next episode',
+        });
+        await expect(autoplay).toBeChecked();
+        await setSwitch(autoplay, false);
+        const saveButton = page.getByRole('button', { name: 'Save changes' });
+        await saveButton.click();
+        await expect(saveButton).toBeHidden();
+        await page.reload();
+        await expect(autoplay).not.toBeChecked();
+
+        const { playerView, video } = await playFirstSeriesEpisode(
+            page,
+            request
+        );
+        const episode = page.locator(
+            'app-portal-inline-player .player-shell__episode-meta'
+        );
+        const card = playerView.locator(
+            '[data-test-id="player-controls-up-next"]'
+        );
+        await expect(card).toBeVisible();
+        await expect(card.locator('.player-up-next__eyebrow')).toHaveText(
+            'Up next'
+        );
+        await video.evaluate(async (el) => {
+            const media = el as HTMLVideoElement;
+            media.currentTime = Math.max(0, media.duration - 0.2);
+            await media.play();
+        });
+        await expect(video).toHaveJSProperty('ended', true);
+        await expect(episode).toContainText('S01E01');
+
+        await playerView.hover();
+        await playerView
+            .locator('[data-test-id="player-controls-next-episode"]')
+            .click();
+        await expect(episode).toContainText('S01E02');
+    });
+
+    // 3R-EPISODE-FOCUS-CLAVIER (the 1, 8 Dec 2026, in the exe on Tulsa King
+    // S1 E1): Chromium focuses a clicked button, and an episode's row sits
+    // outside the player — Space then played the episode again instead of
+    // pausing it, and → did not seek. The keyboard's own Enter keeps it.
+    test('leaves the keyboard to the player after a mouse click on an episode', async ({
+        page,
+        request,
+    }) => {
+        await routeEpisodeClip(page);
+        await rewriteSeriesEpisodesToMp4(page);
+        await selectWebPlayer(page, 'HTML5 video player');
+        const { video } = await playFirstSeriesEpisode(page, request);
+        const episode = page.locator(
+            'app-portal-inline-player .player-shell__episode-meta'
+        );
+        const paused = () =>
+            video.evaluate((el) => (el as HTMLVideoElement).paused);
+        const targets = page.locator('[data-testid="episode-play-target"]');
+
+        await targets.nth(1).click();
+        await expect(episode).toContainText('S01E02');
+        await expect.poll(paused).toBe(false);
+        await expect(targets.nth(1)).not.toBeFocused();
+        await page.keyboard.press('Space');
+        await expect.poll(paused).toBe(true);
+        await expect(episode).toContainText('S01E02');
+
+        // From the keyboard the row keeps its focus, so Tab goes on from it.
+        await targets.nth(2).focus();
+        await page.keyboard.press('Enter');
+        await expect(episode).toContainText('S01E03');
+        await expect(targets.nth(2)).toBeFocused();
+    });
+
+    test('shows the Up next card near the end and plays the next episode from it', async ({
+        page,
+        request,
+    }) => {
+        await routeEpisodeClip(page);
+        await rewriteSeriesEpisodesToMp4(page);
+        await selectWebPlayer(page, 'HTML5 video player');
+        const { playerView, video } = await playFirstSeriesEpisode(
+            page,
+            request
+        );
+        await expect(playerView.locator('app-html-video-player')).toBeVisible({
+            timeout: 15_000,
+        });
+        await expect
+            .poll(() =>
+                video.evaluate((el) => (el as HTMLVideoElement).readyState)
+            )
+            .toBeGreaterThanOrEqual(1);
+
+        // The 30 s fixture clip is no longer than the card's 30 s lead, so
+        // the card is up as soon as the clip plays.
+        const card = playerView.locator(
+            '[data-test-id="player-controls-up-next"]'
+        );
+        await expect(card).toBeVisible();
+        await expect(card).toContainText('Up next');
+        await expect(card).toHaveAttribute('aria-label', /S01E02/);
+
+        // The settings panel takes the same corner: the card yields to it.
+        await playerView.hover();
+        await playerView
+            .locator('[data-test-id="player-controls-settings-button"]')
+            .click();
+        await expect(card).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(card).toBeVisible();
+
+        // A click plays the next episode through the host's own path.
+        await card.click();
+        await expect(
+            page.locator('app-portal-inline-player .player-shell__episode-meta')
+        ).toContainText('S01E02', { timeout: 15_000 });
+        await expect(card).toHaveAttribute('aria-label', /S01E03/, {
+            timeout: 15_000,
+        });
+
+        // The corner button hides the card for this episode; bringing the
+        // controls back does not bring it back.
+        await playerView
+            .locator('[data-test-id="player-controls-up-next-close"]')
+            .click();
+        await expect(card).toHaveCount(0);
+        await playerView.hover({ position: { x: 40, y: 40 } });
+        await expect(
+            playerView.locator('[data-test-id="player-controls-next-episode"]')
+        ).toBeVisible();
+        await expect(card).toHaveCount(0);
+    });
+
+    test('switches episodes from the fullscreen episode panel without leaving fullscreen', async ({
+        page,
+        request,
+    }) => {
+        await routeEpisodeClip(page);
+        await rewriteSeriesEpisodesToMp4(page);
+        await selectWebPlayer(page, 'HTML5 video player');
+        const { playerView } = await playFirstSeriesEpisode(page, request);
+        await expect(playerView.locator('app-html-video-player')).toBeVisible({
+            timeout: 15_000,
+        });
+
+        const fullscreenOwner = () =>
+            page.evaluate(() => document.fullscreenElement?.tagName ?? null);
+        const overlayTitle = playerView.locator(
+            '[data-test-id="player-controls-media-title"]'
+        );
+        await playerView.hover();
+        await playerView
+            .getByRole('button', { name: 'Enter fullscreen' })
+            .click();
+        await expect.poll(fullscreenOwner).not.toBeNull();
+        await expect(overlayTitle).toContainText('S01E01');
+
+        // C slides in the episode panel: season tabs instead of a search
+        // field, the season's eight rows, the playing one marked.
+        await page.keyboard.press('c');
+        const panel = page.locator('[data-test-id="fullscreen-channel-panel"]');
+        await expect(panel).toHaveAttribute('aria-hidden', 'false');
+        await expect(panel).toHaveAttribute('data-panel-kind', 'episodes');
+        await expect(
+            panel.locator('[data-test-id="fullscreen-channel-panel-search"]')
+        ).toHaveCount(0);
+        await expect(panel.locator('.season-tabs__pill')).toHaveCount(3);
+        const rows = panel.locator(
+            '[data-test-id="fullscreen-episode-panel-episode"]'
+        );
+        await expect(rows).toHaveCount(8);
+        await expect(rows.first()).toHaveAttribute('aria-current', 'true');
+
+        // Keyboard focus in the panel wears the player's ring, not the
+        // theme's, though the panel wears the app's colours.
+        await page.keyboard.press('Tab');
+        expect(
+            await page.evaluate(() => {
+                const focused = document.activeElement as HTMLElement;
+                const style = getComputedStyle(focused);
+                return {
+                    control: focused.dataset['testId'],
+                    ring: `${style.outlineStyle} ${style.outlineColor}`,
+                };
+            })
+        ).toEqual({
+            control: 'fullscreen-channel-panel-close',
+            ring: 'solid rgb(238, 238, 242)',
+        });
+
+        // Picking an episode plays it inline through the same path as the Up
+        // Next rail: fullscreen survives the engine remount, the panel closes.
+        await rows.nth(2).click();
+        await expect(panel).toHaveAttribute('aria-hidden', 'true');
+        await playerView.hover();
+        await expect(overlayTitle).toContainText('S01E03', {
+            timeout: 15_000,
+        });
+        expect(await fullscreenOwner()).not.toBeNull();
+
+        // Reopened, the panel marks the new episode; another season's tab
+        // lists that season, offers the way back, and plays from there too.
+        await page.keyboard.press('c');
+        await expect(panel).toHaveAttribute('aria-hidden', 'false');
+        await expect(rows.nth(2)).toHaveAttribute('aria-current', 'true');
+        await panel.locator('.season-tabs__pill').nth(1).click();
+        await expect(rows).toHaveCount(8);
+        await expect(panel.locator('[aria-current="true"]')).toHaveCount(0);
+        await expect(
+            panel.locator('[data-testid="back-to-playing"]')
+        ).toBeVisible();
+        await rows.first().click();
+        await playerView.hover();
+        await expect(overlayTitle).toContainText('S02E01', {
+            timeout: 15_000,
+        });
+        expect(await fullscreenOwner()).not.toBeNull();
+    });
+});
+
+test.describe('@xtream Up next on a phone', () => {
+    test.skip(
+        ({ browserName }) => browserName !== 'chromium',
+        'Touch-screen emulation (isMobile) targets Chromium'
+    );
+    // The episode is found with the phone upright (turned, the app asks to
+    // stand it up again: 3R-TEL-VERTICAL-F5), then the phone lies down with
+    // the playing film: wider than the compact dock's 719 px, so only its
+    // touch screen tells it from a PC.
+    test.use({
+        viewport: { width: 412, height: 915 },
+        hasTouch: true,
+        isMobile: true,
+    });
+
+    test('shows a one-line Next episode button instead of the card', async ({
+        page,
+    }, testInfo) => {
+        await routeEpisodeClip(page);
+        await rewriteSeriesEpisodesToMp4(page);
+        await selectWebPlayer(page, 'HTML5 video player');
+        const { playerView, video } = await playFirstSeriesEpisodeUpright(page);
+        await expect(playerView).toBeVisible({ timeout: 15_000 });
+        await page.setViewportSize({ width: 915, height: 412 });
+        expect(
+            await page.evaluate(
+                () => matchMedia('(hover: none) and (pointer: coarse)').matches
+            )
+        ).toBe(true);
+        await expect
+            .poll(() =>
+                video.evaluate((el) => (el as HTMLVideoElement).currentTime)
+            )
+            .toBeGreaterThan(0.5);
+
+        // The 30 s clip is inside the 30 s lead from its start.
+        const host = playerView.locator('app-player-up-next-card');
+        const button = playerView.locator(
+            '[data-test-id="player-controls-up-next"]'
+        );
+        await expect(button).toBeVisible();
+        await expect(host).toHaveClass(/player-up-next--phone/);
+        await expect(button.locator('.player-up-next__phone-label')).toHaveText(
+            'Next episode'
+        );
+        await expect(button.locator('.player-up-next__phone-count')).toHaveText(
+            /^· \d+ s$/
+        );
+        await expect(button.locator('.player-up-next__thumb')).toHaveCount(0);
+        await expect(button.locator('.player-up-next__title')).toHaveCount(0);
+        await expect(
+            playerView.locator('[data-test-id="player-controls-up-next-close"]')
+        ).toBeVisible();
+        // One line, a fraction of the card's 316 × 68 px.
+        const box = await button.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThan(0);
+        expect(box?.height ?? 99).toBeLessThan(36);
+        expect(box?.width ?? 999).toBeLessThan(220);
+        await playerView.screenshot({
+            path: testInfo.outputPath('up-next-phone-landscape.png'),
+        });
+
+        await button.tap();
+        // 3R-TEL-LECTEUR-2-F5: on a phone the PC's header gives way to the
+        // phone's top row, whose second line names the episode.
+        await expect(
+            page.locator(
+                'app-portal-inline-player .player-shell__phone-title-secondary'
+            )
+        ).toContainText('S01E02', { timeout: 15_000 });
+    });
+});

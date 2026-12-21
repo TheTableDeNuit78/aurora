@@ -1,0 +1,177 @@
+import { computed, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import {
+    FavoritesService,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
+import { of } from 'rxjs';
+import { XtreamFavoriteMarksService } from './portal-channels-list/xtream-favorite-marks.service';
+import {
+    injectXtreamGridFavorites,
+    xtreamGridFavoriteType,
+    type XtreamGridFavoriteType,
+} from './xtream-grid-favorites';
+
+/**
+ * C68 A (Hugo, 18 Nov 2026 at 14:00): the star on each card of Films, Series
+ * and Direct — which of the grid's titles are favourites, and the toggle.
+ */
+describe('injectXtreamGridFavorites', () => {
+    const playlist = signal<{ id: string } | null>({ id: 'account-1' });
+    const contentState = signal('ready');
+    const type = signal<XtreamGridFavoriteType | null>('movie');
+    const favorites = [
+        { type: 'movie', xtream_id: 11 },
+        { type: 'movie', xtream_id: 12 },
+        { type: 'series', xtream_id: 11 },
+        { type: 'live', xtream_id: 30 },
+    ];
+    const getFavorites = jest.fn(() => of(favorites));
+    const toggleFavorite = jest.fn(async () => true);
+    const settle = async (): Promise<void> => {
+        for (let turn = 0; turn < 4; turn += 1) {
+            TestBed.flushEffects();
+            await new Promise((resolve) => setTimeout(resolve));
+        }
+    };
+    const create = () =>
+        TestBed.runInInjectionContext(() => injectXtreamGridFavorites(type));
+
+    beforeEach(() => {
+        playlist.set({ id: 'account-1' });
+        contentState.set('ready');
+        type.set('movie');
+        getFavorites.mockClear();
+        toggleFavorite.mockReset();
+        toggleFavorite.mockResolvedValue(true);
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: FavoritesService, useValue: { getFavorites } },
+                {
+                    provide: XtreamStore,
+                    useValue: {
+                        currentPlaylist: playlist,
+                        selectedTypeContentReady: computed(
+                            () => contentState() === 'ready'
+                        ),
+                        toggleFavorite,
+                    },
+                },
+            ],
+        });
+    });
+
+    it('names the types as favourites do', () => {
+        expect(xtreamGridFavoriteType('vod')).toBe('movie');
+        expect(xtreamGridFavoriteType('series')).toBe('series');
+        expect(xtreamGridFavoriteType('live')).toBe('live');
+        expect(xtreamGridFavoriteType(null)).toBeNull();
+        expect(xtreamGridFavoriteType('itv')).toBeNull();
+    });
+
+    it("gives the account's favourite films by provider id, and nothing of another type", async () => {
+        const grid = create();
+        await settle();
+
+        expect(getFavorites).toHaveBeenCalledWith('account-1', false);
+        expect([...(grid.ids() ?? [])]).toEqual(['11', '12']);
+
+        type.set('live');
+        expect(grid.ids()).toBeNull();
+        await settle();
+        expect([...(grid.ids() ?? [])]).toEqual(['30']);
+    });
+
+    it('reads nothing before the section is loaded, nor in the turn that loads it', async () => {
+        contentState.set('loading');
+        const grid = create();
+        await settle();
+        expect(getFavorites).not.toHaveBeenCalled();
+        expect(grid.ids()).toBeNull();
+
+        contentState.set('ready');
+        TestBed.flushEffects();
+        expect(getFavorites).not.toHaveBeenCalled();
+        await settle();
+        expect(getFavorites).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads again when a favourite changes elsewhere', async () => {
+        create();
+        await settle();
+        window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+        await settle();
+
+        expect(getFavorites).toHaveBeenCalledTimes(2);
+    });
+
+    it('follows a heart toggled in a channel list of the same account', async () => {
+        const grid = create();
+        await settle();
+        TestBed.inject(XtreamFavoriteMarksService).notify({
+            playlistId: 'account-1',
+            key: 'movie:13',
+            isFavorite: true,
+        });
+        TestBed.inject(XtreamFavoriteMarksService).notify({
+            playlistId: 'account-2',
+            key: 'movie:14',
+            isFavorite: true,
+        });
+
+        expect([...(grid.ids() ?? [])]).toEqual(['11', '12', '13']);
+    });
+
+    it('toggles through the store, then tells the lists and the pages', async () => {
+        const grid = create();
+        await settle();
+        const notify = jest.spyOn(
+            TestBed.inject(XtreamFavoriteMarksService),
+            'notify'
+        );
+        const changed = jest.fn();
+        window.addEventListener('iptvnator-favorites-changed', changed);
+
+        grid.toggle({ xtream_id: 13, title: 'Dune' });
+        await settle();
+
+        expect(toggleFavorite).toHaveBeenCalledWith(13, 'account-1', 'movie');
+        expect([...(grid.ids() ?? [])]).toEqual(['11', '12', '13']);
+        expect(notify).toHaveBeenCalledWith({
+            playlistId: 'account-1',
+            key: 'movie:13',
+            isFavorite: true,
+        });
+        expect(changed).toHaveBeenCalledTimes(1);
+        // Its own news is not read back from the database.
+        expect(getFavorites).toHaveBeenCalledTimes(1);
+        window.removeEventListener('iptvnator-favorites-changed', changed);
+    });
+
+    it('tells nobody when the write did not change anything', async () => {
+        toggleFavorite.mockResolvedValue(true);
+        const grid = create();
+        await settle();
+        const changed = jest.fn();
+        window.addEventListener('iptvnator-favorites-changed', changed);
+
+        // 11 is a favourite: a failed removal gives `true` back.
+        grid.toggle({ xtream_id: 11 });
+        await settle();
+
+        expect([...(grid.ids() ?? [])]).toEqual(['11', '12']);
+        expect(changed).not.toHaveBeenCalled();
+        window.removeEventListener('iptvnator-favorites-changed', changed);
+    });
+
+    it('does nothing without an account or a provider id', async () => {
+        const grid = create();
+        await settle();
+        grid.toggle({ title: 'no id' });
+        grid.toggle({ xtream_id: 0 });
+        playlist.set(null);
+        grid.toggle({ xtream_id: 13 });
+
+        expect(toggleFavorite).not.toHaveBeenCalled();
+    });
+});

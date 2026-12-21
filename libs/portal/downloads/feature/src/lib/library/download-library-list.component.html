@@ -1,0 +1,273 @@
+<div
+    class="library-list"
+    role="table"
+    data-test-id="library-list"
+    [attr.aria-label]="'DOWNLOADS.LIBRARY.LIST.LABEL' | translate"
+>
+    <div class="library-list__row library-list__head" role="row">
+        <span role="columnheader"
+            ><span class="library-list__sr-only">{{
+                'DOWNLOADS.LIBRARY.CHOOSE_COLUMN' | translate
+            }}</span></span
+        >
+        @for (column of columns; track column.key) {
+            <span role="columnheader" [attr.aria-sort]="ariaSort(column.key)">
+                <button
+                    type="button"
+                    class="library-list__sort"
+                    [class.is-on]="sort().key === column.key"
+                    [attr.data-test-id]="'library-list-sort-' + column.key"
+                    (click)="sortBy(column.key)"
+                >
+                    {{ column.labelKey | translate }}
+                    @if (sort().key === column.key) {
+                        <span aria-hidden="true">{{
+                            sort().direction === 'asc' ? '↑' : '↓'
+                        }}</span>
+                    }
+                </button>
+            </span>
+        }
+        <span role="columnheader" data-test-id="library-list-progress-head">{{
+            'DOWNLOADS.LIBRARY.LIST.PROGRESS' | translate
+        }}</span>
+        <span role="columnheader"
+            ><span class="library-list__sr-only">{{
+                'DOWNLOADS.MORE_ACTIONS' | translate
+            }}</span></span
+        >
+    </div>
+    <div class="library-list__sep" aria-hidden="true"></div>
+
+    @for (entity of rows(); track entity.key) {
+        <div
+            class="library-list__row library-list__line"
+            role="row"
+            [class.is-chosen]="isChosen(entity)"
+            [attr.data-test-id]="'library-list-row-' + entity.key"
+        >
+            <span role="cell">
+                <input
+                    type="checkbox"
+                    class="library-list__check"
+                    data-test-id="library-list-check"
+                    [checked]="isChosen(entity)"
+                    [attr.aria-label]="
+                        'DOWNLOADS.LIBRARY.CHOOSE'
+                            | translate: { title: title(entity) }
+                    "
+                    (change)="toggle(entity)"
+                />
+            </span>
+            <span class="library-list__title-cell" role="cell">
+                <span class="library-list__poster" aria-hidden="true">
+                    @if (artwork(entity); as src) {
+                        <img
+                            [src]="src"
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            (error)="markArtworkFailed(entity)"
+                        />
+                    }
+                </span>
+                <button
+                    type="button"
+                    class="library-list__title"
+                    data-test-id="library-list-title"
+                    [disabled]="isPending(entity)"
+                    (click)="open(entity)"
+                >
+                    {{ title(entity) }}
+                </button>
+                <span class="library-list__meta">
+                    @switch (entity.kind) {
+                        @case ('series') {
+                            @if (entity.lastSeason !== undefined) {
+                                {{
+                                    'DOWNLOADS.SEASON'
+                                        | translate
+                                            : { season: entity.lastSeason }
+                                }}
+                                ·
+                            }
+                            {{
+                                episodeCountKey(entity.members.length)
+                                    | translate
+                                        : { count: entity.members.length }
+                            }}
+                        }
+                        @case ('episode') {
+                            {{ entity.episodeLabel ?? '' }}
+                        }
+                        @case ('catchup') {
+                            {{ entity.item.catchup?.channelName ?? '' }}
+                        }
+                        @default {
+                            {{ duration(entity) }}
+                        }
+                    }
+                </span>
+            </span>
+            <span role="cell">
+                <span
+                    class="library-list__kind"
+                    data-test-id="library-list-kind"
+                    [attr.data-kind]="group(entity)"
+                    >{{ kindLabels[entity.kind] | translate }}</span
+                >
+            </span>
+            <span
+                class="library-list__size"
+                role="cell"
+                data-test-id="library-list-size"
+                >{{ sizes().get(entity.key) }}</span
+            >
+            <span
+                class="library-list__progress"
+                role="cell"
+                data-test-id="library-list-progress"
+            >
+                @if (progress().get(entity.key); as where) {
+                    @switch (where.state) {
+                        @case ('watched') {
+                            <span class="library-list__watched">{{
+                                'DOWNLOADS.LIBRARY.PROGRESS.WATCHED' | translate
+                            }}</span>
+                        }
+                        @case ('started') {
+                            <span
+                                class="library-list__track"
+                                role="progressbar"
+                                aria-valuemin="0"
+                                aria-valuemax="100"
+                                [attr.aria-valuenow]="where.percent"
+                                ><span [style.width.%]="where.percent"></span
+                            ></span>
+                            @if (where.minutesLeft !== null) {
+                                <span class="library-list__meta">{{
+                                    'DOWNLOADS.LIBRARY.PROGRESS.LEFT'
+                                        | translate
+                                            : {
+                                                  time: minutes(
+                                                      where.minutesLeft
+                                                  ),
+                                              }
+                                }}</span>
+                            }
+                        }
+                        @case ('series') {
+                            <!-- Where it is, never how many were watched (C90 A). -->
+                            <span class="library-list__meta">{{
+                                (where.mark === 'started'
+                                    ? where.season === null
+                                        ? 'DOWNLOADS.LIBRARY.PROGRESS.STARTED'
+                                        : 'DOWNLOADS.LIBRARY.PROGRESS.STARTED_SEASON'
+                                    : where.season === null
+                                      ? 'DOWNLOADS.LIBRARY.PROGRESS.NEXT'
+                                      : 'DOWNLOADS.LIBRARY.PROGRESS.NEXT_SEASON'
+                                )
+                                    | translate
+                                        : {
+                                              episode: where.episode,
+                                              season: where.season,
+                                          }
+                            }}</span>
+                        }
+                        @default {
+                            <span class="library-list__meta">{{
+                                'DOWNLOADS.LIBRARY.PROGRESS.UNSEEN' | translate
+                            }}</span>
+                        }
+                    }
+                }
+            </span>
+            <span class="library-list__actions" role="cell">
+                <button
+                    type="button"
+                    class="library-list__round"
+                    data-test-id="library-list-play"
+                    [disabled]="entity.kind !== 'series' && isPending(entity)"
+                    [attr.aria-label]="
+                        ((entity.kind === 'series'
+                            ? 'DOWNLOADS.OPEN_EPISODES'
+                            : 'DOWNLOADS.PLAY'
+                        ) | translate) +
+                        ': ' +
+                        title(entity)
+                    "
+                    [matTooltip]="
+                        (entity.kind === 'series'
+                            ? 'DOWNLOADS.OPEN_EPISODES'
+                            : 'DOWNLOADS.PLAY'
+                        ) | translate
+                    "
+                    (click)="play(entity)"
+                >
+                    <mat-icon
+                        aria-hidden="true"
+                        [svgIcon]="
+                            entity.kind === 'series'
+                                ? 'video_library'
+                                : 'play_arrow'
+                        "
+                    />
+                </button>
+                @if (entity.kind !== 'series') {
+                    <button
+                        type="button"
+                        class="library-list__round library-list__round--danger"
+                        data-test-id="library-list-remove"
+                        [disabled]="isPending(entity)"
+                        [attr.aria-label]="
+                            ('DOWNLOADS.REMOVE_FROM_DISK' | translate) +
+                            ': ' +
+                            title(entity)
+                        "
+                        [matTooltip]="'DOWNLOADS.REMOVE_FROM_DISK' | translate"
+                        (click)="remove(entity)"
+                    >
+                        <mat-icon aria-hidden="true" svgIcon="delete_outline" />
+                    </button>
+                }
+            </span>
+        </div>
+    }
+</div>
+
+@if (chosen().length > 0) {
+    <div
+        class="library-list__bar"
+        role="region"
+        data-test-id="library-list-bar"
+        [attr.aria-label]="'DOWNLOADS.LIBRARY.CHOSEN_LABEL' | translate"
+    >
+        <b class="library-list__bar-count" data-test-id="library-list-chosen">{{
+            (chosen().length === 1
+                ? 'DOWNLOADS.LIBRARY.CHOSEN_ONE'
+                : 'DOWNLOADS.LIBRARY.CHOSEN_OTHER'
+            ) | translate: { count: chosen().length, size: chosenSize() }
+        }}</b>
+        <span class="library-list__bar-titles">{{ chosenTitles() }}</span>
+        <button
+            type="button"
+            class="library-list__bar-clear"
+            data-test-id="library-list-uncheck"
+            (click)="clearChosen()"
+        >
+            {{ 'DOWNLOADS.LIBRARY.UNCHECK_ALL' | translate }}
+        </button>
+        <button
+            type="button"
+            class="library-list__bar-remove"
+            data-test-id="library-list-remove-chosen"
+            (click)="removeChosen()"
+        >
+            <mat-icon aria-hidden="true" svgIcon="delete_outline" />
+            {{
+                'DOWNLOADS.LIBRARY.REMOVE_FROM_DISK'
+                    | translate: { size: chosenSize() }
+            }}
+        </button>
+    </div>
+}

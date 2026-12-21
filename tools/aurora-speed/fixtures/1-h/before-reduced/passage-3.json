@@ -1,0 +1,78 @@
+{
+ "port": "9342",
+ "debut": "2026-11-27T00:09:20.189Z",
+ "demarrage": {
+  "premierRegard": 272,
+  "introFinie": 3303,
+  "accueilContenu": 527,
+  "accueilComplet": 570,
+  "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-1h/resources/app.asar/web/workspace/dashboard"
+ },
+ "etapes": [
+  {
+   "ecran": "films",
+   "contenu": 1191,
+   "complet": 1191,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-1h/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/vod",
+   "tour": 1
+  },
+  {
+   "ecran": "fiche",
+   "carte": "FR - Allen (2026)",
+   "contenu": 55,
+   "complet": 55,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-1h/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/vod/99/1430574",
+   "tour": 1
+  },
+  {
+   "ecran": "series",
+   "contenu": 98,
+   "complet": 134,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-1h/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/series",
+   "tour": 1
+  },
+  {
+   "ecran": "direct",
+   "contenu": 87,
+   "complet": 87,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-1h/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/live",
+   "tour": 1
+  },
+  {
+   "ecran": "accueil",
+   "contenu": 99,
+   "complet": 99,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-1h/resources/app.asar/web/workspace/dashboard",
+   "tour": 1
+  },
+  {
+   "ecran": "films",
+   "contenu": 82,
+   "complet": 124,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-1h/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/vod",
+   "tour": 2
+  },
+  {
+   "ecran": "series",
+   "contenu": 36,
+   "complet": 68,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-1h/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/series",
+   "tour": 2
+  },
+  {
+   "ecran": "direct",
+   "contenu": 40,
+   "complet": 40,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-1h/resources/app.asar/web/workspace/xtreams/58970f4e-39d5-455b-83ad-32e4bab892e7/live",
+   "tour": 2
+  },
+  {
+   "ecran": "accueil",
+   "contenu": 63,
+   "complet": 63,
+   "url": "file:///C:/Users/Hugo/Desktop/nouvelle-aurora/.aurora/exe-f1-avant-1h/resources/app.asar/web/workspace/dashboard",
+   "tour": 2
+  }
+ ],
+ "fin": "2026-11-27T00:09:45.251Z"
+}

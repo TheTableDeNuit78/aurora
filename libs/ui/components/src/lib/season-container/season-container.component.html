@@ -1,0 +1,232 @@
+<section class="seasons-section">
+    <!-- Idea 23: the old sheet's « Chercher un épisode (titre, S02E04)… »
+         above its seasons (SeriesDetailPage.tsx:787-796): a code or a word
+         of the title, in every season. Escape empties it. -->
+    @let found = episodeSearch.matches();
+    <label class="episode-search">
+        <mat-icon
+            class="episode-search__icon"
+            aria-hidden="true"
+            svgIcon="search"
+        />
+        <input
+            type="search"
+            spellcheck="false"
+            autocomplete="off"
+            data-test-id="episode-search"
+            [placeholder]="'PORTALS.DETAIL.EPISODE_SEARCH' | translate"
+            [attr.aria-label]="'PORTALS.DETAIL.EPISODE_SEARCH' | translate"
+            [value]="episodeSearch.query()"
+            (input)="episodeSearch.search($any($event.target).value)"
+            (keydown.escape)="episodeSearch.clear()"
+        />
+    </label>
+    <!-- The old sheet's `.seasonTabs` row: the seasons, each with its size
+         (« Season 1 6 »), and at the far end « N of the season's M episodes
+         are on your disk » when some are. « Episodes » names the section
+         for screen readers only; the header counts the season's episodes
+         only when the seasons do not (the menu past four, or no season).
+         Never how many were watched (Hugo, 20 Nov 2026 at 04:11). -->
+    @let episodeCount = selectedSeasonEpisodes().length;
+    @let onDiskCount = downloadPresenter.onDiskEpisodeCount();
+    <app-detail-section-header
+        class="episodes-header"
+        titleTestId="episodes-heading"
+        titleHidden
+        [title]="'PORTALS.DETAIL.EPISODES' | translate"
+        [count]="
+            found || !hasSeasons() || !episodeCount || seasonTabsCarryCounts()
+                ? null
+                : ((episodeCount === 1
+                      ? 'PORTALS.EPISODE_COUNT_ONE'
+                      : 'PORTALS.EPISODE_COUNT_OTHER'
+                  ) | translate: { count: episodeCount })
+        "
+    >
+        @if (hasSeasons() && !seasonUnknown() && !found) {
+            <app-season-tabs
+                section-header-lead
+                class="episodes-header__tabs"
+                look="text"
+                [seasonKeys]="sortedSeasonKeys()"
+                [selectedSeason]="selectedSeason()"
+                [episodeCounts]="episodeCounts()"
+                [watchedCounts]="watchedCounts()"
+                [seasonLoadStates]="seasonLoadStates()"
+                [playingSeasonKey]="playingSeasonKey()"
+                (seasonSelected)="selectSeason($event)"
+                (backToPlayingRequested)="scrollToPlayingEpisode()"
+            />
+        }
+        @if (!found && episodeCount && onDiskCount) {
+            <span
+                class="episodes-header__disk"
+                data-testid="episodes-on-disk"
+                section-header-end
+            >
+                {{
+                    (onDiskCount === 1
+                        ? 'PORTALS.EPISODES_ON_DISK_OF_ONE'
+                        : 'PORTALS.EPISODES_ON_DISK_OF_OTHER'
+                    ) | translate: { count: onDiskCount, total: episodeCount }
+                }}
+            </span>
+        }
+        @if (
+            !found &&
+            hasSeasons() &&
+            !showSeasonEmptyState() &&
+            metaState() !== 'bare' &&
+            !phone()
+        ) {
+            <div class="view-toggle" section-header-end>
+                <mat-button-toggle-group
+                    [value]="viewMode()"
+                    (change)="setViewMode($event.value)"
+                    hideSingleSelectionIndicator
+                >
+                    <mat-button-toggle
+                        value="grid"
+                        [aria-label]="'PORTALS.GRID_VIEW' | translate"
+                        [matTooltip]="'PORTALS.GRID_VIEW' | translate"
+                    >
+                        <mat-icon svgIcon="grid_view" />
+                    </mat-button-toggle>
+                    <mat-button-toggle
+                        value="list"
+                        [aria-label]="'PORTALS.LIST_VIEW' | translate"
+                        [matTooltip]="'PORTALS.LIST_VIEW' | translate"
+                    >
+                        <mat-icon svgIcon="view_list" />
+                    </mat-button-toggle>
+                </mat-button-toggle-group>
+            </div>
+        }
+    </app-detail-section-header>
+
+    <!-- The old `.serieActions` under the seasons: the host's buttons
+         (play, trailer, download, more). Nothing projected, no row. -->
+    <!-- Hidden while a search lists every season: its download and its
+         « play » act on the selected season, which no longer shows. The
+         PC's mini-player stands clear of each button. -->
+    <div
+        class="season-actions"
+        appMiniPlayerKeepClear="parts"
+        data-test-id="season-actions"
+        [hidden]="!!found"
+    >
+        <ng-content select="[season-actions]"></ng-content>
+    </div>
+
+    @if (
+        !found && hasSeasons() && selectedSeasonDescription();
+        as description
+    ) {
+        <!-- The selected season's own synopsis, aligned with the number
+             column. No cover beside it, and no row at all without one. -->
+        <app-expandable-text
+            class="season-description"
+            data-testid="season-description"
+            [text]="description"
+            [clampLines]="2"
+        />
+    }
+
+    <div
+        class="content-container"
+        [id]="seasonTabs()?.panelId"
+        [attr.role]="seasonTabs()?.selectedTabId() ? 'tabpanel' : null"
+        [attr.aria-labelledby]="seasonTabs()?.selectedTabId()"
+    >
+        @if (found && !found.length) {
+            <p
+                class="episode-search__none"
+                role="status"
+                data-test-id="episode-search-none"
+            >
+                {{ 'PORTALS.DETAIL.EPISODE_SEARCH_NONE' | translate }}
+            </p>
+        } @else if (!found && metaState() === 'loading') {
+            <app-episode-skeleton
+                [layout]="effectiveViewMode()"
+                [count]="selectedSeasonEpisodes().length"
+            />
+        } @else if (!found && showSeriesEmptyState()) {
+            <div class="empty-state-panel" role="status">
+                <div class="empty-state-panel__icon" aria-hidden="true">
+                    <mat-icon svgIcon="video_library" />
+                </div>
+                <h4 class="empty-state-panel__title">
+                    {{ 'PORTALS.NO_EPISODES_AVAILABLE' | translate }}
+                </h4>
+                <p class="empty-state-panel__message">
+                    {{ 'PORTALS.NO_EPISODES_AVAILABLE_MESSAGE' | translate }}
+                </p>
+            </div>
+        } @else if (!found && showSeasonEmptyState()) {
+            <div
+                class="empty-state-panel empty-state-panel--season"
+                role="status"
+            >
+                <div class="empty-state-panel__icon" aria-hidden="true">
+                    <mat-icon svgIcon="video_library" />
+                </div>
+                <h4 class="empty-state-panel__title">
+                    {{ 'PORTALS.SEASON_EMPTY' | translate }}
+                </h4>
+                <p class="empty-state-panel__message">
+                    {{ 'PORTALS.SEASON_EMPTY_MESSAGE' | translate }}
+                </p>
+            </div>
+        } @else {
+            <div
+                [class.episodes-grid]="!found && effectiveViewMode() === 'grid'"
+                [class.episodes-list]="
+                    !!found || effectiveViewMode() === 'list'
+                "
+                [class.episodes-list--bare]="metaState() === 'bare'"
+            >
+                @for (
+                    episode of found
+                        ? episodeSearch.episodes()
+                        : selectedSeasonEpisodes();
+                    track $index
+                ) {
+                    <app-episode-item
+                        [episode]="episode"
+                        [seriesTitle]="seriesTitle()"
+                        [posterUrl]="seriesPosterUrl()"
+                        [layout]="found ? 'list' : effectiveViewMode()"
+                        [searchSeason]="
+                            found ? episodeSearch.seasonOf(episode) : null
+                        "
+                        [bare]="metaState() === 'bare'"
+                        [position]="getEpisodePosition(episode)"
+                        [showStill]="hasUsableStill(episode)"
+                        [launching]="isEpisodeStarting(episode)"
+                        [playing]="isEpisodePlayingInline(episode)"
+                        [current]="
+                            currentEpisodeId() === getEpisodeContentId(episode)
+                        "
+                        [canCast]="castAvailable()"
+                        [phone]="phone()"
+                        (played)="selectEpisode(episode)"
+                        (restartRequested)="restartEpisode(episode)"
+                        (castRequested)="episodeCastRequested.emit(episode)"
+                        (watchedToggled)="toggleWatched(episode)"
+                        (infoRequested)="openEpisodeInfo($event, episode)"
+                    />
+                }
+            </div>
+        }
+        <!-- Found or not, the seasons it could not search yet are said. -->
+        @if (found && unloadedSeasonKeys().length) {
+            <p
+                class="episode-search__partial"
+                data-test-id="episode-search-partial"
+            >
+                {{ 'PORTALS.DETAIL.EPISODE_SEARCH_PARTIAL' | translate }}
+            </p>
+        }
+    </div>
+</section>

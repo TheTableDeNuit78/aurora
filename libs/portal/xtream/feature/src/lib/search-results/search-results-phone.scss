@@ -1,0 +1,198 @@
+// The account's search on a phone held upright, as its mock-up draws it
+// (notes/maquettes-appareils/maquettes/recherche.html:88-97 and 181-227, the
+// shared pieces of appareils.css: `.pastilles`, `.pastille`, `.rangee-tete`,
+// `.compte`, `.grille`, `.ligne-chaine`, `.logo-chaine`; Hugo, 7 Dec 2026 at
+// 19:53: « fait les autres ecrans de telephone » ; 8 Dec at 01:42: « finir
+// vite les ecrans pour le tel sans erreurs »). Everything sits inside the
+// shell's phone query (`TOUCH_PHONE_MEDIA`, kept as `SEARCH_PHONE_MEDIA` in
+// `search-phone.ts`), in a sheet of its own loaded after the PC's, which stays
+// as it is. Each rule starts at `:host`, so it outweighs the PC's it follows.
+$muted: var(--app-muted-color, #9494a4);
+$heading: var(--app-heading-color, #eeeef2);
+$line: var(--app-search-border, #24242e);
+$widget: var(--app-widget-bg, #1a1a22);
+$violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+$gutter: var(--search-layout-gutter, 16px);
+
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // 1. The filters (`.pastilles`): one line that slides sideways, edge to
+    // edge (the whole line of the layout's filters, past its gutter),
+    // without a scrollbar.
+    :host .search-pills {
+        display: flex;
+        flex: 1 1 100%;
+        gap: 8px;
+        min-width: 0;
+        margin: 0 calc(-1 * #{$gutter});
+        padding: 4px $gutter 2px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+    }
+
+    :host .search-pills::-webkit-scrollbar {
+        display: none;
+    }
+
+    // `.pastille`: lit, the violet veil and its tick (`.pastille.active`).
+    :host .search-pill {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 14px;
+        border: 1px solid $line;
+        border-radius: 999px;
+        background: $widget;
+        color: $muted;
+        font: inherit;
+        font-size: 14px;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    :host .search-pill.search-pill--on {
+        border-color: color-mix(in srgb, $violet 55%, transparent);
+        background: color-mix(in srgb, $violet 20%, transparent);
+        color: $heading;
+        font-weight: 650;
+    }
+
+    :host .search-pill:focus-visible {
+        outline: 2px solid $violet;
+        outline-offset: 2px;
+    }
+
+    :host .search-pill .search-pill__check {
+        flex: none;
+        width: 14px;
+        height: 14px;
+    }
+
+    :host .search-pill:not(.search-pill--on) .search-pill__check {
+        display: none;
+    }
+
+    // 3. Each group (`.bloc` > `.rangee-tete`): its title and its count;
+    // the account's groups (downloads, favourites, settings) alike.
+    :host .search-group {
+        margin: 0;
+        padding-top: 24px;
+    }
+
+    :host .search-group .search-group__title {
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+        margin: 0 0 12px;
+        padding: 0;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+    }
+
+    :host .search-group__title .item-count {
+        flex: none;
+        font-size: 13px;
+        font-weight: 650;
+        color: $muted;
+        opacity: 1;
+    }
+
+    // The catalog's word above its groups, when the account's come first.
+    :host .search-group__title.search-catalog-title {
+        margin: 24px 0 0;
+        font-size: 13px;
+        font-weight: 650;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: $muted;
+    }
+
+    // `.grille`: three posters to a row.
+    :host .results-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px 10px;
+        padding-bottom: 0;
+    }
+
+    // The account's lines (settings, accounts): one line each, cut.
+    :host .search-group .search-group__row {
+        min-height: 54px;
+        align-items: center;
+        border-color: $line;
+        border-radius: 14px;
+    }
+
+    :host .search-group__row .search-group__row-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    // 5. The channels in lines (`.ligne-chaine`): logo, name.
+    :host .search-phone-channels {
+        margin: 0 calc(-1 * #{$gutter});
+        padding: 0;
+        list-style: none;
+    }
+
+    :host .search-phone-channels .search-phone-channel {
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        padding: 10px $gutter;
+        border: 0;
+        background: none;
+        color: $heading;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    :host .search-phone-channel:active,
+    :host .search-phone-channel:focus-visible {
+        background: $widget;
+    }
+
+    :host .search-phone-channel:focus-visible {
+        outline: 2px solid $violet;
+        outline-offset: -2px;
+    }
+
+    // `.logo-chaine`: the 48 px square; the type's icon under the logo.
+    :host .search-phone-channel .search-phone-channel__logo {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        overflow: hidden;
+        border-radius: 12px;
+        background: linear-gradient(150deg, #2b2b33, #17171d);
+        color: $muted;
+    }
+
+    :host .search-phone-channel__logo img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #17171d;
+    }
+
+    :host .search-phone-channel .search-phone-channel__name {
+        min-width: 0;
+        overflow: hidden;
+        font-size: 15px;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

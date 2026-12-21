@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# One pass of measure.cjs inside an exe, on the hidden desktop (window 1, 27 Nov 2026).
+# Usage: [SANS_ANIMATIONS=1] [GARDER_PROFIL=1] [PASS_ANCIEN=1] bash tools/aurora-speed/pass.sh <n> <out dir> <exe dir>
+# Needs, in the main folder (main-folder.sh: AURORA_MAIN, else the folder whose .git this copy shares): `.aurora/profil-copie` (a copy
+# of the profile, brought back into `.aurora/profil-mesure-speed-<window>` for every pass — never %APPDATA%\aurora nor the profile of
+# the exe Hugo uses) and `notes/mesures-hooks/bureau-cache.ps1` (the hidden desktop: nothing comes to the front). Sound muted, port 9342 (f1), 9344 (f4), 9345 (f5).
+# Before and after every pass, `.claude/hooks/mode-jeu.cjs` (Hugo, 26 Nov 2026 at 01:00: « je vais joue ca va fausser des trucs »):
+# if he plays, exit 5 (nothing measured) or 6 (thrown away). An exe that raised the base's schema generation during the pass
+# (schema-generation.cjs, read before and after): exit 7, thrown away — it measured a migration of the copy, not the app.
+# Faster between passes (window 5, 27 Nov 2026, Hugo at 20:32: « faudrait voir si on peut ameliorer le temps d'attente »; measured
+# in a 24 s pass: `joue` 4.2 s before and 4.2 s after, the copy 1.2 s, the wait for the exe up to 1 s):
+#   - the profile comes back by mirror-profile.cjs (0.5 s): byte-identical to profil-copie, only what the previous pass changed rewritten;
+#   - the closing exe is looked at every 0.1 s instead of every second.
+# `joue` is still read before and after every pass (Hugo's rule: every pass reads mode-jeu just before; window 1 at 20:51: not loosened).
+# PASS_ANCIEN=1: the old way for both (whole copy, 1 s steps) — to compare, or if a doubt comes back.
+set -u
+N=${1:?pass number}
+OUT=${2:?out dir}
+# The exe dir made whole: bureau-cache.ps1 launches the exe from its own folder (-Dossier), where a relative path leads nowhere —
+# every pass of run-speed-locks on 27 Nov 2026 at 22:04, given `.aurora/exe-a-tester`, got « bureau caché : code 1 en 0 s », then
+# « CDP jamais prêt (60 s) » (window 1).
+E_DIR=$(cd "${3:?exe dir}" 2>/dev/null && pwd) || { echo "aucun dossier $3"; exit 2; }
+E="$E_DIR/Aurora.exe"
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+. "$HERE/main-folder.sh"
+MAIN=$(aurora_main_folder "$ROOT")
+# Each window its own profile, desktop and port (SPEED_WINDOW=f4 or f5 in theirs): never the same files.
+WIN=${SPEED_WINDOW:-$(basename "$ROOT" | sed -n 's/^nouvelle-aurora-//p')}
+WIN=${WIN:-main}
+case "$WIN" in f4) PORT=9344 ;; f5) PORT=9345 ;; f1) PORT=9342 ;; *) PORT=9340 ;; esac
+PROFIL=$MAIN/.aurora/profil-mesure-speed-$WIN
+ANCIEN=${PASS_ANCIEN:-0}
+mkdir -p "$OUT"
+[ -f "$E" ] || { echo "aucun Aurora.exe dans $3"; exit 2; }
+[ -d "$MAIN/.aurora/profil-copie" ] || { echo "pas de copie du profil ($MAIN/.aurora/profil-copie)"; exit 2; }
+if tasklist //FI "IMAGENAME eq Aurora.exe" //NH 2>/dev/null | grep -qi aurora.exe; then
+    echo "un Aurora.exe tourne déjà : pas de mesure"; exit 3
+fi
+# joue: past the full-power note and an incomplete read (hugo-joue.sh). Without it, `if joue` would be false and the pass would measure
+# (window 4, 27 Nov 2026 at 18:05): no measure.
+. "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
+if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
+# GARDER_PROFIL=1: reuse the previous pass's profile, its image cache warm with what that pass showed (to tell a cold cache from a
+# slower app: the copy's cache holds what Hugo last saw, so a new order of a list starts cold there).
+if [ "${GARDER_PROFIL:-0}" = 1 ] && [ -d "$PROFIL" ]; then
+    COPIE="gardé"
+elif [ "$ANCIEN" = 1 ]; then
+    rm -rf "$PROFIL" && cp -r "$MAIN/.aurora/profil-copie" "$PROFIL" || { echo "copie du profil ratée"; exit 4; }
+    COPIE="copié (copie entière)"
+else
+    M=$(node "$HERE/mirror-profile.cjs" "$MAIN/.aurora/profil-copie" "$PROFIL" 2>&1) || { echo "copie du profil ratée : $M"; exit 4; }
+    echo "$M" > "$OUT/miroir-$N.json"
+    COPIE="copié (miroir $(echo "$M" | sed -n 's/.*"ms":\([0-9]*\).*/\1/p') ms)"
+fi
+rm -f "$PROFIL"/user-data/DevToolsActivePort
+# 3R-VERROUS-MIGRATION-MESUREE-SANS-ALERTE-F2 (window 2, 21 Dec 2026): the base's schema generation before the exe, read again after.
+GEN_AVANT=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
+echo "passage $N : profil $COPIE $(date +%T) ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
+PW=$(cygpath -w "$PROFIL")
+EW=$(cygpath -w "$E")
+(
+    powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
+        -File "$MAIN/notes/mesures-hooks/bureau-cache.ps1" \
+        -Bureau aurora-mesure-speed-$WIN -Dossier "$(dirname "$EW")" \
+        -Ligne "set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio"
+    echo "code $?"
+) > "$OUT/exe-$N.txt" 2>&1 &
+EXE=$!
+OPTION=""
+[ "${SANS_ANIMATIONS:-0}" = 1 ] && OPTION=--sans-animations
+node "$HERE/measure.cjs" $PORT "$OUT/passage-$N.json" $OPTION > "$OUT/passage-$N.txt" 2>&1
+code=$?
+if [ "$ANCIEN" = 1 ]; then
+    for i in $(seq 1 60); do kill -0 $EXE 2>/dev/null || break; sleep 1; done
+else
+    for i in $(seq 1 600); do kill -0 $EXE 2>/dev/null || break; sleep 0.1; done
+fi
+kill -0 $EXE 2>/dev/null && echo "l'exe ne s'est pas fermé en 60 s"
+if joue; then echo "Hugo a joué pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6; fi
+# An exe newer than the copy migrates it during the pass: the pass then measured that migration, not the app (21 Dec 2026: the copy at
+# generation 0, start-up 3815 ms instead of 528, taken for a regression for hours). Thrown away; two numbers, or nothing is judged.
+GEN_APRES=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
+case "$GEN_AVANT/$GEN_APRES" in
+    [0-9]*/[0-9]*)
+        if [ "$GEN_APRES" -gt "$GEN_AVANT" ]; then
+            echo "passage $N : MIGRATION MESURÉE — l'exe a monté la base du profil de la génération $GEN_AVANT à $GEN_APRES pendant le passage : jeté ; remettre .aurora/profil-copie au schéma de cet exe avant de mesurer"
+            rm -f "$OUT/passage-$N.json"
+            exit 7
+        fi
+        ;;
+esac
+echo "passage $N : mesure code $code, fin $(date +%T)"
+exit $code

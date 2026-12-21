@@ -1,0 +1,482 @@
+<div class="actor-view">
+    <!-- On a phone held upright the bar lies on the page's top; this pixel
+         tells it when the portrait reaches its foot (`actor-view.phone.scss`). -->
+    <div #barMark class="actor-view__bar-mark" aria-hidden="true"></div>
+    @if (isLoading()) {
+        <div class="actor-view__loading">
+            <mat-spinner diameter="48" />
+        </div>
+    } @else if (profile(); as person) {
+        @if (originItem(); as from) {
+            <!-- `.i1-fond` and `.i1-voile`: the sheet the viewer came from
+                 (its backdrop; the mock-up's drawing when TMDB has none). -->
+            <div
+                class="actor-view__origin-art"
+                [class.actor-view__origin-art--drawn]="!from.backdropUrl"
+                [style.background-image]="
+                    from.backdropUrl ? 'url(' + from.backdropUrl + ')' : null
+                "
+                aria-hidden="true"
+            ></div>
+            <div class="actor-view__origin-veil" aria-hidden="true"></div>
+            <p class="actor-view__origin-note">
+                {{
+                    'XTREAM.ACTOR_FROM_BACKDROP'
+                        | translate: { title: from.title }
+                }}
+            </p>
+        }
+        @if (originLine(); as line) {
+            <!-- `.i1-retour`: the workspace header keeps the Back itself. -->
+            <p class="actor-view__from">
+                {{ leadBeforeTitle(line.lead | translate)
+                }}<b>{{ line.title }}</b>
+                @if (line.role) {
+                    ·
+                    {{
+                        'XTREAM.ACTOR_FROM_ROLE'
+                            | translate: { role: line.role }
+                    }}
+                }
+                @if (line.billing; as billing) {
+                    ·
+                    <span
+                        [innerHTML]="billing.key | translate: billing.params"
+                    ></span>
+                }
+            </p>
+        }
+        <header class="actor-view__header">
+            @if (person.photoUrl) {
+                <img
+                    class="actor-view__photo"
+                    [src]="person.photoUrl"
+                    [alt]="person.name"
+                />
+            } @else {
+                <!-- No portrait on TMDB: the mock-up's silhouette. -->
+                <span
+                    class="actor-view__photo actor-view__photo--fallback"
+                    aria-hidden="true"
+                >
+                    <svg viewBox="0 0 196 262">
+                        <ellipse
+                            cx="98"
+                            cy="102"
+                            rx="44"
+                            ry="52"
+                            fill="#3b3043"
+                        />
+                        <path
+                            d="M54 92c2-40 26-58 46-58s44 16 44 56c-6-18-20-30-44-30s-40 12-46 32z"
+                            fill="#241c2b"
+                        />
+                        <path
+                            d="M14 262c6-62 40-92 84-92s78 30 84 92z"
+                            fill="#2a2231"
+                        />
+                    </svg>
+                </span>
+            }
+            <div class="actor-view__meta">
+                @if (career().length) {
+                    <p class="actor-view__career">
+                        @for (
+                            part of career();
+                            track part.key;
+                            let last = $last
+                        ) {
+                            {{ part.key ?? '' | translate: part.params }}
+                            @if (!last) {
+                                ·
+                            }
+                        }
+                    </p>
+                }
+                <h1>{{ person.name }}</h1>
+                @if (facts().length) {
+                    <ul class="actor-view__facts">
+                        @for (fact of facts(); track $index) {
+                            <li class="actor-view__fact">
+                                @if (fact.key) {
+                                    {{ fact.key | translate: fact.params }}
+                                } @else {
+                                    {{ fact.text }}
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (person.biography) {
+                    <p
+                        #bio
+                        id="actor-view-bio"
+                        class="actor-view__bio"
+                        [class.actor-view__bio--open]="bioOpen()"
+                        [attr.lang]="person.biographyLanguage ?? null"
+                    >
+                        {{ person.biography }}
+                    </p>
+                } @else {
+                    <!-- TMDB has none in any language asked: say so, rather
+                         than leave the viewer wondering (Hugo, TESTS.md). -->
+                    <p class="actor-view__bio actor-view__bio--none">
+                        {{ 'XTREAM.ACTOR_NO_BIOGRAPHY' | translate }}
+                    </p>
+                }
+                @if (
+                    resume() || (person.biography && (bioCut() || bioOpen()))
+                ) {
+                    <!-- `.i1-actions`: « ▶ Reprendre « X » », then the round
+                         button that opens the biography — no « 62 % vu ». -->
+                    <div class="actor-view__actions">
+                        @if (resume(); as film) {
+                            <button
+                                type="button"
+                                class="actor-view__resume"
+                                appSheetPrefetch
+                                (sheetPrefetch)="
+                                    itemPrefetch.emit({
+                                        item: film,
+                                        urgent: $event.urgent,
+                                    })
+                                "
+                                (click)="playClicked.emit(film)"
+                            >
+                                <svg
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 24 24"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M6 4l14 8-14 8z"
+                                        fill="currentColor"
+                                    />
+                                </svg>
+                                {{
+                                    'XTREAM.ACTOR_RESUME'
+                                        | translate: { title: film.title }
+                                }}
+                            </button>
+                        }
+                        @if (person.biography && (bioCut() || bioOpen())) {
+                            <button
+                                type="button"
+                                class="actor-view__bio-toggle"
+                                aria-controls="actor-view-bio"
+                                [attr.aria-expanded]="bioOpen()"
+                                (click)="toggleBio()"
+                            >
+                                <span class="actor-view__round">
+                                    <svg
+                                        width="18"
+                                        height="18"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="1.8"
+                                        stroke-linecap="round"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M5 6h14M5 12h14M5 18h9" />
+                                    </svg>
+                                </span>
+                                <span class="actor-view__hint">
+                                    {{
+                                        (bioOpen()
+                                            ? 'XTREAM.ACTOR_BIO_LESS'
+                                            : 'XTREAM.ACTOR_BIO_FULL'
+                                        ) | translate
+                                    }}
+                                </span>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        </header>
+
+        <!-- `.i1-rangee`: what the IPTV has, before the whole career. -->
+        @if (showIptvRow()) {
+            <section class="actor-view__row actor-view__row--iptv">
+                <div class="actor-view__row-head">
+                    <h2 class="actor-view__row-title">
+                        {{ 'XTREAM.ACTOR_IN_IPTV' | translate
+                        }}<span class="actor-view__count">{{
+                            iptvCounts().all
+                        }}</span>
+                    </h2>
+                    <ng-container
+                        [ngTemplateOutlet]="kindPills"
+                        [ngTemplateOutletContext]="{
+                            $implicit: iptvCounts(),
+                            kind: iptvKind,
+                        }"
+                    />
+                </div>
+                <div class="actor-view__cards actor-view__cards--rail">
+                    @for (card of iptvVisible(); track card.key) {
+                        <ng-container
+                            [ngTemplateOutlet]="cardView"
+                            [ngTemplateOutletContext]="{ $implicit: card }"
+                        />
+                    }
+                </div>
+            </section>
+        }
+
+        <!-- Frame 2: « Toute sa filmographie », the best known first. -->
+        <section class="actor-view__row">
+            <div class="actor-view__row-head">
+                <h2 class="actor-view__row-title">
+                    {{ 'XTREAM.ACTOR_ALL_FILMOGRAPHY' | translate
+                    }}<span class="actor-view__count">{{
+                        allCounts().all
+                    }}</span>
+                </h2>
+                <ng-container
+                    [ngTemplateOutlet]="kindPills"
+                    [ngTemplateOutletContext]="{
+                        $implicit: allCounts(),
+                        kind: allKind,
+                    }"
+                />
+                @if (showSplit() || sortedByFame()) {
+                    <span class="actor-view__split">
+                        @if (showSplit()) {
+                            {{
+                                'XTREAM.ACTOR_SPLIT'
+                                    | translate
+                                        : {
+                                              inIptv: allCounts().inIptv,
+                                              rest:
+                                                  allCounts().all -
+                                                  allCounts().inIptv,
+                                          }
+                            }}
+                        }
+                        @if (showSplit() && sortedByFame()) {
+                            ·
+                        }
+                        @if (sortedByFame()) {
+                            {{ 'XTREAM.ACTOR_BY_FAME' | translate }}
+                        }
+                    </span>
+                }
+                @if (showScopeToggle()) {
+                    <span class="actor-view__scopes">
+                        <button
+                            type="button"
+                            class="actor-view__pill actor-view__scope"
+                            [class.actor-view__pill--chosen]="
+                                scope() === 'portal'
+                            "
+                            [attr.aria-pressed]="scope() === 'portal'"
+                            (click)="scopeChanged.emit('portal')"
+                        >
+                            {{ 'XTREAM.ACTOR_SCOPE_THIS_PORTAL' | translate }}
+                        </button>
+                        <button
+                            type="button"
+                            class="actor-view__pill actor-view__scope"
+                            [class.actor-view__pill--chosen]="
+                                scope() === 'global'
+                            "
+                            [attr.aria-pressed]="scope() === 'global'"
+                            (click)="scopeChanged.emit('global')"
+                        >
+                            {{ 'XTREAM.ACTOR_SCOPE_ALL_PORTALS' | translate }}
+                        </button>
+                    </span>
+                }
+            </div>
+            @if (matchingVisible()) {
+                <!-- Until the matches land every card would read « Pas dans
+                     ton IPTV », and a click would open the search for a
+                     title the next tick resolves. -->
+                <div class="actor-view__matching">
+                    <mat-spinner diameter="32" />
+                </div>
+            } @else if (allVisible().length === 0) {
+                <p class="actor-view__empty">
+                    {{ 'XTREAM.ACTOR_NO_RESULTS' | translate }}
+                </p>
+            } @else {
+                <div class="actor-view__cards actor-view__cards--grid">
+                    @for (card of allVisible(); track card.key) {
+                        <ng-container
+                            [ngTemplateOutlet]="cardView"
+                            [ngTemplateOutletContext]="{ $implicit: card }"
+                        />
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>
+
+<!-- « Tout · 48 », « Films · 41 », « Séries · 7 »: shown when both kinds
+     are there, each row with its own choice. -->
+<ng-template #kindPills let-counts let-kind="kind">
+    @if (counts.movie > 0 && counts.tv > 0) {
+        <span class="actor-view__pills">
+            <button
+                type="button"
+                class="actor-view__pill actor-view__kind"
+                [class.actor-view__pill--chosen]="kind() === 'all'"
+                [attr.aria-pressed]="kind() === 'all'"
+                (click)="kind.set('all')"
+            >
+                {{ 'XTREAM.ACTOR_KIND_ALL' | translate: { count: counts.all } }}
+            </button>
+            <button
+                type="button"
+                class="actor-view__pill actor-view__kind"
+                [class.actor-view__pill--chosen]="kind() === 'movie'"
+                [attr.aria-pressed]="kind() === 'movie'"
+                (click)="kind.set('movie')"
+            >
+                {{
+                    'XTREAM.ACTOR_KIND_MOVIES'
+                        | translate: { count: counts.movie }
+                }}
+            </button>
+            <button
+                type="button"
+                class="actor-view__pill actor-view__kind"
+                [class.actor-view__pill--chosen]="kind() === 'tv'"
+                [attr.aria-pressed]="kind() === 'tv'"
+                (click)="kind.set('tv')"
+            >
+                {{
+                    'XTREAM.ACTOR_KIND_SERIES_COUNT'
+                        | translate: { count: counts.tv }
+                }}
+            </button>
+        </span>
+    }
+</ng-template>
+
+<!-- `.carte`: the poster (or the drawn stand-in with the name), the title,
+     the grey line; then whether the IPTV has it, once that is known. -->
+<ng-template #cardView let-card>
+    <div
+        class="actor-card"
+        [class.actor-card--off]="
+            showAvailabilityFilter() && !card.item.available
+        "
+    >
+        <button
+            type="button"
+            class="actor-card__open"
+            [title]="
+                card.item.character
+                    ? card.item.title + ' — ' + card.item.character
+                    : card.item.title
+            "
+            appSheetPrefetch
+            (sheetPrefetch)="
+                itemPrefetch.emit({ item: card.item, urgent: $event.urgent })
+            "
+            (click)="itemClicked.emit(card.item)"
+        >
+            <span class="actor-card__poster" [attr.data-tone]="card.tone">
+                @if (card.item.posterUrl) {
+                    <img
+                        class="actor-card__image"
+                        [src]="card.item.posterUrl"
+                        alt=""
+                        loading="lazy"
+                    />
+                } @else {
+                    <span class="actor-card__name">{{ card.item.title }}</span>
+                }
+                @if (card.badge === 'origin') {
+                    <span class="actor-card__badge actor-card__badge--origin">{{
+                        'XTREAM.ACTOR_FROM_HERE' | translate
+                    }}</span>
+                } @else if (card.badge === 'disk') {
+                    <span class="actor-card__badge actor-card__badge--disk">{{
+                        'XTREAM.ACTOR_ON_DISK' | translate
+                    }}</span>
+                } @else if (card.badge === 'new') {
+                    <span class="actor-card__badge actor-card__badge--new">{{
+                        'XTREAM.ACTOR_NEW' | translate
+                    }}</span>
+                }
+                @if (card.progress !== null) {
+                    <!-- A bar, never a figure (Hugo, 20 Nov 2026, 04:11). -->
+                    <span class="actor-card__bar" aria-hidden="true"
+                        ><i [style.width.%]="card.progress"></i
+                    ></span>
+                }
+            </span>
+            <span class="actor-card__meta">
+                <span class="actor-card__title">{{ card.item.title }}</span>
+                @if (card.subline.length) {
+                    <span class="actor-card__sub">
+                        @for (
+                            part of card.subline;
+                            track $index;
+                            let last = $last
+                        ) {
+                            @if (part.tone === 'watched') {
+                                <em class="actor-card__watched">{{
+                                    part.key ?? '' | translate
+                                }}</em>
+                            } @else if (part.key) {
+                                {{ part.key | translate }}
+                            } @else {
+                                {{ part.text }}
+                            }
+                            @if (!last) {
+                                ·
+                            }
+                        }
+                    </span>
+                }
+            </span>
+        </button>
+        @if (showAvailabilityFilter()) {
+            <div class="actor-card__dispo">
+                @if (card.item.available) {
+                    <span class="actor-card__iptv">{{
+                        card.item.availableIn ??
+                            ('XTREAM.ACTOR_IN_IPTV' | translate)
+                    }}</span>
+                    <button
+                        type="button"
+                        class="actor-card__play"
+                        [attr.aria-label]="
+                            'XTREAM.ACTOR_PLAY_TITLE'
+                                | translate: { title: card.item.title }
+                        "
+                        appSheetPrefetch
+                        (sheetPrefetch)="
+                            itemPrefetch.emit({
+                                item: card.item,
+                                urgent: $event.urgent,
+                            })
+                        "
+                        (click)="playClicked.emit(card.item)"
+                    >
+                        <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                        >
+                            <path d="M6 4l14 8-14 8z" fill="currentColor" />
+                        </svg>
+                        {{ 'XTREAM.ACTOR_PLAY' | translate }}
+                    </button>
+                } @else {
+                    <span class="actor-card__absent">{{
+                        'XTREAM.ACTOR_NOT_IN_IPTV' | translate
+                    }}</span>
+                }
+            </div>
+        }
+    </div>
+</ng-template>

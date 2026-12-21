@@ -1,0 +1,160 @@
+@use '../../../../styles/focus-ring';
+
+// Shared look of the metadata/status tags on multi-source rows. A mixin
+// rather than a global class: the row and the copy-row are separate components
+// under emulated encapsulation, and each needs the rules inside its own scope.
+// The old Aurora's « .tag » (`styles.css:5959-5967`).
+@mixin source-tag-base {
+    .source-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        box-sizing: border-box;
+        font-size: 10px;
+        letter-spacing: 0.03em;
+        line-height: 1.5;
+        border-radius: 4px;
+        padding: 1px 5px;
+        border: 1px solid var(--app-separator);
+        color: var(--app-eyebrow-color);
+        background: var(--app-widget-bg);
+        white-space: nowrap;
+
+        &--ok {
+            border-color: transparent;
+            color: var(--vod-source-ok-fg);
+            background: var(--vod-source-ok-bg);
+        }
+
+        &--warn {
+            border-color: transparent;
+            color: var(--vod-source-warn-fg);
+            background: var(--vod-source-warn-bg);
+        }
+
+        &--bad {
+            border-color: transparent;
+            color: var(--vod-source-bad-fg);
+            background: var(--vod-source-bad-bg);
+        }
+    }
+
+    .source-tag__icon {
+        font-size: 12px;
+        width: 12px;
+        height: 12px;
+        line-height: 12px;
+    }
+
+    .source-tag__spinner {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        border: 1.5px solid color-mix(in srgb, currentColor 30%, transparent);
+        border-top-color: currentColor;
+        animation: vod-source-spin 0.7s linear infinite;
+    }
+
+    @keyframes vod-source-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .source-tag__spinner {
+            animation-duration: 2.4s;
+        }
+    }
+}
+
+// What the current source says after its name: « Actuelle » in grey, as the
+// old « · actuel »; « En lecture » in the accent, while a player runs.
+@mixin source-badge {
+    flex: none;
+    color: var(--app-eyebrow-color);
+    font-size: 12px;
+
+    &--live {
+        color: var(--app-selection-text-color);
+        font-weight: 600;
+    }
+}
+
+// The old « .btn.small », one size down to fit a row: « Lire ici »; its quiet
+// form (« Épingler », « Vérifier ») shows no frame until the mouse is on it.
+@mixin source-action($button) {
+    #{$button} {
+        padding: 4px 9px;
+        box-sizing: border-box;
+        border: 1px solid var(--app-separator);
+        border-radius: 9px;
+        background: var(--app-widget-bg);
+        color: var(--app-on-surface);
+        font: inherit;
+        font-size: 12px;
+        line-height: 1.5;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+            color 0.15s ease,
+            background 0.15s ease,
+            border-color 0.15s ease;
+
+        &--quiet {
+            border-color: transparent;
+            background: transparent;
+            color: var(--app-eyebrow-color);
+        }
+
+        &:hover {
+            border-color: var(--app-selection-color);
+            background: var(--app-card-hover-bg);
+            color: var(--app-on-surface);
+        }
+
+        &.is-active {
+            border-color: transparent;
+            background: color-mix(
+                in srgb,
+                var(--app-selection-color) 16%,
+                transparent
+            );
+            color: var(--app-selection-text-color);
+            font-weight: 600;
+        }
+
+        &:focus-visible {
+            @include focus-ring.focus-ring-declarations;
+        }
+    }
+}
+
+// Feature-specific status colours. Light theme is the default (no .dark-theme
+// class on body); the dark overrides follow, mirroring the pattern in
+// libs/ui/styles/_detail-view.scss. The handoff's dark values are far too
+// light on a white surface, so light theme uses darker equivalents that clear
+// ~4.5:1 against the tinted tag background.
+@mixin source-tag-theme-vars {
+    :host {
+        --vod-source-ok-fg: #15803d;
+        --vod-source-ok-bg: rgba(21, 128, 61, 0.1);
+        --vod-source-warn-fg: #b45309;
+        --vod-source-warn-bg: rgba(180, 83, 9, 0.1);
+        --vod-source-bad-fg: #b91c1c;
+        --vod-source-bad-bg: rgba(185, 28, 28, 0.1);
+        --vod-source-lang-fg: #6d4fc4;
+        --vod-source-lang-bg: rgba(109, 79, 196, 0.1);
+    }
+
+    :host-context(.dark-theme) {
+        --vod-source-ok-fg: #4ade80;
+        --vod-source-ok-bg: rgba(74, 222, 128, 0.1);
+        --vod-source-warn-fg: #ffcf99;
+        --vod-source-warn-bg: rgba(255, 207, 153, 0.1);
+        --vod-source-bad-fg: #ff9aa6;
+        --vod-source-bad-bg: rgba(255, 91, 110, 0.1);
+        --vod-source-lang-fg: #b599ff;
+        --vod-source-lang-bg: rgba(181, 153, 255, 0.1);
+    }
+}

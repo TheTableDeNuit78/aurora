@@ -1,0 +1,80 @@
+:host {
+    display: block;
+}
+
+textarea {
+    min-height: 140px;
+}
+
+.auto-import__privacy,
+.auto-import__empty,
+.auto-import__candidate-note {
+    margin: 0;
+    color: var(--app-muted-color);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.auto-import__privacy {
+    color: var(--app-faint-color, var(--app-muted-color));
+}
+
+// What was found: the frame of the app's other boxes (`channel-dialog`,
+// « Choisir le bon guide »), a grey name and its value on each line.
+.auto-import__candidate {
+    padding: 9px 12px;
+    border: 1px solid var(--app-separator);
+    border-radius: 9px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+// On a phone the button goes under the name rather than out of the frame.
+.auto-import__candidate-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+}
+
+// Named: a Material dialog's body imposes its own grey on what inherits.
+.auto-import__candidate-title {
+    color: var(--app-on-surface);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.auto-import__confidence {
+    margin-inline-end: auto;
+    color: var(--app-muted-color);
+}
+
+.auto-import__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 6px 0 0;
+}
+
+.auto-import__row {
+    display: flex;
+    gap: 12px;
+
+    dt {
+        flex: 0 0 110px;
+        color: var(--app-muted-color);
+    }
+
+    // An address has no space to break at.
+    dd {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        color: var(--app-on-surface);
+        overflow-wrap: anywhere;
+    }
+}
+
+.auto-import__candidate-note {
+    margin-top: 6px;
+}

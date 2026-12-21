@@ -1,0 +1,163 @@
+<div class="epg-dialog">
+    <div
+        class="epg-dialog__body"
+        tabindex="0"
+        role="region"
+        [attr.aria-label]="epgProgram.title"
+        cdkFocusInitial
+    >
+        <!-- `.i2-fiche .sur`: « chaîne · jour · heures · durée ». -->
+        <div class="epg-dialog__meta">
+            @if (channelLogo && !logoFailed) {
+                <img
+                    class="epg-dialog__logo"
+                    [src]="channelLogo"
+                    alt=""
+                    (error)="logoFailed = true"
+                />
+            }
+            @if (channelName) {
+                <span class="epg-dialog__chan">{{ channelName }}</span>
+            }
+            <span>{{
+                startMs | date: 'EEE d MMM' : '' : currentLocale()
+            }}</span>
+            <span
+                >{{ startMs | date: 'HH:mm' }} –
+                {{ stopMs | date: 'HH:mm' }}</span
+            >
+            @if (duration) {
+                <span>{{ duration }}</span>
+            }
+        </div>
+
+        <h2 mat-dialog-title class="epg-dialog__title">
+            {{ epgProgram.title }}
+        </h2>
+
+        @if (
+            epgProgram.category || epgProgram.episodeNum || epgProgram.rating
+        ) {
+            <div class="epg-dialog__tags">
+                @if (epgProgram.category) {
+                    <span class="epg-dialog__tag">{{
+                        epgProgram.category
+                    }}</span>
+                }
+                @if (epgProgram.episodeNum) {
+                    <span class="epg-dialog__tag"
+                        >{{ 'EPG.PROGRAM_DIALOG.EPISODE' | translate }}
+                        {{ epgProgram.episodeNum }}</span
+                    >
+                }
+                @if (epgProgram.rating) {
+                    <span class="epg-dialog__tag"
+                        >{{
+                            'EPG.PROGRAM_DIALOG.PARENTAL_RATING_SYSTEM'
+                                | translate
+                        }}
+                        {{ epgProgram.rating }}</span
+                    >
+                }
+            </div>
+        }
+
+        @if (epgProgram.desc) {
+            <p class="epg-dialog__desc">{{ epgProgram.desc }}</p>
+        }
+
+        @if (
+            dialogData.archiveUrlAvailable ||
+            dialogData.archiveDownloadAvailable
+        ) {
+            <!-- Archive tools sit with their notice, so the footer below keeps
+                 one row: the dismiss first, the primary action last. -->
+            <div class="epg-dialog__archive">
+                @if (dialogData.archiveUrlAvailable) {
+                    <p class="epg-dialog__note">
+                        {{
+                            'EPG.PROGRAM_DIALOG.ARCHIVE_URL_NOTICE' | translate
+                        }}
+                    </p>
+                }
+                <div class="epg-dialog__tools">
+                    @if (dialogData.archiveUrlAvailable) {
+                        <button
+                            type="button"
+                            class="epg-dialog__btn"
+                            data-testid="copy-catchup-url"
+                            [mat-dialog-close]="'copy-catchup-url'"
+                        >
+                            <mat-icon svgIcon="content_copy" />
+                            {{
+                                'EPG.PROGRAM_DIALOG.COPY_ARCHIVE_URL'
+                                    | translate
+                            }}
+                        </button>
+                    }
+                    @if (dialogData.archiveDownloadAvailable) {
+                        <button
+                            type="button"
+                            class="epg-dialog__btn"
+                            data-testid="download-catchup"
+                            [mat-dialog-close]="'download-catchup'"
+                        >
+                            <mat-icon svgIcon="download" />
+                            {{
+                                'EPG.PROGRAM_DIALOG.DOWNLOAD_ARCHIVE'
+                                    | translate
+                            }}
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+        @if (archiveUnavailableNote) {
+            <p class="epg-dialog__note">
+                {{ 'EPG.TIMELINE.ARCHIVE_UNAVAILABLE_NOTE' | translate }}
+            </p>
+        }
+        <div class="epg-dialog__actions">
+            <button
+                type="button"
+                class="epg-dialog__btn epg-dialog__close"
+                mat-dialog-close
+            >
+                {{ 'HOME.PLAYLISTS.INFO_DIALOG.CLOSE' | translate }}
+            </button>
+            <!-- Idea 17 (CHOISIES.md:82): a programme on air the archive
+                 still holds from its start, beside « Regarder », which stays
+                 the main one. -->
+            @if (primaryAction === 'live' && dialogData.startOver) {
+                <button
+                    type="button"
+                    class="epg-dialog__btn"
+                    data-testid="start-over"
+                    [mat-dialog-close]="'start-over'"
+                >
+                    <mat-icon svgIcon="replay" />
+                    {{ 'EPG.GUIDE.START_OVER' | translate }}
+                </button>
+            }
+            @if (primaryAction === 'live') {
+                <button
+                    type="button"
+                    class="epg-dialog__btn epg-dialog__btn--primary"
+                    [mat-dialog-close]="'live'"
+                >
+                    <mat-icon svgIcon="play_arrow" />
+                    {{ 'EPG.TIMELINE.WATCH_LIVE' | translate }}
+                </button>
+            } @else if (primaryAction === 'timeshift') {
+                <button
+                    type="button"
+                    class="epg-dialog__btn epg-dialog__btn--primary"
+                    [mat-dialog-close]="'timeshift'"
+                >
+                    <mat-icon svgIcon="replay" />
+                    {{ 'EPG.TIMELINE.WATCH_FROM_START' | translate }}
+                </button>
+            }
+        </div>
+    </div>
+</div>

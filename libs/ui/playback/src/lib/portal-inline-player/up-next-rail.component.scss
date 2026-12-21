@@ -1,0 +1,131 @@
+@use '../fullscreen-episode-panel/episode-row' as row;
+@use '../player-controls/player-palette' as palette;
+
+// The panel docked on the stage's right column: the frame of the app's
+// dialogs (`--app-dialog-*`, which only Aurora declares), as the fullscreen
+// panel's, around the same rows (`_episode-row.scss`). C531 A, 19 Dec 2026.
+// Watch progress takes the player's `--pc-progress`, so an episode's bar
+// matches the dock's Up next card.
+:host {
+    @include palette.progress-token;
+    @include palette.focus-ring-token;
+    display: block;
+    height: 100%;
+    min-height: 0;
+}
+
+.up-next {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
+    border: 1px solid var(--app-dialog-edge, var(--app-separator));
+    border-radius: var(--app-dialog-radius, 14px);
+    background: var(--app-dialog-bg, var(--app-widget-bg));
+    color: var(--app-heading-color, #eeeef2);
+    // The square rows and their scrollbar follow the rounded corners.
+    overflow: hidden;
+}
+
+// The title of the app's dialogs, on the line the rows hang from.
+.up-next__heading {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--app-separator);
+    font-size: var(--app-dialog-title-size, 15px);
+    font-weight: var(--app-dialog-title-weight, 700);
+    letter-spacing: var(--app-dialog-title-tracking, normal);
+    line-height: var(--app-dialog-title-line-height, 1.5);
+    color: inherit;
+}
+
+// S2-8: it opens on the playing row, the episodes before it above.
+.up-next__list {
+    @include row.list;
+}
+
+// ─── Row ─────────────────────────────────────────────────────────────────────
+
+// Two columns, not the panel's three: the rail is 320 to 440px wide and its
+// code says the season too (« S01E02 »), so it sits above the name.
+.up-next__item {
+    @include row.item(112px minmax(0, 1fr));
+}
+
+.up-next__item--playing {
+    @include row.playing;
+}
+
+.up-next__thumb {
+    @include row.thumb;
+}
+
+.up-next__still {
+    @include row.still;
+}
+
+.up-next__number {
+    @include row.number;
+}
+
+.up-next__play {
+    @include row.play;
+}
+
+.up-next__item:hover .up-next__play,
+.up-next__item:focus-visible .up-next__play,
+.up-next__item--playing .up-next__play {
+    @include row.play-shown;
+}
+
+.up-next__play-glyph {
+    @include row.play-glyph;
+}
+
+.up-next__watched {
+    @include row.watched;
+}
+
+.up-next__progress {
+    @include row.progress;
+}
+
+.up-next__progress-bar {
+    display: block;
+    height: 100%;
+    background: var(--pc-progress);
+}
+
+// ─── Text ────────────────────────────────────────────────────────────────────
+
+.up-next__meta {
+    @include row.meta;
+}
+
+.up-next__label {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    align-items: baseline;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--app-series-episode-number, var(--app-muted-color));
+    font-variant-numeric: tabular-nums;
+}
+
+.up-next__now-playing {
+    @include row.now-playing;
+}
+
+.up-next__title {
+    @include row.title;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .up-next__item,
+    .up-next__play {
+        transition: none;
+    }
+}

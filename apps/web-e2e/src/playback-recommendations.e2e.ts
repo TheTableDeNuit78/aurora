@@ -1,0 +1,138 @@
+import { m3uChannel } from './m3u-channels.helpers';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { expectActiveSource, openAddPlaylist } from './workspace-bar.helpers';
+
+const FIXTURE_DIR = join(__dirname, 'fixtures/playback');
+const FIXTURE_HOST = 'https://playback-fixture.local';
+const FATAL_HLS_PLAYLIST = [
+    '#EXTM3U',
+    '#EXTINF:-1 tvg-id="fatal-hls" group-title="Playback",Fatal HLS',
+    `${FIXTURE_HOST}/fatal-media.m3u8`,
+].join('\n');
+
+const PLAYBACK_FIXTURES = new Map([
+    [
+        '/fatal-media.m3u8',
+        {
+            body: readFileSync(join(FIXTURE_DIR, 'fatal-media.m3u8')),
+            contentType: 'application/vnd.apple.mpegurl',
+        },
+    ],
+    [
+        '/corrupt.ts',
+        {
+            body: readFileSync(join(FIXTURE_DIR, 'corrupt.ts')),
+            contentType: 'video/mp2t',
+        },
+    ],
+]);
+
+test.use({
+    launchOptions: {
+        args: ['--autoplay-policy=no-user-gesture-required'],
+    },
+    serviceWorkers: 'block',
+});
+
+test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'HLS recovery coverage targets Chromium'
+);
+
+async function servePlaybackFixtures(page: Page): Promise<void> {
+    await page.route(`${FIXTURE_HOST}/**`, async (route) => {
+        const fixture = PLAYBACK_FIXTURES.get(
+            new URL(route.request().url()).pathname
+        );
+        if (!fixture) {
+            await route.fulfill({
+                status: 404,
+                contentType: 'text/plain',
+                body: 'not found',
+            });
+            return;
+        }
+
+        await route.fulfill({
+            status: 200,
+            contentType: fixture.contentType,
+            body: fixture.body,
+        });
+    });
+}
+
+async function openSettings(page: Page): Promise<void> {
+    await page.getByRole('link', { name: 'Open settings' }).click();
+    // The bare settings URL redirects to the summary; the player rows live
+    // on the playback section page, behind its card.
+    await page.waitForURL(/\/workspace\/settings\/overview$/);
+    await expect(
+        page.getByRole('button', { name: 'Back', exact: true })
+    ).toBeVisible();
+    await page.locator('[data-test-id="settings-section-playback"]').click();
+    await page.waitForURL(/\/workspace\/settings\/playback$/);
+}
+
+async function expectHtml5Player(page: Page): Promise<void> {
+    // C316 b, 3R-LECTEURS-HTML5-SEUL-F5: HTML5 is the only player and
+    // Settings no longer offers a choice: nothing to pick nor to save. Its
+    // shared controls row shows once the saved settings are in the form.
+    await expect(
+        page.locator('[data-test-id="web-player-shared-controls-setting"]')
+    ).toBeVisible();
+    await expect(
+        page.locator('[data-test-id="select-video-player"]')
+    ).toHaveCount(0);
+}
+
+async function importFatalHlsPlaylist(page: Page): Promise<void> {
+    await openAddPlaylist(page);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await dialog
+        .getByLabel('Insert m3u(8) playlist as text')
+        .fill(FATAL_HLS_PLAYLIST);
+    await Promise.all([
+        page.waitForURL(/\/workspace\/playlists\/.+\/all$/),
+        dialog
+            .getByRole('button', { name: 'Add playlist', exact: true })
+            .click(),
+    ]);
+    await expectActiveSource(page, { detail: '1 channel' });
+}
+
+test('@web @m3u @playback a fatal HLS error offers no other inline player (C318 c)', async ({
+    page,
+}) => {
+    await servePlaybackFixtures(page);
+    await page.goto('/');
+
+    await openSettings(page);
+    await expectHtml5Player(page);
+    // Back from a settings page is their summary, then the dashboard.
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+    await back.click();
+    await page.waitForURL(/\/workspace\/settings\/overview$/);
+    await back.click();
+    await page.waitForURL(/\/workspace\/dashboard$/);
+
+    await importFatalHlsPlaylist(page);
+    await m3uChannel(page, 'Fatal HLS').click();
+
+    const banner = page.locator('[data-test-id="playback-diagnostic-banner"]');
+    await expect(banner).toBeVisible({ timeout: 15_000 });
+    await expect(
+        banner.locator('[data-test-id="playback-diagnostic-details"]')
+    ).toContainText(
+        /HLS\.js[\s\S]*type=mediaError[\s\S]*details=fragParsingError[\s\S]*disposition=fatal/
+    );
+    // C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »): HTML5 is
+    // the one inline player; the web has no other player to offer.
+    await expect(
+        page.locator('[data-test-id^="playback-recommendation-"]')
+    ).toHaveCount(0);
+});

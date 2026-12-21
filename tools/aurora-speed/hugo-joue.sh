@@ -1,0 +1,55 @@
+# Sourced by the speed benches (needs MAIN, the main `nouvelle-aurora` folder): `joue` succeeds when Hugo plays — or when nobody can
+# tell. No speed measure while he plays (Hugo, 26 Nov 2026 at 01:00: « je vais joue ca va fausser des trucs »). Window 1, 27 Nov 2026.
+# Three holes of reading `.claude/hooks/mode-jeu.cjs` once and trusting "jeu":false (seen during his game of 27 Nov, 17:52-18:10):
+#   - the full-power note (`.aurora/pleine-puissance.json`, "pleine puissance" said by Hugo: all cores for 12 h) makes mode-jeu answer
+#     "jeu":false without looking at the games — so it reads here a note that never exists, and looks at the games themselves
+#     (refusing the note instead would stop every measure for 12 h after « je ne joue plus »);
+#   - about one read in eight does not read the GPU and says "jeu":false with "incomplet":true while RocketLeague takes 76 % of it
+#     (12 of 110, window 5, 18:09-18:13): such a read tells nothing;
+#   - a read in full can say "jeu":false in the middle of his game (window 5, 18:08:26: 1 of 10; 0 of 98 more): one dip.
+# So: free only after two reads in full that say "jeu":false (four reads at most; a game seen ends it); and a game that mode-jeu
+# saw less than 60 s ago (its guard, `.aurora/mode-jeu.json`, written by the heavy commands of every window; GARDE_MS of
+# mode-jeu.cjs) means he plays, without reading. No answer at all tells nothing either.
+# Each « he plays » says why on stderr, with the line that decided (window 1, 27 Nov 2026 at 21:06: a pass refused at 21:01 kept no
+# reason, and nothing could tell a game from a read that came back incomplete).
+# Test: node --test tools/aurora-speed/hugo-joue.test.cjs
+HUGO_JOUE_MODE_JEU=${HUGO_JOUE_MODE_JEU:-$MAIN/.claude/hooks/mode-jeu.cjs}
+HUGO_JOUE_GARDE=${HUGO_JOUE_GARDE:-$MAIN/.aurora/mode-jeu.json}
+# Two windows of 1 s per call by default (window 4's `--lectures 2`, 5463b5ea9: one PowerShell and one PDH start for both; measured on
+# 27 Nov 2026 at 21:38, 5 rounds each: 3 040 ms for one call against 4 119 for two). The two windows cover 2 s in a row instead of
+# 2.9 s; the two reads after each pass, ~20 s later, still guard the pass. Set but empty: one read per call (the tests; an older mode-jeu
+# that does not know the flag gives one line anyway).
+HUGO_JOUE_ARGS=${HUGO_JOUE_ARGS---lectures 2}
+joue() {
+    local r i sortie libres=0 lignes=""
+    if node -e 'const fs = require("fs"); let g = null; try { g = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch {} const age = g && typeof g.t === "number" ? Date.now() - g.t : -1; process.exit(g && g.jeu === true && age >= 0 && age < 60000 ? 0 : 1);' "$HUGO_JOUE_GARDE" 2>/dev/null; then
+        echo "joue : un jeu gardé il y a moins de 60 s ($(head -c 300 "$HUGO_JOUE_GARDE" 2>/dev/null))" >&2
+        return 0
+    fi
+    # One call can give several reads (HUGO_JOUE_ARGS, e.g. `--lectures 2`): each decision line (` {"jeu":…}`, after the raw read
+    # `{"etat":…}`) is one read, judged in order by the same rule; four reads at most. No decision line: one read without answer.
+    i=0
+    while [ "$i" -lt 4 ]; do
+        sortie=$(AURORA_PLEINE_PUISSANCE="$MAIN/.aurora/aucune-note-pleine-puissance-pour-les-mesures.json" node "$HUGO_JOUE_MODE_JEU" $HUGO_JOUE_ARGS 2>/dev/null | grep -aE '^ *\{"jeu":' || true)
+        while IFS= read -r r; do
+            [ "$i" -lt 4 ] || break
+            i=$((i + 1))
+            r=${r#"${r%%[! ]*}"}
+            lignes="$lignes
+  lecture $i : ${r:-(aucune réponse)}"
+            case "$r" in
+                *'"jeu":true'*)
+                    echo "joue : un jeu vu à la lecture $i$lignes" >&2
+                    return 0
+                    ;;
+                *'"incomplet":true'*) ;;
+                *'"jeu":false'*)
+                    libres=$((libres + 1))
+                    [ "$libres" -ge 2 ] && return 1
+                    ;;
+            esac
+        done <<< "$sortie"
+    done
+    echo "joue : 4 lectures sans deux libres en entier$lignes" >&2
+    return 0
+}

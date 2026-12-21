@@ -1,0 +1,607 @@
+/* The host covers the player and is the panel's size container, so spacing
+ * and the short-player rules follow the player box rather than the window:
+ * the M3U inline player above its EPG panel is about 400px tall in a 720px
+ * window, and a sidebar can leave it barely wider than the 760px breakpoint.
+ * Aurora's own look (3R-ECRANS-IPTVNATOR-TOUS-SUPPRIMER-OU-REFAIRE-F5): the
+ * former app's centred error (`PlayerHost.tsx`, `.phError`) in the colours and
+ * pills of « Compte plein » (`account-full-sheet.component.scss`). Always
+ * dark, over the picture, whatever the application theme. */
+:host {
+    --diagnostic-ink: #eeeef2;
+    --diagnostic-soft: #b6b6c4;
+    --diagnostic-second: #9494a4;
+    --diagnostic-line: #3a3a47;
+    --app-focus-ring: #957bff;
+
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    container: playback-diagnostic / size;
+}
+
+/* Opaque: the player's loading ring stays alive underneath. */
+.web-player-diagnostic {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    padding: clamp(24px, 6cqb, 64px) clamp(20px, 6cqi, 72px);
+    overflow: auto;
+    background:
+        radial-gradient(
+            80% 60% at 50% 0%,
+            rgb(124 92 255 / 12%),
+            transparent 70%
+        ),
+        #0b0b0f;
+    color: var(--diagnostic-ink);
+    text-align: center;
+}
+
+.web-player-diagnostic button,
+.web-player-diagnostic summary {
+    app-region: no-drag;
+}
+
+.web-player-diagnostic__content {
+    width: min(100%, 640px);
+    min-width: 0;
+    /* Centres the content while it fits. Unlike align-items: center, the auto
+     * margins never go negative, so content taller than the player starts at
+     * the top and the rest stays reachable by scrolling. */
+    margin: auto;
+}
+
+.web-player-diagnostic__badge {
+    display: inline-flex;
+    max-width: 100%;
+    box-sizing: border-box;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 16px;
+    background: rgb(242 179 74 / 14%);
+    color: #f2b34a;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.web-player-diagnostic__badge mat-icon {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    font-size: 15px;
+}
+
+.web-player-diagnostic__badge span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.web-player-diagnostic__headline {
+    margin: 18px 0 0;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+.web-player-diagnostic__description {
+    margin-top: 12px;
+    color: var(--diagnostic-soft);
+    font-size: 15px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+}
+
+.web-player-diagnostic__codec-hint {
+    margin-top: 10px;
+    color: var(--diagnostic-second);
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+.web-player-diagnostic__recommendations {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 26px;
+}
+
+.web-player-diagnostic__recommendations:empty {
+    display: none;
+}
+
+.web-player-diagnostic__alternatives {
+    /* The diagnostic surface is always dark, independent of the application
+     * theme. Map every source-row surface and foreground locally so light-theme
+     * app tokens cannot leak dark text into this overlay. */
+    --playback-diagnostic-source-surface: #1a1a22;
+    --playback-diagnostic-source-foreground: #eeeef2;
+    --playback-diagnostic-source-muted: #b6b6c4;
+    --playback-diagnostic-source-accent: #957bff;
+    --playback-diagnostic-source-accent-text: #b9a8ff;
+    --playback-diagnostic-source-hover: #24242e;
+    --playback-diagnostic-source-selected: #2a2348;
+    --playback-diagnostic-source-border: #6e6e82;
+    --playback-diagnostic-source-ok-foreground: #4ade80;
+    --playback-diagnostic-source-ok-surface: #16321f;
+    --playback-diagnostic-source-warn-foreground: #f2b34a;
+    --playback-diagnostic-source-warn-surface: #38290f;
+    --playback-diagnostic-source-bad-foreground: #ff8a96;
+    --playback-diagnostic-source-bad-surface: #3a1a20;
+    --app-on-surface: var(--playback-diagnostic-source-foreground);
+    --app-eyebrow-color: var(--playback-diagnostic-source-muted);
+    --app-card-hover-bg: var(--playback-diagnostic-source-hover);
+    --app-selection-color: var(--playback-diagnostic-source-accent);
+    --app-selection-text-color: var(--playback-diagnostic-source-accent-text);
+    --app-selection-surface: var(--playback-diagnostic-source-selected);
+    --app-widget-bg: var(--playback-diagnostic-source-surface);
+    --app-separator: var(--playback-diagnostic-source-border);
+    --diagnostic-sources-width: min(420px, 100%);
+
+    width: var(--diagnostic-sources-width);
+    min-width: 0;
+    max-height: min(46cqb, 320px);
+    box-sizing: border-box;
+    /* A line of its own: the margins take what its width leaves. */
+    margin: 0 calc((100% - var(--diagnostic-sources-width)) / 2);
+    padding: 0 4px 4px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--playback-diagnostic-source-surface);
+    overflow-y: auto;
+    text-align: left;
+}
+
+/* VodSourceRow defines status variables on its own host. This more-specific,
+ * panel-owned mapping keeps those tags on the same dark-overlay contract. */
+.web-player-diagnostic__alternatives app-vod-source-row {
+    --vod-source-ok-fg: var(--playback-diagnostic-source-ok-foreground);
+    --vod-source-ok-bg: var(--playback-diagnostic-source-ok-surface);
+    --vod-source-warn-fg: var(--playback-diagnostic-source-warn-foreground);
+    --vod-source-warn-bg: var(--playback-diagnostic-source-warn-surface);
+    --vod-source-bad-fg: var(--playback-diagnostic-source-bad-foreground);
+    --vod-source-bad-bg: var(--playback-diagnostic-source-bad-surface);
+}
+
+.web-player-diagnostic__alternatives--primary {
+    outline: 1px solid rgb(149 123 255 / 55%);
+    outline-offset: 1px;
+}
+
+.web-player-diagnostic__alternatives:disabled {
+    opacity: 0.56;
+}
+
+.web-player-diagnostic__alternatives-more {
+    margin: 0;
+    padding: 6px 10px 6px;
+    color: var(--diagnostic-soft);
+    font-size: 13px;
+}
+
+.web-player-diagnostic__alternatives-title {
+    /* Floated, a legend is laid out inside its fieldset: left in place, the
+     * browser starts the card's background halfway down the words. */
+    float: left;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 10px 10px 4px;
+    color: var(--diagnostic-soft);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.web-player-diagnostic__alternatives-title + * {
+    clear: both;
+}
+
+/* The whole offer is the button: the pill, and under it, small, when it
+ * helps. `font: inherit`, or Windows draws a button in its own typeface. */
+.web-player-diagnostic__player-card {
+    display: flex;
+    min-width: 0;
+    max-width: min(100%, 420px);
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--diagnostic-ink);
+    cursor: pointer;
+    font: inherit;
+    text-align: center;
+}
+
+/* Two offers stand side by side, their hints on two lines. */
+.web-player-diagnostic__player-card:has(+ .web-player-diagnostic__player-card),
+.web-player-diagnostic__player-card + .web-player-diagnostic__player-card {
+    max-width: min(100%, 260px);
+}
+
+.web-player-diagnostic__player-pill {
+    display: inline-flex;
+    max-width: 100%;
+    box-sizing: border-box;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 26px;
+    border: 1px solid var(--diagnostic-line);
+    border-radius: 999px;
+    background: rgb(14 14 18 / 50%);
+    transition:
+        filter 0.15s ease,
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        transform 0.15s ease;
+}
+
+.web-player-diagnostic__player-card:hover .web-player-diagnostic__player-pill {
+    border-color: #4a4a59;
+    background: rgb(238 238 242 / 8%);
+}
+
+.web-player-diagnostic__player-card:active .web-player-diagnostic__player-pill {
+    transform: translateY(1px);
+}
+
+.web-player-diagnostic__player-card--primary
+    .web-player-diagnostic__player-pill,
+.web-player-diagnostic__player-card--primary:hover
+    .web-player-diagnostic__player-pill {
+    padding: 12px 27px;
+    border: 0;
+    background: var(--app-chosen-bg, #6a5cff);
+    box-shadow: 0 8px 24px rgb(106 92 255 / 35%);
+    color: #fff;
+}
+
+.web-player-diagnostic__player-card--primary:hover
+    .web-player-diagnostic__player-pill {
+    filter: brightness(1.12);
+}
+
+.web-player-diagnostic__player-card:disabled,
+.web-player-diagnostic__player-card--disabled {
+    cursor: wait;
+    opacity: 0.56;
+}
+
+.web-player-diagnostic__player-card:disabled
+    .web-player-diagnostic__player-pill {
+    filter: none;
+    transform: none;
+}
+
+/* The ring follows the pill, not the empty corners beside the hint. */
+.web-player-diagnostic__player-card:focus-visible {
+    outline: none;
+}
+
+.web-player-diagnostic__player-card:focus-visible
+    .web-player-diagnostic__player-pill,
+.web-player-diagnostic__utility-button:focus-visible,
+.web-player-diagnostic__details summary:focus-visible {
+    outline: 2px solid var(--app-focus-ring);
+    outline-offset: 3px;
+}
+
+.web-player-diagnostic__player-card mat-icon {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    font-size: 18px;
+}
+
+/* A translated action can be wider than its pill, so the label wraps instead
+ * of ellipsizing the action. */
+.web-player-diagnostic__player-label {
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+.web-player-diagnostic__player-hint {
+    min-width: 0;
+    max-width: 100%;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    color: var(--diagnostic-second);
+    font-size: 12.5px;
+    line-height: 1.35;
+    text-overflow: clip;
+    text-wrap: balance;
+    white-space: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .web-player-diagnostic__player-pill,
+    .web-player-diagnostic__details summary mat-icon {
+        transition: none;
+    }
+}
+
+.web-player-diagnostic__utilities {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px 6px;
+    margin-top: 22px;
+    color: var(--diagnostic-soft);
+}
+
+.web-player-diagnostic__utility-button,
+.web-player-diagnostic__details summary {
+    display: inline-flex;
+    max-width: 100%;
+    min-height: 28px;
+    box-sizing: border-box;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    padding: 5px 9px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.web-player-diagnostic__utility-button:hover,
+.web-player-diagnostic__details summary:hover {
+    background: #24242e;
+    color: var(--diagnostic-ink);
+}
+
+.web-player-diagnostic__utility-button mat-icon,
+.web-player-diagnostic__details summary mat-icon {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    font-size: 15px;
+}
+
+.web-player-diagnostic__details {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.web-player-diagnostic__details summary {
+    list-style: none;
+}
+
+.web-player-diagnostic__details summary::-webkit-details-marker {
+    display: none;
+}
+
+.web-player-diagnostic__details summary mat-icon {
+    transition: transform 0.15s ease;
+}
+
+.web-player-diagnostic__details[open] summary mat-icon {
+    transform: rotate(180deg);
+}
+
+.web-player-diagnostic__details[open] {
+    flex-basis: 100%;
+}
+
+.web-player-diagnostic__details dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 7px 16px;
+    margin: 10px 0 0;
+    padding: 14px 16px;
+    border: 1px solid #24242e;
+    border-radius: 14px;
+    background: #131318;
+    color: var(--diagnostic-soft);
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: left;
+}
+
+.web-player-diagnostic__detail-row {
+    display: contents;
+}
+
+.web-player-diagnostic__detail-row dt {
+    color: var(--diagnostic-second);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.web-player-diagnostic__detail-row dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* « Diagnostic copié » has a line of its own, kept free, so saying it moves
+ * nothing; it stays in sight when the open details run past the player. */
+.web-player-diagnostic__copy-status {
+    position: sticky;
+    bottom: 0;
+    min-height: 24px;
+    margin-top: 6px;
+    pointer-events: none;
+}
+
+.web-player-diagnostic__copy-status span {
+    display: inline-block;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 3px 12px;
+    border-radius: 12px;
+    background: #24242e;
+    color: var(--diagnostic-ink);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+@container playback-diagnostic (max-width: 760px) {
+    .web-player-diagnostic {
+        padding: 22px 16px;
+    }
+
+    .web-player-diagnostic__badge,
+    .web-player-diagnostic__badge span {
+        white-space: normal;
+    }
+
+    .web-player-diagnostic__headline {
+        margin-top: 16px;
+        font-size: 22px;
+    }
+
+    .web-player-diagnostic__details dl {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .web-player-diagnostic__detail-row {
+        display: grid;
+        gap: 2px;
+    }
+
+    .web-player-diagnostic__detail-row dt {
+        white-space: normal;
+    }
+}
+
+/* Short players, such as the inline player above the M3U EPG panel: tighter
+ * spacing and type keep the offers with their hints and the utilities on
+ * screen. Shorter players scroll from the top. */
+@container playback-diagnostic (max-height: 560px) {
+    .web-player-diagnostic {
+        padding: clamp(12px, 3cqb, 20px) clamp(16px, 6cqi, 72px);
+    }
+
+    .web-player-diagnostic__headline {
+        margin-top: 12px;
+        font-size: 22px;
+    }
+
+    .web-player-diagnostic__description {
+        margin-top: 8px;
+        font-size: 14px;
+        line-height: 1.4;
+    }
+
+    .web-player-diagnostic__codec-hint {
+        margin-top: 8px;
+    }
+
+    .web-player-diagnostic__recommendations {
+        margin-top: 18px;
+    }
+
+    .web-player-diagnostic__player-card {
+        gap: 6px;
+    }
+
+    .web-player-diagnostic__player-pill {
+        padding: 8px 22px;
+    }
+
+    .web-player-diagnostic__player-card--primary
+        .web-player-diagnostic__player-pill,
+    .web-player-diagnostic__player-card--primary:hover
+        .web-player-diagnostic__player-pill {
+        padding: 9px 23px;
+    }
+
+    .web-player-diagnostic__utilities {
+        margin-top: 14px;
+    }
+
+    .web-player-diagnostic__copy-status {
+        margin-top: 2px;
+    }
+}
+
+@container playback-diagnostic (max-width: 520px) {
+    .web-player-diagnostic {
+        padding: clamp(14px, 5cqi, 22px);
+    }
+
+    .web-player-diagnostic__badge span {
+        white-space: nowrap;
+    }
+
+    .web-player-diagnostic__headline {
+        margin-top: 14px;
+        font-size: 22px;
+    }
+
+    .web-player-diagnostic__description {
+        margin-top: 10px;
+        font-size: 14px;
+        line-height: 1.4;
+    }
+
+    .web-player-diagnostic__recommendations {
+        margin-top: 20px;
+    }
+
+    .web-player-diagnostic__details dl {
+        max-height: 260px;
+        overflow: auto;
+        padding: 12px;
+    }
+}
+
+@container playback-diagnostic (max-width: 340px) {
+    .web-player-diagnostic {
+        padding: 12px;
+    }
+
+    .web-player-diagnostic__headline {
+        font-size: 20px;
+    }
+
+    .web-player-diagnostic__player-label {
+        font-size: 14px;
+    }
+}
+
+/* On a phone (3R-TEL-ERREUR-LECTEUR-CHEVAUCHE-F5; Hugo's capture, 10 Dec
+ * 2026 at 02:00: « …PAS PRIS EN C… »), the badge says all it has to say, on
+ * as many lines as it takes. The phone's two queries, as the inline
+ * player's (`inline-player-phone.ts`); a narrow player on the PC keeps its
+ * one line. After the container rules: it outweighs the 520px `nowrap`.
+ * And every button is tall enough for a finger (44px). */
+@media (hover: none) and (pointer: coarse) and (max-width: 699px),
+    (hover: none) and (pointer: coarse) and (max-height: 499px) {
+    .web-player-diagnostic__badge span {
+        white-space: normal;
+    }
+
+    .web-player-diagnostic__player-pill,
+    .web-player-diagnostic__utility-button,
+    .web-player-diagnostic__details summary {
+        min-height: 44px;
+    }
+}

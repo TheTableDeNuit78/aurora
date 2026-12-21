@@ -1,0 +1,293 @@
+import { computed, inject, Injectable, Signal, signal } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { Router } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
+import {
+    createLogger,
+    PORTAL_PLAYBACK_POSITIONS,
+} from '@iptvnator/portal/shared/util';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
+import {
+    type XtreamCategory,
+    type XtreamVodDetails,
+} from '@iptvnator/shared/interfaces';
+import {
+    VOD_DISK_ACTION,
+    VodDiskActionsService,
+    type VodMoreMenuSection,
+} from '@iptvnator/ui/components';
+import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
+import { VodDetailsPlaybackService } from './vod-details-playback.service';
+import { withoutVodResetTarget } from './vod-details-reset-target';
+import { VodMultiSourceHostService } from './vod-multi-source-host.service';
+
+export const VOD_MENU_ACTION = {
+    Sources: 'sources',
+    CopyUrl: 'copy-url',
+    StartOver: 'start-over',
+    ResetProgress: 'reset-progress',
+    ShowInCategory: 'show-in-category',
+} as const;
+
+interface VodDetailsMenuBindings {
+    readonly item: Signal<XtreamVodDetails | null>;
+    readonly vodId: Signal<number>;
+    readonly category: Signal<Partial<XtreamCategory> | null>;
+    /** Start over honours a pinned copy, so the host owns it. */
+    readonly restart: () => Promise<void>;
+    /** The provider's view only: the local copy's rows stay out. */
+    readonly providerOnly?: Signal<boolean>;
+}
+
+/**
+ * The "…" menu of the Xtream movie page: which rows exist for this provider
+ * and copy, and what each one does. Rows the provider cannot serve are left
+ * out rather than disabled.
+ */
+@Injectable()
+export class VodDetailsMenuService {
+    private readonly xtreamStore = inject(XtreamStore);
+    private readonly playback = inject(VodDetailsPlaybackService);
+    private readonly msUi = inject(VodDetailsMultiSourceUiService);
+    private readonly multiSource = inject(VodMultiSourceHostService);
+    private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
+    private readonly router = inject(Router);
+    private readonly snackBar = inject(MatSnackBar);
+    private readonly translate = inject(TranslateService);
+    private readonly logger = createLogger('VodDetailsMenu');
+    private readonly bindings = signal<VodDetailsMenuBindings | null>(null);
+    /** « Retélécharger » and « Supprimer du disque » (S2-15). */
+    private readonly disk = inject(VodDiskActionsService);
+
+    bind(bindings: VodDetailsMenuBindings): void {
+        this.bindings.set(bindings);
+        this.disk.bind({
+            target: computed(() => {
+                const playlistId = this.xtreamStore.currentPlaylist()?.id;
+                const vodId = bindings.vodId();
+                return playlistId &&
+                    Number.isSafeInteger(vodId) &&
+                    !bindings.providerOnly?.()
+                    ? { vodId, playlistId }
+                    : null;
+            }),
+        });
+    }
+
+    /**
+     * The route's category, id and name. Both data sources store `{ id, name,
+     * xtream_id }` (a film's `category_id` is that `id` on the desktop); the
+     * provider's shape is `{ category_id, category_name }`. Reading only the
+     * latter, the entry never came.
+     */
+    private readonly category = computed(() => {
+        const category = this.bindings()?.category() as {
+            category_id?: string | number;
+            category_name?: string;
+            id?: string | number;
+            name?: string;
+        } | null;
+        const id = category?.category_id ?? category?.id;
+        return id === undefined || id === null || id === ''
+            ? null
+            : {
+                  id: String(id),
+                  name: category?.name ?? category?.category_name ?? null,
+              };
+    });
+
+    readonly sections = computed<VodMoreMenuSection[]>(() => {
+        const item = this.bindings()?.item() ?? null;
+        const category = this.category();
+        // The copy the primary button acts on: a pinned copy's own row.
+        const started = this.msUi.primaryPosition() !== null;
+        // A start still resolving or a reset still writing: another start
+        // would be refused (or resume from the row being cleared), so the
+        // row would mislead.
+        const startPending =
+            this.playback.playbackStartPending() ||
+            this.playback.startBlocked();
+        const sourceRows: VodMoreMenuSection['items'][number][] = [];
+        if (this.multiSource.hasAlternatives()) {
+            sourceRows.push({
+                id: VOD_MENU_ACTION.Sources,
+                labelKey: 'PORTALS.DETAIL.OTHER_SOURCES',
+                icon: 'video_library',
+                hint: this.multiSource.alternativeCount(),
+                kind: 'sources',
+                testId: 'vod-menu-sources',
+            });
+        }
+        if (item) {
+            sourceRows.push({
+                id: VOD_MENU_ACTION.CopyUrl,
+                labelKey: 'PORTALS.COPY_STREAM_URL',
+                icon: 'link',
+                testId: 'vod-menu-copy-url',
+            });
+        }
+        const stateRows: VodMoreMenuSection['items'][number][] = [];
+        if (item && this.msUi.hasPlaybackPosition()) {
+            stateRows.push({
+                id: VOD_MENU_ACTION.StartOver,
+                labelKey: 'XTREAM.RESTART',
+                icon: 'replay',
+                disabled: startPending,
+                testId: 'vod-menu-start-over',
+            });
+        }
+        if (started) {
+            stateRows.push({
+                id: VOD_MENU_ACTION.ResetProgress,
+                labelKey: 'PORTALS.DETAIL.RESET_PROGRESS',
+                icon: 'history_toggle_off',
+                // A running player would write the position right back.
+                disabled:
+                    this.playback.playbackStartPending() ||
+                    this.playback.resetPending() ||
+                    this.playback.inlinePlayback() !== null,
+                testId: 'vod-menu-reset-progress',
+            });
+        }
+        if (category) {
+            stateRows.push({
+                id: VOD_MENU_ACTION.ShowInCategory,
+                labelKey: 'PORTALS.DETAIL.SHOW_IN_CATEGORY',
+                icon: 'folder_open',
+                hint: category.name,
+                testId: 'vod-menu-show-in-category',
+            });
+        }
+        return [
+            { items: sourceRows },
+            { items: stateRows },
+            this.disk.section(),
+        ];
+    });
+
+    async run(actionId: string): Promise<void> {
+        const item = this.bindings()?.item() ?? null;
+        // Picked by id, not awaited first: a reset must hold every start
+        // at once, before any other microtask.
+        switch (actionId) {
+            case VOD_DISK_ACTION.Redownload:
+            case VOD_DISK_ACTION.Remove:
+                await this.disk.run(actionId);
+                return;
+            case VOD_MENU_ACTION.CopyUrl:
+                await this.copyStreamUrl(item);
+                return;
+            case VOD_MENU_ACTION.StartOver:
+                await this.bindings()?.restart();
+                return;
+            case VOD_MENU_ACTION.ResetProgress:
+                await this.resetProgress();
+                return;
+            case VOD_MENU_ACTION.ShowInCategory:
+                this.showInCategory();
+                return;
+        }
+    }
+
+    private async copyStreamUrl(item: XtreamVodDetails | null): Promise<void> {
+        if (!item) {
+            return;
+        }
+        try {
+            await copyTextToClipboard(
+                this.xtreamStore.constructVodStreamUrl(item)
+            );
+            this.notify('PORTALS.STREAM_URL_COPIED');
+        } catch (error) {
+            this.logger.warn('Copying the stream URL failed', error);
+            this.notify('DOWNLOADS.URL_COPY_FAILED');
+        }
+    }
+
+    /**
+     * Clears the saved position of the copy the primary button acts on (a
+     * pinned copy has its own row): the next Play starts from the beginning.
+     */
+    private async resetProgress(): Promise<void> {
+        const target = this.msUi.primaryTarget();
+        if (!target) {
+            return;
+        }
+        const { playlistId, contentId } = target;
+        // Every start of this copy is refused until the write landed: one
+        // made meanwhile would resume from the very row being cleared.
+        this.playback.pendingResets.update((pending) => [...pending, target]);
+        try {
+            await this.playbackPositions.clearPlaybackPositionOrThrow(
+                playlistId,
+                contentId,
+                'vod'
+            );
+        } catch (error) {
+            this.logger.error('Resetting the playback position failed', error);
+            return;
+        } finally {
+            // Only this reset's entry: another copy's, or an overlapping
+            // reset of the same copy, keeps holding its starts.
+            this.playback.pendingResets.update((pending) =>
+                withoutVodResetTarget(pending, target)
+            );
+        }
+        // The clear was async: the route may show another movie by now
+        // (the Similar rail reuses it), or the pin may have moved, and that
+        // state must stay.
+        const current = this.msUi.primaryTarget();
+        if (
+            current?.playlistId !== playlistId ||
+            current.contentId !== contentId
+        ) {
+            // Another movie of the same playlist still gets fresh store
+            // badges; another playlist's store must not be replaced by the
+            // old playlist's positions.
+            if (this.xtreamStore.currentPlaylist()?.id === playlistId) {
+                this.refreshPositions(playlistId);
+            }
+            return;
+        }
+        // A read still in flight started from the pre-write row; letting it
+        // land would bring the position back.
+        if (this.msUi.primaryIsPinnedCopy()) {
+            this.msUi.forgetPinnedPosition();
+        } else {
+            this.playback.discardPendingPositionLoads();
+            this.playback.routePlaybackPosition.set(null);
+        }
+        this.playback.vodPlaybackPosition.set(null);
+        if (this.xtreamStore.currentPlaylist()?.id === playlistId) {
+            this.refreshPositions(playlistId);
+        }
+        this.notify('PORTALS.DETAIL.PROGRESS_RESET');
+    }
+
+    private refreshPositions(playlistId: string): void {
+        void this.xtreamStore.loadAllPositions(playlistId).catch((error) => {
+            this.logger.warn('Failed to refresh playback positions', error);
+        });
+    }
+
+    private showInCategory(): void {
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        const categoryId = this.category()?.id;
+        if (!playlistId || !categoryId) {
+            return;
+        }
+        void this.router.navigate([
+            '/workspace/xtreams',
+            playlistId,
+            'vod',
+            categoryId,
+        ]);
+    }
+
+    private notify(key: string): void {
+        this.snackBar.open(this.translate.instant(key), undefined, {
+            duration: 3000,
+        });
+    }
+}

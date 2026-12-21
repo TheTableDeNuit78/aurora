@@ -1,0 +1,108 @@
+# See http://help.github.com/ignore-files/ for more about ignoring files. 
+
+#compiled output 
+/dist 
+/build 
+/tmp 
+/out-tsc 
+/app-builds 
+/release 
+/e2e/tracing
+/e2e/screenshots
+# les captures des e2e (jamais commitées ; T11, 9 déc. 2026 : elles remplissaient le git status du départ de chaque séance)
+/apps/web-e2e/dist/
+/test-results
+api.js 
+epg-worker.js 
+main.js 
+menu.js 
+src/**/*.js
+!src/karma.conf.js 
+*.js.map 
+data.db 
+preload.js 
+shared/*.js 
+playwright-report 
+.nx
+server.js 
+
+# dependencies 
+node_modules
+package-lock.json
+
+# IDEs and editors 
+/.idea 
+.project
+.classpath 
+.c9/ 
+*.launch 
+.settings/ 
+*.sublime-workspace 
+
+# Local editor and session state
+/.vscode/
+/.entire/
+
+# misc 
+/.sass-cache 
+/connect.lock 
+/coverage
+/libpeerconnection.log 
+npm-debug.log 
+testem.log 
+/typings 
+.angular/* 
+
+# e2e
+/e2e/*.js 
+!/e2e/protractor.conf.js 
+/e2e/*.map 
+/e2e/db 
+
+# System Files 
+.DS_Store
+Thumbs.db
+.angular
+
+.gemini
+.cursor
+.agent
+# Shared sources live in .agents/skills; agent-specific configuration stays local.
+.agents/*
+!.agents/skills/
+!.agents/skills/**
+# Track only the shared Claude directory symlinks; personal skills stay local.
+.claude/*
+# Aurora : ses hooks, versionnés (14 nov. 2026)
+!.claude/hooks/
+# Aurora : le sous-agent « codeur », dans sa copie de travail (C294 b, 3 déc. 2026)
+!.claude/agents/
+# Aurora : les règles chargées par chemin (le détail que CLAUDE.md ne garde pas, 3 déc. 2026)
+!.claude/rules/
+# Aurora : les règles à plusieurs fenêtres, au repos, non chargées (8 déc. 2026 : une seule fenêtre code)
+!.claude/regles-plusieurs-fenetres.md
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/iptvnator-nx-architecture
+!.claude/skills/iptvnator-sqlite-db-worker
+!.claude/skills/iptvnator-theme-style
+!.claude/skills/iptvnator-ui-design
+!.claude/skills/stalker-portal
+!.claude/skills/xtream-electron
+# Aurora : ses deux mods, le vrai /clear et une phrase par outil, versionnés (14 nov. 2026)
+!.claude/skills/relance
+!.claude/skills/phrases
+!.claude/skills/reprise
+# Aurora : le gardien du serveur des hooks (C, 14 nov. 2026)
+!.claude/skills/serveur
+.claude/skills/*/.claude-plugin/types/
+.codex/
+.plans
+
+# Native Electron addons
+apps/electron-backend/native/build/
+apps/electron-backend/src/app/options/electron-builder.metadata.generated.json
+
+# MemPalace per-project files (issue #185)
+mempalace.yaml
+entities.json

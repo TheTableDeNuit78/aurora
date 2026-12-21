@@ -1,0 +1,274 @@
+@let item = episode();
+@let details = info();
+@let row = layout() === 'list';
+<!-- The episode's own name, else « Épisode 2 » (defect #27, D821). -->
+@let name = ownName();
+@let shownName =
+    name ||
+    ('PORTALS.DETAIL.EPISODE_NUMBER'
+        | translate: { episode: item.episode_num });
+<!-- The whole item plays: a click anywhere outside the actions, or Enter
+     once Tab has landed here. -->
+<button
+    type="button"
+    class="episode-item__target"
+    data-testid="episode-play-target"
+    [attr.aria-label]="
+        ('XTREAM.PLAY_EPISODE' | translate: { episode: item.episode_num }) +
+        (name ? ': ' + name : '')
+    "
+    [attr.aria-disabled]="launching() || null"
+    (click)="play($event)"
+></button>
+
+@if (!bare()) {
+    <div
+        class="episode-item__thumb episode-card__thumbnail"
+        [class.episode-item__thumb--fallback]="!showStill() || !stillUrl()"
+        aria-hidden="true"
+    >
+        @if (stillUrl(); as url) {
+            <img
+                [src]="url"
+                alt=""
+                loading="lazy"
+                (error)="onStillError(url)"
+            />
+        } @else if (row) {
+            <!-- No image at all: the old `.epVignetteNum` « 04 ». -->
+            <span class="episode-item__still-number">{{ stillNumber() }}</span>
+        }
+        @if (!row) {
+            <span class="episode-item__chip">{{ item.episode_num }}</span>
+        }
+        @if (watched()) {
+            <span
+                class="episode-item__badge"
+                data-testid="episode-watched-badge"
+            >
+                <mat-icon svgIcon="check" />
+            </span>
+        }
+        @if (progressPercent() > 0) {
+            <span class="episode-item__progress">
+                <i [style.width.%]="progressPercent()"></i>
+            </span>
+        }
+        <span class="episode-item__play">
+            <span class="episode-item__play-disc">
+                @if (launching()) {
+                    <mat-progress-spinner mode="indeterminate" diameter="18" />
+                } @else if (playing()) {
+                    <mat-icon svgIcon="equalizer" />
+                } @else if (row) {
+                    <!-- The old sheet's outlined ▶ (fiche-serie.md § 2.10). -->
+                    <span class="episode-item__play-glyph"></span>
+                } @else {
+                    <mat-icon svgIcon="play_arrow" />
+                }
+            </span>
+        </span>
+    </div>
+}
+
+<!-- A row reads like the old sheet's: the still, then « E01 » and the
+     text 12 px apart (fiche-serie.md § 2.10, `.epMain`). -->
+<div class="episode-item__main">
+    @if (row) {
+        <span class="episode-item__number" aria-hidden="true">
+            <!-- A bare row has no play disc: the number shows the start. -->
+            @if (bare() && launching()) {
+                <mat-progress-spinner mode="indeterminate" diameter="16" />
+            } @else if (bare() && playing()) {
+                <mat-icon
+                    class="episode-item__number-icon"
+                    svgIcon="equalizer"
+                />
+            } @else {
+                {{ episodeCode() }}
+            }
+        </span>
+    }
+
+    <div class="episode-item__text">
+        @if (upNext()) {
+            <span class="episode-item__next" data-testid="episode-up-next">{{
+                'PORTALS.UP_NEXT' | translate
+            }}</span>
+        }
+        <div class="episode-item__title-row">
+            <!-- The old `button.epTitle` (fiche-serie.md:394-395): in a row,
+                 the title sits over the play target and plays as the row
+                 does; the keyboard keeps the row's one target. -->
+            <h4 class="episode-item__title" (click)="play()">
+                {{ shownName }}
+            </h4>
+            @if (!row && (timeLabel() || airDate())) {
+                <small class="episode-item__meta">
+                    @if (timeLabel(); as time) {
+                        {{ time.key | translate: time.params }}
+                    }
+                    @if (timeLabel() && airDate()) {
+                        ·
+                    }
+                    {{ airDate() }}
+                </small>
+            } @else if (row && airDate()) {
+                <small class="episode-item__date">{{ airDate() }}</small>
+            }
+            @if (bare()) {
+                <!-- No thumbnail to carry the state: it follows the title. -->
+                @if (watched()) {
+                    <mat-icon
+                        class="episode-item__inline-check"
+                        data-testid="episode-watched-badge"
+                        svgIcon="check"
+                    />
+                } @else if (progressPercent() > 0) {
+                    <span class="episode-item__inline-progress">
+                        <i [style.width.%]="progressPercent()"></i>
+                    </span>
+                }
+            }
+        </div>
+        @if (onDisk() && !row) {
+            <ng-container [ngTemplateOutlet]="onDiskMark" />
+        }
+        @if (!bare() && details?.plot) {
+            <p class="episode-item__description">{{ details?.plot }}</p>
+        }
+    </div>
+</div>
+
+<ng-template #onDiskMark>
+    <small class="episode-item__on-disk" data-testid="episode-on-disk">{{
+        'DOWNLOADS.ON_DISK' | translate
+    }}</small>
+</ng-template>
+
+@if (row) {
+    <!-- The old sheet's two columns: the state (96 px: « Sur le disque »,
+         written, not only shown on hover) and the time (58 px). -->
+    <span class="episode-item__state">
+        @if (onDisk()) {
+            <ng-container [ngTemplateOutlet]="onDiskMark" />
+        }
+    </span>
+    <small class="episode-item__meta episode-item__time">
+        @if (timeLabel(); as time) {
+            {{ time.key | translate: time.params }}
+        }
+    </small>
+}
+
+@let watchedLabel =
+    (watched() ? 'XTREAM.MARK_UNWATCHED' : 'XTREAM.MARK_WATCHED') | translate;
+<div class="episode-item__actions">
+    <!-- A phone held upright: in « ⋯ » instead (C393 b). -->
+    @if (!phone()) {
+        <button
+            type="button"
+            class="episode-item__action episode-item__watched-toggle"
+            data-testid="episode-watched-toggle"
+            [class.episode-item__watched-toggle--watched]="watched()"
+            [class.episode-card__watched-toggle--watched]="watched()"
+            [attr.aria-pressed]="watched()"
+            [attr.aria-label]="watchedLabel"
+            [matTooltip]="watchedLabel"
+            (click)="$event.stopPropagation(); watchedToggled.emit()"
+        >
+            <mat-icon [svgIcon]="watched() ? 'check_circle' : 'check'" />
+        </button>
+    }
+    @if (row) {
+        <!-- The old « Lire » button, drawn over the row's play target and
+             letting the click through to it: the row keeps one « play »
+             button for the keyboard and screen readers. -->
+        <span
+            class="episode-item__action episode-item__action--filled episode-item__play-button"
+            data-testid="episode-play-button"
+            aria-hidden="true"
+        >
+            <mat-icon svgIcon="play_arrow" />
+        </span>
+    }
+    @if (downloadPresenter.presentationVisible()) {
+        @let download = downloadPresenter.rowFor(item).presentation;
+        @let downloadLabel =
+            download.action === 'play'
+                ? ('DOWNLOADS.PLAY_LOCAL' | translate) + ': ' + shownName
+                : (download.ariaKey | translate: { title: shownName });
+        <button
+            type="button"
+            class="episode-item__action episode-item__action--filled download-btn"
+            [class.episode-item__action--success]="download.action === 'play'"
+            [class.download-btn--completed]="download.action === 'play'"
+            [class.download-btn--paused]="download.action === 'resume'"
+            [class.download-btn--downloading]="download.disabled"
+            [disabled]="download.disabled"
+            [attr.data-test-id]="'episode-download-' + item.id"
+            [attr.aria-label]="downloadLabel"
+            [matTooltip]="downloadLabel"
+            (click)="downloadPresenter.runEpisodeAction($event, item)"
+        >
+            <mat-icon [svgIcon]="download.icon" />
+        </button>
+    }
+    <button
+        type="button"
+        class="episode-item__action"
+        data-testid="episode-more-button"
+        [attr.aria-label]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
+        [matTooltip]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
+        [matMenuTriggerFor]="episodeMenu"
+        #episodeMoreButton
+        #episodeMoreTrigger="matMenuTrigger"
+        [matTooltipDisabled]="episodeMoreTrigger.menuOpen"
+        (click)="$event.stopPropagation()"
+    >
+        <mat-icon svgIcon="more_horiz" />
+    </button>
+    <mat-menu #episodeMenu="matMenu" xPosition="before">
+        @if (phone()) {
+            <button
+                mat-menu-item
+                data-testid="episode-menu-watched"
+                (click)="watchedToggled.emit()"
+            >
+                <mat-icon [svgIcon]="watched() ? 'check_circle' : 'check'" />
+                <span>{{ watchedLabel }}</span>
+            </button>
+        }
+        @if (inProgress()) {
+            <button
+                mat-menu-item
+                data-testid="episode-play-from-beginning"
+                (click)="restartRequested.emit()"
+            >
+                <mat-icon svgIcon="replay" />
+                <span>{{
+                    'PORTALS.DETAIL.PLAY_FROM_BEGINNING' | translate
+                }}</span>
+            </button>
+        }
+        @if (canCast()) {
+            <button
+                mat-menu-item
+                data-testid="episode-send-to-tv"
+                [attr.title]="'CAST.SEND_EPISODE_HINT' | translate"
+                (click)="castRequested.emit()"
+            >
+                <mat-icon svgIcon="cast" />
+                <span>{{ 'CAST.SEND' | translate }}</span>
+            </button>
+        }
+        <button
+            mat-menu-item
+            data-testid="episode-info-button"
+            (click)="infoRequested.emit(episodeMoreButton)"
+        >
+            <mat-icon svgIcon="info_outline" />
+            <span>{{ 'PORTALS.EPISODE_INFO' | translate }}</span>
+        </button>
+    </mat-menu>
+</div>

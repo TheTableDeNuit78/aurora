@@ -1,0 +1,69 @@
+<section
+    class="settings-group settings-search-results"
+    data-test-id="settings-search-results"
+    aria-labelledby="settings-search-results-title"
+>
+    <header class="settings-group__header">
+        <h2 id="settings-search-results-title">
+            {{ 'SETTINGS.SEARCH_RESULTS_TITLE' | translate }}
+        </h2>
+        <p aria-live="polite" data-test-id="settings-search-summary">
+            {{
+                'SETTINGS.SEARCH_RESULTS_COUNT'
+                    | translate: { count: results().length, query: query() }
+            }}
+        </p>
+    </header>
+
+    <!-- A section page's look (reglages.html, frame 2): its title as a row
+         title, its settings as cards; the best match's section first. -->
+    @for (group of groups(); track group.section.id) {
+        <section
+            class="settings-section settings-search-results__group"
+            [attr.data-test-id]="'settings-search-group-' + group.section.id"
+            [attr.aria-labelledby]="'settings-search-group-' + group.section.id"
+        >
+            <header class="settings-section__header">
+                <h3 [id]="'settings-search-group-' + group.section.id">
+                    {{ group.label }}
+                </h3>
+            </header>
+            <ul class="settings-search-results__cards">
+                @for (result of group.results; track result.entry.id) {
+                    <li>
+                        <button
+                            type="button"
+                            class="settings-search-result"
+                            [attr.data-test-id]="
+                                'settings-search-result-' + result.entry.id
+                            "
+                            (click)="selected.emit(result.entry)"
+                        >
+                            <span class="settings-search-result__text">
+                                <span class="settings-search-result__label">{{
+                                    result.label
+                                }}</span>
+                                @if (result.description) {
+                                    <span
+                                        class="settings-search-result__description"
+                                        >{{ result.description }}</span
+                                    >
+                                }
+                            </span>
+                            <mat-icon
+                                class="settings-search-result__chevron"
+                                svgIcon="chevron_right"
+                                aria-hidden="true"
+                            />
+                        </button>
+                    </li>
+                }
+            </ul>
+        </section>
+    } @empty {
+        <div class="settings-search-empty" data-test-id="settings-search-empty">
+            <mat-icon svgIcon="search_off" />
+            <p>{{ 'SETTINGS.SEARCH_EMPTY_HINT' | translate }}</p>
+        </div>
+    }
+</section>

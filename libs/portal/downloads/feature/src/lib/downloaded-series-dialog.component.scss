@@ -1,0 +1,90 @@
+@use '../../../../../ui/styles/focus-ring';
+@use '../../../../../ui/styles/app-controls' as controls;
+
+// The old Aurora's box (notes/ecrans-ancien/communs.md:294-331): each episode
+// in a frame, « S01E03 · son nom », its size, « Lire » in a word.
+:host {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+.downloaded-series-dialog__list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.downloaded-series-dialog__episode {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 8px 9px 12px;
+    border: 1px solid var(--app-separator);
+    border-radius: 9px;
+}
+
+.downloaded-series-dialog__identity {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+}
+
+.downloaded-series-dialog__name {
+    overflow: hidden;
+    color: var(--app-on-surface);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.downloaded-series-dialog__number,
+.downloaded-series-dialog__size {
+    font-variant-numeric: tabular-nums;
+}
+
+.downloaded-series-dialog__size {
+    color: var(--app-muted-color);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.downloaded-series-dialog__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+
+    .mat-mdc-icon-button {
+        @include controls.ghost-icon-button;
+    }
+
+    .mat-mdc-unelevated-button {
+        @include controls.secondary-button(sm);
+
+        margin-inline-end: 6px;
+    }
+}
+
+button:focus-visible {
+    @include focus-ring.focus-ring-declarations;
+}
+
+button:disabled {
+    cursor: progress;
+}
+
+// A narrow window: the buttons under the name, which is written whole.
+@media (max-width: 620px) {
+    .downloaded-series-dialog__episode {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+    }
+
+    .downloaded-series-dialog__name {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+}

@@ -1,0 +1,345 @@
+import type { AuroraCatalog } from '@iptvnator/shared/interfaces';
+import {
+    IndexedDbPwaCatalogStore,
+    pwaCatalogGeneration,
+    type PwaCatalogStore,
+} from './pwa-catalog-cache';
+import { matchKeptCatalogTitles } from './pwa-kept-title-match';
+
+/**
+ * 3R-TEL-ACCUEIL-TMDB-F5: the phone finds TMDB titles in the catalogs it
+ * keeps, as its screens list them. Synthetic data only.
+ */
+
+const ALSO_FILMS = 2_000_000_001;
+
+/** A films catalog as the PC sends it: every row, each marked `fr`. */
+function films(version = 'v1', title = 'Dune'): AuroraCatalog {
+    return {
+        version,
+        type: 'movie',
+        categories: [
+            {
+                id: ALSO_FILMS,
+                name: 'Aussi en français',
+                xtream_id: ALSO_FILMS,
+                fr: 2,
+            },
+            { id: 1, name: 'VOD | Action', xtream_id: 101, fr: 1 },
+            { id: 2, name: 'NL | Docu', xtream_id: 102, fr: 0 },
+            { id: 3, name: 'Cachée', xtream_id: 103, fr: 1, hidden: true },
+        ],
+        items: [
+            { id: 11, category_id: 1, title, xtream_id: 11, fr: 1 },
+            {
+                id: 12,
+                category_id: 1,
+                title: 'Arrival 2016',
+                xtream_id: 12,
+                fr: 1,
+            },
+            { id: 13, category_id: 2, title: 'Polder', xtream_id: 13, fr: 0 },
+            { id: 14, category_id: 2, title: 'Heard', xtream_id: 14, fr: 2 },
+            { id: 15, category_id: 3, title: 'Secret', xtream_id: 15, fr: 1 },
+        ],
+    };
+}
+
+function series(): AuroraCatalog {
+    return {
+        version: 's1',
+        type: 'series',
+        categories: [{ id: 5, name: 'Séries', xtream_id: 501, fr: 1 }],
+        items: [
+            { id: 51, category_id: 5, title: 'Dune', xtream_id: 51, fr: 1 },
+        ],
+    };
+}
+
+/** A store of the given catalogs, counting its reads. */
+function keptStore(
+    kept: Record<string, AuroraCatalog | undefined>
+): PwaCatalogStore & { read: jest.Mock } {
+    return {
+        read: jest.fn(
+            async (account: string, type: string) =>
+                kept[`${account}:${type}`] ?? null
+        ),
+        write: jest.fn(async () => true),
+        remove: jest.fn(async () => undefined),
+    };
+}
+
+const accounts = [
+    { id: 'pl-1', name: 'Mon compte' },
+    { id: 'pl-2', name: 'Autre' },
+];
+
+describe('matchKeptCatalogTitles', () => {
+    it('finds a title in every account and type, with the ids its screens list', async () => {
+        const store = keptStore({
+            'pl-1:movie': films(),
+            'pl-2:series': series(),
+        });
+
+        const matches = await matchKeptCatalogTitles(
+            store,
+            ['Dune', 'Nothing'],
+            accounts,
+            true
+        );
+
+        expect(matches).toEqual([
+            expect.objectContaining({
+                queryTitle: 'Dune',
+                playlistId: 'pl-1',
+                playlistName: 'Mon compte',
+                type: 'movie',
+                xtreamId: 11,
+                categoryId: 101,
+                trailingYear: null,
+                catalogTitle: 'Dune',
+            }),
+            expect.objectContaining({
+                queryTitle: 'Dune',
+                playlistId: 'pl-2',
+                playlistName: 'Autre',
+                type: 'series',
+                xtreamId: 51,
+                categoryId: 501,
+            }),
+        ]);
+        expect(store.read.mock.calls).toEqual([
+            ['pl-1', 'movie'],
+            ['pl-1', 'series'],
+            ['pl-2', 'movie'],
+            ['pl-2', 'series'],
+        ]);
+    });
+
+    it('keeps the year of a row whose title only differs by it', async () => {
+        const store = keptStore({ 'pl-1:movie': films() });
+        await expect(
+            matchKeptCatalogTitles(store, ['Arrival'], accounts, true)
+        ).resolves.toEqual([
+            expect.objectContaining({ xtreamId: 12, trailingYear: 2016 }),
+        ]);
+    });
+
+    it('lists under the box: ticked, no foreign title and the heard ones in « Aussi en français »', async () => {
+        const store = keptStore({ 'pl-1:movie': films() });
+        const asked = ['Polder', 'Heard', 'Secret'];
+
+        await expect(
+            matchKeptCatalogTitles(store, asked, accounts, true)
+        ).resolves.toEqual([
+            expect.objectContaining({ xtreamId: 14, categoryId: ALSO_FILMS }),
+        ]);
+        await expect(
+            matchKeptCatalogTitles(store, asked, accounts, false)
+        ).resolves.toEqual([
+            expect.objectContaining({ xtreamId: 13, categoryId: 102 }),
+            expect.objectContaining({ xtreamId: 14, categoryId: 102 }),
+        ]);
+    });
+
+    it('reads a kept catalog once while nothing is written and the box stays', async () => {
+        const store = keptStore({ 'pl-1:movie': films() });
+        const one = [accounts[0]];
+
+        await matchKeptCatalogTitles(store, ['Dune'], one, true);
+        await matchKeptCatalogTitles(store, ['Arrival'], one, true);
+        // movie once; series (nothing kept) asked each time.
+        expect(store.read.mock.calls).toEqual([
+            ['pl-1', 'movie'],
+            ['pl-1', 'series'],
+            ['pl-1', 'series'],
+        ]);
+
+        await matchKeptCatalogTitles(store, ['Dune'], one, false);
+        expect(store.read).toHaveBeenCalledTimes(5);
+    });
+
+    it('shares one read between two calls at once', async () => {
+        const store = keptStore({ 'pl-1:movie': films() });
+        const one = [accounts[0]];
+        await Promise.all([
+            matchKeptCatalogTitles(store, ['Dune'], one, true),
+            matchKeptCatalogTitles(store, ['Dune'], one, true),
+        ]);
+        expect(
+            store.read.mock.calls.filter(([, type]) => type === 'movie')
+        ).toHaveLength(1);
+    });
+
+    it('answers under the account name of the call', async () => {
+        const store = keptStore({ 'pl-1:movie': films() });
+        await matchKeptCatalogTitles(store, ['Dune'], [accounts[0]], true);
+        const renamed = await matchKeptCatalogTitles(
+            store,
+            ['Dune'],
+            [{ id: 'pl-1', name: 'Renommé' }],
+            true
+        );
+        expect(renamed).toEqual([
+            expect.objectContaining({ playlistName: 'Renommé', xtreamId: 11 }),
+        ]);
+        expect(store.read).toHaveBeenCalledTimes(3);
+    });
+
+    it('answers nothing for a store that fails, and asks it again next time', async () => {
+        const store = keptStore({});
+        store.read.mockRejectedValueOnce(new Error('gone'));
+        await expect(
+            matchKeptCatalogTitles(store, ['Dune'], [accounts[0]], true)
+        ).resolves.toEqual([]);
+
+        store.read.mockImplementation(async (_: string, type: string) =>
+            type === 'movie' ? films() : null
+        );
+        await expect(
+            matchKeptCatalogTitles(store, ['Dune'], [accounts[0]], true)
+        ).resolves.toEqual([expect.objectContaining({ xtreamId: 11 })]);
+    });
+
+    it('answers nothing without an account', async () => {
+        const store = keptStore({ 'pl-1:movie': films() });
+        await expect(
+            matchKeptCatalogTitles(store, ['Dune'], [], true)
+        ).resolves.toEqual([]);
+        expect(store.read).not.toHaveBeenCalled();
+    });
+
+    it('never lets a late « nothing kept » drop a newer index', async () => {
+        const store = keptStore({});
+        let release: (catalog: AuroraCatalog | null) => void = () => undefined;
+        store.read
+            .mockImplementationOnce(
+                () => new Promise<AuroraCatalog | null>((r) => (release = r))
+            )
+            .mockImplementation(async (_: string, type: string) =>
+                type === 'movie' ? films() : null
+            );
+        const one = [accounts[0]];
+
+        // Ticked: its films read hangs. Unticked meanwhile: a new read.
+        const late = matchKeptCatalogTitles(store, ['Dune'], one, true);
+        await matchKeptCatalogTitles(store, ['Dune'], one, false);
+        release(null);
+        await late;
+
+        const before = store.read.mock.calls.length;
+        await expect(
+            matchKeptCatalogTitles(store, ['Dune'], one, false)
+        ).resolves.toEqual([expect.objectContaining({ xtreamId: 11 })]);
+        // The unticked films index kept: only the series asked again.
+        expect(store.read.mock.calls.slice(before)).toEqual([
+            ['pl-1', 'series'],
+        ]);
+    });
+});
+
+/**
+ * The little of IndexedDB the store uses: a write lands when its transaction
+ * completes, as in a browser.
+ */
+const copy = <T>(value: T): T =>
+    value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
+
+function fakeFactory(): IDBFactory {
+    const records = new Map<string, unknown>();
+    const stores = new Set<string>();
+    const later = (run: () => void) => setTimeout(run, 0);
+    const database = {
+        objectStoreNames: { contains: (name: string) => stores.has(name) },
+        createObjectStore: (name: string) => stores.add(name),
+        close: () => undefined,
+        transaction: (_: string, mode: string) => {
+            const staged: (() => void)[] = [];
+            const transaction = {
+                oncomplete: null as null | (() => void),
+                onerror: null,
+                onabort: null,
+                objectStore: () => ({
+                    get: (key: string) => {
+                        const request = {
+                            result: undefined as unknown,
+                            onsuccess: null as null | (() => void),
+                            onerror: null,
+                        };
+                        later(() => {
+                            request.result = copy(records.get(key));
+                            request.onsuccess?.();
+                        });
+                        return request;
+                    },
+                    put: (value: unknown, key: string) => {
+                        const kept = copy(value);
+                        staged.push(() => records.set(key, kept));
+                    },
+                    delete: (key: string) => {
+                        staged.push(() => records.delete(key));
+                    },
+                }),
+            };
+            if (mode === 'readwrite') {
+                later(() => {
+                    for (const apply of staged) apply();
+                    transaction.oncomplete?.();
+                });
+            }
+            return transaction;
+        },
+    };
+    return {
+        open: () => {
+            const request = {
+                result: database,
+                onsuccess: null as null | (() => void),
+                onerror: null,
+                onupgradeneeded: null as null | (() => void),
+                onblocked: null,
+            };
+            later(() => {
+                if (!stores.has('catalogs')) request.onupgradeneeded?.();
+                request.onsuccess?.();
+            });
+            return request;
+        },
+    } as unknown as IDBFactory;
+}
+
+describe('the kept catalogs read again once the device wrote them', () => {
+    it('counts the writes and removals that land', async () => {
+        const store = new IndexedDbPwaCatalogStore(fakeFactory);
+        const before = pwaCatalogGeneration();
+        await expect(store.write('pl-1', films())).resolves.toBe(true);
+        expect(pwaCatalogGeneration()).toBe(before + 1);
+        await store.remove('pl-1');
+        expect(pwaCatalogGeneration()).toBe(before + 2);
+        await store.read('pl-1', 'movie');
+        expect(pwaCatalogGeneration()).toBe(before + 2);
+    });
+
+    it('matches the new catalog after a write, and nothing after a removal', async () => {
+        const store = new IndexedDbPwaCatalogStore(fakeFactory);
+        const one = [accounts[0]];
+        await store.write('pl-1', films('v1', 'Dune'));
+        await expect(
+            matchKeptCatalogTitles(store, ['Dune'], one, true)
+        ).resolves.toHaveLength(1);
+
+        await store.write('pl-1', films('v2', 'Dune Part Two'));
+        await expect(
+            matchKeptCatalogTitles(store, ['Dune'], one, true)
+        ).resolves.toEqual([]);
+        await expect(
+            matchKeptCatalogTitles(store, ['Dune Part Two'], one, true)
+        ).resolves.toEqual([expect.objectContaining({ xtreamId: 11 })]);
+
+        await store.remove('pl-1');
+        await expect(
+            matchKeptCatalogTitles(store, ['Dune Part Two'], one, true)
+        ).resolves.toEqual([]);
+    });
+});

@@ -1,0 +1,501 @@
+@use '../../../../../ui/styles/focus-ring';
+@use '../../../../../ui/styles/page-scrollbar' as scrollbar;
+
+// The old Aurora's Downloads page (`notes/ecrans-ancien/telechargements.md`):
+// `.page` with the gutter `clamp(24px, 4.2vw, 100px)`, 20 px above and 24
+// below; the `PageHeader` (a 28 px title, the actions on its right); the
+// `.state` of an empty list. Aurora's own colours come from
+// `--app-downloads-*`; the other themes keep their surfaces.
+:host {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.downloads {
+    --downloads-gutter: clamp(24px, 4.2vw, 100px);
+
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    color: var(
+        --app-downloads-ink,
+        var(--app-body-color, var(--mat-sys-on-surface))
+    );
+    background: var(
+        --app-downloads-page-bg,
+        var(--app-content-bg, var(--mat-sys-surface))
+    );
+    font-size: 14px;
+    line-height: 1.5;
+    container-type: inline-size;
+}
+
+// `.pageHeader`: the title on the left, the actions on the right, aligned
+// at the top, 16 px apart, 20 px below; the actions go under it when the
+// room runs out.
+.downloads__header {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px var(--downloads-gutter) 0;
+    margin-bottom: 20px;
+}
+
+// `.pageHeader h1`: 28 px, 600, line 1.25, −0.02em, no margin.
+.downloads__title {
+    min-width: 0;
+    margin: 0;
+    color: var(--app-downloads-ink, var(--app-heading-color));
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+}
+
+// C205 b: « En cours » and « Sur le disque », under the head, across the
+// gutter, on one line; the chosen one underlined in the selection colour.
+.downloads__tabs {
+    display: flex;
+    flex: none;
+    gap: 24px;
+    margin: -4px var(--downloads-gutter) 16px;
+    border-bottom: 1px solid var(--app-downloads-line, var(--app-separator));
+}
+
+.downloads__tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: -1px;
+    padding: 6px 0 10px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        color 160ms,
+        border-color 160ms;
+
+    &:hover:not(.is-selected) {
+        color: var(--app-downloads-ink, var(--app-heading-color));
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    &.is-selected {
+        border-bottom-color: var(
+            --app-library-chosen-bg,
+            var(--app-selection-color)
+        );
+        color: var(--app-downloads-ink, var(--app-heading-color));
+    }
+}
+
+.downloads__tab-count {
+    color: var(--app-library-count-ink, var(--app-muted-color));
+    font-variant-numeric: tabular-nums;
+}
+
+// « En cours »: the throughput, the pills and the lists, as the page had.
+.downloads__panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+// `.pageHeaderActions`: 10 px apart, centred.
+.downloads__header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    min-width: 0;
+}
+
+// `.btn.small`: 5 × 9 px, 13 px, `--bg-elev2`, a `--border` line, 9 px round.
+.downloads__btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border: 1px solid var(--app-downloads-line, var(--app-separator));
+    border-radius: 9px;
+    background: var(--app-downloads-row-bg, var(--app-widget-bg));
+    color: var(--app-downloads-ink, var(--app-heading-color));
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background 130ms,
+        border-color 130ms,
+        transform 130ms;
+
+    &:hover:not(:disabled) {
+        border-color: var(--app-downloads-line-strong, var(--app-line-strong));
+        background: var(--app-downloads-hover, var(--app-card-hover-bg));
+    }
+
+    &:active:not(:disabled) {
+        transform: translateY(1px);
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.45;
+    }
+
+    &:focus-visible {
+        outline: 2px solid
+            var(--app-downloads-accent, var(--app-focus-ring, currentColor));
+        outline-offset: 2px;
+    }
+
+    // `.btn.ghost`: no fill, no line until the mouse comes.
+    &--ghost {
+        border-color: transparent;
+        background: transparent;
+    }
+}
+
+// IPTVnator's folder, kept: its path in the old app's `.muted.small`.
+.downloads__folder {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: min(32vw, 360px);
+    color: var(--app-downloads-dim, var(--app-muted-color));
+    font-size: 12px;
+
+    mat-icon {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        line-height: 14px;
+    }
+}
+
+.downloads__folder-path {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+}
+
+.downloads__folder-prefix,
+.downloads__folder-tail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.downloads__folder-prefix {
+    min-width: 0;
+}
+
+.downloads__folder-tail {
+    max-width: 100%;
+    flex: none;
+}
+
+.downloads__folder-prefix + .downloads__folder-tail {
+    max-width: 65%;
+}
+
+// The panel: across the gutter, 16 px above what follows (`.bwPanel`).
+.downloads__throughput {
+    flex: none;
+    margin: 0 var(--downloads-gutter) 16px;
+}
+
+// IPTVnator's filters, kept: the pills of the Library tab.
+.downloads__filters {
+    display: flex;
+    flex: none;
+    padding: 0 var(--downloads-gutter) 4px;
+}
+
+.downloads__filter-track {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.downloads__filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--app-downloads-row-bg, var(--app-widget-bg));
+    color: var(--app-library-pill-ink, var(--app-body-color));
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.3;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 160ms;
+
+    &:hover:not(.is-selected) {
+        background: var(--app-downloads-hover, var(--app-card-hover-bg));
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    &.is-selected {
+        background: var(--app-library-chosen-bg, var(--app-selection-color));
+        color: var(--app-library-chosen-ink, var(--app-selection-on-color));
+        font-weight: 600;
+    }
+}
+
+.downloads__filter-count {
+    color: var(--app-library-count-ink, var(--app-muted-color));
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+
+    .is-selected & {
+        color: var(--app-library-chosen-count-ink, inherit);
+    }
+}
+
+// The lists: the gutter on the sides, 24 px under the last one.
+.downloads__content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 var(--downloads-gutter) 24px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    // C114: the old page's scrollbar (16px, a #75757f thumb; D566), as every
+    // page has it, not the app-wide 6px one.
+    @include scrollbar.page;
+}
+
+// `.state`: « Aucun téléchargement. », centred, 220 px high at least.
+.downloads__state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 220px;
+    padding: 24px;
+    color: var(--app-downloads-dim, var(--app-muted-color));
+    font-size: 14px;
+    text-align: center;
+}
+
+.downloads__message {
+    display: grid;
+    flex: 1;
+    place-content: center;
+    justify-items: center;
+    min-height: 260px;
+    padding: 32px;
+    text-align: center;
+
+    mat-icon {
+        width: 46px;
+        height: 46px;
+        margin-bottom: 12px;
+        color: var(--mat-sys-primary);
+        font-size: 46px;
+        opacity: 0.72;
+    }
+
+    h2 {
+        margin: 0;
+        color: var(--app-heading-color, var(--mat-sys-on-surface));
+        font-size: 1rem;
+        font-weight: 600;
+        letter-spacing: -0.015em;
+    }
+
+    p {
+        max-width: 460px;
+        margin: 7px 0 0;
+        color: var(--app-body-color, var(--mat-sys-on-surface-variant));
+        font-size: 0.86rem;
+        line-height: 1.5;
+    }
+
+    &--compact {
+        min-height: 220px;
+    }
+}
+
+.downloads__skeleton {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: 10px;
+}
+
+.downloads__skeleton-row {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr) 32px;
+    align-items: center;
+    gap: 13px;
+    min-height: 78px;
+    padding: 11px 13px;
+    border: 1px solid var(--app-separator, var(--mat-sys-outline-variant));
+    border-radius: 12px;
+    background: var(--app-widget-bg, var(--mat-sys-surface-container-low));
+}
+
+.downloads__skeleton-poster,
+.downloads__skeleton-copy,
+.downloads__skeleton-action,
+.downloads__skeleton-heading,
+.downloads__skeleton-card-artwork,
+.downloads__skeleton-card-copy {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(
+        --app-widget-header-bg,
+        var(--mat-sys-surface-container-high)
+    );
+
+    &::after {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+            105deg,
+            transparent 20%,
+            color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent) 48%,
+            transparent 76%
+        );
+        transform: translateX(-110%);
+        animation: downloads-shimmer 1.2s ease-in-out infinite;
+        content: '';
+    }
+}
+
+.downloads__skeleton-poster {
+    width: 46px;
+    height: 62px;
+}
+
+.downloads__skeleton-copy {
+    width: min(78%, 260px);
+    height: 12px;
+}
+
+.downloads__skeleton-action {
+    width: 32px;
+    height: 32px;
+}
+
+.downloads__skeleton-library {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.downloads__skeleton-heading {
+    width: 142px;
+    height: 18px;
+}
+
+.downloads__skeleton-cards {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(min(100%, var(--cover-grid-min-width, 148px)), 1fr)
+    );
+    gap: var(--cover-gap, 16px);
+}
+
+.downloads__skeleton-card {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    padding-bottom: 12px;
+}
+
+.downloads__skeleton-card-artwork {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    border-radius: 14px;
+}
+
+.downloads__skeleton-card-copy {
+    width: 76%;
+    height: 12px;
+    margin-inline: 8px;
+}
+
+.downloads__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+
+@keyframes downloads-shimmer {
+    to {
+        transform: translateX(110%);
+    }
+}
+
+@container (max-width: 760px) {
+    .downloads__header-actions {
+        justify-content: flex-start;
+    }
+
+    .downloads__folder {
+        max-width: 100%;
+        flex: 1 1 240px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .downloads__btn,
+    .downloads__tab,
+    .downloads__filter {
+        transition: none;
+    }
+
+    .downloads__skeleton-poster::after,
+    .downloads__skeleton-copy::after,
+    .downloads__skeleton-action::after {
+        animation: none;
+    }
+}

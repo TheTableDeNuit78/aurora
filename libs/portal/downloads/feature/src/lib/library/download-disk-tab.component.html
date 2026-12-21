@@ -1,0 +1,166 @@
+<!-- The « Sur le disque » tab of Téléchargements (C205 b, C215 a): its
+     tab, in the page's head, names it (`downloads-tab-disk`). -->
+<section
+    class="downloads-disk"
+    id="downloads-panel-disk"
+    role="tabpanel"
+    data-test-id="downloads-disk"
+    aria-labelledby="downloads-tab-disk"
+>
+    <header class="downloads-disk__head">
+        <!-- An empty disk says so below the head: no « 0 o · 0 fichiers ». -->
+        @if (loaded() && total().files > 0) {
+            <span
+                class="downloads-disk__total"
+                data-test-id="downloads-disk-total"
+            >
+                {{
+                    (total().files === 1
+                        ? 'DOWNLOADS.LIBRARY.PAGE_TOTAL_ONE'
+                        : 'DOWNLOADS.LIBRARY.PAGE_TOTAL_OTHER'
+                    ) | translate: { size: total().size, count: total().files }
+                }}
+            </span>
+        }
+        <label class="downloads-disk__filter">
+            <mat-icon aria-hidden="true" svgIcon="search" />
+            <input
+                type="search"
+                data-test-id="downloads-disk-filter"
+                autocomplete="off"
+                spellcheck="false"
+                [value]="query()"
+                [attr.placeholder]="
+                    'DOWNLOADS.LIBRARY.FILTER_TITLE' | translate
+                "
+                [attr.aria-label]="'DOWNLOADS.LIBRARY.FILTER_LABEL' | translate"
+                (input)="setQuery($event)"
+                (keydown.escape)="clearQuery()"
+            />
+        </label>
+        <span
+            class="downloads-disk__views"
+            role="group"
+            [attr.aria-label]="'DOWNLOADS.LIBRARY.VIEW_LABEL' | translate"
+        >
+            <button
+                type="button"
+                class="downloads-disk__pill"
+                data-test-id="downloads-disk-view-posters"
+                [class.is-on]="view() === 'posters'"
+                [attr.aria-pressed]="view() === 'posters'"
+                (click)="chooseView('posters')"
+            >
+                <mat-icon aria-hidden="true" svgIcon="grid_view" />
+                {{ 'DOWNLOADS.LIBRARY.VIEW_POSTERS' | translate }}
+            </button>
+            <button
+                type="button"
+                class="downloads-disk__pill"
+                data-test-id="downloads-disk-view-list"
+                [class.is-on]="view() === 'list'"
+                [attr.aria-pressed]="view() === 'list'"
+                (click)="chooseView('list')"
+            >
+                <mat-icon aria-hidden="true" svgIcon="format_list_bulleted" />
+                {{ 'DOWNLOADS.LIBRARY.VIEW_LIST' | translate }}
+            </button>
+        </span>
+        <span
+            class="downloads-disk__rescanned"
+            data-test-id="downloads-disk-rescanned"
+            role="status"
+            >{{
+                rescanState() === 'done'
+                    ? ('DOWNLOADS.LIBRARY.RESCANNED' | translate)
+                    : ''
+            }}</span
+        >
+        <button
+            type="button"
+            class="downloads-disk__pill"
+            data-test-id="downloads-disk-rescan"
+            [attr.aria-busy]="rescanState() === 'busy'"
+            [disabled]="rescanState() === 'busy'"
+            (click)="requestRescan()"
+        >
+            <mat-icon aria-hidden="true" svgIcon="refresh" />
+            {{
+                (rescanState() === 'busy'
+                    ? 'DOWNLOADS.LIBRARY.RESCANNING'
+                    : 'DOWNLOADS.LIBRARY.RESCAN'
+                ) | translate
+            }}
+        </button>
+    </header>
+
+    @if (loaded() && entities().length > 0) {
+        <nav
+            class="downloads-disk__kinds"
+            data-test-id="downloads-disk-kinds"
+            [attr.aria-label]="'DOWNLOADS.LIBRARY.KINDS_LABEL' | translate"
+        >
+            @for (pill of pills(); track pill.kind) {
+                <button
+                    type="button"
+                    class="downloads-disk__pill"
+                    [class.is-on]="kind() === pill.kind"
+                    [attr.aria-pressed]="kind() === pill.kind"
+                    [attr.data-test-id]="'downloads-disk-kind-' + pill.kind"
+                    (click)="chooseKind(pill.kind)"
+                >
+                    {{ pill.labelKey | translate }}
+                    <b class="downloads-disk__count">{{ pill.count }}</b>
+                </button>
+            }
+        </nav>
+    }
+
+    <div class="downloads-disk__content">
+        @if (!loaded()) {
+            <p class="downloads-disk__message" aria-busy="true">
+                {{ 'CHANNELS.LOADING' | translate }}
+            </p>
+        } @else if (entities().length === 0) {
+            <div
+                class="downloads-disk__message"
+                data-test-id="downloads-disk-empty"
+            >
+                <mat-icon aria-hidden="true" svgIcon="video_library" />
+                <h2>{{ 'DOWNLOADS.LIBRARY.EMPTY_TITLE' | translate }}</h2>
+                <p>{{ 'DOWNLOADS.LIBRARY.EMPTY_BODY' | translate }}</p>
+            </div>
+        } @else if (visible().length === 0) {
+            <p
+                class="downloads-disk__message"
+                data-test-id="downloads-disk-no-match"
+            >
+                @if (query().trim()) {
+                    {{
+                        'DOWNLOADS.LIBRARY.NO_MATCH'
+                            | translate: { query: query().trim() }
+                    }}
+                } @else {
+                    {{ 'DOWNLOADS.LIBRARY.NO_KIND' | translate }}
+                }
+            </p>
+        } @else if (view() === 'list') {
+            <app-download-library-list
+                [entities]="visible()"
+                [pendingIds]="pendingIds()"
+                (itemAction)="itemAction.emit($event)"
+                (openRequested)="openRequested.emit($event)"
+                (episodesOpened)="episodesOpened.emit($event)"
+                (removeMany)="removeMany.emit($event)"
+            />
+        } @else {
+            <app-download-library
+                [entities]="visible()"
+                [pendingIds]="pendingIds()"
+                (itemAction)="itemAction.emit($event)"
+                (openRequested)="openRequested.emit($event)"
+                (episodesOpened)="episodesOpened.emit($event)"
+            />
+        }
+    </div>
+</section>

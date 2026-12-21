@@ -1,0 +1,533 @@
+@if (mode() === 'sheet') {
+    <div class="player-settings__grip" aria-hidden="true"></div>
+}
+<div class="player-settings__header">
+    <h2 class="player-settings__title" [id]="headingId('title')">
+        {{ title() }}
+    </h2>
+    <button
+        mat-icon-button
+        type="button"
+        class="player-settings__close"
+        data-test-id="player-settings-close"
+        (click)="closeRequested.emit()"
+        [attr.aria-label]="'EMBEDDED_MPV.PLAYER.CLOSE_SETTINGS' | translate"
+        [matTooltip]="'EMBEDDED_MPV.PLAYER.CLOSE_SETTINGS' | translate"
+    >
+        <mat-icon svgIcon="close" />
+    </button>
+</div>
+
+<div class="player-settings__body">
+    @if (groups().audio) {
+        <section
+            class="player-settings__group"
+            [class.player-settings__group--focused]="isFocused('audio')"
+            data-group="audio"
+            data-test-id="player-settings-audio"
+        >
+            <h3 class="player-settings__heading" [id]="headingId('audio')">
+                {{ 'EMBEDDED_MPV.PLAYER.AUDIO_TRACKS' | translate }}
+            </h3>
+            <div
+                class="player-settings__options"
+                appSettingsRadioGroup
+                [attr.aria-labelledby]="headingId('audio')"
+            >
+                @for (track of state().audioTracks; track track.id) {
+                    <button
+                        type="button"
+                        class="player-settings__option"
+                        [appSettingsRadio]="track.selected"
+                        [class.player-settings__option--selected]="
+                            track.selected
+                        "
+                        (click)="selection().audioTrack(track.id)"
+                    >
+                        <span>{{ track.label }}</span>
+                        @if (track.selected) {
+                            <mat-icon svgIcon="check" />
+                        }
+                    </button>
+                }
+            </div>
+        </section>
+    }
+
+    @if (groups().subtitles) {
+        <section
+            class="player-settings__group"
+            [class.player-settings__group--focused]="isFocused('subtitles')"
+            data-group="subtitles"
+            data-test-id="player-settings-subtitles"
+        >
+            <h3 class="player-settings__heading" [id]="headingId('subtitles')">
+                {{ 'EMBEDDED_MPV.PLAYER.SUBTITLES' | translate }}
+            </h3>
+            @if (state().subtitleTracks.length > 0) {
+                <div
+                    class="player-settings__options"
+                    appSettingsRadioGroup
+                    [attr.aria-labelledby]="headingId('subtitles')"
+                >
+                    @if (capabilities().subtitles) {
+                        <button
+                            type="button"
+                            class="player-settings__option player-settings__option--default"
+                            [appSettingsRadio]="!state().subtitlesEnabled"
+                            [class.player-settings__option--selected]="
+                                !state().subtitlesEnabled
+                            "
+                            (click)="selection().subtitleTrack(-1)"
+                        >
+                            <span>{{
+                                'EMBEDDED_MPV.PLAYER.SUBTITLES_OFF' | translate
+                            }}</span>
+                            @if (!state().subtitlesEnabled) {
+                                <mat-icon svgIcon="check" />
+                            }
+                        </button>
+                    }
+                    @for (track of state().subtitleTracks; track track.id) {
+                        <button
+                            type="button"
+                            class="player-settings__option"
+                            [appSettingsRadio]="track.selected"
+                            [class.player-settings__option--selected]="
+                                track.selected
+                            "
+                            (click)="selection().subtitleTrack(track.id)"
+                        >
+                            <span>{{ track.label }}</span>
+                            @if (track.selected) {
+                                <mat-icon svgIcon="check" />
+                            }
+                        </button>
+                    }
+                </div>
+            }
+            @if (filmSubtitleLines().length > 0) {
+                <!-- 3R-TEL-SOUS-TITRES-EMBLEE-F5: the PC named them already;
+                     one chosen moves the film to its relay, shown. -->
+                <div
+                    class="player-settings__options"
+                    appSettingsRadioGroup
+                    [attr.aria-labelledby]="headingId('subtitles')"
+                    data-test-id="player-controls-film-subtitle-lines"
+                >
+                    @if (state().subtitleTracks.length === 0) {
+                        <button
+                            type="button"
+                            class="player-settings__option player-settings__option--default"
+                            [appSettingsRadio]="
+                                !state().subtitlesEnabled &&
+                                !filmSubtitleChosen()
+                            "
+                            [class.player-settings__option--selected]="
+                                !state().subtitlesEnabled &&
+                                !filmSubtitleChosen()
+                            "
+                            (click)="selection().subtitleTrack(-1)"
+                        >
+                            <span>{{
+                                'EMBEDDED_MPV.PLAYER.SUBTITLES_OFF' | translate
+                            }}</span>
+                            @if (
+                                !state().subtitlesEnabled &&
+                                !filmSubtitleChosen()
+                            ) {
+                                <mat-icon svgIcon="check" />
+                            }
+                        </button>
+                    }
+                    @for (line of filmSubtitleLines(); track line.id) {
+                        <button
+                            type="button"
+                            class="player-settings__option"
+                            [appSettingsRadio]="line.selected"
+                            [class.player-settings__option--selected]="
+                                line.selected
+                            "
+                            (click)="chooseFilmSubtitle(line.id)"
+                        >
+                            <span>{{ line.label }}</span>
+                            @if (line.selected) {
+                                <mat-icon svgIcon="check" />
+                            }
+                        </button>
+                    }
+                </div>
+            }
+            @switch (state().filmSubtitles) {
+                @case ('none') {
+                    <p
+                        class="player-settings__note"
+                        data-test-id="player-controls-film-subtitles-none"
+                    >
+                        {{
+                            'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES_NONE'
+                                | translate
+                        }}
+                    </p>
+                }
+                @case ('loading') {
+                    <button
+                        type="button"
+                        class="player-settings__option player-settings__option--action"
+                        data-test-id="player-controls-film-subtitles"
+                        disabled
+                    >
+                        <span>{{
+                            'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES_LOADING'
+                                | translate
+                        }}</span>
+                        <mat-icon svgIcon="subtitles" />
+                    </button>
+                }
+                @case ('offer') {
+                    <!-- C301 step 2: the film moves to the relay, which reads them. -->
+                    @if (filmSubtitleLines().length === 0) {
+                        <button
+                            type="button"
+                            class="player-settings__option player-settings__option--action"
+                            data-test-id="player-controls-film-subtitles"
+                            (click)="loadFilmSubtitles()"
+                        >
+                            <span>{{
+                                'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES' | translate
+                            }}</span>
+                            <mat-icon svgIcon="subtitles" />
+                        </button>
+                    }
+                }
+                @case ('failed') {
+                    @if (filmSubtitleLines().length === 0) {
+                        <button
+                            type="button"
+                            class="player-settings__option player-settings__option--action"
+                            data-test-id="player-controls-film-subtitles"
+                            (click)="loadFilmSubtitles()"
+                        >
+                            <span>{{
+                                'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES' | translate
+                            }}</span>
+                            <mat-icon svgIcon="subtitles" />
+                        </button>
+                    }
+                    <p
+                        class="player-settings__note"
+                        data-test-id="player-controls-film-subtitles-failed"
+                    >
+                        {{
+                            'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES_FAILED'
+                                | translate
+                        }}
+                    </p>
+                }
+            }
+            @if (capabilities().externalSubtitles) {
+                <!-- An action, not a choice: kept out of the radio group. -->
+                <button
+                    type="button"
+                    class="player-settings__option player-settings__option--action"
+                    data-test-id="player-controls-load-subtitle"
+                    (click)="loadExternalSubtitle()"
+                >
+                    <span>{{
+                        'EMBEDDED_MPV.PLAYER.LOAD_SUBTITLE_FILE' | translate
+                    }}</span>
+                    <mat-icon svgIcon="upload_file" />
+                </button>
+            }
+
+            @if (capabilities().subtitleDelay) {
+                <div
+                    class="player-settings__subsection"
+                    data-test-id="player-controls-subtitle-delay"
+                >
+                    <h4
+                        class="player-settings__subheading"
+                        [id]="headingId('subtitle-delay')"
+                    >
+                        {{ 'EMBEDDED_MPV.PLAYER.SUBTITLE_DELAY' | translate }}
+                    </h4>
+                    <div
+                        class="player-settings__delay-row"
+                        role="group"
+                        [attr.aria-labelledby]="headingId('subtitle-delay')"
+                    >
+                        <button
+                            mat-icon-button
+                            type="button"
+                            (click)="
+                                subtitleSettings().adjustDelay(
+                                    -subtitleDelayStep
+                                )
+                            "
+                            [attr.aria-label]="
+                                'EMBEDDED_MPV.PLAYER.SUBTITLE_DELAY_DECREASE'
+                                    | translate
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.SUBTITLE_DELAY_DECREASE'
+                                    | translate
+                            "
+                        >
+                            <mat-icon svgIcon="remove" />
+                        </button>
+                        <span
+                            class="player-settings__delay-value"
+                            aria-live="polite"
+                            >{{
+                                subtitleDelayLabel(state().subtitleDelaySeconds)
+                            }}</span
+                        >
+                        <button
+                            mat-icon-button
+                            type="button"
+                            (click)="
+                                subtitleSettings().adjustDelay(
+                                    subtitleDelayStep
+                                )
+                            "
+                            [attr.aria-label]="
+                                'EMBEDDED_MPV.PLAYER.SUBTITLE_DELAY_INCREASE'
+                                    | translate
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.SUBTITLE_DELAY_INCREASE'
+                                    | translate
+                            "
+                        >
+                            <mat-icon svgIcon="add" />
+                        </button>
+                        <button
+                            mat-icon-button
+                            type="button"
+                            [disabled]="state().subtitleDelaySeconds === 0"
+                            (click)="subtitleSettings().resetDelay()"
+                            [attr.aria-label]="
+                                'EMBEDDED_MPV.PLAYER.SUBTITLE_DELAY_RESET'
+                                    | translate
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.SUBTITLE_DELAY_RESET'
+                                    | translate
+                            "
+                        >
+                            <mat-icon svgIcon="restart_alt" />
+                        </button>
+                    </div>
+                </div>
+            }
+
+            @if (capabilities().subtitleStyle) {
+                <div
+                    class="player-settings__subsection"
+                    data-test-id="player-controls-subtitle-style"
+                >
+                    <h4
+                        class="player-settings__subheading"
+                        [id]="headingId('subtitle-size')"
+                    >
+                        {{ 'EMBEDDED_MPV.PLAYER.SUBTITLE_SIZE' | translate }}
+                    </h4>
+                    <div
+                        class="player-settings__seg"
+                        appSettingsRadioGroup
+                        [attr.aria-labelledby]="headingId('subtitle-size')"
+                    >
+                        @for (
+                            preset of subtitleSizePresets;
+                            track preset.value
+                        ) {
+                            <button
+                                type="button"
+                                class="player-settings__seg-item"
+                                [appSettingsRadio]="
+                                    preset.value ===
+                                    state().subtitleStyle.sizePercent
+                                "
+                                [class.player-settings__seg-item--selected]="
+                                    preset.value ===
+                                    state().subtitleStyle.sizePercent
+                                "
+                                (click)="
+                                    subtitleSettings().setSize(preset.value)
+                                "
+                            >
+                                {{ preset.label }}
+                            </button>
+                        }
+                    </div>
+                    <h4
+                        class="player-settings__subheading"
+                        [id]="headingId('subtitle-color')"
+                    >
+                        {{ 'EMBEDDED_MPV.PLAYER.SUBTITLE_COLOR' | translate }}
+                    </h4>
+                    <div
+                        class="player-settings__swatches"
+                        appSettingsRadioGroup
+                        [attr.aria-labelledby]="headingId('subtitle-color')"
+                    >
+                        @for (
+                            preset of subtitleColorPresets;
+                            track preset.label
+                        ) {
+                            <button
+                                type="button"
+                                class="player-settings__swatch"
+                                [appSettingsRadio]="
+                                    preset.value === state().subtitleStyle.color
+                                "
+                                [class.player-settings__swatch--default]="
+                                    preset.value === null
+                                "
+                                [class.player-settings__swatch--selected]="
+                                    preset.value === state().subtitleStyle.color
+                                "
+                                [style.--swatch-color]="preset.value"
+                                [attr.aria-label]="preset.label | translate"
+                                [matTooltip]="preset.label | translate"
+                                (click)="
+                                    subtitleSettings().setColor(preset.value)
+                                "
+                            ></button>
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+    }
+
+    @if (groups().quality) {
+        <section
+            class="player-settings__group"
+            [class.player-settings__group--focused]="isFocused('quality')"
+            data-group="quality"
+            data-test-id="player-settings-quality"
+        >
+            <h3 class="player-settings__heading" [id]="headingId('quality')">
+                {{ 'EMBEDDED_MPV.PLAYER.QUALITY' | translate }}
+            </h3>
+            <div
+                class="player-settings__options"
+                appSettingsRadioGroup
+                [attr.aria-labelledby]="headingId('quality')"
+            >
+                <button
+                    type="button"
+                    class="player-settings__option player-settings__option--default"
+                    [appSettingsRadio]="state().qualityAutoEnabled"
+                    [class.player-settings__option--selected]="
+                        state().qualityAutoEnabled
+                    "
+                    (click)="selection().qualityLevel(-1)"
+                >
+                    <span>{{
+                        'EMBEDDED_MPV.PLAYER.QUALITY_AUTO' | translate
+                    }}</span>
+                    @if (state().qualityAutoEnabled) {
+                        <mat-icon svgIcon="check" />
+                    }
+                </button>
+                @for (level of state().qualityLevels; track level.id) {
+                    <button
+                        type="button"
+                        class="player-settings__option"
+                        [appSettingsRadio]="level.selected"
+                        [class.player-settings__option--selected]="
+                            level.selected
+                        "
+                        (click)="selection().qualityLevel(level.id)"
+                    >
+                        <span>{{ level.label }}</span>
+                        @if (level.selected) {
+                            <mat-icon svgIcon="check" />
+                        }
+                    </button>
+                }
+            </div>
+        </section>
+    }
+
+    @if (groups().speed) {
+        <section
+            class="player-settings__group"
+            [class.player-settings__group--focused]="isFocused('speed')"
+            data-group="speed"
+            data-test-id="player-settings-speed"
+        >
+            <h3 class="player-settings__heading" [id]="headingId('speed')">
+                {{ 'EMBEDDED_MPV.PLAYER.PLAYBACK_SPEED' | translate }}
+            </h3>
+            <div
+                class="player-settings__seg"
+                appSettingsRadioGroup
+                [attr.aria-labelledby]="headingId('speed')"
+            >
+                @for (preset of state().speedPresets; track preset.value) {
+                    <button
+                        type="button"
+                        class="player-settings__seg-item"
+                        [appSettingsRadio]="
+                            preset.value === state().playbackSpeed
+                        "
+                        [class.player-settings__seg-item--default]="
+                            preset.value === 1
+                        "
+                        [class.player-settings__seg-item--selected]="
+                            preset.value === state().playbackSpeed
+                        "
+                        (click)="selection().speed(preset.value)"
+                    >
+                        {{ preset.label }}
+                    </button>
+                }
+            </div>
+        </section>
+    }
+
+    @if (groups().aspect) {
+        <section
+            class="player-settings__group"
+            [class.player-settings__group--focused]="isFocused('aspect')"
+            data-group="aspect"
+            data-test-id="player-settings-aspect"
+        >
+            <h3 class="player-settings__heading" [id]="headingId('aspect')">
+                {{ 'EMBEDDED_MPV.PLAYER.ASPECT_RATIO' | translate }}
+            </h3>
+            <div
+                class="player-settings__seg"
+                appSettingsRadioGroup
+                [attr.aria-labelledby]="headingId('aspect')"
+            >
+                @for (preset of state().aspectPresets; track preset.value) {
+                    <button
+                        type="button"
+                        class="player-settings__seg-item"
+                        [appSettingsRadio]="
+                            preset.value === state().aspectRatio
+                        "
+                        [class.player-settings__seg-item--default]="
+                            preset.value === defaultAspect()
+                        "
+                        [class.player-settings__seg-item--selected]="
+                            preset.value === state().aspectRatio
+                        "
+                        (click)="selection().aspect(preset.value)"
+                    >
+                        {{
+                            preset.value === 'no'
+                                ? ('EMBEDDED_MPV.PLAYER.ASPECT_DEFAULT'
+                                  | translate)
+                                : preset.label
+                        }}
+                    </button>
+                }
+            </div>
+        </section>
+    }
+</div>

@@ -1,0 +1,311 @@
+// ─── The old list view (C61 2 B) ────────────────────────────────────────────
+// `notes/ecrans-ancien/films.md` § 4 and § 6 bis (its `CatalogRow`): one title
+// a row, 56px high, 8px apart (the old 64px step), a line under each; the
+// hoverable part rounded (`--r-sm`, 9px), the star after it. On IPTVnator's
+// card, so its keyboard, its focus kept on return and its scroll stay. The
+// old values map onto the theme: `--border` and `--bg-hover` #24242e,
+// `--bg-elev2` #1a1a22, `--text-dim` #9494a4, `--text-faint` #8b8b94, `--ok`
+// #38d18a (its soft at 14 %), `--accent` #7c5cff — the iris only Aurora
+// declares (`--app-iris-focus-ring`); the other themes take their own
+// call-to-action colour, made for white on it.
+:host.grid-list--rows {
+    .grid-list__grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px 0;
+    }
+
+    .grid-list__grid mat-card.grid-card--row {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 4px;
+        box-sizing: border-box;
+        height: 56px;
+        padding: 0 6px 0 0;
+        overflow: hidden;
+        border-bottom: 1px solid var(--app-separator, #24242e);
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        color: var(--app-heading-color, var(--mat-sys-on-surface));
+        contain-intrinsic-size: auto 56px;
+
+        &:hover {
+            transform: none;
+            box-shadow: none;
+        }
+    }
+
+    .grid-row-main {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        height: 100%;
+        padding: 0 6px;
+        border-radius: 9px;
+        // The old page's text (`body`: 14px/1.5), its buttons inheriting it.
+        font-size: 14px;
+        line-height: 1.5;
+        text-align: start;
+
+        &:hover {
+            background: var(--app-card-hover-bg, #24242e);
+        }
+    }
+
+    .grid-row-thumb {
+        display: grid;
+        // One cell as tall as the frame: in an automatic row the picture's
+        // 100 % is its own height (51px), cut at the foot.
+        grid-template: 100% / 100%;
+        flex: none;
+        place-items: center;
+        width: 34px;
+        height: 46px;
+        overflow: hidden;
+        border-radius: 5px;
+        background: var(--app-widget-bg, #1a1a22);
+        color: var(--app-faint-color, var(--app-muted-color));
+
+        img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .mat-icon {
+            width: 16px;
+            height: 16px;
+            font-size: 16px;
+            line-height: 16px;
+        }
+    }
+
+    .grid-row-name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    // « vu », lower case as the old `.seenTag`.
+    .grid-row-seen {
+        flex: none;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: color-mix(
+            in srgb,
+            var(--app-success-color, #38d18a) 14%,
+            transparent
+        );
+        color: var(--app-success-color, #38d18a);
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: lowercase;
+    }
+
+    // « NOUVEAU », the old `.qTag.q-new`.
+    .grid-row-new {
+        flex: none;
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: var(
+            --app-iris-focus-ring,
+            var(--app-cta-bg, var(--app-selection-color, #7c5cff))
+        );
+        color: var(--app-cta-fg, #fff);
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        line-height: 1;
+    }
+
+    // The year and « ★ 7.3 » (`.catRowMeta`).
+    .grid-row-meta {
+        flex: none;
+        color: var(--app-muted-color, #9494a4);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    // The star's own place: the row does not move when the favourites
+    // arrive. Shown on the row's hover, as on the cards (the old row had no
+    // rule for it: a star out of reach until it was on).
+    .grid-row-end {
+        flex: none;
+        width: 30px;
+        height: 30px;
+
+        .grid-card-fav {
+            position: static;
+        }
+    }
+
+    // The loading rows take the row's shape, not a poster's.
+    .grid-skeleton-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        box-sizing: border-box;
+        height: 56px;
+        padding: 0 6px;
+        border-bottom: 1px solid var(--app-separator, #24242e);
+    }
+
+    .grid-skeleton-thumb {
+        flex: none;
+        width: 34px;
+        height: 46px;
+        aspect-ratio: auto;
+        border-radius: 5px;
+    }
+
+    .grid-skeleton-title {
+        flex: 1;
+        margin: 0;
+        padding: 0;
+    }
+
+    .grid-skeleton-badge {
+        display: none;
+    }
+}
+
+// ─── Direct's list view ──────────────────────────────────────────────────────
+// `notes/ecrans-ancien/direct.md` § 1 « La vue liste » (`.chRow`, `.chRowBtn`,
+// `.chLogo`, `.chNum`, `.chName`) and § 3 (`.nnInline`): Films' row above,
+// on the live grid's logo card — whose frame, fill and hover colour go (the
+// hover is the row's main part's, 9px round, the star outside it).
+:host.grid-list--channel-rows {
+    .grid-list__grid mat-card.grid-card--row,
+    .grid-skeleton-card {
+        border: 0;
+        border-bottom: 1px solid var(--app-separator, #24242e);
+        border-radius: 0;
+        background: transparent;
+    }
+
+    // The same card turns from tile to row: no fade of the tile's fill (the
+    // logo cards' 150ms), the old view swapped at once.
+    .grid-list__grid mat-card.grid-card--row {
+        transition: none;
+
+        &:hover {
+            background: transparent;
+        }
+    }
+
+    // The loading rows take the logo's square, their shimmer kept.
+    .grid-skeleton-thumb {
+        width: 40px;
+        height: 40px;
+        border-radius: 6px;
+    }
+
+    // `.chLogo`: 40px, 6px round, on `--bg-elev2`; the picture contained,
+    // or the live icon at 18px in `--text-faint`.
+    .channel-row-logo {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        overflow: hidden;
+        border-radius: 6px;
+        background: var(--app-widget-bg, #1a1a22);
+        color: var(--app-faint-color, #8b8b94);
+
+        img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .mat-icon {
+            width: 18px;
+            height: 18px;
+            font-size: 18px;
+            line-height: 18px;
+        }
+    }
+
+    // `.chNum`: `--text-faint`, 6px more before the name, tabular figures.
+    .channel-row-number {
+        flex: none;
+        margin-right: 6px;
+        color: var(--app-faint-color, #8b8b94);
+        font-variant-numeric: tabular-nums;
+    }
+
+    // `.chName`: 500, one line cut by « … », first to keep its room.
+    .channel-row-name {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: baseline;
+        gap: 6px;
+        min-width: 0;
+        font-weight: 500;
+    }
+
+    .channel-row-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    // `.titrePrefixe` (communs.md C8), as on the tile.
+    .channel-row-prefix {
+        flex: none;
+        padding: 0 5px;
+        border: 1px solid var(--app-line-strong, #3a3a47);
+        border-radius: 4px;
+        background: var(--app-card-hover-bg, #24242e);
+        color: var(--app-muted-color, #9494a4);
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        line-height: 15px;
+        white-space: nowrap;
+    }
+
+    // `.nnInline`: 12.5px, `--text-dim`, on the right, giving its room up
+    // first and never past 44 %.
+    .channel-row-now {
+        flex: 0 9999 auto;
+        max-width: 44%;
+        min-width: 0;
+        margin-left: auto;
+        padding-left: 12px;
+        overflow: hidden;
+        color: var(--app-muted-color, #9494a4);
+        font-size: 12.5px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    // Under 1 100px wide the old row dropped its programme
+    // (`styles.css:3272-3276`).
+    @media (max-width: 1100px) {
+        .channel-row-now {
+            display: none;
+        }
+    }
+
+    // IPTVnator's catch-up badge, in the row rather than over a picture.
+    .channel-row-catchup {
+        position: static;
+        flex: none;
+    }
+
+    // 3R-SONDE-ATTENTE-VISIBLE: while its start waits, the logo's parts share
+    // one cell, as the tile's do: the spinner (grid-list-tiles.scss) sits over
+    // the logo, never under it in a second row its 40 px would hide.
+    mat-card.grid-card--row.grid-card--starting .channel-row-logo > * {
+        grid-area: 1 / 1;
+    }
+}

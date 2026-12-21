@@ -1,0 +1,35 @@
+{
+    "name": "web-e2e",
+    "$schema": "../../node_modules/nx/schemas/project-schema.json",
+    "projectType": "application",
+    "sourceRoot": "apps/web-e2e/src",
+    "tags": ["scope:e2e", "domain:web", "type:e2e"],
+    "implicitDependencies": [
+        "web",
+        "web-backend",
+        "stalker-mock-server",
+        "xtream-mock-server"
+    ],
+    "targets": {
+        "test-transport-retries": {
+            "executor": "nx:run-commands",
+            "options": {
+                "command": "node --import tsx --test apps/web-e2e/src/transport-retries.test.ts"
+            }
+        },
+        "e2e": {
+            "dependsOn": []
+        },
+        "lint": {
+            "inputs": [
+                "default",
+                "^default",
+                "{workspaceRoot}/.eslintrc.json",
+                "{workspaceRoot}/.eslintignore",
+                "{workspaceRoot}/eslint.config.mjs",
+                "{workspaceRoot}/tools/eslint-rules/**/*",
+                "{workspaceRoot}/tools/eslint/**/*"
+            ]
+        }
+    }
+}

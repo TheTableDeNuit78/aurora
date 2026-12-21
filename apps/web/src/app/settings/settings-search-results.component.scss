@@ -1,0 +1,194 @@
+@use '../../../../../libs/ui/styles/focus-ring';
+@use './phone-box';
+
+// The results drawn as the settings themselves
+// (3R-ECRAN-REGLAGES-RECHERCHE-RESULTATS-F1): each section's title as a
+// page's row title (`.settings-section__header`, the mock-up's
+// `.titre-rangee`), its matches as the cards of a section page
+// (reglages.html, frame 2, `.i3-carte`, as settings-rows.scss draws them).
+// IPTVnator's one panel of lines, a section chip on each, is gone.
+
+:host {
+    display: block;
+}
+
+// Two by two, as a page's settings; the cards hold the same kind of content
+// (a title, a sentence, the way in), so a row stays stretched, as the
+// mock-up's row of switches. Alone in its section, a match takes the width.
+.settings-search-results__cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+        display: flex;
+        min-width: 0;
+    }
+
+    > li:only-child {
+        grid-column: 1 / -1;
+    }
+}
+
+// A setting's card: its title, its sentence under it, and at its right end
+// the way into its page.
+.settings-search-result {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    padding: 18px 20px;
+    border: 1px solid var(--settings-card-border);
+    border-radius: 16px;
+    background: var(--settings-card-bg);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.2s;
+
+    &:hover {
+        background: var(--settings-tile-hover-bg);
+
+        .settings-search-result__chevron {
+            color: var(--app-heading-color);
+        }
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.settings-search-result__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.settings-search-result__label {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--app-heading-color);
+}
+
+.settings-search-result__description {
+    color: var(--settings-muted);
+    font-size: 12.5px;
+    line-height: 1.4;
+    text-wrap: pretty;
+}
+
+.settings-search-result__chevron {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    color: var(--settings-muted);
+}
+
+.settings-search-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 40px 16px;
+    color: var(--settings-muted);
+    text-align: center;
+
+    mat-icon {
+        width: 32px;
+        height: 32px;
+        font-size: 32px;
+    }
+
+    p {
+        margin: 0;
+        max-width: 420px;
+        line-height: 1.45;
+    }
+}
+
+// A narrow window: one card a row, as a page's settings.
+@container (max-width: 600px) {
+    .settings-search-results__cards {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+// A phone held upright: its mock-up's lines (appareils.css `.section-titre`,
+// `.liste`, `.ligne`), as its summary and its section pages draw them
+// (settings-overview-cards.component.scss, settings-phone.scss): a small
+// grey title, then one box of lines a hairline apart.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // The groups follow one another: each title brings its own 24px.
+    .settings-search-results {
+        gap: 0;
+    }
+
+    .settings-search-results__group .settings-section__header {
+        min-height: 0;
+        margin: 0;
+        padding-top: 24px;
+
+        h3 {
+            @include phone-box.title;
+        }
+    }
+
+    .settings-search-results__cards {
+        @include phone-box.box;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+
+        // The hairline sits between two items: each line is the first
+        // child of its own item.
+        > li + li {
+            border-top: 1px solid var(--settings-item-border);
+        }
+    }
+
+    .settings-search-result {
+        @include phone-box.line;
+        @include phone-box.action;
+        border-top: 0;
+        border-radius: 0;
+        background: transparent;
+        -webkit-tap-highlight-color: transparent;
+
+        &:hover {
+            background: transparent;
+        }
+
+        &:active {
+            background: var(--settings-tile-hover-bg);
+        }
+    }
+
+    .settings-search-result__text {
+        @include phone-box.body;
+    }
+
+    .settings-search-result__label {
+        font-size: 15px;
+        line-height: 1.35;
+    }
+
+    .settings-search-result__description {
+        @include phone-box.sub;
+    }
+
+    .settings-search-result__chevron {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+        color: var(--settings-tile-meta);
+    }
+}

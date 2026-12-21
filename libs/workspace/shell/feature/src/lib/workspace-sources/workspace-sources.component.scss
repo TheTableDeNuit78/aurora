@@ -1,0 +1,224 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
+
+:host {
+    display: block;
+    height: 100%;
+    min-height: 100%;
+}
+
+// « Playlists M3U » as the old Aurora drew it (T18, `notes/ecrans-ancien/
+// playlists.md` §2): `.page` with the gutter `clamp(24px, 4.2vw, 100px)`, 20 px
+// above and 24 below, no width limit; the `PageHeader` 20 px over the cards,
+// its title 28 px, 600, -0.02em, 1.25.
+//
+// The header stays and the list scrolls, as on every list page: Sort and
+// Clean up stay in reach in a long library, and a row reached by keyboard
+// never scrolls under the header.
+.sources-page {
+    --m3u-gutter: clamp(24px, 4.2vw, 100px);
+
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.sources-header {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 20px var(--m3u-gutter) 20px;
+}
+
+.sources-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    color: var(--app-m3u-ink, var(--app-heading-color));
+    // A long translated title wraps rather than cuts off (content headings
+    // never ellipsize).
+    overflow-wrap: anywhere;
+}
+
+.sources-header__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.sources-action {
+    @include controls.secondary-button(md);
+    app-region: no-drag;
+}
+
+.sources-action__count {
+    margin-inline-start: 8px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--app-danger-surface);
+    color: var(--app-danger-text);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.sort-trigger__chevron {
+    @include controls.trigger-chevron;
+}
+
+.sources-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 var(--m3u-gutter) 24px;
+}
+
+// #2162: with no account, the welcome gets the page's whole height, so it
+// sits in the middle of the window (it centres itself in what it gets).
+// Not on the M3U screen, whose empty page keeps its own layout.
+.sources-page--empty:not(.sources-page--m3u) .sources-content {
+    padding: 0;
+}
+
+.sources-page--empty:not(.sources-page--m3u) app-recent-playlists {
+    flex: 1 0 auto;
+}
+
+// C114: the old page's scrollbar (16px, a #75757f thumb; D566), as every
+// page has it, not the shared thin one of `.app-scrollbar` (10px), which the
+// list carries: the page's class raises this rule above that doubled class.
+// On the poster, the page itself scrolls (below), not the list.
+.sources-page:not(.sources-page--poster) .sources-content {
+    @include scrollbar.page;
+}
+
+// T19 « Comptes »: the page scrolls as one, on the mock-up's ground; the
+// poster takes its own height (S2-5: stretched to the first screen, it left
+// a big hole above its boxes), and nothing follows it (S2-6, C167 b).
+// Hugo, 1 Dec 2026 at 14:13 (« Compte c'est pareil », a black block): the
+// page's own ground first — none in Aurora, where the window's #0e0e12 and
+// its halos run under every page (C263 a) — then the one it had.
+.sources-page--poster {
+    overflow-y: auto;
+    background: var(--app-page-bg, var(--app-hero-page, transparent));
+    @include scrollbar.page;
+
+    .sources-poster {
+        flex: none;
+    }
+}
+
+// C91 B (Hugo, 20 Nov 2026 at 03:33): the old page always ended on its
+// « Ajouter une playlist » form (`form.card.form`, playlists.md §1 item 6 and
+// §2); Aurora keeps the card, its title and its « Importer », which opens
+// IPTVnator's Add dialog on M3U. `.card`: the faint top-lit gradient on
+// `--bg-elev`, the `--border` line, 14 px round, 20 px in, `--shadow-1`, the
+// whole width; 20 px below the playlists (`.acctCards`' margin).
+.m3u-add-card {
+    flex: none;
+    display: grid;
+    justify-items: start;
+    gap: 13px;
+    box-sizing: border-box;
+    margin: 20px 0 16px;
+    padding: 20px;
+    border: 1px solid var(--app-m3u-line, var(--app-separator));
+    border-radius: 14px;
+    background: linear-gradient(
+        180deg,
+        color-mix(
+            in srgb,
+            var(--app-m3u-card-bg, var(--app-widget-bg)) 96%,
+            #fff 4%
+        ),
+        var(--app-m3u-card-bg, var(--app-widget-bg))
+    );
+    box-shadow: var(--app-m3u-card-shadow, none);
+}
+
+// `h2`: 15 px, the browser's bold, no margin, the text ink.
+.m3u-add-card__title {
+    margin: 0;
+    color: var(--app-m3u-ink, var(--app-heading-color));
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+// `.btn.primary`: 8 × 13 px, 14 px, 9 px round, `--accent-grad` at 160 % from
+// its left, white, `--shadow-accent`; under the mouse the gradient slides and
+// the glow grows; 1 px down when pressed.
+.m3u-add-card__import {
+    padding: 8px 13px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: var(--app-toolbar-on-bg, var(--app-cta-bg, #6a5cff));
+    background-size: 160% 160%;
+    background-position: 0% 50%;
+    box-shadow: var(--app-toolbar-on-shadow, none);
+    color: var(--app-cta-fg, #fff);
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    cursor: pointer;
+    app-region: no-drag;
+    transition:
+        background-position 220ms,
+        box-shadow 130ms,
+        transform 130ms;
+
+    &:hover {
+        background-position: 100% 50%;
+        box-shadow: var(--app-toolbar-on-hover-shadow, none);
+    }
+
+    &:active {
+        transform: translateY(1px);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .m3u-add-card__import {
+        transition: none;
+    }
+}
+
+@media (max-width: 1100px) {
+    .sources-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .sources-action {
+        @include controls.secondary-button-height(36px);
+    }
+}
+
+@media (max-width: 640px) {
+    .sources-title {
+        font-size: 22px;
+    }
+}
+
+// The unchecked failing-first item keeps its check slot, so its label lines
+// up with the radio items above. Menu items come from this template, so the
+// component's scoping reaches them inside the overlay.
+.sort-failing-first__check--off {
+    visibility: hidden;
+}

@@ -1,0 +1,102 @@
+// ============================================================================
+// Detail View - page shell shared by the movie and series pages
+// ============================================================================
+
+@mixin base {
+    :host {
+        --poster-width: 190px;
+        --poster-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+        --content-max-width: 1400px;
+
+        // Page surface and text follow the app theme (light by default).
+        --hero-gradient-start: color-mix(
+            in srgb,
+            var(--app-content-bg, #f5f6f8) 0%,
+            transparent
+        );
+        --hero-gradient-mid: color-mix(
+            in srgb,
+            var(--app-content-bg, #f5f6f8) 75%,
+            transparent
+        );
+        --hero-gradient-end: var(--app-content-bg, #f5f6f8);
+        --surface-bg: var(--app-content-bg, #f5f6f8);
+        --text-primary: var(--app-heading-color, #1a1d23);
+        --text-secondary: var(--app-body-color, #4a5060);
+        --text-muted: var(--app-muted-color, #8891a4);
+        // Single primary CTA color — matches --app-selection-color so the
+        // Play button reads as the same blue used everywhere else for
+        // "active / call to action".
+        --accent-color: var(--app-selection-color, #2f7bff);
+        --tag-bg: color-mix(
+            in srgb,
+            var(--app-on-surface, #1d1b1e) 10%,
+            transparent
+        );
+        --tag-border: color-mix(
+            in srgb,
+            var(--app-on-surface, #1d1b1e) 14%,
+            transparent
+        );
+
+        width: 100%;
+        height: 100%;
+        display: block;
+        overflow: hidden;
+        background: var(--surface-bg);
+        color: var(--text-primary);
+    }
+
+    // Dark theme overrides - cinematic dark mode
+    :host-context(.dark-theme) {
+        --poster-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    // ============================================================================
+    // Details Section - Content Elements
+    // ============================================================================
+
+    .details {
+        // Styles for projected content elements
+
+        &__meta-item {
+            font-size: 0.875rem;
+
+            .label {
+                color: var(--text-muted);
+                font-weight: 400;
+                margin-bottom: 2px;
+                text-decoration: none;
+                display: block;
+            }
+
+            .value {
+                color: var(--text-primary);
+                font-weight: 500;
+            }
+        }
+    }
+
+    // ============================================================================
+    // Mobile Responsive - Option A: Keep poster grid layout
+    // ============================================================================
+
+    @media (max-width: 800px) {
+        :host {
+            --poster-width: 120px;
+        }
+    }
+
+    // ============================================================================
+    // Utility - keep .label for backwards compatibility
+    // ============================================================================
+
+    .label {
+        font-weight: 400;
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+        text-decoration: none;
+        padding: 0;
+        opacity: 1;
+    }
+}

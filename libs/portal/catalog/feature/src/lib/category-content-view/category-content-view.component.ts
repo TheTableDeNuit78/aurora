@@ -1,0 +1,491 @@
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    DestroyRef,
+    effect,
+    ElementRef,
+    inject,
+    OnDestroy,
+    OnInit,
+    signal,
+    untracked,
+    viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs/operators';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
+import { MatTooltip } from '@angular/material/tooltip';
+import { ActivatedRoute, Router } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
+import type { CoverSize } from '@iptvnator/shared/interfaces';
+import {
+    GridListComponent,
+    InfiniteScrollDirective,
+    PlaylistErrorViewComponent,
+} from '@iptvnator/portal/shared/ui';
+import {
+    CATALOG_LIST_SEARCH,
+    PortalCatalogFacade,
+    PORTAL_CATALOG_DETAIL_COMPONENT,
+    PORTAL_CATALOG_FACADE,
+    STALKER_SIMILAR_FRAGMENT,
+    PortalCatalogSortMode,
+    withDownloadOnArrival,
+} from '@iptvnator/portal/shared/util';
+import {
+    CATALOG_SORT_OPTIONS,
+    type CatalogSortOption,
+    catalogSortSelectLabelKey,
+} from './catalog-sort-options';
+
+import { type CatalogFeaturedSourceItem } from './catalog-featured/catalog-featured';
+import { createCatalogFeaturedTitle } from './catalog-featured/catalog-featured-title';
+import { CATALOG_PAGE_PARTS } from './catalog-page-parts';
+import { createCatalogWatchFilter } from './catalog-watch-filter';
+import { createCatalogPositionsLoad } from './catalog-positions-load';
+import { createCatalogItemSubtitle } from './catalog-item-subtitle';
+import { createCatalogPageEntrance } from './catalog-page-entrance';
+import { createCatalogReturnFocus } from './catalog-return-focus';
+import { createCatalogTopTitleReturn } from './catalog-top-title-return';
+import { createStalkerCatalogHandoff } from './stalker-catalog-handoff';
+import { createCategoryContentShowcase } from './category-content-showcase';
+import { createCatalogShowcaseToolbar } from './catalog-showcase-toolbar';
+import { createCatalogPhoneSheets } from './catalog-phone-sheets';
+import { type CategoryContentItem } from './category-content-item';
+import { scrollForNewList } from './catalog-new-list-scroll';
+
+@Component({
+    selector: 'app-category-content-view',
+    templateUrl: './category-content-view.component.html',
+    styleUrls: [
+        './category-content-view.component.scss',
+        // The old Aurora's page, apart: a component's sheet holds 15kB.
+        './category-showcase.scss',
+        // A phone held upright (T-CATALOGUE-B), after the PC's.
+        './category-showcase-phone.scss',
+    ],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        CATALOG_PAGE_PARTS,
+        GridListComponent,
+        InfiniteScrollDirective,
+        MatButtonModule,
+        MatIcon,
+        MatTooltip,
+        NgComponentOutlet,
+        NgTemplateOutlet,
+        PlaylistErrorViewComponent,
+        TranslatePipe,
+    ],
+    host: {
+        // The old page's entrance, once a visit (`catalog-page-entrance.ts`).
+        '[class.catalog-page-entrance]': 'entrance',
+    },
+})
+export class CategoryContentViewComponent implements OnInit, OnDestroy {
+    protected readonly entrance = createCatalogPageEntrance();
+    private readonly activatedRoute = inject(ActivatedRoute);
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly gridList = viewChild(GridListComponent);
+    private readonly router = inject(Router);
+    private readonly focus = createCatalogReturnFocus(this.host.nativeElement);
+    /** Protected: its « Sans doublons » (C61 2 B) is read by the template. */
+    protected readonly catalog = inject(
+        PORTAL_CATALOG_FACADE
+    ) as PortalCatalogFacade<
+        CategoryContentItem,
+        CategoryContentItem,
+        CategoryContentItem
+    >;
+
+    private readonly stalkerHandoff = createStalkerCatalogHandoff(
+        this.catalog,
+        this.host.nativeElement
+    );
+
+    readonly positionsLoad = createCatalogPositionsLoad(this.catalog);
+    readonly watchFilter = createCatalogWatchFilter(
+        this.catalog,
+        this.host.nativeElement
+    );
+    readonly detailComponent = inject(PORTAL_CATALOG_DETAIL_COMPONENT);
+    /**
+     * The old « Rechercher dans cette liste… » (`films.md` § 2.2, C61 1 B):
+     * on Xtream's Films and Series, where the bar now searches the whole
+     * account; elsewhere the bar still filters the list, and there is none.
+     */
+    readonly listSearch =
+        this.catalog.provider === 'xtream' ? inject(CATALOG_LIST_SEARCH) : null;
+    readonly contentType = this.catalog.contentType;
+    readonly selectedCategory = this.catalog.selectedCategory;
+    readonly paginatedContent = this.catalog.paginatedContent;
+    readonly selectedCategoryTitle = this.catalog.selectedCategoryTitle;
+    readonly selectedItem = this.catalog.selectedItem;
+    readonly contentSortMode = this.catalog.contentSortMode;
+    readonly isPaginatedContentLoading = this.catalog.isPaginatedContentLoading;
+    readonly infiniteHasMore = this.catalog.hasMore;
+    readonly infiniteAppending = this.catalog.isAppending;
+    readonly infiniteAppendError = this.catalog.appendError;
+    readonly contentError = computed(
+        () => this.catalog.contentError?.() ?? false
+    );
+    retryContent(): void {
+        this.catalog.retryContent?.();
+    }
+    readonly categoryItemSubtitle = createCatalogItemSubtitle(
+        this.catalog,
+        this.watchFilter
+    );
+    readonly canSortContent = computed(() => this.contentSortMode() !== null);
+    readonly supportsRatingSort = computed(
+        () => this.catalog.supportsRatingSort === true
+    );
+    // Affiner is gone (C170 a, Hugo, 28 Nov 2026 at 21:44), with its minimum
+    // rating and its « Hide watched movies »: the sort list and the watch
+    // status beside it (`#sortLists`) are the page's only refinements.
+    readonly sortOptions = computed(() =>
+        CATALOG_SORT_OPTIONS.filter(
+            (option) => !option.byRating || this.supportsRatingSort()
+        )
+    );
+    /** The drop-down's sort names: Series' agree with « séries » (T7b). */
+    selectLabelKey(option: CatalogSortOption): string {
+        return catalogSortSelectLabelKey(option, this.contentType());
+    }
+    /** The term in the address, written once the typing pauses. */
+    private readonly routeTerm = toSignal(
+        this.activatedRoute.queryParamMap.pipe(map((p) => p.get('q') ?? '')),
+        { initialValue: '' }
+    );
+    /**
+     * The term the list is filtered by. Xtream's follows each letter: read
+     * from the address, the showcase stayed 0.3 s over the filtered list,
+     * then the page jumped (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4).
+     */
+    readonly searchTerm = computed(
+        () => this.catalog.searchQuery?.() ?? this.routeTerm()
+    );
+    readonly selectedDetailComponent = computed(() =>
+        this.selectedItem() ? this.detailComponent : null
+    );
+    readonly detailComponentInputs = this.stalkerHandoff.detailInputs;
+    readonly contentWithProgress = computed(() =>
+        (this.paginatedContent() ?? []).map((item: CategoryContentItem) => ({
+            ...item,
+            ...this.catalog.getItemProgress(item),
+        }))
+    );
+    /** Aurora's featured title above the grid ("Films — B"). */
+    private readonly featuredTitle =
+        createCatalogFeaturedTitle<CategoryContentItem>(this);
+    readonly showFeatured = this.featuredTitle.show;
+    readonly featured = this.featuredTitle.title;
+    readonly showcaseLead = viewChild<ElementRef<HTMLElement>>('showcaseLead');
+    readonly titleBarMark = viewChild<ElementRef<HTMLElement>>('titleBarMark');
+    /** The old Aurora's Films page, its showcase heading the grid. */
+    readonly showcase = createCategoryContentShowcase(this.catalog, this);
+    /**
+     * The size pill (C123 2, Hugo, 24 Nov 2026: « deux oui »): the title at
+     * the top stays there once the cards take their new size. The size
+     * already set changes nothing, and moves nothing.
+     */
+    setCoverSize(size: CoverSize): void {
+        if (this.showcase.coverSizes.current() === size) return;
+        const change = () => this.showcase.coverSizes.set(size);
+        const grid = this.gridList();
+        if (grid) grid.topTitle.keep(change);
+        else change();
+    }
+    /** The film rows of the card menu (C75 A), where the facade has them. */
+    protected readonly cardActions = this.catalog.createCardActions?.() ?? null;
+    /** Its toolbar, the old one's controls (T7a F4). */
+    readonly toolbar = createCatalogShowcaseToolbar({
+        subtitle: this.categoryItemSubtitle,
+        contentSortMode: this.contentSortMode,
+        setContentSortMode: (mode) => this.setContentSortMode(mode),
+    });
+    /** The sort and the watch status as pills and sheets on a phone. */
+    readonly phoneSheets = createCatalogPhoneSheets({
+        contentType: this.contentType,
+        sortOptions: this.sortOptions,
+        contentSortMode: this.contentSortMode,
+        setContentSortMode: (mode) => this.setContentSortMode(mode),
+        watch: this.watchFilter,
+    });
+    /**
+     * Identity of the rendered list. A change means the grid shows a
+     * different result set: the scroll resets to the top and the infinite
+     * scroll directive gets a fresh auto-fill budget. Appends keep the key
+     * stable, so they never scroll.
+     */
+    readonly gridResetKey = computed(() => {
+        const category = this.selectedCategory();
+        const categoryId = category?.category_id ?? category?.id ?? '';
+        return [
+            this.contentType() ?? '',
+            String(categoryId),
+            this.searchTerm(),
+            this.contentSortMode() ?? '',
+            this.watchFilter.value() ?? '',
+        ].join('|');
+    });
+    private previousGridResetKey: string | null = null;
+    private hasAttemptedScrollRestore = false;
+    /**
+     * The grid's last reported offset. On destroy the view is already
+     * detached from the document, where `scrollTop` reads 0, so the hook
+     * saves this instead. Scroll events do not bubble but can be captured.
+     */
+    private lastGridScrollTop = 0;
+    private readonly trackGridScroll = (event: Event) => {
+        const target = event.target;
+        if (target instanceof HTMLElement && target.matches('app-grid-list')) {
+            this.lastGridScrollTop = target.scrollTop;
+        }
+    };
+    /** The title at the top, past the page (4-12-RETOUR-REGLAGES-F4). */
+    private readonly topTitles = createCatalogTopTitleReturn(
+        () => this.gridList(),
+        () => `${this.catalog.playlist()?.id ?? ''}|${this.gridResetKey()}`
+    );
+    private readonly routeCategory = signal<{ id: string | null } | null>(null);
+    private initializedRoute: {
+        category: { id: string | null };
+        playlistId: string | null;
+        relatedEntry: string | null;
+    } | null = null;
+
+    constructor() {
+        const host = this.host.nativeElement;
+        host.addEventListener('scroll', this.trackGridScroll, {
+            capture: true,
+            passive: true,
+        });
+        this.destroyRef.onDestroy(() =>
+            host.removeEventListener('scroll', this.trackGridScroll, {
+                capture: true,
+            })
+        );
+
+        effect(() => {
+            const category = this.routeCategory();
+            if (!category || this.catalog.routeReady?.() === false) {
+                return;
+            }
+            const playlistId = this.catalog.playlist()?.id ?? null;
+            const navigation =
+                this.catalog.provider === 'stalker'
+                    ? this.router.lastSuccessfulNavigation?.()
+                    : null;
+            const fragment = navigation?.finalUrl?.fragment;
+            const relatedEntry = fragment?.startsWith(STALKER_SIMILAR_FRAGMENT)
+                ? fragment
+                : null;
+            const sameCategory =
+                this.initializedRoute?.category === category &&
+                this.initializedRoute.playlistId === playlistId;
+            // A related detail can be a new history entry in the same category.
+            if (
+                sameCategory &&
+                this.initializedRoute?.relatedEntry === relatedEntry
+            ) {
+                return;
+            }
+            this.initializedRoute = { category, playlistId, relatedEntry };
+            untracked(() => {
+                this.stalkerHandoff.reset();
+                if (sameCategory) {
+                    this.catalog.clearSelectedItem();
+                } else {
+                    this.catalog.initialize(category.id);
+                    this.catalog.setSearchQuery?.(this.routeTerm());
+                }
+                this.stalkerHandoff.open(
+                    relatedEntry !== null,
+                    navigation?.trigger === 'popstate'
+                );
+            });
+        });
+
+        effect(() => {
+            const resetKey = this.gridResetKey();
+            if (
+                this.previousGridResetKey !== null &&
+                this.previousGridResetKey !== resetKey
+            ) {
+                this.scrollGridToTop();
+            }
+            this.previousGridResetKey = resetKey;
+        });
+
+        // One-shot scroll restore after a detail round-trip: once the list is
+        // rendered (not loading, no detail overlay), ask the facade for a
+        // saved position matching the current selection. An open detail
+        // re-arms the shot — Stalker details render inline in THIS instance,
+        // so closing one must restore just like a route round-trip does.
+        effect(() => {
+            if (this.selectedItem()) {
+                this.hasAttemptedScrollRestore = false;
+                return;
+            }
+
+            this.focus.recordReturnTrigger();
+            if (
+                this.hasAttemptedScrollRestore ||
+                this.isPaginatedContentLoading() ||
+                this.watchFilter.blocked()
+            ) {
+                return;
+            }
+
+            this.hasAttemptedScrollRestore = true;
+            const scrollTop =
+                this.catalog.consumeSavedScrollPosition?.() ?? null;
+            if ((scrollTop ?? 0) <= 0 && !this.focus.pending()) {
+                return;
+            }
+
+            // Two frames: one for change detection to render the restored
+            // window, one to apply the offset to the grown grid.
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    if (scrollTop !== null) this.topTitles.restore(scrollTop);
+                    // The title at the top is kept, not the focused card.
+                    // Its focus ring drawn (back by the keyboard), that
+                    // card is brought whole into the view; back by the
+                    // mouse, no ring: the title stays at its very place.
+                    const card = this.focus.restore();
+                    if (card?.matches(':focus-visible')) {
+                        this.gridList()?.revealCard(card);
+                    }
+                });
+            });
+        });
+    }
+
+    setContentSortMode(mode: PortalCatalogSortMode): void {
+        this.catalog.setContentSortMode(mode);
+    }
+
+    /** A keystroke in the list's field, or Escape clearing it. */
+    onListSearchInput(event: Event): void {
+        const field = event.target as HTMLInputElement | null;
+        this.listSearch?.input(field?.value ?? '');
+    }
+
+    ngOnInit(): void {
+        this.activatedRoute.paramMap
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((params) => {
+                this.routeCategory.set({ id: params.get('categoryId') });
+            });
+
+        this.activatedRoute.queryParamMap
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((params) => {
+                // The shell gives a list with its own field its term, the
+                // address's included: `am` landing once `ame` is typed would
+                // take the last letter back.
+                if (!this.listSearch) {
+                    this.catalog.setSearchQuery?.(params.get('q') ?? '');
+                }
+
+                // A search change resets the list in the facade; only a stale
+                // `?page=` from a legacy deep link needs cleaning up here.
+                if (params.has('page')) {
+                    this.clearPageQueryParam();
+                }
+            });
+    }
+
+    ngOnDestroy(): void {
+        // Leaving the list without opening a detail (e.g. switching portal
+        // tabs) still snapshots the spot; the facade validates the selection
+        // before ever restoring it. Angular detaches the view's DOM before
+        // this hook runs, and a detached grid reports a scrollTop of 0, so
+        // the tracked offset stands in for it.
+        if (!this.selectedItem()) {
+            const grid = this.gridElement();
+            if (grid) {
+                this.catalog.saveScrollPosition?.(
+                    grid.isConnected ? grid.scrollTop : this.lastGridScrollTop
+                );
+            }
+        }
+    }
+
+    onLoadMore(): void {
+        if (!this.watchFilter.blocked()) this.catalog.loadMore();
+    }
+
+    onRetryAppend(): void {
+        if (!this.watchFilter.blocked()) this.catalog.retryAppend();
+    }
+
+    onItemClick(
+        item: CategoryContentItem,
+        state?: Record<string, unknown>
+    ): void {
+        this.focus.capture();
+        // Snapshot the grid offset before the detail replaces the list.
+        const grid = this.gridElement();
+        if (grid) {
+            this.catalog.saveScrollPosition?.(grid.scrollTop);
+            this.topTitles.note(grid);
+        }
+
+        this.stalkerHandoff.reset();
+        const navigation = this.catalog.selectItem(item);
+        if (navigation?.length) {
+            this.router.navigate(navigation, {
+                relativeTo: this.activatedRoute,
+                queryParamsHandling: 'preserve',
+                ...(state ? { state } : {}),
+            });
+        }
+    }
+
+    /**
+     * The card menu's « Télécharger » (C75 A): the film opens as a click
+     * does, and its page starts its own download once — the Films showcase's
+     * round does the same, and never downloads a film twice.
+     */
+    onCardDownload(item: CategoryContentItem): void {
+        this.onItemClick(item, withDownloadOnArrival(undefined));
+    }
+
+    onFeaturedOpened(item: CatalogFeaturedSourceItem): void {
+        this.onItemClick(item as CategoryContentItem);
+    }
+
+    private gridElement(): HTMLElement | null {
+        return this.host.nativeElement.querySelector(
+            'app-grid-list'
+        ) as HTMLElement | null;
+    }
+
+    private scrollGridToTop(): void {
+        // 4-11: a new list starts under the filters, not on the showcase
+        // (`catalog-new-list-scroll`). The offset is kept at once: a grid
+        // already there fires no scroll event for this call.
+        scrollForNewList(
+            this.gridElement(),
+            (top) => (this.lastGridScrollTop = top)
+        );
+    }
+
+    private clearPageQueryParam(): void {
+        void this.router.navigate([], {
+            relativeTo: this.activatedRoute,
+            queryParams: {
+                page: null,
+            },
+            queryParamsHandling: 'merge',
+            replaceUrl: true,
+        });
+    }
+}

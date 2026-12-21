@@ -1,0 +1,161 @@
+@use '../../../../../styles/focus-ring';
+@use '../../../../../styles/page-scrollbar';
+
+// The same gesture as « Choisir la bonne fiche » (tmdb-match-dialog), so the
+// same box: what is chosen today on one line, a field, then the channels in
+// the old Aurora's frames, each with « Choisir ».
+
+// As tall whatever it holds, and less in a short window.
+:host {
+    --epg-mapping-list: clamp(160px, 100vh - 400px, 320px);
+
+    display: block;
+    color: var(--app-on-surface);
+}
+
+.epg-mapping-current,
+.epg-mapping-empty {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.epg-mapping-current {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 6px;
+    margin-bottom: 12px;
+
+    span {
+        color: var(--app-muted-color);
+    }
+
+    // Named: a Material dialog's body imposes its own grey on what inherits.
+    strong {
+        color: var(--app-on-surface);
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+}
+
+.epg-mapping-search {
+    width: 100%;
+}
+
+// 6px between the frames, as the old « fileList ».
+.epg-mapping-results {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-sizing: border-box;
+    height: var(--epg-mapping-list);
+    margin-top: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    @include page-scrollbar.page;
+}
+
+.epg-mapping-result,
+.epg-mapping-empty {
+    flex: none;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border: 1px solid var(--app-separator);
+    border-radius: 9px;
+}
+
+.epg-mapping-empty {
+    color: var(--app-muted-color);
+}
+
+.epg-mapping-result {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    background: transparent;
+    color: var(--app-on-surface);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover {
+        border-color: var(--app-line-strong);
+        background: var(--app-widget-bg);
+    }
+
+    &--selected,
+    &--selected:hover {
+        border-color: var(--app-selection-border);
+        background: var(--app-selection-surface);
+    }
+
+    // Inside: the list clips what goes past it.
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations(-2px);
+    }
+
+    &__info {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+        flex-direction: column;
+        gap: 2px;
+        overflow-wrap: anywhere;
+    }
+
+    &__name {
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    &__id {
+        color: var(--app-muted-color);
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    // The old « .btn.small ».
+    &__choose {
+        flex: none;
+        padding: 5px 9px;
+        border: 1px solid var(--app-separator);
+        border-radius: 9px;
+        background: var(--app-widget-bg);
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    &:hover &__choose {
+        border-color: var(--app-line-strong);
+        background: var(--app-card-hover-bg);
+    }
+
+    &--selected &__choose,
+    &--selected:hover &__choose {
+        border-color: transparent;
+        background: transparent;
+        color: var(--app-selection-text-color);
+        font-weight: 600;
+    }
+}
+
+.epg-mapping-error {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    background: var(--app-danger-surface);
+    color: var(--app-danger-text);
+    font-size: 13px;
+    line-height: 1.5;
+
+    button {
+        flex: none;
+    }
+}

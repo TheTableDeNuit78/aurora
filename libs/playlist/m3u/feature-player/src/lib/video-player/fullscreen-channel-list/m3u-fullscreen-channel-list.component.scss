@@ -1,0 +1,52 @@
+@use '../../../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../../../ui/styles/focus-ring';
+
+// Rendered only inside the fullscreen channel panel, which wears the app's
+// dialogs: the switcher is the app's segmented control.
+
+:host {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+// One compact segmented control: four equal icon segments, labels in the
+// tooltip and aria-label. It replaces the per-view headers the container
+// draws in the sidebar (`compact` mode), so the row is the only chrome
+// between the search field and the first channel.
+.m3u-fullscreen-channel-list__views {
+    @include controls.segmented-track;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    flex-shrink: 0;
+    margin: 12px 12px 8px;
+}
+
+.m3u-fullscreen-channel-list__view {
+    @include controls.segment(30px);
+
+    & {
+        justify-content: center;
+        padding: 0;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 1px);
+    }
+
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+}
+
+.m3u-fullscreen-channel-list__view--active {
+    @include controls.segment-selected;
+}
+
+.m3u-fullscreen-channel-list__list {
+    flex: 1;
+    min-height: 0;
+}

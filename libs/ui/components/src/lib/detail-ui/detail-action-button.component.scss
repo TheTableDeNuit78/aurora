@@ -1,0 +1,324 @@
+@use '../../../../styles/detail-view-actions' as actions;
+
+:host {
+    display: inline-flex;
+    max-width: 100%;
+}
+
+// The old sheet's buttons (fiche-film.md « La rangée des boutons »): `.btn`
+// rectangles of radius 9, 8px 13px around a 16 px icon and 14 px of plain
+// text, 39 px high. « Lire » is `.btn.primary`: the prism (the Aurora theme's
+// `--app-toolbar-on-*`, as the lit toolbar buttons), 160 % wide so a hover
+// slides it, with its violet shadow; another theme keeps its own CTA colour.
+.play-btn {
+    @include actions.light-primary-button;
+
+    box-sizing: border-box;
+    max-width: 100%;
+    gap: 6px;
+    padding: 8px 13px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: var(--app-toolbar-on-bg, var(--app-cta-bg, #f2f4f8));
+    background-size: 160% 160%;
+    background-position: 0% 50%;
+    box-shadow: var(--app-toolbar-on-shadow, none);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 21px;
+    transition:
+        background-position 220ms ease,
+        background-color 130ms ease,
+        border-color 130ms ease,
+        box-shadow 130ms ease,
+        transform 130ms ease;
+
+    // 16 px on a film's sheet (fiche-film.md:82); a series' season row sets
+    // 15 (« Reprendre E04 », fiche-serie.md:49, 313).
+    mat-icon {
+        width: var(--detail-action-icon, 16px);
+        height: var(--detail-action-icon, 16px);
+        font-size: var(--detail-action-icon, 16px);
+        line-height: var(--detail-action-icon, 16px);
+    }
+
+    &:hover:not(:disabled) {
+        background: var(--app-toolbar-on-bg, var(--app-cta-hover-bg, #fff));
+        background-size: 160% 160%;
+        background-position: 100% 50%;
+        box-shadow: var(
+            --app-toolbar-on-hover-shadow,
+            var(--app-toolbar-on-shadow, none)
+        );
+    }
+
+    // The old greyed button: .45, never pressed in.
+    &:disabled {
+        opacity: 0.45;
+    }
+
+    // « Bande-annonce », « Télécharger »: the old plain `.btn` — the raised
+    // ink and its 1 px line; hovered, the hover grey and the strong line.
+    &--secondary {
+        @include actions.ghost-text-button;
+
+        gap: 6px;
+        padding: 8px 13px;
+        border: 1px solid var(--app-separator, #24242e);
+        border-radius: 9px;
+        background: var(--app-widget-bg, #1a1a22);
+        box-shadow: none;
+        color: var(--text-primary);
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 21px;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        // The old `.btn` (styles.css:1720-1723): the ground and the line fade,
+        // and the 1 px press of `.play-btn:active` slides, in 130 ms — not the
+        // ghost surface's 150 ms.
+        transition:
+            background-color 130ms ease,
+            border-color 130ms ease,
+            transform 130ms ease;
+
+        mat-icon {
+            width: 16px;
+            height: 16px;
+            font-size: 16px;
+            line-height: 16px;
+        }
+
+        &:hover:not(:disabled) {
+            border-color: var(--app-line-strong, #3a3a47);
+            background: var(--app-card-hover-bg, #24242e);
+            box-shadow: none;
+        }
+    }
+
+    &__copy {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 0;
+        text-align: left;
+    }
+
+    &__label {
+        display: block;
+    }
+
+    // A resume keeps IPTVnator's time left under « Continue » (the old sheet
+    // showed it in its own box, not yet redone): two tight lines.
+    &--two-line &__label {
+        line-height: 1.15;
+    }
+
+    &__meta {
+        display: block;
+        max-width: min(42vw, 320px);
+        overflow: hidden;
+        margin-top: 1px;
+        color: var(--app-cta-meta-fg, #5a6274);
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1.2;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    // External player feedback: a warm tint while the player starts, a red
+    // one while the button stops it. Tints, not glows.
+    &--launching {
+        background: #ffd36f;
+        box-shadow: none;
+        color: #241103;
+
+        .play-btn__meta {
+            color: rgba(36, 17, 3, 0.7);
+        }
+
+        .play-btn__icon {
+            animation: play-btn-launch 1.15s cubic-bezier(0.55, 0, 0.45, 1)
+                infinite;
+        }
+
+        &:hover:not(:disabled) {
+            background: #ffdd8a;
+            box-shadow: none;
+        }
+    }
+
+    &--stop {
+        background: #ff9f8d;
+        box-shadow: none;
+        color: #321012;
+
+        .play-btn__meta {
+            color: rgba(50, 16, 18, 0.7);
+        }
+
+        &:hover:not(:disabled) {
+            background: #ffb3a5;
+            box-shadow: none;
+        }
+    }
+
+    // H26 4-5 (Hugo, 26 Nov 2026 at 23:48): a toggle of the row — « Favoris »,
+    // « Vu », « Saison vue » — keeps its word; once on, its glyph takes the
+    // star's yellow (the old `.favBtn.on`) or the watched green, as the 38 px
+    // square did (detail-icon-button.component.scss:51-64).
+    &--favorite.is-active &__icon {
+        color: #ffcf4a;
+    }
+
+    &--favorite.is-pulsing &__icon {
+        animation: play-btn-pulse 180ms ease;
+    }
+
+    &--watched.is-active &__icon {
+        color: #4ade80;
+    }
+}
+
+@keyframes play-btn-pulse {
+    50% {
+        transform: scale(1.15);
+    }
+}
+
+@keyframes play-btn-launch {
+    0%,
+    100% {
+        transform: rotate(0deg) scale(1);
+    }
+
+    50% {
+        transform: rotate(18deg) scale(1.1);
+    }
+}
+
+@media (max-width: 640px) {
+    .play-btn {
+        flex: 1;
+        justify-content: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .play-btn,
+    .play-btn__icon {
+        animation: none !important;
+        transition-duration: 1ms !important;
+    }
+}
+
+// A phone held upright — the shell's `TOUCH_PHONE_MEDIA` (Hugo, 7 Dec 2026 at
+// 19:53, #2170: « fait les autres ecrans de telephone »). The primary is pink,
+// 46 px high across its place, its second line (« S01E05 ») beside its word.
+// Every other button is a 46 px round with its name under it: the round is
+// drawn on the icon, so the round and its name are one button to touch. Once
+// on, the favourite's round turns amber; « Vu » keeps today's green. A touch
+// leaves `:hover` on: the fills below are said for it too.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .play-btn:not(.play-btn--secondary) {
+        width: 100%;
+        height: 46px;
+        justify-content: center;
+        gap: 8px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 14px;
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 20px;
+
+        .play-btn__icon {
+            width: 20px;
+            height: 20px;
+            font-size: 20px;
+            line-height: 20px;
+        }
+
+        .play-btn__copy {
+            flex-direction: row;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .play-btn__label {
+            line-height: inherit;
+        }
+
+        .play-btn__meta {
+            max-width: none;
+            margin-top: 0;
+            color: inherit;
+            font-size: inherit;
+            font-weight: inherit;
+            line-height: inherit;
+        }
+    }
+
+    // The pink, not over the external player's tints (launching, stop); four
+    // classes, so a hover left on by a touch does not bring the prism back.
+    .play-btn:not(.play-btn--secondary):not(.play-btn--launching):not(
+            .play-btn--stop
+        ) {
+        background: linear-gradient(
+            135deg,
+            #f7b0dc 0%,
+            #ec92d2 55%,
+            #d39cf7 100%
+        );
+        box-shadow: 0 8px 22px rgba(236, 146, 210, 0.22);
+        color: #1c0f1c;
+    }
+
+    .play-btn--secondary,
+    .play-btn--secondary:hover:not(:disabled) {
+        width: 100%;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .play-btn--secondary .play-btn__icon {
+        box-sizing: border-box;
+        width: 46px;
+        height: 46px;
+        padding: 12px;
+        border: 1px solid #2a2a36;
+        border-radius: 50%;
+        background: #16161f;
+        color: #f1f1f5;
+        font-size: 20px;
+        line-height: 20px;
+    }
+
+    .play-btn--favorite.is-active .play-btn__icon {
+        border-color: rgba(245, 185, 65, 0.5);
+        color: #f5b941;
+    }
+
+    .play-btn--secondary .play-btn__copy {
+        display: block;
+        width: 100%;
+        text-align: center;
+    }
+
+    .play-btn--secondary .play-btn__label {
+        overflow: hidden;
+        color: #a3a3b3;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 16px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

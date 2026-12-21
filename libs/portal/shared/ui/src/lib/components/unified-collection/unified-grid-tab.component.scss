@@ -1,0 +1,53 @@
+@use '../../../../../../../ui/styles/page-scrollbar' as scrollbar;
+
+:host {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.grid-container {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(var(--cover-grid-min-width, 148px), 1fr)
+    );
+    gap: var(--cover-gap, 16px);
+    // Favourites' and the history's own gutter (their only page), as their
+    // title, pills and rows: never 16 px from the edge under them (C97).
+    padding: 16px var(--app-favorites-gutter, clamp(24px, 4.2vw, 100px));
+    align-content: start;
+    // C114: the old page's scrollbar (16px, a #75757f thumb; D566), as every
+    // page has it, not the app-wide 6px one.
+    @include scrollbar.page;
+}
+
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 64px 24px;
+    flex: 1;
+    text-align: center;
+    color: var(--mat-sys-on-surface-variant);
+
+    .empty-icon {
+        font-size: 48px;
+        height: 48px;
+        width: 48px;
+        margin-bottom: 16px;
+        opacity: 0.5;
+    }
+
+    .empty-title {
+        font-size: 14px;
+        font-weight: 500;
+        margin: 0;
+    }
+}

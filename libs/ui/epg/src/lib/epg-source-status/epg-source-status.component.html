@@ -1,0 +1,34 @@
+@switch (status()) {
+    @case ('loading') {
+        <span class="status status--loading">
+            <mat-progress-spinner diameter="12" mode="indeterminate" />
+            <span class="status__label">{{ 'EPG.LOADING' | translate }}</span>
+        </span>
+    }
+    @case ('queued') {
+        <span class="status status--queued">
+            <span class="status__label">{{ 'EPG.QUEUED' | translate }}</span>
+        </span>
+    }
+    @case ('fresh') {
+        <span class="status status--fresh">
+            <span class="status__label">{{
+                'SETTINGS.EPG_STATUS_FRESH' | translate
+            }}</span>
+        </span>
+    }
+    @case ('stale') {
+        <span class="status status--stale">
+            <span class="status__label">{{
+                'SETTINGS.EPG_STATUS_STALE' | translate
+            }}</span>
+        </span>
+    }
+    @case ('error') {
+        <span class="status status--error" [matTooltip]="errorMessage() ?? ''">
+            <span class="status__label">{{
+                'SETTINGS.EPG_STATUS_ERROR' | translate
+            }}</span>
+        </span>
+    }
+}

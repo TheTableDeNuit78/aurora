@@ -1,0 +1,205 @@
+<app-dialog-shell
+    icon="manage_search"
+    [heading]="'TMDB_MATCH.TITLE' | translate"
+    [subtitle]="data.title"
+    [showClose]="!saving()"
+>
+    <!-- C204 d: kept under the list name, the choice is every copy's. -->
+    @if (data.identity.title) {
+        <p class="match-scope">
+            {{ 'TMDB_MATCH.SCOPE_ALL_COPIES' | translate }}
+        </p>
+    }
+
+    <p class="match-current">
+        <span>{{ 'TMDB_MATCH.CURRENT' | translate }}</span>
+        <strong>{{
+            (currentMode === 'manual'
+                ? 'TMDB_MATCH.CURRENT_MANUAL'
+                : modeLabels[currentMode]
+            ) | translate
+        }}</strong>
+        @if (previous?.mode === 'manual') {
+            <span class="match-current-title">{{ currentTitle }}</span>
+        }
+    </p>
+
+    <div
+        class="match-modes"
+        role="group"
+        [attr.aria-label]="'TMDB_MATCH.SOURCE' | translate"
+    >
+        @for (value of modes; track value) {
+            <button
+                type="button"
+                [class.is-on]="mode() === value"
+                [attr.data-label]="modeLabels[value] | translate"
+                [attr.aria-pressed]="mode() === value"
+                [disabled]="saving()"
+                (click)="setMode(value)"
+            >
+                {{ modeLabels[value] | translate }}
+            </button>
+        }
+    </div>
+
+    <!-- As tall whatever the choice and the number of titles: the buttons
+         above never move under the mouse. -->
+    <div class="match-panel">
+        @if (mode() === 'manual') {
+            <mat-form-field appearance="outline" class="match-search">
+                <mat-label>{{
+                    (data.identity.mediaType === 'tv'
+                        ? 'TMDB_MATCH.SEARCH_TV'
+                        : 'TMDB_MATCH.SEARCH_MOVIE'
+                    ) | translate
+                }}</mat-label>
+                <input
+                    matInput
+                    [ngModel]="query()"
+                    (ngModelChange)="setQuery($event)"
+                    [disabled]="saving()"
+                    (keydown.enter)="search()"
+                    autocomplete="off"
+                />
+            </mat-form-field>
+
+            <div class="match-results" [attr.aria-busy]="loading()">
+                @if (loading()) {
+                    <p class="match-status" role="status">
+                        {{ 'TMDB_MATCH.LOADING' | translate }}
+                    </p>
+                    @for (row of [1, 2, 3]; track row) {
+                        <div class="match-skeleton" aria-hidden="true">
+                            <div></div>
+                            <span></span>
+                        </div>
+                    }
+                } @else if (error() === 'search') {
+                    <div class="match-error" role="alert">
+                        <span>{{ 'TMDB_MATCH.SEARCH_ERROR' | translate }}</span>
+                        <button
+                            mat-flat-button
+                            type="button"
+                            class="app-dialog__secondary app-dialog__secondary--sm"
+                            (click)="search()"
+                        >
+                            {{ 'TMDB_MATCH.RETRY' | translate }}
+                        </button>
+                    </div>
+                } @else {
+                    @for (row of results(); track row.id) {
+                        <button
+                            type="button"
+                            class="match-result"
+                            [class.is-selected]="isSelected(row.id)"
+                            [attr.aria-pressed]="isSelected(row.id)"
+                            [disabled]="saving()"
+                            (click)="select(row)"
+                            [attr.data-testid]="'tmdb-match-result-' + row.id"
+                            appShownOnce
+                            (shown)="rowShown(row)"
+                        >
+                            <span class="match-poster">
+                                @if (
+                                    poster(row.poster_path) &&
+                                    !failedPosters().has(row.id)
+                                ) {
+                                    <img
+                                        [src]="poster(row.poster_path)"
+                                        alt=""
+                                        loading="lazy"
+                                        (error)="posterFailed(row.id)"
+                                    />
+                                } @else {
+                                    <mat-icon
+                                        aria-hidden="true"
+                                        svgIcon="movie"
+                                    />
+                                }
+                            </span>
+                            <span class="match-info">
+                                <span class="match-title">
+                                    <strong>{{ title(row) }}</strong>
+                                    @if (currentId === row.id) {
+                                        <span class="match-current-label">{{
+                                            'TMDB_MATCH.CURRENT_RESULT'
+                                                | translate
+                                        }}</span>
+                                    }
+                                </span>
+                                @if (originalTitle(row); as original) {
+                                    <span>{{ original }}</span>
+                                }
+                                <span>
+                                    <span class="match-facts">{{
+                                        facts(row)
+                                    }}</span>
+                                    @if (makers().get(row.id); as names) {
+                                        <span class="match-makers">{{
+                                            (data.identity.mediaType === 'tv'
+                                                ? 'TMDB_MATCH.CREATED_BY'
+                                                : 'TMDB_MATCH.DIRECTED_BY'
+                                            ) | translate: { names }
+                                        }}</span>
+                                    }
+                                </span>
+                                @if (row.overview) {
+                                    <span class="match-overview">{{
+                                        row.overview
+                                    }}</span>
+                                }
+                            </span>
+                            <!-- The row is the button, and says it is pressed:
+                                 the word is only its look. -->
+                            <span class="match-choose" aria-hidden="true">{{
+                                (isSelected(row.id)
+                                    ? 'TMDB_MATCH.CHOSEN'
+                                    : 'TMDB_MATCH.CHOOSE'
+                                ) | translate
+                            }}</span>
+                        </button>
+                    } @empty {
+                        <div class="match-empty" role="status">
+                            @if (searched()) {
+                                <strong>{{
+                                    'TMDB_MATCH.EMPTY' | translate
+                                }}</strong>
+                                <p>{{ 'TMDB_MATCH.EMPTY_HELP' | translate }}</p>
+                            } @else {
+                                <p>
+                                    {{ 'TMDB_MATCH.SEARCH_HINT' | translate }}
+                                </p>
+                            }
+                        </div>
+                    }
+                }
+            </div>
+        } @else {
+            <p class="match-explanation">
+                {{
+                    (mode() === 'auto'
+                        ? 'TMDB_MATCH.AUTO_HELP'
+                        : 'TMDB_MATCH.PROVIDER_HELP'
+                    ) | translate
+                }}
+            </p>
+        }
+    </div>
+
+    @if (error() === 'save') {
+        <div class="match-error" role="alert">
+            <span>{{ 'TMDB_MATCH.SAVE_ERROR' | translate }}</span>
+        </div>
+    }
+    <div appDialogFooter>
+        <button mat-button [disabled]="saving()" (click)="cancel()">
+            {{ 'TMDB_MATCH.CANCEL' | translate }}
+        </button>
+        <button mat-flat-button [disabled]="!canSave()" (click)="save()">
+            {{
+                (saving() ? 'TMDB_MATCH.SAVING' : 'TMDB_MATCH.SAVE') | translate
+            }}
+        </button>
+    </div>
+</app-dialog-shell>

@@ -1,0 +1,417 @@
+@use '../epg-theme' as *;
+@use '../../../../styles/focus-ring';
+
+// Idée 2 « La frise sous l'image » (`notes/maquettes-validees/guide-tv.html`,
+// `.i2-ligne`, `.i2-p`, `.vide`): rows on the guide's panel, 5 % lines, the
+// watched row tinted iris, programmes as rounded chips. Only Aurora declares
+// the `--app-guide-*` colours; the other themes fall back on their own.
+$guide-line: var(--app-guide-line, #{$line});
+$guide-panel: var(--app-guide-panel, var(--app-content-bg));
+$faint: var(--app-faint-color, #{$text-tertiary});
+
+:host {
+    display: flex;
+    box-sizing: border-box;
+    border-bottom: 1px solid $guide-line;
+    background: $guide-panel;
+
+    &.is-active {
+        background:
+            linear-gradient(
+                var(--app-guide-watched-row, var(--app-selection-surface)),
+                var(--app-guide-watched-row, var(--app-selection-surface))
+            ),
+            $guide-panel;
+    }
+}
+
+// The grid cell holding the channel column; the button inside it is the
+// keyboard/roving-focus target. Opaque (it inherits the row's panel) so the
+// lane scrolls under it.
+.epg-guide-row__channel-cell {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    flex: 0 0 var(--epg-guide-channel-col, 186px);
+    // A long name (« ##### GENERAL HIGHT QUALITY FHD ##### ») no longer
+    // widens the column past the ruler's corner: it ends in an ellipsis.
+    min-width: 0;
+    display: flex;
+    box-sizing: border-box;
+    background: inherit;
+    border-right: 1px solid $guide-line;
+}
+
+// `.ch`: logo 28, 10px apart, 14px in, the name in 13.5px.
+.epg-guide-row__channel {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    box-sizing: border-box;
+    cursor: pointer;
+    color: $text-primary;
+    font-size: 13.5px;
+
+    // The keyboard's row, on the cell it acts on: round the row, the ring
+    // lay under this column and past the window.
+    :host(.is-focused) & {
+        border-radius: 9px;
+        box-shadow: inset 0 0 0 2px var(--app-focus-ring);
+    }
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
+}
+
+// `.logo.l28`: 28px, radius 8.
+.epg-guide-row__logo {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: $surface-1;
+    color: $faint;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+}
+
+// A channel without a logo: its letters (`.logo.l28`: 10.5px, 700,
+// -0.02em), dimmed as the Direct list's (`.channel-logo-fallback`).
+.epg-guide-row__initials {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    white-space: nowrap;
+    color: $text-primary;
+    opacity: 0.72;
+}
+
+.epg-guide-row__name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+
+    b {
+        font-weight: 400;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    // « Vous regardez »: 11.5px, iris, 600, above the name.
+    small {
+        font-size: 11.5px;
+        font-weight: 600;
+        line-height: 1.1;
+        color: var(--app-selection-color);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+.epg-guide-row__lane {
+    position: relative;
+    z-index: 0;
+    flex: 0 0 auto;
+    height: 100%;
+}
+
+// `.vide`: what the provider does not give, hatched at 135°. Its words stay
+// in view beside the channel column while the lane scrolls (sticky inside the
+// band, so they never leave it). `overflow: clip`, not `hidden`: a hidden
+// overflow makes the band its own scroller and the words would stick to it,
+// out of view at the start of the day.
+.epg-guide-row__empty,
+.epg-guide-row__tail {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+    color: $faint;
+    white-space: nowrap;
+    overflow: clip;
+    background-image: repeating-linear-gradient(
+        135deg,
+        rgba(238, 238, 242, 0.04) 0 6px,
+        transparent 6px 13px
+    );
+
+    > span {
+        position: sticky;
+        left: calc(var(--epg-guide-channel-col, 186px) + 12px);
+        padding: 0 12px;
+    }
+}
+
+.epg-guide-row__empty {
+    left: 2px;
+    right: 2px;
+}
+
+// While a row loads: one band over the whole lane (`clip`, not `hidden`, as
+// above), its skeletons sticky beside the channel column, the first one 24px
+// from the column as the hatched band's words — in view wherever the guide is
+// scrolled, not at midnight only (#16).
+.epg-guide-row__loading {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: 2px;
+    right: 2px;
+    display: flex;
+    overflow: clip;
+    pointer-events: none;
+}
+
+.epg-guide-row__loading-track {
+    position: sticky;
+    left: calc(var(--epg-guide-channel-col, 186px) + 12px);
+    display: flex;
+    padding-left: 12px;
+}
+
+.epg-guide-row__skeleton {
+    flex: none;
+    border-radius: 9px;
+    background: $surface-1;
+    opacity: 0.6;
+
+    // The watched row is lit: 60 % of the chip surface hardly shows on it.
+    :host(.is-active) & {
+        opacity: 1;
+    }
+}
+
+// `.i2-p`: 5px off the row's edges, radius 9, 5px 10px in, the raised
+// surface; up 1px with a shadow under the pointer.
+.epg-guide-row__block {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    padding: 5px 10px;
+    background: $surface-1;
+    color: $text-primary;
+    cursor: pointer;
+    // `clip`, not `hidden`, as the hatched band above: a hidden overflow
+    // makes the chip its own scroller and its sticky words would stick to
+    // it, under the channel column (#19 of window 5).
+    overflow: clip;
+    // Words held beside the column may run past the chip's end (#18): cut
+    // 6px before its edge, as close as the replay button (`right: 6px`).
+    overflow-clip-margin: content-box 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    transition:
+        transform 0.18s ease,
+        box-shadow 0.18s ease;
+
+    &:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+        z-index: 3;
+    }
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 1px);
+        z-index: 3;
+    }
+    // `.passe`: half there.
+    &.is-past {
+        opacity: 0.5;
+    }
+    // `.regarde`: the programme on the watched channel now.
+    &.is-playing {
+        background: var(
+            --app-guide-watched-bg,
+            var(--app-selection-surface-strong)
+        );
+        box-shadow: inset 0 0 0 1px
+            var(--app-guide-watched-ring, #{$accent-blue});
+
+        &:hover {
+            box-shadow:
+                inset 0 0 0 1px var(--app-guide-watched-ring, #{$accent-blue}),
+                0 8px 22px rgba(0, 0, 0, 0.55);
+        }
+    }
+    // `.choisi`: the programme picked (pointer or keyboard), the prism.
+    &.is-focused {
+        background: var(
+            --app-guide-chosen-bg,
+            var(--app-selection-surface-strong)
+        );
+        color: #fff;
+        z-index: 3;
+
+        // Pure white: at 80 % the hours read 3.05:1 on the violet.
+        .epg-guide-row__time {
+            color: #fff;
+        }
+    }
+    &[data-tier='narrow'] {
+        padding: 5px 8px;
+
+        .epg-guide-row__time {
+            display: none;
+        }
+    }
+    &[data-tier='micro'] {
+        padding: 0;
+        border-radius: 4px;
+        // No words to cut: the chip's own edge, as before.
+        overflow-clip-margin: 0;
+
+        .epg-guide-row__time,
+        .epg-guide-row__title {
+            display: none;
+        }
+    }
+    :host(.is-compact) & {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        padding: 0 9px;
+    }
+}
+
+// The title and the hours in one box, sticky beside the channel column as
+// the hatched band's words: a programme begun before the visible lane keeps
+// them in view, as the maquette's chip at the window's edge
+// (`guide-tv.html:289`), not under the column (#19 of window 5, seen on
+// 20 Nov 2026 at 22:22). `flex-start`: as narrow as its words. One box, not
+// two: two sticky boxes at the same `left` would land on each other in
+// compact rows.
+//
+// A sticky box never leaves its chip by its margin box: with a plain margin,
+// a programme nearly over — less of it left than its words — pushed them back
+// under the column (#18, 21 Nov 2026: France 5's « C à vous » read « vous »).
+// `-100%` is as wide as the words can be (`max-width`), so they stay beside
+// the column and the chip cuts them. An ellipsis there, following the scroll
+// (a view timeline), cost ×10 style and ×6 layout per frame in the app.
+.epg-guide-row__words {
+    position: sticky;
+    left: calc(var(--epg-guide-channel-col, 186px) + 12px);
+    align-self: flex-start;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 100%;
+    margin-right: -100%;
+    container-type: scroll-state;
+
+    // Compact rows centre the words (`justify-content: center`): the same
+    // margin on both sides keeps them in the middle.
+    :host(.is-compact) & {
+        flex-direction: row;
+        align-items: center;
+        align-self: center;
+        gap: 8px;
+        margin-left: -100%;
+    }
+}
+
+// The replay button of a past programme stands at the chip's end: the words
+// end before it (it lay on the last letters of a long title). Compact rows
+// centre the words: the same room on both sides.
+.epg-guide-row__block.has-replay .epg-guide-row__words {
+    max-width: calc(100% - 16px);
+
+    :host(.is-compact) & {
+        max-width: calc(100% - 32px);
+    }
+}
+
+// The maquette's « ‹ 20:00 – 20:45 »: begun before what the lane shows —
+// only while the words are held beside the column. A browser without
+// scroll-state queries shows the hours alone.
+@container scroll-state(stuck: left) {
+    .epg-guide-row__time::before {
+        content: '‹ ';
+    }
+}
+
+// The maquette's « 22:40 – 23:05 › » (`guide-tv.html:292`): the programme
+// goes on past the visible lane's right edge.
+.epg-guide-row__block.is-cut-right .epg-guide-row__time::after {
+    content: ' ›';
+}
+
+// `.i2-p b`: 12.5px, 600, one line.
+.epg-guide-row__title {
+    position: relative;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+// `.i2-p em`: « 20:55 – 22:40 · Série », 11.5px, faint.
+.epg-guide-row__time {
+    position: relative;
+    font-size: 11.5px;
+    color: $faint;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+
+.epg-guide-row__watch {
+    position: absolute;
+    right: 6px;
+    bottom: 5px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: $faint;
+    cursor: pointer;
+    isolation: isolate;
+
+    // Words held beside the column run on to the chip's end (#18): the
+    // chip's own colour, from the button to that end, hides them there. A
+    // click on it is the chip's.
+    &::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset: -20px -6px -5px -2px;
+        background: $surface-1;
+        pointer-events: none;
+    }
+    .epg-guide-row__block.is-focused &::before {
+        background: var(--app-guide-chosen-end, none);
+    }
+
+    mat-icon {
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+    }
+    &:hover {
+        color: $text-primary;
+    }
+}

@@ -1,0 +1,64 @@
+{
+    "demarrage": {
+        "premierRegard": 383,
+        "introFinie": 3893,
+        "accueilContenu": 1088,
+        "accueilComplet": 1088
+    },
+    "etapes": [
+        {
+            "ecran": "films",
+            "tour": 1,
+            "contenu": 2593,
+            "complet": 2593
+        },
+        {
+            "ecran": "fiche",
+            "tour": 1,
+            "contenu": 75,
+            "complet": 307
+        },
+        {
+            "ecran": "series",
+            "tour": 1,
+            "contenu": 95,
+            "complet": 184
+        },
+        {
+            "ecran": "direct",
+            "tour": 1,
+            "contenu": 166,
+            "complet": 166
+        },
+        {
+            "ecran": "accueil",
+            "tour": 1,
+            "contenu": 105,
+            "complet": 105
+        },
+        {
+            "ecran": "films",
+            "tour": 2,
+            "contenu": 79,
+            "complet": 167
+        },
+        {
+            "ecran": "series",
+            "tour": 2,
+            "contenu": 43,
+            "complet": 117
+        },
+        {
+            "ecran": "direct",
+            "tour": 2,
+            "contenu": 102,
+            "complet": 102
+        },
+        {
+            "ecran": "accueil",
+            "tour": 2,
+            "contenu": 119,
+            "complet": 119
+        }
+    ]
+}

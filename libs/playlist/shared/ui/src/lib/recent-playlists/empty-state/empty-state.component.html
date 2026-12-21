@@ -1,0 +1,86 @@
+@switch (type()) {
+    @case ('welcome-dashboard') {
+        <!-- 3B-BIENVENUE-MAQUETTE: with no account, the dashboard and the
+             Sources screen both show « La vérification qui parle ». -->
+        <div class="empty-state welcome-dashboard">
+            <app-welcome-account (addPlaylistClicked)="onAddPlaylist($event)">
+                <ng-container [ngTemplateOutlet]="restoreLine" />
+            </app-welcome-account>
+        </div>
+    }
+    @case ('welcome-sources') {
+        <div class="empty-state welcome-sources">
+            <app-welcome-account (addPlaylistClicked)="onAddPlaylist($event)">
+                <ng-container [ngTemplateOutlet]="restoreLine" />
+            </app-welcome-account>
+        </div>
+    }
+    @case ('no-data') {
+        <div class="empty-state no-data-state">
+            <div class="empty-icon-container">
+                <mat-icon class="empty-icon" [svgIcon]="icon()" />
+            </div>
+
+            <div class="content">
+                @if (titleKey()) {
+                    <h3 class="title small">
+                        {{ titleKey() | translate: titleParams() }}
+                    </h3>
+                }
+                @if (descriptionKey()) {
+                    <p class="description">
+                        {{ descriptionKey() | translate }}
+                    </p>
+                }
+
+                @if (primaryActionLabelKey() || secondaryActionLabelKey()) {
+                    <div class="actions">
+                        @if (primaryActionLabelKey(); as primaryLabel) {
+                            <button
+                                mat-raised-button
+                                type="button"
+                                class="primary-button"
+                                (click)="onPrimaryAction()"
+                            >
+                                <mat-icon svgIcon="add_circle" />
+                                {{ primaryLabel | translate }}
+                            </button>
+                        }
+                        @if (secondaryActionLabelKey(); as secondaryLabel) {
+                            <button
+                                mat-button
+                                type="button"
+                                class="secondary-button"
+                                (click)="onSecondaryAction()"
+                            >
+                                {{ secondaryLabel | translate }}
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}
+
+<!-- After a reinstall, on both first screens (under the left card of the
+     welcome): the backup file brings everything back from Settings → Backup
+     and data, where Import lives. -->
+<ng-template #restoreLine>
+    <p class="welcome-restore">
+        <span class="welcome-restore__question">
+            {{ 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_QUESTION' | translate }}
+        </span>
+        <a
+            class="welcome-restore__link"
+            data-test-id="welcome-restore-backup"
+            [routerLink]="['/workspace/settings', 'backup']"
+        >
+            <mat-icon svgIcon="download" />
+            {{ 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_LINK' | translate }}
+        </a>
+        <span class="welcome-restore__hint">
+            {{ 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_HINT' | translate }}
+        </span>
+    </p>
+</ng-template>

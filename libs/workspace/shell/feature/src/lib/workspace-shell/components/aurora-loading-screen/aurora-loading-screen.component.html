@@ -1,0 +1,222 @@
+<div
+    class="aurora-loading"
+    [class.aurora-loading--ready]="ready()"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="'WORKSPACE.SHELL.AURORA_LOADING.LABEL' | translate"
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true"
+    data-test-id="aurora-loading-screen"
+>
+    <div class="aurora-loading__drag" aria-hidden="true"></div>
+
+    <section class="aurora-loading__left">
+        <div class="aurora-loading__who">
+            <span class="aurora-loading__brand"
+                ><img
+                    class="aurora-loading__logo"
+                    src="./assets/icons/icon-64.png"
+                    alt=""
+                />Aurora</span
+            >
+            @if (account() || headServer()) {
+                <span class="aurora-loading__account">
+                    @if (account()) {
+                        <b>{{ account() }}</b>
+                    }
+                    @if (account() && headServer()) {
+                        ·
+                    }
+                    {{ headServer() }}
+                </span>
+            }
+        </div>
+
+        <div class="aurora-loading__centre">
+            <div
+                class="aurora-loading__percent"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-valuenow]="percent()"
+                [attr.aria-label]="
+                    'WORKSPACE.SHELL.AURORA_LOADING.PROGRESS_LABEL' | translate
+                "
+                data-test-id="aurora-loading-percent"
+            >
+                {{ percent() }}<small>%</small>
+            </div>
+            <p
+                class="aurora-loading__phrase"
+                aria-live="polite"
+                tabindex="-1"
+                cdkFocusInitial
+            >
+                {{
+                    (ready()
+                        ? 'WORKSPACE.SHELL.AURORA_LOADING.PHRASE_READY'
+                        : 'WORKSPACE.SHELL.AURORA_LOADING.PHRASE_LOADING'
+                    ) | translate
+                }}
+            </p>
+            <div class="aurora-loading__bar" aria-hidden="true">
+                <i [style.transform]="'scaleX(' + percent() / 100 + ')'"></i>
+            </div>
+            <div class="aurora-loading__where">
+                <span>{{
+                    stepsDoneKey(stepsDone())
+                        | translate
+                            : { done: stepsDone(), total: steps().length }
+                }}</span>
+                <span>{{ elapsedSeconds() }} s</span>
+            </div>
+            <ul class="aurora-loading__steps">
+                @for (step of steps(); track step.key) {
+                    <li
+                        class="aurora-loading__step"
+                        [class.aurora-loading__step--done]="
+                            step.state === 'done'
+                        "
+                        [class.aurora-loading__step--current]="
+                            step.state === 'current'
+                        "
+                        [attr.data-step]="step.key + ':' + step.state"
+                    >
+                        <mat-icon
+                            aria-hidden="true"
+                            [svgIcon]="stepIcon(step)"
+                        />
+                        <span>{{ stepLabel(step.key) | translate }}</span>
+                        <span class="aurora-loading__count">{{
+                            stepCount(step)
+                        }}</span>
+                    </li>
+                }
+            </ul>
+            @if (slow()) {
+                <p
+                    class="aurora-loading__slow"
+                    data-test-id="aurora-loading-slow"
+                >
+                    {{ 'WORKSPACE.SHELL.AURORA_LOADING.SLOW' | translate }}
+                </p>
+            }
+        </div>
+
+        <div class="aurora-loading__foot">
+            <button
+                class="aurora-loading__go"
+                type="button"
+                (click)="onContinue()"
+                data-test-id="aurora-loading-continue"
+            >
+                {{
+                    (ready()
+                        ? 'WORKSPACE.SHELL.AURORA_LOADING.OPEN'
+                        : 'WORKSPACE.SHELL.AURORA_LOADING.CONTINUE'
+                    ) | translate
+                }}
+            </button>
+            @if (!ready()) {
+                <p class="aurora-loading__notice">
+                    {{
+                        'WORKSPACE.SHELL.AURORA_LOADING.NOTICE_BEFORE'
+                            | translate
+                    }}<strong>{{
+                        'WORKSPACE.SHELL.AURORA_LOADING.NOTICE_STRONG'
+                            | translate
+                    }}</strong
+                    >{{
+                        'WORKSPACE.SHELL.AURORA_LOADING.NOTICE_AFTER'
+                            | translate
+                    }}
+                </p>
+                @if (canCancel()) {
+                    <button
+                        class="aurora-loading__cancel"
+                        type="button"
+                        [disabled]="cancelling()"
+                        (click)="onCancel()"
+                    >
+                        {{
+                            (cancelling()
+                                ? 'WORKSPACE.SHELL.XTREAM_IMPORT_CANCELLING'
+                                : 'WORKSPACE.SHELL.XTREAM_IMPORT_CANCEL'
+                            ) | translate
+                        }}
+                    </button>
+                }
+            }
+        </div>
+    </section>
+
+    <section
+        class="aurora-loading__right"
+        [attr.aria-label]="
+            'WORKSPACE.SHELL.AURORA_LOADING.JOURNAL_LABEL' | translate
+        "
+    >
+        <div class="aurora-loading__head">
+            <i aria-hidden="true"></i>
+            <span>{{
+                (ready()
+                    ? 'WORKSPACE.SHELL.AURORA_LOADING.ALL_ARRIVED'
+                    : 'WORKSPACE.SHELL.AURORA_LOADING.FROM_SERVER'
+                ) | translate
+            }}</span>
+            @if (server()) {
+                <code>{{ server() }}</code>
+            }
+        </div>
+        <ul class="aurora-loading__journal">
+            @for (line of journal(); track line.key) {
+                <li
+                    class="aurora-loading__line"
+                    [class.aurora-loading__line--current]="
+                        line.state === 'current'
+                    "
+                >
+                    <mat-icon
+                        class="aurora-loading__line-state"
+                        aria-hidden="true"
+                        [svgIcon]="line.state === 'current' ? 'sync' : 'check'"
+                    />
+                    <span class="aurora-loading__line-name">
+                        <b>{{ stepLabel(line.key) | translate }}</b>
+                        <span>
+                            @if (line.categories > 0) {
+                                <span class="aurora-loading__tag">{{
+                                    categoriesKey(line.categories)
+                                        | translate
+                                            : { n: format(line.categories) }
+                                }}</span>
+                            }
+                            @if (line.state === 'current' && phase()) {
+                                {{ phase() }}
+                            } @else {
+                                {{ line.sample.join(' · ') }}
+                            }
+                        </span>
+                    </span>
+                    <span class="aurora-loading__line-count">
+                        @if (line.received !== null) {
+                            {{
+                                countKey(line.key, line.received)
+                                    | translate: { n: format(line.received) }
+                            }}
+                        }
+                    </span>
+                    @if (line.state === 'current') {
+                        <span class="aurora-loading__gauge" aria-hidden="true"
+                            ><i
+                                [style.transform]="
+                                    'scaleX(' + line.fraction + ')'
+                                "
+                            ></i
+                        ></span>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+</div>

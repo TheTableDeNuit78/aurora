@@ -1,0 +1,455 @@
+import { m3uChannels } from './m3u-channels.helpers';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo, Socket } from 'node:net';
+import { join } from 'node:path';
+import type { CDPSession, Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { configureMockProviderBackend } from './provider-target-route';
+import { selectWebPlayer } from './xtream-series-playback.fixture';
+import { openAddPlaylist } from './workspace-bar.helpers';
+
+/**
+ * H26-5-1b — Hugo, 26 Nov 2026 at 23:48: « quand je regarde un direct j'ai
+ * souvent : Impossible de charger le flux alors que ma co va tres bien ».
+ * A live channel read by mpegts.js (a raw `.ts` stream) that the provider
+ * cuts, or closes, while it plays comes back by itself: mpegts.js does not
+ * reconnect a live stream (a cut becomes `UnrecoverableEarlyEof`, the failure
+ * panel; a clean close froze the picture). One refused from the start still
+ * shows the panel.
+ *
+ * Playwright's routes answer in one piece, so a real HTTP server sends the
+ * stream here, at its own pace, and can cut it in the middle.
+ */
+
+/** Six seconds of H.264 + AAC (fixtures/README.md). */
+const segment = readFileSync(
+    join(__dirname, '../../xtream-mock-server/src/fixtures/live.mpegts')
+);
+const SEGMENT_SECONDS = 6;
+const banner = '[data-test-id="playback-diagnostic-banner"]';
+
+type Answer = 'stream' | 'cut' | 'refuse';
+
+interface MediaCounters {
+    __failurePanelSeen?: boolean;
+    __playingAfterEmptied?: number;
+}
+
+test.use({
+    launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
+    serviceWorkers: 'block',
+});
+
+test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'media assertions target Chromium'
+);
+
+/**
+ * A live `.ts` channel sent at the pace it plays (the six seconds of the
+ * fixture over six seconds). `answer(n)` says what the n-th request gets: the
+ * stream, the stream cut after five of its six seconds, or a 403.
+ */
+async function startTsServer(answer: (request: number) => Answer) {
+    const state = { requests: 0 };
+    const sockets = new Set<Socket>();
+    const cors = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': '*',
+    };
+    const server = createServer((request, response) => {
+        if (request.method === 'OPTIONS') {
+            response.writeHead(204, cors);
+            response.end();
+            return;
+        }
+        const kind = answer(++state.requests);
+        if (kind === 'refuse') {
+            response.writeHead(403, cors);
+            response.end('Forbidden');
+            return;
+        }
+        response.writeHead(200, {
+            ...cors,
+            'Content-Type': 'video/mp2t',
+            'Cache-Control': 'no-store',
+        });
+        const tick = 100;
+        const step = Math.ceil(
+            segment.length / ((SEGMENT_SECONDS * 1000) / tick)
+        );
+        let offset = 0;
+        const timer = setInterval(() => {
+            if (kind === 'cut' && offset >= (segment.length * 5) / 6) {
+                clearInterval(timer);
+                request.socket.destroy();
+                return;
+            }
+            if (offset >= segment.length) {
+                clearInterval(timer);
+                response.end();
+                return;
+            }
+            response.write(segment.subarray(offset, offset + step));
+            offset += step;
+        }, tick);
+        response.on('close', () => clearInterval(timer));
+    });
+    server.on('connection', (socket) => {
+        sockets.add(socket);
+        socket.on('close', () => sockets.delete(socket));
+    });
+    await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve)
+    );
+    const { port } = server.address() as AddressInfo;
+    return {
+        state,
+        url: `http://127.0.0.1:${port}/live/1.ts`,
+        close: async () => {
+            for (const socket of sockets) socket.destroy();
+            await new Promise<void>((resolve) => server.close(() => resolve()));
+        },
+    };
+}
+
+async function startChannel(page: Page, url: string): Promise<Locator> {
+    await configureMockProviderBackend(page);
+    await selectWebPlayer(page, 'HTML5 video player');
+    // Whether the failure panel ever appeared, even for a moment, and the
+    // element playing again after a reload (media events do not bubble:
+    // caught while capturing).
+    await page.addInitScript((selector) => {
+        const counters = window as unknown as MediaCounters;
+        let emptiedSincePlaying = false;
+        document.addEventListener(
+            'emptied',
+            () => {
+                emptiedSincePlaying = true;
+            },
+            true
+        );
+        document.addEventListener(
+            'playing',
+            () => {
+                if (!emptiedSincePlaying) return;
+                emptiedSincePlaying = false;
+                counters.__playingAfterEmptied =
+                    (counters.__playingAfterEmptied ?? 0) + 1;
+            },
+            true
+        );
+        new MutationObserver(() => {
+            if (document.querySelector(selector))
+                counters.__failurePanelSeen = true;
+        }).observe(document, { childList: true, subtree: true });
+    }, banner);
+    await page.goto('/');
+    await openAddPlaylist(page);
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('radio', { name: /Raw m3u text/ }).click();
+    await dialog
+        .locator('textarea')
+        .fill(`#EXTM3U\n#EXTINF:-1,Live TS recovery\n${url}`);
+    await dialog
+        .getByRole('button', { name: 'Add playlist', exact: true })
+        .click();
+    await m3uChannels(page).first().click();
+    return page.locator('app-html-video-player video');
+}
+
+const counters = (page: Page) =>
+    page.evaluate(() => {
+        const c = window as unknown as MediaCounters;
+        return {
+            failurePanelSeen: c.__failurePanelSeen ?? false,
+            playingAfterEmptied: c.__playingAfterEmptied ?? 0,
+        };
+    });
+
+const currentTime = (video: Locator) =>
+    video.evaluate((v: HTMLVideoElement) => v.currentTime);
+
+/** The channel plays, then loses its stream: it must come back and play on. */
+async function expectComesBack(
+    page: Page,
+    video: Locator,
+    server: Awaited<ReturnType<typeof startTsServer>>,
+    screenshot: string
+) {
+    await expect
+        .poll(() => currentTime(video), { timeout: 30_000 })
+        .toBeGreaterThan(1);
+    await page.evaluate(() => {
+        (window as unknown as MediaCounters).__playingAfterEmptied = 0;
+    });
+    expect(server.state.requests).toBe(1);
+
+    // The stream is lost five or six seconds in: the channel asks again…
+    await expect
+        .poll(() => server.state.requests, { timeout: 30_000 })
+        .toBeGreaterThan(1);
+    // …plays again on a new engine…
+    await expect
+        .poll(async () => (await counters(page)).playingAfterEmptied, {
+            timeout: 30_000,
+        })
+        .toBeGreaterThan(0);
+    // …and keeps playing.
+    const resumedAt = await currentTime(video);
+    await expect
+        .poll(() => currentTime(video), { timeout: 15_000 })
+        .toBeGreaterThan(resumedAt + 1.5);
+
+    expect((await counters(page)).failurePanelSeen).toBe(false);
+    await expect(page.locator(banner)).toHaveCount(0);
+    await page.screenshot({
+        animations: 'disabled',
+        path: test.info().outputPath(screenshot),
+    });
+}
+
+test('@web a playing live .ts channel the provider cuts comes back without the failure panel', async ({
+    page,
+}) => {
+    test.setTimeout(120_000);
+    const server = await startTsServer((n) => (n === 1 ? 'cut' : 'stream'));
+    try {
+        const video = await startChannel(page, server.url);
+        await expectComesBack(page, video, server, 'mpegts-live-cut.png');
+    } finally {
+        await server.close();
+    }
+});
+
+test('@web a playing live .ts channel the provider closes comes back instead of freezing', async ({
+    page,
+}) => {
+    test.setTimeout(120_000);
+    const server = await startTsServer(() => 'stream');
+    try {
+        const video = await startChannel(page, server.url);
+        await expectComesBack(page, video, server, 'mpegts-live-closed.png');
+    } finally {
+        await server.close();
+    }
+});
+
+/** The one line of the subtitle file loaded by hand. */
+const LATE_LINE = 'Late line of the file';
+
+/**
+ * A subtitle file whose one line is on from 2.5 s on: at the end of each
+ * six-second stream it is on screen; during the first seconds of the next
+ * one (the restarted engine counts from 0 again) it must not be.
+ */
+const lateLineFile = () =>
+    ['WEBVTT', '', '00:00:02.500 --> 00:05:00.000', LATE_LINE, ''].join('\n');
+
+/** A node of `DOM.getDocument`, as far as {@link drawnLines} reads it. */
+interface DomNode {
+    nodeId: number;
+    nodeType: number;
+    nodeValue?: string;
+    children?: DomNode[];
+    shadowRoots?: DomNode[];
+    shadowRootType?: string;
+    contentDocument?: DomNode;
+}
+
+/**
+ * How many subtitle lines reading `text` the element draws: they live in the
+ * <video>'s own (user-agent) shadow tree, out of reach of the page's
+ * scripts, so they are read through the DevTools protocol (the way of
+ * xtream-film-subtitles.e2e.ts).
+ */
+async function drawnLines(cdp: CDPSession, text: string): Promise<number> {
+    const { root } = (await cdp.send('DOM.getDocument', {
+        depth: -1,
+        pierce: true,
+    })) as unknown as { root: DomNode };
+    let count = 0;
+    const walk = (node: DomNode, drawn: boolean): void => {
+        if (
+            drawn &&
+            node.nodeType === 3 &&
+            (node.nodeValue ?? '').trim() === text
+        ) {
+            count += 1;
+            return;
+        }
+        for (const shadow of node.shadowRoots ?? []) {
+            walk(shadow, drawn || shadow.shadowRootType === 'user-agent');
+        }
+        for (const child of node.children ?? []) walk(child, drawn);
+        if (node.contentDocument) walk(node.contentDocument, false);
+    };
+    walk(root, false);
+    return count;
+}
+
+/** The loaded file's track: its mode, whether its line is on, the time. */
+const lateLine = (video: Locator) =>
+    video.evaluate((element: HTMLVideoElement) => {
+        const track = Array.from(element.textTracks).find(
+            (candidate) => candidate.label === 'late.vtt'
+        );
+        return {
+            mode: track?.mode ?? null,
+            on: (track?.activeCues?.length ?? 0) > 0,
+            time: element.currentTime,
+        };
+    });
+
+const emptiedSinceMark = (page: Page) =>
+    page.evaluate(
+        () =>
+            (window as unknown as { __emptiedSinceMark?: number })
+                .__emptiedSinceMark ?? 0
+    );
+
+/**
+ * 3R-SOUS-TITRES-COLLES-REPRISE-HLS-F5 (the 5, 12 Dec 2026 at 22:22: « une
+ * ligne de sous-titres peut rester collée quand hls.js ou mpegts.js recharge
+ * l'élément après une coupure »). Each restart empties the element: Chromium
+ * turns the file's lines off without taking their drawing away
+ * (CueTimeline::OnReadyStateReset), so the line on screen at the cut stayed
+ * drawn over the restarted stream until its second came back.
+ */
+test('@web a subtitle file loaded on a live .ts channel leaves no line on screen when the provider closes the stream', async ({
+    page,
+}) => {
+    test.setTimeout(150_000);
+    const server = await startTsServer(() => 'stream');
+    try {
+        const video = await startChannel(page, server.url);
+        await expect
+            .poll(() => currentTime(video), { timeout: 30_000 })
+            .toBeGreaterThan(0.5);
+        const cdp = await page.context().newCDPSession(page);
+
+        // ⚙ « Load subtitle file… », the real file picker answered (the web
+        // config has no `testIdAttribute`: the attribute, spelt out).
+        const player = page.locator('app-html-video-player');
+        await player.hover();
+        await player
+            .locator('[data-test-id="player-controls-settings-button"]')
+            .click();
+        await expect(
+            page.locator('[data-test-id="player-settings-subtitles"]')
+        ).toBeVisible({ timeout: 10_000 });
+        const chooser = page.waitForEvent('filechooser');
+        await page
+            .locator('[data-test-id="player-controls-load-subtitle"]')
+            .click();
+        await (
+            await chooser
+        ).setFiles({
+            name: 'late.vtt',
+            mimeType: 'text/vtt',
+            buffer: Buffer.from(lateLineFile()),
+        });
+        await expect
+            .poll(async () => (await lateLine(video)).mode, {
+                timeout: 10_000,
+            })
+            .toBe('showing');
+        await page
+            .locator('[data-test-id="player-settings-close"]')
+            .dispatchEvent('click');
+        await expect(
+            page.locator('[data-test-id="player-controls-settings-panel"]')
+        ).toHaveCount(0);
+
+        // The line on and drawn, late in a stream; then the next restart.
+        await page.evaluate(() => {
+            const marks = window as unknown as { __emptiedSinceMark?: number };
+            marks.__emptiedSinceMark = 0;
+            document.addEventListener(
+                'emptied',
+                () => {
+                    marks.__emptiedSinceMark =
+                        (marks.__emptiedSinceMark ?? 0) + 1;
+                },
+                true
+            );
+        });
+        await expect
+            .poll(
+                async () =>
+                    (await lateLine(video)).on &&
+                    (await drawnLines(cdp, LATE_LINE)) === 1,
+                { timeout: 30_000 }
+            )
+            .toBe(true);
+        await page.evaluate(() => {
+            (
+                window as unknown as { __emptiedSinceMark?: number }
+            ).__emptiedSinceMark = 0;
+        });
+        await expect
+            .poll(() => emptiedSinceMark(page), {
+                intervals: [100],
+                timeout: 30_000,
+            })
+            .toBeGreaterThan(0);
+
+        // From the restart until just before the line's second: a line
+        // drawn while neither reading around it had it on is a stuck one.
+        const stuck: string[] = [];
+        let early = 0;
+        let reached = false;
+        const until = Date.now() + 15_000;
+        while (Date.now() < until) {
+            const before = await lateLine(video);
+            const drawn = await drawnLines(cdp, LATE_LINE);
+            const after = await lateLine(video);
+            if (after.time >= 2.3) {
+                reached = true;
+                break;
+            }
+            early += 1;
+            if (drawn > 0 && !before.on && !after.on) {
+                stuck.push(`${after.time.toFixed(2)} s`);
+            }
+        }
+        expect({ stuck, early: early >= 2, reached }).toEqual({
+            stuck: [],
+            early: true,
+            reached: true,
+        });
+
+        // The file stays chosen: its line comes back at its second.
+        await expect
+            .poll(
+                async () => {
+                    const line = await lateLine(video);
+                    return (
+                        line.mode === 'showing' &&
+                        line.on &&
+                        (await drawnLines(cdp, LATE_LINE)) === 1
+                    );
+                },
+                { timeout: 15_000 }
+            )
+            .toBe(true);
+        expect((await counters(page)).failurePanelSeen).toBe(false);
+    } finally {
+        await server.close();
+    }
+});
+
+test('@web a live .ts channel refused before it ever played still shows the failure panel', async ({
+    page,
+}) => {
+    test.setTimeout(90_000);
+    const server = await startTsServer(() => 'refuse');
+    try {
+        await startChannel(page, server.url);
+        await expect(page.locator(banner)).toBeVisible({ timeout: 30_000 });
+        expect(server.state.requests).toBe(1);
+    } finally {
+        await server.close();
+    }
+});

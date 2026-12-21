@@ -1,0 +1,248 @@
+import { inject, Injector, provideEnvironmentInitializer } from '@angular/core';
+import { Route, UrlMatcher } from '@angular/router';
+import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+import { firstValueFrom, isObservable } from 'rxjs';
+import { provideXtreamCatalogFacade } from './xtream-catalog-facade.service';
+import { provideXtreamWorkspaceRouteSession } from './xtream-workspace-route-session.service';
+import { serialOpeningWaitResolver } from './serial-details/serial-opening-wait.resolver';
+
+type ComponentLoader = NonNullable<Route['loadComponent']>;
+
+const loadDownloadsComponent: ComponentLoader = () =>
+    import('@iptvnator/portal/downloads/feature').then(
+        (c) => c.DownloadsComponent
+    );
+
+const loadDownloadOfflineDetailComponent: ComponentLoader = () =>
+    import('@iptvnator/portal/downloads/feature').then(
+        (c) => c.DownloadOfflineDetailComponent
+    );
+
+const loadXtreamContentGateComponent: ComponentLoader = () =>
+    import('./xtream-content-gate.component').then(
+        (c) => c.XtreamContentGateComponent
+    );
+
+const loadLiveStreamLayoutComponent: ComponentLoader = () =>
+    import('./live-stream-layout/live-stream-layout.component').then(
+        (c) => c.LiveStreamLayoutComponent
+    );
+
+const matchLiveRoute: UrlMatcher = (segments) => {
+    if (segments[0]?.path !== 'live' || segments.length > 2) {
+        return null;
+    }
+
+    return {
+        consumed: segments,
+        ...(segments[1] ? { posParams: { categoryId: segments[1] } } : {}),
+    };
+};
+
+const loadCategoryContentViewComponent: ComponentLoader = () =>
+    import('@iptvnator/portal/catalog/feature').then(
+        (c) => c.CategoryContentViewComponent
+    );
+
+const loadXtreamCollectionRouteComponent: ComponentLoader = () =>
+    import('./xtream-collection-route.component').then(
+        (c) => c.XtreamCollectionRouteComponent
+    );
+
+const loadSearchResultsComponent: ComponentLoader = () =>
+    import('./search-results/search-results.component').then(
+        (c) => c.SearchResultsComponent
+    );
+
+const loadVodDetailsRouteComponent: ComponentLoader = () =>
+    import('./vod-details/vod-details-route.component').then(
+        (c) => c.VodDetailsRouteComponent
+    );
+
+const loadSerialDetailsComponent: ComponentLoader = () =>
+    import('./serial-details/serial-details.component').then(
+        (c) => c.SerialDetailsComponent
+    );
+
+const loadXtreamActorRouteComponent: ComponentLoader = () =>
+    import('./actor/xtream-actor-route.component').then(
+        (c) => c.XtreamActorRouteComponent
+    );
+
+/** The code of a film's sheet and of a series' sheet, each its own chunk. */
+export const XTREAM_SHEET_LOADERS: readonly ComponentLoader[] = [
+    loadVodDetailsRouteComponent,
+    loadSerialDetailsComponent,
+];
+
+/**
+ * A code the warm-up loads: a route's component (a loader may answer with a
+ * Promise, an Observable or the component itself), or a module of its own.
+ */
+type CodeLoader = () => unknown;
+
+/**
+ * What the account's space warms: both sheets' route code, then the film
+ * sheet's own step that draws the provider's answer — a chunk its first
+ * opening fetched after the click, even with the route's code warm (the e2e
+ * `aurora-sheet-code-warm` named it, 27 Nov 2026). The sheet prefetch is
+ * asked for only when the warm-up runs, not when the space opens.
+ */
+export function xtreamSpaceWarmLoaders(
+    injector: Injector
+): readonly CodeLoader[] {
+    return [
+        ...XTREAM_SHEET_LOADERS,
+        () => injector.get(XtreamSheetPrefetch).warmSheetCode(),
+    ];
+}
+
+type IdleScheduler = (run: () => void, options: { timeout: number }) => number;
+
+/** One second after, then when the page is idle (5 s at most). */
+function afterSettling(run: () => void): void {
+    const idle = (globalThis as { requestIdleCallback?: IdleScheduler })
+        .requestIdleCallback;
+    setTimeout(() => (idle ? idle(run, { timeout: 5000 }) : run()), 1000);
+}
+
+/**
+ * H26 4-7 (27 Nov 2026): the first sheet after a start fetched its route's
+ * code once clicked — chunks of 1.5 kB, asked 2.7 ms after the click and
+ * there at 6.8 to 8.0 ms, of an address at 6 to 8 ms (trace of the exe). Once
+ * the account's space has opened (Films, Series or Live) and its first page
+ * has rendered, both sheets' code is loaded at idle: the click then finds it
+ * in the module cache. Only their code — no route injector, no route
+ * session, unlike the router's preloading (`xtreamSpaceWarmLoaders`). A
+ * failed load is retried by the click.
+ */
+export function warmXtreamSheets(
+    schedule: (run: () => void) => void = afterSettling,
+    loaders: readonly CodeLoader[] = XTREAM_SHEET_LOADERS
+): void {
+    schedule(() => {
+        for (const load of loaders) {
+            Promise.resolve()
+                .then(() => {
+                    // A route loader may also answer with an Observable.
+                    const loading = load();
+                    return isObservable(loading)
+                        ? firstValueFrom(loading)
+                        : loading;
+                })
+                .catch(() => undefined);
+        }
+    });
+}
+
+export function createXtreamRoutes(): Route[] {
+    return [
+        {
+            path: 'xtreams/:id',
+            providers: [
+                ...provideXtreamWorkspaceRouteSession(),
+                provideEnvironmentInitializer(() =>
+                    warmXtreamSheets(
+                        afterSettling,
+                        xtreamSpaceWarmLoaders(inject(Injector))
+                    )
+                ),
+            ],
+            children: [
+                {
+                    path: '',
+                    redirectTo: 'vod',
+                    pathMatch: 'full',
+                },
+                // R3 (Hugo, 29 Nov 2026 at 20:42 and 20:48, C215 a): the
+                // « Recently added » page left the app. Its old address leads
+                // to the home page, whose « Nouveautés » row shows its titles.
+                {
+                    path: 'recently-added',
+                    redirectTo: '/workspace/dashboard',
+                },
+                {
+                    path: '',
+                    loadComponent: loadXtreamContentGateComponent,
+                    children: [
+                        {
+                            matcher: matchLiveRoute,
+                            loadComponent: loadLiveStreamLayoutComponent,
+                        },
+                        {
+                            path: 'vod',
+                            providers: provideXtreamCatalogFacade(),
+                            children: [
+                                {
+                                    path: '',
+                                    loadComponent:
+                                        loadCategoryContentViewComponent,
+                                },
+                                {
+                                    path: ':categoryId',
+                                    loadComponent:
+                                        loadCategoryContentViewComponent,
+                                },
+                                {
+                                    path: ':categoryId/:vodId',
+                                    loadComponent: loadVodDetailsRouteComponent,
+                                },
+                            ],
+                        },
+                        {
+                            path: 'series',
+                            providers: provideXtreamCatalogFacade(),
+                            children: [
+                                {
+                                    path: '',
+                                    loadComponent:
+                                        loadCategoryContentViewComponent,
+                                },
+                                {
+                                    path: ':categoryId',
+                                    loadComponent:
+                                        loadCategoryContentViewComponent,
+                                },
+                                {
+                                    path: ':categoryId/:serialId',
+                                    loadComponent: loadSerialDetailsComponent,
+                                    // C156 b: the grid stays until the series
+                                    // asked ahead can come whole, 150 ms at most.
+                                    resolve: {
+                                        openingWait: serialOpeningWaitResolver,
+                                    },
+                                },
+                            ],
+                        },
+                        {
+                            path: 'search',
+                            loadComponent: loadSearchResultsComponent,
+                        },
+                        {
+                            path: 'actor/:personId',
+                            loadComponent: loadXtreamActorRouteComponent,
+                        },
+                    ],
+                },
+                {
+                    path: 'favorites',
+                    loadComponent: loadXtreamCollectionRouteComponent,
+                    data: { mode: 'favorites', portalType: 'xtream' },
+                },
+                {
+                    path: 'recent',
+                    loadComponent: loadXtreamCollectionRouteComponent,
+                    data: { mode: 'recent', portalType: 'xtream' },
+                },
+                {
+                    path: 'downloads/:downloadId',
+                    loadComponent: loadDownloadOfflineDetailComponent,
+                },
+                {
+                    path: 'downloads',
+                    loadComponent: loadDownloadsComponent,
+                },
+            ],
+        },
+    ];
+}

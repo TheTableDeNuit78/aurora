@@ -1,0 +1,147 @@
+@use '../../../../../../../ui/styles/focus-ring';
+
+// The old Aurora's `EcranVide` on its « Playlists M3U » (`notes/ecrans-ancien/
+// playlists.md` §2, `styles.css:9523-9654`): the halo that floats, the title,
+// the phrase, the two gesture cards side by side. Aurora's colours come from
+// `--app-m3u-*`; the other themes keep their own.
+:host {
+    display: block;
+}
+
+// `.ecranVide` (l. 9523-9528): a centred column, 10 px down.
+.m3u-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 10px;
+    text-align: center;
+
+    // `.ecranVideTitre` (l. 9543-9548).
+    h2 {
+        margin: 18px 0 8px;
+        color: var(--app-m3u-ink, var(--app-heading-color));
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+    }
+}
+
+// `.ecranVideHalo` (l. 9529-9542): 74 px, `--accent-grad-soft`, floating
+// 6 px up and back in 5 s; the `playlists` icon at 30 px in `--sec-direct`.
+.m3u-empty__halo {
+    display: grid;
+    width: 74px;
+    height: 74px;
+    place-items: center;
+    border-radius: 999px;
+    background: var(
+        --app-m3u-halo,
+        color-mix(in srgb, var(--app-selection-color) 16%, transparent)
+    );
+    color: var(--app-m3u-live, var(--app-selection-color));
+    animation: m3u-empty-float 5s ease-in-out infinite;
+
+    .mat-icon {
+        width: 30px;
+        height: 30px;
+        font-size: 30px;
+        line-height: 30px;
+    }
+}
+
+@keyframes m3u-empty-float {
+    50% {
+        transform: translateY(-6px);
+    }
+}
+
+// `.ecranVidePhrase.muted` (l. 9549-9555).
+.m3u-empty__lead {
+    max-width: 56ch;
+    margin: 0 0 26px;
+    color: var(--app-m3u-dim, var(--app-muted-color));
+    font-size: 14.5px;
+    line-height: 1.55;
+}
+
+// `.ecranVideGestes` (l. 9605-9611): 14 px apart, centred, 30 px below.
+.m3u-empty__cards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 30px;
+}
+
+// `.ecranVideGeste` (l. 9612-9637): 292 px, 18 × 20 px, 14 px round, no
+// line; under the mouse 3 px up on `--bg-hover`.
+.m3u-empty__card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    box-sizing: border-box;
+    width: 292px;
+    padding: 18px 20px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--app-m3u-button-bg, var(--app-widget-bg));
+    color: var(--app-m3u-ink, var(--app-heading-color));
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        transform 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
+        background 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+
+    &:hover {
+        transform: translateY(-3px);
+        background: var(--app-m3u-hover, var(--app-card-hover-bg));
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+// `.ecranVidePastille` (l. 9638-9644): 9 px, the gesture's tint.
+.m3u-empty__pip {
+    display: block;
+    width: 9px;
+    height: 9px;
+    margin-bottom: 13px;
+    border-radius: 999px;
+}
+
+.m3u-empty__pip--live {
+    background: var(--app-m3u-live, var(--app-selection-color));
+}
+
+.m3u-empty__pip--vod {
+    background: var(--app-m3u-vod, var(--app-selection-color));
+}
+
+// `.ecranVideGesteTitre` (l. 9645-9650).
+.m3u-empty__card-title {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+// `.ecranVideGesteDetail.muted.small` (l. 9651-9654).
+.m3u-empty__detail {
+    display: block;
+    color: var(--app-m3u-dim, var(--app-muted-color));
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .m3u-empty__halo {
+        animation: none;
+    }
+
+    .m3u-empty__card {
+        transition: none;
+    }
+}

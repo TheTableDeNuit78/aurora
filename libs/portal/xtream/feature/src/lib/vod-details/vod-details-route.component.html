@@ -1,0 +1,668 @@
+<ng-template #vodActions>
+    @let playableItem = playableVodItem();
+    <!-- C141 a: while the detail is on its way, the list's head shows the row
+         already, as the old sheet did (MovieDetailPage.tsx:510-550): « Lire »
+         waits for the detail (greyed « Ouverture… » once pressed), Télécharger
+         and « ⋯ » greyed, the star kept. -->
+    @let previewing = !selectedItem();
+    <!-- C487 C: the detail did not come — « Lire » greyed until it does (it
+         is asked again by itself), but a downloaded film plays its file. -->
+    @let previewFailed = previewing && !!detailFailure.cause();
+    @if (selectedItem() || shownVodInfo()) {
+        @let primary = hero.primaryAction();
+        <app-detail-action-button
+            [label]="
+                awaitingDetail()
+                    ? ('XTREAM.PLAY_OPENING' | translate)
+                    : primary.label
+            "
+            [meta]="awaitingDetail() ? null : primary.meta"
+            [tooltip]="awaitingDetail() ? null : primary.tooltip"
+            [icon]="primary.icon"
+            [state]="primary.state"
+            [disabled]="
+                awaitingDetail() ||
+                startBlocked() ||
+                (!previewing && !playableItem && !isDownloaded()) ||
+                (previewFailed && !isDownloaded())
+            "
+            testId="vod-primary-action"
+            (pressed)="
+                previewing && !previewFailed
+                    ? playWhenDetailArrives()
+                    : onPrimaryAction(playableItem)
+            "
+        />
+        @if (trailerEmbedUrl()) {
+            <app-detail-action-button
+                variant="secondary"
+                icon="smart_display"
+                [label]="'PORTALS.DETAIL.TRAILER' | translate"
+                testId="vod-trailer"
+                (pressed)="openTrailer()"
+            />
+        }
+        <!-- C228 d: the film on the TV, from where it was left; only on
+             Hugo's click (18:28: « n'envoie pas auto des trucs a la tele »). -->
+        @if (tvCast.available && playableItem && !previewing) {
+            <app-detail-action-button
+                variant="secondary"
+                icon="cast"
+                [label]="'CAST.SEND' | translate"
+                [tooltip]="'CAST.SEND_HINT' | translate"
+                [state]="tvCast.busy() ? 'launching' : 'idle'"
+                [disabled]="startBlocked() || tvCast.busy()"
+                testId="vod-send-to-tv"
+                (pressed)="sendToTv(playableItem)"
+            />
+        }
+        @if (!previewing && !playableItem && !isDownloaded()) {
+            <span role="status">{{
+                'XTREAM.DETAIL_FALLBACK.PLAYBACK_UNAVAILABLE' | translate
+            }}</span>
+        }
+        <!-- The old sheet's row (fiche-film.md « La rangée des boutons »):
+             Lire · Télécharger · ☆ · ⋯, IPTVnator's « watched » kept before
+             ⋯. -->
+        @let actionItem = selectedItem();
+        @if (isElectron() && !providerOnly() && (playableItem || previewing)) {
+            @if (isDownloaded()) {
+                <app-detail-icon-button
+                    [label]="'DOWNLOADS.DOWNLOADED_REVEAL' | translate"
+                    icon="check_circle"
+                    tone="done"
+                    testId="vod-download-done"
+                    (pressed)="revealDownloadedFile()"
+                />
+                <!-- The primary button plays the local file once a movie
+                         is downloaded, and the sources panel only exists
+                         when another playlist also carries the film. Without
+                         this, a downloaded movie in a single-playlist library
+                         offers no way to stream the provider's copy at all. -->
+                <app-detail-icon-button
+                    [label]="
+                        'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate
+                    "
+                    icon="play_arrow"
+                    [disabled]="previewing || startBlocked()"
+                    testId="vod-play-provider"
+                    (pressed)="playFromProviderSource(playableItem)"
+                />
+            } @else if (isDownloading()) {
+                <!-- Covers downloading, queued and paused: the ring holds
+                         the real percent, spins when the size is unknown, and
+                         pauses behind a resume glyph; a film still waiting
+                         its turn says the old « Dans la file » (4.3,
+                         MovieDetailPage.tsx:534-537). -->
+                @let downloadLabel =
+                    isPausedDownload()
+                        ? ('DOWNLOADS.RESUME' | translate)
+                        : isQueuedDownload()
+                          ? ('DOWNLOADS.MOVIE_IN_QUEUE' | translate)
+                          : downloadPercent() !== null
+                            ? ('DOWNLOADS.DOWNLOADING_PERCENT'
+                              | translate: { percent: downloadPercent() })
+                            : ('DOWNLOADS.STATUS.DOWNLOADING' | translate);
+                <app-detail-icon-button
+                    class="icon-action-btn--progress"
+                    [label]="downloadLabel"
+                    testId="vod-download-progress"
+                    (pressed)="
+                        isPausedDownload()
+                            ? resumePausedDownload()
+                            : promptCancelDownload()
+                    "
+                >
+                    <span glyph class="download-glyph">
+                        <svg
+                            class="download-ring"
+                            [class.download-ring--indeterminate]="
+                                downloadPercent() === null &&
+                                !isPausedDownload()
+                            "
+                            viewBox="0 0 36 36"
+                            aria-hidden="true"
+                        >
+                            <circle
+                                class="download-ring__track"
+                                cx="18"
+                                cy="18"
+                                r="15.5"
+                            />
+                            <circle
+                                class="download-ring__value"
+                                cx="18"
+                                cy="18"
+                                r="15.5"
+                                [style.stroke-dasharray]="
+                                    downloadRingCircumference
+                                "
+                                [style.stroke-dashoffset]="downloadRingOffset()"
+                            />
+                        </svg>
+                        @if (isPausedDownload()) {
+                            <mat-icon
+                                class="download-glyph__center"
+                                svgIcon="play_arrow"
+                            />
+                        }
+                    </span>
+                </app-detail-icon-button>
+            } @else {
+                <!-- The old `.btn`: the icon and « Télécharger », then
+                         « Ajout… », greyed, while the film is being queued
+                         (4.3, MovieDetailPage.tsx:531-540). -->
+                <app-detail-action-button
+                    variant="secondary"
+                    icon="download"
+                    [label]="
+                        (isAddingDownload()
+                            ? 'DOWNLOADS.MOVIE_ADDING'
+                            : 'DOWNLOADS.DOWNLOAD'
+                        ) | translate
+                    "
+                    [disabled]="previewing || isAddingDownload()"
+                    testId="vod-download-start"
+                    (pressed)="downloadVod(playableItem)"
+                />
+            }
+        }
+        <!-- H26 4-5 (Hugo, 26 Nov 2026 at 23:48: « mettre en favoris je le
+             trouve pas […] mettre vu »): the old star and IPTVnator's
+             watched toggle, each with its word, at the size of
+             « Bande-annonce »; their whole action is their name. -->
+        <app-detail-action-button
+            variant="secondary"
+            [label]="'PORTALS.DETAIL.BAR_FAVORITES' | translate"
+            [ariaLabel]="
+                (isFavorite()
+                    ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                    : 'PORTALS.ADD_TO_FAVORITES'
+                ) | translate
+            "
+            [icon]="isFavorite() ? 'star' : 'star_border'"
+            tone="favorite"
+            [active]="isFavorite()"
+            [pulsing]="favoritePulse()"
+            [pressedState]="isFavorite()"
+            testId="vod-favorite-toggle"
+            (pressed)="toggleFavorite()"
+        />
+        <app-detail-action-button
+            variant="secondary"
+            [label]="'PORTALS.DETAIL.BAR_WATCHED' | translate"
+            [ariaLabel]="
+                (isWatched() ? 'XTREAM.MARK_UNWATCHED' : 'XTREAM.MARK_WATCHED')
+                    | translate
+            "
+            [icon]="isWatched() ? 'check_circle' : 'check'"
+            tone="watched"
+            [active]="isWatched()"
+            [pressedState]="isWatched()"
+            [disabled]="!actionItem || !canToggleWatched()"
+            testId="vod-watched-toggle"
+            (pressed)="toggleWatched(actionItem)"
+        />
+    }
+    <app-vod-more-menu
+        [tmdbMatch]="tmdbMatch()"
+        [sections]="menuSections()"
+        [label]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
+        testId="vod-more-menu"
+        [sources]="multiSource.sources()"
+        [sourcesTitle]="multiSourceTitle()"
+        [matchKind]="multiSource.matchKind()"
+        [autoFailoverEnabled]="multiSource.autoFailoverEnabled()"
+        [playbackLive]="playbackLive()"
+        (selected)="menu.run($event)"
+        (sourcePlayRequested)="playFromSource($event)"
+        (sourcePinRequested)="pinSource($event)"
+        (sourceCheckRequested)="checkSource($event)"
+        (autoFailoverToggled)="setAutoFailover($event)"
+    />
+</ng-template>
+
+<ng-template #vodCredits>
+    @if (activeSourceCaption(); as caption) {
+        <p class="source-caption">
+            <span class="source-caption__label">
+                {{ 'PORTALS.MULTI_SOURCE.PLAYING_FROM' | translate }}
+            </span>
+            <span class="source-caption__source">{{ caption.source }}</span>
+            @if (multiSource.hasAlternatives()) {
+                <span class="source-caption__extra">
+                    @if (caption.alternativeCount === 1) {
+                        {{
+                            'PORTALS.MULTI_SOURCE.ALSO_FOUND_IN_ONE' | translate
+                        }}
+                    } @else {
+                        {{
+                            'PORTALS.MULTI_SOURCE.ALSO_FOUND_IN_OTHER'
+                                | translate: { count: caption.alternativeCount }
+                        }}
+                    }
+                </span>
+            }
+        </p>
+    }
+    @if (selectedVodInfo()?.rating_kinopoisk; as kinopoisk) {
+        <div class="details__meta-item">
+            <span class="label">{{
+                'XTREAM.KINOPOISK_RATING' | translate
+            }}</span>
+            <span class="value">{{ kinopoisk }}</span>
+        </div>
+    }
+    <ng-container [ngTemplateOutlet]="subtitlesDownloadNote" />
+</ng-template>
+
+<!-- 4-14 (F7 and idea 19): the old sheet's small line under the buttons
+     (MovieDetailPage.tsx:628-632), said only where it is true: on the PC, for
+     a film it can download and has not yet. In both sheets that offer
+     « Télécharger » — the full one and the list's fallback — as the button. -->
+<ng-template #subtitlesDownloadNote>
+    @if (
+        isElectron() &&
+            !providerOnly() &&
+            !!playableVodItem() &&
+            !isDownloaded() &&
+            hero.subtitleDownloadCount();
+        as count
+    ) {
+        <p
+            class="subtitles-download-note"
+            data-test-id="vod-subtitles-download-note"
+        >
+            @if (count === 1) {
+                {{ 'DOWNLOADS.SUBTITLES_WITH_FILM_ONE' | translate }}
+            } @else {
+                {{ 'DOWNLOADS.SUBTITLES_WITH_FILM' | translate: { count } }}
+            }
+        </p>
+    }
+</ng-template>
+
+<ng-template #inlinePlayer>
+    @if (playableVodItem()) {
+        @if (inlinePlayback(); as playback) {
+            <app-portal-inline-player
+                [playbackSessionKey]="playbackSessionKey()"
+                [playback]="playback"
+                [overview]="pauseDetails().overview"
+                [year]="pauseDetails().year"
+                [alternativeSources]="multiSource.alternatives()"
+                [providerSilent]="providerSilent()"
+                [allSources]="multiSource.sources()"
+                [sourcesMatchKind]="multiSource.matchKind()"
+                [sourcesAutoFailoverEnabled]="multiSource.autoFailoverEnabled()"
+                [sourcesPlaybackLive]="playbackLive()"
+                (sourcesAutoFailoverToggled)="setAutoFailover($event)"
+                (alternativeSourceRequested)="playFromSource($event)"
+                (sourcePinRequested)="pinSource($event)"
+                (sourceCheckRequested)="checkSource($event)"
+                (playbackFailed)="onPlaybackFailed()"
+                (timeUpdate)="handleInlineTimeUpdate($event)"
+                (playbackEnded)="handleInlinePlaybackEnded()"
+                (closed)="closeInlinePlayer()"
+                (streamUrlCopied)="showCopyNotification()"
+                [castAvailable]="tvCast.available"
+                [castBusy]="tvCast.busy()"
+                (castRequested)="sendToTv(playableVodItem())"
+            />
+        }
+    }
+</ng-template>
+
+@let item = selectedItem();
+<!-- C141 a: the list's head (title, year, rating, poster) while the detail is
+     on its way, in the same shell the detail then fills — nothing enters
+     twice. -->
+@if (shownVodInfo(); as info) {
+    <!-- The list's name (the card's) when the detail's states another year:
+         « … 2026 (1970) » was the provider's empty date (23 Nov 2026). The
+         player says the same name (`sheetHeading`). -->
+    @let heading = sheetHeading();
+    <app-portal-detail-shell
+        [title]="heading?.title"
+        [titleHint]="heading?.providerTitle"
+        [avatarName]="
+            selectedCatalogItem()?.title ||
+            selectedCatalogItem()?.name ||
+            item?.movie_data?.name ||
+            info.name
+        "
+        [kindLabel]="hero.kindLabel()"
+        [description]="info.description || info.plot"
+        [posterUrl]="info.movie_image || info.cover_big"
+        [posterAlternates]="[
+            info.cover_big,
+            selectedCatalogItem()?.poster_url,
+            selectedCatalogItem()?.stream_icon,
+        ]"
+        [backdropUrl]="getBackdropUrl(info)"
+        [progress]="hero.progress()"
+        [trailerBackdropUrl]="trailerBackdropUrl()"
+        [contentKey]="contentKey()"
+        [pending]="!item && !detailFailure.cause()"
+        [playbackActive]="!!inlinePlayback()"
+        (backClicked)="goBack()"
+        (closePlayerRequested)="closeInlinePlayer()"
+    >
+        <!-- The old Aurora's « Black Harbor (2026) »: the year on the title's
+             line, plain text since Discover left the app (C169 b). -->
+        <ng-template appDetailTitleSuffix>
+            @if (info.releasedate) {
+                @let yearText =
+                    yearLabel(info.releasedate) ??
+                    (info.releasedate | slice: 0 : 4);
+                <!-- One line, no space inside the brackets: « (2026) », not
+                     « ( 2026 ) ». -->
+                <!-- prettier-ignore -->
+                <span class="details__year" data-test-id="detail-year">(<span>{{ yearText }}</span>)</span>
+            }
+        </ng-template>
+
+        <!-- The old sheet's chips, in its order (fiche-film.md:396): the
+             provider's language, the genres, the rating, the duration, then
+             IPTVnator's age and countries, the file's scanned quality
+             (idea 5), the subtitles the provider lists (idea 6) and its
+             extension; IPTVnator's « offline » state after them. -->
+        <ng-template appDetailTags>
+            <!-- 3R-FICHE-NOM-CATEGORIE: « Films › Action [FR] », the film's
+                 own category, wherever the sheet opened from. -->
+            <app-sheet-category-line
+                kind="movie"
+                [categoryId]="selectedItem()?.movie_data?.category_id"
+            />
+            @if (heading?.language; as language) {
+                <app-meta-chip
+                    variant="language"
+                    data-test-id="detail-language"
+                    [attr.title]="
+                        'PORTALS.DETAIL.LANGUAGE_HINT_MOVIE' | translate
+                    "
+                    >{{ language }}</app-meta-chip
+                >
+            }
+            @if (hero.genreChips().length) {
+                <app-meta-chip>
+                    <!-- One line of text: « Drama, Thriller ». -->
+                    <span class="meta-chip__list">
+                        @for (genre of hero.genreChips(); track genre.label) {
+                            @if (!$first) {
+                                <span class="meta-chip__comma">, </span>
+                            }
+                            <!-- No space before the comma. -->
+                            <span>{{ genre.label }}</span>
+                        }
+                    </span>
+                </app-meta-chip>
+            }
+            @if (hero.ratingChip(); as rating) {
+                <app-meta-chip variant="rating">★ {{ rating }}</app-meta-chip>
+            }
+            @if (hero.durationChip(); as duration) {
+                <app-meta-chip>{{ duration }}</app-meta-chip>
+            }
+            <app-age-rating-chip [certifications]="certifications()" />
+            @for (country of hero.countryChips(); track country.label) {
+                <app-meta-chip>{{ country.label }}</app-meta-chip>
+            }
+            <!-- Idea 5: the file's real quality, from the provider's scan,
+                 in the old sheet's order (MediaChips: resolution, codec, bit
+                 rate, frames a second), the file's facts together. -->
+            @if (hero.mediaFacts(); as media) {
+                @if (media.resolution; as resolution) {
+                    <app-meta-chip
+                        data-test-id="detail-resolution"
+                        [attr.title]="resolution.tooltip"
+                        >{{ resolution.label }}</app-meta-chip
+                    >
+                }
+                @if (media.codec; as codec) {
+                    <app-meta-chip data-test-id="detail-codec">{{
+                        codec
+                    }}</app-meta-chip>
+                }
+                @if (media.bitrate; as bitrate) {
+                    <app-meta-chip data-test-id="detail-bitrate">{{
+                        bitrate
+                    }}</app-meta-chip>
+                }
+                @if (media.frameRate; as fps) {
+                    <app-meta-chip data-test-id="detail-frame-rate">{{
+                        'PORTALS.DETAIL.FRAME_RATE_CHIP'
+                            | translate: { value: fps }
+                    }}</app-meta-chip>
+                }
+            }
+            <!-- Idea 6: the subtitles the provider lists — only what it
+                 lists, the player is not handed these files. -->
+            @if (hero.subtitlesChip(); as subtitles) {
+                <app-meta-chip
+                    data-test-id="detail-subtitles"
+                    [attr.title]="subtitles.tooltip"
+                    >{{ subtitles.label }}</app-meta-chip
+                >
+            }
+            @if (
+                hero.fileExtensionChip(item?.movie_data?.container_extension);
+                as extension
+            ) {
+                <app-meta-chip
+                    data-test-id="detail-file-extension"
+                    [attr.title]="'PORTALS.DETAIL.FILE_FORMAT_HINT' | translate"
+                    >{{ extension }}</app-meta-chip
+                >
+            }
+            @if (isDownloaded()) {
+                <app-meta-chip variant="status">
+                    {{ 'DOWNLOADS.OFFLINE' | translate }}
+                </app-meta-chip>
+            }
+        </ng-template>
+
+        <!-- « Réalisation : … » / « Avec : … » under the summary, as on the
+             old sheet; the source caption and Kinopoisk stay after the
+             buttons. -->
+        <!-- C487 C (Hugo, 10 Dec 2026 at 20:54: « impossible de charger
+             cette fiche. C'est quand je n'ai pas de connexion »): the detail
+             did not come — the head the sheet knows stays, and the fallback's
+             own line says why, with « Réessayer » at its end. -->
+        <ng-template appDetailCredits>
+            @if (!selectedItem() && detailFailure.key(); as failureKey) {
+                <p
+                    class="details__fallback-note"
+                    role="status"
+                    data-testid="vod-detail-failure"
+                >
+                    <mat-icon svgIcon="warning" aria-hidden="true" />
+                    <span data-testid="vod-detail-failure-text">{{
+                        failureKey | translate
+                    }}</span>
+                    <button
+                        type="button"
+                        class="details__fallback-retry"
+                        data-testid="vod-detail-failure-retry"
+                        [disabled]="detailRetry.pending()"
+                        (click)="detailRetry.retry()"
+                    >
+                        {{ 'RETRY' | translate }}
+                    </button>
+                </p>
+            } @else {
+                <app-detail-credits
+                    [cast]="hero.castNames()"
+                    [directors]="hero.directorNames()"
+                    (moreRequested)="scrollToCast()"
+                />
+            }
+        </ng-template>
+
+        <ng-template appDetailMeta>
+            <ng-container [ngTemplateOutlet]="vodCredits" />
+        </ng-template>
+
+        <ng-template appDetailActions>
+            <ng-container [ngTemplateOutlet]="vodActions" />
+        </ng-template>
+        <ng-container detail-player [ngTemplateOutlet]="inlinePlayer" />
+
+        <!-- The old sheet put the saga, then « Titres similaires » right under
+             the head (MovieDetailPage.tsx:643-650); IPTVnator's cast and crew
+             (it opens an actor's sheet) follows. -->
+        <div detail-extras>
+            <!-- No saga, or none of it in a catalog: no element at all. -->
+            @if (saga.railItems().length) {
+                <app-similar-rail
+                    [title]="
+                        saga.shownName()
+                            ? ('XTREAM.SAGA'
+                              | translate: { name: saga.shownName() })
+                            : ('XTREAM.SAGA_UNNAMED' | translate)
+                    "
+                    [items]="saga.railItems()"
+                    testId="tmdb-saga"
+                    (selected)="saga.open($event)"
+                    (itemPrefetch)="saga.prefetch($event.item, $event.urgent)"
+                />
+            }
+            <app-similar-rail
+                [title]="'XTREAM.SIMILAR' | translate"
+                [items]="hero.similarRailItems()"
+                (selected)="openSimilarRailItem($event)"
+                (itemPrefetch)="
+                    hero.prefetchSimilarRailItem($event.item, $event.urgent)
+                "
+            />
+            <app-cast-crew-row
+                [cast]="hero.castMembers()"
+                [directors]="hero.directorMembers()"
+                (personSelected)="openActor($event)"
+            />
+        </div>
+    </app-portal-detail-shell>
+} @else if (fallbackView(); as fallback) {
+    <!-- Headed like the full sheet: « FR - The Odyssey (2026) » reads « The
+         Odyssey (2026) » under a « FR » chip, a title without a tag wears its
+         category's language (D1202). -->
+    @let fallbackHeading = hero.heading(fallback.title);
+    <app-portal-detail-shell
+        [title]="fallbackHeading.title ?? fallback.title"
+        [avatarName]="fallback.title"
+        [kindLabel]="hero.kindLabel()"
+        [posterUrl]="fallback.posterUrl"
+        [playbackActive]="!!inlinePlayback()"
+        (backClicked)="goBack()"
+        (closePlayerRequested)="closeInlinePlayer()"
+    >
+        <ng-template appDetailTags>
+            <app-sheet-category-line
+                kind="movie"
+                [categoryId]="selectedItem()?.movie_data?.category_id"
+            />
+            @if (fallbackHeading.language; as language) {
+                <app-meta-chip
+                    variant="language"
+                    data-test-id="detail-language"
+                    [attr.title]="
+                        'PORTALS.DETAIL.LANGUAGE_HINT_MOVIE' | translate
+                    "
+                    >{{ language }}</app-meta-chip
+                >
+            }
+            @if (fallback.year) {
+                <app-meta-chip>{{ fallback.year }}</app-meta-chip>
+            }
+            <app-age-rating-chip [certifications]="certifications()" />
+            @if (fallback.rating) {
+                <app-meta-chip variant="rating"
+                    >★ {{ fallback.rating }}</app-meta-chip
+                >
+            }
+            @if (fallback.added) {
+                <app-meta-chip>{{ fallback.added }}</app-meta-chip>
+            }
+            @if (fallback.format) {
+                <app-meta-chip>{{ fallback.format }}</app-meta-chip>
+            }
+            @if (isDownloaded()) {
+                <app-meta-chip variant="status">
+                    {{ 'DOWNLOADS.OFFLINE' | translate }}
+                </app-meta-chip>
+            }
+        </ng-template>
+
+        <!-- The old `p.detailManquant.muted.small` (MovieDetailPage.tsx
+             :473-496): one dim line under the chips, before the buttons — its
+             warning icon and its sentence, no chip beside it (4.3); its
+             reason in the browser's own bubble, as the old `title` and the
+             resolution and subtitle chips here, and « Réessayer » at its end
+             (common.tsx:55-60, C139 a). -->
+        <ng-template appDetailCredits>
+            <p
+                class="details__fallback-note"
+                role="status"
+                data-testid="xtream-vod-fallback"
+                [title]="fallback.reasonKey | translate"
+            >
+                <mat-icon svgIcon="warning" aria-hidden="true" />
+                <span data-testid="xtream-vod-fallback-text">{{
+                    'XTREAM.DETAIL_FALLBACK.NOTE' | translate
+                }}</span>
+                <button
+                    type="button"
+                    class="details__fallback-retry"
+                    data-testid="xtream-vod-fallback-retry"
+                    [disabled]="detailRetry.pending()"
+                    (click)="detailRetry.retry()"
+                >
+                    {{ 'RETRY' | translate }}
+                </button>
+            </p>
+        </ng-template>
+
+        <ng-template appDetailMeta>
+            @for (fact of fallback.facts; track fact.labelKey) {
+                <div class="details__meta-item details__meta-item--fallback">
+                    <span class="label">{{ fact.labelKey | translate }}</span>
+                    <span class="value" [class.value--mono]="fact.monospace">
+                        {{ fact.value }}
+                    </span>
+                </div>
+            }
+            <ng-container [ngTemplateOutlet]="subtitlesDownloadNote" />
+        </ng-template>
+
+        <ng-template appDetailActions>
+            <ng-container [ngTemplateOutlet]="vodActions" />
+        </ng-template>
+        <ng-container detail-player [ngTemplateOutlet]="inlinePlayer" />
+    </app-portal-detail-shell>
+} @else if (detailsError()) {
+    <!-- detailsError holds the engine's message, in English and read by
+         code (« HTTP Error NNN »); logger.error keeps it in the log. The page
+         says Aurora's own sentence (Hugo, 17 Nov 2026 at 01:28: « qu'il
+         manque pas des mots ») — and why, with « Réessayer », when nothing of
+         the film is known to show (C487 C). -->
+    <app-portal-detail-shell
+        [errorMessage]="
+            detailFailure.key() ?? 'PORTALS.DETAIL.LOAD_FAILED' | translate
+        "
+        (backClicked)="goBack()"
+    >
+        <div hero-error-actions>
+            <button
+                type="button"
+                class="details__fallback-retry"
+                data-testid="vod-detail-failure-retry"
+                [disabled]="detailRetry.pending()"
+                (click)="detailRetry.retry()"
+            >
+                {{ 'RETRY' | translate }}
+            </button>
+        </div>
+    </app-portal-detail-shell>
+} @else {
+    <app-portal-detail-shell [isLoading]="true" (backClicked)="goBack()" />
+}

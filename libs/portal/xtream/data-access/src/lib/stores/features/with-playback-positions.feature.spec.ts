@@ -1,0 +1,287 @@
+import { TestBed } from '@angular/core/testing';
+import { signalStore } from '@ngrx/signals';
+import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
+import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+import { XTREAM_DATA_SOURCE } from '../../data-sources/xtream-data-source.interface';
+import { withPlaybackPositions } from './with-playback-positions.feature';
+
+function position(
+    contentXtreamId: number,
+    playlistId: string
+): PlaybackPositionData {
+    return {
+        contentXtreamId,
+        contentType: 'episode',
+        seriesXtreamId: 7,
+        seasonNumber: 1,
+        episodeNumber: 1,
+        positionSeconds: 50,
+        durationSeconds: 100,
+        playlistId,
+    };
+}
+
+describe('withPlaybackPositions', () => {
+    const createTestStore = () =>
+        signalStore({ providedIn: 'root' }, withPlaybackPositions());
+    let TestStore: ReturnType<typeof createTestStore>;
+    beforeEach(() => {
+        TestStore = createTestStore();
+    });
+    const getAllPlaybackPositions = jest.fn();
+    const savePlaybackPosition = jest.fn();
+    let playbackUpdate!: (data: PlaybackPositionData) => void;
+
+    const requestWaiters = new Map<
+        jest.Mock,
+        { count: number; resolve: () => void }[]
+    >();
+    function requestStarted(mock: jest.Mock, count = 1): Promise<void> {
+        if (mock.mock.calls.length >= count) return Promise.resolve();
+        return new Promise((resolve) => {
+            const waiters = requestWaiters.get(mock) ?? [];
+            waiters.push({ count, resolve });
+            requestWaiters.set(mock, waiters);
+        });
+    }
+    const trackRequest =
+        (mock: jest.Mock) =>
+        (...args: unknown[]) => {
+            const result: unknown = mock(...args);
+            for (const waiter of requestWaiters.get(mock) ?? []) {
+                if (mock.mock.calls.length >= waiter.count) waiter.resolve();
+            }
+            return result;
+        };
+
+    function createStore() {
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: XTREAM_DATA_SOURCE,
+                    useValue: {
+                        getAllPlaybackPositions: trackRequest(
+                            getAllPlaybackPositions
+                        ),
+                        savePlaybackPosition:
+                            trackRequest(savePlaybackPosition),
+                    },
+                },
+                {
+                    provide: PlaybackPositionRuntimeBridgeService,
+                    useValue: {
+                        onPlaybackPositionUpdate: jest.fn(
+                            (
+                                callback: (data: PlaybackPositionData) => void
+                            ) => {
+                                playbackUpdate = callback;
+                                return jest.fn();
+                            }
+                        ),
+                    },
+                },
+            ],
+        });
+        return TestBed.inject(TestStore);
+    }
+
+    beforeEach(() => {
+        requestWaiters.clear();
+        getAllPlaybackPositions.mockReset();
+        savePlaybackPosition.mockReset().mockResolvedValue(undefined);
+    });
+
+    it.each(['b', null] as const)(
+        'persists external progress for A when the catalog owner is %s',
+        async (owner) => {
+            const store = createStore();
+            if (owner) {
+                getAllPlaybackPositions.mockResolvedValueOnce([
+                    position(11, owner),
+                ]);
+                await store.loadAllPositions(owner);
+            }
+            const before = store.playbackPositions();
+            const row = { ...position(11, 'a'), positionSeconds: 90 };
+            let finishSave!: () => void;
+            const persisted = new Promise<void>((resolve) => {
+                finishSave = resolve;
+            });
+            savePlaybackPosition.mockReturnValueOnce(persisted);
+            playbackUpdate(row);
+            expect(savePlaybackPosition).toHaveBeenCalledWith('a', row);
+            finishSave();
+            await persisted;
+            await Promise.resolve();
+            if (owner) {
+                expect(store.positionsPlaylistId()).toBe(owner);
+                expect(store.playbackPositions()).toBe(before);
+                expect(store.playbackPositions().get('episode_11')).toEqual(
+                    position(11, owner)
+                );
+            } else {
+                expect(store.positionsPlaylistId()).toBe('a');
+                expect(store.playbackPositions().get('episode_11')).toEqual(
+                    row
+                );
+            }
+        }
+    );
+
+    it('distinguishes cold pending, success and failure and clears a previous owner immediately', async () => {
+        let resolve!: (rows: PlaybackPositionData[]) => void;
+        const store = createStore();
+        expect(store.positionsLoadState()).toBe('idle');
+        getAllPlaybackPositions.mockResolvedValueOnce([position(11, 'a')]);
+        await store.loadAllPositions('a');
+        getAllPlaybackPositions.mockImplementationOnce(
+            () =>
+                new Promise<PlaybackPositionData[]>((done) => {
+                    resolve = done;
+                })
+        );
+        const pending = store.loadAllPositions('b');
+        expect(store.positionsPlaylistId()).toBe('b');
+        expect(store.positionsLoadState()).toBe('loading');
+        expect(store.playbackPositions().size).toBe(0);
+        await requestStarted(getAllPlaybackPositions, 2);
+        resolve([]);
+        await pending;
+        expect(store.positionsLoadState()).toBe('ready');
+        getAllPlaybackPositions.mockRejectedValueOnce(new Error('read failed'));
+        await expect(store.loadAllPositions('b')).rejects.toThrow(
+            'read failed'
+        );
+        expect(store.positionsLoadState()).toBe('error');
+        getAllPlaybackPositions.mockResolvedValueOnce([]);
+        await store.loadAllPositions('b');
+        expect(store.positionsLoadState()).toBe('ready');
+    });
+
+    it('invalidates pending reads on reset without deleting persisted data', async () => {
+        let resolve!: (rows: PlaybackPositionData[]) => void;
+        getAllPlaybackPositions.mockImplementationOnce(
+            () =>
+                new Promise<PlaybackPositionData[]>((done) => {
+                    resolve = done;
+                })
+        );
+        const store = createStore();
+        const pending = store.loadAllPositions('a');
+        await requestStarted(getAllPlaybackPositions);
+        store.resetPlaybackPositions();
+        resolve([position(11, 'a')]);
+        await pending;
+        expect(store.positionsPlaylistId()).toBeNull();
+        expect(store.positionsLoadState()).toBe('idle');
+        expect(store.playbackPositions().size).toBe(0);
+    });
+
+    it('overlays confirmed writes onto a stale batch read', async () => {
+        let resolveBatch!: (rows: PlaybackPositionData[]) => void;
+        getAllPlaybackPositions.mockImplementationOnce(
+            () =>
+                new Promise<PlaybackPositionData[]>((done) => {
+                    resolveBatch = done;
+                })
+        );
+        const store = createStore();
+        const batch = store.loadAllPositions('a');
+        const saved = {
+            ...position(11, 'a'),
+            contentType: 'vod' as const,
+            positionSeconds: 100,
+        };
+        await store.savePosition('a', saved);
+        resolveBatch([{ ...saved, positionSeconds: 30 }]);
+        await batch;
+        expect(store.playbackPositions().get('vod_11')).toEqual(saved);
+    });
+
+    it('ignores late writes and errors from the previous owner', async () => {
+        let resolveSave!: () => void;
+        let rejectBatch!: (error: Error) => void;
+        getAllPlaybackPositions.mockResolvedValueOnce([]);
+        const store = createStore();
+        await store.loadAllPositions('a');
+        savePlaybackPosition.mockImplementationOnce(
+            () =>
+                new Promise<void>((done) => {
+                    resolveSave = done;
+                })
+        );
+        getAllPlaybackPositions
+            .mockImplementationOnce(
+                () =>
+                    new Promise<PlaybackPositionData[]>((_, reject) => {
+                        rejectBatch = reject;
+                    })
+            )
+            .mockResolvedValueOnce([]);
+        const save = store.savePosition('a', position(1, 'a'));
+        await requestStarted(savePlaybackPosition);
+        const oldBatch = store.loadAllPositions('a');
+        const handledOldBatch = expect(oldBatch).rejects.toThrow('old error');
+        await Promise.all([
+            requestStarted(savePlaybackPosition),
+            requestStarted(getAllPlaybackPositions, 2),
+        ]);
+        await store.loadAllPositions('b');
+        resolveSave();
+        rejectBatch(new Error('old error'));
+        await Promise.all([save, handledOldBatch]);
+        expect(store.positionsPlaylistId()).toBe('b');
+        expect(store.positionsLoadState()).toBe('ready');
+        expect(store.playbackPositions().size).toBe(0);
+        expect(store.seriesPositions().size).toBe(0);
+    });
+
+    it('loads positions into the store maps', async () => {
+        getAllPlaybackPositions.mockResolvedValue([position(11, 'playlist-a')]);
+        const store = createStore();
+
+        await store.loadAllPositions('playlist-a');
+
+        expect(store.playbackPositions().get('episode_11')).toBeDefined();
+        expect(store.hasSeriesProgress(7)).toBe(true);
+    });
+
+    it('keeps the cached maps when a refresh read fails', async () => {
+        getAllPlaybackPositions.mockResolvedValueOnce([
+            position(11, 'playlist-a'),
+        ]);
+        const store = createStore();
+        await store.loadAllPositions('playlist-a');
+
+        getAllPlaybackPositions.mockRejectedValueOnce(new Error('ipc down'));
+        await expect(store.loadAllPositions('playlist-a')).rejects.toThrow(
+            'ipc down'
+        );
+
+        expect(store.playbackPositions().get('episode_11')).toBeDefined();
+        expect(store.hasSeriesProgress(7)).toBe(true);
+    });
+
+    it('discards a superseded load so a late result cannot overwrite the newer playlist', async () => {
+        let resolveFirst!: (rows: PlaybackPositionData[]) => void;
+        getAllPlaybackPositions
+            .mockImplementationOnce(
+                () =>
+                    new Promise<PlaybackPositionData[]>((resolve) => {
+                        resolveFirst = resolve;
+                    })
+            )
+            .mockResolvedValueOnce([position(22, 'playlist-b')]);
+        const store = createStore();
+
+        const stale = store.loadAllPositions('playlist-a');
+        await requestStarted(getAllPlaybackPositions);
+        await store.loadAllPositions('playlist-b');
+
+        resolveFirst([position(11, 'playlist-a')]);
+        await stale;
+
+        expect(store.playbackPositions().has('episode_11')).toBe(false);
+        expect(store.playbackPositions().get('episode_22')).toBeDefined();
+    });
+});

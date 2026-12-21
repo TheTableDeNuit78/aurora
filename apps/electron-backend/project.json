@@ -1,0 +1,205 @@
+{
+    "name": "electron-backend",
+    "$schema": "../../node_modules/nx/schemas/project-schema.json",
+    "sourceRoot": "apps/electron-backend/src",
+    "projectType": "application",
+    "tags": ["scope:electron", "domain:electron-main", "type:app"],
+    "targets": {
+        "build-worker": {
+            "executor": "nx:run-commands",
+            "outputs": ["{workspaceRoot}/dist/apps/electron-backend/workers"],
+            "options": {
+                "command": "node apps/electron-backend/build-worker.js"
+            }
+        },
+        "build-worker-performance": {
+            "executor": "nx:run-commands",
+            "outputs": ["{workspaceRoot}/dist/apps/electron-backend/workers"],
+            "options": {
+                "command": "node apps/electron-backend/build-worker.js --performance"
+            }
+        },
+        "build": {
+            "dependsOn": [
+                "electron-backend:build-worker",
+                {
+                    "projects": ["web"],
+                    "target": "build"
+                }
+            ],
+            "executor": "nx-electron:build",
+            "outputs": ["{options.outputPath}"],
+            "inputs": ["production", "^production"],
+            "options": {
+                "outputPath": "dist/apps/electron-backend",
+                "main": "apps/electron-backend/src/main.entry.ts",
+                "additionalEntryPoints": [
+                    {
+                        "entryName": "main.app",
+                        "entryPath": "apps/electron-backend/src/main.ts"
+                    }
+                ],
+                "tsConfig": "apps/electron-backend/tsconfig.app.json",
+                "webpackConfig": "apps/electron-backend/webpack.config.cjs"
+            },
+            "configurations": {
+                "production": {
+                    "optimization": true,
+                    "extractLicenses": true,
+                    "inspect": false,
+                    "fileReplacements": [
+                        {
+                            "replace": "apps/electron-backend/src/environments/environment.ts",
+                            "with": "apps/electron-backend/src/environments/environment.prod.ts"
+                        }
+                    ]
+                },
+                "electron-performance": {
+                    "optimization": true,
+                    "extractLicenses": true,
+                    "inspect": false,
+                    "sourceMap": true,
+                    "fileReplacements": [
+                        {
+                            "replace": "apps/electron-backend/src/environments/environment.ts",
+                            "with": "apps/electron-backend/src/environments/environment.prod.ts"
+                        }
+                    ]
+                }
+            }
+        },
+        "build-performance": {
+            "dependsOn": [
+                "electron-backend:build-worker-performance",
+                {
+                    "projects": ["web"],
+                    "target": "build-performance"
+                }
+            ],
+            "executor": "nx:run-commands",
+            "options": {
+                "command": "pnpm nx run electron-backend:build:electron-performance --excludeTaskDependencies"
+            }
+        },
+        "build-e2e": {
+            "dependsOn": [
+                "electron-backend:build-worker",
+                {
+                    "projects": ["web"],
+                    "target": "build-e2e"
+                }
+            ],
+            "executor": "nx-electron:build",
+            "outputs": ["{options.outputPath}"],
+            "inputs": ["production", "^production"],
+            "options": {
+                "outputPath": "dist/apps/electron-backend",
+                "main": "apps/electron-backend/src/main.entry.ts",
+                "additionalEntryPoints": [
+                    {
+                        "entryName": "main.app",
+                        "entryPath": "apps/electron-backend/src/main.ts"
+                    }
+                ],
+                "tsConfig": "apps/electron-backend/tsconfig.app.json",
+                "webpackConfig": "apps/electron-backend/webpack.config.cjs"
+            }
+        },
+        "serve": {
+            "executor": "nx:run-commands",
+            "options": {
+                "command": "nx run electron-backend:serve-electron"
+            }
+        },
+        "serve-electron": {
+            "dependsOn": ["electron-backend:build-worker"],
+            "executor": "nx-electron:execute",
+            "options": {
+                "buildTarget": "electron-backend:build",
+                "waitUntilTargets": ["web:serve"],
+                "remoteDebuggingPort": 9222
+            }
+        },
+        "package": {
+            "dependsOn": [
+                "electron-backend:build",
+                "electron-backend:generate-builder-metadata",
+                "web-backend:build",
+                "web:build-hosted"
+            ],
+            "executor": "nx-electron:package",
+            "options": {
+                "name": "electron-backend",
+                "frontendProject": "web",
+                "files": [
+                    {
+                        "from": "electron-backend",
+                        "to": "electron-backend",
+                        "filter": ["main.app.js", "deferred-events.js"]
+                    }
+                ],
+                "sourcePath": "dist/apps",
+                "outputPath": "dist/packages",
+                "prepackageOnly": true
+            }
+        },
+        "make": {
+            "dependsOn": [
+                "electron-backend:build",
+                "electron-backend:generate-builder-metadata",
+                "web-backend:build",
+                "web:build-hosted"
+            ],
+            "executor": "nx-electron:make",
+            "options": {
+                "name": "electron-backend",
+                "frontendProject": "web",
+                "files": [
+                    {
+                        "from": "electron-backend",
+                        "to": "electron-backend",
+                        "filter": ["main.app.js", "deferred-events.js"]
+                    }
+                ],
+                "sourcePath": "dist/apps",
+                "outputPath": "dist/executables"
+            }
+        },
+        "generate-builder-metadata": {
+            "dependsOn": ["electron-backend:build"],
+            "executor": "nx:run-commands",
+            "cache": true,
+            "inputs": [
+                "{workspaceRoot}/package.json",
+                "{workspaceRoot}/electron-builder.json",
+                "{workspaceRoot}/tools/packaging/generate-electron-builder-metadata.mjs"
+            ],
+            "outputs": [
+                "{workspaceRoot}/apps/electron-backend/src/app/options/electron-builder.metadata.generated.json",
+                "{workspaceRoot}/dist/apps/electron-backend/package.json"
+            ],
+            "options": {
+                "command": "node tools/packaging/generate-electron-builder-metadata.mjs",
+                "cwd": "{workspaceRoot}"
+            }
+        },
+        "lint": {
+            "inputs": ["default"],
+            "command": "eslint \"apps/electron-backend/**/*.ts\""
+        },
+        "test": {
+            "dependsOn": ["electron-test-tools:ensure-electron-binary"],
+            "inputs": [
+                "default",
+                "^production",
+                "{workspaceRoot}/tools/testing/electron/**/*",
+                "{workspaceRoot}/jest.preset.js",
+                "{workspaceRoot}/docs/architecture/**/*",
+                "{workspaceRoot}/tools/i18n/identical-en-baseline.json",
+                {
+                    "externalDependencies": ["jest", "@nx/jest", "ts-jest"]
+                }
+            ]
+        }
+    }
+}

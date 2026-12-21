@@ -1,0 +1,223 @@
+@use './phone-box';
+
+:host {
+    display: grid;
+    gap: 28px;
+}
+
+.server-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+
+    h1 {
+        margin: 0;
+        color: var(--app-heading-color);
+        font-size: 26px;
+        font-weight: 600;
+        line-height: 1.2;
+    }
+}
+
+.server-group {
+    gap: 12px;
+}
+
+// Its title and its line: the link to IPTVnator's GitHub, in a 2nd column,
+// is gone (C531 A).
+.server-header {
+    display: grid;
+    gap: 4px;
+
+    h2 {
+        font-size: 22px;
+    }
+
+    p {
+        margin: 0;
+        max-width: 75ch;
+    }
+}
+
+.server-fields {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    min-width: 0;
+
+    mat-hint,
+    mat-error {
+        font-size: 12px;
+    }
+}
+
+// Linked on a phone (C474 A): the card keeps only the import's preview and
+// the messages, without a box of its own (`phoneQuiet()` takes the empty one
+// out of the page's column).
+.server-fields--bare {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+
+// The phone's mock-up, linked (_phone-box.scss). The page's column gives the
+// space above, as before a section's first group there.
+.server-phone__title {
+    @include phone-box.title;
+}
+
+.server-phone__box {
+    @include phone-box.box;
+}
+
+.server-phone__line {
+    @include phone-box.line;
+}
+
+.server-phone__action {
+    @include phone-box.action;
+}
+
+.server-phone__dot {
+    @include phone-box.dot;
+
+    &--ok {
+        background: var(--app-success-color);
+    }
+
+    &--error {
+        background: var(--app-danger-text);
+    }
+}
+
+.server-phone__body {
+    @include phone-box.body;
+}
+
+.server-phone__sub {
+    @include phone-box.sub;
+}
+
+.server-phone__buttons {
+    padding-top: 12px;
+    @include phone-box.buttons;
+}
+
+.server-phone__forget {
+    --mat-button-outlined-label-text-color: var(--app-danger-text);
+    border-color: color-mix(in srgb, var(--app-danger-text) 40%, transparent);
+}
+
+.server-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.server-message {
+    margin: 0;
+    color: var(--app-body-color);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+.server-import-preview {
+    display: grid;
+    gap: 12px;
+    padding-block-start: 12px;
+    border-block-start: 1px solid var(--app-widget-border);
+    p,
+    ul {
+        margin: 0;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+    ul {
+        display: grid;
+        gap: 8px;
+        padding-inline-start: 20px;
+    }
+}
+.server-import-empty {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--app-body-color);
+    button {
+        flex-shrink: 0;
+    }
+}
+.server-message--error {
+    color: var(--app-danger-text);
+}
+button,
+input,
+a {
+    app-region: no-drag;
+}
+
+.hosted-controls {
+    align-items: start;
+}
+
+.server-connect,
+.hosted-power {
+    margin-inline-start: auto;
+}
+
+.hosted-sharing {
+    flex: 1 1 min(100%, 300px);
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    min-width: 0;
+}
+
+// 3R-TEL-ADRESSE-CHANGE: the notice, its box line and « C’est fait », apart.
+.hosted-address-changed {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+}
+
+.hosted-warning {
+    margin: 0;
+    max-width: 64ch;
+}
+
+.hosted-value {
+    align-self: center;
+    color: var(--app-heading-color);
+    font-family: var(--app-font-mono);
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+// The phone's QR (T3): white quiet zone around the code so a camera reads it
+// on the dark theme too.
+.hosted-qr {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+
+    qrcode {
+        flex: none;
+        line-height: 0;
+        padding: 8px;
+        border-radius: 8px;
+        background: #fff;
+    }
+}
+
+@container (max-width: 580px) {
+    .hosted-qr {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

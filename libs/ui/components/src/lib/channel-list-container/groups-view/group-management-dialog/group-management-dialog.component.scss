@@ -1,0 +1,62 @@
+@use '../../../../../../styles/check-list';
+
+// The groups of an M3U list are chosen as the portals' categories: the same
+// box, « Catégories à afficher » (`check-list`), its 82 % of the window.
+::ng-deep .group-management-panel app-dialog-shell {
+    max-height: 82vh;
+}
+
+.group-management {
+    @include check-list.box;
+}
+
+.search-inline {
+    @include check-list.search;
+}
+
+.header-actions {
+    @include check-list.actions;
+}
+
+.selection-info,
+.group-hint {
+    @include check-list.note;
+}
+
+.selection-info {
+    flex: 1;
+}
+
+.group-hint {
+    flex: none;
+}
+
+.bulk-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.bulk-action {
+    @include check-list.bulk-action;
+}
+
+.groups-list {
+    @include check-list.list;
+}
+
+.group-item {
+    @include check-list.row;
+}
+
+.group-name {
+    @include check-list.name;
+}
+
+.item-count {
+    margin-left: auto;
+    @include check-list.count;
+}
+
+.empty-message {
+    @include check-list.empty;
+}

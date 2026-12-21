@@ -1,0 +1,494 @@
+@use '../../../../../../../ui/styles/page-scrollbar' as scrollbar;
+
+// The old app's history rows and empty block (`notes/ecrans-ancien/historique.md`
+// § 1 and § 2, `communs.md` § B). Aurora's colours come from the theme's
+// `--app-favorites-*` and `--app-downloads-*` (same values as the old
+// `--text`, `--border`, `--bg-elev`…); the other themes fall back on theirs.
+$ink: var(--app-favorites-ink, var(--mat-sys-on-surface));
+$dim: var(--app-favorites-dim, var(--mat-sys-on-surface-variant));
+$line: var(
+    --app-favorites-line,
+    var(--app-separator, rgba(255, 255, 255, 0.1))
+);
+$line-strong: var(--app-downloads-line-strong, $line);
+$elev: var(--app-favorites-pills-bg, var(--mat-sys-surface-container-low));
+$elev2: var(--app-favorites-card-bg, var(--mat-sys-surface-container));
+$hover: var(--app-downloads-hover);
+$accent: var(--app-favorites-focus, var(--mat-sys-primary));
+$danger: var(--app-downloads-danger, var(--mat-sys-error));
+$ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+// The old « en cours » blue (`--etat-cours`, #4ea8f5), as the home's
+// « Reprendre » cards draw their bar (`dashboard-rail.component.scss`).
+$progress: var(--app-offline-color, #4ea8f5);
+
+:host {
+    display: block;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 0 var(--app-favorites-gutter, clamp(24px, 4.2vw, 100px)) 24px;
+    color: $ink;
+    font-size: 14px;
+    line-height: 1.5;
+    // C114: the old page's scrollbar (16px, a #75757f thumb; D566), as every
+    // page has it, not the app-wide 6px one.
+    @include scrollbar.page;
+}
+
+// `h2.sectionTitle`: 15 px / 600, 20 px above, 12 below — which fold into
+// the 16 px above the list.
+.hist-day__title,
+.hist-resume__title {
+    margin: 20px 0 12px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.5;
+    color: $ink;
+}
+
+.hist-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.hist-list--skeleton {
+    margin-top: 36px;
+}
+
+.hist-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    padding: 8px 12px 8px 8px;
+    border: 1px solid $line;
+    border-radius: 9px;
+    background: $elev;
+}
+
+.hist-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:disabled {
+        cursor: default;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $accent;
+        outline-offset: 2px;
+        border-radius: 9px;
+    }
+}
+
+// A title the account no longer has: greyed, its state in the grey line.
+.hist-row--unavailable .hist-poster,
+.hist-row--unavailable .hist-title {
+    opacity: 0.55;
+}
+
+// The poster in 16:9, 92 px wide (92 × 51.75), 6 px corners.
+.hist-poster {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 92px;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border: 1px solid $line;
+    border-radius: 6px;
+    background: $elev2;
+
+    img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0;
+        transition: opacity 130ms $ease;
+
+        &.shown {
+            opacity: 1;
+        }
+    }
+}
+
+// A channel's logo is drawn whole, 8 % inside.
+.hist-poster--logo img {
+    box-sizing: border-box;
+    padding: 8%;
+    object-fit: contain;
+}
+
+// Initials where there is no picture, hidden once one is read.
+.hist-fallback {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.hist-poster img.shown + .hist-fallback {
+    visibility: hidden;
+}
+
+.hist-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.hist-title {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: 700;
+}
+
+.hist-time {
+    font-size: 12px;
+    color: $dim;
+}
+
+.hist-actions {
+    flex: none;
+    display: flex;
+    gap: 6px;
+}
+
+// A started title's thin bar along its picture's foot, as the home's
+// « Reprendre » cards draw theirs: the row keeps its height when it comes.
+.hist-progress {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.hist-progress__fill {
+    display: block;
+    height: 100%;
+    background: $progress;
+}
+
+// A phone's own pieces of a started row — what is left, after the date, and
+// its bar under the words —, drawn by `unified-history-days-phone.scss` only:
+// on the PC the date says when, the bar stays along the picture's foot.
+.hist-left,
+.hist-bar {
+    display: none;
+}
+
+// « Reprendre » (`historique.md`, `.histReprises` and `.histCarte`): cards
+// 396 px wide that wrap, 26 px above the days.
+.hist-resume {
+    margin-bottom: 26px;
+}
+
+.hist-resume__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+}
+
+// The picture on the left, the words on the right; no frame, the old
+// `--bg-elev2` (#1a1a22), `--r-md` (14 px) corners. Rising 3 px with the
+// old `--shadow-2` under the mouse and under the keyboard's focus alike.
+.hist-resume__card {
+    display: flex;
+    gap: 15px;
+    box-sizing: border-box;
+    width: 396px;
+    max-width: 100%;
+    padding: 14px;
+    border: 0;
+    border-radius: 14px;
+    background: $elev2;
+    color: $ink;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        transform 180ms $ease,
+        box-shadow 180ms $ease;
+
+    &:hover,
+    &:focus-visible {
+        transform: translateY(-3px);
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $accent;
+        outline-offset: 2px;
+    }
+}
+
+// The poster, 96 px wide in 2:3, 11 px corners.
+.hist-resume__card .hist-poster {
+    align-self: flex-start;
+    width: 96px;
+    aspect-ratio: 2 / 3;
+    border-radius: 11px;
+}
+
+.hist-resume__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.hist-resume__name {
+    margin-bottom: 5px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+}
+
+.hist-resume__when,
+.hist-resume__foot {
+    font-size: 12px;
+    color: $dim;
+}
+
+.hist-resume__episode {
+    color: $ink;
+    font-weight: 600;
+}
+
+// Pushed to the card's foot; 4 px, never animated: it says where the title
+// stands, it does not play.
+.hist-resume__bar {
+    display: block;
+    height: 4px;
+    margin-top: auto;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(238, 238, 242, 0.1);
+}
+
+.hist-resume__fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: $progress;
+}
+
+.hist-resume__foot {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.hist-resume__left {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+// « Reprendre → » stays on the right, in the brighter ink.
+.hist-resume__go {
+    flex: none;
+    margin-left: auto;
+    color: $ink;
+    white-space: nowrap;
+}
+
+// A phone: each card takes the whole width.
+@media (max-width: 599px) {
+    .hist-resume__card {
+        width: 100%;
+    }
+}
+
+// `.btn` and its kinds (`communs.md`, the buttons' table).
+.hist-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 13px;
+    border: 1px solid $line;
+    border-radius: 9px;
+    background: $elev2;
+    color: $ink;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background 130ms,
+        border-color 130ms,
+        transform 130ms;
+
+    &:hover {
+        background: $hover;
+        border-color: $line-strong;
+    }
+
+    &:active {
+        transform: translateY(1px);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $accent;
+        outline-offset: 2px;
+    }
+
+    mat-icon {
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        line-height: 14px;
+    }
+}
+
+.hist-btn--small {
+    padding: 5px 9px;
+    font-size: 13px;
+}
+
+.hist-btn--danger {
+    color: $danger;
+
+    &:hover {
+        background: var(--app-downloads-danger-soft, transparent);
+        border-color: $danger;
+    }
+}
+
+.hist-btn--ghost {
+    border-color: transparent;
+    background: transparent;
+
+    &:hover {
+        border-color: transparent;
+    }
+}
+
+// `.btn.primary`: the accent's gradient, sliding to pink on hover.
+.hist-btn--primary {
+    border-color: transparent;
+    background: var(--app-favorites-chosen-bg, $accent);
+    background-size: 160% 160%;
+    background-position: 0% 50%;
+    color: #fff;
+    box-shadow: 0 10px 30px -6px color-mix(in srgb, $accent 45%, transparent);
+    transition:
+        background-position 220ms,
+        box-shadow 130ms,
+        transform 130ms;
+
+    &:hover {
+        border-color: transparent;
+        background: var(--app-favorites-chosen-bg, $accent);
+        background-size: 160% 160%;
+        background-position: 100% 50%;
+        box-shadow: 0 12px 34px -6px
+            color-mix(in srgb, $accent 55%, transparent);
+    }
+}
+
+// `VideAilleurs`: 56 px under the bar, 640 px at most, rising 10 px.
+.hist-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    max-width: 640px;
+    margin: 56px auto 0;
+    text-align: center;
+    animation: hist-empty-rise 380ms $ease;
+}
+
+@keyframes hist-empty-rise {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+.hist-empty__title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: $ink;
+}
+
+.hist-empty__sentence {
+    max-width: 480px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: $dim;
+}
+
+.hist-empty__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+// Loading: grey lines where the title and the time come.
+.hist-line {
+    display: block;
+    height: 12px;
+    border-radius: 6px;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.hist-line--title {
+    width: min(320px, 50vw);
+    height: 14px;
+}
+
+.hist-line--time {
+    width: 96px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hist-empty {
+        animation: none;
+    }
+
+    .hist-poster img,
+    .hist-btn,
+    .hist-resume__card {
+        transition: none;
+    }
+
+    .hist-resume__card:hover,
+    .hist-resume__card:focus-visible {
+        transform: none;
+    }
+}

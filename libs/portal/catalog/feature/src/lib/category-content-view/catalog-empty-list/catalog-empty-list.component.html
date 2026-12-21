@@ -1,0 +1,58 @@
+@if (elsewhere(); as found) {
+    <div
+        class="catalog-empty-genre"
+        data-test-id="catalog-empty-genre"
+        role="status"
+    >
+        <h2>
+            {{
+                'WORKSPACE.CATALOG_EMPTY.NOT_IN_GENRE'
+                    | translate: { term: words(), genre: genre() }
+            }}
+        </h2>
+        <p>
+            @if (found.length > 0) {
+                {{
+                    'WORKSPACE.CATALOG_EMPTY.ELSEWHERE'
+                        | translate: { places: places() }
+                }}
+            } @else {
+                {{ 'WORKSPACE.CATALOG_EMPTY.NOWHERE_' + kind() | translate }}
+            }
+        </p>
+        <div class="catalog-empty-genre__actions">
+            @if (found.length > 0) {
+                <button
+                    type="button"
+                    class="catalog-empty-genre__button is-primary"
+                    (click)="searchAll()"
+                >
+                    {{
+                        'WORKSPACE.CATALOG_EMPTY.SEARCH_ALL_' + kind()
+                            | translate
+                    }}
+                </button>
+            }
+            <button
+                type="button"
+                class="catalog-empty-genre__button"
+                [class.is-primary]="found.length === 0"
+                (click)="searchEverywhere()"
+            >
+                {{ 'WORKSPACE.CATALOG_EMPTY.SEARCH_EVERYWHERE' | translate }}
+            </button>
+            <button
+                type="button"
+                class="catalog-empty-genre__button"
+                (click)="clear()"
+            >
+                {{ 'WORKSPACE.CATALOG_EMPTY.CLEAR' | translate }}
+            </button>
+        </div>
+    </div>
+} @else {
+    <div class="catalog-empty" data-test-id="catalog-empty" role="status">
+        <mat-icon svgIcon="search" />
+        <p>{{ 'WORKSPACE.CATALOG_EMPTY.NOTHING' | translate }}</p>
+    </div>
+}

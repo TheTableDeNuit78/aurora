@@ -1,0 +1,684 @@
+<ng-content select="ng-template[unifiedCollectionDetail]"></ng-content>
+
+@if (detailContext(); as detailContext) {
+    <ng-container
+        [ngTemplateOutlet]="detailTemplate()?.templateRef ?? null"
+        [ngTemplateOutletContext]="detailContext"
+    />
+} @else if (isDetailPending()) {
+    <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
+} @else if (isLoading() && isFirstLoad()) {
+    <div
+        class="collection-header"
+        [class.collection-header--favorites]="favorites.isAurora()"
+        [attr.data-scope-switch]="favorites.scopeSwitch()"
+    >
+        <span class="collection-title">{{ title() | translate }}</span>
+        <div class="collection-header-actions" aria-hidden="true">
+            <span class="header-action-placeholder"></span>
+        </div>
+        <div class="collection-header-toggles" aria-hidden="true" inert>
+            @if (!favorites.isAurora()) {
+                <mat-button-toggle-group
+                    class="content-toggle toggle-placeholder"
+                    disabled
+                    hideSingleSelectionIndicator
+                >
+                    <mat-button-toggle>{{
+                        'PORTALS.LIVE_TV' | translate
+                    }}</mat-button-toggle>
+                    <mat-button-toggle>{{
+                        'PORTALS.MOVIES' | translate
+                    }}</mat-button-toggle>
+                    <mat-button-toggle>{{
+                        'PORTALS.SERIES' | translate
+                    }}</mat-button-toggle>
+                </mat-button-toggle-group>
+            }
+            @if (favorites.showScopeSwitch()) {
+                <mat-button-toggle-group
+                    class="scope-toggle toggle-placeholder"
+                    disabled
+                    hideSingleSelectionIndicator
+                >
+                    <mat-button-toggle>
+                        @if (favorites.scopeLabels().icons) {
+                            <mat-icon svgIcon="playlist_play" />
+                        }
+                        <span>{{
+                            favorites.scopeLabels().thisKey | translate
+                        }}</span>
+                    </mat-button-toggle>
+                    <mat-button-toggle>
+                        @if (favorites.scopeLabels().icons) {
+                            <mat-icon svgIcon="public" />
+                        }
+                        <span>{{
+                            favorites.scopeLabels().allKey | translate
+                        }}</span>
+                    </mat-button-toggle>
+                </mat-button-toggle-group>
+            }
+        </div>
+    </div>
+    @if (favorites.isFavorites()) {
+        <!-- Loading, Favourites keep their pills' place (T14 F4), the chosen
+             one on, counts to come: never IPTVnator's content switch, which
+             they no longer have (it flashed, then gave way to the pills). -->
+        <div class="fav-pills-placeholder" aria-hidden="true" inert>
+            @for (pill of favorites.pills; track pill.key) {
+                <span
+                    class="fav-pill-placeholder"
+                    [class.fav-pill--on]="favorites.pill() === pill.key"
+                    >{{ pill.labelKey | translate }}</span
+                >
+            }
+        </div>
+    } @else if (favorites.isHistory()) {
+        <!-- Loading, the history keeps its bar's place (no jump). -->
+        <ng-container
+            [ngTemplateOutlet]="historyBar"
+            [ngTemplateOutletContext]="{ $implicit: true }"
+        />
+    }
+    <ng-container [ngTemplateOutlet]="loadingRows" />
+} @else {
+    <div
+        class="collection-header"
+        [class.collection-header--favorites]="favorites.isAurora()"
+        [attr.data-scope-switch]="favorites.scopeSwitch()"
+    >
+        <span class="collection-title">{{ title() | translate }}</span>
+
+        <div class="collection-header-actions">
+            <!-- C200 b: the page's own field while the bar's magnifier
+                 looks through the whole account. -->
+            @if (showPageSearch() && listSearch; as list) {
+                <app-list-search-field
+                    class="collection-page-search"
+                    [value]="list.query()"
+                    (valueInput)="list.input($event)"
+                />
+            }
+            @if (showFavSortButton()) {
+                <button
+                    type="button"
+                    mat-icon-button
+                    class="favorites-sort-button"
+                    [matMenuTriggerFor]="favoritesSortMenu"
+                    #favoritesSortTrigger="matMenuTrigger"
+                    [matTooltip]="
+                        ('WORKSPACE.SORT_LABEL' | translate) +
+                        (favSortLabelKey() | translate)
+                    "
+                    [matTooltipDisabled]="favoritesSortTrigger.menuOpen"
+                    [attr.aria-label]="
+                        ('WORKSPACE.SORT_LABEL' | translate) +
+                        (favSortLabelKey() | translate)
+                    "
+                >
+                    <mat-icon svgIcon="sort_by_alpha" />
+                </button>
+                <mat-menu #favoritesSortMenu="matMenu">
+                    @for (option of favoritesSort.options; track option.mode) {
+                        <button
+                            mat-menu-item
+                            [appMenuItemRadio]="
+                                favoritesSort.mode() === option.mode
+                            "
+                            (click)="favoritesSort.setMode(option.mode)"
+                        >
+                            <mat-icon appMenuItemRadioCheck svgIcon="check" />
+                            <mat-icon [svgIcon]="option.icon" />
+                            <span>{{ option.translationKey | translate }}</span>
+                        </button>
+                    }
+                </mat-menu>
+            }
+
+            @if (showSidebarToggle()) {
+                <button
+                    type="button"
+                    mat-icon-button
+                    class="collection-sidebar-toggle"
+                    [attr.aria-label]="
+                        (isSidebarCollapsed()
+                            ? 'LAYOUT.SHOW_CHANNELS_LIST'
+                            : 'LAYOUT.HIDE_CHANNELS_LIST'
+                        ) | translate
+                    "
+                    [matTooltip]="'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP' | translate"
+                    [attr.aria-pressed]="isSidebarCollapsed()"
+                    (click)="toggleSidebar()"
+                >
+                    <mat-icon
+                        [svgIcon]="
+                            isSidebarCollapsed()
+                                ? 'chevron_right'
+                                : 'chevron_left'
+                        "
+                    />
+                </button>
+            }
+            <!-- The history draws it beside « Tout vider » (C97). -->
+            @if (
+                currentTypeItems().length > 0 &&
+                !favorites.showingAll() &&
+                !favorites.isHistory()
+            ) {
+                <button
+                    type="button"
+                    mat-icon-button
+                    (click)="clearAllCurrent()"
+                    [matTooltip]="
+                        clearButtonTooltipKey()
+                            | translate
+                                : {
+                                      type: currentTypeLabelKey() | translate,
+                                  }
+                    "
+                    [attr.aria-label]="
+                        clearButtonTooltipKey()
+                            | translate
+                                : {
+                                      type: currentTypeLabelKey() | translate,
+                                  }
+                    "
+                >
+                    <mat-icon svgIcon="delete_sweep" />
+                </button>
+            }
+        </div>
+
+        <div class="collection-header-toggles">
+            <!-- In Favourites and the history the old app's pills, under the
+                 header, choose the kind instead (never counted in the
+                 history: Hugo, 20 Nov 2026 at 04:11). -->
+            @if (showContentToggle() && !favorites.isAurora()) {
+                <mat-button-toggle-group
+                    class="content-toggle"
+                    [value]="selectedContentType()"
+                    (change)="onContentTypeChange($event.value)"
+                    hideSingleSelectionIndicator
+                >
+                    <!-- Each tab says how many it holds (mock-up « Favoris —
+                         quand il y en a »); the number stays out of the tab's
+                         accessible name, which keeps naming only the kind. -->
+                    @if (hasLive()) {
+                        <mat-button-toggle value="live">
+                            {{ 'PORTALS.LIVE_TV' | translate }}
+                            <span
+                                class="content-toggle__count"
+                                aria-hidden="true"
+                                >{{ liveItems().length }}</span
+                            >
+                        </mat-button-toggle>
+                    }
+                    @if (hasMovies()) {
+                        <mat-button-toggle value="movie">
+                            {{ 'PORTALS.MOVIES' | translate }}
+                            <span
+                                class="content-toggle__count"
+                                aria-hidden="true"
+                                >{{ movieItems().length }}</span
+                            >
+                        </mat-button-toggle>
+                    }
+                    @if (hasSeries()) {
+                        <mat-button-toggle value="series">
+                            {{ 'PORTALS.SERIES' | translate }}
+                            <span
+                                class="content-toggle__count"
+                                aria-hidden="true"
+                                >{{ seriesItems().length }}</span
+                            >
+                        </mat-button-toggle>
+                    }
+                </mat-button-toggle-group>
+            }
+
+            @if (favorites.showScopeSwitch()) {
+                <mat-button-toggle-group
+                    class="scope-toggle"
+                    [value]="scope()"
+                    (change)="onScopeChange($event.value)"
+                    hideSingleSelectionIndicator
+                >
+                    <mat-button-toggle value="playlist">
+                        @if (favorites.scopeLabels().icons) {
+                            <mat-icon svgIcon="playlist_play" />
+                        }
+                        <span>{{
+                            favorites.scopeLabels().thisKey | translate
+                        }}</span>
+                    </mat-button-toggle>
+                    <mat-button-toggle value="all">
+                        @if (favorites.scopeLabels().icons) {
+                            <mat-icon svgIcon="public" />
+                        }
+                        <span>{{
+                            favorites.scopeLabels().allKey | translate
+                        }}</span>
+                    </mat-button-toggle>
+                </mat-button-toggle-group>
+            }
+            @if (
+                favorites.isHistory() &&
+                !favorites.showingAll() &&
+                currentTypeItems().length > 0
+            ) {
+                <!-- IPTVnator's « clear this kind » (the pill's kind only),
+                     in « Tout vider »'s frame beside it; the old app had
+                     nothing by its title (C97, `historique.md` § 0). -->
+                <button
+                    type="button"
+                    class="hist-clear-kind"
+                    (click)="clearAllCurrent()"
+                    [matTooltip]="
+                        clearButtonTooltipKey()
+                            | translate
+                                : {
+                                      type: currentTypeLabelKey() | translate,
+                                  }
+                    "
+                    [attr.aria-label]="
+                        clearButtonTooltipKey()
+                            | translate
+                                : {
+                                      type: currentTypeLabelKey() | translate,
+                                  }
+                    "
+                >
+                    <mat-icon aria-hidden="true" svgIcon="delete_sweep" />
+                </button>
+            }
+            @if (favorites.isHistory() && visibleItems().length > 0) {
+                <!-- « Tout vider » (`HistoryPage.tsx:153-170`): every row
+                     shown, after IPTVnator's confirmation. -->
+                <button
+                    type="button"
+                    class="hist-clear"
+                    (click)="favorites.clearHistory()"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="delete" />
+                    {{ 'WORKSPACE.HISTORY.CLEAR_ALL' | translate }}
+                </button>
+            }
+        </div>
+
+        @if (showReloadIndicator()) {
+            <mat-progress-bar
+                class="collection-reload-bar"
+                mode="indeterminate"
+                [attr.aria-label]="'LOADING' | translate"
+            />
+        }
+    </div>
+
+    @if (favorites.isFavorites()) {
+        <!-- The old app's pills (« Tout · Chaînes · Films · Séries »), empty
+             or not; each counts its favourites, only when it has some
+             (`favoris.md` § 1 point 3). -->
+        <div
+            class="fav-pills"
+            role="group"
+            [attr.aria-label]="title() | translate"
+        >
+            @for (pill of favorites.pills; track pill.key) {
+                @let count = favorites.pillCount(pill.key);
+                <button
+                    type="button"
+                    class="fav-pill"
+                    [attr.data-pill]="pill.key"
+                    [class.fav-pill--on]="favorites.pill() === pill.key"
+                    [attr.aria-pressed]="favorites.pill() === pill.key"
+                    (click)="favorites.choose(pill.key)"
+                >
+                    {{ pill.labelKey | translate }}
+                    @if (count > 0) {
+                        <span class="fav-pill__count" aria-hidden="true">{{
+                            count
+                        }}</span>
+                    }
+                </button>
+            }
+        </div>
+    } @else if (favorites.isHistory()) {
+        <ng-container
+            [ngTemplateOutlet]="historyBar"
+            [ngTemplateOutletContext]="{ $implicit: false }"
+        />
+    }
+
+    <div
+        class="collection-content"
+        [class.collection-content--reloading]="showReloadIndicator()"
+        [attr.aria-busy]="isReloading() || isLoading() ? 'true' : null"
+    >
+        @if (isLoading()) {
+            <!-- An empty list loading again: the header above stays, with the
+                 field being typed in; never « nothing here » meanwhile. -->
+            <ng-container [ngTemplateOutlet]="loadingRows" />
+        } @else if (favorites.historyRows(); as rows) {
+            <app-unified-history-days
+                [items]="rows"
+                [allItems]="visibleItems()"
+                [filter]="favorites.pill()"
+                [searchTerm]="workspaceSearchTerm()"
+                [sectionPath]="favorites.historySection()"
+                (opened)="onGridItemSelected($event)"
+                (channelOpened)="favorites.playChannel($event)"
+                (removed)="onRemoveItem($event)"
+                (showAllRequested)="favorites.choose('all')"
+                (searchCleared)="favorites.filter('')"
+            />
+        } @else if (favorites.showingAll()) {
+            @if (hasLive() || hasMovies() || hasSeries()) {
+                <app-unified-favorites-families
+                    [items]="visibleItems()"
+                    [searchTerm]="workspaceSearchTerm()"
+                    [sortMode]="favoritesSort.mode()"
+                    (channelOpened)="favorites.playChannel($event)"
+                    (itemSelected)="onGridItemSelected($event)"
+                    (removeItem)="onRemoveItem($event)"
+                />
+            }
+        } @else {
+            @switch (selectedContentType()) {
+                @case ('live') {
+                    @if (hasLive()) {
+                        <app-unified-live-tab
+                            [items]="liveItems()"
+                            [mode]="mode()"
+                            [searchTerm]="workspaceSearchTerm()"
+                            [autoOpenItem]="pendingAutoOpenLiveItem()"
+                            [favoriteUids]="favoriteUidSet()"
+                            [sortMode]="favoritesSort.mode()"
+                            [isSidebarCollapsed]="isSidebarCollapsed()"
+                            [reloading]="showReloadIndicator()"
+                            (removeItem)="onRemoveItem($event)"
+                            (favoriteToggled)="onFavoriteToggled($event)"
+                            (reorderItems)="onReorder($event)"
+                            (itemPlayed)="onItemPlayed($event)"
+                            (autoOpenHandled)="onLiveAutoOpenHandled()"
+                            (restoreSidebarRequested)="toggleSidebar()"
+                        />
+                    }
+                }
+                @case ('movie') {
+                    @if (hasMovies()) {
+                        <app-unified-grid-tab
+                            [items]="movieItems()"
+                            [mode]="mode()"
+                            [contentType]="'movie'"
+                            [searchTerm]="workspaceSearchTerm()"
+                            (itemSelected)="onGridItemSelected($event)"
+                            (removeItem)="onRemoveItem($event)"
+                        />
+                    }
+                }
+                @case ('series') {
+                    @if (hasSeries()) {
+                        <app-unified-grid-tab
+                            [items]="seriesItems()"
+                            [mode]="mode()"
+                            [contentType]="'series'"
+                            [searchTerm]="workspaceSearchTerm()"
+                            (itemSelected)="onGridItemSelected($event)"
+                            (removeItem)="onRemoveItem($event)"
+                        />
+                    }
+                }
+            }
+        }
+
+        <!-- The history says its own empty states (`app-unified-history-days`). -->
+        @if (
+            !isLoading() &&
+            !favorites.isHistory() &&
+            ((!hasLive() && !hasMovies() && !hasSeries()) ||
+                favorites.chosenKindEmpty())
+        ) {
+            @if (workspaceSearchTerm()) {
+                <div class="empty-state">
+                    <mat-icon class="empty-icon" svgIcon="search_off" />
+                    <p class="empty-title">
+                        {{
+                            'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS' | translate
+                        }}
+                    </p>
+                </div>
+            } @else if (favorites.isFavorites()) {
+                <div class="fav-empty">
+                    <div class="fav-empty__halo" aria-hidden="true">
+                        <mat-icon svgIcon="star_border" />
+                    </div>
+                    <h2 class="fav-empty__title">
+                        {{ emptyStateTitleKey() | translate }}
+                    </h2>
+                    <p class="fav-empty__sentence">
+                        @let sentence = favorites.sentence();
+                        @if (sentence.sizes; as sizes) {
+                            {{
+                                sentence.key
+                                    | translate
+                                        : {
+                                              movies:
+                                                  (sizes.movies.key
+                                                  | translate
+                                                      : {
+                                                            count: sizes.movies
+                                                                .count,
+                                                        }),
+                                              channels:
+                                                  (sizes.channels.key
+                                                  | translate
+                                                      : {
+                                                            count: sizes
+                                                                .channels.count,
+                                                        }),
+                                          }
+                            }}
+                        } @else {
+                            {{ sentence.key | translate }}
+                        }
+                    </p>
+                    <!-- The phone's own pieces (`favoris-vide.html:55-77`):
+                         « Voir les films », « Par où commencer », each way's
+                         icon and chevron; none of them on the PC. -->
+                    @if (favorites.seeMovies(); as movies) {
+                        <button
+                            type="button"
+                            class="fav-empty__see-movies"
+                            (click)="favorites.open(movies)"
+                        >
+                            {{ 'WORKSPACE.HISTORY.SEE_MOVIES' | translate }}
+                        </button>
+                    }
+                    <h2 class="fav-empty__start">
+                        {{
+                            'WORKSPACE.GLOBAL_FAVORITES.START_HERE' | translate
+                        }}
+                    </h2>
+                    <div class="fav-empty__gestures">
+                        @for (
+                            gesture of favorites.gestures();
+                            track gesture.key
+                        ) {
+                            <button
+                                type="button"
+                                [class]="
+                                    'fav-empty__gesture fav-empty__gesture--' +
+                                    gesture.key
+                                "
+                                [disabled]="!gesture.path"
+                                (click)="favorites.open(gesture)"
+                            >
+                                <span
+                                    class="fav-empty__dot"
+                                    aria-hidden="true"
+                                ></span>
+                                <!-- The bottom bar's icons, word for word. -->
+                                <span
+                                    class="fav-empty__icon"
+                                    aria-hidden="true"
+                                >
+                                    @switch (gesture.key) {
+                                        @case ('live') {
+                                            <svg viewBox="0 0 24 24">
+                                                <rect
+                                                    x="2"
+                                                    y="7"
+                                                    width="20"
+                                                    height="14"
+                                                    rx="2"
+                                                />
+                                                <path d="M8 3l4 4 4-4" />
+                                            </svg>
+                                        }
+                                        @case ('movie') {
+                                            <svg viewBox="0 0 24 24">
+                                                <rect
+                                                    x="3"
+                                                    y="4"
+                                                    width="18"
+                                                    height="16"
+                                                    rx="2"
+                                                />
+                                                <path
+                                                    d="M3 9h18M8 4v5M16 4v5"
+                                                />
+                                            </svg>
+                                        }
+                                        @case ('series') {
+                                            <svg viewBox="0 0 24 24">
+                                                <rect
+                                                    x="3"
+                                                    y="8"
+                                                    width="18"
+                                                    height="12"
+                                                    rx="2"
+                                                />
+                                                <path d="M6 4h12" />
+                                            </svg>
+                                        }
+                                    }
+                                </span>
+                                <span class="fav-empty__gesture-body">
+                                    <span class="fav-empty__gesture-title">{{
+                                        gesture.titleKey | translate
+                                    }}</span>
+                                    <span class="fav-empty__gesture-detail">{{
+                                        gesture.detailKey | translate
+                                    }}</span>
+                                </span>
+                                <svg
+                                    class="fav-empty__chevron"
+                                    viewBox="0 0 24 24"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M9 5l7 7-7 7" />
+                                </svg>
+                            </button>
+                        }
+                    </div>
+                    <!-- « Tu regardes souvent ça » (C93 A): the history's
+                         rows, read only while this screen is shown. -->
+                    <app-unified-favorites-suggestions
+                        [scope]="effectiveScope()"
+                        [playlistId]="playlistId()"
+                        [portalType]="portalType()"
+                        (opened)="onGridItemSelected($event)"
+                    />
+                </div>
+            } @else {
+                <app-empty-state
+                    type="no-data"
+                    [icon]="emptyStateIcon()"
+                    [titleKey]="emptyStateTitleKey()"
+                    [descriptionKey]="emptyStateBodyKey()"
+                    secondaryActionLabelKey="WORKSPACE.SHELL.GO_TO_DASHBOARD"
+                    (secondaryActionClicked)="goToDashboard()"
+                />
+            }
+        }
+    </div>
+}
+
+<!-- The rows to come, in the place of each kind's own. -->
+<ng-template #loadingRows>
+    @if (favorites.isHistory() && favorites.pill() === 'all') {
+        <app-unified-history-days [items]="[]" [skeleton]="true" />
+    } @else if (selectedContentType() === 'live') {
+        <div class="skeleton-list">
+            <app-channel-list-skeleton
+                [count]="12"
+                [showEpg]="skeletonShowsEpg()"
+                [actionCount]="1"
+            />
+        </div>
+    } @else {
+        <div class="skeleton-grid">
+            @for (card of skeletonCards; track card) {
+                <div class="grid-skeleton-card" aria-hidden="true">
+                    <div class="grid-skeleton-thumb">
+                        <span class="grid-skeleton-badge"></span>
+                    </div>
+                    <div class="grid-skeleton-title">
+                        <span
+                            class="grid-skeleton-line grid-skeleton-line--primary"
+                        ></span>
+                        <span
+                            class="grid-skeleton-line grid-skeleton-line--secondary"
+                        ></span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</ng-template>
+
+<!-- The history's bar (`div.catToolbar`, `historique.md` § 3): « Filtrer… »,
+     which writes IPTVnator's `?q=`, then « Tout · Films · Séries · Chaînes ».
+     Inert while the rows load. -->
+<ng-template #historyBar let-loading>
+    <div
+        class="hist-toolbar"
+        [attr.inert]="loading ? '' : null"
+        [attr.aria-hidden]="loading ? 'true' : null"
+    >
+        <div class="hist-search">
+            <mat-icon
+                class="hist-search__icon"
+                aria-hidden="true"
+                svgIcon="search"
+            />
+            <input
+                class="hist-search__box"
+                type="text"
+                [placeholder]="'WORKSPACE.HISTORY.FILTER' | translate"
+                [attr.aria-label]="'WORKSPACE.HISTORY.FILTER' | translate"
+                [value]="workspaceSearchTerm()"
+                (input)="favorites.filter($any($event.target).value)"
+            />
+        </div>
+        <div
+            class="hist-chips"
+            role="group"
+            [attr.aria-label]="title() | translate"
+        >
+            @for (pill of favorites.historyPills; track pill.key) {
+                <button
+                    type="button"
+                    class="hist-chip"
+                    [attr.data-pill]="pill.key"
+                    [class.hist-chip--on]="favorites.pill() === pill.key"
+                    [attr.aria-pressed]="favorites.pill() === pill.key"
+                    (click)="favorites.choose(pill.key)"
+                >
+                    {{ pill.labelKey | translate }}
+                </button>
+            }
+        </div>
+    </div>
+</ng-template>

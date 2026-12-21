@@ -1,0 +1,67 @@
+// The curve takes each theme's accent; the Aurora theme draws it in its prism
+// (#6a5cff → #9d5cff → #ff6cab), as the validated mock-up Telechargements-B.
+:host {
+    --throughput-line-start: var(--app-selection-color);
+    --throughput-line-middle: var(--app-selection-color);
+    --throughput-line-end: var(--app-selection-color);
+    --throughput-area: var(--app-selection-color);
+
+    display: block;
+    height: 72px;
+}
+
+:host-context([data-app-theme='aurora']) {
+    --throughput-line-start: #6a5cff;
+    --throughput-line-middle: #9d5cff;
+    --throughput-line-end: #ff6cab;
+    --throughput-area: #9d5cff;
+}
+
+.throughput-sparkline {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.throughput-sparkline__area-top {
+    stop-color: var(--throughput-area);
+    stop-opacity: 0.55;
+}
+
+.throughput-sparkline__area-bottom {
+    stop-color: var(--throughput-area);
+    stop-opacity: 0;
+}
+
+.throughput-sparkline__line-start {
+    stop-color: var(--throughput-line-start);
+}
+
+.throughput-sparkline__line-middle {
+    stop-color: var(--throughput-line-middle);
+}
+
+.throughput-sparkline__line-end {
+    stop-color: var(--throughput-line-end);
+}
+
+.throughput-sparkline__line {
+    fill: none;
+    stroke-width: 2.2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+// Plain: one accent, no gradient (`components/Sparkline.tsx:75-84`).
+.throughput-sparkline--plain {
+    .throughput-sparkline__area {
+        fill: var(--app-downloads-accent, var(--app-selection-color));
+        fill-opacity: 0.15;
+    }
+
+    .throughput-sparkline__line {
+        stroke: var(--app-downloads-accent, var(--app-selection-color));
+        stroke-width: 1.5;
+    }
+}

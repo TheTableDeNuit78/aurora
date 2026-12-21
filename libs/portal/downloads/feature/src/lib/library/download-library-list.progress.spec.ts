@@ -1,0 +1,363 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { TestBed } from '@angular/core/testing';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
+import type { DownloadItem } from '@iptvnator/services';
+import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+import type {
+    DownloadLibraryEntity,
+    DownloadSeriesCardViewModel,
+} from '../download-library.viewmodel';
+import { DownloadLibraryListComponent } from './download-library-list.component';
+
+// C66 2 B (Hugo, 18 Nov 2026 at 12:55): « Où vous en êtes », how far the
+// same film or episode was watched in streaming — same source, same number,
+// and the same series for an episode —, else « pas encore vu ». Checked in
+// the real French texts, as Hugo reads the list.
+const FR = JSON.parse(
+    readFileSync(
+        join(
+            __dirname,
+            '../../../../../../../apps/web/src/assets/i18n/fr.json'
+        ),
+        'utf8'
+    )
+);
+
+function item(overrides: Partial<DownloadItem>): DownloadItem {
+    return {
+        id: 1,
+        playlistId: 'source-a',
+        xtreamId: 101,
+        contentType: 'vod',
+        title: 'Download',
+        url: 'https://media.example.test/download',
+        status: 'completed',
+        ...overrides,
+    };
+}
+
+function movie(
+    id: number,
+    xtreamId: number,
+    bytes: number,
+    playlistId = 'source-a'
+): DownloadLibraryEntity {
+    return {
+        kind: 'movie',
+        key: `movie:${id}`,
+        item: item({ id, xtreamId, playlistId, title: `Film ${id}` }),
+        newestTimestamp: id,
+        sourceName: 'Cinema',
+        trackedBytes: bytes,
+    };
+}
+
+function series(
+    key: string,
+    seriesXtreamId: number,
+    episodes: readonly [season: number, episode: number, xtreamId: number][],
+    bytes: number
+): DownloadSeriesCardViewModel {
+    const members = episodes.map(([season, episode, xtreamId], index) =>
+        item({
+            id: seriesXtreamId * 10 + index,
+            xtreamId,
+            contentType: 'episode',
+            seriesXtreamId,
+            seasonNumber: season,
+            episodeNumber: episode,
+            title: `Série ${seriesXtreamId} - S0${season}E0${episode}`,
+        })
+    );
+    return {
+        kind: 'series',
+        key,
+        representative: members[members.length - 1],
+        members,
+        seriesXtreamId,
+        title: `Série ${seriesXtreamId}`,
+        newestTimestamp: 1,
+        sourceName: 'Living room',
+        trackedBytes: bytes,
+        firstSeason: episodes[0][0],
+        lastSeason: episodes[episodes.length - 1][0],
+    };
+}
+
+const REPLAY: DownloadLibraryEntity = {
+    kind: 'catchup',
+    key: 'catchup:9',
+    item: item({ id: 9, xtreamId: 9, contentType: 'catchup', title: 'JT' }),
+    newestTimestamp: 9,
+    sourceName: 'TV',
+    trackedBytes: 100,
+};
+
+function vod(
+    id: number,
+    positionSeconds: number,
+    durationSeconds?: number
+): PlaybackPositionData {
+    return {
+        contentXtreamId: id,
+        contentType: 'vod',
+        positionSeconds,
+        durationSeconds,
+    };
+}
+
+function episode(
+    seriesXtreamId: number,
+    id: number,
+    positionSeconds: number,
+    durationSeconds: number,
+    updatedAt?: string
+): PlaybackPositionData {
+    return {
+        contentXtreamId: id,
+        contentType: 'episode',
+        seriesXtreamId,
+        positionSeconds,
+        durationSeconds,
+        updatedAt,
+    };
+}
+
+function text(element: Element | null | undefined): string {
+    return (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+describe('DownloadLibraryListComponent « Où vous en êtes » (C66 2 B)', () => {
+    let reads: jest.Mock;
+
+    async function render(
+        entities: readonly DownloadLibraryEntity[],
+        positions: Record<string, PlaybackPositionData[] | Error>
+    ) {
+        reads = jest.fn(async (playlistId: string) => {
+            const rows = positions[playlistId] ?? [];
+            if (rows instanceof Error) throw rows;
+            return rows;
+        });
+        TestBed.configureTestingModule({
+            imports: [
+                DownloadLibraryListComponent,
+                NoopAnimationsModule,
+                TranslateModule.forRoot(),
+            ],
+            providers: [
+                {
+                    provide: PORTAL_PLAYBACK_POSITIONS,
+                    useValue: { getAllPlaybackPositions: reads },
+                },
+            ],
+        });
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('fr', FR);
+        translate.use('fr');
+        const fixture = TestBed.createComponent(DownloadLibraryListComponent);
+        fixture.componentRef.setInput('entities', entities);
+        await fixture.whenStable();
+        await new Promise((resolve) => setTimeout(resolve));
+        await fixture.whenStable();
+        const root = fixture.nativeElement as HTMLElement;
+        /** Each row's « Où vous en êtes » cell, by its row key. */
+        const cell = (key: string) =>
+            root.querySelector(
+                `[data-test-id="library-list-row-${key}"] [data-test-id="library-list-progress"]`
+            );
+        return { fixture, root, cell };
+    }
+
+    it('heads the column « Où tu en es », after the size', async () => {
+        const { root } = await render([movie(1, 101, 3)], {});
+        const heads = [...root.querySelectorAll('[role="columnheader"]')].map(
+            (head) => text(head)
+        );
+        expect(heads.slice(1, 5)).toEqual([
+            'Titre',
+            'Sorte',
+            'Taille ↓',
+            'Où tu en es',
+        ]);
+    });
+
+    it('shows a film started, watched, or not yet watched, as the mock-up', async () => {
+        const { cell } = await render(
+            [movie(1, 101, 3), movie(2, 102, 2), movie(3, 103, 1)],
+            {
+                // 66 % of 1 h 52: « reste 38 min », the mock-up's Orbite Basse.
+                'source-a': [vod(101, 4435, 6720), vod(102, 6100, 6720)],
+            }
+        );
+        const started = cell('movie:1');
+        expect(text(started)).toBe('reste 38 min');
+        const track = started?.querySelector('[role="progressbar"]');
+        expect(track?.getAttribute('aria-valuenow')).toBe('66');
+        expect(
+            (track?.firstElementChild as HTMLElement | null)?.style.width
+        ).toBe('66%');
+        expect(text(cell('movie:2'))).toBe('Vu en entier');
+        expect(
+            cell('movie:2')?.querySelector('[role="progressbar"]')
+        ).toBeNull();
+        expect(text(cell('movie:3'))).toBe('pas encore vu');
+    });
+
+    // C90 A (Hugo, 20 Nov 2026 at 04:11: « Même dire j'ai regardé combien de
+    // films, etc. J'en veux plus »): a series says where it is, never how
+    // many of its episodes were watched — no « 1 vu sur 3 » anywhere.
+    const COUNT_OF_WATCHED = /\d+\s+vus?\b|\bsur\s+\d/;
+
+    it('says where a series is, the episode last started, never how many were watched', async () => {
+        const gardiens = series(
+            'series:a:7',
+            7,
+            [
+                [1, 1, 701],
+                [1, 2, 702],
+                [1, 3, 703],
+            ],
+            3
+        );
+        const nordlys = series('series:a:8', 8, [[1, 1, 801]], 2);
+        const { cell } = await render([gardiens, nordlys], {
+            'source-a': [
+                episode(7, 701, 2500, 2600),
+                episode(7, 702, 600, 2600, '2026-11-19T10:00:00Z'),
+                episode(7, 703, 300, 2600, '2026-11-18T10:00:00Z'),
+            ],
+        });
+        expect(text(cell('series:a:7'))).toBe('l’épisode 2 commencé');
+        expect(text(cell('series:a:7'))).not.toMatch(COUNT_OF_WATCHED);
+        expect(
+            cell('series:a:7')?.querySelector('.library-list__ok')
+        ).toBeNull();
+        expect(text(cell('series:a:8'))).toBe('pas encore vu');
+    });
+
+    it('names the next episode to watch when none is started, in season and episode order', async () => {
+        // Given out of order: the first not watched is episode 2, not 3.
+        const veilleurs = series(
+            'series:a:6',
+            6,
+            [
+                [1, 3, 603],
+                [1, 1, 601],
+                [1, 2, 602],
+            ],
+            3
+        );
+        const { cell } = await render([veilleurs], {
+            'source-a': [
+                episode(6, 601, 2600, 2600),
+                episode(6, 603, 2600, 2600),
+            ],
+        });
+        expect(text(cell('series:a:6'))).toBe('l’épisode 2 à voir');
+        expect(text(cell('series:a:6'))).not.toMatch(COUNT_OF_WATCHED);
+    });
+
+    it('says « Vu en entier » once every file of a series is watched', async () => {
+        const fini = series(
+            'series:a:4',
+            4,
+            [
+                [1, 1, 401],
+                [1, 2, 402],
+            ],
+            3
+        );
+        const { cell } = await render([fini], {
+            'source-a': [
+                episode(4, 401, 2600, 2600),
+                episode(4, 402, 2600, 2600),
+            ],
+        });
+        expect(text(cell('series:a:4'))).toBe('Vu en entier');
+    });
+
+    it('names the season too when the files span more than one', async () => {
+        const canal = series(
+            'series:a:5',
+            5,
+            [
+                [1, 4, 504],
+                [2, 1, 521],
+            ],
+            3
+        );
+        const { cell } = await render([canal], {
+            'source-a': [episode(5, 521, 900, 2600)],
+        });
+        expect(text(cell('series:a:5'))).toBe(
+            'l’épisode 1 de la saison 2 commencé'
+        );
+        expect(text(cell('series:a:5'))).not.toMatch(COUNT_OF_WATCHED);
+    });
+
+    it('names the season of the next episode to watch too', async () => {
+        const suite = series(
+            'series:a:2',
+            2,
+            [
+                [1, 4, 204],
+                [2, 1, 221],
+            ],
+            3
+        );
+        const { cell } = await render([suite], {
+            'source-a': [episode(2, 204, 2600, 2600)],
+        });
+        expect(text(cell('series:a:2'))).toBe(
+            'l’épisode 1 de la saison 2 à voir'
+        );
+    });
+
+    it('never borrows another title’s position: other source, other series, a film’s number', async () => {
+        const one = series('series:a:3', 3, [[1, 1, 301]], 3);
+        const { cell } = await render(
+            [movie(1, 101, 2, 'source-b'), one, movie(2, 302, 1)],
+            {
+                // Film 101 was watched on source-a, not on source-b.
+                'source-a': [
+                    vod(101, 6000, 6000),
+                    // Episode 301 of ANOTHER series, and a film numbered 301.
+                    episode(4, 301, 2600, 2600),
+                    vod(301, 6000, 6000),
+                    // An episode 302, not the film 302.
+                    episode(3, 302, 2600, 2600),
+                ],
+                'source-b': [],
+            }
+        );
+        expect(text(cell('movie:1'))).toBe('pas encore vu');
+        expect(text(cell('series:a:3'))).toBe('pas encore vu');
+        expect(text(cell('movie:2'))).toBe('pas encore vu');
+    });
+
+    it('leaves the cell empty for a TV archive, and while a source cannot be read', async () => {
+        const { cell } = await render(
+            [REPLAY, movie(1, 101, 2), movie(2, 201, 1, 'source-b')],
+            {
+                'source-a': new Error('read failed'),
+                'source-b': [vod(201, 6000, 6000)],
+            }
+        );
+        expect(text(cell('catchup:9'))).toBe('');
+        expect(text(cell('movie:1'))).toBe('');
+        expect(text(cell('movie:2'))).toBe('Vu en entier');
+    });
+
+    it('reads each source once, not once per row nor per change', async () => {
+        const entities = [movie(1, 101, 3), movie(2, 102, 2)];
+        const { fixture } = await render(entities, { 'source-a': [] });
+        fixture.componentRef.setInput('entities', [...entities].reverse());
+        await fixture.whenStable();
+        expect(reads).toHaveBeenCalledTimes(1);
+        expect(reads).toHaveBeenCalledWith('source-a');
+    });
+});

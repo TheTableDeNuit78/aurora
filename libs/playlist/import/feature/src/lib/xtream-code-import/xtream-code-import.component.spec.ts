@@ -1,0 +1,323 @@
+import { TestBed } from '@angular/core/testing';
+import { Store } from '@ngrx/store';
+import { TranslateModule } from '@ngx-translate/core';
+import { PlaylistActions } from '@iptvnator/m3u-state';
+import { XtreamConnectionTestService } from '@iptvnator/services';
+import { XtreamCodeImportComponent } from './xtream-code-import.component';
+
+describe('XtreamCodeImportComponent', () => {
+    let component: XtreamCodeImportComponent;
+    let store: { dispatch: jest.Mock };
+    let connectionTestService: { test: jest.Mock };
+
+    beforeEach(() => {
+        store = {
+            dispatch: jest.fn(),
+        };
+        // Still provided, as a witness: the form must never reach it.
+        connectionTestService = { test: jest.fn() };
+
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: Store, useValue: store },
+                {
+                    provide: XtreamConnectionTestService,
+                    useValue: connectionTestService,
+                },
+            ],
+        });
+
+        component = TestBed.runInInjectionContext(
+            () => new XtreamCodeImportComponent()
+        );
+    });
+
+    it('rejects file URLs for Xtream portals', () => {
+        component.form.patchValue({
+            title: 'Portal',
+            serverUrl: 'file://example.com/portal',
+            username: 'user',
+            password: 'pass',
+        });
+
+        expect(component.form.valid).toBe(false);
+    });
+
+    it('rejects URLs with inline credentials before adding', () => {
+        component.form.patchValue({
+            title: 'Portal',
+            serverUrl: 'https://user:pass@example.com',
+            username: 'user',
+            password: 'pass',
+        });
+
+        expect(component.form.valid).toBe(false);
+
+        component.addPlaylist();
+
+        expect(store.dispatch).not.toHaveBeenCalled();
+    });
+
+    it('extracts and trims username and password from a full Xtream URL', () => {
+        component.extractParams(
+            'https://example.com/get.php?username=%20user%20&password=%20pass%20&type=m3u_plus'
+        );
+
+        expect(component.form.get('username')?.value).toBe('user');
+        expect(component.form.get('password')?.value).toBe('pass');
+    });
+
+    it('carries the custom User-Agent into the saved Xtream source', () => {
+        component.form.patchValue({
+            title: 'Portal',
+            serverUrl: 'http://example.com',
+            username: 'user',
+            password: 'pass',
+            userAgent: '  VLC/3.0.21  ',
+        });
+        component.addPlaylist();
+        expect(store.dispatch).toHaveBeenCalledWith(
+            PlaylistActions.addPlaylist({
+                playlist: expect.objectContaining({ userAgent: 'VLC/3.0.21' }),
+            })
+        );
+    });
+
+    it('adds the typed backup addresses as a clean list, without the principal (C96-2 B)', () => {
+        component.form.patchValue({
+            title: 'Portal',
+            serverUrl: 'http://example.com:8080',
+            username: 'user',
+            password: 'pass',
+        });
+        const backups = component.form.get('backupServerUrlsText');
+        backups?.setValue('ftp://nope.example');
+        expect(component.form.valid).toBe(false);
+        component.addPlaylist();
+        expect(store.dispatch).not.toHaveBeenCalled();
+
+        backups?.setValue(
+            'backup.example:8080\nhttp://example.com:8080, https://second.example/'
+        );
+        component.addPlaylist();
+
+        const playlist = store.dispatch.mock.calls[0][0].playlist;
+        expect(playlist.backupServerUrls).toEqual([
+            'http://backup.example:8080',
+            'https://second.example',
+        ]);
+        expect(playlist).not.toHaveProperty('backupServerUrlsText');
+    });
+
+    it('adds no backups field when none is typed, and clears the field with the form', () => {
+        component.form.patchValue({
+            title: 'Portal',
+            serverUrl: 'http://example.com',
+            username: 'user',
+            password: 'pass',
+        });
+        component.addPlaylist();
+        const playlist = store.dispatch.mock.calls[0][0].playlist;
+        expect(playlist).not.toHaveProperty('backupServerUrls');
+        expect(playlist).not.toHaveProperty('backupServerUrlsText');
+
+        component.form.get('backupServerUrlsText')?.setValue('b.example');
+        component.clearForm();
+        expect(component.form.get('backupServerUrlsText')?.value).toBe('');
+    });
+
+    it('normalizes full Xtream playlist URLs when adding a portal', () => {
+        component.form.patchValue({
+            title: 'Portal',
+            serverUrl:
+                ' https://example.com/base/get.php?username=user&password=pass&type=m3u_plus ',
+            username: ' user ',
+            password: ' pass ',
+        });
+
+        component.addPlaylist();
+
+        expect(store.dispatch).toHaveBeenCalledWith(
+            PlaylistActions.addPlaylist({
+                playlist: expect.objectContaining({
+                    password: 'pass',
+                    serverUrl: 'https://example.com/base',
+                    title: 'Portal',
+                    username: 'user',
+                }),
+            })
+        );
+    });
+
+    // 3R-ENLEVER-TESTER-HTTPS-HTTP-F4: « Tester HTTPS et HTTP » left the form.
+    // It used to swap a typed https address for the http one that answered.
+    it('adds the typed https address as it is: no test runs, nothing rewrites it', () => {
+        component.form.patchValue({
+            title: 'Portal',
+            serverUrl: 'https://example.com',
+            username: 'user',
+            password: 'pass',
+        });
+
+        for (const gone of [
+            'testConnection',
+            'connectionTest',
+            'isTestingConnection',
+        ])
+            expect(gone in component).toBe(false);
+        component.addPlaylist();
+
+        expect(connectionTestService.test).not.toHaveBeenCalled();
+        expect(component.form.value.serverUrl).toBe('https://example.com');
+        expect(store.dispatch).toHaveBeenCalledWith(
+            PlaylistActions.addPlaylist({
+                playlist: expect.objectContaining({
+                    serverUrl: 'https://example.com',
+                }),
+            })
+        );
+    });
+});
+
+describe('XtreamCodeImportComponent form', () => {
+    function render() {
+        TestBed.configureTestingModule({
+            imports: [XtreamCodeImportComponent, TranslateModule.forRoot()],
+            providers: [{ provide: Store, useValue: { dispatch: jest.fn() } }],
+        });
+        const fixture = TestBed.createComponent(XtreamCodeImportComponent);
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+        return { fixture, root, component: fixture.componentInstance };
+    }
+
+    function fieldText(root: HTMLElement, inputId: string): string {
+        return (
+            root
+                .querySelector(`#${inputId}`)
+                ?.closest('mat-form-field')
+                ?.textContent?.replace(/\s+/g, ' ')
+                .trim() ?? ''
+        );
+    }
+
+    it('outlines its fields with a dynamic subscript without a root provider', () => {
+        // The root injector no longer provides MAT_FORM_FIELD_DEFAULT_OPTIONS
+        // (it pulled Material's form field and @angular/forms into startup);
+        // the form carries provideFormFieldDefaults() itself.
+        const { root } = render();
+        const fields = Array.from(root.querySelectorAll('mat-form-field'));
+
+        expect(fields.length).toBeGreaterThan(0);
+        for (const field of fields) {
+            expect(field.classList).toContain(
+                'mat-form-field-appearance-outline'
+            );
+            expect(
+                field.querySelector(
+                    '.mat-mdc-form-field-subscript-dynamic-size'
+                )
+            ).not.toBeNull();
+        }
+    });
+
+    it('shows no connection-test message, whatever is typed (3R-ENLEVER-TESTER-HTTPS-HTTP-F4)', () => {
+        const { fixture, root, component } = render();
+
+        component.form.patchValue({
+            title: 'Portal',
+            serverUrl: 'https://example.com',
+        });
+        fixture.detectChanges();
+
+        // The message sat between the address and the username.
+        expect(root.querySelector('[role="status"]')).toBeNull();
+        expect(root.querySelector('form > p')).toBeNull();
+    });
+
+    it('labels the name field as the account name, like the Stalker form', () => {
+        const { root } = render();
+
+        // #29 (21 Nov 2026): an Xtream source is a « compte » in the app.
+        expect(fieldText(root, 'title')).toContain(
+            'HOME.ADD_PLAYLIST.ACCOUNT_NAME'
+        );
+    });
+
+    it('masks the password until the visibility toggle is pressed', () => {
+        const { fixture, root } = render();
+        const password = root.querySelector('#password') as HTMLInputElement;
+        const toggle = password
+            .closest('mat-form-field')
+            ?.querySelector('button') as HTMLButtonElement;
+
+        expect(password.type).toBe('password');
+        expect(toggle.type).toBe('button');
+        expect(toggle.getAttribute('aria-label')).toBe('HOME.SHOW_PASSWORD');
+        expect(toggle.getAttribute('aria-pressed')).toBe('false');
+
+        toggle.click();
+        fixture.detectChanges();
+        expect(password.type).toBe('text');
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
+        expect(toggle.getAttribute('aria-label')).toBe('HOME.SHOW_PASSWORD');
+
+        toggle.click();
+        fixture.detectChanges();
+        expect(password.type).toBe('password');
+        expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('masks the password again when the form is cleared', () => {
+        const { fixture, root, component } = render();
+        const password = root.querySelector('#password') as HTMLInputElement;
+        const toggle = password
+            .closest('mat-form-field')
+            ?.querySelector('button') as HTMLButtonElement;
+
+        toggle.click();
+        fixture.detectChanges();
+        expect(password.type).toBe('text');
+
+        component.clearForm();
+        fixture.detectChanges();
+
+        expect(password.type).toBe('password');
+        expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('shows a neutral server hint until the URL is invalid', () => {
+        const { fixture, root, component } = render();
+
+        expect(fieldText(root, 'serverUrl')).toContain(
+            'HOME.XTREAM_PLAYLIST.URL_HINT'
+        );
+        expect(root.querySelector('mat-error')).toBeNull();
+
+        component.form.controls.serverUrl.setValue('ftp://panel.example');
+        component.form.controls.serverUrl.markAsTouched();
+        fixture.detectChanges();
+
+        const error = root.querySelector('mat-error');
+        expect(error?.textContent?.trim()).toBe(
+            'HOME.XTREAM_PLAYLIST.URL_VALIDATION_ERROR'
+        );
+        expect(fieldText(root, 'serverUrl')).not.toContain(
+            'SETTINGS.EPG_URL_ERROR'
+        );
+    });
+
+    it('explains a URL that carries inline credentials as invalid', () => {
+        const { fixture, root, component } = render();
+
+        component.form.controls.serverUrl.setValue(
+            'https://user:pass@panel.example'
+        );
+        component.form.controls.serverUrl.markAsTouched();
+        fixture.detectChanges();
+
+        expect(root.querySelector('mat-error')?.textContent?.trim()).toBe(
+            'HOME.XTREAM_PLAYLIST.URL_VALIDATION_ERROR'
+        );
+    });
+});

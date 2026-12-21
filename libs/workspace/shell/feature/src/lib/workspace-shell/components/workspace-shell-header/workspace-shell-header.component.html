@@ -1,0 +1,183 @@
+<!-- Inside the old Aurora's top bar, after its screens (the shell projects
+     it there): the search, the live page's buttons, and the page's Back,
+     a pill just under the bar (barre.md § 1.1, § 2.1). The account switcher,
+     "Add playlist" and Downloads moved to the bar itself. -->
+<header
+    class="workspace-header"
+    [class.is-settings-route]="isSettingsRoute()"
+    [appLayoutSlide]="leadingNavigationKey()"
+    [layoutSlideRecordOn]="controlsLayoutKey()"
+    layoutSlideTargets=".context-drawer-toggle, .search-field, .search-loupe--page, .header-actions"
+>
+    <!-- "Retour": a page's own Back, or the history one off the bar's
+         screens. Under the bar at its left edge (in the header row on
+         phones); the page keeps its room (`has-back`). -->
+    @if (backTarget(); as back) {
+        @let backLabel = back.label() || ('BACK' | translate);
+        <button
+            type="button"
+            class="header-back"
+            [class.header-back--yields]="backYieldsToDrawerToggle()"
+            data-test-id="workspace-header-back"
+            (click)="backRequested.emit()"
+            (keydown.escape)="onBackEscape($event)"
+            [matTooltip]="
+                back.escapeShortcut()
+                    ? backLabel +
+                      ' (' +
+                      ('WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate) +
+                      ')'
+                    : backLabel
+            "
+            [attr.aria-label]="backLabel"
+            [attr.aria-keyshortcuts]="back.escapeShortcut() ? 'Escape' : null"
+        >
+            <!-- « ‹ » on a phone's titled screen, as its mock-ups draw it
+                 (`historique.html:49`); the PC keeps its arrow. -->
+            <mat-icon
+                aria-hidden="true"
+                [svgIcon]="phoneTitle() ? 'chevron_left' : 'arrow_back'"
+            />
+            <span class="header-back__label">{{
+                'WORKSPACE.SHELL.BAR.BACK' | translate
+            }}</span>
+        </button>
+    }
+    @if (phoneTitle(); as title) {
+        <h1 class="header-title" data-test-id="workspace-header-title">
+            {{ title }}
+        </h1>
+        @if (phoneAction(); as action) {
+            <button
+                type="button"
+                class="header-phone-action"
+                [class.header-phone-action--danger]="action.danger"
+                [attr.data-test-id]="action.id"
+                (click)="action.run()"
+            >
+                <mat-icon aria-hidden="true" [svgIcon]="action.icon" />
+                {{ action.labelKey | translate }}
+            </button>
+        }
+    }
+
+    <!-- Phone-only (≤640px, CSS-hidden above): on phones the context panel
+         is an off-canvas drawer, and this button is the only way to open
+         it. A detail page's Back takes its slot (one navigation icon, as in
+         Material's top app bar); the list Back returns to shows it again.
+         Settings keeps both, and the history fallback yields to it. -->
+    @if (showDrawerToggle()) {
+        <button
+            #contextDrawerToggle
+            type="button"
+            class="context-drawer-toggle"
+            mat-icon-button
+            data-test-id="context-drawer-toggle"
+            (click)="onContextDrawerToggleRequested()"
+            [matTooltip]="
+                'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOOLTIP' | translate
+            "
+            [attr.aria-label]="
+                'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOGGLE' | translate
+            "
+            [attr.aria-expanded]="isContextDrawerOpen()"
+        >
+            <mat-icon svgIcon="menu_open" />
+        </button>
+    }
+
+    <!-- The old bar's search: the magnifier alone, the field unfolding to
+         its left (230px) on focus or while it holds a query. Folded, the
+         field lies transparent over the magnifier, so a click there or Tab
+         lands in it. Settings search works without any playlist. Not where
+         the page owns the query, nor on a phone's titled screen
+         (`showSearch`).
+         A phone held upright (3R-TEL-LOUPE-DROITE, `accueil.html:24`): where
+         Enter would open a search page, the magnifier is a round of the bar,
+         before ☆ and ⚙, that opens it; on that page the field lies open
+         across the bar (`search-field--screen`). -->
+    @if (searchPageLoupe()) {
+        <button
+            type="button"
+            class="bar-round search-loupe search-loupe--page"
+            data-test-id="workspace-search-loupe"
+            (click)="onSearchPageRequested()"
+            [attr.aria-label]="'WORKSPACE.SHELL.SEARCH_LABEL' | translate"
+        >
+            <mat-icon aria-hidden="true" svgIcon="search" />
+        </button>
+    } @else if (showSearch()) {
+        <label
+            class="search-field"
+            [class.search-field--screen]="phoneSearchScreen()"
+            [class.is-open]="searchQuery().length > 0"
+            for="workspace-shell-search-input"
+            [matTooltip]="'WORKSPACE.SHELL.BAR.SEARCH_TOOLTIP' | translate"
+            [matTooltipPosition]="'below'"
+        >
+            <span class="search-box">
+                <!-- No scope chip in the field (Hugo, 18 Nov 2026 at 14:12:
+                     « c'est déjà écrit dedans Series et tout élément.
+                     Faudrait l'enlever ») — the old bar had none; the
+                     column's « Tout » clears a category. -->
+                <input
+                    #searchInput
+                    id="workspace-shell-search-input"
+                    type="search"
+                    spellcheck="false"
+                    [value]="searchQuery()"
+                    (input)="onSearchInput($event)"
+                    (keydown.enter)="onSearchEnter($event)"
+                    [disabled]="!canUseSearch()"
+                    [placeholder]="searchPlaceholder() | translate"
+                    [attr.aria-label]="
+                        'WORKSPACE.SHELL.SEARCH_LABEL' | translate
+                    "
+                />
+                @if (searchStatusLabel()) {
+                    <span class="search-chip search-chip--status">
+                        {{ searchStatusLabel() }}
+                    </span>
+                }
+            </span>
+            <span class="bar-round search-loupe" aria-hidden="true">
+                <mat-icon svgIcon="search" />
+            </span>
+        </label>
+    }
+
+    <div class="header-actions">
+        @if (!isSettingsRoute()) {
+            @if (headerSidebarToggle(); as sidebarToggle) {
+                <button
+                    type="button"
+                    class="bar-round header-shortcut header-sidebar-toggle"
+                    [class.header-sidebar-toggle--collapsed]="
+                        !sidebarToggle.expanded
+                    "
+                    (click)="onHeaderSidebarToggleRequested()"
+                    [matTooltip]="sidebarToggle.tooltip"
+                    [attr.aria-label]="sidebarToggle.ariaLabel"
+                    [attr.aria-pressed]="sidebarToggle.expanded"
+                >
+                    <mat-icon svgIcon="view_sidebar" />
+                </button>
+            }
+            @if (headerShortcut(); as action) {
+                <button
+                    type="button"
+                    class="bar-round header-shortcut"
+                    [class.is-active]="action.active?.() ?? false"
+                    [attr.data-test-id]="action.id"
+                    [disabled]="action.disabled?.() ?? false"
+                    [attr.aria-pressed]="action.active ? action.active() : null"
+                    (click)="onHeaderShortcutRequested()"
+                    [matTooltip]="action.tooltipKey | translate"
+                    [attr.aria-label]="action.ariaLabelKey | translate"
+                >
+                    <mat-icon [svgIcon]="action.icon" />
+                </button>
+            }
+        }
+    </div>
+</header>

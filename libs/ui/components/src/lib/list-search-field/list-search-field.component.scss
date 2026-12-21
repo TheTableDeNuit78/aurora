@@ -1,0 +1,15 @@
+@use '../../../../styles/catalog-toolbar' as toolbar;
+
+// Films' 220px, never over 320px (the toolbar's field); each page may narrow
+// it.
+:host {
+    display: block;
+    flex: 0 1 220px;
+    width: 220px;
+    min-width: 140px;
+    max-width: 320px;
+}
+
+.catalog-list-search {
+    @include toolbar.list-search;
+}

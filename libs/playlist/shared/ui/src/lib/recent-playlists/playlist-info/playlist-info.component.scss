@@ -1,0 +1,146 @@
+@use '../../../../../../../ui/styles/app-controls' as controls;
+
+.playlist-info-fields {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+// The shell renders the body; this wrapper lays the fields out.
+.playlist-info-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+// The name and the password side by side, as « Ajoute ton abonnement »
+// shows them; one under the other where a half would be too short, and
+// alone on the line for an account that has only one of them.
+.playlist-info-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: 16px 14px;
+
+    &:empty {
+        display: none;
+    }
+}
+
+.playlist-info-body mat-checkbox {
+    @include controls.check-box;
+}
+
+.playlist-info-body p {
+    margin: 0;
+    color: var(--app-muted-color);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.playlist-info-body p.stalker-device-id-warning {
+    color: var(--app-danger-text);
+}
+
+.playlist-epg-sources {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--app-widget-header-border);
+    border-radius: 14px;
+    background: var(--app-accounts-box-bg, var(--app-widget-header-bg));
+}
+
+.playlist-epg-sources__header {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+}
+
+.playlist-epg-sources__header mat-icon {
+    flex: none;
+    color: var(--app-selection-color);
+}
+
+.playlist-epg-sources__header > div {
+    min-width: 0;
+}
+
+.playlist-epg-sources__title {
+    margin: 0 0 2px;
+    color: var(--app-heading-color);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.playlist-epg-source-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    align-items: center;
+
+    > mat-form-field {
+        min-width: 0;
+    }
+}
+
+.playlist-epg-source-row__actions {
+    display: flex;
+    align-self: start;
+    justify-content: flex-end;
+    gap: 8px;
+    // Level with the field's 52px box, its label over it; Material's 48px
+    // touch targets extend 4px past the 40px icon buttons.
+    padding: 30px 4px 4px;
+}
+
+.playlist-epg-source-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    // Material's strut would be an empty first row here.
+    &::before {
+        content: none;
+    }
+
+    span:empty {
+        display: none;
+    }
+}
+
+.playlist-epg-available {
+    min-width: 0;
+
+    .playlist-epg-source-row__actions button {
+        max-width: 100%;
+        min-height: 40px;
+        height: auto;
+        white-space: normal;
+    }
+}
+
+.playlist-epg-source-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.playlist-epg-source-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+    .playlist-epg-source-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .playlist-epg-source-row__actions {
+        padding-top: 4px;
+    }
+}

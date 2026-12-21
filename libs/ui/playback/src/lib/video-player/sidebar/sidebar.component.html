@@ -1,0 +1,12 @@
+<app-channel-list-container
+    [channelList]="channels()"
+    [channelsLoading]="channelsLoading()"
+    [activeView]="activeView()"
+    [recentItems]="activePlaylist()?.recentlyViewed ?? []"
+    [sidebarWidth]="sidebarWidth()"
+    [railOnly]="railOnly()"
+    (sidebarWidthRequested)="onSidebarWidthRequested($event)"
+    (sidebarWidthRequestEnded)="onSidebarWidthRequestEnded($event)"
+    (sidebarToggleRequested)="sidebarToggleRequested.emit()"
+    (selectedGroupChange)="selectedGroupChange.emit($event)"
+/>

@@ -1,0 +1,474 @@
+import {
+    InjectionToken,
+    type Provider,
+    Signal,
+    type Type,
+    computed,
+    effect,
+    forwardRef,
+    inject,
+    signal,
+    untracked,
+} from '@angular/core';
+import {
+    PLAYER_PREFERRED_LANGUAGES,
+    type PlayerPreferredLanguages,
+    findPreferredAudioTrack,
+    findPreferredSubtitleTrack,
+} from './preferred-language';
+import type {
+    PlayerController,
+    PlayerControlsCapabilities,
+    PlayerControlsCommands,
+    PlayerControlsState,
+    PlayerTrack,
+} from './player-controls.model';
+import { trackByLabel } from './track-by-label';
+
+/** What the player view gives its controls: the title that plays. */
+export interface PlayerTitleSource {
+    /** `createPlaybackSessionKey` of the content: source and content scoped. */
+    readonly playbackSessionKey: Signal<string>;
+}
+
+/** Provided by the player view; absent, the controls remember nothing. */
+export const PLAYER_TITLE_SOURCE = new InjectionToken<PlayerTitleSource>(
+    'PLAYER_TITLE_SOURCE'
+);
+
+/** The player view names its title: `providePlayerTitleSource(() => View)`. */
+export function providePlayerTitleSource(
+    view: () => Type<PlayerTitleSource>
+): Provider {
+    return { provide: PLAYER_TITLE_SOURCE, useExisting: forwardRef(view) };
+}
+
+/** Per device, like the old player's `lumen:player:prefs`. */
+export const TITLE_MEMORY_STORAGE_KEY = 'aurora:player:title-memory';
+/** The most recent titles kept; older ones are forgotten first. */
+export const TITLE_MEMORY_LIMIT = 400;
+
+/** What a title remembers. Tracks by label: their order changes by server. */
+export interface TitleChoices {
+    /** Label of the audio track chosen. */
+    audio?: string;
+    /** Label of the subtitle track chosen; `''` when turned off. */
+    subtitles?: string;
+    speed?: number;
+    aspect?: string;
+    /** Seconds; belongs to one file's subtitles, so kept per episode. */
+    subtitleDelay?: number;
+    /** When last written, to forget the oldest past the limit. */
+    at: number;
+}
+
+type ChoiceField = Exclude<keyof TitleChoices, 'at'>;
+
+/** Kept per title (per series for episodes); the delay is per file. */
+const TITLE_FIELDS = ['audio', 'subtitles', 'speed', 'aspect'] as const;
+
+interface TitleMemory {
+    readonly title: TitleChoices | null;
+    readonly file: TitleChoices | null;
+}
+
+const NO_MEMORY: TitleMemory = { title: null, file: null };
+
+export interface TitleMemoryStore {
+    read(key: string): TitleChoices | null;
+    write(key: string, patch: Partial<Omit<TitleChoices, 'at'>>): void;
+}
+
+/** `localStorage`, bounded to the {@link TITLE_MEMORY_LIMIT} newest titles. */
+export function localTitleMemoryStore(
+    storage: () => Storage | null = () =>
+        typeof localStorage === 'undefined' ? null : localStorage,
+    now: () => number = Date.now
+): TitleMemoryStore {
+    const readAll = (): Record<string, TitleChoices> => {
+        try {
+            const raw = storage()?.getItem(TITLE_MEMORY_STORAGE_KEY);
+            const parsed: unknown = raw ? JSON.parse(raw) : {};
+            return parsed &&
+                typeof parsed === 'object' &&
+                !Array.isArray(parsed)
+                ? (parsed as Record<string, TitleChoices>)
+                : {};
+        } catch {
+            return {};
+        }
+    };
+    return {
+        read: (key) => readAll()[key] ?? null,
+        write: (key, patch) => {
+            const all = readAll();
+            all[key] = { ...all[key], ...patch, at: now() };
+            const keys = Object.keys(all);
+            if (keys.length > TITLE_MEMORY_LIMIT) {
+                keys.sort((a, b) => (all[b].at ?? 0) - (all[a].at ?? 0))
+                    .slice(TITLE_MEMORY_LIMIT)
+                    .forEach((old) => delete all[old]);
+            }
+            try {
+                storage()?.setItem(
+                    TITLE_MEMORY_STORAGE_KEY,
+                    JSON.stringify(all)
+                );
+            } catch {
+                // Storage full or refused: the choice lasts this playback.
+            }
+        },
+    };
+}
+
+/**
+ * The parts of a `createPlaybackSessionKey` key (`<length>:<part>|…`), or
+ * null for any other string.
+ */
+export function sessionKeyParts(key: string): string[] | null {
+    const parts: string[] = [];
+    let index = 0;
+    while (index < key.length) {
+        const colon = key.indexOf(':', index);
+        const length = Number(key.slice(index, colon));
+        if (colon < 0 || !Number.isInteger(length) || length < 0) {
+            return null;
+        }
+        parts.push(key.slice(colon + 1, colon + 1 + length));
+        index = colon + 1 + length;
+        if (index < key.length) {
+            if (key[index] !== '|') {
+                return null;
+            }
+            index++;
+        }
+    }
+    return parts;
+}
+
+/**
+ * Where a title's choices live. The episodes of a series share theirs — the
+ * English track picked on one episode plays the next one in English —,
+ * except the subtitle delay, which belongs to one file.
+ */
+export function titleMemoryKeys(sessionKey: string): {
+    title: string;
+    file: string;
+} {
+    const parts = sessionKeyParts(sessionKey);
+    if (parts?.[0] === 'episode' && parts[3]) {
+        return { title: `series|${parts[1]}|${parts[3]}`, file: sessionKey };
+    }
+    return { title: sessionKey, file: sessionKey };
+}
+
+/** Tests pass these; the controls read them from the player view. */
+export interface ControlsTitleMemoryOptions {
+    readonly sessionKey?: Signal<string | null>;
+    readonly store?: TitleMemoryStore;
+    readonly preferredLanguages?: PlayerPreferredLanguages;
+}
+
+/**
+ * Idea 35, the memory per title: the audio track, the subtitles (or none),
+ * the speed, the picture format and the subtitle delay chosen for a title
+ * come back the next time it plays, on this device (400 titles).
+ *
+ * Idea 36: a title that remembers no audio track, or no subtitles, starts
+ * with the track in the language of the settings, when it has one. For the
+ * subtitles, the sound decides (3R-ST-PREFERE-FORCEE): the full track over a
+ * sound in another language, only a forced one over a sound in theirs.
+ *
+ * The controls' menus run their commands through {@link controller}, which
+ * writes each choice down; when a title starts, each remembered choice is
+ * applied once, as soon as the engine can take it (tracks listed, playback
+ * running). A choice made before that wins over the memory.
+ */
+export class ControlsTitleMemory {
+    private readonly store: TitleMemoryStore;
+    private readonly preferred: PlayerPreferredLanguages;
+    private readonly sessionKey: Signal<string | null>;
+    private readonly keys: Signal<{ title: string; file: string } | null>;
+    private applied = new Set<ChoiceField>();
+    private appliedFor: string | null = null;
+    /**
+     * The sound asked for this title, before the engine says it plays it:
+     * the preferred subtitles are read against it (full or forced track).
+     */
+    private askedSound: PlayerTrack | undefined;
+    /** Read once when a title starts: the engine's snapshots come often. */
+    private memory: TitleMemory = NO_MEMORY;
+    private wrapped: {
+        source: PlayerController;
+        result: PlayerController;
+    } | null = null;
+
+    constructor(
+        /** The engine's controller, as the controls receive it. */
+        private readonly source: () => PlayerController,
+        options: ControlsTitleMemoryOptions = {}
+    ) {
+        this.store = options.store ?? localTitleMemoryStore();
+        const none = signal('').asReadonly();
+        this.preferred = options.preferredLanguages ??
+            inject(PLAYER_PREFERRED_LANGUAGES, { optional: true }) ?? {
+                audio: none,
+                subtitles: none,
+            };
+        this.sessionKey =
+            options.sessionKey ??
+            inject(PLAYER_TITLE_SOURCE, { optional: true })
+                ?.playbackSessionKey ??
+            computed(() => null);
+        this.keys = computed(() => {
+            const key = this.sessionKey();
+            return key ? titleMemoryKeys(key) : null;
+        });
+        effect(() => {
+            const keys = this.keys();
+            if (keys?.file !== this.appliedFor) {
+                // A new title: each of its choices may be applied once.
+                this.appliedFor = keys?.file ?? null;
+                this.applied = new Set();
+                this.askedSound = undefined;
+                this.memory = keys
+                    ? untracked(() => this.readMemory(keys))
+                    : NO_MEMORY;
+            }
+            // Nothing left to apply: the effect stops following the engine
+            // (it reads no state) until the next title.
+            if (!keys || !this.pending()) {
+                return;
+            }
+            const controller = this.source();
+            const state = controller.state();
+            const capabilities = controller.capabilities();
+            untracked(() => this.restore(state, capabilities));
+        });
+    }
+
+    /** The controller whose commands remember what the menus choose. */
+    controller(): PlayerController {
+        const source = this.source();
+        if (this.wrapped?.source !== source) {
+            this.wrapped = { source, result: this.remembering(source) };
+        }
+        return this.wrapped.result;
+    }
+
+    private remembering(source: PlayerController): PlayerController {
+        const raw = source.commands;
+        const overrides: Partial<PlayerControlsCommands> = {
+            setAudioTrack: (id) => {
+                const tracks = source.state().audioTracks;
+                this.askedSound = tracks.find((track) => track.id === id);
+                this.remember('audio', labelOf(tracks, id));
+                raw.setAudioTrack(id);
+            },
+            setSubtitleTrack: (id) => {
+                this.remember(
+                    'subtitles',
+                    id < 0 ? '' : labelOf(source.state().subtitleTracks, id)
+                );
+                raw.setSubtitleTrack(id);
+            },
+            // 3R-TEL-SOUS-TITRES-EMBLEE-F5: a line of the film's subtitles,
+            // chosen before its relay, is remembered like any subtitle.
+            chooseFilmSubtitle: (index) => {
+                this.remember(
+                    'subtitles',
+                    labelOf(source.state().filmSubtitleLines ?? [], index)
+                );
+                raw.chooseFilmSubtitle?.(index);
+            },
+            setPlaybackSpeed: (speed) => {
+                this.remember('speed', speed);
+                raw.setPlaybackSpeed(speed);
+            },
+            setAspectRatio: (value) => {
+                this.remember('aspect', value);
+                raw.setAspectRatio(value);
+            },
+            // A file of subtitles picked by hand: no other track replaces it.
+            // Not remembered: the file is not there the next time.
+            addExternalSubtitleFile: () => {
+                this.applied.add('subtitles');
+                raw.addExternalSubtitleFile();
+            },
+            setSubtitleDelay: (seconds) => {
+                this.remember('subtitleDelay', seconds);
+                raw.setSubtitleDelay(seconds);
+            },
+        };
+        // Every other command reaches the engine's own, bound to it.
+        const commands = new Proxy(raw, {
+            get: (target, name, receiver) => {
+                const own = overrides[name as keyof PlayerControlsCommands];
+                if (own) {
+                    return own;
+                }
+                const value = Reflect.get(target, name, receiver);
+                return typeof value === 'function' ? value.bind(target) : value;
+            },
+        });
+        return {
+            capabilities: source.capabilities,
+            state: source.state,
+            commands,
+        };
+    }
+
+    private remember<F extends ChoiceField>(
+        field: F,
+        value: TitleChoices[F] | undefined
+    ): void {
+        // Chosen by hand: neither the memory nor a preference replaces it.
+        this.applied.add(field);
+        const keys = untracked(this.keys);
+        if (!keys || value === undefined) {
+            return;
+        }
+        this.store.write(field === 'subtitleDelay' ? keys.file : keys.title, {
+            [field]: value,
+        });
+    }
+
+    private readMemory(keys: { title: string; file: string }): TitleMemory {
+        const title = this.store.read(keys.title);
+        return {
+            title,
+            file: keys.file === keys.title ? title : this.store.read(keys.file),
+        };
+    }
+
+    /** What a field restores: the title's choice, else the preferred language. */
+    private wanted(field: (typeof TITLE_FIELDS)[number]): unknown {
+        const remembered = this.memory.title?.[field];
+        return remembered === undefined &&
+            (field === 'audio' || field === 'subtitles')
+            ? this.preferred[field]() || undefined
+            : remembered;
+    }
+
+    /** Whether a remembered choice still waits for the engine. */
+    private pending(): boolean {
+        const { file } = this.memory;
+        return (
+            TITLE_FIELDS.some(
+                (field) =>
+                    this.wanted(field) !== undefined && !this.applied.has(field)
+            ) ||
+            (file?.subtitleDelay !== undefined &&
+                !this.applied.has('subtitleDelay'))
+        );
+    }
+
+    private restore(
+        state: PlayerControlsState,
+        capabilities: PlayerControlsCapabilities
+    ): void {
+        const { title, file } = this.memory;
+        const commands = this.source().commands;
+        const running = state.status === 'playing' || state.status === 'paused';
+
+        this.once('audio', this.wanted('audio'), () => {
+            if (!capabilities.audioTracks || state.audioTracks.length === 0) {
+                return false;
+            }
+            const track =
+                trackByLabel(state.audioTracks, title?.audio) ??
+                findPreferredAudioTrack(
+                    state.audioTracks,
+                    this.preferred.audio()
+                );
+            if (track && !track.selected) {
+                this.askedSound = track;
+                commands.setAudioTrack(track.id);
+            }
+            return true;
+        });
+        this.once('subtitles', this.wanted('subtitles'), () => {
+            if (!capabilities.subtitles || state.subtitleTracks.length === 0) {
+                return false;
+            }
+            if (title?.subtitles === '') {
+                if (state.subtitlesEnabled) {
+                    commands.setSubtitleTrack(-1);
+                }
+                return true;
+            }
+            const kept = trackByLabel(state.subtitleTracks, title?.subtitles);
+            // The sound decides between the full and the forced track: no
+            // sound listed while nothing plays yet, it may still come.
+            if (!kept && state.audioTracks.length === 0 && !running) {
+                return false;
+            }
+            const track =
+                kept ??
+                findPreferredSubtitleTrack(
+                    state.subtitleTracks,
+                    this.preferred.subtitles(),
+                    this.askedSound ??
+                        state.audioTracks.find((sound) => sound.selected)
+                );
+            if (track && !track.selected) {
+                commands.setSubtitleTrack(track.id);
+            }
+            return true;
+        });
+        this.once('speed', title?.speed, () => {
+            if (!capabilities.playbackSpeed || !running) {
+                return false;
+            }
+            if (
+                title?.speed !== undefined &&
+                state.playbackSpeed !== title.speed
+            ) {
+                commands.setPlaybackSpeed(title.speed);
+            }
+            return true;
+        });
+        this.once('aspect', title?.aspect, () => {
+            if (!capabilities.aspectRatio || !running) {
+                return false;
+            }
+            const aspect = title?.aspect;
+            if (
+                aspect !== undefined &&
+                state.aspectRatio !== aspect &&
+                state.aspectPresets.some((preset) => preset.value === aspect)
+            ) {
+                commands.setAspectRatio(aspect);
+            }
+            return true;
+        });
+        this.once('subtitleDelay', file?.subtitleDelay, () => {
+            if (!capabilities.subtitleDelay || !running) {
+                return false;
+            }
+            const delay = file?.subtitleDelay;
+            if (delay !== undefined && state.subtitleDelaySeconds !== delay) {
+                commands.setSubtitleDelay(delay);
+            }
+            return true;
+        });
+    }
+
+    /** Runs a remembered choice until the engine takes it, then never again. */
+    private once(
+        field: ChoiceField,
+        value: unknown,
+        apply: () => boolean
+    ): void {
+        if (value === undefined || this.applied.has(field)) {
+            return;
+        }
+        if (apply()) {
+            this.applied.add(field);
+        }
+    }
+}
+
+function labelOf(tracks: PlayerTrack[], id: number): string | undefined {
+    return tracks.find((track) => track.id === id)?.label;
+}

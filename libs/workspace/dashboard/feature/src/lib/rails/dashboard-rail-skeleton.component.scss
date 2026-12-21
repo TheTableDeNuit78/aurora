@@ -1,0 +1,178 @@
+// Same boxes as `dashboard-rail.component.scss`, from the shared geometry
+// partial; only the fills differ. Text is stood in for by line boxes of the
+// real line height with a shorter shimmer bar centred in each.
+@use 'dashboard-rail-geometry' as geometry;
+@use '../../../../../../ui/styles/skeleton-shimmer' as shimmer;
+
+@include shimmer.keyframes;
+
+:host {
+    display: block;
+    @include geometry.host-tokens;
+}
+
+.rail-skeleton {
+    @include geometry.stack;
+}
+
+.rail-skeleton__header {
+    @include geometry.header-box;
+    justify-content: flex-start;
+}
+
+.rail-skeleton__title {
+    @include shimmer.block(6px);
+    width: 180px;
+    max-width: 60%;
+    height: 16px;
+}
+
+.rail-skeleton__track {
+    @include geometry.track-box;
+    @include geometry.scrollbar-room($stand-in: true);
+    overflow: hidden;
+
+    &[data-layout='channel'] {
+        @include geometry.channel-track-tokens;
+    }
+}
+
+// ── Cover cards ────────────────────────────────────────────────────────────
+.rail-skeleton__card {
+    @include geometry.card-box;
+    @include geometry.card-stack;
+}
+
+.rail-skeleton__art {
+    @include geometry.art-frame;
+    @include shimmer.block(var(--rail-radius));
+}
+
+.rail-skeleton__meta {
+    @include geometry.meta-stack;
+}
+
+.rail-skeleton__line {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+
+    // The title's two reserved lines; the bar sits in the first.
+    &--title {
+        height: geometry.card-title-box();
+        align-items: flex-start;
+        padding-top: calc(
+            (
+                    #{geometry.line-box(
+                            geometry.$card-title-font-size,
+                            geometry.$card-title-line-height
+                        )} -
+                        9px
+                ) /
+                2
+        );
+        box-sizing: border-box;
+    }
+
+    &--meta {
+        height: geometry.line-box(
+            geometry.$card-meta-font-size,
+            geometry.$card-meta-line-height
+        );
+    }
+
+    &--channel-name {
+        height: geometry.line-box(
+            geometry.$channel-name-font-size,
+            geometry.$channel-name-line-height
+        );
+    }
+
+    &--channel-now {
+        height: geometry.line-box(
+            geometry.$channel-now-font-size,
+            geometry.$channel-now-line-height
+        );
+    }
+}
+
+.rail-skeleton__bar {
+    @include shimmer.block(999px);
+    width: 82%;
+    height: 9px;
+
+    &--short {
+        width: 56%;
+        height: 8px;
+    }
+
+    &--progress {
+        flex: 1;
+        height: 3px;
+    }
+}
+
+// ── Channel cards ──────────────────────────────────────────────────────────
+.rail-skeleton__card--channel {
+    @include geometry.channel-card-box;
+    @include geometry.channel-stack;
+    background: var(--app-widget-bg, #1e2330);
+}
+
+.rail-skeleton__channel-row {
+    @include geometry.channel-row;
+}
+
+.rail-skeleton__channel-logo {
+    @include geometry.channel-logo-box;
+    @include shimmer.block(8px);
+}
+
+.rail-skeleton__channel-meta {
+    @include geometry.channel-meta-stack;
+}
+
+// Not shown on the rail's channel cards either.
+.rail-skeleton__channel-progress-row {
+    @include geometry.channel-progress-row-box;
+    display: none;
+}
+
+// ── A phone held upright: the rail's phone boxes (`dashboard-rail-phone.scss`)
+@media #{geometry.$phone-media} {
+    :host {
+        @include geometry.phone-host-tokens;
+    }
+
+    .rail-skeleton {
+        gap: geometry.$phone-stack-gap;
+    }
+
+    .rail-skeleton__track {
+        @include geometry.phone-track-box;
+
+        &[data-layout='channel'] {
+            @include geometry.phone-channel-track-tokens;
+        }
+    }
+
+    .rail-skeleton__card--channel {
+        padding: 0;
+        gap: 5px;
+        background: none;
+        border-radius: 0;
+    }
+
+    .rail-skeleton__channel-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 5px;
+    }
+
+    .rail-skeleton__channel-logo {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 10;
+        border-radius: var(--rail-radius);
+    }
+}

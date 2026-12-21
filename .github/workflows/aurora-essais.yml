@@ -1,0 +1,176 @@
+name: 'Aurora — tous les essais'
+
+# Aurora est fondé sur IPTVnator (licence MIT, voir LICENSE.md ; le nom et le logo d'IPTVnator ne sont pas les nôtres :
+# TRADEMARK.md). Ce dépôt est un instantané du code, envoyé une fois par nuit : chaque envoi rejoue ici TOUS les essais
+# (lint, types, jest, les e2e web et Electron) sur les serveurs de GitHub, à la place du PC.
+# Adapté de .github/workflows/e2e-tests.yaml d'IPTVnator : Windows seul (l'app tourne sous Windows, et les captures de
+# référence des e2e web sont celles de win32), et plus de tranches pour Electron (103 min d'un bout à l'autre à 1 worker).
+# Chaque essai tombé se lit dans les annotations du run (le reporter « github » de Playwright), sans connexion ; le
+# détail (results.json, traces) dans les artefacts de 7 jours.
+
+on:
+    push:
+        branches:
+            - master
+    workflow_dispatch:
+
+# Un envoi neuf rend l'ancien inutile : seul le dernier instantané compte.
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+env:
+    CI: true
+    NX_SKIP_NX_CACHE: true
+    NX_NO_CLOUD: true
+    NX_DAEMON: false
+
+jobs:
+    verifs:
+        name: Lint, types et jest
+        runs-on: windows-latest
+        timeout-minutes: 90
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              id: install
+              run: pnpm install --frozen-lockfile
+
+            # Chaque étape joue même si la précédente est tombée : un run dit tout d'un coup.
+            - name: Lint de tous les projets
+              if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+              run: pnpm exec nx run-many --target=lint --all --output-style=static
+
+            - name: Types de l'app (web, backend, faux serveurs)
+              if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+              run: pnpm run typecheck:ci
+
+            - name: Types des specs
+              if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+              run: pnpm run typecheck:spec
+
+            - name: Jest, tous les projets
+              if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+              run: pnpm run test:unit:ci
+
+    electron-e2e:
+        name: Electron E2E (${{ matrix.shard }}/10)
+        runs-on: windows-latest
+        timeout-minutes: 60
+        env:
+            IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
+            PLAYWRIGHT_JSON_OUTPUT_FILE: dist/test-results/electron-backend-e2e/results.json
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            # La suite pilote Electron par _electron de Playwright : aucun navigateur à installer.
+            - name: Run Electron E2E Tests
+              run: pnpm nx run electron-backend-e2e:e2e --output-style=static -- --shard=${{ matrix.shard }}/10 --reporter=list,github,json
+
+            - name: Upload Electron Test Results
+              if: ${{ failure() }}
+              uses: actions/upload-artifact@v7
+              with:
+                  name: electron-e2e-${{ matrix.shard }}
+                  path: |
+                      dist/test-results/electron-backend-e2e/
+                  if-no-files-found: ignore
+                  retention-days: 7
+
+    web-e2e:
+        name: Web E2E Chromium (${{ matrix.shard }}/4)
+        runs-on: windows-latest
+        timeout-minutes: 60
+        env:
+            PLAYWRIGHT_JSON_OUTPUT_FILE: dist/test-results/web-e2e/results.json
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2, 3, 4]
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Install Chromium
+              run: pnpm exec playwright install chromium
+
+            - name: Run Web E2E Tests
+              run: pnpm nx run web-e2e:e2e --output-style=static -- --project=chromium --shard=${{ matrix.shard }}/4 --reporter=list,github,json
+
+            - name: Upload Web Test Results
+              if: ${{ failure() }}
+              uses: actions/upload-artifact@v7
+              with:
+                  name: web-e2e-${{ matrix.shard }}
+                  path: |
+                      dist/test-results/web-e2e/
+                      dist/.playwright/apps/web-e2e/
+                  if-no-files-found: ignore
+                  retention-days: 7
+
+    telephone-synchro-e2e:
+        name: E2E du téléphone relié au PC
+        runs-on: windows-latest
+        timeout-minutes: 60
+        env:
+            IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Install Chromium
+              run: pnpm exec playwright install chromium
+
+            - name: Run source-sync E2E
+              run: pnpm nx run electron-backend-e2e:source-sync --output-style=static -- --reporter=list,github

@@ -1,0 +1,290 @@
+import {
+    computed,
+    Injectable,
+    InjectionToken,
+    Signal,
+    signal,
+    Type,
+} from '@angular/core';
+import { SHEET_BAR_BAND, SHEET_UNDER_BAR_MEDIA } from './sheet-under-bar';
+
+/**
+ * The old Aurora's Films page opened on its showcase, the home page's
+ * ("films on garde comme l'ancien avec la vitrine", Hugo, 17 Nov 2026 at
+ * 13:22): the titles rotating full width under the bar, then the page title,
+ * then the categories beside the grid.
+ *
+ * The catalogue page cannot import the workspace's showcase (Nx boundaries:
+ * portal-shared never depends on the workspace), so the app hands it a loader
+ * here. Lazy, so the showcase's code stays in the home page's chunk and
+ * opening the app loads nothing more. Null where nothing can fill it (the
+ * PWA keeps no catalogue database): the page then keeps its featured title.
+ */
+export interface CatalogShowcaseLoader {
+    (): Promise<Type<unknown>>;
+    /**
+     * The component once a load has resolved, else null. `import()` answers
+     * after the page's first frame even when the code is there already: the
+     * page takes the component from here first, so the showcase heads it from
+     * its first render instead of pushing the title and cards down (R1).
+     */
+    readonly loaded?: () => Type<unknown> | null;
+}
+
+export const CATALOG_SHOWCASE =
+    new InjectionToken<CatalogShowcaseLoader | null>('CATALOG_SHOWCASE', {
+        factory: () => null,
+    });
+
+/** The inputs the catalogue page gives the showcase component. A type, not
+ * an interface: `ngComponentOutletInputs` takes a `Record<string, unknown>`,
+ * which only a type literal satisfies (the build's template check, TS2322). */
+export type CatalogShowcaseInputs = {
+    readonly playlistId: string;
+    readonly contentType: 'vod' | 'series';
+    /**
+     * Changes when the page's catalogue may have changed (the cards it has
+     * loaded): the showcase reads its titles again while it lacks some.
+     */
+    readonly revision: number;
+    /**
+     * The page's catalogue is still loading (an account being imported): the
+     * showcase keeps its skeleton meanwhile, rather than nothing, then its
+     * full height at once (3R-TEL-FILMS-SAUT-IMPORT-F5).
+     */
+    readonly importing: boolean;
+};
+
+/**
+ * A command of the workspace the Films toolbar shows as one of the old
+ * Aurora's buttons (T7a F4, films.md § 2.2): the same function as where the
+ * workspace offers it, run from the page that cannot import it.
+ */
+export interface CatalogShowcaseCommand {
+    readonly run: () => void;
+    readonly enabled: Signal<boolean>;
+    /** True while its work runs: the old "Refresh" read "Maj…", spinning. */
+    readonly busy?: Signal<boolean>;
+    /**
+     * A number the button carries, `null` for none: the old « Catégories
+     * (N) », lit while some categories are masked (C69 A, films.md § 2.2).
+     */
+    readonly count?: Signal<number | null>;
+}
+
+/** The commands the workspace lends the Films toolbar. */
+export type CatalogShowcaseCommandSlot = 'refresh' | 'manageCategories';
+
+/** One category of the workspace's column, as a pill of the Films page. */
+export interface CatalogShowcaseCategory {
+    /** The category's id, as text. */
+    readonly id: string;
+    /** The name the column shows. */
+    readonly label: string;
+}
+
+/**
+ * The workspace's categories column, lent to the Films page on a phone held
+ * upright (T-CATEGORIES-PASTILLES; Hugo, 7 Dec 2026 at 21:10, #2184): its
+ * mock heads the tools with one row of pills — « Catégories (N) », « Tout »,
+ * then each category in the column's order. Lent there only: on the PC the
+ * column stands beside the grid, and the page draws no pill.
+ */
+export interface CatalogShowcaseCategories {
+    /** The column's categories, in its order, without « Tout ». */
+    readonly items: Signal<readonly CatalogShowcaseCategory[]>;
+    /** The chosen category's id, `null` for « Tout ». */
+    readonly chosenId: Signal<string | null>;
+    /** How many categories `items` holds. */
+    readonly count: Signal<number>;
+    /** Shows a category's titles, as touching it in the column; `null`: all. */
+    choose(id: string | null): void;
+    /** Opens the whole column. */
+    openList(): void;
+}
+
+/**
+ * What the catalogue page tells the workspace shell while it lays out as the
+ * old Aurora's: the shell then runs the page under the bar and places its
+ * categories column below the showcase and the title, the column rising with
+ * the grid's scroll until it stays under the bar.
+ */
+@Injectable({ providedIn: 'root' })
+export class CatalogShowcaseLayoutService {
+    /** The account's "Refresh", lent by the shell. */
+    readonly refresh = signal<CatalogShowcaseCommand | null>(null);
+    /** The categories column's "Manage categories", lent by its sidebar. */
+    readonly manageCategories = signal<CatalogShowcaseCommand | null>(null);
+    /** The column's categories as pills, lent on a phone held upright only. */
+    readonly categories = signal<CatalogShowcaseCategories | null>(null);
+    /** True while a catalogue page shows the showcase layout. */
+    readonly active = signal(false);
+    /** Height, in px, of what runs above the categories (showcase + title). */
+    readonly leadHeight = signal(0);
+    /** The shell's element, where the column's start is read (`attachShell`). */
+    private shell: HTMLElement | null = null;
+
+    /**
+     * The shell lends the element that carries `--catalog-lead-height`, so a
+     * page's measure moves the column in the very frame it is taken
+     * (`measureLead`). Returns the hand-back, for the shell's teardown.
+     */
+    attachShell(element: HTMLElement): () => void {
+        this.shell = element;
+        return () => {
+            if (this.shell === element) {
+                this.shell = null;
+            }
+        };
+    }
+
+    /**
+     * A page measured what runs above the categories, from its
+     * ResizeObserver. The signal alone moved the column at the next change
+     * detection, a frame after the showcase had been drawn — at least one
+     * frame, and on an app start that reopens Films, as long as the start
+     * kept the main thread busy: the column stood at the top, over the
+     * showcase fading in (3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4),
+     * and 386px too low when a showcase's skeleton left
+     * (3R-COLONNE-CATEGORIES-UNE-IMAGE-EN-RETARD-F5). Written on the shell
+     * here as well: a style set in a ResizeObserver's callback is laid out
+     * and painted in that same frame. The variable is read only under the
+     * shell's `catalog-showcase` class, and the shell's own binding keeps it
+     * afterwards — or removes it when the page leaves that layout.
+     */
+    measureLead(height: number): void {
+        this.leadHeight.set(height);
+        this.shell?.style.setProperty('--catalog-lead-height', `${height}px`);
+    }
+    /**
+     * True when the page itself never scrolls, only its grid — the old
+     * Direct (T12 D3, `notes/ecrans-ancien/direct.md` « Fixe / défile »):
+     * the column then stays where it starts, under the header, as tall as
+     * what remains below it, instead of rising with the page.
+     */
+    readonly fixedLead = signal(false);
+    /** The notices showing right now (`showNotice`). */
+    private readonly notices = signal<ReadonlySet<object>>(new Set());
+    /**
+     * True while a notice heads the catalogue, the Xtream account's "showing
+     * your saved catalog" strip: run under the bar, it would hide behind it,
+     * so the page keeps IPTVnator's layout below the bar meanwhile — as the
+     * shell does under the offline banner (4-29).
+     */
+    readonly noticeAbove = computed(() => this.notices().size > 0);
+    /** The pages whose top is still clear of the bar (`watchTop`). */
+    private readonly clearTops = signal<ReadonlySet<object>>(new Set());
+    /**
+     * C276 a (Hugo, 1 Dec 2026 at 17:49: « 276 A »): with no showcase at its
+     * top — a search (D558), or the showcase still loading — the page's title
+     * starts 20px under the bar, and nothing passes under the bar until the
+     * page scrolls. True meanwhile: the bar then rests, as on the pages below
+     * it (C263 a), and takes its background back once the title goes under.
+     */
+    readonly topClear = computed(() => this.clearTops().size > 0);
+
+    /**
+     * Each page says whether its top is clear of the bar right now. Written
+     * through `update`, never read: called from a page's effect, it must not
+     * make that effect follow the report it writes (it would loop).
+     */
+    setTopClear(owner: object, clear: boolean): void {
+        this.clearTops.update((tops) => {
+            if (tops.has(owner) === clear) {
+                return tops;
+            }
+            const next = new Set(tops);
+            if (clear) {
+                next.add(owner);
+            } else {
+                next.delete(owner);
+            }
+            return next;
+        });
+    }
+
+    /**
+     * Reports `owner`'s top as clear while the window is wide enough for the
+     * page to run under the bar (`SHEET_UNDER_BAR_MEDIA`) and `mark` — a
+     * pixel at the top of the page's title — is still below the bar's band,
+     * the sheet's measure (`SheetUnderBarService.watch`). Returns the
+     * function that stops watching and clears the report.
+     */
+    watchTop(owner: object, mark: Element): () => void {
+        const view = mark.ownerDocument.defaultView;
+        if (
+            typeof view?.matchMedia !== 'function' ||
+            typeof view.IntersectionObserver !== 'function'
+        ) {
+            return () => undefined;
+        }
+        const wide = view.matchMedia(SHEET_UNDER_BAR_MEDIA);
+        let below = false;
+        const decide = () => this.setTopClear(owner, wide.matches && below);
+        const observer = new view.IntersectionObserver(
+            (entries) => {
+                for (const entry of entries) {
+                    below = entry.isIntersecting;
+                }
+                decide();
+            },
+            { rootMargin: `-${SHEET_BAR_BAND}px 0px 0px 0px` }
+        );
+        observer.observe(mark);
+        wide.addEventListener('change', decide);
+        return () => {
+            observer.disconnect();
+            wide.removeEventListener('change', decide);
+            this.setTopClear(owner, false);
+        };
+    }
+
+    /**
+     * Each notice says whether it shows. Several can live at once (the
+     * content gate's strip and "Recently added"'s own): one leaving never
+     * lets go while another still shows.
+     */
+    showNotice(owner: object, shown: boolean): void {
+        const notices = this.notices();
+        if (notices.has(owner) === shown) {
+            return;
+        }
+        const next = new Set(notices);
+        if (shown) {
+            next.add(owner);
+        } else {
+            next.delete(owner);
+        }
+        this.notices.set(next);
+    }
+
+    /**
+     * Lends the toolbar a command until the returned function takes it back;
+     * a later lender's command is never taken back by an earlier one.
+     */
+    lend(
+        slot: CatalogShowcaseCommandSlot,
+        command: CatalogShowcaseCommand
+    ): () => void {
+        this[slot].set(command);
+        return () => {
+            if (this[slot]() === command) {
+                this[slot].set(null);
+            }
+        };
+    }
+
+    /**
+     * Lends the page the column's categories until the returned function
+     * takes them back; as `lend`, a later lender's are never taken back by an
+     * earlier one.
+     */
+    lendCategories(categories: CatalogShowcaseCategories): () => void {
+        this.categories.set(categories);
+        return () => {
+            if (this.categories() === categories) {
+                this.categories.set(null);
+            }
+        };
+    }
+}

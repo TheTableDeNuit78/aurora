@@ -1,0 +1,342 @@
+// ─── The old Aurora's live tiles (T12, D1) ──────────────────────────────────
+// `notes/ecrans-ancien/direct.md` § 2 (`TuileChaine`, styles.css:3284-3456)
+// and the capture `notes/audit-ecrans-1250/ancien/125224.png`, on
+// IPTVnator's grid card, for the live grid only (`auroraTiles`): a 78px
+// card, columns of 320px at least (6 on Hugo's 2 557px capture), 16px apart
+// (`VirtualGrid.tsx:87`); the logo 44px on the page's own black, or the
+// channel's initials; « FR » framed, the number, the name on one line; the
+// programme on air under it, its pulsing dot and its 3px bar. 46px stay
+// free on the right, where the old star sat: IPTVnator's catch-up badge
+// takes that place.
+$ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+
+// The old size pill (direct.md:403-404): the tiles' least width is 320px ×
+// the size's scale — 0.65, 0.8, 1, 1.22 —, IPTVnator's cover-size setting
+// on <html> (`data-cover-size`), the one Films' covers follow.
+:host-context([data-cover-size='xsmall']) {
+    --live-tile-min-width: 208px;
+}
+
+:host-context([data-cover-size='small']) {
+    --live-tile-min-width: 256px;
+}
+
+:host-context([data-cover-size='large']) {
+    --live-tile-min-width: 390px;
+}
+
+:host.grid-list--tiles {
+    .grid-list__grid {
+        grid-template-columns: repeat(
+            auto-fill,
+            minmax(min(var(--live-tile-min-width, 320px), 100%), 1fr)
+        );
+        gap: 16px;
+    }
+
+    .grid-list__grid mat-card.grid-card--tile,
+    .grid-skeleton-card {
+        position: relative;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 13px;
+        box-sizing: border-box;
+        height: 78px;
+        padding: 0 46px 0 24px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--app-widget-bg, #1a1a22);
+    }
+
+    .grid-list__grid mat-card.grid-card--tile {
+        overflow: hidden;
+        color: var(--app-on-surface, #eeeef2);
+        text-align: start;
+        contain-intrinsic-size: auto 78px;
+        transition:
+            background-color 130ms $ease,
+            transform 220ms $ease;
+
+        &:hover {
+            background: var(--app-card-hover-bg, #24242e);
+            transform: translateY(-2px);
+            box-shadow: none;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            transition: none;
+
+            &:hover {
+                transform: none;
+            }
+        }
+    }
+
+    // A favourite channel gone from the catalogue: the old round « ⚠ »
+    // on the tile's corner, its logo faded (`styles.css:3380-3395`).
+    .channel-tile-unavailable {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 1;
+        display: grid;
+        place-items: center;
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.62);
+        color: #f4b740;
+
+        mat-icon {
+            width: 12px;
+            height: 12px;
+            font-size: 12px;
+            line-height: 12px;
+        }
+    }
+
+    mat-card.grid-card--tile.grid-card--unavailable .channel-tile-logo {
+        opacity: 0.55;
+    }
+
+    .channel-tile-logo {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--app-shell-bg, #0e0e12);
+        color: var(--app-faint-color, #8b8b94);
+
+        // The logo over the channel's initials, in the same cell: they show
+        // until it has painted (a late logo left an empty square, 20 Nov
+        // 2026), then hide, so a logo's clear parts never show them.
+        > * {
+            grid-area: 1 / 1;
+        }
+
+        img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            z-index: 1;
+        }
+
+        img.is-loaded + .channel-tile-initials {
+            visibility: hidden;
+        }
+    }
+
+    .channel-tile-initials {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        line-height: 1;
+        color: var(--app-muted-color, #9494a4);
+
+        // The logo's stand-in, drawn rather than written (axe
+        // « label-content-name-mismatch », 20 Nov 2026): the same glyphs at
+        // the same place, no longer words of the tile its name leaves out.
+        &::before {
+            content: attr(data-initials);
+        }
+    }
+
+    .channel-tile-text {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .channel-tile-name {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        min-width: 0;
+        font-size: 15px;
+        font-weight: 500;
+        line-height: 1.5;
+    }
+
+    .channel-tile-prefix {
+        display: inline-block;
+        flex: none;
+        margin: 0;
+        padding: 0 5px;
+        border: 1px solid var(--app-line-strong, #3a3a47);
+        border-radius: 4px;
+        background: var(--app-card-hover-bg, #24242e);
+        color: var(--app-muted-color, #9494a4);
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        line-height: 15px;
+        vertical-align: 1px;
+        white-space: nowrap;
+    }
+
+    .channel-tile-number {
+        flex: none;
+        margin: 0;
+        color: var(--app-faint-color, #8b8b94);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .channel-tile-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    // The old `NowNext` stays in the tile without a programme: one empty
+    // 12px line, which lifts the name above the logo's middle as on the
+    // capture.
+    .channel-tile-now {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        min-height: 18px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--app-muted-color, #9494a4);
+    }
+
+    .channel-tile-now-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .channel-tile-live-dot {
+        flex: none;
+        width: 7px;
+        height: 7px;
+        margin-left: 7px;
+        border-radius: 999px;
+        background: var(--app-live-color, #ff5d67);
+        animation: channel-tile-pulse 1.6s ease-in-out infinite;
+    }
+
+    .channel-tile-bar {
+        display: block;
+        height: 3px;
+        margin-top: 6px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: rgba(238, 238, 242, 0.1);
+    }
+
+    .channel-tile-bar-fill {
+        display: block;
+        height: 100%;
+        border-radius: 999px;
+        // The old `.nnBarreFill`: the iris itself (`--accent`, #7c5cff), not
+        // Aurora's lighter selection colour; only Aurora declares the iris.
+        background: var(
+            --app-iris-focus-ring,
+            var(--app-selection-color, #7c5cff)
+        );
+        transition: width 220ms $ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .channel-tile-live-dot {
+            animation: none;
+        }
+
+        .channel-tile-bar-fill {
+            transition: none;
+        }
+    }
+
+    .channel-tile-catchup {
+        top: 50%;
+        right: 12px;
+        left: auto;
+        transform: translateY(-50%);
+    }
+
+    // The star, top right of the tile (C68 A), on the tile's own colour as
+    // the old `.chaineTuileFav`; the catch-up badge goes down to the bottom
+    // right then.
+    .grid-card-fav {
+        top: 8px;
+        right: 8px;
+        background: transparent;
+    }
+
+    &.grid-list--favorites .channel-tile-catchup {
+        top: auto;
+        bottom: 8px;
+        right: 11px;
+        transform: none;
+    }
+
+    // The skeleton takes the tile's shape: the logo square, one line.
+    .grid-skeleton-thumb {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        aspect-ratio: auto;
+        border: 0;
+        border-radius: 12px;
+    }
+
+    .grid-skeleton-title {
+        flex: 1 1 auto;
+        height: auto;
+        margin: 0;
+        padding: 0;
+    }
+}
+
+// « 4K » after the name of a channel whose category says it (Hugo, 27 Nov
+// 2026 at 12:45), on the tile and on the list view's row: Films' tag
+// (`.grid-card-tag--4k`, grid-list-aurora.scss), on the name's baseline; it
+// never shrinks, a long name ends in « … » before it.
+:host .channel-tile-4k,
+:host .channel-row-4k {
+    flex: none;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: linear-gradient(120deg, #6a5cff, #cd3d80);
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+// 3R-SONDE-ATTENTE-VISIBLE: the channel whose start waits on « Compte plein »
+// (the provider's answer, or our own probe giving its place back): a spinner
+// in its logo's cell, centred over the logo, on a dark round so it reads over
+// any logo. It shows after 300 ms only, so a quick answer never flashes it
+// (under reduced motion the delay stays: a delay is not a motion).
+:host .grid-card-starting {
+    grid-area: 1 / 1;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    animation: grid-card-starting-in 150ms ease-out 300ms forwards;
+}
+
+@keyframes grid-card-starting-in {
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes channel-tile-pulse {
+    50% {
+        opacity: 0.35;
+    }
+}
