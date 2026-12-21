@@ -14,10 +14,13 @@ on:
             - master
     workflow_dispatch:
 
-# Un envoi neuf rend l'ancien inutile : seul le dernier instantané compte.
+# Un envoi par tâche passée (C621 C, Hugo, 22 déc. 2026 à 00:12) : chaque instantané garde SON run entier, jamais annulé par
+# le suivant (cancel-in-progress l'aurait coupé : la tâche fautive ne se retrouverait plus) ; les runs attendent leur tour,
+# un à la fois, dans l'ordre (queue: max, jusqu'à 100 en file — docs.github.com, « Control the concurrency of workflows
+# and jobs », lu le 22 déc. 2026 à 00:11).
 concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}
-    cancel-in-progress: true
+    queue: max
 
 permissions:
     contents: read
