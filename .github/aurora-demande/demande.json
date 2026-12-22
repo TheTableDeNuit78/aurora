@@ -1,0 +1,53 @@
+{
+ "source": "82f8cf353da6586c3713964be6c60fe5e64bfcf0",
+ "lots": [
+  "f1",
+  "retirer-pays.json"
+ ],
+ "base": "c2bc12951aec7a23b8f2126bc9a81bdd4b7b3662",
+ "copie": "f1",
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/web/src/app/search-before-typing/search-before-typing-phone.spec.ts",
+   "apps/web/src/app/search-before-typing/search-before-typing.component.spec.ts",
+   "libs/portal/shared/util/src/lib/account-title-countries.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-sheet-countries.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-empty.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "apps/web/src/app/search-before-typing/search-before-typing.component.spec.ts",
+   "libs/portal/shared/util/src/lib/account-title-countries.service.spec.ts",
+   "libs/portal/shared/util/src/lib/account-title-countries.service.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-title-lookups.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec-helpers.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts"
+  ]
+ }
+}

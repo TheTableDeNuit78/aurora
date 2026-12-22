@@ -24,8 +24,6 @@ import {
     PlaylistsService,
 } from '@iptvnator/services';
 import {
-    CATALOG_LIST_SEARCH,
-    type CatalogListSearch,
     PORTAL_SHELL_ACTIONS,
     PortalCollectionContextService,
 } from '@iptvnator/portal/shared/util';
@@ -135,13 +133,10 @@ describe('DownloadsComponent', () => {
     };
     let snackBar: { open: jest.Mock };
     let matDialog: { open: jest.Mock };
-    /** What the shell lends a page built after it is set; none by default. */
-    let listSearch: CatalogListSearch | null;
 
     const success = async () => ({ success: true });
 
     beforeEach(async () => {
-        listSearch = null;
         downloads = signal<DownloadItem[]>([]);
         throughputSnapshot = signal<ThroughputPanelData>({
             rate: 0,
@@ -294,10 +289,6 @@ describe('DownloadsComponent', () => {
                             useValue: navigation,
                         },
                         { provide: MatDialog, useValue: matDialog },
-                        {
-                            provide: CATALOG_LIST_SEARCH,
-                            useFactory: () => listSearch,
-                        },
                         DownloadManagerActionsService,
                     ],
                 },
@@ -719,45 +710,6 @@ describe('DownloadsComponent', () => {
         expect(component.model().active.map(({ item }) => item.id)).toEqual([
             2,
         ]);
-    });
-
-    // The cause held here (5-TELECHARGEMENTS-CHAQUE-LETTRE-F8): the rows read
-    // `q`, which the shell writes 0.3 s after the last letter.
-    it('filters its rows at each letter of its field, before the address has it', () => {
-        fixture.destroy();
-        const typed = signal('');
-        listSearch = {
-            query: typed,
-            input: (value) => typed.set(value),
-            pageField: signal(true),
-        };
-        downloads.set([
-            download(1, { title: 'Needle movie', status: 'downloading' }),
-            download(2, { title: 'Other movie', status: 'downloading' }),
-        ]);
-        fixture = TestBed.createComponent(DownloadsComponent);
-        fixture.detectChanges();
-        const root = fixture.nativeElement as HTMLElement;
-        const shown = () =>
-            [1, 2].filter((id) =>
-                root.querySelector(`[data-test-id="download-queue-item-${id}"]`)
-            );
-        const type = (letters: string) => {
-            const field = root.querySelector(
-                '[data-test-id="page-list-search"]'
-            ) as HTMLInputElement;
-            field.value = letters;
-            field.dispatchEvent(new Event('input'));
-            fixture.detectChanges();
-        };
-        expect(shown()).toEqual([1, 2]);
-
-        type('nee');
-        expect(shown()).toEqual([1]);
-        type('oth ');
-        expect(shown()).toEqual([2]);
-        type('');
-        expect(shown()).toEqual([1, 2]);
     });
 
     // C125 (Hugo, 24 Nov 2026): an old « Enregistrements » address

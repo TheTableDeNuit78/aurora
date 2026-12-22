@@ -289,6 +289,9 @@ async function essayer(serie) {
         adb('shell', 'input', 'swipe', `${large / 2}`, `${Math.round(haut * 0.93)}`, `${large / 2}`, `${Math.round(haut * 0.15)}`, '400');
         await attendre(2000);
     }
+    // la liste s'ouvre en glissant : la photo attend que l'icône y soit, puis que rien ne bouge
+    for (const fin = Date.now() + 10000; Date.now() < fin && !mots().some((m) => m.mot === 'Aurora'); ) await attendre(500);
+    await attendre(1000);
     await photo('icône', mots().find((m) => m.mot === 'Aurora')?.place);
     adb('shell', 'input', 'keyevent', 'HOME');
     await attendre(1000);
@@ -351,8 +354,18 @@ async function essayer(serie) {
         const voulus = ['load_error_title', 'server_error'].map(texte);
         fermer();
         adb('reverse', '--remove-all');
-        const pris = [43330, 43331, 43332, 43333, 43334].map((p) => adb('reverse', `tcp:${p}`, 'tcp:9'));
+        const pris = [];
         try {
+            for (const p of [43330, 43331, 43332, 43333, 43334]) {
+                // l'app tuée tient encore son port un instant : il n'était pas pris, et la page s'ouvrait (run 51180155865, 22 déc.)
+                let r;
+                for (const fin = Date.now() + 90000; Date.now() < fin; await attendre(500)) {
+                    r = adb('reverse', `tcp:${p}`, 'tcp:9');
+                    if (!/error/i.test(r)) break;
+                }
+                vrai(!/error/i.test(r), `le port ${p} ne se prend pas : ${r}`);
+                pris.push(r);
+            }
             lancer('-W');
             let vus = [];
             for (const fin = Date.now() + 25000; Date.now() < fin; await attendre(500)) {

@@ -16,6 +16,7 @@ import {
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
 import {
+    AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_EVENT,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
@@ -296,6 +297,55 @@ describe('PlayingStreamsService (compte plein)', () => {
             refusedUrl,
             'http://x/live/u/p/3.ts',
         ]);
+    });
+
+    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35): the
+    // film a parent cut was counted as his for six minutes, and hid them.
+    it('counts no place for a film its provider cut, open or stopped, until it opens again', () => {
+        const streams = TestBed.inject(PlayingStreamsService);
+        const film = 'http://x/movie/u/p/42.mkv';
+        const kept = () => JSON.stringify(Object.values({ ...localStorage }));
+        const stopFilm = streams.begin(film, () => 1_000);
+        streams.begin('http://x/live/u/p/3.ts', () => 1_000);
+        streams.answered(film, 1_000);
+        expect(kept()).toContain('42.mkv');
+
+        expect(streams.withoutPlaceNow()).toEqual([]);
+
+        streams.placeLost(film);
+        expect(streams.lostUrls()).toEqual([film]);
+        expect(streams.placesHeld()).toEqual(['http://x/live/u/p/3.ts']);
+        // What the phone tells its PC (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1).
+        expect(streams.withoutPlaceNow()).toEqual([film]);
+        // Still on screen, with its message.
+        expect(streams.playingUrls()).toContain(film);
+        // Neither for the next run (C319 b), nor as an answered failure.
+        expect(kept()).not.toContain('42.mkv');
+        expect(streams.answeredWithin(60_000, 2_000)).toEqual([]);
+
+        // Another player holds a place with the same address.
+        const stopOther = streams.begin(film, () => 1_500);
+        expect(streams.withoutPlaceNow()).toEqual([]);
+        streams.refused(film);
+        expect(streams.withoutPlaceNow()).toEqual([film]);
+        stopOther();
+        expect(streams.withoutPlaceNow()).toEqual([film]);
+
+        stopFilm();
+        expect(streams.lostUrls()).toEqual([]);
+        expect(streams.withoutPlaceNow()).toEqual([]);
+        expect(streams.stoppedWithin(60_000, 2_000)).toEqual([]);
+
+        // Opened again after a cut: his place, and his stop.
+        const stopAgain = streams.begin(film, () => 3_000);
+        streams.placeLost(film);
+        streams.placeBack(film);
+        expect(streams.lostUrls()).toEqual([]);
+        expect(streams.withoutPlaceNow()).toEqual([]);
+        expect(streams.placesHeld()).toContain(film);
+        expect(kept()).toContain('42.mkv');
+        stopAgain();
+        expect(streams.stoppedWithin(60_000, 4_000)).toEqual([film]);
     });
 
     it('notes a refusal at the first request only — a 4xx or 5xx on the address or its own playlist, or no answer at all, nothing shown', () => {
@@ -855,13 +905,16 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
 
 describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => {
     const PHONE = 'http://x/live/u/p/7.ts';
-    const tell = (urls: unknown) => {
-        (window as unknown as Record<string, unknown>)[
-            AURORA_ELSEWHERE_PLAYING_GLOBAL
-        ] = urls;
+    const tell = (urls: unknown, lost?: unknown) => {
+        const page = window as unknown as Record<string, unknown>;
+        page[AURORA_ELSEWHERE_PLAYING_GLOBAL] = urls;
+        page[AURORA_ELSEWHERE_LOST_GLOBAL] = lost;
         window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
     };
     afterEach(() => {
+        delete (window as unknown as Record<string, unknown>)[
+            AURORA_ELSEWHERE_LOST_GLOBAL
+        ];
         delete (window as unknown as Record<string, unknown>)[
             AURORA_ELSEWHERE_PLAYING_GLOBAL
         ];
@@ -890,6 +943,17 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
         stop();
         tell([]);
         expect(anywhere.playingNow()).toEqual([]);
+    });
+
+    it('tells apart what holds no place on the phone, and still counts it for the pause (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1)', () => {
+        const anywhere = TestBed.inject(PlayingAnywhereService);
+        const film = 'http://x/movie/u/p/42.mkv';
+        tell([PHONE, film], [film]);
+        expect(anywhere.elsewhereHeldNow()).toEqual([PHONE]);
+        expect(anywhere.elsewhereNow()).toEqual([PHONE, film]);
+        expect(anywhere.playingNow()).toEqual([PHONE, film]);
+        tell([PHONE, film]);
+        expect(anywhere.elsewhereHeldNow()).toEqual([PHONE, film]);
     });
 
     it("keeps this app's stops only: the phone's are someone else's for a 407", () => {
