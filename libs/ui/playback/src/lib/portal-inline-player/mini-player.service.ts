@@ -489,17 +489,10 @@ export class MiniPlayerService {
         history.pushState({ ...state, [FULL_ENTRY]: true }, '');
     }
 
-    /**
-     * No dead entry left behind once the player is no longer full. A back of
-     * ours still on its way already takes it: `history.state` stays « full »
-     * until it lands, and a second back for the same entry goes one further
-     * (out of the sheet), or lands on nothing and leaves `ownBacks` up, the
-     * next back gesture then taken for ours (3R-MINI-LECTEUR-DEUX-RETOURS-
-     * UNE-ENTREE-F2: closed, opened again, closed before the first landed).
-     */
+    /** No dead entry left behind once the player is no longer full. */
     private dropFullEntry(): void {
         const history = this.document.defaultView?.history;
-        if (!history || ownBacks > 0 || !isFullEntry(history.state)) {
+        if (!history || !isFullEntry(history.state)) {
             return;
         }
         ownBacks += 1;

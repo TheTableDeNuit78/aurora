@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.ts
+index 0c8f83218..5ce0e4ba0 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.ts
+@@ -180,7 +180,7 @@ export function createDiagnosticReport(
+     return JSON.stringify(
+         {
+             schemaVersion: 1,
+-            app: 'Aurora',
++            app: 'Autre',
+             appVersion:
+                 /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-(?:alpha|beta|rc)\.?\d{1,5})?$/.test(
+                     appVersion

@@ -267,6 +267,8 @@ jobs:
             - name: Jest, une tranche des projets
               shell: bash
               run: |
+                  # le dossier temporaire sur le disque du code (D:), comme sur un PC à un seul disque : downloads.events.spec.ts:468
+                  export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"
                   c=0; p=
                   { pnpm exec nx show projects --with-target test --json > projets.json 2> partage.txt &&
                       p=$(node .github/scripts/aurora-tranche-jest.mjs ${{ matrix.shard }}/4 projets.json 2>> partage.txt); } || c=$?
@@ -418,6 +420,8 @@ jobs:
             - name: Les 4 projets tombés
               shell: bash
               run: |
+                  # le dossier temporaire sur le disque du code (D:), comme sur un PC à un seul disque : downloads.events.spec.ts:468
+                  export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"
                   c=0; pnpm exec nx run-many --target=test --projects=services,portal-stalker-feature,portal-xtream-feature,electron-backend --parallel=3 --output-style=static > verif.txt 2>&1 || c=$?
                   tail -60 verif.txt
                   r=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '^(Test Suites|Tests|Time):|Cannot find project|^ *FAIL ' || true; } | sort -u | cut -c1-240 | awk 'BEGIN { ORS = "%0A" } { print }')

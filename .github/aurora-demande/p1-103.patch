@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-speed-test.ts b/apps/electron-backend/src/app/events/database/download-speed-test.ts
+index 88938c905..756dd2ab8 100644
+--- a/apps/electron-backend/src/app/events/database/download-speed-test.ts
++++ b/apps/electron-backend/src/app/events/database/download-speed-test.ts
+@@ -199,7 +199,7 @@ export function speedTestRequest(
+                     ? await latestCatalogueFilm(db, playlistId)
+                     : null);
+             if (!target) return { ok: false, reason: 'nothing-to-test' };
+-            if (controller.signal.aborted) {
++            if (target.url) {
+                 return { ok: false, reason: 'failed' };
+             }
+             const measured = await measure(target.url, target.headers, {

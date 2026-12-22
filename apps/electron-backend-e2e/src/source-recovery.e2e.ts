@@ -90,15 +90,16 @@ async function openForm(page: Page, method: RegExp) {
     return dialog;
 }
 
-test('M3U URL without an optional title keeps its URL-derived name', async ({
+test('M3U URL without an optional title keeps its URL-derived name; an M3U error keeps input, pending submit is single-flight, Cancel retires late IPC; Stalker Cancel retires discovery, category Retry preserves the selection', async ({
     dataDir,
-}) => {
+}, testInfo) => {
+    test.setTimeout(120_000);
     const source = await faultSource();
     source.state.m3u = 'ok';
     const launched = await launchElectronApp(dataDir);
     const page = launched.mainWindow;
     try {
-        const dialog = await openForm(page, /M3U URL/);
+        let dialog = await openForm(page, /M3U URL/);
         await dialog
             .getByRole('textbox', { name: /Playlist URL/ })
             .fill(source.origin + '/list.m3u');
@@ -110,25 +111,17 @@ test('M3U URL without an optional title keeps its URL-derived name', async ({
         await expect(dialog).toBeHidden();
         await openBarTab(page, 'Sources');
         await expect(page.locator('app-source-row')).toHaveCount(1);
-        await expect(page.locator('app-source-row')).toContainText('list.m3u');
-    } finally {
-        await closeElectronApp(launched);
-        source.release();
-        await source.close();
-    }
-});
+        // Its name alone: the row also shows the address, which says it too.
+        await expect(
+            page.locator('app-source-row .source-row__name')
+        ).toHaveText('list.m3u');
 
-test('M3U error keeps input, pending submit is single-flight, Cancel retires late IPC', async ({
-    dataDir,
-}, testInfo) => {
-    const source = await faultSource();
-    const launched = await launchElectronApp(dataDir);
-    const { mainWindow: page } = launched;
-    try {
-        let dialog = await openForm(page, /M3U URL/);
+        // The list missing, then slow and cancelled, then there.
+        source.state.m3u = 'missing';
+        dialog = await openForm(page, /M3U URL/);
         await dialog
             .getByRole('textbox', { name: /Playlist URL/ })
-            .fill(source.origin + '/list.m3u');
+            .fill(source.origin + '/list.m3u?again');
         await dialog
             .getByRole('textbox', { name: 'Playlist title' })
             .fill('Preserved draft');
@@ -170,7 +163,7 @@ test('M3U error keeps input, pending submit is single-flight, Cancel retires lat
         ).toHaveValue('');
         await dialog
             .getByRole('textbox', { name: /Playlist URL/ })
-            .fill(source.origin + '/list.m3u');
+            .fill(source.origin + '/list.m3u?again');
         await dialog
             .getByRole('textbox', { name: 'Playlist title' })
             .fill('Committed once');
@@ -181,28 +174,19 @@ test('M3U error keeps input, pending submit is single-flight, Cancel retires lat
         );
         await expect(dialog).toBeHidden();
         await openBarTab(page, 'Sources');
-        await expect(page.locator('app-source-row')).toHaveCount(1);
-        await expect(page.locator('app-source-row')).toContainText(
-            'Committed once'
+        // The first list and this one: the cancelled submit added nothing.
+        const rows = page.locator('app-source-row');
+        await expect(rows).toHaveCount(2);
+        await expect(rows.filter({ hasText: 'Committed once' })).toHaveCount(1);
+        await expect(rows.filter({ hasText: 'Preserved draft' })).toHaveCount(
+            0
         );
-    } finally {
-        await closeElectronApp(launched);
-        source.release();
-        await source.close();
-    }
-});
 
-test('Stalker Cancel retires discovery, category Retry preserves the selection', async ({
-    dataDir,
-}, testInfo) => {
-    const source = await faultSource();
-    const launched = await launchElectronApp(dataDir);
-    const { mainWindow: page } = launched;
-    try {
+        source.state.waiting = 0;
         source.state.holdDiscovery = true;
         // « Stalker portals » first: off by default (C546 D).
         await showStalkerPortals(page);
-        let dialog = await openForm(page, /Stalker portal/);
+        dialog = await openForm(page, /Stalker portal/);
         const fill = async (title: string) => {
             await dialog.locator('#title').fill(title);
             await dialog

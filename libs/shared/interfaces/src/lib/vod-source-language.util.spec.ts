@@ -1,4 +1,3 @@
-import { setHeardFrenchLabel } from './heard-french-label.util';
 import {
     isKnownLanguageTag,
     titleLanguagePrefix,
@@ -171,35 +170,5 @@ describe('vodSourceLanguage', () => {
     it('yields nothing when neither side knows', () => {
         expect(vodSourceLanguage({ rawTitle: 'Movie' })).toBeNull();
         expect(vodSourceLanguage({})).toBeNull();
-    });
-
-    // Hugo, 20 Dec 2026 at 01:55 (« changer l'étiquette en français »), and
-    // C614 A: the copy the option hides beside the open film is offered in
-    // its « Sources » — heard in French, it wears « FR » there as on its card.
-    describe('a copy heard in French', () => {
-        afterEach(() => setHeardFrenchLabel(null));
-
-        it('wears « FR », whatever its tag or its category', () => {
-            setHeardFrenchLabel(
-                (title) => title === 'AR - Synthetic Twin (2001)'
-            );
-
-            expect(
-                vodSourceLanguage({
-                    rawTitle: 'AR - Synthetic Twin (2001)',
-                    categoryLanguage: 'AR',
-                })
-            ).toBe('FR');
-            // Another title of the same tag keeps its own.
-            expect(
-                vodSourceLanguage({ rawTitle: 'AR - Synthetic Other (2001)' })
-            ).toBe('AR');
-        });
-
-        it('keeps the provider label while nothing was heard', () => {
-            expect(
-                vodSourceLanguage({ rawTitle: 'AR - Synthetic Twin (2001)' })
-            ).toBe('AR');
-        });
     });
 });

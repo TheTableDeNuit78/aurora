@@ -12,14 +12,6 @@ import type { Page, Request, TestInfo } from '@playwright/test';
  *
  * Un fichier refusé se dit déjà (`lost-stylesheets.ts`) ; celui qui ne répond
  * jamais ne lève aucun événement : il reste ici, avec son âge.
- *
- * R33 (la 1, 21 déc. 2026) — l'app démarrée aussi. Deux des huit pages
- * bloquées de ce passage avaient démarré : le portail Stalker ajouté, la
- * navigation vers lui n'a jamais fini, l'adresse restée sur l'Accueil. Cette
- * route n'attend que du code (`stalker-feature.routes.ts`, ni garde ni
- * résolveur) ; rien ne disait lequel. Un script de l'app en attente depuis plus
- * de 10 s se dit maintenant à la fin d'un essai tombé, l'écran de démarrage
- * parti : le serveur local répond en moins d'une seconde, même sous la charge.
  */
 
 /** La base où `@ngx-pwa/local-storage` range les réglages de l'app. */
@@ -28,15 +20,13 @@ const BASE_DES_REGLAGES = 'ngStorage';
 const DELAI_DE_LA_BASE = 2_000;
 /** Une page figée ne répond à rien : la fin de l'essai ne l'attend pas plus. */
 const DELAI_DE_LA_PAGE = 5_000;
-/** L'app démarrée, un script plus vieux que ça ne viendra plus (R33). */
-const CODE_EN_RETARD_MS = 10_000;
 
 /**
  * Suit les scripts de l'app que `page` attend encore ; la fonction rendue les
- * dit, les plus vieux d'abord — ceux en route depuis au moins `depuisMs`. Un
- * script en https n'est pas à elle (une bande-annonce incrustée).
+ * dit, les plus vieux d'abord. Un script en https n'est pas à elle (une
+ * bande-annonce incrustée).
  */
-export function suivreLesScripts(page: Page): (depuisMs?: number) => string[] {
+export function suivreLesScripts(page: Page): () => string[] {
     const enRoute = new Map<Request, number>();
     page.on('request', (requete) => {
         if (
@@ -48,15 +38,11 @@ export function suivreLesScripts(page: Page): (depuisMs?: number) => string[] {
     });
     page.on('requestfinished', (requete) => enRoute.delete(requete));
     page.on('requestfailed', (requete) => enRoute.delete(requete));
-    return (depuisMs = 0) => {
-        const maintenant = Date.now();
-        return [...enRoute]
-            .filter(([, depart]) => maintenant - depart >= depuisMs)
-            .map(
-                ([requete, depart]) =>
-                    `${requete.url()} (${((maintenant - depart) / 1000).toFixed(1)} s)`
-            );
-    };
+    return () =>
+        [...enRoute].map(
+            ([requete, depart]) =>
+                `${requete.url()} (${((Date.now() - depart) / 1000).toFixed(1)} s)`
+        );
 }
 
 /**
@@ -105,38 +91,19 @@ async function lireLeDemarrage({
 }
 
 /**
- * L'app démarrée (R33) : les scripts en retard, s'il y en a, dans l'annotation
- * « code-sans-reponse » et sa ligne. Une page fermée entre-temps : rien.
- */
-function direLeCodeSansReponse(
-    page: Page,
-    testInfo: TestInfo,
-    enRetard: string[]
-): void {
-    if (!enRetard.length || page.isClosed()) {
-        return;
-    }
-    const description = `l'app démarrée, scripts sans réponse depuis plus de ${CODE_EN_RETARD_MS / 1000} s : ${enRetard.join(', ')}`;
-    testInfo.annotations.push({ type: 'code-sans-reponse', description });
-    console.warn(`CODE SANS RÉPONSE : ${description}`);
-}
-
-/**
  * À la fin d'un essai tombé : l'annotation « demarrage-bloque », et sa ligne
- * dans la sortie ; l'app démarrée, « code-sans-reponse » si un de ses scripts
- * est en retard. Elle ne fait jamais tomber un essai.
+ * dans la sortie. Elle ne fait jamais tomber un essai.
  */
 export async function direLeDemarrageBloque(
     page: Page,
     testInfo: TestInfo,
-    scriptsEnRoute: (depuisMs?: number) => string[]
+    scriptsEnRoute: () => string[]
 ): Promise<void> {
     if (testInfo.status === testInfo.expectedStatus || page.isClosed()) {
         return;
     }
     // Lus avant la page : la lire prend jusqu'à 5 s.
     const scripts = scriptsEnRoute();
-    const enRetard = scriptsEnRoute(CODE_EN_RETARD_MS);
     let minuterie: ReturnType<typeof setTimeout> | undefined;
     const demarrage = await Promise.race([
         page
@@ -152,7 +119,6 @@ export async function direLeDemarrageBloque(
     ]);
     clearTimeout(minuterie);
     if (!demarrage) {
-        direLeCodeSansReponse(page, testInfo, enRetard);
         return;
     }
     const attendus = scripts.length

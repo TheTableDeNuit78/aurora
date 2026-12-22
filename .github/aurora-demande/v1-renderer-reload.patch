@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/app.ts b/apps/electron-backend/src/app/app.ts
+index 3e5dbeda3..29f7b1521 100644
+--- a/apps/electron-backend/src/app/app.ts
++++ b/apps/electron-backend/src/app/app.ts
+@@ -369,7 +369,7 @@ export default class App {
+             const route = resolveRoutedRendererUrl(url, rendererIndexPath);
+ 
+             if (route !== null) {
+-                restoreRendererRoute(App.mainWindow, rendererIndexPath, route);
++                restoreRendererRoute(App.mainWindow, rendererIndexPath, '');
+                 return;
+             }
+         }

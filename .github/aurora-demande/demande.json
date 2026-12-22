@@ -1,0 +1,220 @@
+{
+ "source": "922bd89fda2c716eb204ca7d7893f0011d5323d7",
+ "lots": [
+  "73c673028c..922bd89fda"
+ ],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/downloads-speed-test.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/epg-xz.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/playback-diagnostic-layout.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/renderer-reload.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "v1-aurora-live-account-in-use",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-downloads-speed-test",
+   "e2e": "apps/electron-backend-e2e/src/downloads-speed-test.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-epg-xz",
+   "e2e": "apps/electron-backend-e2e/src/epg-xz.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-playback-diagnostic-layout",
+   "e2e": "apps/electron-backend-e2e/src/playback-diagnostic-layout.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-playlist-auto-refresh",
+   "e2e": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-renderer-reload",
+   "e2e": "apps/electron-backend-e2e/src/renderer-reload.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "p1-102",
+   "e2e": "apps/electron-backend-e2e/src/downloads-speed-test.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "downloads-speed-test, avant tout téléchargement : « rien à tester » devient une panne",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/downloads-speed-test.e2e.ts",
+    "de": 57,
+    "a": 63
+   }
+  },
+  {
+   "id": "p1-103",
+   "e2e": "apps/electron-backend-e2e/src/downloads-speed-test.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "downloads-speed-test, le vrai film : son adresse trouvée ne se lit pas",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/downloads-speed-test.e2e.ts",
+    "de": 83,
+    "a": 99
+   }
+  },
+  {
+   "id": "p1-104",
+   "e2e": "apps/electron-backend-e2e/src/playback-diagnostic-layout.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "playback-diagnostic-layout, le panneau n'est plus centré dans le lecteur",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/playback-diagnostic-layout.e2e.ts",
+    "de": 281,
+    "a": 347
+   }
+  },
+  {
+   "id": "p1-105",
+   "e2e": "apps/electron-backend-e2e/src/renderer-reload.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "renderer-reload, le processus principal recharge : la page d'erreur reste",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/renderer-reload.e2e.ts",
+    "de": 35,
+    "a": 54
+   }
+  },
+  {
+   "id": "p1-106",
+   "e2e": "apps/electron-backend-e2e/src/epg-xz.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "epg-xz, le choix du fichier ne propose plus les .xz",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/epg-xz.e2e.ts",
+    "de": 40,
+    "a": 77
+   }
+  },
+  {
+   "id": "p1-107",
+   "e2e": "apps/electron-backend-e2e/src/epg-xz.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "epg-xz, par HTTP, un .xz envoyé en gzip n'est ouvert qu'une fois (le guide du fichier local le cacherait)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/epg-xz.e2e.ts",
+    "de": 77,
+    "a": 100
+   }
+  },
+  {
+   "id": "p1-108",
+   "e2e": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "playlist-auto-refresh, actualiser à la main : le User-Agent n'est plus envoyé",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
+    "de": 94,
+    "a": 103
+   }
+  },
+  {
+   "id": "p1-109",
+   "e2e": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "playlist-auto-refresh, au démarrage : le User-Agent n'est plus envoyé",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
+    "de": 135,
+    "a": 150
+   }
+  },
+  {
+   "id": "p1-110",
+   "e2e": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "playlist-auto-refresh, au démarrage : une liste sans User-Agent n'est plus actualisée",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
+    "de": 161,
+    "a": 173
+   }
+  },
+  {
+   "id": "p1-111",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "aurora-live-account-in-use, un refus sans code (Chromium) n'est plus lu : le mot ne vient jamais",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
+    "de": 73,
+    "a": 100
+   }
+  },
+  {
+   "id": "p1-112",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "aurora-live-account-in-use, une version refusée avant compte pour une de nos places : le mot ne vient plus",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
+    "de": 73,
+    "a": 100
+   }
+  }
+ ]
+}

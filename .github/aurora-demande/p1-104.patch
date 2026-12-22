@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.scss b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.scss
+index 9c2144309..03cfcc907 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.scss
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.scss
+@@ -48,7 +48,7 @@
+     /* Centres the content while it fits. Unlike align-items: center, the auto
+      * margins never go negative, so content taller than the player starts at
+      * the top and the rest stays reachable by scrolling. */
+-    margin: auto;
++    margin: 0;
+ }
+ 
+ .web-player-diagnostic__badge {

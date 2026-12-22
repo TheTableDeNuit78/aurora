@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/workers/playlist-refresh.worker.ts b/apps/electron-backend/src/app/workers/playlist-refresh.worker.ts
+index 055033db8..6e2932abb 100644
+--- a/apps/electron-backend/src/app/workers/playlist-refresh.worker.ts
++++ b/apps/electron-backend/src/app/workers/playlist-refresh.worker.ts
+@@ -117,7 +117,7 @@ async function fetchPlaylistFromUrl(
+                 }),
+                 method: 'GET',
+                 ...(payload.userAgent?.trim()
+-                    ? { headers: { 'User-Agent': payload.userAgent.trim() } }
++                    ? {}
+                     : {}),
+                 signal: controller.signal,
+                 timeout: PLAYLIST_FETCH_TIMEOUT_MS,

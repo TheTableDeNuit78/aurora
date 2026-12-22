@@ -320,7 +320,6 @@ export class VodMultiSourceHostService {
                     year: movie.year,
                     currentPlaylistId: movie.playlistId,
                     keepContentId,
-                    currentContentId: movie.contentId,
                 }),
             routeSource,
             publish: () => this.publish(),

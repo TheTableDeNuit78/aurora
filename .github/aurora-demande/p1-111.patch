@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.ts
+index c8b706c3a..579fbec2c 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.ts
+@@ -111,7 +111,7 @@ export function injectLiveSessionFailures() {
+             const status = streams.refusalStatus(streamUrl);
+             if (status === 404 || status === 410)
+                 return starts.note(account.id, channel.xtream_id, false);
+-            if (status !== null && status !== REFUSED_STREAM_HTTP_STATUS)
++            if (status !== REFUSED_STREAM_HTTP_STATUS)
+                 return;
+             void refusalIsTheChannels(account, streamUrl).then((own) => {
+                 if (own) starts.note(account.id, channel.xtream_id, false);

@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend/src/app/workers/epg-parser.worker.ts b/apps/electron-backend/src/app/workers/epg-parser.worker.ts
+index 592df5d09..d033ea3f5 100644
+--- a/apps/electron-backend/src/app/workers/epg-parser.worker.ts
++++ b/apps/electron-backend/src/app/workers/epg-parser.worker.ts
+@@ -109,6 +109,9 @@ async function fetchAndParseEpgStreaming(
+ 
+     try {
+         decodedStream = await openEpgSourceStream(url, options);
++        const efface = new EpgDatabaseSourceClearOperation(Database);
++        efface.run(url);
++        efface.close();
+         const staged = epgDb.createImport(url);
+ 
+         const parser = new StreamingEpgParser(

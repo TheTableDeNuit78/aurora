@@ -22,7 +22,7 @@ import { openAccountByTitle } from './support/open-active-account';
 const OLD_CHOICE = 'aurora-catalog-hide-watched-';
 
 test.describe('Aurora: no « Masquer les vus » in Films and Series', () => {
-    test('keeps the finished films in their list, with no button, whatever was saved before', async ({
+    test('keeps the finished films in their list, whatever was saved before, and the series one of whose episodes is finished, with no button', async ({
         dataDir,
         request,
     }) => {
@@ -144,37 +144,30 @@ test.describe('Aurora: no « Masquer les vus » in Films and Series', () => {
             }
             await expect(cards()).toHaveCount(4);
             await expect(button()).toHaveCount(0);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test('keeps the series one of whose episodes is finished, with no button', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(300_000);
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        const cards = page.locator(
-            'app-grid-list.category-content-grid--showcase mat-card'
-        );
-        const button = page.getByTestId('catalog-hide-watched');
-        const titles = () =>
-            cards.evaluateAll((shown) =>
-                shown.map((card) => card.getAttribute('title') ?? '')
-            );
-        try {
-            await page.setViewportSize({ width: 1600, height: 900 });
+            // Series, on an account of a few: one episode finished.
             await addXtreamPortal(page, {
+                name: 'Series account',
                 username: 'minimal',
                 password: 'minimal',
             });
             await waitForXtreamWorkspaceReady(page);
-            // The Films grid can stay on screen a moment after the click (the
-            // e2e of 30 Nov 2026 read its titles as the series'): wait for the
-            // series' own cards, which are other titles.
+            // A grid can stay on screen a moment after a change (the e2e of
+            // 30 Nov 2026 read the films' titles as the series'): wait for
+            // this account's own films, then for its series' cards, which are
+            // other titles each time.
+            await page.getByTestId('bar-tab-movies').click();
+            await expect
+                .poll(
+                    async () => {
+                        const now = await titles();
+                        return (
+                            now.length > 1 && now.join('|') !== names.join('|')
+                        );
+                    },
+                    { timeout: 30_000 }
+                )
+                .toBe(true);
             const before = await titles();
             await page.getByTestId('bar-tab-series').click();
             await expect
@@ -188,16 +181,16 @@ test.describe('Aurora: no « Masquer les vus » in Films and Series', () => {
                     { timeout: 30_000 }
                 )
                 .toBe(true);
-            const total = await cards.count();
+            const total = await cards().count();
             expect(total).toBeGreaterThan(1);
-            const names = await titles();
+            const seriesNames = await titles();
             await expect(page.getByTestId('catalog-size-toggle')).toBeVisible();
-            await expect(button).toHaveCount(0);
+            await expect(button()).toHaveCount(0);
 
             // One episode of the three, from the series' page.
-            const name = names[0];
+            const name = seriesNames[0];
             expect(name).not.toBe('');
-            await cards.first().click();
+            await cards().first().click();
             const episodes = page.locator(
                 '[data-testid="episode-watched-toggle"]'
             );
@@ -211,9 +204,9 @@ test.describe('Aurora: no « Masquer les vus » in Films and Series', () => {
             await page.goBack();
 
             // The series stays where it was, and nothing offers to hide it.
-            await expect(cards).toHaveCount(total, { timeout: 30_000 });
-            expect(await titles()).toEqual(names);
-            await expect(button).toHaveCount(0);
+            await expect(cards()).toHaveCount(total, { timeout: 30_000 });
+            await expect.poll(titles).toEqual(seriesNames);
+            await expect(button()).toHaveCount(0);
             await expect(
                 page.getByTestId('catalog-result-count')
             ).toContainText(String(total));
