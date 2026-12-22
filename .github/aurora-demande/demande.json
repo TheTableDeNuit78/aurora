@@ -1,0 +1,42 @@
+{
+ "source": "86a645e69c78ccabbcb6b4a97b586f924e82af15",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "sorte": "electron",
+   "telephone": true
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-order.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/download-reliability.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/download-safety.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/downloads.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [],
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/downloads.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 569,
+   "fois": 3,
+   "workers": 2
+  }
+ ]
+}
