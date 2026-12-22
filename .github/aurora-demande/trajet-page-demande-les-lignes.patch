@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/database-electron.service.ts b/libs/services/src/lib/database-electron.service.ts
+--- a/libs/services/src/lib/database-electron.service.ts
++++ b/libs/services/src/lib/database-electron.service.ts
+@@ -544,8 +544,7 @@ export class DatabaseService {
+     ): Promise<XtreamContent[]> {
+         const answer = await window.electron.dbGetContent(
+             playlistId,
+-            type,
+-            XTREAM_CONTENT_AS_COLUMNS
++            type
+         );
+         // Rows: from a bridge that does not know the text.
+         return typeof answer === 'string'

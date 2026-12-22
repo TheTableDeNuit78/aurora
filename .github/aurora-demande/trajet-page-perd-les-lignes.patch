@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/database-electron.service.ts b/libs/services/src/lib/database-electron.service.ts
+--- a/libs/services/src/lib/database-electron.service.ts
++++ b/libs/services/src/lib/database-electron.service.ts
+@@ -550,7 +550,7 @@ export class DatabaseService {
+         // Rows: from a bridge that does not know the text.
+         return typeof answer === 'string'
+             ? xtreamContentFromColumns<XtreamContent>(answer)
+-            : answer;
++            : [];
+     }
+ 
+     /**

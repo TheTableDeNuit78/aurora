@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/xtream-content-columns.util.ts b/libs/shared/interfaces/src/lib/xtream-content-columns.util.ts
+--- a/libs/shared/interfaces/src/lib/xtream-content-columns.util.ts
++++ b/libs/shared/interfaces/src/lib/xtream-content-columns.util.ts
+@@ -67,8 +67,8 @@ export function xtreamContentFromColumns<T>(text: string): T[] {
+         (value, row) =>
+             ({
+                 id: value,
+-                category_id: category[row],
+                 title: title[row],
++                category_id: category[row],
+                 rating: rating[row],
+                 added: added[row],
+                 poster_url: poster[row],

@@ -341,8 +341,6 @@ body.dark-theme {
             --app-dialog-enter-easing,
             cubic-bezier(0.25, 0.8, 0.25, 1)
         );
-        // 16ms in, with its box (m3-theme.scss).
-        transition-delay: -16ms;
     }
 }
 
@@ -356,28 +354,6 @@ body.dark-theme {
 // prefix outranks Material's single-class panel rules, which load later.
 .cdk-overlay-pane .mat-mdc-menu-panel {
     @include controls.menu-panel;
-}
-
-// Material's own entrances start at opacity 0: 16ms in, as the app's own, the
-// first image after the click already shows the menu, the list or the toast.
-// A dialog's: m3-theme.scss.
-.cdk-overlay-pane .mat-mdc-menu-panel,
-.cdk-overlay-pane .mat-select-panel-animations-enabled,
-.cdk-overlay-pane
-    .mat-snack-bar-container-animations-enabled.mat-snack-bar-container-enter {
-    animation-delay: -16ms;
-}
-
-// A closed menu or list leaves at once, as a closed dialog (above) and the old
-// app's: Material keeps a menu 125ms and a list 100ms, for a fade under a
-// see-through veil that takes the next click. 0s, never `none`: Material
-// takes the panel away at the end of this very animation, else after 200ms;
-// and never 1ms, which would still paint the panel once more: at 0s, the next
-// image already shows the end that Material's `forwards` holds, nothing.
-.cdk-overlay-pane .mat-mdc-menu-panel.mat-menu-panel-exit-animation,
-.cdk-overlay-pane .mat-select-panel-animations-enabled.mat-select-panel-exit {
-    animation-duration: 0s;
-    animation-delay: 0s;
 }
 
 // UI-kit toast for every snack-bar: the floating panel's surface, hairline

@@ -1,88 +1,208 @@
 {
- "source": "1b7f671fd4692170ea2efdabbad172afa58b6707",
+ "source": "f46fb9b8b0c26d49cf8be157a79edd80aac0a6a2",
  "lots": [
-  "f7",
-  "direct-liste.cjs"
+  "f3",
+  "lot-trajet-et-ecoutes.json"
  ],
- "base": "e4c16c349b10a8df70a0fc116086118e1a28cc0a",
- "copie": "f7",
+ "base": "d0ec45088b20b1e68c8fff04d788fda1b3cd4be2",
+ "copie": "f3",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts"
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/api/main.preload.xtream-performance.contract.spec.ts",
+   "apps/electron-backend/src/app/api/main.preload.xtream-performance.gates.spec.ts",
+   "apps/electron-backend/src/app/database/operations/category-visibility.backup-echo.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
+   "apps/electron-backend/src/app/events/firebase-backup-applied.events.spec.ts",
+   "apps/electron-backend/src/app/events/firebase-backup-listen.events.spec.ts",
+   "apps/electron-backend/src/app/events/firebase-backup-lists.events.spec.ts",
+   "apps/electron-backend/src/app/events/firebase-backup.events.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-base-settings.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-base.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-big-account.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-category-twins.held.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-category-twins.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-clock.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-config.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-crypto.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-newest.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-start.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-lists-mirror.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-manual-send.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-old-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.two-pcs.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-heard-link.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-retry.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.clock.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.key-heard.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.retry-now.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-send-catchup.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.stop-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.cancel-send.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.key-changed.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-settings-mirror.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-category-show-again.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-clock.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-hidden-categories.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-listen.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-race.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-watch.category.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-watch.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.fake.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.spec.ts",
+   "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts",
+   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-cancel-receipt.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-operation-lifecycle.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-packaged.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-post-gc-heap.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-progress-throttle.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-zero-delay-cancellation.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-content-selection.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-import-cancellation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-request-ownership.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-standalone-refill.spec.ts",
+   "libs/services/src/lib/database-electron.service.spec.ts",
+   "libs/services/src/lib/playlist-refresh-merge.firebase.spec.ts",
+   "libs/services/src/lib/runtime-capabilities.service.spec.ts",
+   "libs/shared/database/src/lib/backup-items.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-account-lists.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-catalog.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-heard-link.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-heard.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-setting.spec.ts",
+   "libs/shared/database/src/lib/backup-lists.spec.ts",
+   "libs/shared/database/src/lib/backup-outbox.spec.ts",
+   "libs/shared/database/src/lib/backup-read-back.spec.ts",
+   "libs/shared/database/src/lib/backup-restore-items.spec.ts",
+   "libs/shared/database/src/lib/backup-setting-merge.spec.ts",
+   "libs/shared/database/src/lib/backup-settings.spec.ts",
+   "libs/shared/database/src/lib/heard-french-kept.spec.ts",
+   "libs/shared/database/src/lib/heard-french-store.spec.ts",
+   "libs/shared/interfaces/src/lib/xtream-content-columns.util.spec.ts"
   ],
   "fausses": [
    {
-    "id": "direct-liste-1",
+    "id": "trajet-lignes-decalees",
     "specs": [
-     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts"
+     "libs/shared/interfaces/src/lib/xtream-content-columns.util.spec.ts"
     ],
-    "tombe": "draws its rows around it at once, a few above",
-    "dit": "la cause, en M3U : la liste placée une image plus tard, ses lignes du haut dessinées d’abord"
+    "tombe": "gives back the same rows",
+    "dit": ""
    },
    {
-    "id": "direct-liste-2",
+    "id": "trajet-champs-dans-le-desordre",
     "specs": [
-     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts"
+     "libs/shared/interfaces/src/lib/xtream-content-columns.util.spec.ts"
     ],
-    "tombe": "draws its rows around it at once, a few above",
-    "dit": "la place demandée avant que la liste ait sa hauteur"
+    "tombe": "gives back the same rows",
+    "dit": ""
    },
    {
-    "id": "direct-liste-3",
+    "id": "trajet-autre-version-acceptee",
     "specs": [
-     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts"
+     "libs/shared/interfaces/src/lib/xtream-content-columns.util.spec.ts"
     ],
-    "tombe": "stays at its top when",
-    "dit": "une liste où rien ne joue quitte son haut"
+    "tombe": "refuses a text of other columns",
+    "dit": ""
    },
    {
-    "id": "direct-liste-4",
+    "id": "trajet-champ-ajoute-oublie",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
     ],
-    "tombe": "born beside the channel that plays, draws its rows there at once",
-    "dit": "la cause, en Xtream : la liste née avec la chaîne reste en haut"
+    "tombe": "answers a whole list as one text when the page asks so",
+    "dit": ""
    },
    {
-    "id": "direct-liste-5",
+    "id": "trajet-ouvrier-toujours-le-texte",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
     ],
-    "tombe": "born beside the channel that plays, draws its rows there at once",
-    "dit": "« montre cette chaîne » ouvre trois lignes trop haut, puis bouge"
+    "tombe": "answers a whole list as one text when the page asks so",
+    "dit": ""
    },
    {
-    "id": "direct-liste-6",
+    "id": "trajet-ouvrier-jamais-le-texte",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
     ],
-    "tombe": "born beside the channel that plays, draws its rows there at once",
-    "dit": "les trois lignes au-dessus perdues"
+    "tombe": "answers a whole list as one text when the page asks so",
+    "dit": ""
+   },
+   {
+    "id": "trajet-preload-perd-le-mot",
+    "specs": [
+     "apps/electron-backend/src/app/api/main.preload.spec.ts"
+    ],
+    "tombe": "dbGetContent invokes DB_GET_CONTENT",
+    "dit": ""
+   },
+   {
+    "id": "trajet-canal-perd-le-mot",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
+    ],
+    "tombe": "DB_GET_CONTENT",
+    "dit": ""
+   },
+   {
+    "id": "trajet-page-demande-les-lignes",
+    "specs": [
+     "libs/services/src/lib/database-electron.service.spec.ts"
+    ],
+    "tombe": "reads a whole list from one text",
+    "dit": ""
+   },
+   {
+    "id": "trajet-page-perd-les-lignes",
+    "specs": [
+     "libs/services/src/lib/database-electron.service.spec.ts"
+    ],
+    "tombe": "reads a whole list from one text",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-home-star.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts",
-   "libs/ui/components/src/index.ts",
-   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-opening.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.spec-helpers.ts"
+   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/events/database/content.events.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/electron-backend/src/app/workers/database.worker.ts",
+   "libs/services/src/lib/database-electron.service.spec.ts",
+   "libs/services/src/lib/database-electron.service.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/shared/interfaces/src/lib/xtream-content-columns.util.spec.ts",
+   "libs/shared/interfaces/src/lib/xtream-content-columns.util.ts"
   ]
  }
 }

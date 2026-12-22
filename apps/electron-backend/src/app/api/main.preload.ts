@@ -837,8 +837,13 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
     dbTitlesToldApartByCountry: (playlistId: string) =>
         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
-    dbGetContent: (playlistId: string, type: string) =>
-        ipcRenderer.invoke('DB_GET_CONTENT', playlistId, type),
+    dbGetContent: (playlistId: string, type: string, form?: 'columns') =>
+        ipcRenderer.invoke(
+            'DB_GET_CONTENT',
+            playlistId,
+            type,
+            ...(form === undefined ? [] : [form])
+        ),
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],

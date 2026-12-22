@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -613,7 +613,7 @@ async function executeRequest(
+                 payload.type,
+                 capturePhase
+             );
+-            return payload.form === XTREAM_CONTENT_AS_COLUMNS
++            return payload.form !== null
+                 ? xtreamContentToColumns(rows)
+                 : rows;
+         }

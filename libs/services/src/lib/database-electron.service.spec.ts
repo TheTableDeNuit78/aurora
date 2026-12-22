@@ -1,5 +1,6 @@
 import { materializePendingXtreamFavorites } from './xtream-pending-favorites';
 import { DatabaseService } from './database-electron.service';
+import { xtreamContentToColumns } from '@iptvnator/shared/interfaces';
 import { Injector, runInInjectionContext } from '@angular/core';
 
 describe('DatabaseService browser guards', () => {
@@ -65,6 +66,41 @@ describe('DatabaseService browser guards', () => {
             writable: true,
             value: originalElectron,
         });
+    });
+
+    // 5-TRAJET-DES-LISTES-F3: one text instead of 9,484 objects copied thrice.
+    it('reads a whole list from one text, or from the rows a bridge gives', async () => {
+        const film = {
+            id: 7,
+            category_id: 3,
+            title: 'FR - Synthétique',
+            rating: '7.1',
+            added: '1766400000',
+            poster_url: '',
+            epg_channel_id: null,
+            tv_archive: null,
+            tv_archive_duration: null,
+            direct_source: null,
+            xtream_id: 70,
+            type: 'movie',
+        };
+        const dbGetContent = jest
+            .fn()
+            .mockResolvedValueOnce(xtreamContentToColumns([film]))
+            .mockResolvedValueOnce([film]);
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            writable: true,
+            value: { dbGetContent },
+        });
+
+        await expect(service.getXtreamContent('p1', 'movie')).resolves.toEqual([
+            film,
+        ]);
+        expect(dbGetContent).toHaveBeenCalledWith('p1', 'movie', 'columns');
+        await expect(service.getXtreamContent('p1', 'movie')).resolves.toEqual([
+            film,
+        ]);
     });
 
     it('forwards a local category selector without fabricating metadata identity', async () => {

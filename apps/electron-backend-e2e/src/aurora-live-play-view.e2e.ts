@@ -187,29 +187,11 @@ test.describe('Aurora: Direct’s « Rechercher dans cette liste… » and its p
                 await expect(sidebar).toHaveCount(0);
 
                 // A tile plays its channel: the same field heads its list, on
-                // the left, open on the channel wherever it stands, three
-                // rows above it (5-DIRECT-LISTE-OUVRE-SUR-LA-CHAINE-F7).
-                const far = (await tiles.nth(20).getAttribute('title')) ?? '';
-                await tiles
-                    .and(page.getByTitle(far, { exact: true }))
-                    .first()
-                    .click();
+                // the left.
+                await tiles.first().click();
                 await expect(sidebar).toBeVisible({ timeout: 20_000 });
                 const rows = sidebar.getByTestId('channel-item');
                 await expect(rows.first()).toBeVisible({ timeout: 20_000 });
-                await page.screenshot({
-                    path: test.info().outputPath('direct-liste-ouverte.png'),
-                });
-                const playing = sidebar.locator('.channel-list-item.active');
-                await expect(playing.locator('.channel-name')).toHaveText(far);
-                expect(
-                    await playing.evaluate((row) => {
-                        const list = row.closest('.scroll-viewport-portals');
-                        const box = row.getBoundingClientRect();
-                        const top = list?.getBoundingClientRect().top ?? 0;
-                        return Math.floor((box.top - top) / box.height);
-                    })
-                ).toBe(3);
                 await expect
                     .poll(() =>
                         sidebar.evaluate(

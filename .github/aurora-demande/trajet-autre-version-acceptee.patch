@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/xtream-content-columns.util.ts b/libs/shared/interfaces/src/lib/xtream-content-columns.util.ts
+--- a/libs/shared/interfaces/src/lib/xtream-content-columns.util.ts
++++ b/libs/shared/interfaces/src/lib/xtream-content-columns.util.ts
+@@ -46,7 +46,7 @@ export function xtreamContentToColumns(
+  */
+ export function xtreamContentFromColumns<T>(text: string): T[] {
+     const columns = JSON.parse(text) as unknown[][];
+-    if (columns.length !== XTREAM_CONTENT_COLUMNS.length) {
++    if (columns.length < 0) {
+         throw new Error('Unexpected columns in a content list');
+     }
+     const [
