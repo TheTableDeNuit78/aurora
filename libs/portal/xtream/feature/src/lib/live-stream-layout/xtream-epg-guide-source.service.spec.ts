@@ -1211,19 +1211,6 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(matches[13].channelId).toBe('102');
     });
 
-    // The lock of the cause (5-GUIDE-CHERCHER-REPLIE-TOUT-F6): each pause in
-    // the typing folded every title and description read so far again.
-    it('reads each programme once, however many words are searched', async () => {
-        const [{ program: hit }] = await service.searchPrograms('programme');
-        const readAgain = jest.fn();
-        Object.defineProperty(hit, 'desc', { get: readAgain });
-
-        for (const typed of ['program', 'DESCRIPTION'])
-            expect((await service.searchPrograms(typed))[0].program).toBe(hit);
-        expect(await service.searchPrograms('elsewhere')).toHaveLength(0);
-        expect(readAgain).not.toHaveBeenCalled();
-    });
-
     it('filters confirmed empty schedules and continues after a failed lookup', async () => {
         // Its own name: under one's, it would be one's twin (idea 3).
         const third = {

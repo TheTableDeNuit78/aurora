@@ -1,62 +1,42 @@
 {
- "source": "5eb35c108c204f0b62a0906d17bbcb16126bc9be",
+ "source": "c7298810c639d3a7165598da9e819979692e3f0c",
  "lots": [
-  "f7",
-  "verrou-1re-image.cjs"
+  "commit",
+  "coches-2125.json"
  ],
- "base": "503363c90c30e3c533ea16dfe5888c9493d5eb16",
- "copie": "f7",
+ "base": "49658f9888516cd70ba56e7332673afd96f0e6eb",
+ "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "apps/web/src/m3-theme.spec.ts",
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts"
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
+   "libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-vod-watched-toggle.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-detail-navigation.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-person-client.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "verrou-1re-image-1",
-    "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
-    ],
-    "tombe": "shows in its first frame when a transition brings it, or a delay written alone",
-    "dit": "le voile qui tient, sans son exception"
-   },
-   {
-    "id": "verrou-1re-image-2",
-    "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
-    ],
-    "tombe": "shows in its first frame when a transition brings it, or a delay written alone",
-    "dit": "la sortie des menus, sans son exception"
-   },
-   {
-    "id": "verrou-1re-image-3",
-    "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
-    ],
-    "tombe": "shows in its first frame when a transition brings it, or a delay written alone",
-    "dit": "une exception qui ne sert plus"
-   },
-   {
-    "id": "verrou-1re-image-4",
-    "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
-    ],
-    "tombe": "shows in its first frame when a transition brings it, or a delay written alone",
-    "dit": "un menu parti de plus d’une image en dedans"
-   }
-  ],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
-   "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "apps/web/src/m3-theme.scss",
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "apps/web/src/styles.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
