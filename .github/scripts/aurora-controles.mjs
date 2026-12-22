@@ -7,7 +7,16 @@
 // le temps ne compte pas. Un contrôle que package.json n'a plus se saute et se dit ; aucun trouvé : rouge (une liste vide ne prouve rien).
 // Chaque rouge publie la fin de sa sortie en une annotation, lisible sans connexion.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
+import {
+    existsSync,
+    mkdirSync,
+    readdirSync,
+    readFileSync,
+    renameSync,
+    rmdirSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -89,6 +98,36 @@ export function sansNotreGithub(faire, racine = '.') {
     }
 }
 
+// Les pages que l'instantané enlève et que la documentation lie. instantane.sh --avant-envoi refuse de partir si l'une d'elles n'est
+// plus dans le commit : un lien vers une page vraiment disparue ne se cache pas ici.
+export const PAGES_OTEES = ['tv-shell/README.md', 'tv-shell/AGENTS.md'];
+
+/**
+ * Joue <faire> avec des pages vides à la place de celles que l'instantané enlève : « removed:test » veut que chaque lien de la
+ * documentation mène quelque part (run n° 66). Celles-là seules : tout autre lien cassé tombe, comme sur le PC.
+ */
+export function avecLesPagesOtees(faire, racine = '.') {
+    const pages = [];
+    const dossiers = [];
+    try {
+        for (const p of PAGES_OTEES) {
+            const page = path.join(racine, p);
+            if (existsSync(page)) continue;
+            const dossier = path.dirname(page);
+            if (!existsSync(dossier)) {
+                mkdirSync(dossier);
+                dossiers.push(dossier);
+            }
+            writeFileSync(page, '');
+            pages.push(page);
+        }
+        return faire();
+    } finally {
+        for (const page of pages) rmSync(page);
+        for (const dossier of dossiers) rmdirSync(dossier);
+    }
+}
+
 /** Les scripts à lancer et ceux que package.json n'a pas. */
 export function partager(scripts, controles = CONTROLES) {
     const voulus = controles.flatMap((c) =>
@@ -153,7 +192,10 @@ export function jouer(scripts, faire = lancer, dire = console.log, suites = SUIT
             nom: s,
             faire: () => {
                 const lui = () => faire(`pnpm run --silent ${s}`);
-                const r = s === 'removed:test' ? sansNotreGithub(lui) : lui();
+                const r =
+                    s === 'removed:test'
+                        ? sansNotreGithub(() => avecLesPagesOtees(lui))
+                        : lui();
                 return { ...r, dit: '' };
             },
         })),
