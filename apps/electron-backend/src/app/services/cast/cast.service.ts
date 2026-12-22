@@ -1,3 +1,4 @@
+import { networkInterfaces } from 'node:os';
 import type {
     CastControl,
     CastDeviceInfo,
@@ -7,26 +8,10 @@ import type {
     CastStartResult,
     PlaybackPositionData,
 } from '@iptvnator/shared/interfaces';
-import {
-    RELAY_TS_PATH,
-    type RelayTsPlan,
-    relayTsPlan,
-} from '../audio-relay/audio-relay-ts';
-import type {
-    AudioRelayInspection,
-    AudioRelayServer,
-} from '../audio-relay/audio-relay.server';
+import type { AudioRelayServer } from '../audio-relay/audio-relay.server';
 import type { CastChannel } from './cast-channel';
 import type { CastDevice } from './cast-discovery';
-import { type CastItem, CastSession } from './cast-session';
-import type { DlnaControl } from './dlna-control';
-import type { DlnaDevice } from './dlna-discovery';
-import { DlnaSession, type DlnaStream } from './dlna-session';
-import type { TvSession } from './tv-session';
-
-export { localAddressForTv } from './tv-address';
-
-type TvDevice = CastDevice | DlnaDevice;
+import { type CastItem, CastSession, type CastStream } from './cast-session';
 
 /**
  * The TV seen from the main process (C228 d): one session at a time, fed by
@@ -42,16 +27,11 @@ type TvDevice = CastDevice | DlnaDevice;
 
 export interface CastServiceDeps {
     readonly discover: () => Promise<CastDevice[]>;
-    /** The DLNA TVs (C273 a: the Edenwood has no Cast). */
-    readonly discoverDlna?: () => Promise<DlnaDevice[]>;
-    readonly dlnaControl?: (controlUrl: string) => DlnaControl;
     readonly openChannel: (host: string, port: number) => Promise<CastChannel>;
     /** A relay listening on that address of this PC. */
     readonly relayFor: (address: string) => AudioRelayServer;
     /** This PC's address on the TV's network, null when none is. */
-    readonly localAddressFor: (
-        tvHost: string
-    ) => string | null | Promise<string | null>;
+    readonly localAddressFor: (tvHost: string) => string | null;
     /** The stream's address when the main process may fetch it, else null. */
     readonly validateUrl: (raw: string) => Promise<string | null>;
     /** Sends to the page; false when there is no page to receive it. */
@@ -78,9 +58,37 @@ interface QueuedItem extends CastItem {
     readonly key: number;
 }
 
+/** `192.168.1.20` with mask `255.255.255.0` holds `192.168.1.167`. */
+function sameSubnet(a: string, b: string, mask: string): boolean {
+    const parts = (ip: string) => ip.split('.').map(Number);
+    const [x, y, m] = [parts(a), parts(b), parts(mask)];
+    if (x.length !== 4 || y.length !== 4 || m.length !== 4) return false;
+    return x.every((value, i) => (value & m[i]) === (y[i] & m[i]));
+}
+
+/**
+ * The PC's IPv4 address on the TV's subnet; the loopback for a TV on this
+ * PC (the essays' fake one); null when no interface reaches it.
+ */
+export function localAddressForTv(
+    tvHost: string,
+    interfaces = networkInterfaces()
+): string | null {
+    if (tvHost.startsWith('127.')) return '127.0.0.1';
+    for (const entries of Object.values(interfaces)) {
+        for (const entry of entries ?? []) {
+            if (entry.family !== 'IPv4' || entry.internal) continue;
+            if (sameSubnet(entry.address, tvHost, entry.netmask)) {
+                return entry.address;
+            }
+        }
+    }
+    return null;
+}
+
 export class CastService {
-    private readonly devices = new Map<string, TvDevice>();
-    private session: TvSession | null = null;
+    private readonly devices = new Map<string, CastDevice>();
+    private session: CastSession | null = null;
     private lastStatus: CastPlaybackStatus | null = null;
     private sessionCount = 0;
     private readonly savesInFlight = new Set<Promise<void>>();
@@ -96,22 +104,8 @@ export class CastService {
         return this.session !== null && state !== 'stopped' && state !== 'error';
     }
 
-    /**
-     * The Cast and DLNA TVs, asked at once. A TV that has both (a Cast TV
-     * often is a DLNA renderer too) is shown once, as Cast: its bar does more.
-     */
     async discover(): Promise<CastDeviceInfo[]> {
-        const [cast, dlna] = await Promise.all([
-            this.deps.discover(),
-            this.deps.dlnaControl && this.deps.discoverDlna
-                ? this.deps.discoverDlna().catch((): DlnaDevice[] => [])
-                : Promise.resolve([] as DlnaDevice[]),
-        ]);
-        const castHosts = new Set(cast.map((device) => device.host));
-        const found: TvDevice[] = [
-            ...cast,
-            ...dlna.filter((device) => !castHosts.has(device.host)),
-        ];
+        const found = await this.deps.discover();
         for (const device of found) this.devices.set(device.id, device);
         return found.map(({ id, name, model }) => ({ id, name, model }));
     }
@@ -119,24 +113,15 @@ export class CastService {
     async start(payload: CastStartPayload): Promise<CastStartResult> {
         const queue = Array.isArray(payload?.queue) ? payload.queue : [];
         if (queue.length === 0) return { ok: false, reason: 'invalid-url' };
-        const wanted = Number(payload.index ?? 0);
-        const index =
-            Number.isInteger(wanted) && wanted >= 0 && wanted < queue.length
-                ? wanted
-                : 0;
-        // All checked at once: a whole series goes (C272 a), one by one
-        // would hold the start for each address.
-        const urls = await Promise.all(
-            queue.map((entry) =>
+        const items: QueuedItem[] = [];
+        for (const [key, entry] of queue.entries()) {
+            const url =
                 typeof entry?.url === 'string'
-                    ? this.deps.validateUrl(entry.url)
-                    : Promise.resolve(null)
-            )
-        );
-        if (urls.some((url) => !url)) return { ok: false, reason: 'invalid-url' };
-        const items: QueuedItem[] = queue.map((entry, key) =>
-            this.toItem(entry, urls[key] as string, key)
-        );
+                    ? await this.deps.validateUrl(entry.url)
+                    : null;
+            if (!url) return { ok: false, reason: 'invalid-url' };
+            items.push(this.toItem(entry, url, key));
+        }
 
         let device = this.devices.get(payload.deviceId);
         if (!device) {
@@ -144,78 +129,44 @@ export class CastService {
             device = this.devices.get(payload.deviceId);
         }
         if (!device) return { ok: false, reason: 'no-device' };
-        const address = await this.deps.localAddressFor(device.host);
+        const address = this.deps.localAddressFor(device.host);
         if (!address) return { ok: false, reason: 'no-device' };
 
         await this.stop();
         const relay = this.deps.relayFor(address);
-        const firstItem = items[index];
-        const tvHost = device.host;
-        // A DLNA TV is told by plain requests: no channel to open.
-        const dlna = 'controlUrl' in device ? device : null;
-        // A DLNA TV also gets the film as MPEG-TS with a length, which it
-        // jumps in by itself (`audio-relay-ts.ts`), when it can be made.
-        const planOf = (details: AudioRelayInspection) =>
-            dlna
-                ? relayTsPlan({
-                      durationSeconds: details.durationSeconds,
-                      bitRateKbps: details.bitRateKbps ?? null,
-                      video: details.video ?? null,
-                  })
-                : null;
-        // A Cast TV also gets the whole film as an HLS list, which shows its
-        // length and seeks in it (C275 b), when that length is known.
-        const hlsOf = (details: AudioRelayInspection) =>
-            dlna ? null : details.durationSeconds;
-        // The film is looked at while the TV is reached and its player opens
-        // (Hugo, 1 Dec. 2026 at 13:38: « Faudrait faire en sorte que le film
-        // ou la série se démarre vite »): one after the other, they added up.
-        const prepared = (async () => {
-            const details = await relay.inspectDetails(firstItem.source);
-            if (details.verdict === 'unsupported-video') {
-                return { reason: 'unsupported-video' as const };
-            }
-            const plan = planOf(details);
-            const token = await relay.open(firstItem.source, 0, {
-                allowFrom: tvHost,
-                transportStream: plan,
-                hlsDurationSeconds: hlsOf(details),
-            });
-            if (!token) return { reason: 'unavailable' as const };
-            return { details, token, plan };
-        })();
-        const control = dlna ? this.deps.dlnaControl?.(dlna.controlUrl) : undefined;
-        const channel =
-            dlna || !('port' in device)
-                ? null
-                : await this.deps
-                      .openChannel(device.host, device.port)
-                      .catch((): CastChannel | null => null);
-        if (!channel && !control) {
-            const ready = await prepared;
-            if ('reason' in ready) return { ok: false, reason: ready.reason };
-            relay.close(ready.token.token);
+        const first = await relay.inspectDetails(items[0].source);
+        if (first.verdict === 'unsupported-video') {
+            return { ok: false, reason: 'unsupported-video' };
+        }
+        const firstToken = await relay.open(items[0].source, 0, {
+            allowFrom: device.host,
+        });
+        if (!firstToken) return { ok: false, reason: 'unavailable' };
+
+        let channel: CastChannel;
+        try {
+            channel = await this.deps.openChannel(device.host, device.port);
+        } catch {
+            relay.close(firstToken.token);
             return { ok: false, reason: 'no-device' };
         }
 
-        // Set once the film is ready, before the session plays anything.
-        let opened = {
-            key: -1,
-            token: '',
-            url: '',
-            hlsUrl: null as string | null,
-            plan: null as RelayTsPlan | null,
+        const tvHost = device.host;
+        let opened: { key: number; token: string; url: string } = {
+            key: items[0].key,
+            token: firstToken.token,
+            url: firstToken.url,
         };
-        let firstDuration: number | null = null;
+        let firstDuration: number | null = first.durationSeconds;
         const sessionId = `cast-${++this.sessionCount}`;
 
         const openStream = async (
             item: CastItem,
             startSeconds: number
-        ): Promise<DlnaStream> => {
+        ): Promise<CastStream> => {
             const queued = item as QueuedItem;
             let durationSeconds: number | null = null;
-            if (queued.key === firstItem.key && firstDuration !== null) {
+            if (queued.key === items[0].key && firstDuration !== null) {
                 durationSeconds = firstDuration;
             }
             if (opened.key !== queued.key) {
@@ -225,79 +176,38 @@ export class CastService {
                     throw new Error('unsupported-video');
                 }
                 durationSeconds = inspection.durationSeconds;
-                const plan = planOf(inspection);
                 const next = await relay.open(queued.source, 0, {
                     allowFrom: tvHost,
-                    transportStream: plan,
-                    hlsDurationSeconds: hlsOf(inspection),
                 });
                 if (!next) throw new Error('unavailable');
-                opened = {
-                    key: queued.key,
-                    token: next.token,
-                    url: next.url,
-                    hlsUrl: next.hlsUrl ?? null,
-                    plan,
-                };
+                opened = { key: queued.key, token: next.token, url: next.url };
                 firstDuration = null;
             }
             const start = Math.max(0, Math.floor(startSeconds));
             return {
                 url: start > 0 ? `${opened.url}?start=${start}` : opened.url,
-                hlsUrl: opened.hlsUrl,
                 durationSeconds,
-                ...(opened.plan
-                    ? {
-                          transportStream: {
-                              url: `${opened.url}/${RELAY_TS_PATH}`,
-                              sizeBytes: opened.plan.sizeBytes,
-                          },
-                      }
-                    : {}),
             };
         };
 
-        const common = {
+        const session = new CastSession({
+            channel,
             deviceName: device.name,
             pollMs: this.deps.pollMs,
             positionEveryMs: this.deps.positionEveryMs,
             openStream,
-            closeStream: () => {
-                if (opened.token) relay.close(opened.token);
-            },
-            onStatus: (status: CastPlaybackStatus) => {
+            closeStream: () => relay.close(opened.token),
+            onStatus: (status) => {
                 if (this.session !== session) return;
                 this.lastStatus = status;
                 this.deps.sendToPage(CAST_STATUS_CHANNEL, status);
                 this.deps.statusChanged?.(status);
             },
-            onPosition: (
-                item: CastItem,
-                position: number,
-                duration: number | null,
-                final: boolean
-            ) => this.savePosition(sessionId, item, position, duration, final),
-        };
-        const session: TvSession = channel
-            ? new CastSession({ ...common, channel })
-            : new DlnaSession({ ...common, control: control as DlnaControl });
-        void session.prepare();
-        const ready = await prepared;
-        if ('reason' in ready) {
-            // The page hears it at once; the player opened on the TV closes behind.
-            void session.abandon();
-            return { ok: false, reason: ready.reason };
-        }
-        opened = {
-            key: firstItem.key,
-            token: ready.token.token,
-            url: ready.token.url,
-            hlsUrl: ready.token.hlsUrl ?? null,
-            plan: ready.plan,
-        };
-        firstDuration = ready.details.durationSeconds;
+            onPosition: (item, position, duration, final) =>
+                this.savePosition(sessionId, item, position, duration, final),
+        });
         this.session = session;
-        void session.start(items, index);
+        void session.start(items);
         return { ok: true };
     }
 
@@ -323,9 +233,6 @@ export class CastService {
                 return;
             case 'next':
                 await session.next();
-                return;
-            case 'episode':
-                await session.playEpisode(Number(command.index));
                 return;
             case 'stop':
                 await this.stop();
@@ -370,7 +277,6 @@ export class CastService {
             durationSeconds:
                 Number.isFinite(duration) && duration > 0 ? duration : null,
             contentInfo: entry.contentInfo ?? null,
-            seen: entry.seen === true,
         };
     }
 

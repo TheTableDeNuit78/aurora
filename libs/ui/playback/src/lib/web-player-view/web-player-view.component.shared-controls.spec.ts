@@ -25,8 +25,11 @@ import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 import { WEB_PLAYER_SHARED_CONTROLS } from '../player-controls';
 import {
+    StubArtPlayerComponent,
+    StubEmbeddedMpvPlayerComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
+    StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
 import {
     type PlaybackDiagnostic,
@@ -34,6 +37,13 @@ import {
     PlaybackDiagnosticSource,
 } from '@iptvnator/playback/util';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
+
+jest.unstable_mockModule('video.js', () => ({
+    default: jest.fn(),
+}));
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 const webPlayerSharedControls = signal(false);
 const showCaptionsSetting = signal(false);
@@ -59,9 +69,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
                 {
                     provide: StorageMap,
                     useValue: {
-                        get: jest.fn(() =>
-                            of({ player: VideoPlayer.Html5Player })
-                        ),
+                        get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
                     },
                 },
                 {
@@ -80,8 +88,11 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
             .overrideComponent(WebPlayerViewComponent, {
                 set: {
                     imports: [
+                        StubArtPlayerComponent,
+                        StubEmbeddedMpvPlayerComponent,
                         StubFullscreenChannelPanelComponent,
                         StubHtmlVideoPlayerComponent,
+                        StubVjsPlayerComponent,
                         PlaybackDiagnosticPanelComponent,
                         ClipboardModule,
                         MatButtonModule,
@@ -118,7 +129,71 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
 
             expect(component.fullscreenSurface).toBe(fixture.nativeElement);
             expect(panel().stage()).toBe(component.fullscreenSurface);
+            expect(panel().enabled()).toBe(true);
         });
+
+        it('offers the panel to Embedded MPV only once it reports the frame-copy engine', () => {
+            fixture.componentRef.setInput(
+                'playerOverride',
+                VideoPlayer.EmbeddedMpv
+            );
+            fixture.detectChanges();
+
+            const player = fixture.debugElement.query(
+                By.directive(StubEmbeddedMpvPlayerComponent)
+            ).componentInstance as StubEmbeddedMpvPlayerComponent;
+            // Native view (or engine not reported yet): nothing DOM-based
+            // can show over the video, so the panel is withheld.
+            expect(panel().enabled()).toBe(false);
+
+            player.support.set({
+                supported: true,
+                platform: 'darwin',
+                engine: 'frame-copy',
+            });
+            fixture.detectChanges();
+            expect(panel().enabled()).toBe(true);
+        });
+
+        it.each(['frame-copy', 'native', 'unsupported'] as const)(
+            'retains frame-copy availability during remount then applies confirmed %s support',
+            async (outcome) => {
+                fixture.componentRef.setInput(
+                    'playerOverride',
+                    VideoPlayer.EmbeddedMpv
+                );
+                fixture.detectChanges();
+                const embeddedPlayer = () =>
+                    fixture.debugElement.query(
+                        By.directive(StubEmbeddedMpvPlayerComponent)
+                    ).componentInstance as StubEmbeddedMpvPlayerComponent;
+                const first = embeddedPlayer();
+                first.support.set({
+                    supported: true,
+                    platform: 'darwin',
+                    engine: 'frame-copy',
+                });
+                fixture.detectChanges();
+                expect(panel().enabled()).toBe(true);
+
+                setPlayback({}, 'https://example.com/next-channel.m3u8');
+                fixture.detectChanges();
+                await fixture.whenStable();
+                fixture.detectChanges();
+                const remounted = embeddedPlayer();
+                expect(remounted).not.toBe(first);
+                expect(remounted.support()).toBeNull();
+                expect(panel().enabled()).toBe(true);
+
+                remounted.support.set({
+                    supported: outcome !== 'unsupported',
+                    platform: 'darwin',
+                    engine: outcome === 'frame-copy' ? 'frame-copy' : 'native',
+                });
+                fixture.detectChanges();
+                expect(panel().enabled()).toBe(outcome === 'frame-copy');
+            }
+        );
     });
 
     it('snapshots the shared controls setting for each player host', () => {
@@ -184,45 +259,6 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         expect(htmlPlayer.isLive()).toBe(false);
     });
 
-    it('C329 a: passes the sound the provider announces to the HTML5 player', async () => {
-        const htmlPlayer = await renderHtmlPlayer({
-            isLive: false,
-            audioCodec: 'eac3',
-        });
-
-        expect(htmlPlayer.audioCodec()).toBe('eac3');
-
-        setPlayback({ isLive: false }, 'https://example.com/other.mkv');
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        expect(
-            (
-                fixture.debugElement.query(
-                    By.directive(StubHtmlVideoPlayerComponent)
-                ).componentInstance as StubHtmlVideoPlayerComponent
-            ).audioCodec()
-        ).toBeNull();
-    });
-
-    it('3R-REPRISE-BANDEAU-ABSENT: passes the length known from a viewing before to the HTML5 player, and none to a next film without one', async () => {
-        const htmlPlayer = await renderHtmlPlayer({
-            isLive: false,
-            knownDurationSeconds: 10690,
-        });
-
-        expect(htmlPlayer.knownDurationSeconds()).toBe(10690);
-
-        setPlayback({ isLive: false }, 'https://example.com/other.mkv');
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        const stub = fixture.debugElement.query(
-            By.directive(StubHtmlVideoPlayerComponent)
-        ).componentInstance as StubHtmlVideoPlayerComponent;
-        expect(stub.knownDurationSeconds()).toBeNull();
-    });
-
     // Regression for #1155: portal hosts never bound a showCaptions input, so
     // the preference has to come from the settings store instead.
     it('reads the caption preference from settings without a host binding', async () => {
@@ -238,24 +274,34 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         expect(htmlPlayer.showCaptions()).toBe(false);
     });
 
-    // C318 c: this check covered ArtPlayer and Video.js, both gone; HTML5
-    // takes their place.
-    it('passes resolved playback metadata and diagnostic interaction state to HTML5', async () => {
+    it('passes resolved playback metadata and caption preference to Video.js', async () => {
         showCaptionsSetting.set(true);
 
-        const htmlPlayer = await renderHtmlPlayer({ isLive: false });
+        const vjsPlayer = await renderVjsPlayer({ isLive: false });
 
-        expect(htmlPlayer.isLive()).toBe(false);
-        expect(htmlPlayer.showCaptions()).toBe(true);
-        expect(htmlPlayer.interactionEnabled()).toBe(true);
+        expect(vjsPlayer.options()).toEqual(
+            expect.objectContaining({ isLive: false })
+        );
+        expect(vjsPlayer.showCaptions()).toBe(true);
+        expect(vjsPlayer.interactionEnabled()).toBe(true);
+    });
+
+    it('passes resolved playback metadata and diagnostic interaction state to ArtPlayer', async () => {
+        showCaptionsSetting.set(true);
+
+        const artPlayer = await renderArtPlayer({ isLive: false });
+
+        expect(artPlayer.isLive()).toBe(false);
+        expect(artPlayer.showCaptions()).toBe(true);
+        expect(artPlayer.interactionEnabled()).toBe(true);
 
         emitPlaybackIssue(createNetworkDiagnostic());
         fixture.detectChanges();
-        expect(htmlPlayer.interactionEnabled()).toBe(false);
+        expect(artPlayer.interactionEnabled()).toBe(false);
 
         emitPlaybackIssue(null);
         fixture.detectChanges();
-        expect(htmlPlayer.interactionEnabled()).toBe(true);
+        expect(artPlayer.interactionEnabled()).toBe(true);
     });
 
     describe('catch-up timeline segments', () => {
@@ -269,17 +315,32 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         });
 
         it.each([
+            ['Video.js', () => renderVjsPlayer({ isLive: false })],
             ['HTML5', () => renderHtmlPlayer({ isLive: false })],
+            ['ArtPlayer', () => renderArtPlayer({ isLive: false })],
         ] as const)('hands them to %s', async (_label, render) => {
             const player = await render();
 
             expect(player.timelineSegments()).toBe(segments);
         });
 
+        it('hands them to Embedded MPV', () => {
+            fixture.componentRef.setInput(
+                'playerOverride',
+                VideoPlayer.EmbeddedMpv
+            );
+            fixture.detectChanges();
+
+            const player = fixture.debugElement.query(
+                By.directive(StubEmbeddedMpvPlayerComponent)
+            ).componentInstance as StubEmbeddedMpvPlayerComponent;
+            expect(player.timelineSegments()).toBe(segments);
+        });
+
         it('hands the engines nothing when the host passes nothing', async () => {
             fixture.componentRef.setInput('timelineSegments', null);
 
-            const player = await renderHtmlPlayer({ isLive: true });
+            const player = await renderVjsPlayer({ isLive: true });
 
             expect(player.timelineSegments()).toBeNull();
         });
@@ -320,6 +381,29 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         expect(retriedHtmlPlayer.interactionEnabled()).toBe(true);
     });
 
+    it('disables and restores Video.js interaction around diagnostics', async () => {
+        const vjsPlayer = await renderVjsPlayer();
+
+        emitPlaybackIssue(createNetworkDiagnostic());
+        fixture.detectChanges();
+        expect(vjsPlayer.interactionEnabled()).toBe(false);
+
+        component.retryPlayback();
+        fixture.detectChanges();
+        const retriedVjsPlayer = fixture.debugElement.query(
+            By.directive(StubVjsPlayerComponent)
+        ).componentInstance as StubVjsPlayerComponent;
+        expect(retriedVjsPlayer.interactionEnabled()).toBe(true);
+
+        emitPlaybackIssue(createNetworkDiagnostic());
+        fixture.detectChanges();
+        expect(retriedVjsPlayer.interactionEnabled()).toBe(false);
+
+        emitPlaybackIssue(null);
+        fixture.detectChanges();
+        expect(retriedVjsPlayer.interactionEnabled()).toBe(true);
+    });
+
     it('renders the engine when the Electron header handoff lands after the mounting pass under an OnPush host', async () => {
         // Electron hands the source over inside the setUserAgent promise,
         // i.e. after the change-detection pass that mounted the application.
@@ -356,7 +440,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
             expect(setUserAgent).toHaveBeenCalled();
             expect(
                 hostFixture.debugElement.query(
-                    By.directive(StubHtmlVideoPlayerComponent)
+                    By.directive(StubVjsPlayerComponent)
                 )
             ).toBeNull();
 
@@ -368,7 +452,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
 
             expect(
                 hostFixture.debugElement.query(
-                    By.directive(StubHtmlVideoPlayerComponent)
+                    By.directive(StubVjsPlayerComponent)
                 )
             ).not.toBeNull();
         } finally {
@@ -381,6 +465,14 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         [
             'HTML5',
             () => renderHtmlPlayer({ contentInfo: createVodContentInfo() }),
+        ],
+        [
+            'Video.js',
+            () => renderVjsPlayer({ contentInfo: createVodContentInfo() }),
+        ],
+        [
+            'ArtPlayer',
+            () => renderArtPlayer({ contentInfo: createVodContentInfo() }),
         ],
     ])(
         'keeps the host as the one fullscreen owner across a %s application remount',
@@ -423,24 +515,23 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
             true,
         ],
     ])(
-        'hands the resolved live value to HTML5, kept across a retry: %s',
-        async (_label, metadata, expected) => {
-            const player = await renderHtmlPlayer(metadata);
+        'uses the resolved value for Video.js effect and retry: %s',
+        (_label, metadata, expected) => {
+            const streamUrl = 'https://example.com/video.ts';
+            setPlayback(metadata, streamUrl);
 
-            expect(component.resolvedIsLive()).toBe(expected);
-            expect(player.isLive()).toBe(expected);
-            expect(component.reloadToken()).toBe(0);
+            fixture.detectChanges();
+
+            expect(component.vjsOptions()).toEqual(
+                expect.objectContaining({ isLive: expected, reloadToken: 0 })
+            );
 
             component.retryPlayback();
             fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
 
-            const retried = fixture.debugElement.query(
-                By.directive(StubHtmlVideoPlayerComponent)
-            ).componentInstance as StubHtmlVideoPlayerComponent;
-            expect(retried.isLive()).toBe(expected);
-            expect(component.reloadToken()).toBe(1);
+            expect(component.vjsOptions()).toEqual(
+                expect.objectContaining({ isLive: expected, reloadToken: 1 })
+            );
         }
     );
 
@@ -470,6 +561,32 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         return fixture.debugElement.query(
             By.directive(StubHtmlVideoPlayerComponent)
         ).componentInstance as StubHtmlVideoPlayerComponent;
+    }
+
+    async function renderVjsPlayer(
+        metadata: Partial<ResolvedPortalPlayback> = {}
+    ): Promise<StubVjsPlayerComponent> {
+        fixture.componentRef.setInput('playerOverride', VideoPlayer.VideoJs);
+        setPlayback(metadata);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        return fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
+            .componentInstance as StubVjsPlayerComponent;
+    }
+
+    async function renderArtPlayer(
+        metadata: Partial<ResolvedPortalPlayback> = {}
+    ): Promise<StubArtPlayerComponent> {
+        fixture.componentRef.setInput('playerOverride', VideoPlayer.ArtPlayer);
+        setPlayback(metadata);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        return fixture.debugElement.query(By.directive(StubArtPlayerComponent))
+            .componentInstance as StubArtPlayerComponent;
     }
 
     function emitPlaybackIssue(issue: PlaybackDiagnostic | null): void {

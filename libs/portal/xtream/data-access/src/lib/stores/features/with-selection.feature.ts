@@ -7,10 +7,7 @@ import {
     withMethods,
     withState,
 } from '@ngrx/signals';
-import {
-    RuntimeCapabilitiesService,
-    TmdbCardNamesTick,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import type { PortalWatchStateFilter } from '@iptvnator/portal/shared/util/tokens';
 import type { PlaybackPositionsState } from './with-playback-positions.feature';
 import { ContentType } from '../../xtream-state';
@@ -28,7 +25,6 @@ import {
     matchesCurrentSelection,
 } from './with-selection.models';
 import {
-    readsShownNames,
     sortByMode,
     sortLiveByMode,
     filterBySearchTerm,
@@ -42,7 +38,8 @@ import {
     rememberCatalogScroll,
 } from './with-selection-scroll.util';
 import { foundElsewhere, inWatchState } from './with-selection-elsewhere.util';
-import { shownTitles } from './with-hidden-titles.feature';
+import { emptiedByWatched, shownTitles } from './with-hidden-titles.feature';
+import { watchedTitlesAwaited } from './with-watched-titles.feature';
 import { sinkStreamingPlatformChannels } from '../../streaming-platforms.util';
 import { groupLiveTwins } from '../../live-twin-channels.util';
 import { injectWithoutLiveSectionTitles } from '../../live-section-titles.util';
@@ -83,10 +80,6 @@ export function withSelection() {
 
         withComputed((store) => {
             const runtime = inject(RuntimeCapabilitiesService);
-            // C338 a: Films and Séries sort again on the names their cards
-            // show (C337 a) when this moves, never at each packet of names
-            // a TMDB pass learns (`sortByMode` reads them untracked).
-            const cardNames = inject(TmdbCardNamesTick);
             // Direct's « ##### SPORT ##### » rows, out of its grid, lists,
             // search, zapping, header and counts, unless the settings show
             // them; kept in the database (idea 7, C104 B).
@@ -112,7 +105,6 @@ export function withSelection() {
                 const content = getVisibleContentForType(categoryType);
 
                 if (categoryType === 'vod' || categoryType === 'series') {
-                    if (readsShownNames(sortMode)) cardNames.version();
                     return sortByMode(content, sortMode, categoryType);
                 }
 
@@ -181,9 +173,9 @@ export function withSelection() {
                         : sortedContent();
 
                     filtered = filterBySearchTerm(filtered, searchTerm);
-                    if (!categoryId && !searchTerm) return filtered;
-                    if (readsShownNames(sortMode)) cardNames.version();
-                    return sortByMode(filtered, sortMode, categoryType);
+                    return categoryId || searchTerm
+                        ? sortByMode(filtered, sortMode, categoryType)
+                        : filtered;
                 }
 
                 if (!categoryId) {
@@ -296,6 +288,14 @@ export function withSelection() {
 
                 searchElsewhere,
 
+                emptiedByWatchedTitles: computed(() =>
+                    emptiedByWatched(
+                        store,
+                        filteredAndSortedContent(),
+                        mergedContent()
+                    )
+                ),
+
                 /**
                  * Direct's whole account, « Tout » without category nor
                  * search: what its header counts (C63 A, as the old header).
@@ -320,6 +320,7 @@ export function withSelection() {
                 isPaginatedContentLoading: computed(
                     () =>
                         selectedTypeContentLoading() ||
+                        watchedTitlesAwaited(store) ||
                         (store.selectedContentType() === 'vod' &&
                             store.watchStateFilter() !== null &&
                             store.positionsLoadState() === 'loading')

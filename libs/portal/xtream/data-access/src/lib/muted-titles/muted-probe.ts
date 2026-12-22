@@ -117,31 +117,13 @@ export async function readRefusalVerdict(
     }
 }
 
-/**
- * C361 a (Hugo, 5 Dec 2026 at 02:48: « C361A »): how long a channel's ⚠
- * probe lets the provider answer — the background round's and the one after
- * a failed playback. On Hugo's, some dead channels answer « 200 » only after
- * 20.5 s, then end without a byte (measured on 5 Dec 2026 at 00:17, 3 of 5
- * « PPV » channels); at the probes' usual 10 s they never got their ⚠. A
- * film's or a series' page keeps 10 s: its probe is not cut by a click, and
- * « Compte plein » would wait it out.
- */
-export const LIVE_MUTED_PROBE_WAIT_MS = 25_000;
-
-/** What the ⚠'s probe asks beyond the status line. */
-export interface MutedProbeAsk {
-    readonly detectEmptyBody: true;
-    /** C361 a: a channel's asks {@link LIVE_MUTED_PROBE_WAIT_MS}. */
-    readonly waitMs?: number;
-}
-
 /** The probe a muted check runs: the provider's first 4 KB of the stream. */
 export interface MutedTitleProbe {
     probe(
         url: string,
         method: 'GET',
         headers: StreamProbeHeaders,
-        options: MutedProbeAsk,
+        options: { detectEmptyBody: true },
         signal?: AbortSignal
     ): Promise<VodSourceProbeResult>;
 }
@@ -149,21 +131,16 @@ export interface MutedTitleProbe {
 /**
  * Asks one title's stream and reads its verdict: muted, answering, or null.
  * A 407 is the title's own only when `confirmRefusal` says nobody else holds
- * the account (S2-1); without it a 407 says nothing. `waitMs`: how long the
- * provider may take (C361 a), 10 s without it.
+ * the account (S2-1); without it a 407 says nothing.
  */
 export async function probeMutedTitle(
     probes: MutedTitleProbe,
     streamUrl: string,
     headers: StreamProbeHeaders,
     confirmRefusal?: () => Promise<boolean>,
-    signal?: AbortSignal,
-    waitMs?: number
+    signal?: AbortSignal
 ): Promise<boolean | null> {
-    const options: MutedProbeAsk =
-        waitMs === undefined
-            ? { detectEmptyBody: true }
-            : { detectEmptyBody: true, waitMs };
+    const options = { detectEmptyBody: true } as const;
     // 3R-T1, add (4): a signal cuts the probe in flight (the main process).
     const result = await (signal
         ? probes.probe(streamUrl, 'GET', headers, options, signal)

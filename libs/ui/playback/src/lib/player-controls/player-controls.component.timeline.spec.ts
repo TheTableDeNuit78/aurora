@@ -138,33 +138,13 @@ describe('PlayerControlsComponent timeline scrubbing', () => {
 
         setState({
             canSeek: false,
-            isLive: false,
-            positionSeconds: 5,
-        });
-        fixture.detectChanges();
-
-        expect(fixture.componentInstance.scrubPosition()).toBeNull();
-        // The real position, never the 2:00 preview.
-        expect(currentTimeText()).toBe('0:05');
-    });
-
-    // 3R-DIRECT-COMPTEUR-TEMPS: a live channel shows no position at all.
-    it('clears the local preview when the stream turns live, and shows no position', () => {
-        dispatch('input', '120');
-
-        setState({
-            canSeek: false,
             isLive: true,
             positionSeconds: 5,
         });
         fixture.detectChanges();
 
         expect(fixture.componentInstance.scrubPosition()).toBeNull();
-        expect(
-            fixture.nativeElement.querySelector(
-                '.player-controls__time--current'
-            )
-        ).toBeNull();
+        expect(currentTimeText()).toBe('0:05');
     });
 
     it('does not resurrect a preview after seek capability is restored', () => {

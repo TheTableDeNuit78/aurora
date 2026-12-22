@@ -20,7 +20,10 @@ import {
     expect,
     goToDashboard,
     launchElectronApp,
+    openSettings,
+    openSettingsSection,
     resetMockServers,
+    saveSettings,
     test,
     waitForXtreamWorkspaceReady,
     xtreamMockServer,
@@ -29,7 +32,6 @@ import {
     expectRendererReloadedOnRoute,
     reloadFromMainProcess,
 } from './renderer-reload.support';
-import { choosePlayer } from './xtream-live-format.fixture';
 
 const playbackHeaders = {
     userAgent: 'SyntheticRelayAgent/1.0',
@@ -88,15 +90,10 @@ interface MediaRequest {
     userAgent?: string;
     referer?: string;
     origin?: string;
-    /** The Range header as ffmpeg or Chromium sent it. */
-    range?: string;
-    /** True only for the request that {@link createAc3Portal}'s `refuseNextFfmpeg` turned away; a 403 for wrong headers leaves it unset. */
-    refused?: boolean;
 }
 
 async function createAc3Portal(film: Buffer) {
     const mediaRequests: MediaRequest[] = [];
-    let refuseFfmpeg = false;
     const server = createServer(async (request, response) => {
         const incoming = new URL(request.url ?? '/', xtreamMockServer);
         if (/^\/(movie|series)\//.test(incoming.pathname)) {
@@ -106,7 +103,6 @@ async function createAc3Portal(film: Buffer) {
                 userAgent: request.headers['user-agent'],
                 referer: request.headers.referer,
                 origin: request.headers.origin,
-                range: request.headers.range,
             };
             mediaRequests.push(entry);
             if (
@@ -114,20 +110,6 @@ async function createAc3Portal(film: Buffer) {
                 entry.referer !== playbackHeaders.referrer ||
                 entry.origin !== playbackHeaders.origin
             ) {
-                response.writeHead(403).end();
-                return;
-            }
-            // Armed by `refuseNextFfmpeg()`: a panel that has not yet freed the
-            // previous stream's connection turns the next ffmpeg away, once
-            // (3R-ST-SAUT-LECTEUR-FERME). Only an opening (no Range, or from byte
-            // 0): the previous relay's reconnection asks from a later byte, and passes.
-            if (
-                refuseFfmpeg &&
-                entry.fromFfmpeg &&
-                (entry.range ?? 'bytes=0-') === 'bytes=0-'
-            ) {
-                refuseFfmpeg = false;
-                entry.refused = true;
                 response.writeHead(403).end();
                 return;
             }
@@ -180,14 +162,6 @@ async function createAc3Portal(film: Buffer) {
     return {
         origin: `http://127.0.0.1:${address.port}`,
         mediaRequests,
-        /**
-         * ffmpeg's next request for a film or an episode that carries the
-         * playlist's headers and opens it (no Range, or `bytes=0-`) gets a 403,
-         * once (two calls before it still refuse one request).
-         */
-        refuseNextFfmpeg: (): void => {
-            refuseFfmpeg = true;
-        },
         close: () =>
             new Promise<void>((resolve, reject) => {
                 server.close((error) => (error ? reject(error) : resolve()));
@@ -245,7 +219,11 @@ for (const action of ['movie Play', 'movie Resume'] as const) {
                 args: ['--autoplay-policy=no-user-gesture-required'],
             });
             const page = app.mainWindow;
-            await choosePlayer(page);
+            await openSettings(page);
+            await openSettingsSection(page, 'playback');
+            await page.getByTestId('select-video-player').click();
+            await page.getByTestId('html5').click();
+            await saveSettings(page);
             await goToDashboard(page);
             await addXtreamPortal(page, {
                 name: 'AC-3 portal',
@@ -387,118 +365,3 @@ for (const action of ['movie Play', 'movie Resume'] as const) {
         }
     });
 }
-
-// 3R-ST-SAUT-LECTEUR-FERME (the 5th window, 5 Dec 2026 at 00:47): a panel
-// still holding the connection of the stream before refused a jump's
-// restart, and the film went back as it was — without its relay nor its
-// subtitles. The player tries the jump again a second later.
-test('@electron @xtream a jump whose relay the provider refuses once still plays through the relay', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(150_000);
-    await resetMockServers(request, ['xtream']);
-    const portal = await createAc3Portal(film);
-    let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
-    try {
-        app = await launchElectronApp(dataDir, {
-            args: ['--autoplay-policy=no-user-gesture-required'],
-        });
-        const page = app.mainWindow;
-        await choosePlayer(page);
-        await goToDashboard(page);
-        await addXtreamPortal(page, {
-            name: 'AC-3 portal',
-            serverUrl: portal.origin,
-            username: 'minimal',
-            password: 'minimal',
-        });
-        await waitForXtreamWorkspaceReady(page);
-        const playlistId = new URL(page.url()).pathname.match(
-            /xtreams\/([^/]+)/
-        )?.[1];
-        if (!playlistId) throw new Error('Missing Xtream playlist route');
-        const saved = await page.evaluate(
-            ({ id, headers }) => window.electron.dbUpdatePlaylist(id, headers),
-            { id: playlistId, headers: playbackHeaders }
-        );
-        expect(saved.success).toBe(true);
-        await reloadFromMainProcess(app);
-        await expectRendererReloadedOnRoute(page, /\/xtreams\//);
-        await waitForXtreamWorkspaceReady(page);
-        await page.getByRole('link', { name: 'Movies', exact: true }).click();
-        await page.locator('app-grid-list mat-card').first().click();
-        await page.waitForURL(/\/vod\/[^/]+\/[^/]+$/);
-        const play = page.locator('[data-testid="vod-primary-action"]');
-        await expect(play).toBeEnabled();
-        await play.click();
-
-        const video = page.locator('app-portal-inline-player video').first();
-        await expect
-            .poll(() => video.evaluate(readVideo).then((r) => r.src), {
-                timeout: 20_000,
-            })
-            .toMatch(RELAY_SRC);
-        await expect
-            .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
-            .toBeGreaterThan(0.5);
-
-        const before = portal.mediaRequests.length;
-        portal.refuseNextFfmpeg();
-        await video.hover();
-        await page.keyboard.press('ArrowRight');
-        await expect
-            .poll(() => video.evaluate(readVideo).then((r) => r.start), {
-                timeout: 10_000,
-            })
-            .toBeGreaterThanOrEqual(5);
-        const jumped = await video.evaluate(readVideo);
-        expect(jumped.start).toBeLessThan(9);
-        await expect
-            .poll(
-                async () => {
-                    const r = await video.evaluate(readVideo);
-                    return r.currentTime > 1 && RELAY_SRC.test(r.src);
-                },
-                { timeout: 20_000 }
-            )
-            .toBe(true);
-        const settled = await video.evaluate(readVideo);
-        expect(settled.src).toMatch(RELAY_SRC);
-        expect(settled.start).toBeGreaterThanOrEqual(5);
-        expect(settled.start).toBe(jumped.start);
-        await expect
-            .poll(() => video.evaluate(readVideo).then((r) => r.audioBytes), {
-                timeout: 20_000,
-            })
-            .toBeGreaterThan(0);
-        expect(
-            portal.mediaRequests.filter((r) => r.refused === true)
-        ).toHaveLength(1);
-        const ffmpegSince = portal.mediaRequests
-            .slice(before)
-            .filter((r) => r.fromFfmpeg);
-        const refusedAt = ffmpegSince.findIndex((r) => r.refused === true);
-        expect(refusedAt).toBeGreaterThanOrEqual(0);
-        // The jump's new try: an opening of ffmpeg, with the playlist's
-        // headers, served after the refusal (a reconnection asks further).
-        expect(
-            ffmpegSince
-                .slice(refusedAt + 1)
-                .some(
-                    (r) =>
-                        r.refused !== true &&
-                        (r.range ?? 'bytes=0-') === 'bytes=0-' &&
-                        r.userAgent === playbackHeaders.userAgent &&
-                        r.referer === playbackHeaders.referrer &&
-                        r.origin === playbackHeaders.origin
-                )
-        ).toBe(true);
-    } finally {
-        try {
-            if (app) await closeElectronApp(app);
-        } finally {
-            await portal.close();
-        }
-    }
-});

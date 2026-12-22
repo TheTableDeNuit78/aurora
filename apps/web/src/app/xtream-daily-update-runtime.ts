@@ -17,46 +17,33 @@ import {
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util/tokens';
-import {
-    countXtreamNewTitles,
-    keepXtreamNewTitles,
-    LazySnackBar,
-    SettingsStore,
-    XTREAM_NEW_TITLES_URL,
-    xtreamNewTitleIds,
-    XtreamNewTitlesLanguage,
-    xtreamNewTitlesText,
-    type XtreamNewTitles,
-    type XtreamNewTitlesAccount,
-} from '@iptvnator/services';
+import { LazySnackBar } from '@iptvnator/services';
 import {
     XTREAM_DAILY_UPDATE_MS,
-    XTREAM_IN_USE_UPDATE_MS,
     XtreamDailyRefreshService,
 } from '@iptvnator/services/xtream-daily-refresh';
-import type { PlaylistMetaUpdate } from '@iptvnator/shared/interfaces';
+import type {
+    PlaylistMetaUpdate,
+    XtreamCatalogUpdateOutcome,
+} from '@iptvnator/shared/interfaces';
 import { filter, firstValueFrom, type Observable } from 'rxjs';
-import { followUse } from './xtream-daily-update-in-use';
-import {
-    openXtreamNewTitlesToast,
-    XtreamNewTitlesAnnouncer,
-} from './xtream-new-titles-notice';
-import { periodFor } from './xtream-update-period';
-
-/**
- * The new titles' count, text and « Voir » live in `@iptvnator/services`
- * since « Préparer » announces them too (C322 A; its toast keeps 15 s, his
- * own click before it); this file still offers them to its readers.
- */
-export {
-    countXtreamNewTitles,
-    XTREAM_NEW_TITLES_URL,
-    xtreamNewTitlesText,
-    type XtreamNewTitles,
-};
 
 /** Long enough to be read: nothing to click, nothing changed. */
 const SHRUNK_TOAST_MS = 10_000;
+
+/** Long enough to be read and clicked: « Voir » opens the dashboard. */
+const NEW_TITLES_TOAST_MS = 15_000;
+
+/** The new titles' texts (3R-NOUVEAUTES-NOTIF). */
+const NEW_TITLES_KEYS = 'HOME.PLAYLISTS.XTREAM_NEW_TITLES';
+
+/**
+ * Where the new titles show: the dashboard's « Nouveautés » and « Nouvelles
+ * séries » rails — the « Nouveautés » page leads there too (C215 a). The
+ * dashboard reads them again by itself once a catalog changed
+ * (`XTREAM_CATALOG_CHANGED_EVENT`), open or not.
+ */
+export const XTREAM_NEW_TITLES_URL = '/workspace/dashboard';
 
 /**
  * 3R-NOUVEAUTES-AUTO (C251 b; Hugo, 1 Dec 2026: « il se fait automatiquement
@@ -80,21 +67,30 @@ export const XTREAM_UPDATE_IDLE_SETTLE_MS = 60_000;
  */
 const RETRY_MAX_PASSES = XTREAM_DAILY_UPDATE_MS / XTREAM_UPDATE_CHECK_MS;
 
+/** The films and series an update brought; its channels never count. */
+export interface XtreamNewTitles {
+    readonly movies: number;
+    readonly series: number;
+}
+
 /**
  * What the passes remember while the app stays open. An account whose list
  * could not be read in full — its provider down, a list much shorter than
  * its catalog — stays due (its day is not written): tried again at the next
  * pass, then 1 h, 2 h, 4 h… later, at most 6 h — never a download every
  * 30 min while its provider fails; and its « liste raccourcie » is said
- * once, as at a launch. The new titles wait here for their toast, and join
- * it while it shows (`XtreamNewTitlesAnnouncer`).
+ * once, as at a launch. The new titles wait here for their toast.
  */
-export class XtreamPassMemory extends XtreamNewTitlesAnnouncer {
+export class XtreamPassMemory {
     private readonly failures = new Map<
         string,
         { readonly count: number; skip: number }
     >();
     private readonly shrunkSaid = new Set<string>();
+    /** New titles whose toast has not opened yet. */
+    private unshown: XtreamNewTitles | null = null;
+    /** The last new-titles toast, until it is gone. */
+    private notices: Promise<void> = Promise.resolve();
 
     /** False while the account sits out the passes its failures earned. */
     mayTry(id: string): boolean {
@@ -102,14 +98,6 @@ export class XtreamPassMemory extends XtreamNewTitlesAnnouncer {
         if (!failure || failure.skip === 0) return true;
         failure.skip -= 1;
         return false;
-    }
-
-    /**
-     * As {@link mayTry}, without counting a pass: a pass out of the 30 min
-     * rhythm (a screen opened) never shortens a failing account's wait.
-     */
-    waiting(id: string): boolean {
-        return (this.failures.get(id)?.skip ?? 0) > 0;
     }
 
     failed(id: string): void {
@@ -132,6 +120,91 @@ export class XtreamPassMemory extends XtreamNewTitlesAnnouncer {
         this.shrunkSaid.add(id);
         return true;
     }
+
+    /**
+     * 3R-NOUVEAUTES-NOTIF: a pass's new titles. Added to those whose toast
+     * has not opened yet — one toast for them all, never an avalanche; else
+     * a toast of their own, once the one before is gone and `ready` has
+     * resolved (nothing plays). `show` is handed every title held by then
+     * and resolves once its toast is gone. A `ready` that never resolves —
+     * the app's injector destroyed — shows nothing, ever.
+     */
+    announce(
+        titles: XtreamNewTitles,
+        ready: () => Promise<void>,
+        show: (titles: XtreamNewTitles) => Promise<void>
+    ): void {
+        if (this.unshown) {
+            this.unshown = {
+                movies: this.unshown.movies + titles.movies,
+                series: this.unshown.series + titles.series,
+            };
+            return;
+        }
+        this.unshown = titles;
+        this.notices = this.notices
+            .then(ready)
+            // As a reload whose wait failed: said all the same.
+            .catch(() => undefined)
+            .then(() => {
+                const held = this.unshown;
+                this.unshown = null;
+                return held ? show(held) : undefined;
+            })
+            .catch(() => undefined);
+    }
+}
+
+/**
+ * The films and series an update added, from the catalogs it applied only:
+ * one kept by a guard (`applied: false` — a short list, a catalog the worker
+ * never imported) added nothing. A restore never counts: the main process
+ * counts `added` before the service applies it, and it only marks the lists
+ * changed (`XtreamDailyRefreshService.updateAccount`).
+ */
+export function countXtreamNewTitles(
+    outcome: XtreamCatalogUpdateOutcome
+): XtreamNewTitles {
+    let movies = 0;
+    let series = 0;
+    for (const type of outcome.types) {
+        if (!type.downloaded || !type.applied || !(type.added > 0)) continue;
+        if (type.type === 'movie') movies += type.added;
+        else if (type.type === 'series') series += type.added;
+    }
+    return { movies, series };
+}
+
+/**
+ * « 3 nouveaux films, 1 nouvelle série »: only what is not 0, in the singular
+ * or the plural (Hugo, 1 Dec 2026 at 01:25: « avoir une notif en disant
+ * nouveau film et/nouvelles serie »). Empty when nothing is new.
+ */
+export function xtreamNewTitlesText(
+    translate: {
+        instant(key: string, params: Record<string, string | number>): unknown;
+    },
+    { movies, series }: XtreamNewTitles
+): string {
+    const say = (
+        key: string,
+        params: Record<string, string | number>
+    ): string => String(translate.instant(`${NEW_TITLES_KEYS}.${key}`, params));
+    const moviesText =
+        movies > 0
+            ? say(movies === 1 ? 'MOVIES_ONE' : 'MOVIES_MANY', {
+                  count: movies,
+              })
+            : '';
+    const seriesText =
+        series > 0
+            ? say(series === 1 ? 'SERIES_ONE' : 'SERIES_MANY', {
+                  count: series,
+              })
+            : '';
+    if (moviesText && seriesText)
+        return say('BOTH', { movies: moviesText, series: seriesText });
+    return moviesText || seriesText;
 }
 
 /** What the runtime reads of a toast (Material's `MatSnackBarRef`). */
@@ -166,33 +239,16 @@ export function startXtreamDailyUpdate(injector: EnvironmentInjector): void {
     // pass still counts.
     void followPlayback(injector).catch(() => undefined);
     const whenQuiet = () => whenNothingPlays(injector);
-    const whenPlaying = () =>
-        followPlayback(injector).then((follower) => follower.whenReading());
     const memory = new XtreamPassMemory();
     let running = false;
     let stopped = false;
-    // 3R-NOUVEAUTES-1H-USAGE (C369 c): opening the app is using it.
-    const use = followUse(injector, Date.now());
-    const settings = injector.get(SettingsStore);
-    const run = (extra = false) => {
+    const run = () => {
         // A pass still running — an account waiting for a film, a long
         // download — lets the next check go by: never two at once.
         if (running || stopped) return;
         running = true;
-        // « Nouveautés » (3R-NOUVEAUTES-REGLAGE), read at each pass: a new
-        // choice applies at the next one, without a restart.
-        const period = periodFor(
-            settings.xtreamUpdatePeriod?.(),
-            Date.now() - use.last() < XTREAM_IN_USE_UPDATE_MS
-        );
         void runInInjectionContext(injector, () =>
-            runXtreamDailyUpdate({
-                whenNothingPlays: whenQuiet,
-                whenSomethingPlays: whenPlaying,
-                memory,
-                period,
-                extra,
-            })
+            runXtreamDailyUpdate({ whenNothingPlays: whenQuiet, memory })
         )
             .catch((error: unknown) =>
                 console.warn(
@@ -206,24 +262,16 @@ export function startXtreamDailyUpdate(injector: EnvironmentInjector): void {
     };
     const idle = (globalThis as { requestIdleCallback?: IdleScheduler })
         .requestIdleCallback;
-    if (idle) idle(() => run(), { timeout: 10_000 });
-    else setTimeout(() => run(), 0);
+    if (idle) idle(run, { timeout: 10_000 });
+    else setTimeout(run, 0);
     const timer = setInterval(() => {
         // Offline, the pass does nothing: the next one tries again.
         if (!navigator.onLine) return;
         run();
     }, XTREAM_UPDATE_CHECK_MS);
-    // The dashboard, the films, the series or « Nouveautés » opened (each
-    // time), or clicked or typed in and not left within 3 s (once a minute
-    // at most; `followUse`): an account read an hour ago is updated now, in
-    // the background, the screen kept.
-    use.onScreen(() => {
-        if (navigator.onLine) run(true);
-    });
     injector.get(DestroyRef).onDestroy(() => {
         stopped = true;
         clearInterval(timer);
-        use.stop();
     });
 }
 
@@ -235,24 +283,11 @@ export interface XtreamDailyUpdateOptions {
      * downloads.
      */
     readonly whenNothingPlays?: () => Promise<void>;
-    /** Something plays: the new titles' toast on screen goes (C369 2 B). */
-    readonly whenSomethingPlays?: () => Promise<void>;
     /**
      * The failures, the toasts and the new titles waiting for theirs, of the
      * passes before, while the app stays open.
      */
     readonly memory?: XtreamPassMemory;
-    /**
-     * How long an account read in full waits (3R-NOUVEAUTES-1H-USAGE):
-     * {@link XTREAM_DAILY_UPDATE_MS} unless said; at each pass, his choice
-     * in « Nouveautés » (`periodFor`, 3R-NOUVEAUTES-REGLAGE).
-     */
-    readonly period?: number;
-    /**
-     * A pass out of the 30 min rhythm (a screen opened): a failing
-     * account's wait is read, never counted down (`XtreamPassMemory.waiting`).
-     */
-    readonly extra?: boolean;
 }
 
 /**
@@ -265,8 +300,7 @@ export interface XtreamDailyUpdateOptions {
  * notif en disant nouveau film et/nouvelles serie »): the films and series
  * the pass added, every account summed up, said in one toast once nothing
  * plays — after this pass's « liste raccourcie », never over it; its « Voir »
- * opens the « Nouveautés » page (3R-NOUVEAUTES-ECRAN); it stays until « Voir » or its cross (C369 2 B,
- * `openXtreamNewTitlesToast`). Only here: « Actualiser » updates through the service
+ * opens the dashboard. Only here: « Actualiser » updates through the service
  * alone, in front of Hugo, and says nothing of the kind.
  */
 export async function runXtreamDailyUpdate(
@@ -277,16 +311,12 @@ export async function runXtreamDailyUpdate(
     const snackBar = inject(LazySnackBar);
     const translate = inject(TranslateService);
     const router = inject(Router);
-    const language = inject(XtreamNewTitlesLanguage);
     const quiet = options.whenNothingPlays;
     const memory = options.memory;
-    const period = options.period ?? XTREAM_DAILY_UPDATE_MS;
     /** This pass's « liste raccourcie » toasts, each until it is gone. */
     const shrunkToasts: Promise<void>[] = [];
     let newMovies = 0;
     let newSeries = 0;
-    /** The titles themselves, per account: the « Nouveautés » page's list. */
-    const newTitles: XtreamNewTitlesAccount[] = [];
 
     await firstValueFrom(
         store.select(selectPlaylistsLoadingFlag).pipe(filter(Boolean))
@@ -296,17 +326,12 @@ export async function runXtreamDailyUpdate(
     );
     const now = Date.now();
     for (const listed of playlists) {
-        if (!refresh.isDue(listed, now, period)) {
+        if (!refresh.isDue(listed, now)) {
             // Read in full since (« Actualiser »): its failures are over.
             memory?.forget(listed._id);
             continue;
         }
-        if (memory) {
-            const sitsOut = options.extra
-                ? memory.waiting(listed._id)
-                : !memory.mayTry(listed._id);
-            if (sitsOut) continue;
-        }
+        if (memory && !memory.mayTry(listed._id)) continue;
         try {
             let playlist = listed;
             if (quiet) {
@@ -317,8 +342,7 @@ export async function runXtreamDailyUpdate(
                 const current = (
                     await firstValueFrom(store.select(selectAllPlaylistsMeta))
                 ).find((item) => item._id === listed._id);
-                if (!current || !refresh.isDue(current, Date.now(), period))
-                    continue;
+                if (!current || !refresh.isDue(current)) continue;
                 playlist = current;
             }
             const result = quiet
@@ -332,15 +356,9 @@ export async function runXtreamDailyUpdate(
                     memory?.failed(playlist._id);
                 continue;
             }
-            // What the « Nouveautés » page will show: « Français seul » on,
-            // a title Films hides is not new to him (C372).
-            const added = await language.count(playlist._id, result.outcome);
+            const added = countXtreamNewTitles(result.outcome);
             newMovies += added.movies;
             newSeries += added.series;
-            newTitles.push({
-                playlistId: playlist._id,
-                ...xtreamNewTitleIds(result.outcome),
-            });
             if (result.updateDate === undefined) memory?.failed(playlist._id);
             else memory?.forget(playlist._id);
             if (result.updateDate !== undefined) {
@@ -386,11 +404,7 @@ export async function runXtreamDailyUpdate(
 
     if (newMovies + newSeries === 0) return;
     // Without a memory (one pass alone), its own: one toast all the same.
-    const announcer = memory ?? new XtreamPassMemory();
-    // Before the toast: « Voir » finds them. A message still there takes
-    // them in; a new one starts the list again (C371 2 b).
-    keepXtreamNewTitles(globalThis.localStorage, newTitles, announcer.holding);
-    announcer.announce(
+    (memory ?? new XtreamPassMemory()).announce(
         { movies: newMovies, series: newSeries },
         async () => {
             // One toast at a time: the next would close the one on screen.
@@ -398,19 +412,19 @@ export async function runXtreamDailyUpdate(
             // A film may have started meanwhile: never over it.
             await quiet?.();
         },
-        (titles) =>
-            openXtreamNewTitlesToast(
-                {
-                    snackBar,
-                    translate,
-                    router,
-                    // A pass alone follows no playback: nothing closes it.
-                    whenPlaying:
-                        options.whenSomethingPlays ??
-                        (() => new Promise<void>(() => undefined)),
-                },
-                titles
-            )
+        async (titles) => {
+            const toast = await snackBar.open(
+                xtreamNewTitlesText(translate, titles),
+                String(translate.instant(`${NEW_TITLES_KEYS}.VIEW`)),
+                { duration: NEW_TITLES_TOAST_MS }
+            );
+            toast
+                ?.onAction()
+                .subscribe(
+                    () => void router.navigateByUrl(XTREAM_NEW_TITLES_URL)
+                );
+            await gone(toast);
+        }
     );
 }
 
@@ -491,16 +505,6 @@ class PlaybackFollower {
                 this.quietSince + XTREAM_UPDATE_IDLE_SETTLE_MS - Date.now();
             if (left <= 0) return;
             await this.sleep(left);
-        }
-    }
-
-    /** Resolves once something plays — at once if something does. */
-    async whenReading(): Promise<void> {
-        for (;;) {
-            if (this.stopped) return new Promise<void>(() => undefined);
-            this.note(untracked(() => this.reads()));
-            if (this.reading) return;
-            await this.sleep(null);
         }
     }
 

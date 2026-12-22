@@ -1,5 +1,4 @@
 import type { NextFunction, Request, Response } from 'express';
-import { answerHeldLive } from './held-live.js';
 import { answerRefusedLive, answerRefusedLiveAWhile } from './refused-live.js';
 import { getScenario } from './scenarios.js';
 
@@ -19,9 +18,8 @@ export const SERVER_BUSY_ROUTES = [
  * Xtream panels answer when an account already uses all its connections.
  * S2-1: a `refused-live` account has each channel refused with a 407
  * (refused-live.ts), its films and episodes served as usual; S2-2: a
- * `refused-live-a-while` one, each channel for 30 s, then sent; a
- * `held-after-muted` one, sent as nothing, then refused while its place is
- * held (held-live.ts). Any other account goes on to its own route.
+ * `refused-live-a-while` one, each channel for 30 s, then sent. Any other
+ * account goes on to its own route.
  */
 export function answerServerBusy(
     request: Request,
@@ -39,10 +37,6 @@ export function answerServerBusy(
         }
         if (scenario.downloadStreamFixture === 'refused-live-a-while') {
             answerRefusedLiveAWhile(request, response);
-            return;
-        }
-        if (scenario.downloadStreamFixture === 'held-after-muted') {
-            answerHeldLive(request, response);
             return;
         }
     }

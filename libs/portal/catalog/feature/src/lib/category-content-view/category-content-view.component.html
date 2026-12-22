@@ -48,16 +48,6 @@
                             />
                         }
                     }
-                    <!-- C276 a: with no showcase above it (a search, the
-                         showcase loading), the top of the title, watched
-                         to tell the bar nothing is under it yet. -->
-                    @if (!(showcase.visible() && showcase.component())) {
-                        <div
-                            #titleBarMark
-                            class="catalog-page-title-mark"
-                            aria-hidden="true"
-                        ></div>
-                    }
                     <h1 class="catalog-page-title">
                         {{ showcase.titleKey() | translate }}
                     </h1>
@@ -450,11 +440,11 @@
                     }}</span>
                 </button>
             </ng-template>
-            @if (positionsLoad.error()) {
+            @if (hideWatched.error()) {
                 <div
                     class="catalog-progress-notice"
                     role="alert"
-                    [attr.aria-busy]="positionsLoad.retrying()"
+                    [attr.aria-busy]="hideWatched.retrying()"
                 >
                     <span>{{
                         'WORKSPACE.REFINE_HIDE_WATCHED_ERROR' | translate
@@ -462,13 +452,13 @@
                     <button
                         type="button"
                         mat-button
-                        [disabled]="positionsLoad.retrying()"
-                        (click)="positionsLoad.retry()"
+                        [disabled]="hideWatched.retrying()"
+                        (click)="hideWatched.retry()"
                     >
                         {{ 'RETRY' | translate }}
                     </button>
                 </div>
-            } @else if (positionsLoad.supported() && positionsLoad.loading()) {
+            } @else if (hideWatched.supported() && hideWatched.loading()) {
                 <div class="catalog-progress-notice" role="status">
                     {{ 'WORKSPACE.REFINE_WATCH_LOADING' | translate }}
                 </div>
@@ -551,11 +541,23 @@
                     [infiniteHasMore]="infiniteHasMore()"
                     [infiniteAppending]="infiniteAppending()"
                     [infiniteItemCount]="contentWithProgress().length"
-                    [infiniteResetKey]="gridResetKey()"
+                    [infiniteResetKey]="
+                        gridResetKey() + hideWatched.resumeVersion()
+                    "
                     (infiniteLoadMore)="onLoadMore()"
+                    (infiniteAutoFillStalled)="hideWatched.pause()"
                     [isLoading]="isPaginatedContentLoading()"
                     [isAppending]="infiniteAppending()"
                     [appendError]="infiniteAppendError()"
+                    [refinementActive]="
+                        hideWatched.active() || hideWatched.toolbar.emptied()
+                    "
+                    [refinementEmptyKey]="hideWatched.toolbar.emptyKey()"
+                    [refinementClearKey]="hideWatched.toolbar.clearKey()"
+                    [sourceHasMore]="sourceHasMore()"
+                    [loadMorePaused]="hideWatched.paused()"
+                    (continueLoading)="hideWatched.continueLoading()"
+                    (clearRefinement)="hideWatched.toolbar.clear()"
                     (retryLoadMore)="onRetryAppend()"
                     [items]="contentWithProgress()"
                     (itemClicked)="onItemClick($event)"

@@ -29,22 +29,73 @@ function diagnostic(
 }
 
 describe('playback target capabilities', () => {
-    // C318 c: the HTML5 player, the one inline target, plays each kind with
-    // its engine.
     it.each([
-        [PlaybackSourceKind.Hls, PlaybackEngineFamily.HlsJs],
-        [PlaybackSourceKind.MpegTs, PlaybackEngineFamily.MpegTsJs],
-        [PlaybackSourceKind.Dash, PlaybackEngineFamily.Shaka],
-        [PlaybackSourceKind.Native, PlaybackEngineFamily.NativeMedia],
-        [PlaybackSourceKind.Unknown, null],
-    ] as const)('maps %s to %s', (sourceKind, expectedFamily) => {
-        expect(getInlinePlaybackEngineFamily(sourceKind)).toBe(expectedFamily);
+        [
+            PlaybackSourceKind.Hls,
+            InlinePlaybackPlayer.VideoJs,
+            PlaybackEngineFamily.Vhs,
+        ],
+        [
+            PlaybackSourceKind.Hls,
+            InlinePlaybackPlayer.Html5,
+            PlaybackEngineFamily.HlsJs,
+        ],
+        [
+            PlaybackSourceKind.Hls,
+            InlinePlaybackPlayer.ArtPlayer,
+            PlaybackEngineFamily.HlsJs,
+        ],
+        [
+            PlaybackSourceKind.MpegTs,
+            InlinePlaybackPlayer.VideoJs,
+            PlaybackEngineFamily.MpegTsJs,
+        ],
+        [
+            PlaybackSourceKind.MpegTs,
+            InlinePlaybackPlayer.Html5,
+            PlaybackEngineFamily.MpegTsJs,
+        ],
+        [
+            PlaybackSourceKind.MpegTs,
+            InlinePlaybackPlayer.ArtPlayer,
+            PlaybackEngineFamily.MpegTsJs,
+        ],
+        [PlaybackSourceKind.Dash, InlinePlaybackPlayer.VideoJs, null],
+        [
+            PlaybackSourceKind.Dash,
+            InlinePlaybackPlayer.Html5,
+            PlaybackEngineFamily.Shaka,
+        ],
+        [
+            PlaybackSourceKind.Dash,
+            InlinePlaybackPlayer.ArtPlayer,
+            PlaybackEngineFamily.Shaka,
+        ],
+        [
+            PlaybackSourceKind.Native,
+            InlinePlaybackPlayer.VideoJs,
+            PlaybackEngineFamily.NativeMedia,
+        ],
+        [
+            PlaybackSourceKind.Native,
+            InlinePlaybackPlayer.Html5,
+            PlaybackEngineFamily.NativeMedia,
+        ],
+        [
+            PlaybackSourceKind.Native,
+            InlinePlaybackPlayer.ArtPlayer,
+            PlaybackEngineFamily.NativeMedia,
+        ],
+    ] as const)('maps %s on %s to %s', (sourceKind, target, expectedFamily) => {
+        expect(getInlinePlaybackEngineFamily(sourceKind, target)).toBe(
+            expectedFamily
+        );
     });
 
     it.each([
         [PlaybackDiagnosticSource.Hls, {}, PlaybackSourceKind.Hls],
         [
-            PlaybackDiagnosticSource.Source,
+            PlaybackDiagnosticSource.Vhs,
             { container: 'm3u8' },
             PlaybackSourceKind.Hls,
         ],
@@ -54,7 +105,7 @@ describe('playback target capabilities', () => {
             PlaybackSourceKind.Hls,
         ],
         [
-            PlaybackDiagnosticSource.Source,
+            PlaybackDiagnosticSource.Vhs,
             {
                 mimeType: '  Application/Vnd.Apple.MPEGURL; charset=UTF-8  ',
             },
@@ -66,13 +117,18 @@ describe('playback target capabilities', () => {
             PlaybackSourceKind.Hls,
         ],
         [
-            PlaybackDiagnosticSource.Source,
+            PlaybackDiagnosticSource.Vhs,
             { mimeType: 'audio/x-mpegurl' },
             PlaybackSourceKind.Hls,
         ],
         [PlaybackDiagnosticSource.Shaka, {}, PlaybackSourceKind.Dash],
         [
             PlaybackDiagnosticSource.Source,
+            { container: 'mpd' },
+            PlaybackSourceKind.Dash,
+        ],
+        [
+            PlaybackDiagnosticSource.Vhs,
             { container: 'mpd' },
             PlaybackSourceKind.Dash,
         ],
@@ -100,7 +156,7 @@ describe('playback target capabilities', () => {
             mimeType: 'video/mp4',
         }),
         diagnostic({
-            source: PlaybackDiagnosticSource.Source,
+            source: PlaybackDiagnosticSource.Vhs,
             container: 'mpd',
             mimeType: 'application/vnd.apple.mpegurl',
         }),
@@ -110,7 +166,7 @@ describe('playback target capabilities', () => {
             mimeType: 'application/dash+xml',
         }),
         diagnostic({
-            source: PlaybackDiagnosticSource.Source,
+            source: PlaybackDiagnosticSource.Vhs,
             mimeType: 'application/not-mpegurl',
         }),
     ])('keeps insufficient or contradictory evidence unknown', (issue) => {
@@ -164,7 +220,19 @@ describe('playback target capabilities', () => {
         ).toEqual([
             {
                 kind: 'inline',
+                target: InlinePlaybackPlayer.VideoJs,
+                available: true,
+                engineFamily: PlaybackEngineFamily.Vhs,
+            },
+            {
+                kind: 'inline',
                 target: InlinePlaybackPlayer.Html5,
+                available: true,
+                engineFamily: PlaybackEngineFamily.HlsJs,
+            },
+            {
+                kind: 'inline',
+                target: InlinePlaybackPlayer.ArtPlayer,
                 available: true,
                 engineFamily: PlaybackEngineFamily.HlsJs,
             },
@@ -173,7 +241,7 @@ describe('playback target capabilities', () => {
         ]);
     });
 
-    it('offers the HTML5 player for DASH and mirrors external availability', () => {
+    it('marks Video.js unavailable for DASH and mirrors external availability', () => {
         expect(
             createPlaybackTargetCapabilities({
                 sourceKind: PlaybackSourceKind.Dash,
@@ -182,7 +250,19 @@ describe('playback target capabilities', () => {
         ).toEqual([
             {
                 kind: 'inline',
+                target: InlinePlaybackPlayer.VideoJs,
+                available: false,
+                engineFamily: null,
+            },
+            {
+                kind: 'inline',
                 target: InlinePlaybackPlayer.Html5,
+                available: true,
+                engineFamily: PlaybackEngineFamily.Shaka,
+            },
+            {
+                kind: 'inline',
+                target: InlinePlaybackPlayer.ArtPlayer,
                 available: true,
                 engineFamily: PlaybackEngineFamily.Shaka,
             },
@@ -200,7 +280,19 @@ describe('playback target capabilities', () => {
         ).toEqual([
             {
                 kind: 'inline',
+                target: InlinePlaybackPlayer.VideoJs,
+                available: false,
+                engineFamily: null,
+            },
+            {
+                kind: 'inline',
                 target: InlinePlaybackPlayer.Html5,
+                available: false,
+                engineFamily: null,
+            },
+            {
+                kind: 'inline',
+                target: InlinePlaybackPlayer.ArtPlayer,
                 available: false,
                 engineFamily: null,
             },

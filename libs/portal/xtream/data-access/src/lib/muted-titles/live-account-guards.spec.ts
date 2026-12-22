@@ -1,9 +1,6 @@
-import type { XtreamAccountInfo } from '../account-info/account-info.interface';
-import type { XtreamApiService } from '../services/xtream-api.service';
 import {
     liveChannelIdOfUrl,
     liveRecheckHasRoom,
-    liveRoomBesidePlayer,
     nothingReadsOnAccount,
     readLiveAccount,
 } from './live-account-guards';
@@ -138,44 +135,6 @@ describe('nothingReadsOnAccount', () => {
 });
 
 describe('readLiveAccount', () => {
-    // A whole `player_api.php` answer: each fake has the exact type it
-    // replaces and says only the fields its test reads. The defaults say
-    // nothing: an empty format list (read like a missing one, `?? []`)
-    // and blank places (`''`: the account cannot tell, so no room).
-    const USER_INFO: XtreamAccountInfo['user_info'] = {
-        active_cons: '',
-        allowed_output_formats: [],
-        auth: 1,
-        created_at: '',
-        exp_date: '',
-        is_trial: '0',
-        max_connections: '',
-        message: '',
-        password: 'pass',
-        status: 'Active',
-        username: 'user',
-    };
-    const SERVER_INFO: XtreamAccountInfo['server_info'] = {
-        https_port: '',
-        port: '80',
-        rtmp_port: '',
-        server_protocol: 'http',
-        time_now: '',
-        timestamp_now: 0,
-        timezone: 'UTC',
-        url: 'provider.test',
-    };
-    type GetAccountInfo = XtreamApiService['getAccountInfo'];
-    const accountApi = (
-        getAccountInfo: GetAccountInfo
-    ): Pick<XtreamApiService, 'getAccountInfo'> => ({ getAccountInfo });
-    const accountInfo = (
-        userInfo: Partial<XtreamAccountInfo['user_info']>
-    ): XtreamAccountInfo => ({
-        server_info: SERVER_INFO,
-        user_info: { ...USER_INFO, ...userInfo },
-    });
-
     const credentials = {
         serverUrl: 'http://provider.test',
         username: 'user',
@@ -185,178 +144,51 @@ describe('readLiveAccount', () => {
     afterEach(() => jest.useRealTimers());
 
     it('a free place and the formats the account plays', async () => {
-        const getAccountInfo = jest
-            .fn<ReturnType<GetAccountInfo>, Parameters<GetAccountInfo>>()
-            .mockResolvedValue(
-                accountInfo({
-                    active_cons: '0',
-                    max_connections: '1',
-                    allowed_output_formats: ['m3u8', ' ts ', ''],
-                })
-            );
+        const getAccountInfo = jest.fn().mockResolvedValue({
+            user_info: {
+                active_cons: '0',
+                max_connections: '1',
+                allowed_output_formats: ['m3u8', ' ts ', ''],
+            },
+        });
 
         await expect(
-            readLiveAccount(accountApi(getAccountInfo), credentials)
+            readLiveAccount({ getAccountInfo } as never, credentials)
         ).resolves.toEqual({
             room: true,
-            roomBesidePlayer: false,
             allowedOutputFormats: ['m3u8', 'ts'],
-            oneSeat: true,
         });
-    });
-
-    it('a provider that leaves the format list out', async () => {
-        // What the server really sends: JSON, the list missing — the one
-        // fake here without every field of its type, on purpose.
-        const answer: XtreamAccountInfo = JSON.parse(
-            JSON.stringify({
-                server_info: SERVER_INFO,
-                user_info: { active_cons: '0', max_connections: '1' },
-            })
-        );
-        const getAccountInfo = jest
-            .fn<ReturnType<GetAccountInfo>, Parameters<GetAccountInfo>>()
-            .mockResolvedValue(answer);
-
-        await expect(
-            readLiveAccount(accountApi(getAccountInfo), credentials)
-        ).resolves.toEqual({
-            room: true,
-            roomBesidePlayer: false,
-            allowedOutputFormats: undefined,
-            oneSeat: true,
-        });
-    });
-
-    it('C362 c: one place only when the plan says 1', async () => {
-        for (const [max, oneSeat] of [
-            ['1', true],
-            [' 1 ', true],
-            ['2', false],
-            ['0', false],
-            [undefined, false],
-        ] as const) {
-            const getAccountInfo = jest
-                .fn<ReturnType<GetAccountInfo>, Parameters<GetAccountInfo>>()
-                .mockResolvedValue(
-                    accountInfo({ active_cons: '0', max_connections: max })
-                );
-            const read = await readLiveAccount(
-                accountApi(getAccountInfo),
-                credentials
-            );
-            expect(read.oneSeat).toBe(oneSeat);
-        }
     });
 
     it('no place when the account is full, cannot be read, or answers late', async () => {
-        const full = jest
-            .fn<ReturnType<GetAccountInfo>, Parameters<GetAccountInfo>>()
-            .mockResolvedValue(
-                accountInfo({ active_cons: '1', max_connections: '1' })
-            );
-        const offline = jest
-            .fn<ReturnType<GetAccountInfo>, Parameters<GetAccountInfo>>()
-            .mockRejectedValue(new Error('offline'));
-        await expect(
-            readLiveAccount(accountApi(full), credentials)
-        ).resolves.toEqual({
-            room: false,
-            roomBesidePlayer: false,
-            allowedOutputFormats: undefined,
-            oneSeat: true,
+        const full = jest.fn().mockResolvedValue({
+            user_info: { active_cons: '1', max_connections: '1' },
         });
+        const offline = jest.fn().mockRejectedValue(new Error('offline'));
         await expect(
-            readLiveAccount(accountApi(offline), credentials)
-        ).resolves.toEqual({
-            room: false,
-            roomBesidePlayer: false,
-            allowedOutputFormats: undefined,
-            oneSeat: false,
-        });
+            readLiveAccount({ getAccountInfo: full } as never, credentials)
+        ).resolves.toEqual({ room: false, allowedOutputFormats: undefined });
+        await expect(
+            readLiveAccount({ getAccountInfo: offline } as never, credentials)
+        ).resolves.toEqual({ room: false, allowedOutputFormats: undefined });
 
         jest.useFakeTimers();
-        const late = jest.fn<
-            ReturnType<GetAccountInfo>,
-            Parameters<GetAccountInfo>
-        >(
-            (_credentials, options) =>
+        const late = jest.fn(
+            (_credentials: unknown, options: { signal: AbortSignal }) =>
                 new Promise((_resolve, reject) =>
-                    options?.signal?.addEventListener('abort', () =>
+                    options.signal.addEventListener('abort', () =>
                         reject(new Error('aborted'))
                     )
                 )
         );
-        const read = readLiveAccount(accountApi(late), credentials);
+        const read = readLiveAccount(
+            { getAccountInfo: late } as never,
+            credentials
+        );
         await jest.advanceTimersByTimeAsync(REFUSAL_CHECK_TIMEOUT_MS);
         await expect(read).resolves.toEqual({
             room: false,
-            roomBesidePlayer: false,
             allowedOutputFormats: undefined,
-            oneSeat: false,
         });
-        expect(late).toHaveBeenCalledTimes(1);
-        expect(late).toHaveBeenCalledWith(
-            credentials,
-            expect.objectContaining({ suppressErrorLog: true })
-        );
-    });
-
-    it("3R-SON-1ER-LANCEMENT-NOIR: tells apart a free place and one left beside a page's probe", async () => {
-        const one = jest
-            .fn<ReturnType<GetAccountInfo>, Parameters<GetAccountInfo>>()
-            .mockResolvedValue(
-                accountInfo({ active_cons: '0', max_connections: '1' })
-            );
-        const two = jest
-            .fn<ReturnType<GetAccountInfo>, Parameters<GetAccountInfo>>()
-            .mockResolvedValue(
-                accountInfo({ active_cons: '0', max_connections: '2' })
-            );
-        const offline = jest
-            .fn<ReturnType<GetAccountInfo>, Parameters<GetAccountInfo>>()
-            .mockRejectedValue(new Error('offline'));
-
-        let read = await readLiveAccount(accountApi(one), credentials);
-        expect(read.room).toBe(true);
-        expect(read.roomBesidePlayer).toBe(false);
-        read = await readLiveAccount(accountApi(two), credentials);
-        expect(read.roomBesidePlayer).toBe(true);
-        read = await readLiveAccount(accountApi(offline), credentials);
-        expect(read.roomBesidePlayer).toBe(false);
-    });
-});
-
-describe('liveRoomBesidePlayer — 3R-SON-1ER-LANCEMENT-NOIR', () => {
-    it('asks only when a place stays free for the player besides the probe', () => {
-        expect(
-            liveRoomBesidePlayer({ active_cons: '0', max_connections: '1' })
-        ).toBe(false);
-        expect(
-            liveRoomBesidePlayer({ active_cons: '0', max_connections: '2' })
-        ).toBe(true);
-        expect(
-            liveRoomBesidePlayer({ active_cons: '1', max_connections: '2' })
-        ).toBe(false);
-        expect(
-            liveRoomBesidePlayer({ active_cons: '1', max_connections: '3' })
-        ).toBe(true);
-        expect(
-            liveRoomBesidePlayer({ active_cons: '0', max_connections: '0' })
-        ).toBe(false);
-        expect(
-            liveRoomBesidePlayer({ active_cons: '0', max_connections: '' })
-        ).toBe(false);
-        expect(
-            liveRoomBesidePlayer({ active_cons: 'n/a', max_connections: '3' })
-        ).toBe(false);
-        expect(
-            liveRoomBesidePlayer({ active_cons: '', max_connections: '3' })
-        ).toBe(false);
-        expect(
-            liveRoomBesidePlayer({ active_cons: ' 0 ', max_connections: ' 2 ' })
-        ).toBe(true);
-        expect(liveRoomBesidePlayer(null)).toBe(false);
-        expect(liveRoomBesidePlayer(undefined)).toBe(false);
     });
 });

@@ -10,7 +10,6 @@ import {
     detailsFallbackLanguage,
     fillDetailsFromFallback,
 } from './tmdb-language-fallback';
-import type { NamesakeDetails } from './tmdb-namesakes';
 import {
     TmdbDetails,
     TmdbEnrichmentQuery,
@@ -97,7 +96,10 @@ export class TmdbMetadataClient {
                 }
             }
 
-            const searchedId = await this.searchId(mediaType, query);
+            const searchedId = await this.idResolver.resolveBySearch(
+                mediaType,
+                query
+            );
             return searchedId === null
                 ? null
                 : await this.getDetails(mediaType, searchedId);
@@ -170,9 +172,9 @@ export class TmdbMetadataClient {
         // own gate needs a year, which this branch guarantees we have, so a
         // result that comes back is corroborated rather than merely named
         // alike.
-        const searchedId = await this.searchId(mediaType, query).catch(
-            () => null
-        );
+        const searchedId = await this.idResolver
+            .resolveBySearch(mediaType, query)
+            .catch(() => null);
         if (searchedId === null || searchedId === providerId) {
             return details;
         }
@@ -181,48 +183,6 @@ export class TmdbMetadataClient {
             () => null
         );
         return searched ?? details;
-    }
-
-    /**
-     * The title search; C204 c: a query carrying the provider's sheet or
-     * list poster also hands the resolver TMDB's kept file of each namesake,
-     * so a tie can be parted. Without them the call is the one it always was.
-     */
-    private searchId(
-        mediaType: TmdbMediaType,
-        query: TmdbEnrichmentQuery
-    ): Promise<number | null> {
-        if (query.providerSheet === undefined && !query.providerPoster) {
-            return this.idResolver.resolveBySearch(mediaType, query);
-        }
-        return this.idResolver.resolveBySearch(mediaType, query, (tmdbId) =>
-            this.namesakeDetails(mediaType, tmdbId)
-        );
-    }
-
-    /**
-     * TMDB's file of one namesake (fetched once, then kept like any other
-     * detail page) reduced to what parts namesakes: its directors, its
-     * runtime. A failure throws; `partNamesakes` counts it as no agreement.
-     */
-    private async namesakeDetails(
-        mediaType: TmdbMediaType,
-        tmdbId: number
-    ): Promise<NamesakeDetails | null> {
-        const details = await this.getDetails(mediaType, tmdbId);
-        if (!details) {
-            return null;
-        }
-        const runtime =
-            mediaType === 'movie'
-                ? (details as TmdbMovieDetails).runtime
-                : undefined;
-        return {
-            directors: (details.credits?.crew ?? [])
-                .filter((member) => member.job === 'Director')
-                .map((member) => member.name),
-            runtimeMinutes: typeof runtime === 'number' ? runtime : null,
-        };
     }
 
     private async getDetails(
@@ -286,14 +246,12 @@ export class TmdbMetadataClient {
                 ) {
                     // A payload cached before a capability was appended is
                     // upgraded once, in place: the age classification, then
-                    // the textless backdrops, the second one since C261
-                    // (`withTextlessBackdrop`).
+                    // the textless backdrop (`withTextlessBackdrop`).
                     const fields = [
                         mediaType === 'movie'
                             ? 'release_dates'
                             : 'content_ratings',
                         'textless_backdrop_path',
-                        'textless_backdrop_path_2',
                     ];
                     if (
                         fields.every((field) =>

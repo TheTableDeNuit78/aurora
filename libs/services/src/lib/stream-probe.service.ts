@@ -77,8 +77,6 @@ export class StreamProbeService {
             headers?.origin ?? '',
             // An answer without the body check cannot say « empty ».
             options?.detectEmptyBody ? 'body' : '',
-            // C361 a: a caller that waits 10 s never joins a 25 s probe.
-            typeof options?.waitMs === 'number' ? String(options.waitMs) : '',
         ].join('\u0000');
     }
 
@@ -102,8 +100,7 @@ export class StreamProbeService {
      * @param headers what the owning playlist plays this stream with. A panel
      * that requires them answers 401/403 without them, and a source that plays
      * fine must never be reported as dead.
-     * @param options `detectEmptyBody` (C72 A) waits for the first byte;
-     * `waitMs` (C361 a) how long the provider may take, 10 s without it.
+     * @param options `detectEmptyBody` (C72 A) waits for the first byte.
      * @param signal 3R-T1, add (4): aborted, the probe is cut in the main
      * process at once — the account's place freed — and answers « unknown »,
      * kept nowhere. Such a probe runs on its own: cut, it answers nobody else.
@@ -189,17 +186,14 @@ export class StreamProbeService {
                 .cancelStreamProbe?.(probeId ?? '')
                 ?.catch(() => undefined);
         signal?.addEventListener('abort', cut, { once: true });
-        // Without an option, the bridge is asked exactly as before.
-        const asksMore =
-            options?.detectEmptyBody === true ||
-            typeof options?.waitMs === 'number';
+        // Without the option, the bridge is asked exactly as before.
         const ask = (asked: 'GET' | 'HEAD') =>
             probeId
                 ? window.electron.probeStreamUrl(url, asked, headers, {
                       ...options,
                       probeId,
                   })
-                : asksMore
+                : options?.detectEmptyBody
                   ? window.electron.probeStreamUrl(url, asked, headers, options)
                   : window.electron.probeStreamUrl(url, asked, headers);
 

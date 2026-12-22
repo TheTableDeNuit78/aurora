@@ -81,22 +81,12 @@ describe('settings change tracking', () => {
         // « Recently used sources » rail (Hugo, 17 Nov 2026 at 21:13), the
         // theme (Aurora alone, C99 A, 20 Nov 2026 at 20:49) and the ambient
         // background fill (C181 a, Hugo, 29 Nov 2026 at 00:35 and 02:27:
-        // « je ne veux plus du réglage mode ambiant »), the player choice and
-        // MPV/VLC (3R-LECTEURS-HTML5-SEUL-F5, Hugo, 3 Dec 2026 at 14:18:
-        // « garde HTML5 seul, par défaut, et supprime les autres »).
+        // « je ne veux plus du réglage mode ambiant »).
         const withoutRow = [
             'updateChannel',
             'dashboardRails.recentSources',
             'theme',
             'playerAmbientMode',
-            'player',
-            'openStreamOnDoubleClick',
-            'mpvPlayerPath',
-            'mpvPlayerArguments',
-            'mpvReuseInstance',
-            'vlcPlayerPath',
-            'vlcPlayerArguments',
-            'vlcReuseInstance',
         ];
         const rowIds = new Set(SETTINGS_SEARCH_ENTRIES.map((e) => e.id));
         const form = createSettingsForm(new FormBuilder(), true, true);
@@ -109,17 +99,18 @@ describe('settings change tracking', () => {
             return row === null ? !withoutRow.includes(path) : !rowIds.has(row);
         });
         expect(unmatched).toEqual([]);
-        expect(withoutRow.map((path) => settingRowOfPath(path))).toEqual(
-            withoutRow.map(() => null)
-        );
-        // Each one is still a value of the form (else the list lies).
-        expect(withoutRow.filter((path) => !paths.includes(path))).toEqual([]);
+        expect(withoutRow.map((path) => settingRowOfPath(path))).toEqual([
+            null,
+            null,
+            null,
+            null,
+        ]);
     });
 
     it('names the rows of the mock-up and of the nested groups', () => {
         expect(settingRowOfPath('coverSize')).toBe('cover-size');
         expect(settingRowOfPath('showCoverTitles')).toBe('cover-titles');
-        expect(settingRowOfPath('player')).toBeNull();
+        expect(settingRowOfPath('player')).toBe('video-player');
         expect(settingRowOfPath('startupWindowMode')).toBe(
             'startup-window-mode'
         );

@@ -1,33 +1,8 @@
 import {
     audioRelayVerdict,
-    parseAudioRelayBitRate,
     parseAudioRelayDuration,
     parseAudioRelayProbe,
 } from './audio-relay-probe';
-
-describe('parseAudioRelayBitRate (the DLNA TV\'s MPEG-TS length)', () => {
-    it('reads the source\'s whole bit rate on its Duration line, not a track\'s', () => {
-        expect(
-            parseAudioRelayBitRate(
-                "Input #0, matroska,webm, from 'http://panel.example/42.mkv':\n" +
-                    '  Duration: 01:58:20.04, start: 0.000000, bitrate: 4012 kb/s\n' +
-                    '  Stream #0:1(fre): Audio: eac3, 48000 Hz, 5.1(side), fltp, 640 kb/s\n'
-            )
-        ).toBe(4012);
-    });
-
-    it('gives null for N/A, zero, or a bit rate only on a track', () => {
-        expect(parseAudioRelayBitRate('  Duration: N/A, start: 1.4, bitrate: N/A')).toBeNull();
-        expect(parseAudioRelayBitRate('  Duration: 00:10:00.00, start: 0, bitrate: 0 kb/s')).toBeNull();
-        expect(
-            parseAudioRelayBitRate(
-                '  Duration: 00:10:00.00, start: 0, bitrate: N/A\n' +
-                    '  Stream #0:1: Audio: ac3, 48000 Hz, 5.1, fltp, 448 kb/s\n'
-            )
-        ).toBeNull();
-        expect(parseAudioRelayBitRate('')).toBeNull();
-    });
-});
 
 describe('parseAudioRelayDuration (C228 d: the length a TV is never told)', () => {
     it('reads hours, minutes and seconds with their hundredths', () => {

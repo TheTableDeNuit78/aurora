@@ -86,21 +86,7 @@ test('a BEM modifier before a pseudo-class is not a declaration', () => {
     );
 });
 
-// C318 c: ArtPlayer is gone, so a read of its subtitle property has nothing
-// left to declare it.
-test('flags the removed ArtPlayer subtitle property as undeclared', () => {
-    assert.deepEqual(
-        findUndeclaredReads([
-            {
-                file: 'b.scss',
-                source: '.c { bottom: var(--art-subtitle-bottom); }',
-            },
-        ]).map(({ name }) => name),
-        ['--art-subtitle-bottom']
-    );
-});
-
-test('ignores comments and Material internals', () => {
+test('ignores comments, Material internals and known third-party properties', () => {
     const sources = [
         {
             file: 'b.scss',
@@ -110,6 +96,7 @@ test('ignores comments and Material internals', () => {
                 '   comment) */',
                 '.a { color: var(--mat-sys-error); }',
                 '.b { border-color: var(--mdc-outline, red); }',
+                '.c { bottom: var(--art-subtitle-bottom); }',
                 '.d { background: url(https://example.test/a.png); }'
             ),
         },
@@ -170,7 +157,7 @@ test('skips every test-only naming convention but keeps runtime look-alikes', ()
         'libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts',
         'libs/portal/stalker/feature/src/lib/view/view.test-harness.ts',
         'libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts',
-        'libs/ui/playback/src/lib/html-video-player/html-video-player-controls.spec-fixtures.ts',
+        'libs/ui/playback/src/lib/art-player/art-player.component.spec-fixtures.ts',
         'libs/ui/playback/src/lib/player-controls/stream-stats.spec-helpers.ts',
         'libs/ui/playback/src/lib/shaka-engine/shaka-player-test-double.ts',
         'libs/services/src/lib/playlist-backup.xtream-fixtures.ts',

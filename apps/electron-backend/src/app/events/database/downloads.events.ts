@@ -7,11 +7,10 @@ import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import { eq } from 'drizzle-orm';
 import { app, dialog, ipcMain, shell } from 'electron';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { join, win32 } from 'node:path';
+import { join } from 'node:path';
 import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
 import { DownloadDirectoryAuthorizer } from './download-directory-authorization';
-import { downloadFolderExists } from './download-folder-exists';
 import { deleteDownloadFilesRequest } from './download-file-deletion';
 import {
     redownloadDownloadFileRequest,
@@ -252,33 +251,9 @@ ipcMain.handle('DOWNLOADS_GET_DEFAULT_FOLDER', async () => {
     return downloadDirectoryAuthorizer.getPreferredDirectory();
 });
 
-// 3R-SAUVEGARDE-DOSSIER-TELECHARGEMENT (Hugo, 7 Dec 2026 at 03:14): the
-// restore of a backup file takes its `downloadFolder` setting only when it is
-// a folder on this PC (download-folder-exists.ts). Only the setting: downloads
-// still go to the folder the main authorized — the one picked in the native
-// dialog (DOWNLOADS_SELECT_FOLDER), else the system Downloads folder — which
-// DOWNLOADS_GET_DEFAULT_FOLDER returns.
-ipcMain.handle('DOWNLOADS_FOLDER_EXISTS', (_event, folder: unknown) =>
-    downloadFolderExists(folder)
-);
-
-/**
- * The dialog's start as Windows writes it (`C:/Films` → `C:\Films`): the probe
- * also takes `C:/…`. Unchanged off Windows; never applied to the system folder.
- */
-function dialogStart(folder: string): string {
-    return process.platform === 'win32' ? win32.normalize(folder) : folder;
-}
-
-// 3R-SAUVEGARDE-DOSSIER-CHOISIR (Hugo, 7 Dec 2026 at 03:14): a folder given
-// only starts the dialog, if on this PC; the folder picked there is authorized.
-ipcMain.handle('DOWNLOADS_SELECT_FOLDER', async (_event, folder: unknown) => {
+ipcMain.handle('DOWNLOADS_SELECT_FOLDER', async () => {
     const result = await dialog.showOpenDialog({
-        defaultPath:
-            typeof folder === 'string' &&
-            (await downloadFolderExists(folder)) === true
-                ? dialogStart(folder)
-                : app.getPath('downloads'),
+        defaultPath: app.getPath('downloads'),
         properties: ['openDirectory', 'createDirectory'],
         title: nativeStrings().selectDownloadFolder,
     });

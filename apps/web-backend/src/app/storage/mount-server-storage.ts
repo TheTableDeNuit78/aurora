@@ -10,7 +10,6 @@ import { createHistoryRouter } from './history-router';
 import { createFavoriteRouter } from './favorites-router';
 import { createActivityRouter } from './activity-router';
 import { createAuroraMutedRouter } from './aurora-muted-router';
-import { createAuroraHomeHiddenRouter } from './aurora-home-hidden-router';
 import { createAuroraPlayingRouter } from './aurora-playing-router';
 import { createAuroraCatalogRouter } from './aurora-catalog-router';
 import { createAuroraTvRouter } from './aurora-tv-router';
@@ -56,8 +55,6 @@ export function mountServerStorage(
         app.use('/v1', createActivityRouter(options.storage));
         // C246 a: the ⚠ titles, shared by the PC and its phone.
         app.use('/v1', createAuroraMutedRouter(options.storage));
-        // C277 b1: « Retirer de ton accueil », shared by the PC and its phone.
-        app.use('/v1', createAuroraHomeHiddenRouter(options.storage));
         // T3, step 5: what the phone reads, for the PC's checker.
         app.use('/v1', createAuroraPlayingRouter(options.storage));
         // 3R-TEL-CATALOGUE: the PC's catalog, for its phone, from its base.

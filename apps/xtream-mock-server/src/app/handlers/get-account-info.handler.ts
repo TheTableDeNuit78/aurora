@@ -1,12 +1,8 @@
 import { Request, Response } from 'express';
 import { getPortalData } from '../data-store.js';
-import { isLivePlaceHeld } from '../held-live.js';
 
 export function handleGetAccountInfo(req: Request, res: Response): void {
-    const { username = '', password = '' } = req.query as Record<
-        string,
-        string
-    >;
+    const { username = '', password = '' } = req.query as Record<string, string>;
     const data = getPortalData(username, password);
     const { scenario } = data;
     const serverClock = scenario.serverClock ?? {
@@ -30,16 +26,9 @@ export function handleGetAccountInfo(req: Request, res: Response): void {
             message: '',
             auth: 1,
             status: scenario.accountStatus,
-            exp_date: String(
-                Math.floor(new Date(scenario.expiryDate).getTime() / 1000)
-            ),
+            exp_date: String(Math.floor(new Date(scenario.expiryDate).getTime() / 1000)),
             is_trial: '0',
-            active_cons: String(
-                scenario.downloadStreamFixture === 'held-after-muted' &&
-                    isLivePlaceHeld(username, password)
-                    ? 1
-                    : (scenario.connections?.active ?? 1)
-            ),
+            active_cons: String(scenario.connections?.active ?? 1),
             created_at: String(Math.floor(Date.now() / 1000 - 86400 * 365)),
             max_connections: String(scenario.connections?.max ?? 2),
             allowed_output_formats: ['m3u8', 'ts', 'rtmp'],

@@ -17,7 +17,7 @@ import {
     observeLiveFormatMedia,
 } from './xtream-live-format.fixture';
 
-for (const player of ['html5'] as const) {
+for (const player of ['html5', 'artplayer'] as const) {
     test(`@electron @xtream Auto live format ${player}: failing segment to playable TS`, async ({
         dataDir,
     }) => {
@@ -66,7 +66,7 @@ for (const player of ['html5'] as const) {
     });
 }
 
-test('@electron @xtream HTML5 supports the manual TS workaround', async ({
+test('@electron @xtream Video.js supports the manual TS workaround', async ({
     dataDir,
 }) => {
     const app = await launchElectronApp(dataDir, {
@@ -75,10 +75,10 @@ test('@electron @xtream HTML5 supports the manual TS workaround', async ({
     try {
         const page = app.mainWindow;
         const media = observeLiveFormatMedia(page);
-        await configureLiveFormat(page, 'html5', 'ts');
+        await configureLiveFormat(page, 'videojs', 'ts');
         await addLiveFormatPortal(page);
         await liveChannels(page).first().click();
-        await expectLiveFormatPlaying(page, 'html5');
+        await expectLiveFormatPlaying(page, 'videojs');
         expect(media.some((r) => r.file.endsWith('.m3u8'))).toBe(false);
         expect(media.filter((r) => r.file === '10000.ts')).toHaveLength(1);
     } finally {

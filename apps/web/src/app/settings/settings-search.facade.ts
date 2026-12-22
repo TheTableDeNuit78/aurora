@@ -64,6 +64,10 @@ export class SettingsSearchFacade {
     });
 
     constructor() {
+        inject(DestroyRef).onDestroy(
+            this.settingsSearch.followEmbeddedMpvSupport()
+        );
+
         effect(() => {
             if (!this.isSearching()) {
                 this.settingsCtx.setMatchCounts(null);
@@ -78,7 +82,7 @@ export class SettingsSearchFacade {
         });
 
         // Each section's size, searching or not: rows that appear later
-        // (server storage) count once their capability is known.
+        // (embedded MPV, server storage) count once their capability is known.
         effect(() => {
             const sizes: Record<string, number> = {};
             for (const entry of this.settingsSearch.visibleEntries()) {

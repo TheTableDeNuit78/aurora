@@ -54,7 +54,6 @@ export class StubPortalInlinePlayerComponent {
     readonly playback = input<unknown>(null);
     readonly episodeMetadata = input<unknown>(null);
     readonly seriesTitle = input<string | null>(null);
-    readonly seriesProviderName = input<string | null>(null);
     readonly seriesNavigation = input<unknown>(null);
     readonly upNextEpisodes = input<unknown>(null);
     readonly seriesEpisodes = input<unknown>(null);
@@ -70,10 +69,6 @@ export class StubPortalInlinePlayerComponent {
     readonly nextEpisodeRequested = output<void>();
     readonly upNextEpisodeSelected = output<unknown>();
     readonly episodePanelSeasonSelected = output<string>();
-    // « Sur la télé » in the player (Hugo, 1 Dec. 2026 at 14:09).
-    readonly castAvailable = input(false);
-    readonly castBusy = input(false);
-    readonly castRequested = output<void>();
 }
 
 @Component({

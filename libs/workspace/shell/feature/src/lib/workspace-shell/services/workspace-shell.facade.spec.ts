@@ -32,6 +32,7 @@ import {
     WORKSPACE_SHELL_ACTIONS,
 } from '@iptvnator/workspace/shell/util';
 import { RecentCommandsService } from '../../recent-commands';
+import { WorkspacePlayerCommandsContributor } from '../../workspace-player-commands';
 import { AURORA_LOADING_SCREEN_DELAY_MS } from './helpers/aurora-loading-screen';
 import { XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS } from './helpers/workspace-shell-constants';
 import { WorkspaceShellFacade } from './workspace-shell.facade';
@@ -128,6 +129,9 @@ describe('WorkspaceShellFacade', () => {
         prune: jest.Mock;
     };
     let contextDrawer: { isOpen: jest.Mock };
+    let playerCommands: {
+        ensureEmbeddedMpvSupportLoaded: jest.Mock;
+    };
     // Mirrors Navigation.trigger: 'imperative' is the app navigating,
     // 'popstate' is the user moving through browser history. Mutable so a
     // test can exercise the history-authoritative branch of the search sync.
@@ -252,6 +256,9 @@ describe('WorkspaceShellFacade', () => {
             entries: jest.fn().mockReturnValue([]),
             record: jest.fn(),
             prune: jest.fn(),
+        };
+        playerCommands = {
+            ensureEmbeddedMpvSupportLoaded: jest.fn(),
         };
         contextDrawer = { isOpen: jest.fn(() => false) };
 
@@ -384,6 +391,10 @@ describe('WorkspaceShellFacade', () => {
                 {
                     provide: RecentCommandsService,
                     useValue: recentCommands,
+                },
+                {
+                    provide: WorkspacePlayerCommandsContributor,
+                    useValue: playerCommands,
                 },
             ],
         });
@@ -1319,12 +1330,23 @@ describe('WorkspaceShellFacade', () => {
         expect(closeSession).toHaveBeenCalledTimes(1);
     });
 
-    it('opens the palette at once, with no embedded MPV probe to wait for', () => {
+    it('waits for embedded MPV support preload before opening the palette', async () => {
         const dialog = TestBed.inject(MatDialog) as unknown as {
             open: jest.Mock;
         };
+        let resolveSupport!: () => void;
+        playerCommands.ensureEmbeddedMpvSupportLoaded.mockReturnValueOnce(
+            new Promise<void>((resolve) => {
+                resolveSupport = resolve;
+            })
+        );
 
         facade.openCommandPalette();
+
+        expect(dialog.open).not.toHaveBeenCalled();
+
+        resolveSupport();
+        await new Promise((resolve) => setTimeout(resolve));
 
         expect(dialog.open).toHaveBeenCalledTimes(1);
     });

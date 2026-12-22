@@ -71,9 +71,6 @@ import {
     provideXtreamDailyUpdate,
 } from './xtream-daily-update';
 import { providePhoneDownloadPause } from './phone-download-pause';
-import { provideBackupLists } from './backup-lists';
-import { provideRemovedIntroSkipCleanup } from './removed-intro-skip';
-import { provideFirebaseRestoreReload } from './firebase-restore-reload';
 
 // AoT requires an exported function for factories
 export function HttpLoaderFactory(http: HttpClient): TranslateHttpLoader {
@@ -203,14 +200,6 @@ export const appConfig: ApplicationConfig = {
         // 3R-T3: the phone reading on an account pauses this PC's downloads
         // of it that would go over its plan (desktop only, C226 b's pause)
         providePhoneDownloadPause(),
-        // 3R-FIREBASE-TOUT-PETIT: the ⚠ titles and the titles taken off the
-        // Home page kept for the backup, read back on a new PC (desktop only)
-        provideBackupLists(),
-        // 3B-GENERIQUE-SUPPRIMER: what the removed intro skip kept, cleared
-        provideRemovedIntroSkipCleanup(),
-        // 3R-FIREBASE-CATEGORIES-RELUES: Firebase's read-back over, the open
-        // catalogs read their categories, then their content, again (desktop only)
-        provideFirebaseRestoreReload(),
         // C218 a: « Avant même de taper » on the loupe's search page, loaded
         // with it (never on the startup path).
         {

@@ -8,11 +8,6 @@
  * Silent: Playwright mutes the browsers it launches, not Electron, so a test
  * that plays a stream would be heard on the machine running the suite. The
  * media elements still play; only the audio output is muted.
- * `--mute-audio` silences the window's sound before a capture of it hears
- * anything (seen at 09:30 on 3 Dec 2026: the capture read -Infinity dB), so
- * `IPTVNATOR_E2E_AUDIO=fake-output` — for the opening found by ear — swaps
- * in Chromium's fake audio output instead: nothing reaches a device, while
- * the sound still flows to a capture of the window.
  *
  * English: Aurora opens in French on a first start (choice C33 A, Hugo,
  * 16 Nov 2026), while this suite's expectations were written in English by
@@ -34,11 +29,7 @@
 const { join } = require('node:path');
 const { app, session } = require('electron');
 
-app.commandLine.appendSwitch(
-    process.env.IPTVNATOR_E2E_AUDIO === 'fake-output'
-        ? 'disable-audio-output'
-        : 'mute-audio'
-);
+app.commandLine.appendSwitch('mute-audio');
 
 if (process.env.IPTVNATOR_E2E_APP_LANGUAGE !== 'app-default') {
     // Registered before main.js is required, so this listener runs before

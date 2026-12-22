@@ -149,7 +149,6 @@
             [sortMode]="liveChannelSortMode()"
             [searchTermInput]="workspaceSearchTerm()"
             [mutedIds]="liveMuted.shownIds()"
-            [startingIds]="liveStartingIds()"
             (playClicked)="playLive($event)"
             (playbackRequested)="playLive($event, true)"
         />
@@ -177,13 +176,11 @@
         streamUrl || (!isEmbeddedPlayer && guide.isOpen() && guide.available())
     ) {
         @if (isEmbeddedPlayer) {
-            @let playerStarting = liveStartingIds().size > 0 && !guide.isOpen();
             <div
                 class="video-player"
                 [attr.data-player-shortcuts-suspended]="
                     guide.isOpen() ? '' : null
                 "
-                [attr.aria-busy]="playerStarting ? 'true' : null"
             >
                 <app-web-player-view
                     #inlinePlayer
@@ -195,21 +192,12 @@
                     [accountInUse]="accountInUse()"
                     (playbackStarted)="onInlinePlaybackStarted($event)"
                     (playbackFailed)="onInlinePlaybackFailed($event)"
+                    (playbackStalled)="onInlinePlaybackStalled()"
                     (playbackReconnecting)="onInlinePlaybackReconnecting()"
                     (externalFallbackRequested)="
                         handleExternalFallbackRequest($event)
                     "
                 />
-                @if (playerStarting) {
-                    <!-- 3R-ROND-LECTEUR: the row's spinner, in the middle of the
-                         player too (a narrow list hides the row's logo). -->
-                    <mat-spinner
-                        class="live-player-starting"
-                        data-test-id="live-player-starting"
-                        aria-hidden="true"
-                        diameter="48"
-                    />
-                }
                 @if (guide.isOpen()) {
                     <ng-container *ngTemplateOutlet="guideNowPlaying" />
                 }
@@ -288,7 +276,6 @@
                     [sortMode]="liveChannelSortMode()"
                     [searchTermInput]="workspaceSearchTerm()"
                     [mutedIds]="liveMuted.shownIds()"
-                    [startingIds]="liveStartingIds()"
                     (playClicked)="playLive($event)"
                     (playbackRequested)="playLive($event, true)"
                 />
@@ -359,7 +346,6 @@
                     (favoriteToggled)="liveRootFavorites.toggle($event)"
                     [mutedIds]="liveMuted.shownIds()"
                     [uncheckedIds]="liveMuted.uncheckedIds()"
-                    [startingIds]="liveStartingIds()"
                     [tilePrograms]="liveTileEpg.programs()"
                     [reportVisible]="true"
                     (visibleItemsChange)="
@@ -445,7 +431,6 @@
         [channelsOverride]="fullscreenPanelChannels()"
         [searchTermInput]="searchTerm()"
         [mutedIds]="liveMuted.shownIds()"
-        [startingIds]="liveStartingIds()"
         [fullscreenPanelCopy]="true"
         (playClicked)="
             playLive($event, undefined, fullscreenList.filteredChannels())

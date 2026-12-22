@@ -43,6 +43,8 @@ export interface CatalogScrollState {
     mergeDuplicates: boolean;
     /** Muted films hidden from this list (C72 A); absent when shown. */
     hideMuted?: true;
+    /** Finished titles hidden from this list (C109 1); absent when shown. */
+    hideWatched?: true;
     /** Direct sorted by name (C64 A); absent in the provider's order. */
     liveSortMode?: Exclude<XtreamLiveSortMode, 'server'>;
     visibleCount: number;
@@ -107,6 +109,7 @@ export const matchesCurrentSelection = (
     snapshot.watchStateFilter === current.watchStateFilter &&
     snapshot.mergeDuplicates === current.mergeDuplicates &&
     snapshot.hideMuted === current.hideMuted &&
+    snapshot.hideWatched === current.hideWatched &&
     snapshot.liveSortMode === current.liveSortMode;
 
 export interface XtreamSelectionCategory {

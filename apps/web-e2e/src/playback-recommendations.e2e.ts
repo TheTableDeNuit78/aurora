@@ -65,8 +65,8 @@ async function servePlaybackFixtures(page: Page): Promise<void> {
 
 async function openSettings(page: Page): Promise<void> {
     await page.getByRole('link', { name: 'Open settings' }).click();
-    // The bare settings URL redirects to the summary; the player rows live
-    // on the playback section page, behind its card.
+    // The bare settings URL redirects to the summary; the player select
+    // lives on the playback section page, behind its card.
     await page.waitForURL(/\/workspace\/settings\/overview$/);
     await expect(
         page.getByRole('button', { name: 'Back', exact: true })
@@ -75,16 +75,17 @@ async function openSettings(page: Page): Promise<void> {
     await page.waitForURL(/\/workspace\/settings\/playback$/);
 }
 
-async function expectHtml5Player(page: Page): Promise<void> {
-    // C316 b, 3R-LECTEURS-HTML5-SEUL-F5: HTML5 is the only player and
-    // Settings no longer offers a choice: nothing to pick nor to save. Its
-    // shared controls row shows once the saved settings are in the form.
-    await expect(
-        page.locator('[data-test-id="web-player-shared-controls-setting"]')
-    ).toBeVisible();
-    await expect(
-        page.locator('[data-test-id="select-video-player"]')
-    ).toHaveCount(0);
+async function selectAndSaveHtml5(page: Page): Promise<void> {
+    const playerSelect = page.locator('[data-test-id="select-video-player"]');
+    await playerSelect.click();
+    await page
+        .getByRole('option', { name: 'HTML5 video player', exact: true })
+        .click();
+
+    const saveButton = page.getByRole('button', { name: 'Save changes' });
+    await saveButton.click();
+    // A successful save removes the unsaved-changes bar with its button.
+    await expect(saveButton).toBeHidden();
 }
 
 async function importFatalHlsPlaylist(page: Page): Promise<void> {
@@ -104,14 +105,14 @@ async function importFatalHlsPlaylist(page: Page): Promise<void> {
     await expectActiveSource(page, { detail: '1 channel' });
 }
 
-test('@web @m3u @playback a fatal HLS error offers no other inline player (C318 c)', async ({
+test('@web @m3u @playback temporarily switches to the recommended player', async ({
     page,
 }) => {
     await servePlaybackFixtures(page);
     await page.goto('/');
 
     await openSettings(page);
-    await expectHtml5Player(page);
+    await selectAndSaveHtml5(page);
     // Back from a settings page is their summary, then the dashboard.
     const back = page.getByRole('button', { name: 'Back', exact: true });
     await back.click();
@@ -123,15 +124,30 @@ test('@web @m3u @playback a fatal HLS error offers no other inline player (C318 
     await page.getByText('1. Fatal HLS', { exact: true }).click();
 
     const banner = page.locator('[data-test-id="playback-diagnostic-banner"]');
+    const videoJsRecommendation = page.locator(
+        '[data-test-id="playback-recommendation-videojs"]'
+    );
     await expect(banner).toBeVisible({ timeout: 15_000 });
     await expect(
         banner.locator('[data-test-id="playback-diagnostic-details"]')
     ).toContainText(
         /HLS\.js[\s\S]*type=mediaError[\s\S]*details=fragParsingError[\s\S]*disposition=fatal/
     );
-    // C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »): HTML5 is
-    // the one inline player; the web has no other player to offer.
-    await expect(
-        page.locator('[data-test-id^="playback-recommendation-"]')
-    ).toHaveCount(0);
+    await expect(videoJsRecommendation).toBeVisible();
+    await expect(videoJsRecommendation).toHaveClass(
+        /web-player-diagnostic__player-card--primary/
+    );
+
+    await videoJsRecommendation.click();
+    await expect(page.locator('app-vjs-player')).toBeVisible();
+
+    await openSettings(page);
+    await page.reload();
+    await expect(page).toHaveURL(/\/workspace\/settings\/playback$/);
+    const persistedPlayerSelect = page.locator(
+        '[data-test-id="select-video-player"]'
+    );
+    await expect(persistedPlayerSelect).toBeVisible();
+    await expect(persistedPlayerSelect).toBeEnabled();
+    await expect(persistedPlayerSelect).toHaveText('HTML5 video player');
 });

@@ -34,13 +34,6 @@ export interface PlaylistImportRecovery {
     run: () => void;
 }
 
-/** A list address checked while typed: its first bytes only. */
-export interface PlaylistUrlProbe {
-    ms: number;
-    status: number;
-    isM3u: boolean;
-}
-
 export abstract class DataService {
     /** The caller presents explicit recovery inside its own focus scope. */
     playlistImportRecovery(
@@ -59,19 +52,6 @@ export abstract class DataService {
         void _url;
         void _userAgent;
         return Promise.reject(new Error('Playlist fetching is unavailable'));
-    }
-    /**
-     * Whether a list address answers and starts like a list, without
-     * downloading it (3B-BIENVENUE-MAQUETTE). `null`: no such check here (the
-     * list is checked when added). Rejects when the server does not answer.
-     */
-    probePlaylistUrl(
-        _url: string,
-        _userAgent?: string
-    ): Promise<PlaylistUrlProbe | null> {
-        void _url;
-        void _userAgent;
-        return Promise.resolve(null);
     }
     get isElectron(): boolean {
         const currentWindow = window as ElectronProcessWindow;

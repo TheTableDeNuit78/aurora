@@ -145,12 +145,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
      * no row carries it.
      */
     readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
-    /**
-     * 3R-CASE-ROND-SONDE: the channel still starting (`liveStartingIds()`,
-     * kept as `mutedIds`) — its row's logo carries the tile's spinner, since
-     * the tile leaves the screen once the player opens. Null: none.
-     */
-    readonly startingIds = input<ReadonlySet<string> | null>(null);
 
     readonly xtreamStore = inject(XtreamStore);
     private readonly favoritesService = inject(FavoritesService);
@@ -366,11 +360,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     /** Whether the row's channel is in `uncheckedIds`, by its provider id. */
     protected isUnchecked(item: XtreamChannelListItem): boolean {
         return this.uncheckedIds()?.has(String(item.xtream_id)) ?? false;
-    }
-
-    /** Whether the row's channel is in `startingIds`, by its provider id. */
-    protected isStarting(item: XtreamChannelListItem): boolean {
-        return this.startingIds()?.has(String(item.xtream_id)) ?? false;
     }
 
     protected readonly isCatchupAvailable = isXtreamCatchupAvailable;

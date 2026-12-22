@@ -85,12 +85,7 @@ function setup(list: DownloadItem[], maxConnections: string | null = '1') {
         setStatus(id, 'downloading');
         return { success: true };
     });
-    // The real parameters (credentials, options): the test reads the
-    // credentials the service sent.
-    const getAccountInfo = jest.fn<
-        Promise<{ user_info: { max_connections: string } }>,
-        Parameters<XtreamApiService['getAccountInfo']>
-    >(async () => {
+    const getAccountInfo = jest.fn(async () => {
         if (maxConnections === null) throw new Error('no answer');
         return { user_info: { max_connections: maxConnections } };
     });

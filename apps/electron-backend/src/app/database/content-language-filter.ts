@@ -196,15 +196,6 @@ export function noteHeardFrenchWrite(key: string, value: string): void {
 }
 
 /**
- * 3R-ECOUTE-TOUT: another connection wrote rows of titles heard (the main
- * process's Firebase read-back, on a new PC): every row is read again on the
- * next filtered read, as at the worker's start.
- */
-export function reloadHeardFrenchOnNextRead(): void {
-    languageExceptionsLoaded = false;
-}
-
-/**
  * The xtream ids of one account's titles heard in French, of one type (the
  * « Aussi en français » category is there only when one of them is).
  */

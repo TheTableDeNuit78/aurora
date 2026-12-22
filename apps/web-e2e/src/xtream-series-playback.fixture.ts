@@ -189,29 +189,21 @@ export async function rewriteSeriesEpisodesToMp4(page: Page): Promise<void> {
     });
 }
 
-/**
- * Persist the shared-controls preference, saved only when it changes: on by
- * default (C316 b). HTML5 is the only player (3R-LECTEURS-HTML5-SEUL-F5):
- * `engine` names it for the callers, there is nothing left to pick — as
- * `selectPlayer` in player-settings-panel.fixture.ts.
- */
+/** Persist the web player engine and the shared-controls preference. */
 export async function selectWebPlayer(
     page: Page,
     engine: string,
     sharedControls = true
 ): Promise<void> {
     await page.goto('/workspace/settings/playback');
-    const toggle = page.locator(
-        '[data-test-id="web-player-shared-controls-toggle"] [role="switch"]'
+    await page.locator('[data-test-id="select-video-player"]').click();
+    await page.getByRole('option', { name: engine, exact: true }).click();
+    await setSwitch(
+        page.locator(
+            '[data-test-id="web-player-shared-controls-toggle"] [role="switch"]'
+        ),
+        sharedControls
     );
-    // A cold start shows « Preparing your library » first (see selectPlayer).
-    await expect(toggle).toBeVisible({ timeout: 20_000 });
-    const previousShared =
-        (await toggle.getAttribute('aria-checked')) === 'true';
-    await setSwitch(toggle, sharedControls);
-    if (previousShared === sharedControls) {
-        return;
-    }
     const saveButton = page.getByRole('button', { name: 'Save changes' });
     await saveButton.click();
     await expect(saveButton).toBeHidden();

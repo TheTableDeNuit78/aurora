@@ -195,53 +195,6 @@
     }
 }
 
-// Phone (touch-phone.ts): a one-line pill "⏭ Next episode · 30 s" in the
-// card's corner, without still or title, so it never covers the picture of
-// a small screen. The PC keeps the card above.
-:host(.player-up-next--phone) .player-up-next__button {
-    gap: 6px;
-    max-width: none;
-    padding: 6px 12px 6px 10px;
-    border-radius: 999px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.2;
-    white-space: nowrap;
-}
-
-.player-up-next__phone-icon {
-    flex: 0 0 auto;
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-}
-
-.player-up-next__phone-count {
-    color: var(--pc-text-secondary, #9aa3b2);
-    font-weight: 500;
-}
-
-:host(.player-up-next--phone) .player-up-next__close {
-    top: -7px;
-    right: -7px;
-    width: 18px;
-    height: 18px;
-
-    mat-icon {
-        width: 11px;
-        height: 11px;
-        font-size: 11px;
-    }
-
-    // A finger needs more than the 18 px drawn.
-    &::after {
-        position: absolute;
-        inset: -6px;
-        content: '';
-    }
-}
-
 .player-up-next__close:hover {
     background: rgba(12, 16, 23, 0.9);
 }

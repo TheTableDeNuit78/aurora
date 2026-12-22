@@ -1,5 +1,6 @@
 import { type ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import {
+    createVideoJsOptions,
     createWebPlayerChannel,
     resolveWebPlayerIsLive,
     resolveWebPlayerMediaTitle,
@@ -141,6 +142,34 @@ describe('web player playback state', () => {
             'user-agent': 'HeaderAgent/1.0',
             referrer: 'https://headers.example/ref',
             origin: 'https://headers.example',
+        });
+    });
+
+    it.each([
+        ['https://example.com/live/index.m3u8', 'application/x-mpegURL'],
+        [
+            'https://example.com/play?extension=m3u8&token=signed',
+            'application/x-mpegURL',
+        ],
+        ['https://example.com/live/channel.ts', 'video/mp2t'],
+        ['https://example.com/live.php?stream=123', 'video/mp2t'],
+        ['https://example.com/archive/movie.mkv', 'video/matroska'],
+        [
+            'https://example.com/play?container=mkv&token=signed',
+            'video/matroska',
+        ],
+        ['https://example.com/archive/movie.mp4', 'video/mp4'],
+    ])('selects the existing MIME type for %s', (streamUrl, type) => {
+        expect(
+            createVideoJsOptions({
+                streamUrl,
+                isLive: false,
+                reloadToken: 3,
+            })
+        ).toEqual({
+            isLive: false,
+            reloadToken: 3,
+            sources: [{ src: streamUrl, type }],
         });
     });
 });

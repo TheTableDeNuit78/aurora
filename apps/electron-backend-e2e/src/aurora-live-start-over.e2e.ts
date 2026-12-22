@@ -84,7 +84,7 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
             await expect(startOver).toBeVisible({ timeout: 20_000 });
             await expect(startOver).toHaveAttribute(
                 'aria-label',
-                `Revoir depuis le début\u00a0: ${ON_AIR}`
+                `Revoir depuis le début : ${ON_AIR}`
             );
             await expect(backToLive).toHaveCount(0);
             await expect(titledSegments).toHaveCount(0);

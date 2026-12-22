@@ -41,11 +41,6 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
 
 // "See all ›" (`btn small ghost`): 13px text with no fill or edge, a fill on
 // hover, the chevron 14px and 6px from the text.
-// 3R-NOUVEAUTES-ECRAN: « Nouveautés › » beside « Tout voir › », at the right.
-.rail__new-titles {
-    margin-left: auto;
-}
-
 .rail__see-all {
     display: inline-flex;
     align-items: center;

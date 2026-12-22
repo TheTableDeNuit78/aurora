@@ -11,20 +11,13 @@ jest.mock('electron', () => ({
     },
 }));
 
-import type {
-    AudioRelayServer,
-    AudioRelayServerDeps,
-} from '../services/audio-relay/audio-relay.server';
+import type { AudioRelayServer } from '../services/audio-relay/audio-relay.server';
 import {
     AUDIO_RELAY_CLOSE,
     AUDIO_RELAY_OPEN,
-    AUDIO_RELAY_SUBTITLES,
-    audioRelay,
     openAudioRelay,
     registerAudioRelayEvents,
 } from './audio-relay.events';
-
-const FRE = { index: 0, language: 'fre', title: '' };
 
 function fakeRelay(
     opened: { token: string; url: string } | null = {
@@ -34,21 +27,11 @@ function fakeRelay(
     verdict = 'relay'
 ) {
     return {
-        // The listing reads the subtitle tracks only when it read the film.
-        inspectDetails: jest.fn().mockResolvedValue({
-            verdict,
-            durationSeconds: null,
-            ...(verdict === 'unknown' ? {} : { subtitles: [FRE] }),
-        }),
+        inspect: jest.fn().mockResolvedValue(verdict),
         open: jest.fn().mockResolvedValue(opened),
         close: jest.fn(),
         closeOwner: jest.fn(),
         shutdown: jest.fn(),
-        readSubtitles: jest.fn().mockReturnValue({
-            tracks: [FRE],
-            cues: [],
-            next: 0,
-        }),
     };
 }
 
@@ -82,40 +65,9 @@ describe('openAudioRelay', () => {
                 referer: 'http://192.168.1.20/',
                 origin: null,
             },
-            3,
-            // C291 b: the text subtitle tracks the listing read.
-            { subtitleTracks: [FRE] }
+            3
         );
     });
-
-    it.each([
-        [2712.5, { durationSeconds: 2712.5 }],
-        [0, {}],
-        [Number.NaN, {}],
-        [null, {}],
-    ])(
-        'C329 a: gives the length the listing read (%p), the only one of a relay opened before the file loads',
-        async (duration, expected) => {
-            const relay = fakeRelay();
-            relay.inspectDetails.mockResolvedValue({
-                verdict: 'relay',
-                durationSeconds: duration,
-            });
-
-            await expect(
-                openAudioRelay(
-                    { url: 'http://10.0.0.2/series/u/p/7.mkv' },
-                    -1,
-                    asServer(relay)
-                )
-            ).resolves.toEqual({
-                ok: true,
-                token: 'tok',
-                url: 'http://127.0.0.1:5000/audio-relay/tok',
-                ...expected,
-            });
-        }
-    );
 
     it.each([
         ['a file path', 'file:///C:/Windows/win.ini'],
@@ -132,7 +84,7 @@ describe('openAudioRelay', () => {
             reason: 'invalid-url',
         });
         expect(relay.open).not.toHaveBeenCalled();
-        expect(relay.inspectDetails).not.toHaveBeenCalled();
+        expect(relay.inspect).not.toHaveBeenCalled();
     });
 
     it.each(['no-audio', 'unsupported-video'])(
@@ -148,7 +100,7 @@ describe('openAudioRelay', () => {
                 )
             ).resolves.toEqual({ ok: false, reason: verdict });
             // The listing reads the source with the playlist's headers too.
-            expect(relay.inspectDetails).toHaveBeenCalledWith(
+            expect(relay.inspect).toHaveBeenCalledWith(
                 expect.objectContaining({
                     url: 'http://10.0.0.2/movie.webm',
                     userAgent: 'VLC/3.0',
@@ -169,12 +121,6 @@ describe('openAudioRelay', () => {
             )
         ).resolves.toMatchObject({ ok: true, token: 'tok' });
         expect(relay.open).toHaveBeenCalledTimes(1);
-        // Its subtitle tracks unread: the relay's first request lists them.
-        expect(relay.open).toHaveBeenCalledWith(
-            expect.objectContaining({ url: 'http://10.0.0.2/movie.mkv' }),
-            1,
-            { subtitleTracks: null }
-        );
     });
 
     it('says unavailable when this build has no ffmpeg', async () => {
@@ -203,8 +149,7 @@ describe('registerAudioRelayEvents', () => {
         });
         expect(relay.open).toHaveBeenLastCalledWith(
             expect.objectContaining({ url: 'http://10.0.0.2/movie2.mkv' }),
-            12,
-            { subtitleTracks: [FRE] }
+            12
         );
         // One watcher per page, however many films it opened.
         expect(sender.listenerCount('destroyed')).toBe(1);
@@ -216,35 +161,5 @@ describe('registerAudioRelayEvents', () => {
 
         sender.emit('destroyed');
         expect(relay.closeOwner).toHaveBeenCalledWith(12);
-    });
-
-    it('C291 b: reads the lines since `after` for the asking page only; anything but a token gives null', async () => {
-        const relay = fakeRelay();
-        registerAudioRelayEvents(asServer(relay));
-        const event = { sender: Object.assign(new EventEmitter(), { id: 12 }) };
-        const read = mockHandlers.get(AUDIO_RELAY_SUBTITLES);
-
-        await expect(Promise.resolve(read?.(event, 'tok', 4))).resolves.toEqual(
-            {
-                tracks: [FRE],
-                cues: [],
-                next: 0,
-            }
-        );
-        // The owner is the asking page, never a value it sends.
-        expect(relay.readSubtitles).toHaveBeenLastCalledWith('tok', 12, 4);
-        read?.(event, 'tok', '4');
-        expect(relay.readSubtitles).toHaveBeenLastCalledWith('tok', 12, 0);
-        expect(read?.(event, { not: 'a token' }, 0)).toBeNull();
-        expect(relay.readSubtitles).toHaveBeenCalledTimes(2);
-        // Reading opens nothing: no watcher for a page that only reads.
-        expect(event.sender.listenerCount('destroyed')).toBe(0);
-    });
-
-    it("the player's relay writes every sound track and the film's subtitles (the TV's, built in cast.events, sets neither)", () => {
-        const deps = (audioRelay as unknown as { deps: AudioRelayServerDeps })
-            .deps;
-        expect(deps.everyAudioTrack).toBe(true);
-        expect(deps.filmSubtitles).toBe(true);
     });
 });

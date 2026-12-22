@@ -27,7 +27,11 @@ import {
     setMainWindow as setDownloadsMainWindow,
 } from '../events/database/downloads.events';
 import ElectronEvents from '../events/electron.events';
+import EmbeddedMpvEvents, {
+    shutdownEmbeddedMpv,
+} from '../events/embedded-mpv.events';
 import EpgEvents from '../events/epg.events';
+import { registerMediaKeysEvents } from '../events/media-keys.events';
 import { disposePrivatePlayerIpcEndpoints } from '../events/mpv-ipc-endpoint';
 import { shutdownMpvSession } from '../events/mpv-session.service';
 import PlayerEvents from '../events/player.events';
@@ -69,12 +73,6 @@ import {
 } from '../services/hosted-server.service';
 import { registerSourceSyncEvents } from '../events/source-sync.events';
 import {
-    registerFirebaseBackupEvents,
-    startFirebaseBackup,
-    withFirebaseBackupBeforeQuit,
-} from '../events/firebase-backup.events';
-import { registerFirebaseBackupListsEvents } from '../events/firebase-backup-lists.events';
-import {
     startFrenchAudioListening,
     stopFrenchAudioListening,
 } from '../services/french-audio-listening.instance';
@@ -99,6 +97,8 @@ export function bootstrapDeferredEvents(
     _context: DeferredEventsContext
 ): DeferredEventsHandles {
     ElectronEvents.bootstrapElectronEvents();
+    EmbeddedMpvEvents.bootstrapEmbeddedMpvEvents();
+    registerMediaKeysEvents();
     PlaylistEvents.bootstrapPlaylistEvents();
     SharedEvents.bootstrapSharedEvents();
     PlayerEvents.bootstrapPlayerEvents();
@@ -124,10 +124,6 @@ export function bootstrapDeferredEvents(
         await stopHostedServerForRestart();
         shutdownDeferredServices();
     });
-    // 3R-FIREBASE: Settings → Backup's commands (nothing starts here).
-    registerFirebaseBackupEvents();
-    // 3R-FIREBASE-TOUT-PETIT: the ⚠ titles and the Home page's, for the backup.
-    registerFirebaseBackupListsEvents();
     DatabaseEvents.bootstrapDatabaseEvents();
     // A film in MPV or VLC: its resume point is written here too, whatever
     // the page does (3R-POSITION-ARRET) — the same write as the page's.
@@ -176,14 +172,11 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
 
     // Once per account: the series list backdrops an older import lacks (C158 a).
     startSeriesBackdropFill();
-
-    // 3R-FIREBASE: last, once the window and the base are up — the read-back
-    // first (2 a), then each change sent; nothing at all without a sign-in.
-    startFirebaseBackup();
 }
 
 /** Tears down sessions and the DB worker; safe when nothing was started. */
 export function shutdownDeferredServices(): void {
+    shutdownEmbeddedMpv();
     shutdownMpvSession();
     shutdownVlcSession();
     // A running ffmpeg would outlive Aurora on Windows.
@@ -202,9 +195,7 @@ export function shutdownDeferredServices(): void {
  * Aurora is closing while a film plays (Hugo, 30 Nov 2026 at 20:04: « au
  * moment où je quitte la série ou le film, ça doit bien enregistrer la
  * dernière position »): what the quit waits for, else null — the TV's last
- * second, MPV's and VLC's, and the page's last write still on its way; then
- * (3R-FIREBASE) the backup's last send, bounded to 5 s from the quit's start.
- * Without a backup, the local wait comes back as it is.
+ * second, MPV's and VLC's, and the page's last write still on its way.
  */
 export function beforeQuitDeferredServices(): Promise<void> | null {
     const waits = [
@@ -212,13 +203,9 @@ export function beforeQuitDeferredServices(): Promise<void> | null {
         flushExternalPlayerPositions(),
         settleHeldWrites(),
     ].filter((wait): wait is Promise<void> => wait !== null);
-    const local =
-        waits.length === 0
-            ? null
-            : waits.length === 1
-              ? waits[0]
-              : Promise.all(waits).then(() => undefined);
-    return withFirebaseBackupBeforeQuit(local);
+    if (waits.length === 0) return null;
+    if (waits.length === 1) return waits[0];
+    return Promise.all(waits).then(() => undefined);
 }
 
 /** The module shape main.ts receives from its dynamic import. */

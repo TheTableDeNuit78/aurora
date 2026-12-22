@@ -7,7 +7,7 @@ import {
     PORTAL_PLAYBACK_POSITIONS,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { SettingsStore } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
 import {
     VideoPlayer,
@@ -58,6 +58,7 @@ export class VodDetailsMenuService {
     private readonly msUi = inject(VodDetailsMultiSourceUiService);
     private readonly multiSource = inject(VodMultiSourceHostService);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
+    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly router = inject(Router);
     private readonly snackBar = inject(MatSnackBar);
@@ -131,6 +132,16 @@ export class VodDetailsMenuService {
                 testId: 'vod-menu-sources',
             });
         }
+        if (item && this.runtime.supportsManagedExternalPlayers) {
+            sourceRows.push({
+                id: VOD_MENU_ACTION.ExternalPlayer,
+                labelKey: 'PORTALS.DETAIL.OPEN_IN_EXTERNAL_PLAYER',
+                icon: 'open_in_new',
+                hint: this.externalPlayer() === 'vlc' ? 'VLC' : 'MPV',
+                disabled: startPending,
+                testId: 'vod-menu-external',
+            });
+        }
         if (item) {
             sourceRows.push({
                 id: VOD_MENU_ACTION.CopyUrl,
@@ -188,7 +199,6 @@ export class VodDetailsMenuService {
             case VOD_DISK_ACTION.Remove:
                 await this.disk.run(actionId);
                 return;
-            // No row since 3R-LECTEURS-HTML5-SEUL-F5: leaves with MPV/VLC.
             case VOD_MENU_ACTION.ExternalPlayer:
                 await this.bindings()?.openExternal(this.externalPlayer());
                 return;

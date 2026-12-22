@@ -15,9 +15,8 @@ import {
  * ring in the overlay's own colour, each settings radio group is one Tab
  * stop with arrow-key navigation, the open panel passes axe, its headings
  * stay readable over bright frames, and long German and Russian headings
- * wrap inside the compact sheet. The HTML5 player is used: since C318 c
- * removed ArtPlayer, it offers the fullest panel (subtitle file, size and
- * colour, speed).
+ * wrap inside the compact sheet. ArtPlayer is used because it offers the
+ * fullest panel (subtitle file, size and colour, speed).
  */
 
 test.use({ serviceWorkers: 'block' });
@@ -174,7 +173,7 @@ test('@web @playback keyboard reaches the dock and the settings radios with a vi
     // Chips and the side panel need a player of at least 960px.
     await page.setViewportSize({ width: 1600, height: 1000 });
     await serveClip(page);
-    await selectPlayer(page);
+    await selectPlayer(page, 'ArtPlayer');
     await importPlaylist(page);
     const { view, video, controls } = await startClip(page);
     // Park the pointer on the video away from the dock and the panel: a
@@ -344,7 +343,7 @@ for (const [locale, speedHeading] of [['fr', 'Vitesse de lecture']] as const) {
         test.setTimeout(120_000);
         await page.setViewportSize({ width: 900, height: 700 });
         await serveClip(page);
-        await selectPlayer(page);
+        await selectPlayer(page, 'ArtPlayer');
         const playlistUrl = await importPlaylist(page);
 
         await page.goto('/workspace/settings/general');

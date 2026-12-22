@@ -175,9 +175,8 @@ Keep the patch until electron-builder resolves a fixed app-builder-lib (26.16.1+
 Run `pnpm run deps:electron-builder:test` after related dependency updates; it
 also rejects a mismatch between the patched and installed version.
 
-The root `node-gyp` devDependency was declared for the embedded MPV addon
-build, which left the app with the player and its doc (C318 c); check that no
-native rebuild still resolves it before removing it.
+Native addon builds additionally require the root `node-gyp` devDependency;
+see [runtime staging](embedded-mpv-native.md#runtime-staging) before removing it.
 
 ## mpegts.js loader abort patch
 

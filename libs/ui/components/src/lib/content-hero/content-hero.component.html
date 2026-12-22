@@ -138,8 +138,7 @@
                  old `Poster` (common.tsx:384-465): the title's avatar under,
                  the sheet's poster faded in over it once arrived, and the
                  card's poster between the two while it loads (D1229). -->
-            @let poster =
-                shownPosterUrl() && !posterError() ? shownPosterUrl() : null;
+            @let poster = posterUrl() && !posterError() ? posterUrl() : null;
             <div #headPoster class="poster">
                 <span
                     class="poster__initials"

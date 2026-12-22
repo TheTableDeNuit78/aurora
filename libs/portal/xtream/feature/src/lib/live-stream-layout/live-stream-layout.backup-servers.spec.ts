@@ -17,13 +17,8 @@ const settle = async () => {
 // account with backup addresses that stops on the network starts again on
 // the address that answers.
 describe('Direct plays a channel again on the address of the account that answers', () => {
-    const {
-        emptyList,
-        mutedTitles,
-        restoreElectron,
-        streamFailover,
-        xtreamStore,
-    } = setupLiveStreamLayoutNativeFixture();
+    const { emptyList, restoreElectron, streamFailover, xtreamStore } =
+        setupLiveStreamLayoutNativeFixture();
 
     afterEach(restoreElectron);
 
@@ -204,11 +199,12 @@ describe('Direct plays a channel again on the address of the account that answer
 
         it('opens no stream of its own: the muted-channel probe stays out', async () => {
             const { component } = playing();
+            const stalled = jest.spyOn(component['liveMuted'], 'stalled');
 
             component.onInlinePlaybackReconnecting();
             await settle();
 
-            expect(mutedTitles.probeTitle).not.toHaveBeenCalled();
+            expect(stalled).not.toHaveBeenCalled();
             expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
         });
 

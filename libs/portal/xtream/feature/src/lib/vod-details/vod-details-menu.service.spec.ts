@@ -229,15 +229,9 @@ describe('VodDetailsMenuService', () => {
         });
     });
 
-    it('never offers the external player, even with the manager available', () => {
-        // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde
-        // HTML5 seul, par défaut, et supprime les autres »).
-        expect(row(VOD_MENU_ACTION.ExternalPlayer)).toBeUndefined();
-    });
-
-    it('offers Start over while nothing starts', () => {
-        expect(row(VOD_MENU_ACTION.StartOver)).toBeDefined();
-        expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(false);
+    it('offers the external player and Start over rows while nothing starts', () => {
+        expect(row(VOD_MENU_ACTION.ExternalPlayer)?.disabled).toBeFalsy();
+        expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBeFalsy();
     });
 
     it('hands the external launch to the host with the configured player', async () => {
@@ -311,13 +305,14 @@ describe('VodDetailsMenuService', () => {
         expect(pendingResets()).toEqual([
             { playlistId: 'playlist-1', contentId: 7 },
         ]);
+        expect(row(VOD_MENU_ACTION.ExternalPlayer)?.disabled).toBe(true);
         expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(true);
         expect(row(VOD_MENU_ACTION.ResetProgress)?.disabled).toBe(true);
 
         finishClear();
         await reset;
         expect(pendingResets()).toEqual([]);
-        expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(false);
+        expect(row(VOD_MENU_ACTION.ExternalPlayer)?.disabled).toBe(false);
     });
 
     it('keeps an earlier reset pending while a later one finishes first', async () => {
@@ -368,14 +363,16 @@ describe('VodDetailsMenuService', () => {
         expect(row(VOD_MENU_ACTION.ResetProgress)).toBeUndefined();
     });
 
-    it('holds Start over while a start resolves or a launch awaits the player', () => {
+    it('holds both rows while a start resolves or a launch awaits the player', () => {
         // Another start would be refused while one is in flight: an enabled
         // row would close the menu and do nothing.
         playbackStartPending.set(true);
+        expect(row(VOD_MENU_ACTION.ExternalPlayer)?.disabled).toBe(true);
         expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(true);
 
         playbackStartPending.set(false);
         isExternalLaunchPending.set(true);
+        expect(row(VOD_MENU_ACTION.ExternalPlayer)?.disabled).toBe(true);
         expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(true);
     });
 });

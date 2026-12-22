@@ -273,13 +273,6 @@ describe('« Masquer ceux qui ne répondent pas » (C72 A)', () => {
         );
         expect(probes.probe).toHaveBeenCalledTimes(2);
         expect(service.isMuted('live', 5)).toBe(true);
-        // C361 a: a channel's asks wait 25 s (a film's keep 10 s, above).
-        expect(probes.probe).toHaveBeenLastCalledWith(
-            'http://x/live/5.ts',
-            'GET',
-            {},
-            { detectEmptyBody: true, waitMs: 25_000 }
-        );
 
         // Its picture came: out of the list, without a probe.
         service.recordVerdict('live', 'a', 5, false);

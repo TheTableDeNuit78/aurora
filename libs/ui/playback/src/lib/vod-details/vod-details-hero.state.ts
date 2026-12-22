@@ -34,6 +34,8 @@ export interface VodDetailsHeroStateDeps {
     readonly playbackDurationSeconds: Signal<number | null>;
     readonly hasPlaybackPosition: Signal<boolean>;
     readonly isWatched: Signal<boolean>;
+    /** Managed MPV/VLC launches: the bridge serves openInMpv/openInVlc. */
+    readonly supportsExternalPlayers: () => boolean;
     /** Play/Resume clicked, stream still resolving (Stalker `create_link`). */
     readonly playbackStartPending: Signal<boolean>;
     readonly isOfflinePrimary: Signal<boolean>;
@@ -151,6 +153,10 @@ export function createVodDetailsHeroState(deps: VodDetailsHeroStateDeps) {
         externalPlayer,
         menuSections: computed(() =>
             buildVodMenuSections({
+                // Provider-only mode hides local/download controls, not the
+                // provider's own stream in MPV/VLC.
+                externalPlayerAvailable: deps.supportsExternalPlayers(),
+                externalPlayerHint: externalPlayer() === 'vlc' ? 'VLC' : 'MPV',
                 hasPlaybackPosition: deps.hasPlaybackPosition(),
                 hasStoredProgress:
                     (deps.playbackPosition() ?? 0) > 0 || deps.isWatched(),

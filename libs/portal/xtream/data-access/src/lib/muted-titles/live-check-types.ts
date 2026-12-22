@@ -40,11 +40,7 @@ export interface LiveCheckAccountState {
     account: LiveCheckAccount;
     readonly sweep: LiveMutedSweep;
     formats: string[] | undefined;
-    /** C362 c: one place, as the last read of the account said. */
-    oneSeat?: boolean;
     recheckTimer: ReturnType<typeof setTimeout> | undefined;
-    /** When `recheckTimer` fires (C362 c: a sooner one replaces it). */
-    recheckDueAt?: number;
     recheckRunning: boolean;
     recheckAsk: AbortController | null;
     /** The channel the minute recheck is asking (C239 r). */

@@ -279,12 +279,6 @@ test.describe('Aurora: « Masquer ceux qui ne répondent pas » on Direct (C103 
                 username: 'revient',
                 password: 'revient',
             });
-            // The minute recheck runs from the first time a screen shows the
-            // account's channels (live-channel-checker.ts: `show` → `wake`;
-            // « the sooner of two rechecks wins », so neither the ⚠ nor the
-            // Films round trip below sets it again): nothing shows them
-            // before this click (a new account: no recent, no favourite).
-            const directOpenedAt = Date.now();
             await page.getByTestId('bar-tab-live').click();
             await expect(tiles.first()).toBeVisible({ timeout: 60_000 });
             await expect(marks).toHaveCount(0);
@@ -294,24 +288,18 @@ test.describe('Aurora: « Masquer ceux qui ne répondent pas » on Direct (C103 
             await expect
                 .poll(() => page.evaluate(mutedListed), { timeout: 25_000 })
                 .toBe(1);
-            // 3R-E2E-S2-2-BORNE (the 5th window, 5 Dec 2026): the minute
-            // counted from the ⚠ itself gave 49.6 s under the load of 13
-            // tests (04:40) — the ⚠ comes a few seconds into that minute
-            // (the refusal's 2nd ask), so it never was the recheck's start;
-            // nor are the tiles shown again after the Films round trip (under
-            // load the recheck came 48.5 s after them, the nightly e2e of
-            // 4 Dec 2026, 12:03).
             await page.getByTestId('bar-tab-movies').click();
             await page.getByTestId('bar-tab-live').click();
             await expect(tiles.first()).toBeVisible({ timeout: 60_000 });
             await expect(marks).toHaveCount(1);
             await expect(muted).toContainText('Hide those not responding (1)');
+            const shownAt = Date.now();
 
             // Nothing touched: a minute on, asked again, it answers.
             await expect
                 .poll(() => page.evaluate(mutedListed), { timeout: 120_000 })
                 .toBe(0);
-            expect(Date.now() - directOpenedAt).toBeGreaterThanOrEqual(60_000);
+            expect(Date.now() - shownAt).toBeGreaterThan(50_000);
             await expect(marks).toHaveCount(0);
             await expect(muted).toHaveCount(0);
             await page.mouse.move(0, 0);
@@ -446,6 +434,62 @@ test.describe('Aurora: « Masquer ceux qui ne répondent pas » on Direct (C103 
             await expect
                 .poll(() => guideNames(5), { timeout: 30_000 })
                 .toEqual(before);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    // Hugo's player: Video.js never fails a live HLS stream (VHS retries
+    // without end), so the channel was never asked about (the 5, 22 Nov 2026
+    // at 00:04: 3 min on « En attente des données du flux », no list). Its
+    // wait notice, 15 s without a byte, is when the provider is asked.
+    test('with Video.js, asks about a channel still waiting after 15 s, and keeps the player on', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(300_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        const tiles = rootTiles(page);
+        const marks = page.getByTestId('channel-tile-muted');
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await configureLiveFormat(page, 'videojs', 'auto');
+            await addXtreamPortal(page, {
+                username: 'muted',
+                password: 'muted',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            // R4: the background sweep left quiet: the click alone asks.
+            await quietLiveSweep(page, request, {
+                username: 'muted',
+                password: 'muted',
+            });
+            await page.getByTestId('bar-tab-live').click();
+            await expect(tiles.first()).toBeVisible({ timeout: 60_000 });
+            await expect(marks).toHaveCount(0);
+
+            await tiles.first().click();
+            await expect(page.locator('app-vjs-player')).toHaveCount(1, {
+                timeout: 30_000,
+            });
+            await expect
+                .poll(() => page.evaluate(mutedListed), { timeout: 90_000 })
+                .toBe(1);
+            // A wait is no failure: Video.js still holds the channel.
+            await expect(page.locator('app-vjs-player')).toHaveCount(1);
+            await expect(
+                page.locator('app-playback-diagnostic-panel')
+            ).toHaveCount(0);
+
+            await page.getByTestId('bar-tab-movies').click();
+            await page.getByTestId('bar-tab-live').click();
+            await expect(tiles.first()).toBeVisible({ timeout: 60_000 });
+            await expect(marks).toHaveCount(1);
+            await expect(page.getByTestId('live-hide-muted')).toContainText(
+                'Hide those not responding (1)'
+            );
         } finally {
             await closeElectronApp(app);
         }

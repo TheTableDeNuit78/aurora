@@ -92,6 +92,9 @@
             "@iptvnator/ui/playback/external-player-info-dialog": [
                 "libs/ui/playback/src/lib/external-player-info-dialog/external-player-info-dialog.component.ts"
             ],
+            "@iptvnator/ui/playback/embedded-mpv-player": [
+                "libs/ui/playback/src/lib/embedded-mpv-player/index.ts"
+            ],
             "@iptvnator/ui/playback/playing-streams": [
                 "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts"
             ],

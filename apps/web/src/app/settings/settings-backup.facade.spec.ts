@@ -1,29 +1,15 @@
-import { EnvironmentProviders, Injector, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter, Router } from '@angular/router';
-import {
-    PlaylistsService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-} from '@iptvnator/services';
-import { Language, Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { of } from 'rxjs';
 import {
     selectAllPlaylistsMeta,
     selectIsEpgAvailable,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import {
-    PlaylistBackupImportSummary,
-    PlaylistBackupService,
-} from '@iptvnator/services/playlist-backup';
+import { PlaylistBackupService } from '@iptvnator/services/playlist-backup';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { MockProvider } from 'ng-mocks';
-import { AppDateLocaleService } from '../app-date-locales';
-import { restoreBackupText } from './backup-file-import';
 import { SettingsBackupFacade } from './settings-backup.facade';
 import { SettingsSnackbarService } from './settings-snackbar.service';
 import {
@@ -31,7 +17,6 @@ import {
     createElectronStub,
     MatSnackBarStub,
 } from './test-stubs/settings-test-harness.stub';
-import { settingsHolding } from './test-stubs/settings-store-holding.stub';
 
 describe('SettingsBackupFacade', () => {
     let facade: SettingsBackupFacade;
@@ -41,10 +26,9 @@ describe('SettingsBackupFacade', () => {
     /** The component normally supplies a paint frame; tests skip the wait */
     const noWait = () => Promise.resolve();
 
-    function configure(extra: (Provider | EnvironmentProviders)[] = []): void {
+    function configure(): void {
         TestBed.configureTestingModule({
             providers: [
-                ...extra,
                 SettingsBackupFacade,
                 SettingsSnackbarService,
                 { provide: MatSnackBar, useClass: MatSnackBarStub },
@@ -56,17 +40,6 @@ describe('SettingsBackupFacade', () => {
                 }),
                 MockProvider(XtreamStore, {
                     reconcilePendingRestoreBlock: jest.fn(),
-                }),
-                // A restore reads the stored language and may switch it:
-                // never the real settings store or language service here.
-                {
-                    provide: SettingsStore,
-                    useValue: settingsHolding(() => Language.FRENCH),
-                },
-                MockProvider(AppDateLocaleService, {
-                    use: jest.fn<Promise<void>, [string]>(() =>
-                        Promise.resolve()
-                    ),
                 }),
                 provideMockStore({
                     selectors: [
@@ -243,8 +216,11 @@ describe('SettingsBackupFacade', () => {
         } as unknown as File;
         Object.defineProperty(input, 'files', { value: [file] });
         const addEventListener = jest.spyOn(input, 'addEventListener');
+        const createElement = jest
+            .spyOn(document, 'createElement')
+            .mockReturnValue(input);
         jest.spyOn(input, 'click').mockImplementation();
-        const summary: PlaylistBackupImportSummary = {
+        const summary = {
             imported: 0,
             merged: 0,
             skipped: 0,
@@ -256,246 +232,24 @@ describe('SettingsBackupFacade', () => {
         );
         const onImported = jest.fn();
         const xtreamStore = TestBed.inject(XtreamStore);
-        const getSettings = jest.spyOn(
-            TestBed.inject(SettingsStore),
-            'getSettings'
+
+        facade.importData(onImported);
+        const changeListener = addEventListener.mock.calls.find(
+            ([type]) => type === 'change'
+        )?.[1] as (event: Event) => Promise<void>;
+        await changeListener({ target: input } as unknown as Event);
+
+        expect(facade.importSummary()).toEqual(summary);
+        expect(xtreamStore.reconcilePendingRestoreBlock).toHaveBeenCalledTimes(
+            1
         );
-        const createElement = jest
-            .spyOn(document, 'createElement')
-            .mockReturnValue(input);
-
-        try {
-            facade.importData(onImported);
-            const changeListener = addEventListener.mock.calls.find(
-                ([type]) => type === 'change'
-            )?.[1] as (event: Event) => Promise<void>;
-            await changeListener({ target: input } as unknown as Event);
-
-            expect(facade.importSummary()).toEqual(summary);
-            expect(
-                xtreamStore.reconcilePendingRestoreBlock
-            ).toHaveBeenCalledTimes(1);
-            expect(onImported).toHaveBeenCalledTimes(1);
-            expect(
-                (xtreamStore.reconcilePendingRestoreBlock as jest.Mock).mock
-                    .invocationCallOrder[0]
-            ).toBeLessThan(onImported.mock.invocationCallOrder[0]);
-            // The restore went through the two fakes: never the real language
-            // service or settings store.
-            expect(
-                TestBed.inject(AppDateLocaleService).use
-            ).not.toHaveBeenCalled();
-            expect(Object.keys(TestBed.inject(SettingsStore))).toEqual([
-                'getSettings',
-            ]);
-            // Read before the import and after it, for the language switch.
-            expect(getSettings).toHaveBeenCalledTimes(2);
-        } finally {
-            createElement.mockRestore();
-        }
+        expect(onImported).toHaveBeenCalledTimes(1);
+        expect(
+            (xtreamStore.reconcilePendingRestoreBlock as jest.Mock).mock
+                .invocationCallOrder[0]
+        ).toBeLessThan(onImported.mock.invocationCallOrder[0]);
+        createElement.mockRestore();
     });
-
-    // Hugo, 3 Dec 2026 at 19:25: « quand j'importe ma save il remet mon
-    // compte mais je n'ai pas les vitrines ect […] alors quil doit se faire
-    // direct quand je met ma save ».
-    describe('after every account was deleted', () => {
-        const xtream = {
-            _id: 'restored-xtream',
-            title: 'Mon compte',
-            serverUrl: 'http://provider.test',
-        } as Playlist;
-        const m3u = { _id: 'kept-m3u', title: 'Ma liste' } as Playlist;
-        /** What PlaylistsService.getAllData gives: the saved sources. */
-        type SavedSources = ReturnType<PlaylistsService['getAllData']>;
-
-        async function importWith(
-            saved: Playlist[],
-            {
-                pc = true,
-                // The reloaded list: the M3U first, the Xtream account after it.
-                listed = [m3u, xtream],
-            }: { pc?: boolean; listed?: PlaylistMeta[] } = {}
-        ) {
-            configure([
-                provideRouter([]),
-                {
-                    provide: PlaylistsService,
-                    useValue: {
-                        getAllData: jest.fn<SavedSources, []>(() => of(saved)),
-                    },
-                },
-                {
-                    provide: RuntimeCapabilitiesService,
-                    useValue: { supportsXtreamSqliteDataSource: pc },
-                },
-            ]);
-            const store = TestBed.inject(MockStore);
-            store.overrideSelector(selectAllPlaylistsMeta, listed);
-            store.refreshState();
-            const navigate = jest
-                .spyOn(TestBed.inject(Router), 'navigate')
-                .mockResolvedValue(true);
-            const input = document.createElement('input');
-            const file = {
-                text: jest.fn().mockResolvedValue('{}'),
-            } as unknown as File;
-            Object.defineProperty(input, 'files', { value: [file] });
-            const addEventListener = jest.spyOn(input, 'addEventListener');
-            const createElement = jest
-                .spyOn(document, 'createElement')
-                .mockReturnValue(input);
-            jest.spyOn(input, 'click').mockImplementation();
-            (playlistBackupService.importBackup as jest.Mock).mockResolvedValue(
-                {
-                    imported: 2,
-                    merged: 0,
-                    skipped: 0,
-                    failed: 0,
-                    errors: [],
-                }
-            );
-
-            try {
-                facade.importData(jest.fn());
-                const changeListener = addEventListener.mock.calls.find(
-                    ([type]) => type === 'change'
-                )?.[1] as (event: Event) => Promise<void>;
-                await changeListener({ target: input } as unknown as Event);
-                for (let i = 0; i < 10; i++) await Promise.resolve();
-            } finally {
-                createElement.mockRestore();
-            }
-            return navigate;
-        }
-
-        it('opens the restored Xtream account at once, so its catalog imports with the restore', async () => {
-            const navigate = await importWith([]);
-
-            expect(facade.importSummary()?.imported).toBe(2);
-            expect(navigate).toHaveBeenCalledTimes(1);
-            expect(navigate).toHaveBeenCalledWith([
-                '/workspace',
-                'xtreams',
-                'restored-xtream',
-                'vod',
-            ]);
-        });
-
-        it('stays in Settings when sources were already saved', async () => {
-            const navigate = await importWith([m3u]);
-
-            expect(facade.importSummary()?.imported).toBe(2);
-            expect(navigate).not.toHaveBeenCalled();
-        });
-
-        it('stays in Settings in the browser, where no catalog is stored to prepare', async () => {
-            const navigate = await importWith([], { pc: false });
-
-            expect(facade.importSummary()?.imported).toBe(2);
-            expect(navigate).not.toHaveBeenCalled();
-        });
-
-        it('stays in Settings when only an M3U list came back', async () => {
-            const navigate = await importWith([], { listed: [m3u] });
-
-            expect(facade.importSummary()?.imported).toBe(2);
-            expect(navigate).not.toHaveBeenCalled();
-        });
-
-        it('opens no source when a Settings restore follows one still running on an empty app', async () => {
-            let restored = false;
-            configure([
-                provideRouter([]),
-                {
-                    provide: PlaylistsService,
-                    useValue: {
-                        getAllData: jest.fn<SavedSources, []>(() =>
-                            of(restored ? [xtream] : [])
-                        ),
-                    },
-                },
-                {
-                    provide: RuntimeCapabilitiesService,
-                    useValue: { supportsXtreamSqliteDataSource: true },
-                },
-            ]);
-            const store = TestBed.inject(MockStore);
-            store.overrideSelector(selectAllPlaylistsMeta, [m3u, xtream]);
-            store.refreshState();
-            const navigate = jest
-                .spyOn(TestBed.inject(Router), 'navigate')
-                .mockResolvedValue(true);
-            const input = document.createElement('input');
-            const file = {
-                text: jest.fn().mockResolvedValue('{}'),
-            } as unknown as File;
-            Object.defineProperty(input, 'files', { value: [file] });
-            const addEventListener = jest.spyOn(input, 'addEventListener');
-            const createElement = jest
-                .spyOn(document, 'createElement')
-                .mockReturnValue(input);
-            jest.spyOn(input, 'click').mockImplementation();
-            const summary: PlaylistBackupImportSummary = {
-                imported: 1,
-                merged: 0,
-                skipped: 0,
-                failed: 0,
-                errors: [],
-            };
-            // The drop's import, held until the test ends it; it brings back
-            // another summary than Settings' restore, to tell them apart.
-            let release: () => void = () => undefined;
-            const held = new Promise<typeof summary>((resolve) => {
-                release = () => {
-                    restored = true;
-                    resolve({ ...summary, imported: 2 });
-                };
-            });
-            (playlistBackupService.importBackup as jest.Mock)
-                .mockReturnValueOnce(held)
-                .mockResolvedValue(summary);
-            try {
-                // A restore already running: a file dropped on the workspace.
-                const first = restoreBackupText(TestBed.inject(Injector), '{}');
-                await new Promise((done) => setTimeout(done, 0));
-                expect(
-                    playlistBackupService.importBackup
-                ).toHaveBeenCalledTimes(1);
-
-                facade.importData(jest.fn());
-                const changeListener = addEventListener.mock.calls.find(
-                    ([type]) => type === 'change'
-                )?.[1] as (event: Event) => Promise<void>;
-                // A summary left from an earlier import: Settings' restore
-                // clears it when it starts, then shows nothing until its turn.
-                facade.importSummary.set({ ...summary, imported: 9 });
-                const importing = changeListener({
-                    target: input,
-                } as unknown as Event);
-                await new Promise((done) => setTimeout(done, 0));
-                // Settings' restore waits its turn: no second import yet.
-                expect(
-                    playlistBackupService.importBackup
-                ).toHaveBeenCalledTimes(1);
-                expect(facade.importSummary()).toBeNull();
-                release();
-                await Promise.all([first, importing]);
-                for (let i = 0; i < 10; i++) await Promise.resolve();
-
-                expect((await first).freshInstall).toBe(true);
-                expect((await first).summary.imported).toBe(2);
-                expect(
-                    playlistBackupService.importBackup
-                ).toHaveBeenCalledTimes(2);
-                expect(facade.importSummary()?.imported).toBe(1);
-                expect(navigate).not.toHaveBeenCalled();
-            } finally {
-                release();
-                createElement.mockRestore();
-            }
-        });
-    });
-
     it('keeps import busy through file reading and blocks another import or export', async () => {
         configure();
         const input = document.createElement('input');

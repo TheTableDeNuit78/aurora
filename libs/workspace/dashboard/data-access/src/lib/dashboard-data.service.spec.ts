@@ -2,10 +2,9 @@ import { announceActivityChange } from '@iptvnator/services/activity-changes';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActionsSubject, Store } from '@ngrx/store';
+import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import {
-    PlaylistActions,
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
@@ -14,10 +13,8 @@ import {
     DatabaseService,
     PlaylistsService,
     SettingsStore,
-    SourceActivityService,
 } from '@iptvnator/services';
 import {
-    auroraHomeHiddenMark,
     PlaybackPositionData,
     Playlist,
     PlaylistMeta,
@@ -351,29 +348,6 @@ describe('DashboardDataService', () => {
         expect(service.globalFavoritesLoaded()).toBe(false);
         expect(service.globalFavoritesLoading()).toBe(true);
         expect(service.dashboardReady()).toBe(false);
-    });
-
-    // 3B-SUPPR-COMPTE-BLOQUE (Hugo, 3 Dec 2026 at 19:25: « c'est pas instant
-    // quand je sup mon compte »).
-    it('drops an account from the home page as soon as it is being deleted', () => {
-        const activity = TestBed.inject(SourceActivityService);
-        const ids = () => service.playlists().map((playlist) => playlist._id);
-        expect(ids()).toEqual(['m3u-1', 'xtream-1']);
-        expect(service.hasXtreamPlaylists()).toBe(true);
-
-        activity.setLeaving('xtream-1', true);
-        expect(ids()).toEqual(['m3u-1']);
-        expect(service.hasXtreamPlaylists()).toBe(false);
-        expect(service.stats().total).toBe(1);
-
-        // The last one: the home page is empty at once.
-        activity.setLeaving('m3u-1', true);
-        expect(service.playlists()).toEqual([]);
-
-        // Undo, Stop or a failed delete: back as they were.
-        activity.setLeaving('xtream-1', false);
-        activity.setLeaving('m3u-1', false);
-        expect(ids()).toEqual(['m3u-1', 'xtream-1']);
     });
 
     it('keeps dashboardReady false until xtream recently added finishes its first load', async () => {
@@ -1447,93 +1421,6 @@ describe('DashboardDataService', () => {
         }
     });
 
-    // Hugo, 3 Dec 2026 at 15:08: « j'ai fais vider laccueil sur mon tel […]
-    // mais toujours pas la comtesse de monte cristo car je l'a vois pas sur
-    // mon tel » — the phone has no listening: the PC's catalog says it, by
-    // the « Aussi en français » category it gives such a title.
-    it('keeps on the phone a foreign title the PC ranged under « Aussi en français »', async () => {
-        const saved = (window as { electron?: unknown }).electron;
-        Object.defineProperty(window, 'electron', {
-            value: { ...(saved as object), dbGetAppState: undefined },
-            configurable: true,
-        });
-        try {
-            const row = {
-                poster_url: 'https://example.com/poster.png',
-                playlist_name: 'Xtream Playlist',
-                playlist_id: 'xtream-1',
-                type: 'series',
-            };
-            dbServiceMock.getGlobalRecentlyViewed.mockResolvedValue([
-                {
-                    ...row,
-                    id: 701,
-                    category_id: '2000000002',
-                    title: 'AR - The Countess of Monte Cristo (2026) (FR)',
-                    viewed_at: '2026-12-03T14:00:00.000Z',
-                    xtream_id: 34927,
-                },
-                {
-                    ...row,
-                    id: 702,
-                    category_id: '1300',
-                    title: 'AR - Bab El Hara (2026)',
-                    viewed_at: '2026-12-03T13:00:00.000Z',
-                    xtream_id: 34928,
-                },
-            ]);
-            dbServiceMock.getAllGlobalFavorites.mockResolvedValue([
-                {
-                    ...row,
-                    id: 71,
-                    category_id: 2000000002,
-                    title: 'AR - The Countess of Monte Cristo (2026) (FR)',
-                    added_at: '2026-12-03T14:00:00.000Z',
-                    xtream_id: 34927,
-                },
-                {
-                    ...row,
-                    id: 72,
-                    category_id: 1300,
-                    title: 'AR - Bab El Hara (2026)',
-                    added_at: '2026-12-03T13:00:00.000Z',
-                    xtream_id: 34928,
-                },
-            ]);
-            if (!playlistsSignal().some((p) => p._id === 'xtream-1'))
-                playlistsSignal.set([
-                    ...playlistsSignal(),
-                    {
-                        _id: 'xtream-1',
-                        title: 'Xtream Playlist',
-                        count: 1,
-                        importDate: '2026-01-01T00:00:00.000Z',
-                        autoRefresh: false,
-                        serverUrl: 'https://xtream-1.example.com',
-                    },
-                ]);
-            await service.reloadGlobalRecentItems();
-            await service.reloadGlobalFavorites();
-
-            const titles = (items: readonly { title: string }[]) =>
-                items.map((item) => item.title);
-            expect(titles(service.globalRecentVodItems())).toEqual([
-                'AR - The Countess of Monte Cristo (2026) (FR)',
-            ]);
-            expect(titles(service.globalFavoriteItems())).toContain(
-                'AR - The Countess of Monte Cristo (2026) (FR)'
-            );
-            expect(titles(service.globalFavoriteItems())).not.toContain(
-                'AR - Bab El Hara (2026)'
-            );
-        } finally {
-            Object.defineProperty(window, 'electron', {
-                value: saved,
-                configurable: true,
-            });
-        }
-    });
-
     it('splits global recent items into VOD and live computed signals so the dashboard can render two rails', async () => {
         // Seed an Xtream movie and an Xtream series alongside the M3U live
         // channel already present in defaultPlaylists, then verify the
@@ -1737,19 +1624,6 @@ describe('DashboardDataService', () => {
     });
 
     it('asks every playlist for its playback positions at once, not one after another', async () => {
-        // Both accounts are in the app: a row shows only for an account the
-        // home page shows (3B-SUPPR-COMPTE-RAILS).
-        playlistsSignal.set([
-            ...createDefaultPlaylists(),
-            ...['xtream-A', 'xtream-B'].map((id) => ({
-                _id: id,
-                title: id,
-                count: 1,
-                importDate: '2026-01-01T00:00:00.000Z',
-                autoRefresh: false,
-                serverUrl: `https://${id}.example.com`,
-            })),
-        ]);
         dbServiceMock.getGlobalRecentlyViewed.mockResolvedValue([
             {
                 id: 101,
@@ -3927,248 +3801,6 @@ describe('DashboardDataService', () => {
                         'Channel One',
                     ]);
                 });
-
-                // C346 a (Hugo, 4 Dec 2026 at 02:54: « Instantané +
-                // Annuler »): written at once, taken back by « Annuler ».
-                it('C346 a — « Annuler » brings every one back, the M3U channel included, and after a restart too', async () => {
-                    const all = service.globalRecentItems();
-                    service.holdGlobalRecentItems(all);
-                    const undo = await service.hideHeldGlobalRecentItems(all);
-                    expect(titles()).toEqual([]);
-
-                    service.undoHiddenGlobalRecentItems(undo);
-
-                    const every = [
-                        'Recent 91',
-                        'Recent 92',
-                        'Recent 93',
-                        'Channel One',
-                    ];
-                    expect(titles()).toEqual(every);
-                    await restart();
-                    expect(titles()).toEqual(every);
-                    expect(history.map((entry) => entry.id)).toEqual([
-                        91, 92, 93,
-                    ]);
-                });
-
-                it('C346 a — one the other device hid again since stays hidden after « Annuler »', async () => {
-                    const held = service.globalRecentVodItems();
-                    service.holdGlobalRecentItems(held);
-                    const undo = await service.hideHeldGlobalRecentItems(held);
-                    const film = undo.shared.find(
-                        (raise) => raise.title === 'movie:7091'
-                    );
-                    expect(film).toBeDefined();
-                    // What the sync writes: the other device's later view.
-                    localStorage.setItem(
-                        DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY,
-                        JSON.stringify([
-                            ...JSON.parse(
-                                localStorage.getItem(
-                                    DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY
-                                ) ?? '[]'
-                            ),
-                            auroraHomeHiddenMark(
-                                'xtream-1',
-                                'movie:7091',
-                                (film?.wrote ?? 0) + 60
-                            ),
-                        ])
-                    );
-
-                    service.undoHiddenGlobalRecentItems(undo);
-
-                    expect(titles()).toEqual([
-                        'Recent 92',
-                        'Recent 93',
-                        'Channel One',
-                    ]);
-                });
-            });
-        });
-    });
-
-    // 3B-SUPPR-COMPTE-RAILS (Hugo, 3 Dec 2026 at 21:36: « fait le truc pas
-    // fait »): with two accounts, deleting one left its titles on the home
-    // page — while it was being deleted, and after, the page left open.
-    describe('an account deleted among others', () => {
-        const kept = 'xtream-1';
-        const deleted = 'xtream-2';
-        const account = (id: string): PlaylistMeta => ({
-            _id: id,
-            title: id,
-            count: 1,
-            importDate: '2026-01-01T00:00:00.000Z',
-            autoRefresh: false,
-            serverUrl: `https://${id}.example.com`,
-        });
-        const row = (id: number, playlistId: string, type = 'movie') => ({
-            id,
-            title: `Title ${id}`,
-            category_id: 18,
-            poster_url: '',
-            playlist_id: playlistId,
-            playlist_name: playlistId,
-            xtream_id: id,
-            type,
-            rating: '',
-            viewed_at: `2026-04-${10 + id}T10:00:00.000Z`,
-            added: `2026-04-${10 + id}T10:00:00.000Z`,
-            added_at: `2026-04-${10 + id}T10:00:00.000Z`,
-        });
-        const accountsOf = (items: { playlist_id: string }[]) =>
-            [...new Set(items.map((item) => item.playlist_id))].sort();
-        const shown = () => ({
-            recent: accountsOf(service.globalRecentItems()),
-            favorites: accountsOf(service.globalFavoriteItems()),
-            films: accountsOf(service.xtreamRecentlyAddedMovies()),
-            series: accountsOf(service.xtreamRecentlyAddedSeries()),
-            showcase: accountsOf(service.xtreamRecentlyAddedItems()),
-        });
-        const everywhere = (accounts: string[]) => ({
-            recent: accounts,
-            favorites: accounts,
-            films: accounts,
-            series: accounts,
-            showcase: accounts,
-        });
-        const load = async (limit = 20) => {
-            frenchContentOnly.set(false);
-            playlistsSignal.set([account(kept), account(deleted)]);
-            dbServiceMock.getGlobalRecentlyViewed.mockResolvedValue([
-                row(1, kept),
-                row(2, deleted),
-            ]);
-            dbServiceMock.getAllGlobalFavorites.mockResolvedValue([
-                row(3, kept),
-                row(4, deleted),
-            ]);
-            dbServiceMock.getGlobalRecentlyAdded.mockImplementation(
-                async (kind: string) =>
-                    kind === 'vod'
-                        ? [row(5, kept), row(6, deleted)]
-                        : [row(8, kept, 'series'), row(9, deleted, 'series')]
-            );
-            await service.reloadGlobalRecentItems();
-            await service.reloadGlobalFavorites();
-            await service.reloadXtreamRecentlyAddedItems(limit);
-            expect(shown()).toEqual(everywhere([kept, deleted]));
-        };
-
-        it('takes its titles off every rail at « Supprimer », and gives them back on « Annuler »', async () => {
-            await load();
-            const activity = TestBed.inject(SourceActivityService);
-
-            activity.setLeaving(deleted, true);
-            expect(shown()).toEqual(everywhere([kept]));
-
-            activity.setLeaving(deleted, false);
-            expect(shown()).toEqual(everywhere([kept, deleted]));
-        });
-
-        it('keeps them off once it is gone, the page left open or a read landing late, and shows them again when a backup brings it back', async () => {
-            await load();
-            const activity = TestBed.inject(SourceActivityService);
-            activity.setLeaving(deleted, true);
-            playlistsSignal.set([account(kept)]);
-            activity.setLeaving(deleted, false);
-            expect(shown()).toEqual(everywhere([kept]));
-
-            // A read begun before the delete, landing after it.
-            await service.reloadGlobalRecentItems();
-            await service.reloadGlobalFavorites();
-            await service.reloadXtreamRecentlyAddedItems(20);
-            expect(shown()).toEqual(everywhere([kept]));
-
-            playlistsSignal.set([account(kept), account(deleted)]);
-            expect(shown()).toEqual(everywhere([kept, deleted]));
-        });
-
-        it('holds nothing back before the accounts are known', async () => {
-            await load();
-            playlistsLoadedSignal.set(false);
-            playlistsSignal.set([]);
-            expect(shown()).toEqual(everywhere([kept, deleted]));
-        });
-
-        it('takes a deleted M3U playlist’s favorites off at once, before any read', async () => {
-            frenchContentOnly.set(false);
-            await service.reloadGlobalFavorites();
-            const m3u = createDefaultPlaylists()[0]._id;
-            const favoritesOf = () => accountsOf(service.globalFavoriteItems());
-            expect(favoritesOf()).toEqual([m3u]);
-
-            TestBed.inject(SourceActivityService).setLeaving(m3u, true);
-            expect(favoritesOf()).toEqual([]);
-        });
-
-        describe('once the removal is committed', () => {
-            // One per test: the injector reset at the end of a test
-            // completes it, and a completed one would carry nothing.
-            let actions: ActionsSubject;
-            const commit = () =>
-                actions.next(
-                    PlaylistActions.playlistRemovalCommitted({
-                        playlistId: deleted,
-                    })
-                );
-
-            beforeEach(() => {
-                actions = new ActionsSubject();
-                TestBed.resetTestingModule();
-                const { providers } = createTestingModuleProviders();
-                TestBed.configureTestingModule({
-                    providers: [
-                        ...providers,
-                        { provide: ActionsSubject, useValue: actions },
-                    ],
-                });
-                service = TestBed.inject(DashboardDataService);
-            });
-
-            it('reads the rails again, so the other accounts fill the places it held', async () => {
-                await load(12);
-                dbServiceMock.getGlobalRecentlyViewed.mockClear();
-                dbServiceMock.getAllGlobalFavorites.mockClear();
-                dbServiceMock.getGlobalRecentlyAdded.mockClear();
-                dbServiceMock.getGlobalRecentlyAdded.mockImplementation(
-                    async (kind: string) =>
-                        kind === 'vod' ? [row(7, kept), row(5, kept)] : []
-                );
-                playlistsSignal.set([account(kept)]);
-
-                commit();
-                await waitForMockCall(dbServiceMock.getGlobalRecentlyViewed);
-                await waitForMockCall(dbServiceMock.getAllGlobalFavorites);
-                await waitForMockCall(dbServiceMock.getGlobalRecentlyAdded);
-                await new Promise((resolve) => setTimeout(resolve, 0));
-
-                expect(dbServiceMock.getGlobalRecentlyAdded.mock.calls).toEqual(
-                    [
-                        ['vod', 12, 'xtream'],
-                        ['series', 12, 'xtream'],
-                    ]
-                );
-                expect(
-                    service.xtreamRecentlyAddedMovies().map((item) => item.id)
-                ).toEqual([7, 5]);
-                expect(shown().films).toEqual([kept]);
-            });
-
-            it('reads nothing the home page never loaded', async () => {
-                commit();
-                await new Promise((resolve) => setTimeout(resolve, 0));
-
-                expect(
-                    dbServiceMock.getGlobalRecentlyViewed
-                ).not.toHaveBeenCalled();
-                expect(
-                    dbServiceMock.getAllGlobalFavorites
-                ).not.toHaveBeenCalled();
-                expect(
-                    dbServiceMock.getGlobalRecentlyAdded
-                ).not.toHaveBeenCalled();
             });
         });
     });

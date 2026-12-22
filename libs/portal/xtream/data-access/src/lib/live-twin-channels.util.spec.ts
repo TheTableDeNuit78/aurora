@@ -188,102 +188,14 @@ describe('live channel versions', () => {
         const rows = [af, be, other, fr, frHevc, beUhd, copyOfBe];
         const index = indexLiveVersions(rows);
 
-        // C330 b: France's on Belgium's guide are Belgium's channel.
         expect(liveVersionsOf(be, index)).toEqual({
             sameCountry: [beUhd],
-            frenchOnGuide: [fr, frHevc],
-            otherCountries: [af],
+            otherCountries: [fr, frHevc, af],
         });
         expect(liveVersionsOf(fr, index)).toEqual({
             sameCountry: [frHevc],
-            frenchOnGuide: [],
             otherCountries: [be, af, beUhd],
         });
-    });
-
-    it('takes France’s rows on a French-speaking channel’s guide for that channel, under any name, never another hour (C330 b)', () => {
-        // Hugo's provider's names and guides (a copy of his base, 3 Dec 2026).
-        const beClub = version(1, 'BE - CINE+ CLUB HD', 'cineplusclub.fr');
-        const frFestival = version(
-            2,
-            'FR - CINE+ FESTIVAL FHD',
-            'CinePlusClub.fr'
-        );
-        const frClub = version(3, 'FR - CINÉ+ CLUB HEVC', 'cineplusclub.fr');
-        const beTeletoon = version(4, 'BE - TELETOON+ HD', 'teletoonplus.fr');
-        const frTeletoonLater = version(
-            5,
-            'FR - TÉLÉTOON +1 HEVC',
-            'teletoonplus.fr'
-        );
-        const frTeletoon = version(6, 'FR - TÉLÉTOON HEVC', 'teletoonplus.fr');
-        const cafrSeasons = version(7, 'CAFR - Seasons HD', 'seasons.fr');
-        const frSeasons = version(8, 'FR - SEASONS FHD', 'seasons.fr');
-        const index = indexLiveVersions([
-            beClub,
-            frFestival,
-            frClub,
-            beTeletoon,
-            frTeletoonLater,
-            frTeletoon,
-            cafrSeasons,
-            frSeasons,
-        ]);
-
-        // Its own name first, accents aside; the renamed one after.
-        expect(liveVersionsOf(beClub, index).frenchOnGuide).toEqual([
-            frClub,
-            frFestival,
-        ]);
-        expect(liveVersionsOf(beTeletoon, index).frenchOnGuide).toEqual([
-            frTeletoon,
-        ]);
-        expect(
-            liveWorkingVersion(
-                beTeletoon,
-                index,
-                (row) => row === frTeletoonLater
-            )
-        ).toBeNull();
-        expect(liveWorkingVersion(cafrSeasons, index, () => true)).toBe(
-            frSeasons
-        );
-        expect(
-            liveWorkingVersion(beClub, index, (row) => row === frFestival)
-        ).toBe(frFestival);
-        // Never the other way: France's channel keeps C236 a.
-        expect(liveVersionsOf(frFestival, index).frenchOnGuide).toEqual([]);
-        expect(
-            liveWorkingVersion(frFestival, index, (row) => row === beClub)
-        ).toBeNull();
-    });
-
-    it('never joins two languages on one guide, nor a channel without a guide or a country (C330 b)', () => {
-        const ca = version(1, 'CA - NATIONAL GEOGRAPHIC HD', 'natgeo.ca');
-        const cafr = version(2, 'CAFR - NATIONAL GEOGRAPHIC', 'natgeo.ca');
-        const frOnCa = version(3, 'FR - NAT GEO', 'natgeo.ca');
-        const beNoGuide = version(4, 'BE - FRANCE 2 HD');
-        const frNoGuide = version(5, 'FR - FRANCE 2');
-        const noCountry = version(6, 'TF1 - INFO HD', 'tf1info.fr');
-        const frTf1Info = version(7, 'FR - LCI', 'tf1info.fr');
-        const index = indexLiveVersions([
-            ca,
-            cafr,
-            frOnCa,
-            beNoGuide,
-            frNoGuide,
-            noCountry,
-            frTf1Info,
-        ]);
-
-        // English Canada is no French-speaking country.
-        expect(liveVersionsOf(ca, index).frenchOnGuide).toEqual([]);
-        expect(liveWorkingVersion(ca, index, () => true)).toBeNull();
-        // French Canada takes France's only, never English Canada's.
-        expect(liveVersionsOf(cafr, index).frenchOnGuide).toEqual([frOnCa]);
-        expect(liveWorkingVersion(cafr, index, (row) => row === ca)).toBeNull();
-        expect(liveVersionsOf(beNoGuide, index).frenchOnGuide).toEqual([]);
-        expect(liveVersionsOf(noCountry, index).frenchOnGuide).toEqual([]);
     });
 
     it('never joins one name in two countries into one channel', () => {
@@ -315,33 +227,26 @@ describe('live channel versions', () => {
         ).toBeNull();
     });
 
-    it('lifts the ⚠ of a channel only when its own country, or France on its French-speaking guide, has one that plays', () => {
+    it('lifts the ⚠ of a channel only when its own country has one that plays', () => {
         const beFrance2 = version(1, 'BE - FRANCE 2 HD', 'France2.fr');
         const frFrance2 = version(2, 'FR - FRANCE 2 FHD ◉', 'France2.fr');
         const frFrance2Hevc = version(3, 'FR - FRANCE 2 HEVC');
         const tf1 = version(4, 'FR - TF1 HD');
-        const beFrance3 = version(5, 'BE - FRANCE 3 HD', 'France3.fr');
-        const afFrance2 = version(6, 'AF - FRANCE 2', 'France2.fr');
         const index = indexLiveVersions([
             beFrance2,
             frFrance2,
             frFrance2Hevc,
             tf1,
-            beFrance3,
-            afFrance2,
         ]);
         // « 9 »: a muted id the list no longer has.
-        const muted = new Set(['1', '3', '4', '5', '6', '9']);
+        const muted = new Set(['1', '3', '4', '9']);
         const works = (row: { xtream_id: number }) =>
             !muted.has(String(row.xtream_id));
 
-        // C330 b: Belgium's France 2 plays France's on its guide — no ⚠;
-        // Belgium's France 3 has no French row that plays on its guide, and
-        // « AF » is no French-speaking country the app knows: theirs stay.
         expect(liveMutedStillShown(muted, index, works)).toEqual(
-            new Set(['4', '5', '6', '9'])
+            new Set(['1', '4', '9'])
         );
-        expect(muted).toEqual(new Set(['1', '3', '4', '5', '6', '9']));
+        expect(muted).toEqual(new Set(['1', '3', '4', '9']));
     });
 
     it('hands the same set back when no ⚠ is lifted', () => {

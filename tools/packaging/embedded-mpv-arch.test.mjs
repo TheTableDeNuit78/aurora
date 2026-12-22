@@ -17,13 +17,11 @@ const {
 } = require('../embedded-mpv/build-linux-runtime.cjs');
 const {
     isForeignLinuxEmbeddedMpvArch,
-    validatePackagedEmbeddedMpv,
-} = require('./embedded-mpv-packaging.cjs');
-const {
     linuxUnpackedDirArch,
     resolveConfiguredLinuxTargetNames,
     resolveElectronBuilderArchName,
-} = require('./linux-package-targets.cjs');
+    validatePackagedEmbeddedMpv,
+} = require('./embedded-mpv-packaging.cjs');
 const {
     preparePackagedFrameCopyArtifacts,
 } = require('./embedded-mpv-frame-copy-files.cjs');
@@ -34,7 +32,7 @@ const {
 } = require('../embedded-mpv/generate-linux-runtime-notices.cjs');
 const {
     ensureSnapGraphicsContentMount,
-    resolveLinuxTargetNames,
+    resolveLinuxFrameCopyPackagingContext,
 } = require('./electron-after-pack.cjs');
 
 const X64_ADDON_ENV = { IPTVNATOR_EMBEDDED_MPV_ARCH: 'x64' };
@@ -325,41 +323,144 @@ function validElfInspector(nativeDir, manifest, overrides = {}) {
     };
 }
 
-test('afterPack reads the Linux target names before packaging, without any frame-copy profile', () => {
-    // C318 c (3b3b2b): the embedded MPV player left Aurora; afterPack no
-    // longer resolves a frame-copy profile or an addon arch, it only checks
-    // the Linux target names it hands to the launcher and Snap steps.
-    assert.equal(
-        resolveLinuxTargetNames({ electronPlatformName: 'win32', targets: [] }),
-        null
-    );
+test('resolves the required Linux profile from afterPack targets before mutation', () => {
     assert.deepEqual(
-        resolveLinuxTargetNames({
+        resolveLinuxFrameCopyPackagingContext(
+            {
+                electronPlatformName: 'linux',
+                arch: 1,
+                targets: [{ name: 'DEB' }, { name: 'rpm' }],
+            },
+            {
+                required: true,
+                environment: {
+                    IPTVNATOR_LINUX_FRAME_COPY_PROFILE: 'system',
+                    IPTVNATOR_EMBEDDED_MPV_ARCH: 'x64',
+                },
+            }
+        ),
+        {
+            targetArch: 'x64',
+            foreignArch: false,
+            targetNames: ['deb', 'rpm'],
+            profile: {
+                name: 'system',
+                runtimeMode: 'system',
+                targets: ['deb', 'rpm', 'pacman'],
+                manifestOrigin: 'system-libmpv-frame-copy',
+            },
+        }
+    );
+});
+
+test('keeps every non-x64 Linux target marker-only even when the configured addon arch matches it', () => {
+    const context = resolveLinuxFrameCopyPackagingContext(
+        {
             electronPlatformName: 'linux',
             arch: 3,
-            targets: [{ name: 'DEB' }, { name: ' rpm ' }, { name: 'AppImage' }],
-        }),
-        ['deb', 'rpm', 'appimage']
+            targets: [{ name: 'deb' }],
+        },
+        {
+            required: true,
+            environment: {
+                IPTVNATOR_LINUX_FRAME_COPY_PROFILE: 'system',
+                IPTVNATOR_EMBEDDED_MPV_ARCH: 'arm64',
+            },
+        }
+    );
+
+    assert.equal(context.targetArch, 'arm64');
+    assert.equal(context.foreignArch, true);
+});
+
+test('rejects missing, mixed, and unknown required Linux packaging context', () => {
+    const baseParams = {
+        electronPlatformName: 'linux',
+        arch: 1,
+        targets: [{ name: 'deb' }],
+    };
+
+    assert.throws(
+        () =>
+            resolveLinuxFrameCopyPackagingContext(baseParams, {
+                required: true,
+                environment: { IPTVNATOR_EMBEDDED_MPV_ARCH: 'x64' },
+            }),
+        /Linux frame-copy profile is required/
     );
     assert.throws(
         () =>
-            resolveLinuxTargetNames({
-                electronPlatformName: 'linux',
-                targets: [{ name: 'deb' }, { name: '  ' }],
-            }),
-        /must expose a non-empty name/
+            resolveLinuxFrameCopyPackagingContext(
+                {
+                    ...baseParams,
+                    targets: [{ name: 'deb' }, { name: 'AppImage' }],
+                },
+                {
+                    required: true,
+                    environment: {
+                        IPTVNATOR_LINUX_FRAME_COPY_PROFILE: 'system',
+                        IPTVNATOR_EMBEDDED_MPV_ARCH: 'x64',
+                    },
+                }
+            ),
+        /cannot build target "appimage"/
     );
     assert.throws(
         () =>
-            resolveLinuxTargetNames({
-                electronPlatformName: 'linux',
-                targets: [{ name: 'deb' }, { name: 'DEB' }],
-            }),
-        /"deb" is duplicated/
+            resolveLinuxFrameCopyPackagingContext(
+                { ...baseParams, arch: 99 },
+                {
+                    required: true,
+                    environment: {
+                        IPTVNATOR_LINUX_FRAME_COPY_PROFILE: 'system',
+                    },
+                }
+            ),
+        /Unknown Electron Builder architecture/
     );
     assert.throws(
-        () => resolveLinuxTargetNames({ electronPlatformName: 'linux' }),
-        /at least one packaging target/
+        () =>
+            resolveLinuxFrameCopyPackagingContext(
+                { ...baseParams, arch: 'mips64' },
+                {
+                    required: true,
+                    environment: {
+                        IPTVNATOR_LINUX_FRAME_COPY_PROFILE: 'system',
+                    },
+                }
+            ),
+        /Unknown Electron Builder architecture/
+    );
+    assert.throws(
+        () =>
+            resolveLinuxFrameCopyPackagingContext(baseParams, {
+                required: true,
+                environment: {
+                    IPTVNATOR_EMBEDDED_MPV_ARCH: 'arm64',
+                },
+            }),
+        /Linux frame-copy profile is required/
+    );
+});
+
+test('validates a provided Linux profile even when embedded MPV is optional', () => {
+    assert.throws(
+        () =>
+            resolveLinuxFrameCopyPackagingContext(
+                {
+                    electronPlatformName: 'linux',
+                    arch: 1,
+                    targets: [{ name: 'snap' }, { name: 'deb' }],
+                },
+                {
+                    required: false,
+                    environment: {
+                        IPTVNATOR_LINUX_FRAME_COPY_PROFILE: 'portable',
+                        IPTVNATOR_EMBEDDED_MPV_ARCH: 'x64',
+                    },
+                }
+            ),
+        /cannot build target "deb"/
     );
 });
 

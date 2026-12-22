@@ -1,20 +1,15 @@
-import { Injectable, Injector, computed, inject } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import type { PortalCatalogMutedTitles } from '@iptvnator/portal/shared/util';
 import {
     HIDE_MUTED_OF,
     MUTED_LIST_OF,
-    XtreamApiService,
     XtreamStore,
     type MutedTitleKind,
     type MutedTitleList,
 } from '@iptvnator/portal/xtream/data-access';
 import {
-    LIVE_MUTED_PROBE_WAIT_MS,
-    LiveChannelChecker,
     keepMutedVerdict,
-    liveCheckCredentials,
     probeMutedTitle,
-    readLiveAccount,
     readMutedTitleIds,
     runLiveAsk,
 } from '@iptvnator/portal/xtream/muted-titles';
@@ -66,21 +61,6 @@ export interface MutedProbeOptions {
      * while it asked may have cut the stream, so its answer says nothing.
      */
     readonly keepIf?: () => boolean;
-    /**
-     * 3R-FICHE-SERIE-PREND-LA-PLACE (the 5th window, 5 Dec 2026): a film's or
-     * a series' page never takes a place from someone, as the channels' round
-     * (`live-account-guards.ts`) — Hugo's provider counts these 4 KB about
-     * 5 min (measured on 5 Dec 2026 at 10:42) and keeps the newest
-     * connection. 3R-SON-1ER-LANCEMENT-NOIR: nor from this app's player — a
-     * « Lire » clicked at once found the one place held by its own page's
-     * probe and stayed black at 0:00 for 60 s. So a page asks only when a
-     * place stays free for the player besides its own probe
-     * (`liveRoomBesidePlayer`: two free places, on a plan that says its size).
-     * Read once just before (`player_api.php`, no place taken, 2 s at most);
-     * fewer free places, an account that cannot tell, or a read that fails:
-     * nothing asked, no verdict — the next opening asks again.
-     */
-    readonly onlyWithRoom?: Parameters<typeof liveCheckCredentials>[0];
 }
 
 /**
@@ -95,10 +75,6 @@ export interface MutedProbeOptions {
 export class XtreamMutedTitlesService implements PortalCatalogMutedTitles {
     private readonly store = inject(XtreamStore);
     private readonly probes = inject(StreamProbeService);
-    /** Notes our asks on an account; holds them off while a start is checked. */
-    private readonly checker = inject(LiveChannelChecker);
-    /** The provider's API, read lazily: only a page's ask reads its places. */
-    private readonly injector = inject(Injector);
     /** `playlist:kind:title` → when its verdict was asked; oldest first. */
     private readonly verdicts = new Map<string, number>();
 
@@ -156,17 +132,9 @@ export class XtreamMutedTitlesService implements PortalCatalogMutedTitles {
         playlistId: string,
         filmId: number,
         streamUrl: string,
-        headers: StreamProbeHeaders,
-        options: MutedProbeOptions = {}
+        headers: StreamProbeHeaders
     ): Promise<boolean | null> {
-        return this.probeTitle(
-            'vod',
-            playlistId,
-            filmId,
-            streamUrl,
-            headers,
-            options
-        );
+        return this.probeTitle('vod', playlistId, filmId, streamUrl, headers);
     }
 
     /**
@@ -205,38 +173,12 @@ export class XtreamMutedTitlesService implements PortalCatalogMutedTitles {
         }
 
         const ask = async (): Promise<boolean | null> => {
-            // 3R-FICHE-SERIE-PREND-LA-PLACE: a page asks only when a place
-            // stays free for the player besides its own probe
-            // (3R-SON-1ER-LANCEMENT-NOIR), before `ownAsk`: nothing is noted.
-            if (
-                options.onlyWithRoom &&
-                !(await this.hasRoomBesidePlayer(options.onlyWithRoom))
-            ) {
-                this.verdicts.delete(key);
-                return null;
-            }
-            // 3R-SONDE-FILMS-COMPTE-PLEIN (the 5th window, 4 Dec 2026): the
-            // provider may count this ask as ours up to 90 s after it ends,
-            // like the channels' round's: noted where « Compte plein » reads
-            // (`ownHoldUntil`), whatever it answers. None is made while a
-            // start is checked on the account — `null`, as a useless answer.
-            // 3R-SONDE-CHAINE-RATEE: a playback that just failed (`fresh`)
-            // waits for that check to end instead — its ⚠ (C103 A) and the
-            // « somebody is on the account » (C179) hang on this answer.
-            // C361 a: a channel waits 25 s for its answer; a film's or a
-            // series' page keeps 10 s (« Compte plein » would wait it out).
-            const probe = () =>
-                probeMutedTitle(
-                    this.probes,
-                    streamUrl,
-                    headers,
-                    options.confirmRefusal,
-                    undefined,
-                    kind === 'live' ? LIVE_MUTED_PROBE_WAIT_MS : undefined
-                );
-            const muted = options.fresh
-                ? await this.checker.ownAskAfterHold(playlistId, probe)
-                : await this.checker.ownAsk(playlistId, probe);
+            const muted = await probeMutedTitle(
+                this.probes,
+                streamUrl,
+                headers,
+                options.confirmRefusal
+            );
             if (muted === null || (options.keepIf && !options.keepIf())) {
                 // No verdict: the next opening asks again.
                 this.verdicts.delete(key);
@@ -249,21 +191,6 @@ export class XtreamMutedTitlesService implements PortalCatalogMutedTitles {
         // sweep's, the minute recheck's and a failed playback's (Hugo's
         // provider gives a single place).
         return kind === 'live' ? runLiveAsk(playlistId, ask) : ask();
-    }
-
-    /**
-     * A place stays free on the account for the player besides a page's
-     * probe (`liveRoomBesidePlayer`), by the round's own read
-     * (`readLiveAccount`).
-     */
-    private async hasRoomBesidePlayer(
-        account: NonNullable<MutedProbeOptions['onlyWithRoom']>
-    ): Promise<boolean> {
-        const read = await readLiveAccount(
-            this.injector.get(XtreamApiService),
-            liveCheckCredentials(account)
-        );
-        return read.roomBesidePlayer;
     }
 
     /**

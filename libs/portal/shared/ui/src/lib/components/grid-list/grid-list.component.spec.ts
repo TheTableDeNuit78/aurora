@@ -685,4 +685,59 @@ describe('GridListComponent keyboard access', () => {
         expect(clicked).toHaveBeenCalledTimes(2);
         expect(space.defaultPrevented).toBe(true);
     });
+    it('says what emptied it and its way back in the words of its page (C109 1)', () => {
+        fixture.componentRef.setInput('items', []);
+        fixture.componentRef.setInput('refinementActive', true);
+        const state = () =>
+            fixture.nativeElement.querySelector('.grid-empty-state');
+        fixture.detectChanges();
+        // Without words of its own: Stalker's, as before.
+        expect(state().querySelector('p').textContent.trim()).toBe(
+            'WORKSPACE.REFINE_HIDE_WATCHED_EMPTY'
+        );
+        expect(state().querySelector('button').textContent.trim()).toBe(
+            'WORKSPACE.REFINE_WATCH_RESET'
+        );
+
+        fixture.componentRef.setInput('refinementEmptyKey', 'ALL_SEEN');
+        fixture.componentRef.setInput('refinementClearKey', 'SHOW_THEM');
+        fixture.detectChanges();
+        expect(state().querySelector('p').textContent.trim()).toBe('ALL_SEEN');
+        expect(state().querySelector('button').textContent.trim()).toBe(
+            'SHOW_THEM'
+        );
+
+        // Under a showcase, its words start at the top: only a filter's.
+        expect(state().classList).toContain('grid-empty-state--refined');
+        fixture.componentRef.setInput('refinementActive', false);
+        fixture.detectChanges();
+        expect(state().classList).not.toContain('grid-empty-state--refined');
+    });
+    it('distinguishes paused partial results from exhausted filtered results and emits recovery actions', () => {
+        fixture.componentRef.setInput('items', []);
+        fixture.componentRef.setInput('refinementActive', true);
+        fixture.componentRef.setInput('sourceHasMore', true);
+        fixture.componentRef.setInput('loadMorePaused', true);
+        const resume = jest.fn();
+        const clear = jest.fn();
+        fixture.componentInstance.continueLoading.subscribe(resume);
+        fixture.componentInstance.clearRefinement.subscribe(clear);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain(
+            'WORKSPACE.REFINE_HIDE_WATCHED_PARTIAL'
+        );
+        fixture.nativeElement.querySelector('.grid-list__tail button').click();
+        fixture.nativeElement.querySelector('.grid-filter-clear').click();
+        expect(resume).toHaveBeenCalledTimes(1);
+        expect(clear).toHaveBeenCalledTimes(1);
+        fixture.componentRef.setInput('sourceHasMore', false);
+        fixture.componentRef.setInput('loadMorePaused', false);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain(
+            'WORKSPACE.REFINE_HIDE_WATCHED_EMPTY'
+        );
+        expect(
+            fixture.nativeElement.querySelector('.grid-list__tail')
+        ).toBeNull();
+    });
 });

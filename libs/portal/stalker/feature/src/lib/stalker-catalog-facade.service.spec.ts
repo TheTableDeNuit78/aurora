@@ -158,7 +158,7 @@ describe('StalkerCatalogFacadeService', () => {
         expect(catalog.consumeSavedScrollPosition()).toBeNull();
     });
 
-    it("refreshes an open catalog's progress after shared activity and unsubscribes on destruction", async () => {
+    it('refreshes an open filtered catalog after shared activity and unsubscribes on destruction', async () => {
         const catalog = [{ id: '17359', name: 'Synthetic catalog item' }];
         (
             stalkerStoreMock['getPaginatedContent'] as ReturnType<
@@ -168,6 +168,8 @@ describe('StalkerCatalogFacadeService', () => {
         const service = TestBed.inject(StalkerCatalogFacadeService);
         TestBed.tick();
         await Promise.resolve();
+        service.hideWatched.setEnabled(true);
+        expect(service.hideWatched.enabled()).toBe(true);
         expect(service.paginatedContent()).toEqual(catalog);
         const refresh = jest.spyOn(service, 'refreshPositions');
         playbackPositions.getAllPlaybackPositions.mockResolvedValue([
@@ -185,8 +187,7 @@ describe('StalkerCatalogFacadeService', () => {
             progress: 100,
             watchState: 'watched',
         });
-        // A finished title stays in its list (C348 a).
-        expect(service.paginatedContent()).toEqual(catalog);
+        expect(service.paginatedContent()).toEqual([]);
         playbackPositions.getAllPlaybackPositions.mockResolvedValue([]);
         announceActivityChange();
         await refresh.mock.results[1].value;
@@ -245,13 +246,12 @@ describe('StalkerCatalogFacadeService', () => {
         const service = TestBed.inject(StalkerCatalogFacadeService);
         TestBed.tick();
         await Promise.resolve();
-        // 'ready' comes only with a stored snapshot (stalker-catalog-positions).
-        expect(service.positionsLoad.loadState()).toBe('ready');
+        expect(service.hideWatched.hasSnapshot()).toBe(true);
 
         const refresh = jest.spyOn(service, 'refreshPositions');
         announceActivityChange();
         expect(refresh).toHaveBeenCalledWith(playlist._id);
-        expect(service.positionsLoad.loadState()).toBe('ready');
+        expect(service.hideWatched.loadState()).toBe('ready');
         await refresh.mock.results[0].value;
     });
 
@@ -355,13 +355,10 @@ describe('StalkerCatalogFacadeService', () => {
             TestBed.tick();
             await Promise.resolve();
             TestBed.tick();
-            const watchState = () =>
-                service.getItemProgress({ id: '42' }).watchState;
-            expect(watchState()).toBe(
-                initiallyWatched ? 'watched' : 'unwatched'
+            service.hideWatched.setEnabled(true);
+            expect(service.paginatedContent()).toEqual(
+                initiallyWatched ? [] : items
             );
-            // A finished title stays in its list (C348 a).
-            expect(service.paginatedContent()).toEqual(items);
 
             // Favorites/Recent save to persistence without a catalog event.
             playbackPositions.getAllPlaybackPositions.mockResolvedValue(
@@ -370,10 +367,10 @@ describe('StalkerCatalogFacadeService', () => {
             service.initialize('5');
             await Promise.resolve();
             TestBed.tick();
-            expect(watchState()).toBe(
-                initiallyWatched ? 'unwatched' : 'watched'
+            expect(service.paginatedContent()).toEqual(
+                initiallyWatched ? items : []
             );
-            expect(service.paginatedContent()).toEqual(items);
+            expect(service.hideWatched.enabled()).toBe(true);
             expect(
                 playbackPositions.getAllPlaybackPositions
             ).toHaveBeenCalledTimes(2);

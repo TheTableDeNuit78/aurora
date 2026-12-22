@@ -1,9 +1,12 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
-import type { XtreamCatalogSyncResult } from '@iptvnator/shared/interfaces';
+import type {
+    XtreamCatalogSyncResult,
+    XtreamCatalogSyncSkip,
+} from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { CONTENT_ROWS_PER_TRANSACTION } from './catalog-deletion';
-import { insertCategoriesWithChoices } from './category-visibility';
+import { applyExplicitCategoryVisibility } from './category-visibility';
 import {
     normalizeXtreamCategories,
     type XtreamCategoryInput,
@@ -19,11 +22,6 @@ import {
     type OperationControl,
 } from './operation-control';
 import { getAppState } from './playlist.operations';
-import {
-    importXtreamCatalogFirst,
-    isNeverImportedStatus,
-} from './xtream-catalog-first-import';
-import { emptyResult, newestAddedIds } from './xtream-catalog-sync-result';
 import { forgetXtreamDetailAnswersFor } from './xtream-detail-answers.operations';
 import { keepHistoryRecovery } from './xtream-history-recovery';
 import {
@@ -80,8 +78,21 @@ type KeptRow = {
 
 type ContentPatch = Partial<typeof schema.content.$inferInsert>;
 
-// Moved out for the file's length (3B-COMPTE-NEUF-PREPARE), still given here.
-export { emptyResult };
+export function emptyResult(
+    skipped?: XtreamCatalogSyncSkip
+): XtreamCatalogSyncResult {
+    return {
+        success: true,
+        applied: skipped === undefined,
+        ...(skipped ? { skipped } : {}),
+        added: 0,
+        updated: 0,
+        removed: 0,
+        categoriesAdded: 0,
+        categoriesRenamed: 0,
+        categoriesRemoved: 0,
+    };
+}
 
 /**
  * What the provider's row changes in the kept one, or null. A new title may
@@ -175,11 +186,9 @@ export function pairXtreamRows(kept: KeptRow[], values: XtreamContentValue[]) {
 /**
  * The daily update of one content type of one Xtream account (R5). Nothing is
  * written when a guard says no: an empty list (as idea 31 for M3U), a catalog
- * whose import failed, stopped or still runs, or whose import completed with
- * no row (only an import fills those), or a list that keeps less than
- * `XTREAM_SYNC_MIN_KEPT_SHARE` of the rows. Each step can run again: an
- * update cut in the middle finishes on the next one. A catalog never imported
- * and empty is imported whole (`importXtreamCatalogFirst`).
+ * that was never fully imported (only an import fills an empty one), or a
+ * list that keeps less than `XTREAM_SYNC_MIN_KEPT_SHARE` of the rows. Each
+ * step can run again: an update cut in the middle finishes on the next one.
  *
  * `acceptShrunk` (C221 c, Hugo, 30 Nov 2026: « Fais-le c. »): Hugo clicked
  * « Appliquer quand même » in the refusal of « Rafraîchir »; the short list
@@ -231,21 +240,6 @@ export async function syncXtreamCatalog(
             )
         )
         .all() as KeptRow[];
-    // 3B-COMPTE-NEUF-PREPARE: a catalog no import ever filled — an account
-    // restored by its backup, added by the phone — is written whole, here.
-    if (kept.length === 0 && isNeverImportedStatus(status)) {
-        const written = await importXtreamCatalogFirst(
-            db,
-            playlistId,
-            type,
-            categories,
-            streams,
-            control
-        );
-        return written
-            ? { ...emptyResult(), ...written }
-            : emptyResult('not-imported');
-    }
     if (keptCategories.length === 0 || kept.length === 0)
         return emptyResult('not-imported');
 
@@ -309,9 +303,22 @@ export async function syncXtreamCatalog(
     // 1. Categories: the new ones (their hidden choice kept), then names.
     if (newCategories.length > 0) {
         await checkpointOperation(control);
-        db.transaction((tx) =>
-            insertCategoriesWithChoices(tx, playlistId, [...newCategories])
-        );
+        const applied = applyExplicitCategoryVisibility(db, playlistId, [
+            ...newCategories,
+        ]);
+        db.transaction((tx) => {
+            for (const chunk of chunkValues(applied, 1000))
+                tx.insert(schema.categories)
+                    .values(chunk)
+                    .onConflictDoNothing({
+                        target: [
+                            schema.categories.playlistId,
+                            schema.categories.type,
+                            schema.categories.xtreamId,
+                        ],
+                    })
+                    .run();
+        });
         const written = new Map(
             db
                 .select({
@@ -414,9 +421,6 @@ export async function syncXtreamCatalog(
     // 4. The new rows, as an import writes them.
     if (added.length > 0) await writeXtreamContentValues(db, added, control);
     result.added = added.length;
-    // The « Nouveautés » page reads them (3R-NOUVEAUTES-ECRAN); a channel never.
-    if (type !== 'live' && added.length > 0)
-        result.addedIds = newestAddedIds(added);
 
     // 5. The categories gone, now empty of the rows that moved away.
     const goneCategories = keptCategories

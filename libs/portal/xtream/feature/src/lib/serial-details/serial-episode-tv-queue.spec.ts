@@ -1,13 +1,9 @@
-import {
-    AURORA_TV_MAX_QUEUE,
-    type PlaybackPositionData,
-    type XtreamSerieEpisode,
+import type {
+    PlaybackPositionData,
+    XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
-import {
-    buildSerialTvQueue,
-    buildSerialTvRun,
-} from './serial-episode-tv-queue';
+import { buildSerialTvQueue } from './serial-episode-tv-queue';
 
 const SERIES = 'NF - Lost in Space';
 
@@ -151,64 +147,5 @@ describe('buildSerialTvQueue (C228 d — « jenvoie un episode et ca enchaine »
 
     it('sends nothing for an episode the series no longer lists', () => {
         expect(build(episode(999, 1, 9))).toEqual([]);
-    });
-});
-
-describe('buildSerialTvRun (C272 a — « voir les saisons et choisir lequel je veux »)', () => {
-    function run(
-        from: XtreamSerieEpisode,
-        positions: PlaybackPositionData[] = [],
-        selectedItem: XtreamSerieDetailsView = series
-    ) {
-        return buildSerialTvRun({
-            playlist: {
-                id: 'pl-1',
-                userAgent: 'UA',
-                referrer: 'http://provider.test/',
-                origin: 'http://provider.test',
-            },
-            selectedItem,
-            episode: from,
-            positions: new Map(positions.map((p) => [p.contentXtreamId, p])),
-            streamUrlOf: (item) => `http://provider.test/series/u/p/${item.id}.mkv`,
-        });
-    }
-
-    it('sends the whole series in order, `index` on the episode sent', () => {
-        const { queue, index } = run(s1e3);
-        expect(queue.map((item) => item.contentInfo?.contentXtreamId)).toEqual([
-            101, 102, 103, 201, 1001,
-        ]);
-        expect(index).toBe(2);
-    });
-
-    it('marks each episode seen or not, as the series page does', () => {
-        const { queue } = run(s1e2, [
-            position(101, 2950), // vu
-            position(102, 600), // commencé
-        ]);
-        expect(queue.map((item) => item.seen)).toEqual([
-            true, false, false, false, false,
-        ]);
-        // An earlier episode in progress resumes where it was left.
-        expect(run(s2e1, [position(102, 600)]).queue[1].startSeconds).toBe(600);
-    });
-
-    it("a series longer than the phone's limit sends the part holding the episode, from its season's start", () => {
-        const long: XtreamSerieEpisode[] = [];
-        for (let n = 1; n <= 80; n++) long.push(episode(3000 + n, 1, n));
-        const s2: XtreamSerieEpisode[] = [];
-        for (let n = 1; n <= 80; n++) s2.push(episode(4000 + n, 2, n));
-        const big = {
-            ...series,
-            episodes: { '1': long, '2': s2 },
-        } as unknown as XtreamSerieDetailsView;
-        const sent = run(s2[9], [], big);
-        expect(sent.queue).toHaveLength(80);
-        expect(sent.queue[0].contentInfo?.contentXtreamId).toBe(4001);
-        expect(sent.index).toBe(9);
-        const first = run(long[4], [], big);
-        expect(first.queue).toHaveLength(AURORA_TV_MAX_QUEUE);
-        expect(first.index).toBe(4);
     });
 });

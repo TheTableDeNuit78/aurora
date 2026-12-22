@@ -9,6 +9,7 @@
     @if (allPlaylistsLoaded()) {
         <app-empty-state
             [type]="'welcome-sources'"
+            [showElectronOnlyValueProps]="isElectron"
             (addPlaylistClicked)="onAddPlaylist($event)"
         />
     }

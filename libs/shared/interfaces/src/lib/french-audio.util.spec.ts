@@ -1,4 +1,5 @@
 import {
+    HEARD_FRENCH_RELISTEN_MS,
     frenchAudioVerdict,
     heardAsFrench,
     heardFrenchKey,
@@ -246,23 +247,24 @@ describe('french-audio.util (C142 a)', () => {
             expect(heardFrenchKey('series', 7)).toBe('series:7');
         });
 
-        // 3R-ECOUTE-NEUFS-RENOMMES (Hugo, 5 Dec 2026 at 13:10: « quand c'est
-        // lu, c'est lu. À part si le titre a changé »).
-        it('listens once to a title: again only when it is renamed', () => {
-            const read = { f: true, v: 'french', n: 'A', t: 1000 } as const;
-            const silent = { f: false, v: 'unknown', n: 'A', t: 1 } as const;
-            const other = { f: false, v: 'other', n: 'A', t: 1 } as const;
-            expect(needsListening(undefined, 'A')).toBe(true);
-            expect(needsListening(read, 'A')).toBe(false);
-            expect(needsListening(read, 'A (2026)')).toBe(true);
-            expect(needsListening(other, 'A')).toBe(false);
-            expect(needsListening(other, 'B')).toBe(true);
-            // A sheet that named no language, read long ago (t = 1): never
-            // read again under the same name (before: a week later).
-            expect(needsListening(silent, 'A')).toBe(false);
-            expect(needsListening(silent, 'A (VOSTFR)')).toBe(true);
-            // A name only (t = 0), its sheet never read: read at once.
-            expect(needsListening({ ...silent, t: 0 }, 'A')).toBe(true);
+        it('listens again to a renamed title, and to a silent sheet after a week', () => {
+            const now = 10 * HEARD_FRENCH_RELISTEN_MS;
+            const heard = { f: true, v: 'french', n: 'A', t: 0 } as const;
+            const silent = {
+                f: false,
+                v: 'unknown',
+                n: 'A',
+                t: now - 1000,
+            } as const;
+            expect(needsListening(undefined, 'A', now)).toBe(true);
+            expect(needsListening(heard, 'A', now)).toBe(false);
+            expect(needsListening(heard, 'A (2026)', now)).toBe(true);
+            expect(needsListening(silent, 'A', now)).toBe(false);
+            expect(
+                needsListening(silent, 'A', now + HEARD_FRENCH_RELISTEN_MS)
+            ).toBe(true);
+            // A name only (t = 0), never read: its sheet is read at once.
+            expect(needsListening({ ...silent, t: 0 }, 'A', now)).toBe(true);
         });
 
         it('shows what is heard in French, and a French name unless one other track', () => {

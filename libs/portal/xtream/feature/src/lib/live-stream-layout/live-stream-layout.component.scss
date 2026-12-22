@@ -116,11 +116,6 @@
         inset: calc(var(--workspace-under-bar, 0px) - 40px) -40px auto;
         height: 640px;
         background: var(--app-live-page-halos, none);
-        // Hugo, 1 Dec 2026 at 14:13 (« Direct il y a encore un bloc noir »):
-        // over Direct the bar has no background of its own in Aurora now
-        // (C263 a), so these halos fade in over the 40px they start above
-        // the page — no line where they begin; below the bar, as before.
-        mask-image: linear-gradient(180deg, transparent, #000 40px);
         pointer-events: none;
     }
 
@@ -250,37 +245,6 @@ app-grid-list.live-all-items-grid {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-// 3R-ROND-LECTEUR: the row's spinner (`.channel-list-item-starting`) in the
-// middle of the player, in the tile's dark round (`.grid-card-starting`); it
-// fades in after 300 ms, so a quick start never flashes it, and takes no
-// click. The player is its containing block only while the round is in the
-// page (its first, still transparent 300 ms included), so the player's frame
-// is untouched otherwise.
-.video-player:has(> .live-player-starting) {
-    position: relative;
-}
-
-.live-player-starting {
-    position: absolute;
-    inset: 0;
-    // Over the picture, under the player's own layers: its controls (2),
-    // their panels, its diagnostic (5).
-    z-index: 1;
-    margin: auto;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.55);
-    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.55);
-    opacity: 0;
-    pointer-events: none;
-    animation: live-player-starting-in 150ms ease-out 300ms forwards;
-}
-
-@keyframes live-player-starting-in {
-    to {
-        opacity: 1;
-    }
 }
 
 // A phone's narrower gutter for the header.

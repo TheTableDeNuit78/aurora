@@ -83,7 +83,7 @@ describe('UnifiedLiveTabComponent open in playlist', () => {
                     provide: SettingsStore,
                     useValue: {
                         openStreamOnDoubleClick: signal(false),
-                        player: signal(VideoPlayer.Html5Player),
+                        player: signal(VideoPlayer.VideoJs),
                         stripCountryPrefix: signal(false),
                         resolvedEpgViewMode: signal<'timeline' | 'list'>(
                             'timeline'

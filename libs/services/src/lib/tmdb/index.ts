@@ -1,6 +1,5 @@
 export * from './tmdb-api.service';
 export * from './tmdb-cache.service';
-export * from './tmdb-card-names-tick';
 export * from './tmdb-collection.service';
 export * from './tmdb-config';
 export * from './tmdb-enrichment.service';

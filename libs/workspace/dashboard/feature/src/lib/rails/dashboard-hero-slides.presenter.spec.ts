@@ -1,49 +1,313 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
+import { EMPTY, Subject } from 'rxjs';
+import {
+    AccountTitleCountriesService,
+    isPortalPlaybackWatched,
+} from '@iptvnator/portal/shared/util';
 import {
     titlesToldApartByCountry,
+    type PlaybackPositionData,
     type PortalActivityItem,
     type PortalAddedItem,
+    type PortalFavoriteItem,
+    type PortalRecentItem,
 } from '@iptvnator/shared/interfaces';
+import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
 import {
     HIDDEN_TITLES_STORAGE_KEY,
     XtreamHiddenTitlesService,
 } from '@iptvnator/portal/xtream/data-access';
-import type { DashboardHeroTmdbExtras } from './dashboard-hero-tmdb.service';
-import { dashboardHeroItemKey } from './dashboard-hero-slides.utils';
 import {
-    addedItems,
-    addedLoading,
-    beta,
-    channel,
-    create,
-    decodeImage,
-    drawOrder,
-    favoriteFilm,
-    favorites,
-    favoritesLoading,
-    film,
-    getExtras,
-    import1,
-    positionsSettled,
-    recentItems,
-    recentLoading,
-    remember,
-    resetHeroSlidesPresenterState,
-    series,
-    setApartKeys,
-    show,
-    slideOfKind,
-    starredIds,
-    tmdbEnabled,
-    tmdbLanguage,
-    toggleXtreamFavorite,
-    watchedMovie,
-} from './dashboard-hero-slides.presenter.spec-helpers';
+    DashboardHeroTmdbService,
+    type DashboardHeroTmdbExtras,
+} from './dashboard-hero-tmdb.service';
+import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
+import {
+    dashboardHeroItemKey,
+    type DashboardHeroSource,
+} from './dashboard-hero-slides.utils';
+import {
+    DASHBOARD_HERO_SOURCES,
+    DashboardHeroShownTitles,
+    type DashboardHeroSourcesOverride,
+} from './dashboard-hero-sources';
+import {
+    DASHBOARD_HERO_DECODE_FIRST,
+    DASHBOARD_HERO_IMAGE_DECODER,
+    DASHBOARD_HERO_SCREEN_PIXELS,
+} from './dashboard-hero-image-decoder';
+import { DashboardHeroDraw } from './dashboard-hero-draw';
 
-// The titles, the fakes and `create` are shared with
-// dashboard-hero-slides.presenter.films.spec.ts (a page's own titles).
+const series: PortalRecentItem = {
+    id: 1,
+    title: 'Synthetic Series Beta',
+    type: 'movie',
+    watch_kind: 'series',
+    source: 'stalker',
+    playlist_id: 'p1',
+    playlist_name: 'Synthetic portal',
+    category_id: '1',
+    xtream_id: 11,
+    poster_url: 'https://images.example.test/pharma-poster.jpg',
+    // A wide image: the showcase leaves out a title with none (22:12).
+    backdrop_url: 'https://images.example.test/pharma-wide.jpg',
+    viewed_at: '2026-09-02',
+};
+const watchedMovie: PortalRecentItem = {
+    ...series,
+    id: 2,
+    title: 'Finished Film',
+    watch_kind: 'movie',
+    xtream_id: 12,
+    viewed_at: '2026-09-01',
+};
+const channel: PortalFavoriteItem = {
+    id: 3,
+    title: 'Synthetic Sports',
+    type: 'live',
+    source: 'xtream',
+    playlist_id: 'p2',
+    category_id: '5',
+    xtream_id: 33,
+    poster_url: 'https://images.example.test/match-logo.png',
+    added_at: '2026-08-01',
+};
+const favoriteFilm: PortalFavoriteItem = {
+    id: 4,
+    title: 'Synthetic Film Gamma',
+    type: 'series',
+    source: 'xtream',
+    playlist_id: 'p2',
+    playlist_name: 'http://user:secret@4kgood.org:8080',
+    category_id: '9',
+    xtream_id: 44,
+    release_year: 2023,
+    backdrop_url: 'https://images.example.test/gamma-wide.jpg',
+    added_at: '2026-08-02',
+};
+const import1: PortalAddedItem = {
+    id: 5,
+    title: 'Parallel Stories',
+    type: 'movie',
+    source: 'xtream',
+    playlist_id: 'p3',
+    category_id: '2',
+    xtream_id: 55,
+    backdrop_url: 'https://images.example.test/parallel-wide.jpg',
+    added_at: '2026-09-03',
+};
+
+const film = (id: number, title = `Film ${id}`): PortalAddedItem => ({
+    ...import1,
+    id,
+    xtream_id: id * 10,
+    title,
+});
+const show = (id: number, title = `Show ${id}`): PortalAddedItem => ({
+    ...film(id, title),
+    type: 'series',
+});
+
 describe('DashboardHeroSlidesPresenter', () => {
-    beforeEach(resetHeroSlidesPresenterState);
+    let recentItems: ReturnType<typeof signal<PortalRecentItem[]>>;
+    let favorites: ReturnType<typeof signal<PortalFavoriteItem[]>>;
+    let addedItems: ReturnType<typeof signal<PortalAddedItem[]>>;
+    let drawOrder: jest.Mock;
+    let remember: jest.Mock;
+    let tmdbEnabled: ReturnType<typeof signal<boolean>>;
+    let tmdbLanguage: ReturnType<typeof signal<string>>;
+    let getExtras: jest.Mock;
+    let decodeImage: jest.Mock;
+    let recentLoading: ReturnType<typeof signal<boolean>>;
+    let favoritesLoading: ReturnType<typeof signal<boolean>>;
+    let addedLoading: ReturnType<typeof signal<boolean>>;
+    let positionsSettled: ReturnType<typeof signal<boolean>>;
+    let starredIds: ReturnType<typeof signal<(string | number)[]>>;
+    let toggleXtreamFavorite: jest.Mock;
+    /** D798: the keys a closing country tells apart; null, as written. */
+    let apartKeys: ReadonlySet<string> | null;
+    const positions = new Map<string | number, PlaybackPositionData>([
+        [
+            1,
+            {
+                contentXtreamId: 111,
+                contentType: 'episode',
+                seriesXtreamId: 11,
+                seasonNumber: 1,
+                episodeNumber: 3,
+                positionSeconds: 600,
+                durationSeconds: 1800,
+            },
+        ],
+        [
+            2,
+            {
+                contentXtreamId: 12,
+                contentType: 'vod',
+                positionSeconds: 5900,
+                durationSeconds: 6000,
+            },
+        ],
+    ]);
+
+    function create(
+        screenPixels = 1024,
+        ownSources?: DashboardHeroSourcesOverride,
+        decodeFirst = false
+    ): DashboardHeroSlidesPresenter {
+        TestBed.configureTestingModule({
+            providers: [
+                DashboardHeroSlidesPresenter,
+                { provide: DASHBOARD_HERO_DECODE_FIRST, useValue: decodeFirst },
+                ...(ownSources
+                    ? [
+                          {
+                              provide: DASHBOARD_HERO_SOURCES,
+                              useValue: ownSources,
+                          },
+                      ]
+                    : []),
+                {
+                    provide: DASHBOARD_HERO_SCREEN_PIXELS,
+                    useValue: screenPixels,
+                },
+                {
+                    provide: DashboardDataService,
+                    useValue: {
+                        globalRecentLoading: () => recentLoading(),
+                        globalFavoritesLoading: () => favoritesLoading(),
+                        xtreamRecentlyAddedLoading: () => addedLoading(),
+                        globalRecentItems: recentItems,
+                        globalRecentVodItems: () =>
+                            recentItems().filter((i) => i.type !== 'live'),
+                        continueWatchingSettled: () => positionsSettled(),
+                        continueWatchingItems: () =>
+                            positionsSettled()
+                                ? recentItems().filter(
+                                      (i) =>
+                                          i.type !== 'live' &&
+                                          !isPortalPlaybackWatched(
+                                              positions.get(i.id) ?? null
+                                          )
+                                  )
+                                : [],
+                        globalFavoriteItems: favorites,
+                        xtreamRecentlyAddedMovies: () =>
+                            addedItems().filter((i) => i.type === 'movie'),
+                        xtreamRecentlyAddedSeries: () =>
+                            addedItems().filter((i) => i.type === 'series'),
+                        getPlaybackPositionForItem: (
+                            item: PortalActivityItem
+                        ) => positions.get(item.id) ?? null,
+                        getRecentItemLink: (item: PortalActivityItem) => [
+                            '/recent',
+                            String(item.id),
+                        ],
+                        getRecentItemNavigationState: () => ({ resume: true }),
+                        getRecentItemDetailNavigationState: () => ({
+                            resume: false,
+                        }),
+                        getRecentItemResumeNavigation: (
+                            item: PortalActivityItem
+                        ) => (item.id === 1 ? { link: [], state: {} } : null),
+                        getGlobalFavoriteLink: (item: PortalActivityItem) => [
+                            '/favorite',
+                            String(item.id),
+                        ],
+                        getGlobalFavoriteNavigationState: () => ({ fav: true }),
+                        getRecentlyAddedLink: (item: PortalActivityItem) => [
+                            '/added',
+                            String(item.id),
+                        ],
+                        getRecentlyAddedNavigationState: () => ({
+                            added: true,
+                        }),
+                        isXtreamFavorite: (item: PortalActivityItem) =>
+                            starredIds().includes(item.id),
+                        toggleXtreamFavorite,
+                        playlists: () => [
+                            { _id: 'p2', serverUrl: 'http://x', importDate: 1 },
+                            { _id: 'p3', serverUrl: 'http://x', importDate: 1 },
+                        ],
+                    },
+                },
+                {
+                    provide: AccountTitleCountriesService,
+                    useValue: { apart: () => apartKeys },
+                },
+                {
+                    provide: DashboardHeroDraw,
+                    useValue: { order: drawOrder, remember },
+                },
+                {
+                    provide: DashboardHeroTmdbService,
+                    useValue: {
+                        isEnabled: () => tmdbEnabled(),
+                        keyFor: (item: PortalActivityItem) =>
+                            `${tmdbLanguage()}//${item.title}`,
+                        getExtras,
+                    },
+                },
+                {
+                    provide: DASHBOARD_HERO_IMAGE_DECODER,
+                    useValue: (url: string) => decodeImage(url),
+                },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        currentLang: 'fr',
+                        onLangChange: new Subject(),
+                        onDefaultLangChange: EMPTY,
+                        onTranslationChange: EMPTY,
+                        instant: (key: string, params?: object) =>
+                            params ? `${key} ${JSON.stringify(params)}` : key,
+                    },
+                },
+            ],
+        });
+        return TestBed.inject(DashboardHeroSlidesPresenter);
+    }
+
+    function slideOfKind(
+        presenter: DashboardHeroSlidesPresenter,
+        kind: string
+    ) {
+        const slide = presenter.slides().find((s) => s.kind === kind);
+        if (!slide) throw new Error(`no ${kind} slide`);
+        return slide;
+    }
+
+    /** The resume slide of the series every image test is about. */
+    function beta(presenter: DashboardHeroSlidesPresenter) {
+        const slide = presenter
+            .slides()
+            .find((s) => s.title === 'Synthetic Series Beta');
+        if (!slide) throw new Error('no Synthetic Series Beta slide');
+        return slide;
+    }
+
+    beforeEach(() => {
+        recentItems = signal([series, watchedMovie]);
+        favorites = signal([channel, favoriteFilm]);
+        addedItems = signal([import1]);
+        // The launch's draw is tested on its own: here it keeps the order.
+        drawOrder = jest.fn((items: PortalAddedItem[]) => [...items]);
+        remember = jest.fn();
+        tmdbEnabled = signal(false);
+        tmdbLanguage = signal('en-US');
+        getExtras = jest.fn().mockResolvedValue(null);
+        // Never decoded unless a test says so
+        decodeImage = jest.fn(() => new Promise<void>(() => undefined));
+        recentLoading = signal(false);
+        favoritesLoading = signal(false);
+        addedLoading = signal(false);
+        positionsSettled = signal(true);
+        starredIds = signal([]);
+        toggleXtreamFavorite = jest.fn().mockResolvedValue(true);
+        apartKeys = null;
+    });
 
     afterEach(() => {
         jest.useRealTimers();
@@ -274,7 +538,7 @@ describe('DashboardHeroSlidesPresenter', () => {
             recentItems.set([]);
             favorites.set([{ ...favoriteFilm, title: 'FR - Ghosts (US)' }]);
             addedItems.set([]);
-            setApartKeys(keys);
+            apartKeys = keys;
             const [slide] = create().slides();
 
             expect(slide).toMatchObject({
@@ -894,5 +1158,300 @@ describe('DashboardHeroSlidesPresenter', () => {
         // above content that is already placed.
         addedLoading.set(true);
         expect(presenter.loading()).toBe(false);
+    });
+
+    // The old Aurora's Films opened on the home page's showcase, with its own
+    // titles (Hugo, 17 Nov 2026 at 13:22: "films on garde comme l'ancien
+    // avec la vitrine").
+    describe('with titles a page gives it (Films)', () => {
+        const filmsOwn = (
+            sources: DashboardHeroSource[],
+            loading = false
+        ): {
+            sources: ReturnType<typeof signal<DashboardHeroSource[]>>;
+            loading: ReturnType<typeof signal<boolean>>;
+        } => ({ sources: signal(sources), loading: signal(loading) });
+
+        it('features those titles, not the home page’s', () => {
+            const own = filmsOwn([{ kind: 'added', item: import1 }]);
+            const presenter = create(1024, own);
+
+            expect(
+                presenter.slides().map((slide) => [slide.kind, slide.title])
+            ).toEqual([['added', 'Parallel Stories']]);
+        });
+
+        // The old Films showcase's third round (`.heroRond`): it opens the
+        // film's page, which starts its own download on arrival.
+        it('gives each film its download round where Films offers it, never on the home page', () => {
+            const titles: DashboardHeroSource[] = [
+                { kind: 'added', item: import1 },
+                { kind: 'added', item: show(2) },
+            ];
+            const offersDownload = signal(true);
+            const presenter = create(1024, {
+                ...filmsOwn(titles),
+                offersDownload,
+            });
+
+            const [movie, other] = presenter.slides();
+            expect(movie.download).toEqual({
+                labelKey: 'WORKSPACE.DASHBOARD.HERO_DOWNLOAD',
+                icon: 'download',
+                link: ['/added', '5'],
+                state: { added: true, downloadOnArrival: true },
+                testId: 'dashboard-hero-download',
+            });
+            // A series downloads episode by episode, from its own page.
+            expect(other.download).toBeNull();
+
+            offersDownload.set(false);
+            expect(presenter.slides()[0].download).toBeNull();
+        });
+
+        it('offers no download round where the page does not say it does', () => {
+            const presenter = create(
+                1024,
+                filmsOwn([{ kind: 'added', item: import1 }])
+            );
+            expect(presenter.slides()[0].download).toBeNull();
+        });
+
+        it('offers no download round on the home page', () => {
+            expect(
+                create()
+                    .slides()
+                    .map((slide) => slide.download)
+            ).toEqual([null, null, null]);
+        });
+
+        it('keeps its skeleton while those titles load, and only then', () => {
+            // The home page's sources still loading do not hold it.
+            recentLoading.set(true);
+            favoritesLoading.set(true);
+            const own = filmsOwn([], true);
+            const presenter = create(1024, own);
+            expect(presenter.loading()).toBe(true);
+
+            own.loading.set(false);
+            expect(presenter.loading()).toBe(false);
+            expect(presenter.slides()).toEqual([]);
+        });
+
+        it('does not take the home page’s place in the titles Films avoids', () => {
+            create(1024, filmsOwn([{ kind: 'added', item: import1 }]));
+            TestBed.tick();
+
+            expect(TestBed.inject(DashboardHeroShownTitles).keys().size).toBe(
+                0
+            );
+        });
+
+        it('tells Films which titles the home page features', () => {
+            create();
+            TestBed.tick();
+
+            expect([
+                ...TestBed.inject(DashboardHeroShownTitles).keys(),
+            ]).toEqual(
+                [import1, series, favoriteFilm].map((item) =>
+                    dashboardHeroItemKey(item)
+                )
+            );
+        });
+
+        const noWide = (id: number): PortalAddedItem => ({
+            ...film(id),
+            backdrop_url: undefined,
+            poster_url: `https://images.example.test/poster-${id}.jpg`,
+        });
+        const added = (items: PortalAddedItem[]): DashboardHeroSource[] =>
+            items.map((item) => ({ kind: 'added', item }));
+
+        it('gives the place of a film with no wide image to the next, five at most, as the home page does', () => {
+            const presenter = create(
+                1024,
+                filmsOwn(
+                    added([
+                        noWide(1),
+                        film(2),
+                        film(3),
+                        noWide(4),
+                        film(5),
+                        film(6),
+                        film(7),
+                        film(8),
+                    ])
+                )
+            );
+
+            expect(presenter.slides().map((slide) => slide.title)).toEqual([
+                'Film 2',
+                'Film 3',
+                'Film 5',
+                'Film 6',
+                'Film 7',
+            ]);
+        });
+
+        it('shows the posters when none of its films has a wide image', () => {
+            const presenter = create(
+                1024,
+                filmsOwn(added([noWide(1), noWide(2)]))
+            );
+
+            expect(presenter.slides().map((slide) => slide.title)).toEqual([
+                'Film 1',
+                'Film 2',
+            ]);
+        });
+
+        it('never features a channel, even one a page gives it', () => {
+            const presenter = create(
+                1024,
+                filmsOwn([
+                    { kind: 'added', item: { ...film(1), type: 'live' } },
+                    { kind: 'added', item: film(2) },
+                ])
+            );
+
+            expect(presenter.slides().map((slide) => slide.title)).toEqual([
+                'Film 2',
+            ]);
+        });
+
+        it('leaves the launch draw to the home page: what Films shows does not sit out the next launch', () => {
+            create(1024, filmsOwn(added([film(1), film(2)])));
+            TestBed.tick();
+
+            expect(remember).not.toHaveBeenCalled();
+        });
+
+        // #11 (27 Nov 2026): Series' first card 426 → 550 ms once the newest
+        // titles carried their provider's backdrop (`ee605f10d`): its
+        // `original` decoded in the frames that drew the grid. Films and
+        // Series decode each wide image apart, before a slide shows it.
+        describe('each wide image decoded apart first (#11)', () => {
+            const pending = () => {
+                const done: Record<string, () => void> = {};
+                const failed: Record<string, () => void> = {};
+                decodeImage = jest.fn(
+                    (url: string) =>
+                        new Promise<void>((resolve, reject) => {
+                            done[url] = resolve;
+                            failed[url] = () => reject(new Error('404'));
+                        })
+                );
+                return { done, failed };
+            };
+            const settle = async () => {
+                await Promise.resolve();
+                await Promise.resolve();
+            };
+
+            it('shows no slide with a wide image before it is decoded, then shows it', async () => {
+                const { done } = pending();
+                const presenter = create(
+                    1024,
+                    filmsOwn(added([film(1), film(2)])),
+                    true
+                );
+                TestBed.tick();
+
+                expect(decodeImage.mock.calls.map(([url]) => url)).toEqual([
+                    import1.backdrop_url,
+                ]);
+                // Still decoding: its place is kept, off screen, under the
+                // skeleton — never a poster, never a blank in its place.
+                expect(presenter.slides()).toEqual([]);
+                expect(presenter.loading()).toBe(true);
+
+                done[import1.backdrop_url as string]();
+                await settle();
+                expect(
+                    presenter
+                        .slides()
+                        .map((slide) => [
+                            slide.title,
+                            slide.backdropUrl,
+                            slide.backdropSource,
+                        ])
+                ).toEqual([
+                    ['Film 1', import1.backdrop_url, 'backdrop'],
+                    ['Film 2', import1.backdrop_url, 'backdrop'],
+                ]);
+                expect(presenter.loading()).toBe(false);
+            });
+
+            it('gives the place of a title whose wide image fails to decode to the next', async () => {
+                const { done, failed } = pending();
+                const wide = (id: number): PortalAddedItem => ({
+                    ...film(id),
+                    backdrop_url: `https://images.example.test/wide-${id}.jpg`,
+                });
+                const presenter = create(
+                    1024,
+                    filmsOwn(added([wide(1), wide(2), wide(3)])),
+                    true
+                );
+                TestBed.tick();
+
+                failed['https://images.example.test/wide-1.jpg']();
+                done['https://images.example.test/wide-2.jpg']();
+                await settle();
+                TestBed.tick();
+                done['https://images.example.test/wide-3.jpg']?.();
+                await settle();
+
+                expect(presenter.slides().map((slide) => slide.title)).toEqual([
+                    'Film 2',
+                    'Film 3',
+                ]);
+            });
+
+            it('decodes TMDB’s wide image with text apart too, when the provider has none', async () => {
+                const { done } = pending();
+                tmdbEnabled.set(true);
+                getExtras.mockResolvedValue({
+                    backdropUrl: 'https://tmdb/titled.jpg',
+                    textlessBackdropUrl: null,
+                    rating: null,
+                    genres: [],
+                    overview: null,
+                    year: null,
+                });
+                const presenter = create(
+                    1024,
+                    filmsOwn(added([noWide(1)])),
+                    true
+                );
+                TestBed.tick();
+                await settle();
+                TestBed.tick();
+
+                expect(decodeImage).toHaveBeenCalledWith(
+                    'https://tmdb/titled.jpg'
+                );
+                expect(presenter.slides()).toEqual([]);
+
+                done['https://tmdb/titled.jpg']();
+                await settle();
+                expect(presenter.slides()[0]).toMatchObject({
+                    title: 'Film 1',
+                    backdropUrl: 'https://tmdb/titled.jpg',
+                    backdropSource: 'backdrop',
+                });
+            });
+
+            it('leaves the home page showing its wide images at once', () => {
+                pending();
+                const presenter = create();
+
+                expect(beta(presenter)).toMatchObject({
+                    backdropUrl: series.backdrop_url,
+                    backdropSource: 'backdrop',
+                });
+            });
+        });
     });
 });

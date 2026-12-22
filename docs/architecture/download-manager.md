@@ -467,8 +467,8 @@ available after restart and after the source archive expires.
 Aurora records no broadcast (C125, Hugo, 24 Nov 2026: the recordings leave
 the app entirely). The main process has no recording tracker, no startup
 repair of recording rows, no guide-scheduled captures and no `RECORDINGS_*`
-IPC any more, and the preload offers none of them; the embedded MPV player,
-whose doc said the same, left the app afterwards (C318 c). The `recordings`
+IPC any more, and the preload offers none of them; see "No Live Stream
+Recording" in `docs/architecture/embedded-mpv-native.md`. The `recordings`
 table stays in the SQLite schema (C127 a). Files already recorded stay on
 disk: nothing deletes them.
 

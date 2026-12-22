@@ -231,8 +231,7 @@ describe('episode start on a full account', () => {
         const started = service.playEpisode(episode(1001));
         expect(beforeStart).toHaveBeenCalledWith(
             { id: 'xtream-1' },
-            'http://xtream.example/series/1001.mp4',
-            { still: expect.any(Function) }
+            'http://xtream.example/series/1001.mp4'
         );
         expect(service.inlinePlayback()).toBeNull();
         expect(defer).not.toHaveBeenCalled();
@@ -288,14 +287,10 @@ describe('episode sent to the TV', () => {
             }
         );
     }
-    /** The run the TV plays: from the episode sent (`index`), C272 a. */
     const sentUrls = () =>
-        (tvCast.sendToTv.mock.calls[0][0] as { url: string }[])
-            .slice(
-                (tvCast.sendToTv.mock.calls[0][1] as { index?: number })
-                    ?.index ?? 0
-            )
-            .map((item) => item.url);
+        (tvCast.sendToTv.mock.calls[0][0] as { url: string }[]).map(
+            (item) => item.url
+        );
 
     it('is not offered and sends nothing where the app cannot reach a TV', async () => {
         createPage();
@@ -387,8 +382,7 @@ describe('episode sent to the TV', () => {
         ).resolves.toBe(false);
         expect(beforeStart).toHaveBeenCalledWith(
             { id: 'xtream-1' },
-            'http://xtream.example/series/1002.mp4',
-            { still: expect.any(Function) }
+            'http://xtream.example/series/1002.mp4'
         );
         expect(tvCast.sendToTv).not.toHaveBeenCalled();
     });

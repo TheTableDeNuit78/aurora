@@ -7,17 +7,6 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TmdbApiService, TmdbCacheService } from '@iptvnator/services';
 import { SettingsTmdbSectionComponent } from './settings-tmdb-section.component';
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-
-const I18N_CANDIDATES = [
-    resolve(process.cwd(), 'apps/web/src/assets/i18n'),
-    resolve(process.cwd(), 'src/assets/i18n'),
-];
-const I18N_DIRECTORY =
-    I18N_CANDIDATES.find((candidate) =>
-        existsSync(join(candidate, 'fr.json'))
-    ) ?? I18N_CANDIDATES[0];
 
 const CACHE_SIZE_LABEL = '{{entries}} entries · {{size}}';
 const CACHE_ERROR_LABEL = 'Could not read the cache';
@@ -253,43 +242,5 @@ describe('SettingsTmdbSectionComponent', () => {
 
         expect(getStats).toHaveBeenCalledTimes(2);
         expect(queryByTestId('tmdb-cache-size')?.textContent).toContain('42');
-    });
-
-    // Hugo, 6 Dec 2026 at 23:05: « le truc the movie db a sup » (choice C374 A
-    // at 23:11) — neither the « THE MOVIE DB » badge nor its disclaimer, in
-    // French or in English, with the app's real translations loaded.
-    it('shows no TMDB badge nor disclaimer, in French or English (C374 A)', async () => {
-        const translate = TestBed.inject(TranslateService);
-        for (const language of ['fr', 'en']) {
-            const raw = readFileSync(
-                join(I18N_DIRECTORY, `${language}.json`),
-                'utf8'
-            );
-            const translations = JSON.parse(raw) as {
-                SETTINGS: { TMDB_ENABLE: string };
-            };
-            translate.setTranslation(language, translations, true);
-            translate.use(language);
-            await settle();
-
-            const tmdbSection: HTMLElement = fixture.nativeElement;
-            const enableLabel = translations.SETTINGS.TMDB_ENABLE;
-            // The real texts are on screen, so a disclaimer would be too.
-            expect(tmdbSection.textContent).toContain(enableLabel);
-            expect(tmdbSection.textContent).not.toContain('THE MOVIE DB');
-            expect(tmdbSection.textContent).not.toMatch(
-                /ni approuvé ni certifié|not endorsed or certified/
-            );
-            expect(tmdbSection.textContent).not.toContain('TMDB_ATTRIBUTION');
-            // The badge is the TMDB logo picture, whose words textContent
-            // never holds.
-            expect(
-                tmdbSection.querySelector('img[src*="tmdb-logo"]')
-            ).toBeNull();
-            expect(tmdbSection.querySelector('img[alt="TMDB"]')).toBeNull();
-            expect(
-                tmdbSection.querySelector('[data-setting-id="tmdb-credits"]')
-            ).toBeNull();
-        }
     });
 });

@@ -10,16 +10,10 @@ import type {
     PlayerControlsCapabilities,
     PlayerControlsCommands,
     PlayerControlsState,
-    PlayerFilmSubtitlesState,
     PlayerSubtitleStyle,
     PlayerTrack,
 } from './player-controls.model';
 import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
-import {
-    injectSubtitleFallback,
-    interfaceLocale,
-    nameSubtitleTracks,
-} from './subtitle-track-names';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import {
     applyTrackSelection,
@@ -46,7 +40,7 @@ import {
 
 /**
  * Engine-agnostic accessors a web engine injects so the adapter can read/select
- * audio & subtitle tracks without importing hls.js.
+ * audio & subtitle tracks without importing hls.js/videojs/artplayer.
  */
 export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     getAudioTracks?: () => PlayerTrack[];
@@ -55,9 +49,6 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     setSubtitleTrack?: (id: number) => void | Promise<void>;
     /** Opens the engine's subtitle file picker; loads + selects the pick. */
     addExternalSubtitleFile?: () => void;
-    /** The subtitles inside the film, read by the audio relay (C301). */
-    getFilmSubtitles?: () => PlayerFilmSubtitlesState | null;
-    loadFilmSubtitles?: () => void;
     getSubtitleDelay?: () => number;
     setSubtitleDelay?: (seconds: number) => void | Promise<void>;
     /** Runtime gate for the delay UI (e.g. only once a file is loaded). */
@@ -89,12 +80,6 @@ export interface WebVideoTimeline {
     readonly durationSeconds: number;
     /** Moves the source to an absolute second of the film. */
     seek(seconds: number): void;
-    /** A burst of jumps holds the element empty until its last restart (C1). */
-    readonly restarting?: boolean;
-    /** While restarting: whether that restart plays. */
-    readonly restartPlays?: boolean;
-    /** While restarting: Play/Pause goes to the restart, not the empty element (C2). */
-    toggleRestartPlay?(): void;
 }
 
 interface WebVideoControlsContext {
@@ -114,8 +99,6 @@ export class WebVideoControlsAdapter implements PlayerController {
 
     /** Bumped whenever DOM or engine-specific state must be re-read. */
     private readonly tick = signal(0);
-    /** « Sous-titre N » for a nameless track (3R-ST-FILM-NOM-PISTE). */
-    private readonly subtitleFallback = injectSubtitleFallback();
     /**
      * Pull-based and sampled only while the info popover is open, so the frame
      * counters are read exactly when someone is looking at them.
@@ -203,22 +186,12 @@ export class WebVideoControlsAdapter implements PlayerController {
         const seriesNavCapable = !isLive && seriesNav !== null;
 
         const audioTracks = this.opts.getAudioTracks?.() ?? [];
-        const subtitleTracks = nameSubtitleTracks(
-            this.opts.getSubtitleTracks?.() ?? [],
-            { locale: interfaceLocale(video), fallback: this.subtitleFallback }
-        );
+        const subtitleTracks = this.opts.getSubtitleTracks?.() ?? [];
         const qualityLevels = this.opts.getQualityLevels?.() ?? [];
         const pictureInPicture = this.pictureInPicture.snapshot();
 
         return {
-            // C1, C2: a burst of jumps holds the element empty until its
-            // last restart; that restart, not the element, tells.
-            status:
-                timeline?.restarting === true
-                    ? timeline.restartPlays === true
-                        ? 'loading'
-                        : 'paused'
-                    : mapVideoStatus(video),
+            status: mapVideoStatus(video),
             statusMessage: '',
             stalled: isVideoStalled(video),
             positionSeconds: Math.max(
@@ -239,7 +212,6 @@ export class WebVideoControlsAdapter implements PlayerController {
             subtitleDelaySeconds: this.opts.getSubtitleDelay?.() ?? 0,
             subtitleStyle:
                 this.opts.getSubtitleStyle?.() ?? DEFAULT_SUBTITLE_STYLE,
-            filmSubtitles: this.opts.getFilmSubtitles?.() ?? null,
             qualityLevels,
             qualityAutoEnabled: this.opts.isAutoQualityEnabled?.() ?? true,
             playbackSpeed: video?.playbackRate ?? 1,
@@ -255,15 +227,7 @@ export class WebVideoControlsAdapter implements PlayerController {
     });
 
     readonly commands: PlayerControlsCommands = {
-        togglePlay: () => {
-            const timeline = this.opts.timeline?.() ?? null;
-            if (timeline?.restarting === true && timeline.toggleRestartPlay) {
-                timeline.toggleRestartPlay();
-                this.refresh();
-                return;
-            }
-            toggleVideoPlay(this.video);
-        },
+        togglePlay: () => toggleVideoPlay(this.video),
         seekTo: (seconds) => {
             const timeline = this.opts.timeline?.() ?? null;
             if (timeline) {
@@ -309,10 +273,6 @@ export class WebVideoControlsAdapter implements PlayerController {
             } catch {
                 // A failed picker leaves the current tracks untouched.
             }
-        },
-        loadFilmSubtitles: () => {
-            this.opts.loadFilmSubtitles?.();
-            this.refresh();
         },
         setSubtitleDelay: (seconds) =>
             applyTrackSelection(this.opts.setSubtitleDelay, seconds, () =>

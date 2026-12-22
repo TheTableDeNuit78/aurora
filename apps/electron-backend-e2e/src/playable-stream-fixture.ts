@@ -134,7 +134,7 @@ async function fulfillPlayableStream(route: Route): Promise<void> {
  * Chromium's media pipeline reads files through byte ranges; answering a
  * Range request with the whole body would clamp every read to the start.
  */
-export async function fulfillRange(
+async function fulfillRange(
     route: Route,
     body: Buffer,
     contentType: string

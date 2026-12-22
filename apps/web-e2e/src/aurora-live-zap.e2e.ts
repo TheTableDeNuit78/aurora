@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './fixtures';
-import { selectPlayer } from './player-settings-panel.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addStalkerPortal,
@@ -86,6 +85,22 @@ async function serveClip(page: Page): Promise<void> {
     );
 }
 
+async function selectHtml5Player(page: Page): Promise<void> {
+    await page.goto('/workspace/settings/playback');
+    const select = page.locator('[data-test-id="select-video-player"]');
+    await expect(select).toBeVisible({ timeout: 20_000 });
+    const previous = await select.innerText();
+    await select.click();
+    await page
+        .getByRole('option', { name: 'HTML5 video player', exact: true })
+        .click();
+    if (!previous.includes('HTML5 video player')) {
+        const save = page.getByRole('button', { name: 'Save changes' });
+        await save.click();
+        await expect(save).toBeHidden();
+    }
+}
+
 async function importM3u(page: Page): Promise<void> {
     // `.ogv`: a .webm or /movie/ address reads as a film, which keeps its
     // 15 s jumps instead of the list (m3u-vod-detection.util.ts), and no
@@ -120,7 +135,7 @@ test('@m3u « suivant » and « précédent » walk the M3U list, round at its e
 }) => {
     test.setTimeout(120_000);
     await serveClip(page);
-    await selectPlayer(page);
+    await selectHtml5Player(page);
     await importM3u(page);
     await watchMediaSession(page);
     const row = (name: string) =>

@@ -282,8 +282,6 @@ async function main() {
             "CREATE TRIGGER history_receipt_failure BEFORE INSERT ON history_server_receipts BEGIN SELECT RAISE(ABORT,'synthetic receipt failure'); END"
         );
         const before = server.read(scope);
-        // The clear above keeps its time; the reopen below must read it back.
-        assert.ok(Number.isSafeInteger(before.clearedAt));
         const clocks = db
             .prepare('SELECT * FROM history_server_clocks ORDER BY instance_id')
             .all();

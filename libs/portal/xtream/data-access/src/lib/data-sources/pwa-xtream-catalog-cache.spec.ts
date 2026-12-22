@@ -266,9 +266,8 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
         http = TestBed.inject(HttpTestingController);
     }
 
-    // Any catalogue row: a live channel has no title (it reads undefined).
-    const titles = (items: readonly object[]) =>
-        items.map((item) => ('title' in item ? item.title : undefined));
+    const titles = (items: readonly { title?: string }[]) =>
+        items.map((item) => item.title);
 
     beforeEach(async () => {
         localStorage.clear();

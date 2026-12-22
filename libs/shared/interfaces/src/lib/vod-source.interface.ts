@@ -71,12 +71,6 @@ export interface StreamProbeOptions {
      * « muet »). Off by default: other callers answer at the headers.
      */
     detectEmptyBody?: boolean;
-    /**
-     * C361 a: how long the provider may take to answer, in ms — a channel's
-     * ⚠ probe asks 25 s (`LIVE_MUTED_PROBE_WAIT_MS`); without it, 10 s. The
-     * main process holds it within 1-30 s.
-     */
-    waitMs?: number;
 }
 
 /**
@@ -86,12 +80,6 @@ export interface StreamProbeOptions {
  */
 export interface AudioRelayOpenPayload extends StreamProbeHeaders {
     url: string;
-    /**
-     * C367 C: the player saw the film arrive without a single frame decoded
-     * (an H.264 Baseline picture Chromium's D3D11 decoder never gives back):
-     * the relay converts the picture to H.264 Main too. Absent: copied.
-     */
-    convertVideo?: boolean;
 }
 
 export type AudioRelayOpenResult =
@@ -100,12 +88,6 @@ export type AudioRelayOpenResult =
           token: string;
           /** Loopback URL; `?start=<seconds>` starts the relay there. */
           url: string;
-          /**
-           * The film's length as the relay's listing read it, in seconds,
-           * when it read one: a relay opened before the file ever loaded
-           * (C329 a, the sound the provider announces) has no other.
-           */
-          durationSeconds?: number;
       }
     | {
           ok: false;
@@ -117,41 +99,6 @@ export type AudioRelayOpenResult =
           reason:
               'invalid-url' | 'unavailable' | 'no-audio' | 'unsupported-video';
       };
-
-/**
- * A text subtitle track inside a relayed film (C291 b, Hugo, 3 Dec 2026 at
- * 01:10: « pareil pour les sous titres »). Chromium shows none of a file's
- * own subtitles; the relay's ffmpeg writes them out as WebVTT on the same
- * connection as the picture. Picture subtitles (DVD, PGS) are left out: ffmpeg
- * cannot turn them into text.
- */
-export interface AudioRelaySubtitleTrack {
-    /** Its place among the film's subtitle tracks (`-map 0:s:<index>`). */
-    index: number;
-    /** The language as the file names it (`fre`, `eng`), or '' when none. */
-    language: string;
-    /** The track's own title (`SDH`, `Forced`), or '' when none. */
-    title: string;
-}
-
-/** One subtitle line, on the FILM's clock: seconds from the film's start. */
-export interface AudioRelaySubtitleCue {
-    /** The `index` of its {@link AudioRelaySubtitleTrack}. */
-    track: number;
-    startSeconds: number;
-    endSeconds: number;
-    text: string;
-}
-
-/** What the relay read of the film's subtitles since `after`. */
-export interface AudioRelaySubtitlesUpdate {
-    /** Null while they are not known yet (the track listing has not run). */
-    tracks: AudioRelaySubtitleTrack[] | null;
-    /** The lines received since `after`, in the order they came. */
-    cues: AudioRelaySubtitleCue[];
-    /** To pass back as `after` on the next read. */
-    next: number;
-}
 
 export interface VodSourceProbeResult {
     status: VodSourceProbeStatus;

@@ -10,10 +10,10 @@ import {
     normalizePreferredTrackLanguage,
     normalizeTheme,
     normalizeStartupWindowMode,
-    normalizeXtreamUpdatePeriod,
     Settings,
     StartupBehavior,
     StreamFormat,
+    Theme,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -23,12 +23,13 @@ import {
 
 /** Defaults and boot-time helpers of `SettingsStore`, split out for size. */
 export const DEFAULT_SETTINGS = {
-    // C316 b: the HTML5 player, the only one the sound relay serves.
-    player: VideoPlayer.Html5Player,
+    player: VideoPlayer.VideoJs,
     webPlayerSharedControls: true,
     playerAmbientMode: false,
     detailTrailerBackdrop: false,
     seriesAutoplay: true,
+    // Idea 16 (the window 4's #13): « Passer le générique tout seul », on by default.
+    autoSkipIntro: true,
     playerUpNextRail: true,
     playerUpNextCard: true,
     fullscreenChannelPanel: true,
@@ -61,10 +62,11 @@ export const DEFAULT_SETTINGS = {
     epgEnabled: true,
     epgUrl: [],
     downloadFolder: '',
+    embeddedMpvFrameCopy: false,
+    embeddedMpvExtraOptions: '',
+    embeddedMpvAutoReconnect: true,
     portalConnectivityGuard: true,
     showFrenchContentOnly: true,
-    // « Nouveautés » (C369 1 d): the hour, today's rhythm while in use.
-    xtreamUpdatePeriod: '1h',
     showLiveSectionTitles: false,
     coverSize: 'medium',
     showCoverTitles: true,
@@ -80,69 +82,6 @@ export const DEFAULT_SETTINGS = {
     // to be a key here: `snapshotSettings` only saves the keys of this object.
     playerKeyBindings: {},
 } satisfies Settings;
-
-/**
- * C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »): ArtPlayer,
- * Video.js and the embedded MPV are gone from the app, and MPV and VLC
- * (3R-LECTEURS-HTML5-SEUL-F5: HTML5 only); the names a device saved for them
- * before — strings, as `VideoPlayer` will lose `mpv` and `vlc`.
- */
-const REMOVED_PLAYERS: readonly string[] = [
-    'artplayer',
-    'videojs',
-    'embedded-mpv',
-    'mpv',
-    'vlc',
-];
-
-/**
- * C318 c: a saved ArtPlayer, Video.js, embedded MPV, MPV or VLC plays in the
- * HTML5 player at every load, the C316 b mark set or not — nothing can choose
- * them any more, so the move never undoes a choice made after it.
- */
-export function isRemovedPlayer(player: unknown): boolean {
-    return typeof player === 'string' && REMOVED_PLAYERS.includes(player);
-}
-
-/**
- * 3R-LECTEURS-HTML5-SEUL-F5: a removed player becomes the HTML5 one, and the
- * double-click to start a stream, shown only with MPV or VLC but acting in
- * HTML5 too, turns off — at load, at a restore and from a backup file. True
- * when it changed `patch`; an HTML5 player keeps its double-click.
- */
-export function retireRemovedPlayer(patch: {
-    player?: unknown;
-    openStreamOnDoubleClick?: unknown;
-}): boolean {
-    if (!isRemovedPlayer(patch.player)) return false;
-    patch.player = VideoPlayer.Html5Player;
-    patch.openStreamOnDoubleClick = false;
-    return true;
-}
-
-/**
- * C316 b: the first move happened once per device, on the settings saved
- * before it. Since C318 c every player it moved is removed and moves at each
- * load anyway; the mark stays so a device keeps its history. Without a
- * readable mark, nothing moves back and forth.
- */
-export const HTML5_PLAYER_MOVE_MARK = 'aurora:c316-html5-player';
-
-export function playerMoveSettled(): boolean {
-    try {
-        return localStorage.getItem(HTML5_PLAYER_MOVE_MARK) !== null;
-    } catch {
-        return true;
-    }
-}
-
-export function settlePlayerMove(): void {
-    try {
-        localStorage.setItem(HTML5_PLAYER_MOVE_MARK, '1');
-    } catch {
-        // No mark, no move: `playerMoveSettled` reads true without storage.
-    }
-}
 
 /**
  * Which half of the settings persistence round-trip failed, if any.
@@ -213,13 +152,6 @@ export function normalizeSettingsPatch(
                   ),
               }
             : {}),
-        ...('xtreamUpdatePeriod' in settings
-            ? {
-                  xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
-                      settings.xtreamUpdatePeriod
-                  ),
-              }
-            : {}),
     };
 }
 
@@ -260,6 +192,8 @@ const nullishDefaults = [
     'showExternalPlaybackBar',
     'stripCountryPrefix',
     'downloadFolder',
+    'embeddedMpvFrameCopy',
+    'embeddedMpvExtraOptions',
     'coverSize',
     'epgViewMode',
     'preferUploadedEpgOverXtream',
@@ -289,9 +223,6 @@ export function snapshotSettings(current: Settings) {
                 current.startupWindowMode
             ),
             updateChannel: normalizeAppUpdateChannel(current.updateChannel),
-            xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
-                current.xtreamUpdatePeriod
-            ),
             epgOffsetMinutes: normalizeEpgOffsetMinutes(
                 current.epgOffsetMinutes
             ),

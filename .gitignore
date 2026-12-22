@@ -76,10 +76,6 @@ Thumbs.db
 .claude/*
 # Aurora : ses hooks, versionnés (14 nov. 2026)
 !.claude/hooks/
-# Aurora : le sous-agent « codeur », dans sa copie de travail (C294 b, 3 déc. 2026)
-!.claude/agents/
-# Aurora : les règles chargées par chemin (le détail que CLAUDE.md ne garde pas, 3 déc. 2026)
-!.claude/rules/
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/iptvnator-nx-architecture

@@ -1,93 +1,64 @@
-@if (phone) {
-    <button
-        type="button"
-        class="player-up-next__button"
-        data-test-id="player-controls-up-next"
-        (click)="selected.emit()"
-        [attr.aria-label]="
-            ('EMBEDDED_MPV.PLAYER.NEXT_EPISODE' | translate) +
-            ': ' +
-            item().label +
-            (item().title ? ' – ' + item().title : '')
-        "
-    >
-        <mat-icon
-            class="player-up-next__phone-icon"
-            aria-hidden="true"
-            svgIcon="skip_next"
-        />
-        <span class="player-up-next__phone-label">{{
-            'EMBEDDED_MPV.PLAYER.NEXT_EPISODE' | translate
-        }}</span>
-        @if (item().showCountdown !== false) {
-            <span class="player-up-next__phone-count"
-                >· {{ shortCountdown() }}</span
-            >
-        }
-    </button>
-} @else {
-    <button
-        type="button"
-        class="player-up-next__button"
-        data-test-id="player-controls-up-next"
-        (click)="selected.emit()"
-        [attr.aria-label]="
-            ('EMBEDDED_MPV.PLAYER.UP_NEXT' | translate) +
-            ': ' +
-            item().label +
-            (item().title ? ' – ' + item().title : '')
-        "
-    >
-        @if (!collapsed()) {
-            <span class="player-up-next__thumb" aria-hidden="true">
-                @if (thumbnail(); as src) {
-                    <img
-                        class="player-up-next__image"
-                        [src]="src"
-                        alt=""
-                        loading="lazy"
-                        (error)="onThumbnailError()"
-                    />
-                } @else {
-                    <span class="player-up-next__placeholder">{{
-                        item().label
-                    }}</span>
-                }
-                @if (item().progressPercent !== null) {
-                    <span class="player-up-next__progress">
-                        <span
-                            class="player-up-next__progress-bar"
-                            [style.width.%]="item().progressPercent"
-                        ></span>
-                    </span>
-                }
-            </span>
-        }
-        <span class="player-up-next__meta">
-            <span class="player-up-next__eyebrow">
-                {{ 'EMBEDDED_MPV.PLAYER.UP_NEXT' | translate }}
-                @if (collapsed()) {
-                    · {{ item().label }}
-                }
-                @if (item().showCountdown !== false) {
-                    · {{ countdown().key | translate: countdown().params }}
-                }
-            </span>
-            @if (!collapsed()) {
-                <span class="player-up-next__title">
-                    {{ item().title || item().label }}
+<button
+    type="button"
+    class="player-up-next__button"
+    data-test-id="player-controls-up-next"
+    (click)="selected.emit()"
+    [attr.aria-label]="
+        ('EMBEDDED_MPV.PLAYER.UP_NEXT' | translate) +
+        ': ' +
+        item().label +
+        (item().title ? ' – ' + item().title : '')
+    "
+>
+    @if (!collapsed()) {
+        <span class="player-up-next__thumb" aria-hidden="true">
+            @if (thumbnail(); as src) {
+                <img
+                    class="player-up-next__image"
+                    [src]="src"
+                    alt=""
+                    loading="lazy"
+                    (error)="onThumbnailError()"
+                />
+            } @else {
+                <span class="player-up-next__placeholder">{{
+                    item().label
+                }}</span>
+            }
+            @if (item().progressPercent !== null) {
+                <span class="player-up-next__progress">
+                    <span
+                        class="player-up-next__progress-bar"
+                        [style.width.%]="item().progressPercent"
+                    ></span>
                 </span>
             }
         </span>
-        @if (!compact()) {
-            <mat-icon
-                class="player-up-next__icon"
-                aria-hidden="true"
-                svgIcon="skip_next"
-            />
+    }
+    <span class="player-up-next__meta">
+        <span class="player-up-next__eyebrow">
+            {{ 'EMBEDDED_MPV.PLAYER.UP_NEXT' | translate }}
+            @if (collapsed()) {
+                · {{ item().label }}
+            }
+            @if (item().showCountdown !== false) {
+                · {{ countdown().key | translate: countdown().params }}
+            }
+        </span>
+        @if (!collapsed()) {
+            <span class="player-up-next__title">
+                {{ item().title || item().label }}
+            </span>
         }
-    </button>
-}
+    </span>
+    @if (!compact()) {
+        <mat-icon
+            class="player-up-next__icon"
+            aria-hidden="true"
+            svgIcon="skip_next"
+        />
+    }
+</button>
 <button
     type="button"
     class="player-up-next__close"

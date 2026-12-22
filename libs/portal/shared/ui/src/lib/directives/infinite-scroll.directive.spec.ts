@@ -18,6 +18,7 @@ import { InfiniteScrollDirective } from './infinite-scroll.directive';
         [infiniteResetKey]="resetKey()"
         [infiniteThresholdPx]="threshold()"
         (infiniteLoadMore)="onLoadMore()"
+        (infiniteAutoFillStalled)="stalls = stalls + 1"
     ></div>`,
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [InfiniteScrollDirective],
@@ -29,6 +30,7 @@ class TestHostComponent {
     readonly resetKey = signal('a');
     readonly threshold = signal(240);
     loads = 0;
+    stalls = 0;
 
     onLoadMore(): void {
         this.loads += 1;
@@ -268,6 +270,7 @@ describe('InfiniteScrollDirective', () => {
         }
 
         expect(host.loads).toBe(3);
+        expect(host.stalls).toBeGreaterThan(0);
     });
 
     it('resets the stall guard when the reset key changes', () => {

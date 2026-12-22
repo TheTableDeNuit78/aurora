@@ -12,7 +12,6 @@ import {
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { EpgProgrammeDialogService, getProgramTimeMs } from '@iptvnator/ui/epg';
@@ -34,7 +33,6 @@ import { channelInitials } from './channel-initials.util';
         DragDropModule,
         MatIcon,
         MatIconButton,
-        MatProgressSpinnerModule,
         MatTooltip,
         NgStyle,
         TranslatePipe,
@@ -62,14 +60,6 @@ export class ChannelListItemComponent {
      * the ⚠'s place, as on its tile, until the checker has asked it.
      */
     readonly unchecked = input(false);
-    /**
-     * 3R-CASE-ROND-SONDE (Hugo, 5 Dec 2026 at 02:48: « oui »): the channel
-     * clicked is still starting — the account's place asked, then its first
-     * picture awaited (the provider may still count our own probe for ~11 s).
-     * Its tile has left the screen once the player opens, so the row says it
-     * too: a spinner on its logo, as on the tile, after 300 ms.
-     */
-    readonly starting = input(false);
     readonly statusLabel = input('');
     /** The name without its frames (idea 7, C104 A: « FR - TF1 FHD ◉ »). */
     private readonly shownName = computed(() =>

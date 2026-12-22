@@ -18,10 +18,20 @@ import {
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PLAYER_RESUME_OFFER } from '../player-controls';
 import {
+    StubArtPlayerComponent,
+    StubEmbeddedMpvPlayerComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
+    StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
+
+jest.unstable_mockModule('video.js', () => ({
+    default: jest.fn(),
+}));
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 const FILM: ResolvedPortalPlayback = {
     streamUrl: 'https://example.com/film.mp4',
@@ -48,9 +58,7 @@ describe('WebPlayerViewComponent — « Recommencer depuis le début » (C143 a)
                 {
                     provide: StorageMap,
                     useValue: {
-                        get: jest.fn(() =>
-                            of({ player: VideoPlayer.Html5Player })
-                        ),
+                        get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
                     },
                 },
                 {
@@ -69,8 +77,11 @@ describe('WebPlayerViewComponent — « Recommencer depuis le début » (C143 a)
             .overrideComponent(WebPlayerViewComponent, {
                 set: {
                     imports: [
+                        StubArtPlayerComponent,
+                        StubEmbeddedMpvPlayerComponent,
                         StubFullscreenChannelPanelComponent,
                         StubHtmlVideoPlayerComponent,
+                        StubVjsPlayerComponent,
                         PlaybackDiagnosticPanelComponent,
                         ClipboardModule,
                         MatButtonModule,
@@ -161,31 +172,6 @@ describe('WebPlayerViewComponent — « Recommencer depuis le début » (C143 a)
         expect(offer.position()).toBe(5025);
         // Shown again (remounted controls): the 10 s run on, not anew.
         offer.shown();
-        jest.advanceTimersByTime(1);
-        expect(offer.position()).toBeNull();
-    });
-
-    it('holds what is left of its 10 s while hidden, and starts again for the next playback', async () => {
-        jest.useFakeTimers();
-        const { offer, send } = await createView('film-42', 5025);
-        offer.shown();
-        jest.advanceTimersByTime(4_000);
-        offer.hidden();
-        offer.hidden();
-        jest.advanceTimersByTime(60_000);
-        expect(offer.position()).toBe(5025);
-
-        offer.shown();
-        jest.advanceTimersByTime(5_999);
-        expect(offer.position()).toBe(5025);
-        jest.advanceTimersByTime(1);
-        expect(offer.position()).toBeNull();
-
-        // The next playback has its own 10 s.
-        send('film-43', 600);
-        offer.shown();
-        jest.advanceTimersByTime(9_999);
-        expect(offer.position()).toBe(600);
         jest.advanceTimersByTime(1);
         expect(offer.position()).toBeNull();
     });

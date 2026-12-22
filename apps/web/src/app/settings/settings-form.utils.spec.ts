@@ -1,5 +1,5 @@
 import { FormArray, FormBuilder } from '@angular/forms';
-import { Settings } from '@iptvnator/shared/interfaces';
+import { Settings, VideoPlayer } from '@iptvnator/shared/interfaces';
 import {
     applyEpgUrlsToFormArray,
     createEpgUrlControl,
@@ -58,15 +58,17 @@ describe('settings form utils — strip country prefix', () => {
         ).toBe(false);
     });
 
-    // 3B-GENERIQUE-SUPPRIMER (Hugo, 3 Dec 2026 at 18:00: « supprime tout ce
-    // qui fait là pour passage générique »).
-    it('has no intro skip setting any more, even when the stored settings name one', () => {
+    // Idea 16 (the window 4's #13): « Passer le générique tout seul ».
+    it('defaults the automatic intro skip on and preserves an explicit opt-out', () => {
         const form = createSettingsForm(new FormBuilder(), true);
-        expect(form.get('autoSkipIntro')).toBeNull();
-        const saved = createSettingsFromFormValue(form, {
-            autoSkipIntro: false,
-        } as unknown as Settings);
-        expect('autoSkipIntro' in saved).toBe(false);
+        expect(form.get('autoSkipIntro')?.value).toBe(true);
+        expect(
+            createSettingsFromFormValue(form, {} as Settings).autoSkipIntro
+        ).toBe(true);
+        form.patchValue({ autoSkipIntro: false });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings).autoSkipIntro
+        ).toBe(false);
     });
 
     it('defaults the form control to false', () => {
@@ -251,17 +253,77 @@ describe('settings form utils — EPG display offset', () => {
     });
 });
 
-// C318 c (Hugo: the HTML5 player is the only built-in player): the embedded
-// MPV left the app, its session options with it.
-describe('settings form utils — no embedded MPV options', () => {
-    it('builds no embedded MPV control', () => {
-        const form = createSettingsForm(new FormBuilder(), true);
+describe('settings form utils — embedded MPV session options', () => {
+    const formBuilder = new FormBuilder();
 
-        expect(
-            Object.keys(form.controls).filter((name) =>
-                name.startsWith('embeddedMpv')
-            )
-        ).toEqual([]);
+    it('defaults to no extra options and auto-reconnect on', () => {
+        const form = createSettingsForm(formBuilder, true);
+
+        expect(form.getRawValue().embeddedMpvExtraOptions).toBe('');
+        expect(form.getRawValue().embeddedMpvAutoReconnect).toBe(true);
+        expect(form.valid).toBe(true);
+    });
+
+    it('rejects forbidden keys and malformed lines in the options field', () => {
+        const form = createSettingsForm(formBuilder, true);
+        form.patchValue({ player: VideoPlayer.EmbeddedMpv });
+        const control = form.get('embeddedMpvExtraOptions');
+
+        control?.setValue('hwdec=auto\nvo=null\nnot an option');
+
+        expect(control?.errors).toEqual({
+            invalidLines: ['not an option'],
+            forbiddenKeys: ['vo'],
+        });
+        expect(form.valid).toBe(false);
+
+        control?.setValue('hwdec=auto\ncache-secs=30');
+
+        expect(control?.errors).toBeNull();
+    });
+
+    it('ignores extra-option errors while another player is selected', () => {
+        const form = createSettingsForm(formBuilder, true);
+        form.patchValue({ player: VideoPlayer.EmbeddedMpv });
+        const control = form.get('embeddedMpvExtraOptions');
+        control?.setValue('vo=null');
+        expect(form.valid).toBe(false);
+
+        form.patchValue({ player: VideoPlayer.VideoJs });
+
+        expect(control?.errors).toBeNull();
+        expect(form.valid).toBe(true);
+
+        form.patchValue({ player: VideoPlayer.EmbeddedMpv });
+
+        expect(control?.errors).toEqual({ forbiddenKeys: ['vo'] });
+        expect(form.valid).toBe(false);
+    });
+
+    it('carries canonical options and the reconnect opt-out into the settings object', () => {
+        const form = createSettingsForm(formBuilder, true);
+        form.patchValue({
+            embeddedMpvExtraOptions: ' --hwdec = auto \r\n\ncache-secs=30 ',
+            embeddedMpvAutoReconnect: false,
+        });
+
+        const settings = createSettingsFromFormValue(form, {} as Settings);
+
+        expect(settings.embeddedMpvExtraOptions).toBe(
+            'hwdec=auto\ncache-secs=30'
+        );
+        expect(settings.embeddedMpvAutoReconnect).toBe(false);
+    });
+
+    it('falls back to auto-reconnect on when the form value is missing', () => {
+        const form = createSettingsForm(formBuilder, true);
+        form.patchValue({
+            embeddedMpvAutoReconnect: null as unknown as boolean,
+        });
+
+        const settings = createSettingsFromFormValue(form, {} as Settings);
+
+        expect(settings.embeddedMpvAutoReconnect).toBe(true);
     });
 });
 

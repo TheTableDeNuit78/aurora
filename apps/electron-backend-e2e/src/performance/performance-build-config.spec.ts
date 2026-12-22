@@ -12,7 +12,6 @@ interface TargetConfiguration {
     configurations?: Record<string, Record<string, unknown>>;
     dependsOn?: unknown;
     executor?: unknown;
-    inputs?: unknown;
     options?: Record<string, unknown>;
 }
 
@@ -267,39 +266,6 @@ test('the remote-control performance build keeps optimized hashed output with pr
     assert.equal(performance['sourceMap'], true);
 });
 
-/**
- * 3B-PETITES-CHOSES (seen by the 5 on 29 Nov 2026 at 14:16): the remote
- * control copies `apps/web/src/assets/i18n` when it builds, but Nx did not
- * count those files among its build's inputs, so a changed text was served
- * from an old cached build. Every asset folder it copies from outside its own
- * root is an input of its build, beside the defaults it had.
- */
-test('the remote-control build is rebuilt when a file it copies from outside changes', () => {
-    const build = remoteControlProject.targets['build'];
-    const assets = (build.options?.['assets'] ?? []) as Array<{
-        input?: string;
-    }>;
-    const outside = assets
-        .map((asset) => asset.input ?? '')
-        .filter(
-            (input) =>
-                input !== '' && !input.startsWith('apps/remote-control-web/')
-        );
-    assert.ok(
-        outside.includes('apps/web/src/assets/i18n'),
-        'the remote control copies the app translations'
-    );
-    const inputs = (build.inputs ?? []) as unknown[];
-    assert.ok(inputs.includes('production'), 'its own files stay inputs');
-    assert.ok(inputs.includes('^production'), 'its libraries stay inputs');
-    for (const input of outside) {
-        assert.ok(
-            inputs.includes(`{workspaceRoot}/${input}/**/*`),
-            `remote-control-web:build must count ${input} among its inputs`
-        );
-    }
-});
-
 test('the Electron performance build keeps production main-process behavior with profiling source maps', () => {
     const build = electronProject.targets['build'];
     const production = build.configurations?.['production'];
@@ -366,6 +332,7 @@ test('the Electron performance wrapper owns build dependencies before its profil
     assert.equal(target.executor, 'nx:run-commands');
     assert.deepEqual(target.dependsOn, [
         'electron-backend:build-worker-performance',
+        'electron-backend:build-embedded-mpv',
         {
             projects: ['web', 'remote-control-web'],
             target: 'build-performance',
@@ -375,16 +342,6 @@ test('the Electron performance wrapper owns build dependencies before its profil
         target.options?.['command'],
         'pnpm nx run electron-backend:build:electron-performance --excludeTaskDependencies'
     );
-});
-
-test('no Electron build builds or packages the removed embedded MPV addon', () => {
-    // C318 c (3b3a): the embedded MPV player left the app, so its native
-    // addon is no longer built, depended on, nor copied next to main.app.js.
-    const projectText = JSON.stringify(electronProject);
-
-    assert.equal(electronProject.targets['build-embedded-mpv'], undefined);
-    assert.doesNotMatch(projectText, /embedded-mpv/);
-    assert.doesNotMatch(projectText, /native\/build\/Release/);
 });
 
 test('the Electron performance wrapper builds optimized source-mapped workers', () => {

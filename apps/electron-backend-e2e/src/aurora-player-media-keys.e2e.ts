@@ -157,13 +157,10 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
                     timeout: 30_000,
                 });
                 // Windows' media overlay follows.
-                await expect
-                    .poll(() => overlayTitle(page))
-                    .toEqual(
-                        typeof title === 'string'
-                            ? title
-                            : expect.stringMatching(title)
-                    );
+                const overlay = expect.poll(() => overlayTitle(page));
+                await (typeof title === 'string'
+                    ? overlay.toBe(title)
+                    : overlay.toMatch(title));
             };
             await zapTo('nexttrack', /DISNEY\+ 5/u);
             await zapTo('nexttrack', 'FR - TF1 FHD');
@@ -181,12 +178,11 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
         }
     });
 
-    // Part B left with the embedded mpv (C318 c): it drew outside the page,
-    // so the desktop took the keys from the system while it played. Only the
-    // page's media session answers them now: the desktop never holds them,
-    // even once the deferred startup events are in, and the page has no way
-    // left to ask for them.
-    test('the desktop never takes ⏯ ⏭ ⏮ from the system: only the page’s media session answers them', async ({
+    // Part B: the embedded mpv draws outside the page, so no media session
+    // of ours gets the keys; the desktop takes them from the system while the
+    // page asks (the player asks while an mpv session is open). The machine's
+    // real keys are held for a moment only.
+    test('the desktop takes ⏯ ⏭ ⏮ only while the page asks, and gives them back when it lets go or reloads', async ({
         dataDir,
     }) => {
         test.setTimeout(120_000);
@@ -198,16 +194,44 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
                     (accelerator) => globalShortcut.isRegistered(accelerator)
                 )
             );
-        try {
-            // The deferred startup events are in once settings answer.
-            await openSettings(page);
-            const asks = await page.evaluate(() =>
-                Object.keys(
-                    (window as unknown as { electron: object }).electron
-                ).filter((name) => /MediaKey|EmbeddedMpv/i.test(name))
+        const hold = (held: boolean) =>
+            page.evaluate(
+                (value) =>
+                    (
+                        window as unknown as {
+                            electron: {
+                                holdMediaKeys(held: boolean): Promise<void>;
+                            };
+                        }
+                    ).electron
+                        .holdMediaKeys(value)
+                        .then(
+                            () => 'ok',
+                            (error: unknown) => String(error)
+                        ),
+                held
             );
-            expect(asks).toEqual([]);
+        try {
             expect(await registered()).toEqual([false, false, false]);
+
+            // The handler comes with the deferred startup events.
+            await expect.poll(() => hold(true), { timeout: 30_000 }).toBe('ok');
+            expect(await registered()).toEqual([true, true, true]);
+            expect(await hold(false)).toBe('ok');
+            expect(await registered()).toEqual([false, false, false]);
+
+            // A reload drops the page that held them: nothing would answer.
+            // The app's routes are no files: it reloads from its index page.
+            expect(await hold(true)).toBe('ok');
+            expect(await registered()).toEqual([true, true, true]);
+            await page.goto(
+                await page.evaluate(
+                    () => new URL('index.html', document.baseURI).href
+                )
+            );
+            await expect
+                .poll(registered, { timeout: 15_000 })
+                .toEqual([false, false, false]);
         } finally {
             await closeElectronApp(app);
         }

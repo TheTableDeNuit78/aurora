@@ -5,6 +5,12 @@ import type {
     ElectronDownloadItem,
 } from './libs/shared/interfaces/src/lib/electron-api.interface';
 
+declare module 'video.js' {
+    export interface VideoJsPlayer {
+        hlsQualitySelector(options?: Record<string, unknown>): void;
+    }
+}
+
 declare global {
     type ElectronDbOperationEvent = ElectronBridgeDbOperationEvent;
 

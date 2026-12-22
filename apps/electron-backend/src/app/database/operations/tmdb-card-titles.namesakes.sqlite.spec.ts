@@ -97,12 +97,10 @@ it('gives the pass the provider poster and asks the older misses again once', ()
     `);
 
     expect(Number.isNaN(Date.parse(out['staleBefore'] as string))).toBe(false);
-    // S2-17-hq, -ligature, -sigle, 3B-TITRES-TMDB (every poster, the English
-    // search; its code done at 09:15 UTC on 3 Dec 2026), then 3B-P1P2-RECHERCHE
-    // (the part mark left out of the search; its code done at 04:28 UTC on
-    // 4 Dec 2026): the misses of the matcher before them are asked again too.
+    // S2-17-hq, -ligature, -sigle: the misses of the matcher before them are
+    // asked again too (the last of them committed at 04:22:15 UTC).
     expect(Date.parse(out['staleBefore'] as string)).toBeGreaterThanOrEqual(
-        Date.parse('2026-12-04T04:28:00.000Z')
+        Date.parse('2026-11-29T04:22:15.000Z')
     );
     // The TMDB poster of any of the title's rows, whatever the row order;
     // none at all (not a null) when the provider has only its own.

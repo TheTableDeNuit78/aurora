@@ -83,6 +83,11 @@ test.describe('Electron Remote Control', () => {
                 const page = app.mainWindow;
                 await openSettings(page);
                 await openSettingsSection(page, 'playback');
+                await selectSettingsOption(
+                    page,
+                    'select-video-player',
+                    'artplayer'
+                );
                 await enableRemoteControl(page, remotePort);
                 await saveSettings(page);
                 await waitForRemoteControlServer(request, remotePort);
@@ -322,7 +327,7 @@ test.describe('Electron Remote Control', () => {
         request,
     }) => {
         const remotePort = await reserveFreePort();
-        const channelName = 'Remote HTML5 Channel';
+        const channelName = 'Remote ArtPlayer Channel';
         const playlistFile = writeTemporaryM3uFile(
             dataDir,
             'remote-control-video.m3u',
@@ -330,7 +335,7 @@ test.describe('Electron Remote Control', () => {
                 {
                     groupTitle: 'Remote',
                     name: channelName,
-                    url: 'https://example.channels/remote-html5-player.m3u8',
+                    url: 'https://example.channels/remote-art-player.m3u8',
                 },
             ]
         );
@@ -339,6 +344,11 @@ test.describe('Electron Remote Control', () => {
         try {
             await openSettings(app.mainWindow);
             await openSettingsSection(app.mainWindow, 'playback');
+            await selectSettingsOption(
+                app.mainWindow,
+                'select-video-player',
+                'artplayer'
+            );
             await enableRemoteControl(app.mainWindow, remotePort);
             await saveSettings(app.mainWindow);
             await waitForRemoteControlServer(request, remotePort);
@@ -351,7 +361,7 @@ test.describe('Electron Remote Control', () => {
                 .click();
 
             const playerVideo = app.mainWindow
-                .locator('app-html-video-player video')
+                .locator('app-art-player video')
                 .first();
             await expect(playerVideo).toHaveCount(1, { timeout: 20000 });
             await waitForRemoteStatus(request, remotePort, (status) => {
@@ -376,10 +386,7 @@ test.describe('Electron Remote Control', () => {
             });
             await expect
                 .poll(() =>
-                    readMediaVolume(
-                        app.mainWindow,
-                        'app-html-video-player video'
-                    )
+                    readMediaVolume(app.mainWindow, 'app-art-player video')
                 )
                 .toBe(0.9);
         } finally {
@@ -470,6 +477,15 @@ test.describe('Electron Remote Control', () => {
         }
     });
 });
+
+async function selectSettingsOption(
+    page: Page,
+    selectTestId: string,
+    optionTestId: string
+): Promise<void> {
+    await page.getByTestId(selectTestId).click();
+    await page.getByTestId(optionTestId).click();
+}
 
 async function reserveFreePort(): Promise<number> {
     return new Promise((resolve, reject) => {

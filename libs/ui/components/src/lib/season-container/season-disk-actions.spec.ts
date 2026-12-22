@@ -1,6 +1,5 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
     SeasonDownloadCoordinator,
@@ -16,7 +15,7 @@ import type {
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { type Observable, of, Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { SERIES_MENU_ACTION } from '../detail-ui/series-hero.state';
 import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
 import { commonFolder, tallySeasonDisk } from './season-disk-actions';
@@ -81,11 +80,7 @@ describe('SeasonDiskActions (C262)', () => {
         null
     );
     let dialogAnswer: 'trash' | 'permanent' | undefined;
-    // The real parameters (component, config): the test reads the config.
-    const open = jest.fn<
-        { afterClosed: () => Observable<typeof dialogAnswer> },
-        Parameters<MatDialog['open']>
-    >(() => ({ afterClosed: () => of(dialogAnswer) }));
+    const open = jest.fn(() => ({ afterClosed: () => of(dialogAnswer) }));
     const removeFile = jest.fn<
         Promise<ElectronDownloadFileSheetResult>,
         [number, 'trash' | 'permanent']

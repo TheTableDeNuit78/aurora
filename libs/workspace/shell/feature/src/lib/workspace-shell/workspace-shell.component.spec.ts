@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { filter, of, Subject } from 'rxjs';
+import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     NavigationEnd,
@@ -55,8 +56,7 @@ class MockWorkspaceShellServerBannerComponent {}
 /** The single top bar: it carries the header, and nothing else projected. */
 @Component({
     selector: 'app-workspace-shell-rail',
-    template:
-        '<ng-content select="app-workspace-shell-header" /><ng-content />',
+    template: '<ng-content select="app-workspace-shell-header" /><ng-content />',
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: true,
 })
@@ -282,6 +282,12 @@ async function renderShell(
                     {
                         provide: WorkspaceKeyboardShortcutsService,
                         useClass: MockWorkspaceKeyboardShortcutsService,
+                    },
+                    {
+                        provide: EmbeddedMpvOverlayVisibilityService,
+                        useValue: {
+                            acquireExternalModalSurface: () => () => undefined,
+                        },
                     },
                     // The drawer is root-provided, as in the app: the shell
                     // and `WorkspaceModalCoverService` read the same one.
@@ -652,88 +658,6 @@ describe('WorkspaceShellComponent', () => {
             define('matchMedia', saved.matchMedia);
             define('IntersectionObserver', saved.observer);
         }
-    });
-
-    // Hugo, 1 Dec 2026 at 14:13 (« Direct il y a encore un bloc noir »):
-    // Direct runs under the bar as Films does, but nothing ever passes under
-    // it there — its page never scrolls, only its grid and its column, each
-    // in its own box below its header (T12 D3). The bar rests there, as on
-    // the pages below it (C263 a); over Films, whose page scrolls under it,
-    // it keeps its own background.
-    it('rests the bar over Direct, where nothing passes under it, not over Films', async () => {
-        const facade = new MockWorkspaceShellFacade();
-        const fixture = await renderShell(facade);
-        const shell = (): HTMLElement =>
-            fixture.nativeElement.querySelector('.workspace-shell');
-        const rail = child(fixture, MockWorkspaceShellRailComponent);
-        const layout = TestBed.inject(CatalogShowcaseLayoutService);
-
-        // Direct: laid out under the bar, its column under its header, and
-        // the bar at rest — no background of its own in Aurora.
-        layout.active.set(true);
-        layout.fixedLead.set(true);
-        layout.leadHeight.set(180);
-        fixture.detectChanges();
-        expect(shell().classList).toContain('catalog-showcase');
-        expect(shell().classList).toContain('catalog-showcase--fixed');
-        expect(rail.overContent()).toBe(false);
-        expect(rail.overShowcase()).toBe(false);
-
-        // Films: its page scrolls under the bar, which keeps its background
-        // and blur over it, as before.
-        layout.fixedLead.set(false);
-        fixture.detectChanges();
-        expect(shell().classList).not.toContain('catalog-showcase--fixed');
-        expect(rail.overContent()).toBe(true);
-
-        // Back on Direct: at rest again; the page left, still at rest.
-        layout.fixedLead.set(true);
-        fixture.detectChanges();
-        expect(rail.overContent()).toBe(false);
-        layout.active.set(false);
-        layout.fixedLead.set(false);
-        fixture.detectChanges();
-        expect(shell().classList).not.toContain('catalog-showcase');
-        expect(rail.overContent()).toBe(false);
-    });
-
-    // C276 a (Hugo, 1 Dec 2026 at 17:49, « 276 A »): Films during a search
-    // has no showcase at its top, its title 20px under the bar — the bar
-    // rests until the title goes under it, then takes its background back.
-    it('rests the bar over Films while its top is clear of it, not once the page scrolls under (C276 a)', async () => {
-        const facade = new MockWorkspaceShellFacade();
-        const fixture = await renderShell(facade);
-        const rail = child(fixture, MockWorkspaceShellRailComponent);
-        const layout = TestBed.inject(CatalogShowcaseLayoutService);
-        const films = {};
-        const series = {};
-
-        layout.active.set(true);
-        layout.leadHeight.set(120);
-        fixture.detectChanges();
-        expect(rail.overContent()).toBe(true);
-
-        layout.setTopClear(films, true);
-        fixture.detectChanges();
-        expect(rail.overContent()).toBe(false);
-        expect(rail.overShowcase()).toBe(false);
-
-        // Scrolled: the title under the bar, its background and blur back.
-        layout.setTopClear(films, false);
-        fixture.detectChanges();
-        expect(rail.overContent()).toBe(true);
-
-        // Films left for Series, both reporting a moment: one leaving never
-        // darkens the bar over the other.
-        layout.setTopClear(films, true);
-        layout.setTopClear(series, true);
-        layout.setTopClear(films, false);
-        fixture.detectChanges();
-        expect(rail.overContent()).toBe(false);
-        layout.setTopClear(series, false);
-        layout.active.set(false);
-        fixture.detectChanges();
-        expect(rail.overContent()).toBe(false);
     });
 
     // The old Aurora's Films (Hugo, 17 Nov 2026 at 13:22: "films on garde

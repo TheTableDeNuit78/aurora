@@ -235,7 +235,6 @@ describe('VodDetailsRouteComponent', () => {
         selectedItem.set({
             stream_id: 650020,
             info: { name: 'Movie', tmdb_id: 603 },
-            movie_data: { stream_id: 650020, name: 'FR - Movie (1999)' },
         } as unknown as XtreamVodDetails);
         fixture.detectChanges();
         const menu = fixture.debugElement.query(
@@ -247,9 +246,6 @@ describe('VodDetailsRouteComponent', () => {
                 playlistId: 'source-a',
                 mediaType: 'movie',
                 itemId: '650020',
-                // C204 d: the list's name (the card's), not TMDB's or the
-                // sheet's: the choice is kept for every copy of it.
-                title: 'FR - Movie (1999)',
             },
             title: 'Movie',
             tmdbId: 603,

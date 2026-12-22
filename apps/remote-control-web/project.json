@@ -14,11 +14,6 @@
         "build": {
             "executor": "@angular/build:application",
             "outputs": ["{options.outputPath}"],
-            "inputs": [
-                "production",
-                "^production",
-                "{workspaceRoot}/apps/web/src/assets/i18n/**/*"
-            ],
             "defaultConfiguration": "production",
             "options": {
                 "outputPath": "dist/apps/remote-control-web",

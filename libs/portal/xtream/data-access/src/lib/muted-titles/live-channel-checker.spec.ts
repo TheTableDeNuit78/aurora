@@ -15,8 +15,6 @@ import {
     liveRecheckOrder,
     liveScreensCandidates,
 } from './live-check-rules';
-import { liveRecheckMaxPerRound } from './live-check-pace';
-import { liveShownChannels } from './live-check-shown';
 import { liveAskBusy } from './live-ask-lock';
 import { LiveRefusalStreaks } from './live-refusal-streaks';
 import { LIVE_SWEEP_FIRST_DELAY_MS } from './live-muted-sweep';
@@ -56,14 +54,6 @@ describe('liveRecheckOrder', () => {
             LIVE_RECHECK_MAX_PER_ROUND
         );
     });
-
-    it('C363 b: a round asks one channel on an account of one place, the usual few otherwise', () => {
-        expect(liveRecheckMaxPerRound(true)).toBe(1);
-        expect(liveRecheckMaxPerRound(false)).toBe(LIVE_RECHECK_MAX_PER_ROUND);
-        expect(liveRecheckMaxPerRound(undefined)).toBe(
-            LIVE_RECHECK_MAX_PER_ROUND
-        );
-    });
 });
 
 describe('liveScreensCandidates', () => {
@@ -98,19 +88,6 @@ describe('liveScreensCandidates', () => {
     });
 });
 
-describe('liveShownChannels', () => {
-    it('takes every list of every screen of the account, and nothing else (C239 b)', () => {
-        expect([
-            ...liveShownChannels([
-                { visible: [1, 2], ahead: [3], extras: [4] },
-                { visible: [2, 5] },
-                {},
-            ]),
-        ]).toEqual([1, 2, 3, 4, 5]);
-        expect(liveShownChannels([]).size).toBe(0);
-    });
-});
-
 describe('liveCheckCredentials', () => {
     it('keeps an account’s login, its blank user agent left out', () => {
         const blank: LiveCheckAccount = {
@@ -140,8 +117,6 @@ describe('LiveChannelChecker (3R-T1)', () => {
     >;
     let cached: { xtream_id: number; title: string }[];
     let probeMs: number;
-    // C362 c: 2 places, the minute recheck; '1' paces it at 5 min.
-    let seats: string;
 
     const create = () => {
         const checker = TestBed.inject(LiveChannelChecker);
@@ -164,7 +139,6 @@ describe('LiveChannelChecker (3R-T1)', () => {
         downloads = signal([]);
         cached = [];
         probeMs = 100;
-        seats = '2';
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -219,8 +193,8 @@ describe('LiveChannelChecker (3R-T1)', () => {
                     useValue: {
                         getAccountInfo: jest.fn(async () => ({
                             user_info: {
-                                active_cons: room ? '0' : seats,
-                                max_connections: seats,
+                                active_cons: room ? '0' : '1',
+                                max_connections: '1',
                             },
                         })),
                     },
@@ -344,11 +318,6 @@ describe('LiveChannelChecker (3R-T1)', () => {
         const probe = TestBed.inject(StreamProbeService).probe as jest.Mock;
         const cut = probe.mock.calls[0]?.[4] as AbortSignal | undefined;
         expect(cut?.aborted).toBe(false);
-        // C361 a: the round waits 25 s for a dead channel's late « 200 ».
-        expect(probe.mock.calls[0]?.[3]).toEqual({
-            detectEmptyBody: true,
-            waitMs: 25_000,
-        });
         playing.set(['http://provider.test/live/u/p/5.ts']);
         TestBed.flushEffects();
         expect(cut?.aborted).toBe(true);
@@ -452,7 +421,7 @@ describe('LiveChannelChecker (3R-T1)', () => {
         expect(probed).toEqual([1, 2]);
     });
 
-    it('asks nothing without a free place, or while a download pulls from the account', async () => {
+    it('asks nothing without a free place, while hidden, or while a download pulls from the account', async () => {
         const checker = create();
         room = false;
         checker.show('direct', account, { visible: [1] });
@@ -480,86 +449,6 @@ describe('LiveChannelChecker (3R-T1)', () => {
         expect([...readMutedTitleIds('acc', 'live')]).toEqual([1]);
         await pass(LIVE_RECHECK_EVERY_MS);
         expect(probed.slice(4)).toEqual([1]);
-    });
-
-    it('C362 c: on an account of one place, the muted channels are asked again every 5 minutes once the plan is read', async () => {
-        seats = '1';
-        const checker = create();
-        answers.set(1, 'muted');
-        checker.show('direct', account, { visible: [1] });
-        await pass(LIVE_SWEEP_FIRST_DELAY_MS + 2_000);
-        expect(probed).toEqual([1]);
-        // The first recheck was set before the plan was read: a minute.
-        await pass(LIVE_RECHECK_EVERY_MS);
-        expect(probed).toEqual([1, 1]);
-        await pass(4 * MIN);
-        expect(probed).toEqual([1, 1]);
-        await pass(MIN);
-        expect(probed).toEqual([1, 1, 1]);
-    });
-
-    it('C362 c: on one place, a channel refused once still has its 2nd ask within the minute (C255 b)', async () => {
-        seats = '1';
-        const checker = create();
-        answers.set(1, 'muted');
-        checker.show('direct', account, { visible: [1] });
-        await pass(LIVE_SWEEP_FIRST_DELAY_MS + 2_000);
-        await pass(LIVE_RECHECK_EVERY_MS);
-        expect(probed).toEqual([1, 1]);
-        // The next recheck is 5 minutes away; a channel shown now is refused.
-        answers.set(5, 'refused');
-        checker.show('direct', account, { visible: [1, 5] });
-        await pass(2_000);
-        expect(probed).toEqual([1, 1, 5]);
-        expect(readMutedTitleIds('acc', 'live').has(5)).toBe(false);
-        await pass(LIVE_RECHECK_EVERY_MS);
-        expect(probed.slice(3)).toContain(5);
-        expect(readMutedTitleIds('acc', 'live').has(5)).toBe(true);
-    });
-
-    it('C363 b: on an account of one place, a recheck round asks one muted channel, each in turn', async () => {
-        seats = '1';
-        const checker = create();
-        for (const id of [1, 2, 3]) answers.set(id, 'muted');
-        checker.show('direct', account, { visible: [1, 2, 3] });
-        await pass(LIVE_SWEEP_FIRST_DELAY_MS + 5_000);
-        expect(probed).toEqual([1, 2, 3]);
-        await pass(LIVE_RECHECK_EVERY_MS);
-        expect(probed.slice(3)).toEqual([1]);
-        await pass(5 * MIN);
-        expect(probed.slice(3)).toEqual([1, 2]);
-        await pass(5 * MIN);
-        expect(probed.slice(3)).toEqual([1, 2, 3]);
-        expect([...readMutedTitleIds('acc', 'live')].sort()).toEqual([1, 2, 3]);
-    });
-
-    it('C363 b: on two places, a recheck round still asks every muted channel shown', async () => {
-        const checker = create();
-        for (const id of [1, 2, 3]) answers.set(id, 'muted');
-        checker.show('direct', account, { visible: [1, 2, 3] });
-        await pass(LIVE_SWEEP_FIRST_DELAY_MS + 5_000);
-        await pass(LIVE_RECHECK_EVERY_MS);
-        expect(probed.slice(3)).toEqual([1, 2, 3]);
-    });
-
-    it('C370 D: behind another window or minimised, Aurora asks as in front, its muted channels again each minute', async () => {
-        // Minimised (or covered): the page is hidden, another app has the
-        // focus — Hugo, 5 Dec 2026 at 20:10: « fait D quand meme ».
-        const hidden = jest
-            .spyOn(document, 'visibilityState', 'get')
-            .mockReturnValue('hidden');
-        try {
-            const checker = create();
-            answers.set(1, 'muted');
-            window.dispatchEvent(new Event('blur'));
-            checker.show('direct', account, { visible: [1, 2] });
-            await pass(LIVE_SWEEP_FIRST_DELAY_MS + 2_000);
-            expect(probed).toEqual([1, 2]);
-            await pass(LIVE_RECHECK_EVERY_MS);
-            expect(probed.slice(2)).toEqual([1]);
-        } finally {
-            hidden.mockRestore();
-        }
     });
 
     it('C235 a: a channel marked muted by a click, not by the checker, is asked again within a minute', async () => {
@@ -590,154 +479,6 @@ describe('LiveChannelChecker (3R-T1)', () => {
         expect(probed.slice(2)).toEqual([3, 1]);
         await pass(3 * LIVE_RECHECK_EVERY_MS);
         expect(probed.filter((id) => id === 2)).toHaveLength(1);
-    });
-
-    // 3R-SONDE-SURVIT-DIRECT (C239 b; measured in the exe on 5 Dec 2026: the
-    // account's place stayed taken ~96 s after Direct was left): a screen that
-    // goes takes the asks of what it alone showed with it.
-    it('3R-SONDE-SURVIT-DIRECT: a screen that goes cuts the ask of a channel no other screen shows; nothing more is asked', async () => {
-        const checker = create();
-        probeMs = 20_000;
-        checker.show('direct', account, { visible: [1, 2, 3] });
-        await until(1);
-        checker.hide('direct');
-        expect(probeSignal(0)?.aborted).toBe(true);
-        await pass(10 * MIN);
-        expect(probed).toEqual([1]);
-        // Cut, it was not asked: it stays due.
-        expect(checker.askedAt('acc').has(1)).toBe(false);
-        expect(liveAskBusy('acc')).toBe(false);
-    });
-
-    it('3R-SONDE-SURVIT-DIRECT: the ask of a channel another screen still shows goes on; one only the screen gone showed is never asked', async () => {
-        const checker = create();
-        checker.show('home', account, { visible: [1] });
-        checker.show('direct', account, { visible: [1, 2] });
-        probeMs = 20_000;
-        await until(1);
-        expect(probed[0]).toBe(1);
-        checker.hide('direct');
-        expect(probeSignal(0)?.aborted).toBe(false);
-        await pass(10 * MIN);
-        expect(probed).toEqual([1]);
-        expect(checker.checked('acc', 1)).toBe(true);
-        expect(liveAskBusy('acc')).toBe(false);
-    });
-
-    it('3R-SONDE-SURVIT-DIRECT: a screen that goes cuts the minute recheck under way; the muted channels after it are not asked', async () => {
-        const checker = create();
-        for (const id of [1, 2, 3]) answers.set(id, 'muted');
-        checker.show('direct', account, { visible: [1, 2, 3] });
-        await pass(LIVE_SWEEP_FIRST_DELAY_MS + 3_000);
-        expect(probed).toEqual([1, 2, 3]);
-        probeMs = 20_000;
-        // The recheck asks 1, then would ask 2 and 3.
-        await until(4);
-        expect(probed[3]).toBe(1);
-        checker.hide('direct');
-        expect(probeSignal(3)?.aborted).toBe(true);
-        await pass(10 * MIN);
-        expect(probed).toHaveLength(4);
-        // Its verdict dropped: 1 keeps its ⚠.
-        expect([...readMutedTitleIds('acc', 'live')]).toEqual([1, 2, 3]);
-        expect(liveAskBusy('acc')).toBe(false);
-    }, 20_000);
-
-    it('3R-SONDE-SURVIT-DIRECT: the minute recheck under way goes on with the muted channels another screen shows, and only them', async () => {
-        const checker = create();
-        for (const id of [1, 2, 3]) answers.set(id, 'muted');
-        // Home first: the round asks 3, 1, 2, and the recheck the same.
-        checker.show('home', account, { visible: [3] });
-        checker.show('direct', account, { visible: [1, 2, 3] });
-        await pass(LIVE_SWEEP_FIRST_DELAY_MS + 3_000);
-        expect(probed).toEqual([3, 1, 2]);
-        probeMs = 20_000;
-        await until(4);
-        expect(probed[3]).toBe(3);
-        checker.hide('direct');
-        // Home still shows 3: its ask goes on; 1 and 2, next in the line,
-        // are shown no more.
-        expect(probeSignal(3)?.aborted).toBe(false);
-        probeMs = 100;
-        await pass(10 * MIN);
-        expect(probed.slice(3).filter((id) => id !== 3)).toEqual([]);
-        expect(probed.slice(3)).toContain(3);
-        // Asked again by the rechecks after Direct went.
-        expect(probed.slice(4)).toContain(3);
-        expect(liveAskBusy('acc')).toBe(false);
-    }, 20_000);
-
-    it('3R-SONDE-SURVIT-DIRECT: the screen back, the channel cut is asked again (it stayed due)', async () => {
-        const checker = create();
-        probeMs = 20_000;
-        checker.show('direct', account, { visible: [1, 2, 3] });
-        await until(1);
-        checker.hide('direct');
-        await pass(10 * MIN);
-        expect(probed).toEqual([1]);
-        checker.show('direct', account, { visible: [1, 2, 3] });
-        probeMs = 100;
-        await until(2);
-        expect(probed[1]).toBe(1);
-        await pass(5_000);
-        expect(probed).toEqual([1, 1, 2, 3]);
-        expect(liveAskBusy('acc')).toBe(false);
-    });
-
-    // 3R-SONDE-CHANGE-COMPTE (the 5th window, 5 Dec 2026): Direct went from
-    // one account to another without leaving the first (`show(key, B)`), and
-    // the ask under way on the first went on — its place kept up to 25 s.
-    const other: LiveCheckAccount = {
-        id: 'other',
-        serverUrl: 'http://provider.test',
-        username: 'v',
-        password: 'q',
-    };
-
-    it('3R-SONDE-CHANGE-COMPTE: a screen that shows another account cuts the ask of the one it showed, which asks no more; the new one is asked', async () => {
-        const checker = create();
-        probeMs = 20_000;
-        checker.show('direct', account, { visible: [1, 2, 3] });
-        await until(1);
-        checker.show('direct', other, { visible: [7, 8] });
-        expect(probeSignal(0)?.aborted).toBe(true);
-        probeMs = 100;
-        await pass(10 * MIN);
-        expect(probed.filter((id) => id === 2 || id === 3)).toEqual([]);
-        expect(probed.slice(1, 3)).toEqual([7, 8]);
-        // Cut, 1 was not asked: it stays due on the first account.
-        expect(checker.askedAt('acc').has(1)).toBe(false);
-        expect(checker.checked('other', 7)).toBe(true);
-        expect(liveAskBusy('acc')).toBe(false);
-    });
-
-    it('3R-SONDE-CHANGE-COMPTE: the same account shown anew (its tiles moved) keeps the ask under way', async () => {
-        const checker = create();
-        probeMs = 20_000;
-        checker.show('direct', account, { visible: [1, 2, 3] });
-        await until(1);
-        checker.show('direct', account, { visible: [1, 4] });
-        expect(probeSignal(0)?.aborted).toBe(false);
-        await pass(25_000);
-        expect(checker.checked('acc', 1)).toBe(true);
-        // Gone, the ask under way (4) is cut: nothing left holding the lock.
-        checker.hide('direct');
-        await pass(1_000);
-        expect(liveAskBusy('acc')).toBe(false);
-    });
-
-    it('3R-SONDE-CHANGE-COMPTE: a screen that knows its accounts by their id alone cuts the same way', async () => {
-        const checker = create();
-        checker.setAccounts([account, other]);
-        probeMs = 20_000;
-        checker.showById('favorites', 'acc', { visible: [1, 2] });
-        await pass(LIVE_SWEEP_FIRST_DELAY_MS + 1_000);
-        expect(probed).toEqual([1]);
-        checker.showById('favorites', 'other', { visible: [7] });
-        expect(probeSignal(0)?.aborted).toBe(true);
-        probeMs = 100;
-        await pass(10 * MIN);
-        expect(probed).toEqual([1, 7]);
     });
 
     it('C239 b: the accounts alone ask nothing — no channel of his country while no screen shows it', async () => {

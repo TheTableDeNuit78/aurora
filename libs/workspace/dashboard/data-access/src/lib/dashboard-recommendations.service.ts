@@ -162,13 +162,9 @@ export class DashboardRecommendationsService {
      */
     readonly items = computed(() => {
         const { candidates, matches } = this.loaded();
-        // An account being deleted, or gone, leaves at once: its titles are
-        // no card (3B-SUPPR-COMPTE-RAILS).
         const visible = buildRecommendationItems(
             candidates,
-            matches.filter((match) =>
-                this.data.isPresentSource(match.playlistId)
-            ),
+            matches,
             MAX_ITEMS
         );
         return visible.length < MIN_RECOMMENDATION_MATCHES ? [] : visible;

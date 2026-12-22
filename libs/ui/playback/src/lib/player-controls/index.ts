@@ -1,6 +1,7 @@
 export * from './player-controls.model';
 export * from './player-channel-recall';
 export * from './player-channel-zap';
+export * from './controls-intro';
 export * from './controls-resume';
 export * from './controls-pause-screen';
 export * from './controls-title-memory';

@@ -34,10 +34,6 @@ function setup(
     answer: boolean | undefined = false,
     downloads: DownloadItem[] = []
 ) {
-    // C319 b: the stream service reads the stops on disk when it is made —
-    // each setup is an app that knows nothing yet, not the previous one
-    // reopened (that case: playing-streams.service.spec.ts).
-    localStorage.removeItem('aurora-stopped-streams');
     const getAccountInfo = jest.fn().mockResolvedValue({
         user_info: userInfo,
     });

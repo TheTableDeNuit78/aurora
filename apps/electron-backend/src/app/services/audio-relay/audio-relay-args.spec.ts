@@ -2,7 +2,6 @@ import {
     AUDIO_RELAY_FRAGMENT_MICROSECONDS,
     buildAudioRelayArgs,
     buildAudioRelayProbeArgs,
-    buildAudioRelayTsArgs,
     normalizeRelayStart,
 } from './audio-relay-args';
 
@@ -12,45 +11,6 @@ function after(args: string[], flag: string): string | undefined {
     const index = args.indexOf(flag);
     return index >= 0 ? args[index + 1] : undefined;
 }
-
-describe('buildAudioRelayTsArgs (a DLNA TV: MPEG-TS it can jump in)', () => {
-    it('the same input as the MP4 — headers, reconnect, -ss before -i, picture copied, sound AAC — then MPEG-TS on stdout', () => {
-        const source = {
-            url: URL,
-            userAgent: 'VLC/3.0',
-            referer: 'http://panel.example/',
-        };
-        for (const start of [0, 300]) {
-            const ts = buildAudioRelayTsArgs(source, start);
-            const mp4 = buildAudioRelayArgs(source, start);
-            // Everything up to -dn is the same command.
-            const input = mp4.slice(0, mp4.indexOf('-dn') + 1);
-            expect(ts.slice(0, input.length)).toEqual(input);
-            expect(after(ts, '-f')).toBe('mpegts');
-            expect(ts[ts.length - 1]).toBe('pipe:1');
-            expect(ts).not.toContain('-movflags');
-        }
-    });
-
-    it("its clock shifted by the start, so the TV reads the film's own time after a jump (0:05:00 read 0:05:04, 16:01); none from the start", () => {
-        expect(buildAudioRelayTsArgs({ url: URL }, 0)).not.toContain(
-            '-output_ts_offset'
-        );
-        const jumped = buildAudioRelayTsArgs({ url: URL }, 300.4567);
-        expect(after(jumped, '-ss')).toBe('300.457');
-        expect(after(jumped, '-output_ts_offset')).toBe('300.457');
-        // An output option: after -i, before -f.
-        expect(jumped.indexOf('-output_ts_offset')).toBeGreaterThan(
-            jumped.indexOf('-i')
-        );
-        expect(jumped.indexOf('-output_ts_offset')).toBeLessThan(
-            jumped.indexOf('-f')
-        );
-        expect(buildAudioRelayTsArgs({ url: URL }, Number.NaN)).not.toContain(
-            '-ss'
-        );
-    });
-});
 
 describe('buildAudioRelayArgs', () => {
     it('copies the picture, turns the sound into AAC stereo and writes fragmented MP4 to stdout', () => {
@@ -64,32 +24,6 @@ describe('buildAudioRelayArgs', () => {
         expect(args[args.length - 1]).toBe('pipe:1');
         expect(args).toEqual(
             expect.arrayContaining(['-map', '0:v:0?', '-map', '0:a:0?'])
-        );
-    });
-
-    it('C288: for the PC player, every sound track (0:a?), each in AAC stereo; the rest of the command unchanged', () => {
-        for (const start of [0, 300]) {
-            const first = buildAudioRelayArgs({ url: URL }, start);
-            const every = buildAudioRelayArgs({ url: URL }, start, true);
-            expect(every).toEqual(
-                expect.arrayContaining(['-map', '0:v:0?', '-map', '0:a?'])
-            );
-            expect(every).not.toContain('0:a:0?');
-            // `-c:a aac -ac 2` with no stream index applies to every track.
-            expect(after(every, '-c:a')).toBe('aac');
-            expect(after(every, '-ac')).toBe('2');
-            expect(
-                every.map((arg) => (arg === '0:a?' ? '0:a:0?' : arg))
-            ).toEqual(first);
-        }
-    });
-
-    it('C288: the TV keeps its first sound track only — MPEG-TS, and the MP4 by default (its server leaves it off)', () => {
-        expect(buildAudioRelayTsArgs({ url: URL }, 0)).toContain('0:a:0?');
-        expect(buildAudioRelayTsArgs({ url: URL }, 0)).not.toContain('0:a?');
-        expect(buildAudioRelayArgs({ url: URL }, 0)).toContain('0:a:0?');
-        expect(buildAudioRelayArgs({ url: URL }, 0, false)).not.toContain(
-            '0:a?'
         );
     });
 
@@ -214,95 +148,5 @@ describe('normalizeRelayStart', () => {
         [61.23456, 61.235],
     ])('%p → %p', (input, expected) => {
         expect(normalizeRelayStart(input)).toBe(expected);
-    });
-});
-
-describe('buildAudioRelayArgs with subtitle tracks (C291 b)', () => {
-    const source = {
-        url: URL,
-        userAgent: 'VLC/3.0',
-        referer: 'http://panel.example/',
-    };
-    const tracks = [
-        { index: 0, language: 'fre', title: '' },
-        { index: 2, language: 'eng', title: 'SDH' },
-    ];
-
-    it("the MP4 output never changes; one WebVTT output per track, in order, on pipe:3, pipe:4…, on the film's clock", () => {
-        const args = buildAudioRelayArgs(source, 61.3, true, tracks);
-        const end = args.indexOf('pipe:1');
-        expect(args.slice(0, end + 1)).toEqual(
-            buildAudioRelayArgs(source, 61.3, true)
-        );
-        expect(args.slice(end + 1)).toEqual([
-            '-map',
-            '0:s:0?',
-            '-c:s',
-            'webvtt',
-            '-output_ts_offset',
-            '61.3',
-            '-flush_packets',
-            '1',
-            '-f',
-            'webvtt',
-            'pipe:3',
-            '-map',
-            '0:s:2?',
-            '-c:s',
-            'webvtt',
-            '-output_ts_offset',
-            '61.3',
-            '-flush_packets',
-            '1',
-            '-f',
-            'webvtt',
-            'pipe:4',
-        ]);
-    });
-
-    it('without tracks, the command of before, to the byte; from the start, the offset is 0', () => {
-        for (const start of [0, 300]) {
-            expect(buildAudioRelayArgs(source, start, true, [])).toEqual(
-                buildAudioRelayArgs(source, start, true)
-            );
-            expect(buildAudioRelayArgs(source, start, false, [])).toEqual(
-                buildAudioRelayArgs(source, start)
-            );
-        }
-        const fromStart = buildAudioRelayArgs(
-            source,
-            0,
-            true,
-            tracks.slice(0, 1)
-        );
-        expect(fromStart.slice(fromStart.indexOf('pipe:1') + 1)).toEqual([
-            '-map',
-            '0:s:0?',
-            '-c:s',
-            'webvtt',
-            '-output_ts_offset',
-            '0',
-            '-flush_packets',
-            '1',
-            '-f',
-            'webvtt',
-            'pipe:3',
-        ]);
-        // The start as `-ss` has it: whole milliseconds.
-        const jumped = buildAudioRelayArgs(source, 300.4567, true, tracks);
-        expect(after(jumped, '-ss')).toBe('300.457');
-        expect(after(jumped, '-output_ts_offset')).toBe('300.457');
-    });
-
-    it('16 outputs at most, the last on pipe:18', () => {
-        const many = Array.from({ length: 20 }, (_, index) => ({
-            index,
-            language: 'eng',
-            title: '',
-        }));
-        const args = buildAudioRelayArgs(source, 0, true, many);
-        expect(args.filter((arg) => arg === 'webvtt')).toHaveLength(32);
-        expect(args[args.length - 1]).toBe('pipe:18');
-        expect(args).not.toContain('pipe:19');
     });
 });

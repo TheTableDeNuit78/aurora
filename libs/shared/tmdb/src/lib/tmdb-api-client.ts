@@ -115,22 +115,6 @@ export class TmdbApiClient {
     }
 
     /**
-     * C204 c: a film with its credits, nothing else appended — its directors
-     * and its runtime, what parts namesakes a provider's sheet describes, for
-     * the French-names pass (`partNamesakes`). Neither depends on a language.
-     */
-    async getMovieWithCredits(
-        tmdbId: number,
-        apiKey: string
-    ): Promise<TmdbMovieDetails> {
-        return this.request<TmdbMovieDetails>(
-            `/movie/${tmdbId}`,
-            { append_to_response: 'credits' },
-            apiKey
-        );
-    }
-
-    /**
      * A film alone, nothing appended (C161 c, Hugo, 28 Nov 2026 at 01:30:
      * « 161 C »): its name and its poster in one language, for a card the
      * French-names pass matched before its poster was kept — the series'
@@ -163,24 +147,6 @@ export class TmdbApiClient {
             { language },
             apiKey
         );
-    }
-
-    /**
-     * 3B-TITRES-TMDB: every poster file TMDB keeps for one title, in every
-     * language (« /abc.jpg ») — no language asked, so none is left out. The
-     * card names' pass reads it only to part namesakes by a provider's poster.
-     */
-    async getPosterFiles(
-        mediaType: 'movie' | 'tv',
-        tmdbId: number,
-        apiKey: string
-    ): Promise<string[]> {
-        const response = await this.request<{
-            posters?: { file_path?: string | null }[];
-        }>(`/${mediaType}/${tmdbId}/images`, {}, apiKey);
-        return (response.posters ?? [])
-            .map((poster) => poster.file_path ?? '')
-            .filter((file) => file !== '');
     }
 
     /** A saga and its films (idea 20): « Saga — … » under a film's sheet. */
@@ -249,43 +215,6 @@ export class TmdbApiClient {
             { language },
             apiKey
         );
-    }
-
-    /**
-     * C204 d (C312 b; Hugo, C260 1: « les homonymes avec leur affiche, leur
-     * année ET leur réalisateur »): who made a title, for the rows of
-     * « Corriger la correspondance TMDB » — a film's directors (its credits
-     * alone), a series' creators (the show alone), each once, in TMDB's
-     * order. Names are not translated: no language is asked.
-     */
-    async getMakers(
-        mediaType: 'movie' | 'tv',
-        tmdbId: number,
-        apiKey: string
-    ): Promise<string[]> {
-        type Person = { name?: string | null; job?: string | null };
-        const people =
-            mediaType === 'tv'
-                ? (
-                      await this.request<{ created_by?: Person[] }>(
-                          `/tv/${tmdbId}`,
-                          {},
-                          apiKey
-                      )
-                  ).created_by
-                : (
-                      await this.request<{ crew?: Person[] }>(
-                          `/movie/${tmdbId}/credits`,
-                          {},
-                          apiKey
-                      )
-                  ).crew?.filter((person) => person.job === 'Director');
-        const names: string[] = [];
-        for (const person of people ?? []) {
-            const name = person.name?.trim();
-            if (name && !names.includes(name)) names.push(name);
-        }
-        return names;
     }
 
     /**

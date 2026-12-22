@@ -197,15 +197,6 @@ export const routes: Routes = [
                         (c) => c.GlobalCollectionRouteComponent
                     ),
             },
-            // 3R-NOUVEAUTES-ECRAN (C369 3 B, C371): the page the new titles'
-            // message « Voir » opens.
-            {
-                path: 'new-titles',
-                loadComponent: () =>
-                    import('@iptvnator/portal/xtream/feature').then(
-                        (c) => c.XtreamNewTitlesPageComponent
-                    ),
-            },
             // R3, C215 a: an old address only, no page behind it.
             {
                 path: 'search',

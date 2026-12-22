@@ -148,28 +148,5 @@ describe('PortalChannelsListComponent — Direct’s ⚠', () => {
         fixture.componentRef.setInput('uncheckedIds', new Set());
         fixture.detectChanges();
         expect(unchecked()).toEqual([false, false]);
-
-        // 3R-CASE-ROND-SONDE: the channel whose start waits carries the
-        // spinner on its row, by its provider id; started, it leaves.
-        const starting = () =>
-            fixture.debugElement
-                .queryAll(By.directive(ChannelListItemComponent))
-                .map((row) =>
-                    (
-                        row.componentInstance as ChannelListItemComponent
-                    ).starting()
-                );
-        expect(starting()).toEqual([false, false]);
-        fixture.componentRef.setInput('startingIds', new Set(['2']));
-        fixture.detectChanges();
-        expect(starting()).toEqual([true, false]);
-        expect(
-            fixture.nativeElement.querySelectorAll(
-                '[data-test-id="channel-list-starting"]'
-            ).length
-        ).toBe(1);
-        fixture.componentRef.setInput('startingIds', new Set());
-        fixture.detectChanges();
-        expect(starting()).toEqual([false, false]);
     });
 });

@@ -8,40 +8,6 @@ import {
     waitForCondition,
 } from './with-content.feature.spec-helpers';
 
-/**
- * Hears a rejection left unhandled. With zone.js loaded, `Promise` is
- * zone's: node never hears its lost rejections, and jest's sandbox keeps a
- * spec's `process.on('unhandledRejection')` deaf anyway (its `process` is
- * a copy). zone.js calls this hook itself for each one whose zone lets the
- * error through (never inside an NgZone: it keeps it for onError). Only
- * zone's promises reach it: a native one (an `async` function left native)
- * is never heard here. The previous hook still hears each one; returns what
- * puts it back.
- */
-function listenToUnhandledRejections(
-    listener: (reason: unknown) => void
-): () => void {
-    const zone = (
-        globalThis as unknown as {
-            Zone?: { __symbol__(name: string): string; [key: string]: unknown };
-        }
-    ).Zone;
-    if (!zone) {
-        throw new Error('zone.js is not loaded: this guard would hear nothing');
-    }
-    const hook = zone.__symbol__('unhandledPromiseRejectionHandler');
-    const previous = zone[hook];
-    zone[hook] = function (this: unknown, reason: unknown): void {
-        listener(reason);
-        if (typeof previous === 'function') {
-            (previous as (reason: unknown) => void).call(this, reason);
-        }
-    };
-    return () => {
-        zone[hook] = previous;
-    };
-}
-
 jest.mock('@iptvnator/portal/shared/util', () => ({
     createLogger: () => ({
         debug: jest.fn(),
@@ -296,7 +262,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
     it('lets no read failure escape when the first read fails', async () => {
         const unhandled: unknown[] = [];
         const onUnhandled = (reason: unknown) => unhandled.push(reason);
-        const stopListening = listenToUnhandledRejections(onUnhandled);
+        process.on('unhandledRejection', onUnhandled);
         try {
             dataSource.getCachedContent.mockImplementation(
                 (_playlistId: string, type: StreamType) =>
@@ -317,7 +283,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
             expect(store.isContentInitialized()).toBe(false);
             expect(unhandled).toEqual([]);
         } finally {
-            stopListening();
+            process.off('unhandledRejection', onUnhandled);
         }
     });
 
@@ -509,7 +475,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
         it('lets a read that nobody took fail silently', async () => {
             const unhandled: unknown[] = [];
             const onUnhandled = (reason: unknown) => unhandled.push(reason);
-            const stopListening = listenToUnhandledRejections(onUnhandled);
+            process.on('unhandledRejection', onUnhandled);
             try {
                 await store.prefetchWarmContent('search');
                 store.releaseWarmContentPrefetch();
@@ -518,47 +484,8 @@ describe('withContent warm start reads the saved catalogs together', () => {
 
                 expect(unhandled).toEqual([]);
             } finally {
-                stopListening();
+                process.off('unhandledRejection', onUnhandled);
             }
         });
-    });
-});
-
-describe('listenToUnhandledRejections (the guard of these specs)', () => {
-    it('hears a rejection left unhandled while it listens, and only then', async () => {
-        // zone.js may write one line per planted rejection (zone-testing
-        // silences it today): kept quiet either way.
-        const error = jest
-            .spyOn(console, 'error')
-            .mockImplementation(() => undefined);
-        const heard = jest.fn();
-        // An outer listener stands for the hook found before: it must still
-        // hear both rejections, the one heard by `heard` too.
-        const outer = jest.fn();
-        const stopOuter = listenToUnhandledRejections(outer);
-        try {
-            const stopListening = listenToUnhandledRejections(heard);
-            try {
-                void Promise.reject(new Error('planted while listening'));
-                void Promise.reject(new Error('held')).catch(() => undefined);
-                await new Promise((resolve) => setTimeout(resolve));
-
-                expect(heard).toHaveBeenCalledTimes(1);
-                expect(String(heard.mock.calls[0]?.[0])).toContain(
-                    'planted while listening'
-                );
-            } finally {
-                stopListening();
-            }
-
-            void Promise.reject(new Error('planted after'));
-            await new Promise((resolve) => setTimeout(resolve));
-
-            expect(heard).toHaveBeenCalledTimes(1);
-            expect(outer).toHaveBeenCalledTimes(2);
-        } finally {
-            stopOuter();
-            error.mockRestore();
-        }
     });
 });

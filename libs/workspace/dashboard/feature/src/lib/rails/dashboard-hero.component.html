@@ -43,41 +43,6 @@
                             "
                             (error)="presenter.markImageFailed(backdropUrl)"
                         />
-                        <!-- C261: the title's second image (Films and Series),
-                             over the first with its framing and its slow zoom,
-                             faded in at half time. The image only once
-                             decoded: until then, the first one shows. Its
-                             frame is there from the start and carries the
-                             slow zoom, in step with the first image's. -->
-                        @if (secondImage.urlOf(slide.id); as second) {
-                            <div
-                                class="hero__second"
-                                [class.hero__second--again]="
-                                    secondImage.isAgain(slide.id)
-                                "
-                                [attr.data-test-id]="
-                                    $index === activeIndex()
-                                        ? 'dashboard-hero-second'
-                                        : null
-                                "
-                            >
-                                <div
-                                    class="hero__backdrop-image hero__second-frame"
-                                >
-                                    @if (secondImage.isReady(second)) {
-                                        <img
-                                            class="hero__second-image"
-                                            [src]="second"
-                                            alt=""
-                                            decoding="async"
-                                            (error)="
-                                                secondImage.markFailed(second)
-                                            "
-                                        />
-                                    }
-                                </div>
-                            </div>
-                        }
                         <!-- A channel logo is not a backdrop: it sits on the
                              right as the slide's artwork. A title's poster
                              only washes the stage, blurred. -->
@@ -485,14 +450,11 @@
                             >
                                 @if (slide.backdropUrl; as picture) {
                                     <img
-                                        [libHeroVignette]="picture"
-                                        [libHeroVignetteWide]="
-                                            slide.backdropSource === 'backdrop'
-                                        "
+                                        [src]="picture"
                                         alt=""
                                         decoding="async"
                                         loading="lazy"
-                                        (libHeroVignetteFailed)="
+                                        (error)="
                                             presenter.markImageFailed(picture)
                                         "
                                     />

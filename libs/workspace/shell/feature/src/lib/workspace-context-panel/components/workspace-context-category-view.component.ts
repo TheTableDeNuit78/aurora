@@ -18,8 +18,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { TranslatePipe } from '@ngx-translate/core';
-import { stripCategoryLabel } from '@iptvnator/shared/interfaces';
-import { groupCategoriesByPrefix } from './category-prefix-groups';
+import {
+    groupCategoriesByPrefix,
+    stripCategoryPrefix,
+} from './category-prefix-groups';
 import { WorkspaceContextErrorViewComponent } from './workspace-context-error-view.component';
 
 export interface WorkspaceCategoryViewItem {
@@ -125,7 +127,7 @@ export class WorkspaceContextCategoryViewComponent {
 
     /** A grouped category's name, without the prefix its header shows. */
     groupedName(item: WorkspaceCategoryViewItem): string {
-        return stripCategoryLabel(this.categoryName(item));
+        return stripCategoryPrefix(this.categoryName(item));
     }
 
     onCategoryKeydown(event: KeyboardEvent): void {

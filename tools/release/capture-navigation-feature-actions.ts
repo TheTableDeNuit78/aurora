@@ -34,6 +34,13 @@ async function openLibraryWatched(page: Page): Promise<void> {
 
 async function openDemoPlayback(page: Page): Promise<void> {
     await openSettingsSection(page, 'playback');
+    const player = page.locator('[data-test-id="select-video-player"]');
+    if (!(await player.innerText()).includes('HTML5')) {
+        await player.click();
+        await page.locator('[data-test-id="html5"]').click();
+        await page.locator('[data-test-id="save-settings"]').click();
+        await page.locator('[data-test-id="save-settings"]').waitFor({ state: 'hidden' });
+    }
     // A local generated H.264 slate, never a provider stream. Use MPEG-TS
     // segments so the normal M3U/HLS player path decodes it without overrides.
     const fixture = path.resolve('tools/release/fixtures/guide-demo.mpegts');

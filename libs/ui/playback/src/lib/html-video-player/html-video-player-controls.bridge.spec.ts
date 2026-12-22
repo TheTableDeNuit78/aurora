@@ -131,47 +131,6 @@ describe('HtmlVideoPlayerControlsBridge lifecycle', () => {
         bridge.destroy();
     });
 
-    it("passes the film's own subtitles to the menu, and its ask back (C301 step 2)", () => {
-        let filmState: 'offer' | 'loading' | null = 'offer';
-        const load = jest.fn(() => {
-            filmState = 'loading';
-        });
-        const adapter = new WebVideoControlsAdapter();
-        const bridge = new HtmlVideoPlayerControlsBridge({
-            video: createVideo({ duration: 87, seekableEnds: [80] }),
-            adapter,
-            isLive: () => false,
-            showCaptions: () => true,
-            filmSubtitles: { state: () => filmState, load },
-        });
-
-        bridge.attach();
-        bridge.setSource({ kind: 'native' });
-        expect(adapter.state().filmSubtitles).toBe('offer');
-
-        adapter.commands.loadFilmSubtitles?.();
-        expect(load).toHaveBeenCalledTimes(1);
-        // The command refreshes: the menu reads the search at once.
-        expect(adapter.state().filmSubtitles).toBe('loading');
-        bridge.destroy();
-    });
-
-    it('reads no film subtitles without the relay behind the player', () => {
-        const adapter = new WebVideoControlsAdapter();
-        const bridge = new HtmlVideoPlayerControlsBridge({
-            video: createVideo({ duration: 87, seekableEnds: [80] }),
-            adapter,
-            isLive: () => false,
-            showCaptions: () => true,
-        });
-
-        bridge.attach();
-        bridge.setSource({ kind: 'native' });
-        expect(adapter.state().filmSubtitles).toBeNull();
-        expect(() => adapter.commands.loadFilmSubtitles?.()).not.toThrow();
-        bridge.destroy();
-    });
-
     it('lets non-MPEG-TS sources fall back to the video duration', () => {
         const adapter = new WebVideoControlsAdapter();
         const bridge = new HtmlVideoPlayerControlsBridge({

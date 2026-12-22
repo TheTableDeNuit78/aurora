@@ -1,11 +1,13 @@
 import { computed } from '@angular/core';
 import { PortalCatalogFacade } from '@iptvnator/portal/shared/util';
 import { createCatalogWatchFilter } from './catalog-watch-filter';
+import { createCatalogHideWatched } from './catalog-hide-watched';
 
 /** Translation keys keep the catalog count reactive to language changes. */
 export function createCatalogItemSubtitle<C, I, S>(
     catalog: PortalCatalogFacade<C, I, S>,
-    watchFilter: ReturnType<typeof createCatalogWatchFilter>
+    watchFilter: ReturnType<typeof createCatalogWatchFilter>,
+    hideWatched: ReturnType<typeof createCatalogHideWatched>
 ) {
     return computed(() => {
         if (catalog.contentError?.())
@@ -20,6 +22,14 @@ export function createCatalogItemSubtitle<C, I, S>(
         if (catalog.isPaginatedContentLoading())
             return { key: 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING', params: {} };
         const count = catalog.categoryItemCount();
+        if (hideWatched.active())
+            return {
+                key: 'WORKSPACE.REFINE_HIDE_WATCHED_COUNT',
+                params: {
+                    shown: catalog.paginatedContent()?.length ?? 0,
+                    count,
+                },
+            };
         return {
             key:
                 count === 1

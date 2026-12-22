@@ -1,4 +1,8 @@
-import { groupCategoriesByPrefix } from './category-prefix-groups';
+import {
+    categoryPrefix,
+    groupCategoriesByPrefix,
+    stripCategoryPrefix,
+} from './category-prefix-groups';
 
 const names = (list: readonly { name: string }[]) => list.map((c) => c.name);
 const group = (list: string[]) =>
@@ -8,37 +12,30 @@ const group = (list: string[]) =>
     );
 
 describe('category prefix groups (C69 A, the old column, films.md § 1, § 2.4)', () => {
-    // How a name's label reads: `category-label.util.spec.ts` (C310).
+    it('reads the prefixes providers write: "FR - ", "EN | ", "|EU| ", "UK: "', () => {
+        expect(categoryPrefix('FR - Action')).toBe('FR');
+        expect(categoryPrefix('en | Drama')).toBe('EN');
+        expect(categoryPrefix('|EU| DAZN Sport')).toBe('EU');
+        expect(categoryPrefix(' | AR | Kids')).toBe('AR');
+        expect(categoryPrefix('UK: News')).toBe('UK');
+        expect(categoryPrefix('4K • Nature')).toBe('4K');
+    });
 
-    it('groups a provider that tags the end of its names by that tag, as the dialog does (C310)', () => {
-        // Hugo's provider: every Films name starts with « VOD - »; read by
-        // the start alone, one shared prefix, and the column stayed flat.
-        const result = group([
-            'VOD - NEW ADDED [EN]',
-            'VOD - RÉCEMMENT AJOUTER [FR]',
-            'VOD - ACTION [FR]',
-            'VOD - DRAME [FR]',
-            'VOD - FRENCH 4K',
-            'VOD - أفلام أجنبية',
-            'VOD - أفلام عربية',
-            'VOD - DOCUMENTARY [EN]',
-            'VOD - KRIMI [DE]',
-            'VOD - IRAN [IR]',
-            'VOD - ANIME [FR]',
-            'VOD - ENGLISH SUB [EN]',
-            'Nouveautés',
-        ]);
-        expect(result).not.toBeNull();
-        expect(result?.groups.map((g) => [g.prefix, g.items.length])).toEqual([
-            ['EN', 3],
-            ['FR', 4],
-            ['VOD', 3],
-        ]);
-        expect(names(result?.loose ?? [])).toEqual([
-            'VOD - KRIMI [DE]',
-            'VOD - IRAN [IR]',
-            'Nouveautés',
-        ]);
+    it('sees no prefix in a plain name, nor in a dash inside a word', () => {
+        expect(categoryPrefix('Action')).toBeNull();
+        expect(categoryPrefix('Sci-Fi')).toBeNull();
+        expect(categoryPrefix('Action & Mystery')).toBeNull();
+        expect(categoryPrefix('A very long label - Drama')).toBeNull();
+        expect(categoryPrefix('')).toBeNull();
+    });
+
+    it('drops only the prefix that groups the name, never the whole name', () => {
+        expect(stripCategoryPrefix('FR - Action')).toBe('Action');
+        expect(stripCategoryPrefix('|EU| DAZN Sport')).toBe('DAZN Sport');
+        // The group is "FR": "VOD - Kids" says more than "Kids".
+        expect(stripCategoryPrefix('|FR| VOD - Kids')).toBe('VOD - Kids');
+        expect(stripCategoryPrefix('FR - ')).toBe('FR - ');
+        expect(stripCategoryPrefix('Action')).toBe('Action');
     });
 
     it('keeps a list of 12 or fewer flat', () => {

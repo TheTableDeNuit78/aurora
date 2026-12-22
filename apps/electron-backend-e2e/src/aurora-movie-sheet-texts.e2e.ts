@@ -141,11 +141,23 @@ test.describe('Aurora: a film’s sheet speaks as the old one', () => {
             await speakFrench(page);
             await openBlackHarbor(page);
 
-            // « Reprendre », and its bubble: no player set is HTML5 (C316 b),
+            // « Reprendre », and its bubble: no player set is Video.js,
             // embedded — it offers the restart itself after the resume.
             await expectResumeBubble(
                 page,
                 'Reprend à 1 h 02 — le lecteur propose aussi de repartir du début'
+            );
+
+            // MPV, outside the app: the restart stays in « ⋯ ».
+            await openSettings(page);
+            await openSettingsSection(page, 'playback');
+            await page.getByTestId('select-video-player').click();
+            await page.getByTestId('mpv').click();
+            await saveSettings(page);
+            await openBlackHarbor(page);
+            await expectResumeBubble(
+                page,
+                'Reprend à 1 h 02 — pour repartir du début : « ⋯ », puis « Recommencer »'
             );
 
             // « vu », then « non vu », the film named.

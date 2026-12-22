@@ -1,21 +1,10 @@
 import { EventEmitter } from 'node:events';
-import {
-    mkdirSync,
-    mkdtempSync,
-    readFileSync,
-    rmSync,
-    writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { runInNewContext } from 'node:vm';
 import { app, ipcMain, utilityProcess, type BrowserWindow } from 'electron';
 import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
 import {
-    AURORA_HOME_HIDDEN_EVENT,
-    AURORA_HOME_HIDDEN_STORAGE_KEY,
-    auroraHomeHiddenMark,
-    parseAuroraHomeHiddenStore,
     HOSTED_MIRROR_APPLIED,
     HOSTED_MIRROR_HEADER,
     HOSTED_MIRROR_INCOMING,
@@ -24,12 +13,11 @@ import {
     HOSTED_SERVER_PORT,
     type HostedServerWorkerMessage,
 } from '@iptvnator/shared/interfaces';
-import { audioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
-import { hostedLanAddressFor } from './hosted-lan-address-change';
 import { pcAccountsChanged } from './hosted-mirror-signal';
 import {
     connectHostedTv,
+    hostedLanAddressFor,
     hostedTvStatusChanged,
     registerHostedServerEvents,
     restoreHostedServer,
@@ -41,7 +29,6 @@ import {
     HOSTED_MIRROR_LINKS,
     HOSTED_SERVER_ENABLED,
     HOSTED_SERVER_LAN_ADDRESS,
-    HOSTED_SERVER_PREVIOUS_LAN_ADDRESS,
     store,
 } from './store.service';
 
@@ -64,11 +51,8 @@ jest.mock('./store.service', () => ({
     HOSTED_MIRROR_ACTIVITY: 'HOSTED_MIRROR_ACTIVITY',
     HOSTED_MIRROR_DEVICE: 'HOSTED_MIRROR_DEVICE',
     HOSTED_MIRROR_LINKS: 'HOSTED_MIRROR_LINKS',
-    HOSTED_MIRROR_MUTED: 'HOSTED_MIRROR_MUTED',
-    HOSTED_MIRROR_HOME_HIDDEN: 'HOSTED_MIRROR_HOME_HIDDEN',
     HOSTED_SERVER_ENABLED: 'HOSTED_SERVER_ENABLED',
     HOSTED_SERVER_LAN_ADDRESS: 'HOSTED_SERVER_LAN_ADDRESS',
-    HOSTED_SERVER_PREVIOUS_LAN_ADDRESS: 'HOSTED_SERVER_PREVIOUS_LAN_ADDRESS',
     store: { get: jest.fn(), set: jest.fn() },
 }));
 
@@ -131,19 +115,6 @@ describe('desktop hosted server lifecycle', () => {
             return worker as unknown as ReturnType<typeof utilityProcess.fork>;
         });
         return worker;
-    }
-
-    function prepareRestore(
-        saved: string,
-        message: HostedServerWorkerMessage = ready
-    ) {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
-        settings.set(HOSTED_SERVER_ENABLED, true);
-        settings.set(HOSTED_SERVER_LAN_ADDRESS, saved);
-        nextWorker(message);
     }
 
     beforeEach(() => {
@@ -257,8 +228,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(status.lanUrl).toBeUndefined();
         expect(utilityProcess.fork).toHaveBeenCalledTimes(1);
         const code = invoke(HOSTED_SERVER_ACCESS_CODE);
-        // 3R-TEL-CODE6: 6 digits, typed by hand on the phone.
-        expect(code).toMatch(/^\d{6}$/);
+        expect(code).toMatch(/^[a-f0-9]{20}$/);
         expect(utilityProcess.fork).toHaveBeenCalledWith(
             entry,
             [],
@@ -332,10 +302,6 @@ describe('desktop hosted server lifecycle', () => {
         });
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe(lanAddress);
         jest.mocked(networkInterfaces).mockReturnValue({});
-        expect(control('status')).toMatchObject({
-            state: 'running',
-            lanAddress,
-        });
         expect(control('status').lanUrl).toBeUndefined();
         const exited = new Promise<void>((resolve) =>
             worker.once('exit', resolve)
@@ -343,35 +309,6 @@ describe('desktop hosted server lifecycle', () => {
         stopHostedServerOnQuit();
         await exited;
         expect(getHostedServerAccessCode()).toBe('');
-    });
-
-    it("C329 a: answers the server's sound relay requests, and closes the phone's relays when it exits", async () => {
-        const closeOwner = jest
-            .spyOn(audioRelay, 'closeOwner')
-            .mockImplementation(() => undefined);
-        try {
-            addAssets(
-                join(directory, 'hosted-backend/main.cjs'),
-                join(directory, 'hosted-pwa')
-            );
-            const worker = nextWorker(ready);
-            await control({ start: true, lanAddress });
-            const exited = new Promise<void>((resolve) =>
-                worker.once('exit', resolve)
-            );
-
-            worker.emit('message', {
-                audioRelayRequest: { id: 9, kind: 'close', token: 'gone' },
-            });
-            await exited;
-
-            expect(worker.postMessage).toHaveBeenCalledWith({
-                audioRelayAnswer: { id: 9, kind: 'close' },
-            });
-            expect(closeOwner).toHaveBeenCalledWith(-1);
-        } finally {
-            closeOwner.mockRestore();
-        }
     });
 
     // C233 a: the box gave the PC another address — the phone's QR keeps
@@ -400,270 +337,6 @@ describe('desktop hosted server lifecycle', () => {
             })
         );
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe(lanAddress);
-    });
-
-    // 3R-TEL-ADRESSE-CHANGE (3 Dec 2026: 192.168.1.94 at 15:08, 192.168.1.28
-    // at 16:45): the phone still opens the old address — the PC keeps it
-    // until « C’est fait » (or until the box gives it back), to tell Hugo to
-    // rescan the QR, with the MAC to reserve the address in the box.
-    it('keeps the address the phone knows when the box gave the PC another one', async () => {
-        prepareRestore('192.168.40.17');
-
-        expect(await restoreHostedServer()).toMatchObject({
-            state: 'running',
-            lanUrl,
-            previousLanAddress: '192.168.40.17',
-        });
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
-        expect(control('status')).toMatchObject({
-            previousLanAddress: '192.168.40.17',
-        });
-    });
-
-    it('tells nothing when the saved address is still there', async () => {
-        prepareRestore(lanAddress);
-
-        expect(
-            (await restoreHostedServer()).previousLanAddress
-        ).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS) ?? '').toBe('');
-    });
-
-    it('keeps the oldest address across restarts until « C’est fait »', async () => {
-        settings.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '192.168.40.17');
-        prepareRestore(lanAddress);
-
-        expect(await restoreHostedServer()).toMatchObject({
-            state: 'running',
-            previousLanAddress: '192.168.40.17',
-        });
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
-    });
-
-    it('keeps the phone’s address when the box changes it twice', async () => {
-        settings.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '192.168.40.9');
-        prepareRestore('192.168.40.17');
-
-        const started = await restoreHostedServer();
-        expect(started).toMatchObject({ state: 'running', lanUrl });
-        expect(started.previousLanAddress).toBe('192.168.40.9');
-        expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe(lanAddress);
-    });
-
-    it('forgets it without a click when the box gives the phone’s address back', async () => {
-        settings.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, lanAddress);
-        prepareRestore('192.168.40.17');
-
-        expect(
-            (await restoreHostedServer()).previousLanAddress
-        ).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
-    });
-
-    it('tells the phone’s address when the card starts the server on another one', async () => {
-        prepareRestore('192.168.40.17');
-
-        expect(await control({ start: true, lanAddress })).toMatchObject({
-            state: 'running',
-            lanUrl,
-            previousLanAddress: '192.168.40.17',
-        });
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
-    });
-
-    it('tells nothing when the card starts the server on the saved address', async () => {
-        prepareRestore(lanAddress);
-
-        const started = await control({ start: true, lanAddress });
-        expect(started).toMatchObject({ state: 'running', lanUrl });
-        expect(started.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
-    });
-
-    it('tells the phone’s address when sharing comes back after being cut', async () => {
-        prepareRestore('192.168.40.17');
-        const cut = await control({ start: true });
-        expect(cut).toMatchObject({ state: 'running' });
-        expect(cut.lanUrl).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
-        expect(await control('stop')).toMatchObject({ state: 'stopped' });
-        nextWorker(ready);
-
-        const back = await control({ start: true, lanAddress });
-        expect(utilityProcess.fork).toHaveBeenCalledTimes(2);
-        expect(back).toMatchObject({ state: 'running', lanUrl });
-        expect(back.previousLanAddress).toBe('192.168.40.17');
-    });
-
-    it('tells nothing when sharing comes back on the address the phone knows', async () => {
-        prepareRestore(lanAddress);
-        expect(await control({ start: true })).toMatchObject({
-            state: 'running',
-        });
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            lanAddress
-        );
-        expect(await control('stop')).toMatchObject({ state: 'stopped' });
-        nextWorker(ready);
-
-        const back = await control({ start: true, lanAddress });
-        expect(utilityProcess.fork).toHaveBeenCalledTimes(2);
-        expect(back).toMatchObject({ state: 'running', lanUrl });
-        expect(back.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
-    });
-
-    it('keeps the phone’s address when Aurora restarts with sharing cut', async () => {
-        settings.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '192.168.40.17');
-        prepareRestore('');
-
-        const restarted = await restoreHostedServer();
-        expect(restarted).toMatchObject({ state: 'running' });
-        expect(restarted.lanUrl).toBeUndefined();
-        expect(restarted.previousLanAddress).toBe('192.168.40.17');
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
-        expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
-    });
-
-    it('keeps the oldest address when sharing is cut while the phone’s is kept', async () => {
-        settings.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '192.168.40.9');
-        prepareRestore('192.168.40.17');
-        expect(await control({ start: true })).toMatchObject({
-            state: 'running',
-        });
-        expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.9'
-        );
-        expect(await control('stop')).toMatchObject({ state: 'stopped' });
-        nextWorker(ready);
-
-        const back = await control({ start: true, lanAddress });
-        expect(back).toMatchObject({ state: 'running', lanUrl });
-        expect(back.previousLanAddress).toBe('192.168.40.9');
-    });
-
-    it('forgets the address the phone knew on « C’est fait », from the app’s window only', async () => {
-        prepareRestore('192.168.40.17');
-        await restoreHostedServer();
-        expect(() =>
-            invoke(HOSTED_SERVER_CONTROL, 'forget-previous-address', {
-                sender: webContents,
-                senderFrame: {},
-            })
-        ).toThrow('Invalid hosted server request');
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
-
-        const after = await control('forget-previous-address');
-        expect(after).toMatchObject({ state: 'running', lanUrl });
-        expect(after.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
-        expect(control('status')).toMatchObject({ state: 'running', lanUrl });
-        expect(control('status').previousLanAddress).toBeUndefined();
-        // Twice: still nothing, still running; and none after a restart.
-        const twice = await control('forget-previous-address');
-        expect(twice).toMatchObject({ state: 'running', lanUrl });
-        expect(twice.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
-        await stopHostedServerForRestart();
-        nextWorker(ready);
-        const again = await restoreHostedServer();
-        expect(again).toMatchObject({ state: 'running', lanUrl });
-        expect(again.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
-    });
-
-    it('writes nothing of the phone’s address when the server fails to start', async () => {
-        prepareRestore('192.168.40.17', { error: 'port' });
-
-        expect(await restoreHostedServer()).toMatchObject({
-            state: 'error',
-            error: 'port',
-        });
-        expect(settings.has(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(false);
-        expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('192.168.40.17');
-    });
-
-    it('writes nothing of the phone’s address when the app quits during the start', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
-        settings.set(HOSTED_SERVER_ENABLED, true);
-        settings.set(HOSTED_SERVER_LAN_ADDRESS, '192.168.40.17');
-        const worker = Object.assign(new EventEmitter(), {
-            postMessage: jest.fn(),
-            kill: jest.fn(() => {
-                queueMicrotask(() => worker.emit('exit', 1));
-                return true;
-            }),
-        });
-        jest.mocked(utilityProcess.fork).mockImplementationOnce(
-            () => worker as unknown as ReturnType<typeof utilityProcess.fork>
-        );
-        const pending = restoreHostedServer();
-        await new Promise((resolve) => setImmediate(resolve));
-        expect(utilityProcess.fork).toHaveBeenCalledTimes(1);
-        stopHostedServerOnQuit();
-        expect(worker.kill).toHaveBeenCalledTimes(1);
-
-        expect((await pending).state).not.toBe('running');
-        expect(worker.kill).toHaveBeenCalledTimes(1);
-        expect(settings.has(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(false);
-        expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('192.168.40.17');
-    });
-
-    it('gives the MAC of the shared address, to reserve it in the box', async () => {
-        const zeroMac = networkInterfaces();
-        const realMac: ReturnType<typeof networkInterfaces> = {
-            fixture: [
-                {
-                    address: lanAddress,
-                    family: 'IPv4',
-                    internal: false,
-                    cidr: `${lanAddress}/24`,
-                    netmask: '255.255.255.0',
-                    mac: 'aa:bb:cc:dd:ee:ff',
-                },
-            ],
-        };
-        jest.mocked(networkInterfaces).mockReturnValue(realMac);
-        prepareRestore(lanAddress);
-
-        expect(await restoreHostedServer()).toMatchObject({
-            state: 'running',
-            lanMac: 'aa:bb:cc:dd:ee:ff',
-        });
-        // One look at the network per status: the addresses and the MAC agree.
-        jest.mocked(networkInterfaces).mockClear();
-        expect(control('status')).toMatchObject({ state: 'running', lanUrl });
-        expect(networkInterfaces).toHaveBeenCalledTimes(1);
-        // The default fake: its MAC is all zeros.
-        jest.mocked(networkInterfaces).mockReturnValue(zeroMac);
-        expect(control('status')).toMatchObject({ state: 'running', lanUrl });
-        expect(control('status').lanMac).toBeUndefined();
-        // Stopped, the real MAC still there: no address shared, no MAC.
-        jest.mocked(networkInterfaces).mockReturnValue(realMac);
-        expect(await control('stop')).toMatchObject({ state: 'stopped' });
-        expect(control('status')).toMatchObject({
-            state: 'stopped',
-            lanAddress,
-        });
-        expect(control('status').lanUrl).toBeUndefined();
-        expect(control('status').lanMac).toBeUndefined();
     });
 
     it('chooses the gone address’s network first, never a public one', () => {
@@ -727,40 +400,6 @@ describe('desktop hosted server lifecycle', () => {
             autoStart: false,
         });
         expect(utilityProcess.fork).not.toHaveBeenCalled();
-    });
-
-    // 3R-TEL-CODE6 (Hugo, 1 Dec 2026 at 14:58-15:00): the 20-sign code of
-    // before gives way to 6 fixed digits, and the server starts with them.
-    it('replaces an access code of before by 6 digits and keeps them across restarts', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
-        const hostedDir = join(directory, 'hosted-server');
-        mkdirSync(hostedDir);
-        const oldCode = 'a1b2c3d4e5f6a7b8c9d0';
-        writeFileSync(join(hostedDir, 'access-code'), oldCode);
-        nextWorker(ready);
-        expect(await control({ start: true })).toMatchObject({
-            state: 'running',
-        });
-        const code = invoke(HOSTED_SERVER_ACCESS_CODE);
-        expect(code).toMatch(/^\d{6}$/);
-        expect(readFileSync(join(hostedDir, 'access-code'), 'utf8')).toBe(code);
-        expect(utilityProcess.fork).toHaveBeenCalledWith(
-            expect.any(String),
-            [],
-            expect.objectContaining({
-                env: expect.objectContaining({ IPTVNATOR_ACCESS_TOKEN: code }),
-            })
-        );
-        expect(await stopHostedServerForRestart()).toMatchObject({
-            state: 'stopped',
-        });
-        nextWorker(ready);
-        expect(await restoreHostedServer()).toMatchObject({ state: 'running' });
-        expect(invoke(HOSTED_SERVER_ACCESS_CODE)).toBe(code);
-        await control('stop');
     });
 
     it('rejects foreign windows, child frames and unsupported commands', () => {
@@ -858,12 +497,7 @@ describe('desktop hosted server lifecycle', () => {
                 kind: 'start',
                 start: {
                     deviceId: 'tv-1',
-                    queue: [
-                        {
-                            url: 'http://provider.example.test/1.mkv',
-                            title: 'Allen',
-                        },
-                    ],
+                    queue: [{ url: 'http://provider.example.test/1.mkv', title: 'Allen' }],
                 },
             };
             const fetch = jest
@@ -875,15 +509,9 @@ describe('desktop hosted server lifecycle', () => {
                 );
             const worker = await startServer();
             await wait(600);
-            const calls = () =>
-                fetch.mock.calls.map(([url, init]) => [
-                    String(url),
-                    init?.method ?? 'GET',
-                ]);
+            const calls = () => fetch.mock.calls.map(([url, init]) => [String(url), init?.method ?? 'GET']);
             // Nothing on the TV: no state sent at start.
-            expect(calls().some(([url]) => url.includes('/aurora/tv/'))).toBe(
-                false
-            );
+            expect(calls().some(([url]) => url.includes('/aurora/tv/'))).toBe(false);
             const before = fetch.mock.calls.length;
 
             worker.emit('message', { changed: '/v1/aurora/tv/requests' });
@@ -896,28 +524,18 @@ describe('desktop hosted server lifecycle', () => {
             ]);
             expect(start).toHaveBeenCalledWith(request.start);
             const answer = fetch.mock.calls[before + 1][1];
-            expect(answer?.headers).toMatchObject({
-                [HOSTED_MIRROR_HEADER]: '1',
-            });
+            expect(answer?.headers).toMatchObject({ [HOSTED_MIRROR_HEADER]: '1' });
             expect(JSON.parse(String(answer?.body))).toEqual({
                 result: { kind: 'start', result: { ok: true } },
             });
 
             // What the TV does goes to the phone's bar.
-            hostedTvStatusChanged({
-                state: 'playing',
-                deviceName: 'Salon',
-                title: 'Allen',
-            } as never);
+            hostedTvStatusChanged({ state: 'playing', deviceName: 'Salon', title: 'Allen' } as never);
             await wait(50);
             const [statusUrl, statusInit] = fetch.mock.calls.at(-1)!;
-            expect(String(statusUrl)).toBe(
-                `${localUrl}/api/v1/aurora/tv/status`
-            );
+            expect(String(statusUrl)).toBe(`${localUrl}/api/v1/aurora/tv/status`);
             expect(statusInit?.method).toBe('PUT');
-            expect(JSON.parse(String(statusInit?.body)).status).toMatchObject({
-                title: 'Allen',
-            });
+            expect(JSON.parse(String(statusInit?.body)).status).toMatchObject({ title: 'Allen' });
 
             // Stopped: a late « changed » or state reaches nothing.
             await stopHostedServerForRestart();
@@ -927,108 +545,6 @@ describe('desktop hosted server lifecycle', () => {
             await wait(100);
             expect(fetch.mock.calls.length).toBe(after);
             expect(start).toHaveBeenCalledTimes(1);
-        });
-
-        it("3R-TEL-ACCUEIL-LENT: the phone's « Retirer » reaches the PC's Home at once, even while a whole mirror pass is in flight — never behind it, never while stopped", async () => {
-            // The PC page: its list of « Retirer », scripts as Electron runs them.
-            const KEY = AURORA_HOME_HIDDEN_STORAGE_KEY;
-            const items = new Map<string, string>([[KEY, '[]']]);
-            const told: string[] = [];
-            const executeJavaScript = jest.fn(async (code: string) =>
-                runInNewContext(code, {
-                    localStorage: {
-                        getItem: (key: string) => items.get(key) ?? null,
-                        setItem: (key: string, value: string) =>
-                            void items.set(key, value),
-                    },
-                    window: {
-                        Event: class {
-                            constructor(readonly type: string) {}
-                        },
-                        dispatchEvent: (sent: { type: string }) =>
-                            told.push(sent.type),
-                    },
-                })
-            );
-            Object.assign(webContents, { executeJavaScript });
-            // The PC's Xtream account « s », held by its server as srv-1.
-            settings.set(HOSTED_MIRROR_LINKS, {
-                'pc-1': { remoteId: 'srv-1', digest: 'd' },
-            });
-            jest.mocked(databaseWorkerClient.request).mockImplementation(
-                (async (channel: string) =>
-                    channel === 'DB_GET_APP_PLAYLISTS'
-                        ? [
-                              {
-                                  _id: 'pc-1',
-                                  title: 's',
-                                  serverUrl: 'http://provider.example.test',
-                                  username: 'u',
-                                  password: 'p',
-                              },
-                          ]
-                        : []) as never
-            );
-            const T1 = 1_776_765_600;
-            let release: () => void = () => undefined;
-            const held = new Promise<void>((resolve) => (release = resolve));
-            const fetch = jest
-                .spyOn(globalThis, 'fetch')
-                .mockImplementation(async (url) => {
-                    if (String(url).includes('/aurora/home-hidden'))
-                        // The phone took « movie:7091 » off its Home.
-                        return Response.json({
-                            revision: 1,
-                            full: false,
-                            known: ['srv-1'],
-                            sources: { 'srv-1': { 'movie:7091': [T1, 1] } },
-                        });
-                    // A whole mirror pass in flight: its accounts never answer.
-                    await held;
-                    return Response.json({ entries: [] });
-                });
-            const paths = () =>
-                fetch.mock.calls.map(([url]) => new URL(String(url)).pathname);
-            const settle = async () => {
-                let seen = -1;
-                while (seen !== fetch.mock.calls.length) {
-                    seen = fetch.mock.calls.length;
-                    await wait(100);
-                }
-            };
-            try {
-                const worker = await startServer();
-                await wait(600);
-                expect(paths()).toEqual(['/api/v1/sources']);
-
-                worker.emit('message', { changed: '/v1/aurora/home-hidden' });
-                await wait(100);
-                // In the PC page within 100 ms, its Home told…
-                expect(
-                    parseAuroraHomeHiddenStore(items.get(KEY) ?? null)
-                ).toEqual([auroraHomeHiddenMark('pc-1', 'movie:7091', T1)]);
-                expect(told).toEqual([AURORA_HOME_HIDDEN_EVENT]);
-                // …by « Retirer » alone: the whole pass is still on its accounts.
-                expect(paths()[0]).toBe('/api/v1/sources');
-                expect(paths().slice(1).length).toBeGreaterThan(0);
-                expect(
-                    paths()
-                        .slice(1)
-                        .every((path) => path === '/api/v1/aurora/home-hidden')
-                ).toBe(true);
-
-                release();
-                await settle();
-                await stopHostedServerForRestart();
-                const after = fetch.mock.calls.length;
-                worker.emit('message', { changed: '/v1/aurora/home-hidden' });
-                await wait(100);
-                expect(fetch.mock.calls.length).toBe(after);
-            } finally {
-                release();
-                delete (webContents as { executeJavaScript?: unknown })
-                    .executeJavaScript;
-            }
         });
 
         it("hands the phone's new account to the PC page, and keeps its link once the page wrote it", async () => {

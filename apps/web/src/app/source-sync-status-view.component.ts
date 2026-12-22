@@ -3,17 +3,14 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    effect,
     inject,
     signal,
-    untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 import { SourceSyncService } from '@iptvnator/services/source-sync';
-import { CodeFieldRedirect } from './code-field-redirect';
 
 /** Available even when a first inventory read prevents workspace startup. */
 @Component({
@@ -47,7 +44,14 @@ import { CodeFieldRedirect } from './code-field-redirect';
         ) {
             <section class="server-status" data-test-id="source-sync-status">
                 <span class="server-status__message" role="status">
-                    {{ messageKey() | translate }}
+                    {{
+                        (canDismiss()
+                            ? 'SOURCE_SYNC.CACHED_OFFLINE'
+                            : sync.state() === 'connecting'
+                              ? sync.stateKey()
+                              : sync.errorKey() || sync.stateKey()
+                        ) | translate
+                    }}
                 </span>
                 <div class="server-status__actions">
                     @if (sync.state() === 'locked') {
@@ -116,32 +120,6 @@ export class SourceSyncStatusViewComponent {
             this.sync.hasCachedLibrary &&
             this.sync.errorKey() === 'SOURCE_SYNC.OFFLINE'
     );
-    /**
-     * A phone the PC refuses is told to scan the PC's QR, not to type a token
-     * (Hugo, 1 Dec. 2026 at 13:18, « Sur mon tel toujours le même problème »;
-     * the QR joins on its own since C237 a). The desktop keeps the old text.
-     */
-    readonly messageKey = computed(() => {
-        if (this.canDismiss()) return 'SOURCE_SYNC.CACHED_OFFLINE';
-        const state = this.sync.state();
-        if (state === 'connecting') return this.sync.stateKey();
-        if (state === 'locked' && !window.electron)
-            return 'SOURCE_SYNC.LOCKED_SCAN_QR';
-        return this.sync.errorKey() || this.sync.stateKey();
-    });
-
-    constructor() {
-        // 3R-TEL-CODE6: the server's first answer; a phone it refuses goes
-        // straight to the code field (`code-field-redirect.ts`).
-        const codeField = inject(CodeFieldRedirect);
-        effect(() => {
-            const state = this.sync.state();
-            if (state !== 'local' && state !== 'connecting')
-                untracked(() =>
-                    codeField.settled(state === 'locked' && !window.electron)
-                );
-        });
-    }
 
     dismiss(): void {
         this.dismissed.set(true);

@@ -16,6 +16,11 @@ import type {
     XtreamMergeDuplicates,
     XtreamSelectionItem,
 } from './with-selection.models';
+import {
+    hideWatchedOn,
+    type WatchedListStore,
+    withoutWatchedTitles,
+} from './with-watched-titles.feature';
 
 /** The name a catalog row is hidden by (`title` in the database, `name` from the API). */
 export function hiddenTitleNameOf(item: {
@@ -94,12 +99,33 @@ export function shownTitles(
 }
 
 /**
- * The list without what the user set aside: the titles hidden by hand, then
- * the muted ones when their switch is on — all before « Sans doublons ».
+ * Whether « Masquer les vus » alone left nothing to show: what its switch
+ * hides is the only thing missing (not an empty category, not a rating).
+ */
+export function emptiedByWatched(
+    store: ShownListStore & HiddenListStore & WatchedListStore,
+    items: XtreamSelectionItem[],
+    shown: readonly unknown[]
+): boolean {
+    return (
+        shown.length === 0 &&
+        hideWatchedOn(store) &&
+        withoutMutedTitles(store, withoutHiddenTitles(store, items)).length > 0
+    );
+}
+
+/**
+ * The list without what the user set aside: the finished titles when their
+ * switch is on, the titles hidden by hand, then the muted ones when theirs is
+ * — all before « Sans doublons ». The finished ones first: a copy that was
+ * seen says so for its title even when it is muted or hidden itself.
  */
 export function withoutSetAsideTitles(
-    store: ShownListStore & HiddenListStore,
+    store: ShownListStore & HiddenListStore & WatchedListStore,
     items: XtreamSelectionItem[]
 ): XtreamSelectionItem[] {
-    return withoutMutedTitles(store, withoutHiddenTitles(store, items));
+    return withoutMutedTitles(
+        store,
+        withoutHiddenTitles(store, withoutWatchedTitles(store, items))
+    );
 }

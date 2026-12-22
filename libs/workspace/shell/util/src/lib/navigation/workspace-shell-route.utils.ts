@@ -8,8 +8,6 @@ export type WorkspaceShellPageKind =
     | 'downloads'
     | 'global-favorites'
     | 'global-recent'
-    /** 3R-NOUVEAUTES-ECRAN: « Nouveautés », the last update's new titles. */
-    | 'new-titles'
     | 'portal'
     | 'settings'
     | 'sources'
@@ -304,9 +302,7 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
                     ? 'global-recent'
                     : page === 'downloads'
                       ? 'downloads'
-                      : page === 'new-titles'
-                        ? 'new-titles'
-                        : 'unknown';
+                      : 'unknown';
     // A focused download detail hides the context panel and route search:
     // /workspace/downloads/:downloadId (3 segments). No recording page is
     // left (C125): its old addresses, which the routes send to Downloads,

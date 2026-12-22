@@ -5,15 +5,15 @@
     "fileAssociations": [
         {
             "ext": "m3u",
-            "name": "Aurora M3U Playlist",
-            "description": "Playlist IPTV",
+            "name": "M3U Playlist",
+            "description": "IPTV playlist",
             "mimeType": "audio/x-mpegurl",
             "role": "Viewer"
         },
         {
             "ext": "m3u8",
-            "name": "Aurora M3U8 Playlist",
-            "description": "Playlist IPTV",
+            "name": "M3U8 Playlist",
+            "description": "IPTV playlist",
             "mimeType": "application/vnd.apple.mpegurl",
             "role": "Viewer"
         }
@@ -85,7 +85,6 @@
     },
     "linux": {
         "category": "Video",
-        "maintainer": "4gray <fourgray@proton.me>",
         "executableName": "iptvnator",
         "executableArgs": ["--ozone-platform=x11"],
         "target": [
@@ -202,7 +201,6 @@
         "artifactName": "${productName}-${version}-windows-${arch}-setup.${ext}",
         "oneClick": false,
         "perMachine": false,
-        "allowToChangeInstallationDirectory": true,
-        "include": "tools/packaging/nsis/aurora-file-associations.nsh"
+        "allowToChangeInstallationDirectory": true
     }
 }

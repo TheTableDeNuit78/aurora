@@ -37,11 +37,6 @@ import {
 } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import type { FirebaseProjectConfig } from '../firebase-rest-client';
-import { fakeUpdateRoute, WEAK_PASSWORD_REPLY } from './fake-firebase-update';
-import type {
-    FakeAccount as Account,
-    FakeReply as Reply,
-} from './fake-firebase-update';
 
 export interface FakeFirebaseRequest {
     readonly method: string;
@@ -78,7 +73,14 @@ type Stored = string | number | boolean | StoredNode;
 interface StoredNode {
     [key: string]: Stored;
 }
+type Reply = readonly [status: number, body: unknown];
 type Write = readonly [path: readonly string[], value: Stored | null];
+
+interface Account {
+    readonly uid: string;
+    readonly email: string;
+    readonly password: string;
+}
 
 const API_KEY = 'fake-api-key';
 const IDENTITY_PATH = '/identitytoolkit/v1';
@@ -92,10 +94,7 @@ const INVALID_DATA: Reply = [
     { error: "Invalid data; couldn't parse JSON object, array, or value." },
 ];
 const DENIED: Reply = [401, { error: 'Permission denied' }];
-const ROUTES =
-    'token accounts:signUp accounts:signInWithPassword accounts:update'.split(
-        ' '
-    );
+const ROUTES = 'token accounts:signUp accounts:signInWithPassword'.split(' ');
 
 /** Thrown inside the fake when a body is not what Firebase takes. */
 class InvalidData extends Error {}
@@ -149,7 +148,10 @@ export async function startFakeFirebase(
         const known = accounts.get(email);
         if (endpoint === 'accounts:signUp') {
             if (known) return authFailure('EMAIL_EXISTS');
-            if (password.length < 6) return authFailure(WEAK_PASSWORD_REPLY);
+            if (password.length < 6)
+                return authFailure(
+                    'WEAK_PASSWORD : Password should be at least 6 characters'
+                );
             const uid = `u${randomBytes(14).toString('hex')}`;
             const account: Account = { uid, email, password };
             accounts.set(email, account);
@@ -159,16 +161,6 @@ export async function startFakeFirebase(
             return authFailure('INVALID_LOGIN_CREDENTIALS');
         return [200, newSession(known)];
     };
-
-    // 3R-FIREBASE-CHANGER-MDP: `accounts:update` (`fake-firebase-update.ts`).
-    const updateRoute = fakeUpdateRoute({
-        accounts,
-        refreshTokens,
-        idTokens,
-        expired,
-        newSession,
-        authFailure,
-    });
 
     const tokenRoute = (fields: Record<string, unknown>): Reply => {
         if (fields.grant_type !== 'refresh_token')
@@ -197,7 +189,6 @@ export async function startFakeFirebase(
                 'API key not valid. Please pass a valid API key.'
             );
         const fields = formFields(text);
-        if (endpoint === 'accounts:update') return updateRoute(fields);
         return endpoint === 'token'
             ? tokenRoute(fields)
             : accountRoute(endpoint, fields);

@@ -8,7 +8,6 @@ import { DatabaseService } from './database-electron.service';
 import {
     XTREAM_CATALOG_CHANGED_EVENT,
     XTREAM_DAILY_UPDATE_MS,
-    XTREAM_IN_USE_UPDATE_MS,
     XtreamDailyRefreshService,
     type XtreamAccountUpdated,
 } from './xtream-daily-refresh.service';
@@ -110,25 +109,6 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
             service.isDue(
                 { _id: 'm3u', url: 'http://list' } as PlaylistMeta,
                 now
-            )
-        ).toBe(false);
-    });
-
-    it('while Hugo uses the app, due an hour after, not 1 ms before (3R-NOUVEAUTES-1H-USAGE, C369 c)', () => {
-        const HOUR = 60 * 60 * 1000;
-        expect(XTREAM_IN_USE_UPDATE_MS).toBe(HOUR);
-        const at = 100 * XTREAM_DAILY_UPDATE_MS;
-        const read = (ago: number) => ({ ...account, updateDate: at - ago });
-        expect(service.isDue(read(HOUR - 1), at, HOUR)).toBe(false);
-        expect(service.isDue(read(HOUR), at, HOUR)).toBe(true);
-        // Without the period, still 6 h.
-        expect(service.isDue(read(HOUR), at)).toBe(false);
-        // Never an M3U list.
-        expect(
-            service.isDue(
-                { _id: 'm3u', url: 'http://list' } as PlaylistMeta,
-                at,
-                HOUR
             )
         ).toBe(false);
     });

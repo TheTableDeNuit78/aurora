@@ -508,8 +508,7 @@ export class SearchResultsComponent implements AfterViewInit {
                     item.playlistId,
                     item.contentType,
                     item.xtreamId,
-                    item.name,
-                    item.categoryId
+                    item.name
                 )
         );
     }

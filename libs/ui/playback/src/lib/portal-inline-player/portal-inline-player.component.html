@@ -50,22 +50,6 @@
                             "
                         />
                     }
-                    <!-- Hugo, 1 Dec. 2026 at 14:09: « Faudrait mettre le
-                         bouton sur le lecteur » — what plays here goes to the
-                         TV from where it is; only on his click (C228 d). -->
-                    @if (castAvailable()) {
-                        <button
-                            mat-stroked-button
-                            type="button"
-                            data-testid="inline-player-send-to-tv"
-                            [disabled]="castBusy()"
-                            [matTooltip]="'CAST.SEND_HINT' | translate"
-                            (click)="castRequested.emit()"
-                        >
-                            <mat-icon svgIcon="cast" />
-                            {{ 'CAST.SEND' | translate }}
-                        </button>
-                    }
                     <button
                         mat-icon-button
                         type="button"

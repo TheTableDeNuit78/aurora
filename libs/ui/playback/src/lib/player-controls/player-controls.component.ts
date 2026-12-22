@@ -9,14 +9,12 @@ import {
     input,
     output,
     untracked,
-    viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ControlsChromeInteractions } from './controls-chrome-interactions';
-import { liftCaptionsAboveDock } from './controls-caption-lift';
 import { hideCursorOnSurface } from './controls-cursor';
 import { ControlsFeedback } from './controls-feedback';
 import { ControlsFullscreen } from './controls-fullscreen';
@@ -30,6 +28,7 @@ import { ControlsStreamStats } from './controls-stream-stats';
 import { ControlsSurface } from './controls-surface';
 import { ControlsTimeline } from './controls-timeline';
 import { ControlsTimelineLabel } from './controls-timeline-label';
+import { ControlsIntro, introOf } from './controls-intro';
 import { ControlsPauseScreen, pauseScreenOf } from './controls-pause-screen';
 import { ControlsResume, resumeOf } from './controls-resume';
 import { ControlsUpNext, upNextOf } from './controls-up-next';
@@ -50,6 +49,7 @@ import type {
     PlayerTimelineSegment,
     PlayerUpNextItem,
 } from './player-controls.model';
+import { PlayerIntroSkipComponent } from './player-intro-skip.component';
 import { PlayerPauseScreenComponent } from './player-pause-screen.component';
 import { PlayerResumeOfferComponent } from './player-resume-offer.component';
 import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
@@ -65,6 +65,7 @@ import { PlayerUpNextCardComponent } from './player-up-next-card.component';
         MatIconModule,
         MatTooltipModule,
         TranslatePipe,
+        PlayerIntroSkipComponent,
         PlayerPauseScreenComponent,
         PlayerResumeOfferComponent,
         PlayerSettingsPanelComponent,
@@ -177,6 +178,8 @@ export class PlayerControlsComponent implements OnDestroy {
         reveal: (options) => this.reveal(options),
     });
     readonly upNextCard = new ControlsUpNext(upNextOf(this));
+    /** « Passer le générique », marked once per season (idea 16). */
+    readonly intro = new ControlsIntro(introOf(this));
     /** « Recommencer depuis le début », 10 s after a resume (C143 a). */
     readonly resume = new ControlsResume(resumeOf(this));
     /** « Tu regardes », 3 s into a pause (idea 24). */
@@ -238,8 +241,6 @@ export class PlayerControlsComponent implements OnDestroy {
     );
     readonly controlsAreVisible = this.vm.controlsAreVisible;
     readonly hideCursor = this.vm.hideCursor;
-    /** The dock, whose room lifts the subtitle lines (3R-ST-SOUS-LA-BARRE). */
-    readonly dock = viewChild<ElementRef<HTMLElement>>('controlsBar');
     /** The keyboard's media keys, through the page's media session (idea 38). */
     /** The live host's list for « suivant » / « précédent » (C151). */
     readonly channelZap = inject(PLAYER_CHANNEL_ZAP, { optional: true });
@@ -301,7 +302,6 @@ export class PlayerControlsComponent implements OnDestroy {
             onCleanup(() => this.streamStats.stop());
         });
         hideCursorOnSurface(this);
-        liftCaptionsAboveDock(this);
         effect(() => {
             const state = this.state();
             const showControls = this.showControls();

@@ -11,6 +11,7 @@ import {
     launchElectronApp,
     openSettings,
     openSettingsSection,
+    saveSettings,
     test,
     workspaceRoot,
 } from './electron-test-fixtures';
@@ -23,14 +24,13 @@ import { applyTheme } from './theme-contrast';
  *
  * Each locale's panel text, card labels and "player started" status are
  * written into the rendered banner instead of being reached through the
- * cards. Since 3R-LECTEURS-HTML5-SEUL-F5 no card opens MPV or VLC; their
- * labels and status stay measured, as texts the view util can still put
- * on a card, until P18f removes them from the view util and the translations.
+ * cards: activating an external-player card can launch a real MPV or VLC
+ * installed on the machine.
  */
 
 const I18N_DIR = join(workspaceRoot, 'apps/web/src/assets/i18n');
 
-/** Every label the view util can put on a card (playback-recommendation-view.util.ts; the MPV/VLC ones until P18f). */
+/** Every label a recommendation card can show (playback-recommendation-view.util.ts). */
 const CARD_LABEL_KEYS = [
     'ACTION_OPEN_MPV',
     'ACTION_OPEN_VLC',
@@ -56,8 +56,6 @@ type LocaleTexts = {
 type CardLayout = {
     /** Text nodes on the banner that have a translation key. */
     translatedNodes: number;
-    /** Translated text nodes inside the card hints. */
-    translatedHints: number;
     /** Labels whose text is wider than their box (ellipsized or overflowing). */
     truncated: string[];
     /** Texts whose banner content leaves the visible banner box. */
@@ -95,10 +93,7 @@ function localeTexts(): LocaleTexts[] {
             return {
                 locale: file.replace(/\.json$/, ''),
                 labels: CARD_LABEL_KEYS.map((key) =>
-                    (strings.get(key) ?? '').replace(
-                        '{{player}}',
-                        'Embedded MPV'
-                    )
+                    (strings.get(key) ?? '').replace('{{player}}', 'ArtPlayer')
                 ),
                 status: strings.get('EXTERNAL_STARTED') ?? '',
                 translations: [...english].map(([key, value]) => [
@@ -111,7 +106,7 @@ function localeTexts(): LocaleTexts[] {
 
 /**
  * Translates the banner into each locale, puts every card label of that
- * locale into every card with a status line under the hint, and reports
+ * locale into both cards with a status line under the hint, and reports
  * truncated labels and any content outside the banner's visible box at the
  * top of the scroll range and, when the banner scrolls, at its end.
  */
@@ -172,7 +167,6 @@ async function measureLocales(
             clipped: [] as string[],
             scrolled: 0,
             translatedNodes: Number.POSITIVE_INFINITY,
-            translatedHints: Number.POSITIVE_INFINITY,
             truncated: [] as string[],
         };
         for (const entry of entries.flatMap((locale) =>
@@ -180,27 +174,15 @@ async function measureLocales(
         )) {
             const translations = new Map(entry.translations);
             let translatedNodes = 0;
-            let translatedHints = 0;
             for (const text of panelText) {
                 const translated = translations.get(text.english);
                 if (translated === undefined) continue;
                 text.node.data = translated;
                 translatedNodes += 1;
-                if (
-                    text.node.parentElement?.closest(
-                        '.web-player-diagnostic__player-hint'
-                    )
-                ) {
-                    translatedHints += 1;
-                }
             }
             layout.translatedNodes = Math.min(
                 layout.translatedNodes,
                 translatedNodes
-            );
-            layout.translatedHints = Math.min(
-                layout.translatedHints,
-                translatedHints
             );
             const name = `${entry.locale}: ${entry.label}`;
             labels.forEach((label) => (label.textContent = entry.label));
@@ -279,22 +261,8 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
             /container is likely unsupported by the browser player/i,
             { timeout: 20_000 }
         );
-        // 3R-LECTEURS-HTML5-SEUL-F5: no MPV or VLC card; the retry card
-        // (`playback-retry`) is the only card left (no other source in this
-        // playlist), measured below.
-        await expect(banner.getByTestId('playback-fallback-mpv')).toHaveCount(
-            0
-        );
-        await expect(banner.getByTestId('playback-fallback-vlc')).toHaveCount(
-            0
-        );
-        await expect(
-            banner.getByTestId('playback-alternative-sources')
-        ).toHaveCount(0);
-        await expect(banner.getByTestId('playback-retry')).toBeVisible();
-        await expect(
-            banner.locator('.web-player-diagnostic__player-card')
-        ).toHaveCount(1);
+        await expect(banner.getByTestId('playback-fallback-mpv')).toBeVisible();
+        await expect(banner.getByTestId('playback-fallback-vlc')).toBeVisible();
 
         const locales = localeTexts();
         const textCount = locales.length * CARD_LABEL_KEYS.length;
@@ -316,11 +284,7 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
             }
 
             const layout = await measureLocales(banner, locales);
-            // The retry card's hint is one PLAYBACK_DIAGNOSTICS text, swapped
-            // for each locale's (English when a locale lacks the key).
-            expect(layout.translatedHints).toBe(1);
-            // Badge, headline, description, the retry hint, three utilities
-            // and at least the « Diagnostic code » detail label.
+            // Badge, headline, description, both hints and three utilities.
             expect(layout.translatedNodes).toBeGreaterThanOrEqual(8);
             expect(layout.truncated, `${viewport.width}px`).toEqual([]);
             expect(layout.clipped, `${viewport.width}px`).toEqual([]);
@@ -343,7 +307,7 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
     }
 });
 
-for (const engine of ['html5']) {
+for (const engine of ['html5', 'videojs', 'artplayer']) {
     test(`@electron @playback ${engine} diagnostics keep utilities readable in both themes`, async ({
         dataDir,
     }, testInfo) => {
@@ -356,6 +320,14 @@ for (const engine of ['html5']) {
         try {
             await openSettings(page);
             await openSettingsSection(page, 'playback');
+            await page.getByTestId('select-video-player').click();
+            const option = page.getByTestId(engine);
+            const wasSelected =
+                (await option.getAttribute('aria-selected')) === 'true';
+            await option.click();
+            if (!wasSelected) {
+                await saveSettings(page);
+            }
             const playlist = join(dataDir, 'utility-contrast.m3u');
             writeFileSync(
                 playlist,
@@ -390,12 +362,9 @@ for (const engine of ['html5']) {
             ];
             for (const theme of ['light', 'dark'] as const) {
                 await applyTheme(page, theme);
-                await expect(
-                    page.getByRole('button', {
-                        name: 'Open EPG settings',
-                        exact: true,
-                    })
-                ).toHaveCSS('border-top-left-radius', '10px');
+                await expect(page.getByRole('button', {
+                    name: 'Open EPG settings', exact: true,
+                })).toHaveCSS('border-top-left-radius', '10px');
                 for (const utility of utilities) {
                     await utility.scrollIntoViewIfNeeded();
                     // Conservative upper bound for the 96% black diagnostic

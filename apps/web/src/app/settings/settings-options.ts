@@ -4,6 +4,7 @@ import {
     StartupBehavior,
     Theme,
     THEME_PRESETS,
+    VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import {
     meetsSettingsRequirements,
@@ -12,6 +13,7 @@ import {
 import {
     CoverSizeOption,
     EpgViewModeOption,
+    SettingsPlayerOption,
     SettingsSection,
     StartupBehaviorOption,
     StartupWindowModeOption,
@@ -93,6 +95,59 @@ export const SETTINGS_STARTUP_WINDOW_MODE_OPTIONS: StartupWindowModeOption[] = [
         labelKey: 'SETTINGS.STARTUP_WINDOW_MODE_FULLSCREEN',
     },
 ];
+
+export const SETTINGS_OS_PLAYER_OPTIONS: SettingsPlayerOption[] = [
+    {
+        id: VideoPlayer.MPV,
+        labelKey: 'SETTINGS.PLAYER_MPV',
+    },
+    {
+        id: VideoPlayer.VLC,
+        labelKey: 'SETTINGS.PLAYER_VLC',
+    },
+];
+
+export const SETTINGS_EMBEDDED_PLAYER_OPTIONS: SettingsPlayerOption[] = [
+    {
+        id: VideoPlayer.Html5Player,
+        labelKey: 'SETTINGS.PLAYER_HTML5',
+    },
+    {
+        id: VideoPlayer.VideoJs,
+        labelKey: 'SETTINGS.PLAYER_VIDEOJS',
+    },
+    {
+        id: VideoPlayer.ArtPlayer,
+        labelKey: 'SETTINGS.PLAYER_ARTPLAYER',
+    },
+];
+
+export interface SettingsPlayerAvailability {
+    supportsEmbeddedMpv: boolean;
+    supportsManagedExternalPlayers: boolean;
+}
+
+/**
+ * Built-in web players are always offered; the OS-backed ones only show up
+ * when the current runtime can actually launch them.
+ */
+export function buildSettingsPlayerOptions({
+    supportsEmbeddedMpv,
+    supportsManagedExternalPlayers,
+}: SettingsPlayerAvailability): SettingsPlayerOption[] {
+    return [
+        ...SETTINGS_EMBEDDED_PLAYER_OPTIONS,
+        ...(supportsEmbeddedMpv
+            ? [
+                  {
+                      id: VideoPlayer.EmbeddedMpv,
+                      labelKey: 'SETTINGS.PLAYER_EMBEDDED_MPV',
+                  },
+              ]
+            : []),
+        ...(supportsManagedExternalPlayers ? SETTINGS_OS_PLAYER_OPTIONS : []),
+    ];
+}
 
 export interface SettingsSectionVisibility {
     /** The EPG page renders: its display settings at least. */

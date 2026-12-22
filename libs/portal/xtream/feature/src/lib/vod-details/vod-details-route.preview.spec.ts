@@ -87,7 +87,7 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
             host().querySelector('[data-test-id="detail-year"]')?.textContent
         ).toContain('2026');
         expect(host().textContent).toContain('★ 7.4');
-        expect(hero().shownPosterUrl()).toBe('list-poster.jpg');
+        expect(hero().posterUrl()).toBe('list-poster.jpg');
         expect(
             host().querySelector('[data-test-id="hero-pending-description"]')
         ).not.toBeNull();
@@ -102,7 +102,7 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
 
         expect(hero().pending()).toBe(false);
         expect(hero().description()).toBe('A long way home.');
-        expect(hero().shownPosterUrl()).toBe('cover.jpg');
+        expect(hero().posterUrl()).toBe('cover.jpg');
         expect(host().querySelector('.hero__content')).toBe(content);
         expect(
             host().querySelector('[data-test-id="hero-pending-description"]')

@@ -397,12 +397,7 @@ async function expectAvatar(page: Page, expected: Avatar) {
     const avatar = page.locator('app-content-hero .poster .poster__initials');
     await expect(avatar).toHaveCount(1);
     expect(expected.hue).toMatch(/^\d+$/);
-    // The card drew its letters: two missing ones would match for nothing.
-    expect(expected.letters).toMatch(/\S/);
-    await expect(avatar).toHaveAttribute(
-        'data-initials',
-        expected.letters ?? ''
-    );
+    expect(await avatar.getAttribute('data-initials')).toBe(expected.letters);
     expect(
         await avatar.evaluate((element) =>
             getComputedStyle(element).getPropertyValue('--poster-hue').trim()
@@ -486,7 +481,7 @@ test('@electron @aurora movies: the backdrop shown once decoded, sharp even when
             .toBeGreaterThanOrEqual(1);
         const image = page.locator('app-content-hero .hero__backdrop-image');
         await expect(image).toHaveCount(1);
-        await expect(image).toHaveAttribute('decoding', 'async');
+        expect(await image.getAttribute('decoding')).toBe('async');
         expect(await css(image, 'visibility')).toBe('hidden');
         await expect(image).not.toHaveClass(/hero__backdrop-image--shown/);
 
@@ -558,17 +553,17 @@ test('@electron @aurora movies: the backdrop shown once decoded, sharp even when
         expect(sent?.backdrop).toEqual([sent?.poster]);
         const band = page.locator('app-content-hero .hero__backdrop-image');
         await expect(band).toHaveClass(/hero__backdrop-image--shown/);
-        // Nothing sent: no src can be this.
-        const sentPoster = sent?.poster ?? 'nothing sent';
-        await expect(band).toHaveAttribute('src', sentPoster);
+        expect(await band.getAttribute('src')).toBe(sent?.poster);
         expect(await css(band, 'filter')).toBe('none');
         expect(await css(band, 'transform')).toBe('none');
         await expect(
             page.locator('app-content-hero .hero__backdrop--blurred')
         ).toHaveCount(0);
-        await expect(
-            page.locator('app-content-hero .poster .poster__image')
-        ).toHaveAttribute('src', sentPoster);
+        expect(
+            await page
+                .locator('app-content-hero .poster .poster__image')
+                .getAttribute('src')
+        ).toBe(sent?.poster);
     } finally {
         await closeElectronApp(app);
         await portal.close();
@@ -622,16 +617,15 @@ test('@electron @aurora movies: the title’s avatar under the poster — its le
 
         const own = frame.locator('.poster__image');
         const handed = frame.locator('.poster__handed');
-        await expect(own).toHaveAttribute(
-            'src',
+        expect(await own.getAttribute('src')).toBe(
             `${portal.origin}/held-poster.svg`
         );
-        await expect(own).toHaveAttribute('decoding', 'async');
+        expect(await own.getAttribute('decoding')).toBe('async');
         await expect(own).not.toHaveClass(/poster__image--shown/);
         expect(await css(own, 'opacity')).toBe('0');
         // D1229: the card's poster stays over the avatar meanwhile, under
         // the sheet's own (first in the frame: the flight back reads it).
-        await expect(handed).toHaveAttribute('src', handedSrc);
+        expect(await handed.getAttribute('src')).toBe(handedSrc);
         expect(await css(handed, 'visibility')).toBe('visible');
         expect(
             await frame
@@ -668,7 +662,7 @@ test('@electron @aurora movies: the title’s avatar under the poster — its le
         await openCard(page, 2);
         const stand = page.locator('app-content-hero .poster .poster__image');
         await expect(stand).toHaveClass(/poster__image--shown/);
-        await expect(stand).toHaveAttribute('src', cardSrc);
+        expect(await stand.getAttribute('src')).toBe(cardSrc);
         expect(
             await stand.evaluate(
                 (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
@@ -739,7 +733,7 @@ test('@electron @aurora series: no backdrop leaves the veil alone, and the summa
         await openCard(page, 0);
         const stand = page.locator('app-content-hero .poster .poster__image');
         await expect(stand).toHaveClass(/poster__image--shown/);
-        await expect(stand).toHaveAttribute('src', cardSrc);
+        expect(await stand.getAttribute('src')).toBe(cardSrc);
 
         // C160 b: a series' poster of a dead site comes back from TMDB.
         await goBackFromDetail(page);

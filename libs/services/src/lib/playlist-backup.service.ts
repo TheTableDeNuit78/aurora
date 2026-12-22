@@ -8,11 +8,6 @@ import {
     hasValidBackupEntryData,
     hasValidBackupSettings,
 } from './playlist-backup-validation';
-import {
-    backupSettingsPayload,
-    mirrorRestoredSettings,
-    restorableSettings,
-} from './playlist-backup-settings';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PlaylistsService } from './playlists.service';
@@ -72,18 +67,6 @@ export class PlaylistBackupError extends Error {
     }
 }
 
-/**
- * The day in the backup file's name: the one on his clock (YYYY-MM-DD). An
- * export just after midnight in Paris is already the next day, while UTC
- * still says the day before.
- */
-export function backupFileDay(date: Date): string {
-    const pad = (value: number) => String(value).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-        date.getDate()
-    )}`;
-}
-
 type PlaylistPortalType = 'm3u' | 'xtream' | 'stalker';
 export type BackupFavoriteRestorer = (
     sourceId: string,
@@ -134,8 +117,7 @@ export class PlaylistBackupService {
                     : entry;
             })
         );
-        const now = new Date();
-        const exportedAt = now.toISOString();
+        const exportedAt = new Date().toISOString();
         const manifest: PlaylistBackupManifestV1 = {
             kind: PLAYLIST_BACKUP_KIND,
             version: PLAYLIST_BACKUP_VERSION,
@@ -146,9 +128,10 @@ export class PlaylistBackupService {
         };
 
         return {
-            // Only the file name carries the Aurora brand: manifest.kind keeps
-            // PLAYLIST_BACKUP_KIND, so files exported before still import.
-            defaultFileName: `aurora-sauvegarde-${backupFileDay(now)}.json`,
+            defaultFileName: `iptvnator-playlist-backup-${exportedAt.slice(
+                0,
+                10
+            )}.json`,
             json: JSON.stringify(manifest, null, 2),
             manifest,
         };
@@ -620,11 +603,15 @@ export class PlaylistBackupService {
     }
 
     private buildSettingsPayload(): PlaylistBackupSettings | undefined {
-        const settings = this.settingsStore.getSettings();
-        return backupSettingsPayload(
-            settings,
-            this.normalizeSettingsUrls(settings.epgUrl ?? [])
+        const epgUrls = this.normalizeSettingsUrls(
+            this.settingsStore.getSettings().epgUrl ?? []
         );
+
+        if (epgUrls.length === 0) {
+            return undefined;
+        }
+
+        return { epgUrls };
     }
 
     private parseManifest(json: string): PlaylistBackupManifestV1 {
@@ -1077,21 +1064,14 @@ export class PlaylistBackupService {
         }
 
         const existingSettings = this.settingsStore.getSettings();
-        // Every other setting, checked before the one write.
-        const restored = await restorableSettings(
-            settings.values,
-            existingSettings
-        );
         const mergedEpgUrls = this.mergeUrls(
             settings.epgUrls,
             existingSettings.epgUrl ?? []
         );
 
         await this.settingsStore.updateSettings({
-            ...restored,
             epgUrl: mergedEpgUrls,
         });
-        await mirrorRestoredSettings(restored, this.settingsStore);
     }
 
     private async restoreXtreamEntry(

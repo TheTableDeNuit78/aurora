@@ -31,21 +31,12 @@
  * player adds N to its clock.
  */
 
-import type { AudioRelaySubtitleTrack } from '@iptvnator/shared/interfaces';
-import { subtitleOutputArgs } from './audio-relay-subtitles';
-
 export interface AudioRelaySource {
     /** http(s) only; validated by the caller before it reaches here. */
     readonly url: string;
     readonly userAgent?: string | null;
     readonly referer?: string | null;
     readonly origin?: string | null;
-    /**
-     * C367 C: the PC's player saw its picture never decode — the MP4
-     * relay converts it ({@link CONVERTED_VIDEO_ARGS}). The TV's runs never
-     * read it.
-     */
-    readonly convertVideo?: boolean;
 }
 
 /** A header value ffmpeg writes on one line: no CR, no LF, trimmed. */
@@ -102,51 +93,9 @@ export function buildAudioRelayProbeArgs(source: AudioRelaySource): string[] {
  */
 export const AUDIO_RELAY_FRAGMENT_MICROSECONDS = 250000;
 
-/**
- * C367 C — the picture converted, for a film whose picture the player saw
- * never decode: Dragon Ball Z, episode 1, an H.264 Baseline picture
- * Chromium's D3D11 decoder takes and never gives back, without an error
- * (Hugo, 3 Dec 2026 at 14:18: « Si tu peux aussi convertir aussi l'image
- * comme il le fait »; 7 Dec at 02:41: « si on peut être rapide, c'est bien
- * aussi »). The fastest x264 there is, in a profile every decoder plays:
- * - `ultrafast`: the least work per frame — the lightest load, the first
- *   fragment soonest; its larger stream costs nothing over the loopback.
- * - `zerolatency`: each frame leaves the encoder at once (no frame threads
- *   holding a dozen frames back, no lookahead).
- * - `cabac=1`: ultrafast alone writes CAVLC, and x264 then signals
- *   Constrained Baseline — the very profile that froze; CABAC makes it
- *   Main. `deblock=0,0`: the loop filter ultrafast drops, kept for a
- *   picture without blocks.
- * - `main`, `yuv420p`: never High 10 nor 4:2:2 from such a source, which
- *   Chromium does not decode. `-crf 20`: close to the source.
- */
-const CONVERTED_VIDEO_ARGS: readonly string[] = [
-    '-c:v',
-    'libx264',
-    '-preset',
-    'ultrafast',
-    '-tune',
-    'zerolatency',
-    '-x264-params',
-    'cabac=1:deblock=0,0',
-    '-profile:v',
-    'main',
-    '-pix_fmt',
-    'yuv420p',
-    '-crf',
-    '20',
-];
-
-/**
- * Everything up to the output: the source read from `start`, its picture
- * copied — or converted, `convertVideo` —, its first sound — or every
- * sound, `everyAudioTrack` — in AAC stereo.
- */
-function relayInputArgs(
+export function buildAudioRelayArgs(
     source: AudioRelaySource,
-    start: number,
-    everyAudioTrack = false,
-    convertVideo = false
+    startSeconds: number
 ): string[] {
     const args = [
         '-hide_banner',
@@ -167,6 +116,7 @@ function relayInputArgs(
         '5'
     );
 
+    const start = normalizeRelayStart(startSeconds);
     // Before `-i`: ffmpeg asks the server for that byte range instead of
     // reading the film up to it.
     if (start > 0) args.push('-ss', String(start));
@@ -178,48 +128,18 @@ function relayInputArgs(
         '-map',
         '0:v:0?',
         '-map',
-        everyAudioTrack ? '0:a?' : '0:a:0?',
-        ...(convertVideo ? CONVERTED_VIDEO_ARGS : ['-c:v', 'copy']),
+        '0:a:0?',
+        '-c:v',
+        'copy',
         '-c:a',
         'aac',
         '-ac',
         '2',
         '-b:a',
         '192k',
-        // Subtitles and data tracks have no place in the relay's stream.
+        // Subtitles and data tracks have no place in this MP4.
         '-sn',
-        '-dn'
-    );
-    return args;
-}
-
-/**
- * The relay as fragmented MP4. `everyAudioTrack` (C288, Hugo, 2 Dec. 2026
- * at 21:43: « tout les pistes sont convertit non quelle soit 1er ou 10eme »):
- * every sound track in AAC, for the PC's player, whose `<video>` lists them
- * (`audioTracks`) and switches between them without a pause — measured in
- * Electron 43.8.7, `notes/fenetre-1-2dec/c288/`. The TV's runs (MPEG-TS,
- * HLS) keep the first only.
- *
- * `subtitleTracks` (C291 b): after the MP4, untouched, one WebVTT output
- * per text subtitle track, on `pipe:3`, `pipe:4`… (`audio-relay-subtitles`).
- *
- * `source.convertVideo` (C367 C): the picture converted, not copied.
- */
-export function buildAudioRelayArgs(
-    source: AudioRelaySource,
-    startSeconds = 0,
-    everyAudioTrack = false,
-    subtitleTracks: readonly AudioRelaySubtitleTrack[] = []
-): string[] {
-    const start = normalizeRelayStart(startSeconds);
-    return [
-        ...relayInputArgs(
-            source,
-            start,
-            everyAudioTrack,
-            source.convertVideo === true
-        ),
+        '-dn',
         // A fragment at each keyframe AND at least every 0.25 s of film.
         '-frag_duration',
         String(AUDIO_RELAY_FRAGMENT_MICROSECONDS),
@@ -227,27 +147,7 @@ export function buildAudioRelayArgs(
         'frag_keyframe+delay_moov+default_base_moof',
         '-f',
         'mp4',
-        'pipe:1',
-        ...subtitleOutputArgs(subtitleTracks, start),
-    ];
-}
-
-/**
- * The same film as MPEG-TS, for a DLNA TV (`audio-relay-ts.ts`): a TV can
- * start reading it at any byte. Its clock is shifted by `startSeconds`, so
- * the TV reads the film's own time after a jump (16:01 on the Edenwood:
- * a jump to 0:05:00 read 0:05:04 a few seconds later), never 0 again.
- */
-export function buildAudioRelayTsArgs(
-    source: AudioRelaySource,
-    startSeconds: number
-): string[] {
-    const start = normalizeRelayStart(startSeconds);
-    return [
-        ...relayInputArgs(source, start),
-        ...(start > 0 ? ['-output_ts_offset', String(start)] : []),
-        '-f',
-        'mpegts',
-        'pipe:1',
-    ];
+        'pipe:1'
+    );
+    return args;
 }

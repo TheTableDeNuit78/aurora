@@ -11,6 +11,7 @@
     @if (data.playlistsLoaded() && !hasPlaylists()) {
         <app-empty-state
             [type]="'welcome-dashboard'"
+            [showElectronOnlyValueProps]="isElectron"
             (addPlaylistClicked)="onAddPlaylist($event)"
         />
     } @else {
@@ -173,7 +174,6 @@
                     [items]="xtreamRecentMovieCards()"
                     [totalCount]="data.xtreamRecentlyAddedMovies().length"
                     [seeAllLink]="xtreamRecentMoviesSeeAllLink()"
-                    [newTitlesLink]="newTitlesLink()"
                     [testId]="'dashboard-xtream-recently-added-rail'"
                     [reserveMetaLine]="recentlyAddedShowsAccount()"
                 />
@@ -186,7 +186,6 @@
                     [items]="xtreamRecentSeriesCards()"
                     [totalCount]="data.xtreamRecentlyAddedSeries().length"
                     [seeAllLink]="xtreamRecentSeriesSeeAllLink()"
-                    [newTitlesLink]="newTitlesLink()"
                     [testId]="'dashboard-xtream-recent-series-rail'"
                     [reserveMetaLine]="recentlyAddedShowsAccount()"
                 />

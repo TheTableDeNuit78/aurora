@@ -55,8 +55,7 @@ export function createControlsViewModel(deps: ControlsViewModelDeps) {
     const hasSubtitleTracks = computed(
         () =>
             (capabilities().subtitles && state().subtitleTracks.length > 0) ||
-            capabilities().externalSubtitles ||
-            Boolean(state().filmSubtitles)
+            capabilities().externalSubtitles
     );
     const hasQualityLevels = computed(
         () => capabilities().qualityLevels && state().qualityLevels.length > 1

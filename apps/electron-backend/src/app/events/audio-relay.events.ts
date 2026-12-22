@@ -5,22 +5,16 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { AudioRelayServer } from '../services/audio-relay/audio-relay.server';
 import { resolveBundledFfmpeg } from '../services/audio-relay/audio-relay-binary';
-import { HostedAudioRelay } from '../services/audio-relay/hosted-audio-relay';
 import { UnsafeUrlError, validateRemoteUrl } from './url-safety';
 
 export const AUDIO_RELAY_OPEN = 'AUDIO_RELAY_OPEN';
 export const AUDIO_RELAY_CLOSE = 'AUDIO_RELAY_CLOSE';
-export const AUDIO_RELAY_SUBTITLES = 'AUDIO_RELAY_SUBTITLES';
 
 let bundledFfmpeg: string | null | undefined;
 
 export const audioRelay = new AudioRelayServer({
     binary: () => (bundledFfmpeg ??= resolveBundledFfmpeg()),
     warn: (message) => console.warn(message),
-    // C288: the player lists every sound track and switches between them.
-    everyAudioTrack: true,
-    // C291 b: and the film's own text subtitles, which <video> never shows.
-    filmSubtitles: true,
 });
 
 function text(value: unknown): string | null {
@@ -50,51 +44,23 @@ export async function openAudioRelay(
         }
         throw error;
     }
-    // C367 C: `true` only — anything else keeps the picture copied.
-    const convertVideo = payload.convertVideo === true;
     const source = {
         url: url.toString(),
         userAgent: text(payload.userAgent),
         referer: text(payload.referer),
         origin: text(payload.origin),
-        ...(convertVideo ? { convertVideo: true } : {}),
     };
     // A silent film shows no track either: nothing to give it, and a
-    // picture the MP4 cannot carry would turn it black — unless the relay
-    // converts it, a picture alone being something to give then.
-    const inspection = await relay.inspectDetails(source);
-    const verdict = inspection.verdict;
+    // picture the MP4 cannot carry would turn it black.
+    const verdict = await relay.inspect(source);
     if (verdict === 'no-audio' || verdict === 'unsupported-video') {
-        if (!convertVideo || (verdict === 'no-audio' && !inspection.video))
-            return { ok: false, reason: verdict };
+        return { ok: false, reason: verdict };
     }
-    // Its subtitle tracks; null when unread: the first request lists them.
-    const opened = await relay.open(source, owner, {
-        subtitleTracks: inspection.subtitles ?? null,
-    });
-    if (!opened) return { ok: false, reason: 'unavailable' };
-    const duration = inspection.durationSeconds;
-    return {
-        ok: true,
-        token: opened.token,
-        url: opened.url,
-        // A relay opened before the file loaded has no other length (C329 a).
-        ...(typeof duration === 'number' &&
-        Number.isFinite(duration) &&
-        duration > 0
-            ? { durationSeconds: duration }
-            : {}),
-    };
+    const opened = await relay.open(source, owner);
+    return opened
+        ? { ok: true, token: opened.token, url: opened.url }
+        : { ok: false, reason: 'unavailable' };
 }
-
-/**
- * C329 a: the phone's relays, asked through its server — the same relay and
- * the same checks as the PC's player (`hosted-server.service` attaches it).
- */
-export const hostedAudioRelay = new HostedAudioRelay({
-    relay: audioRelay,
-    open: openAudioRelay,
-});
 
 export function registerAudioRelayEvents(
     relay: AudioRelayServer = audioRelay
@@ -119,18 +85,6 @@ export function registerAudioRelayEvents(
     ipcMain.handle(AUDIO_RELAY_CLOSE, (_event, token: unknown) => {
         if (typeof token === 'string') relay.close(token);
     });
-    // C291 b: the lines read since `after`, for the page that opened it only.
-    ipcMain.handle(
-        AUDIO_RELAY_SUBTITLES,
-        (event, token: unknown, after: unknown) =>
-            typeof token === 'string'
-                ? relay.readSubtitles(
-                      token,
-                      event.sender.id,
-                      typeof after === 'number' ? after : 0
-                  )
-                : null
-    );
 }
 
 export function shutdownAudioRelay(relay: AudioRelayServer = audioRelay): void {

@@ -21,6 +21,7 @@ import { filter } from 'rxjs';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components';
 // File-level entry: the @iptvnator/ui/playback barrel would put the web players on the first route.
+import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback/embedded-mpv-player';
 import {
     PlaylistDropOverlayComponent,
     PlaylistDropZoneDirective,
@@ -143,20 +144,6 @@ export class WorkspaceShellComponent {
     );
     /** Direct (T12 D3): the page never scrolls, the column never rises. */
     readonly catalogFixedLead = this.catalogLayout.fixedLead.asReadonly();
-    /**
-     * Something passes under the bar on a catalogue page: not on Direct,
-     * whose page never scrolls (its grid and column scroll in their own
-     * boxes; Hugo, 1 Dec 2026 at 14:13: « Direct il y a encore un bloc
-     * noir »), nor on Films and Series while the page's top is still clear
-     * of the bar — a search, the showcase loading (C276 a). The bar rests
-     * there, as on the pages below it (C263 a).
-     */
-    readonly catalogUnderBar = computed(
-        () =>
-            this.catalogShowcase() &&
-            !this.catalogFixedLead() &&
-            !this.catalogLayout.topClear()
-    );
     /** Where the column starts: under the page's showcase and title. */
     readonly catalogLeadHeight = computed(
         () => `${this.catalogLayout.leadHeight()}px`
@@ -188,6 +175,9 @@ export class WorkspaceShellComponent {
     private readonly contextSidebar = viewChild(
         WorkspaceShellContextSidebarComponent,
         { read: ElementRef }
+    );
+    private readonly mpvOverlayVisibility = inject(
+        EmbeddedMpvOverlayVisibilityService
     );
     private readonly header =
         viewChild<WorkspaceShellHeaderShortcutTarget>('workspaceHeader');
@@ -310,6 +300,24 @@ export class WorkspaceShellComponent {
                 });
             }
             wasOpen = open;
+        });
+
+        // The Embedded MPV native-view video surface is composited outside
+        // DOM stacking and would paint straight over the drawer regardless
+        // of z-index; registering the open drawer as an external modal
+        // surface hides the native view exactly like a Material dialog does.
+        effect((onCleanup) => {
+            if (!this.contextDrawer.isOpen()) {
+                return;
+            }
+            // untracked: the service reads its own signals while
+            // recomputing; tracked here, that read would make this effect
+            // depend on state its own acquire/release toggles.
+            onCleanup(
+                untracked(() =>
+                    this.mpvOverlayVisibility.acquireExternalModalSurface()
+                )
+            );
         });
     }
 

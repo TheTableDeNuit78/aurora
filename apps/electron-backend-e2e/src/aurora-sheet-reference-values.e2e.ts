@@ -194,14 +194,13 @@ test('@electron @aurora frames the language of a similar title like the old shee
             .getByTestId('tmdb-similar')
             .locator('.similar-card')
             .filter({ hasText: bare(otherName) });
-        // What TMDB was asked is read once the wait failed, not before it.
-        try {
-            await expect(similar).toHaveCount(1, { timeout: 20_000 });
-        } catch (error) {
-            throw new Error(
-                `${(error as Error).message}\nTMDB asked for: ${asked.join(' | ') || 'nothing'}`
-            );
-        }
+        await expect(similar)
+            .toHaveCount(1, { timeout: 20_000 })
+            .catch((error: Error) => {
+                throw new Error(
+                    `${error.message}\nTMDB asked for: ${asked.join(' | ') || 'nothing'}`
+                );
+            });
         const tag = similar.locator('.similar-card__language');
         await expect(tag).toBeVisible();
         await expect(tag).toHaveText(/\S/);

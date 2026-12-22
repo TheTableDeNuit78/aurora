@@ -18,7 +18,7 @@ import { openAccountByTitle } from './support/open-active-account';
 // Before: `aurora-catalog-hide-watched.e2e.ts`.
 // ---------------------------------------------------------------------------
 
-/** Where C109 1 kept each screen's choice: read no more, erased at start. */
+/** Where C109 1 kept each screen's choice: read no more, left on disk. */
 const OLD_CHOICE = 'aurora-catalog-hide-watched-';
 
 test.describe('Aurora: no « Masquer les vus » in Films and Series', () => {
@@ -87,7 +87,7 @@ test.describe('Aurora: no « Masquer les vus » in Films and Series', () => {
             });
 
             // A choice saved while the button was there hides nothing after
-            // a new start, and leaves the profile then (C348 a).
+            // a new start, and stays on disk.
             await page.evaluate((prefix) => {
                 localStorage.setItem(prefix + 'vod', '1');
                 localStorage.setItem(prefix + 'series', '1');
@@ -103,13 +103,10 @@ test.describe('Aurora: no « Masquer les vus » in Films and Series', () => {
             await expect(button()).toHaveCount(0);
             expect(
                 await page.evaluate(
-                    (prefix) => [
-                        localStorage.getItem(prefix + 'vod'),
-                        localStorage.getItem(prefix + 'series'),
-                    ],
+                    (prefix) => localStorage.getItem(prefix + 'vod'),
                     OLD_CHOICE
                 )
-            ).toEqual([null, null]);
+            ).toBe('1');
 
             // A status without any film keeps its toolbar inside the window
             // (its count ran to the right edge, cut there).

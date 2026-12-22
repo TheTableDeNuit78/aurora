@@ -323,8 +323,6 @@ describe('enrichVodSelectionWithTmdb', () => {
             title: 'Synthetic Movie Alpha',
             originalTitle: 'Synthetic Movie Alpha',
             year: 1999,
-            providerSheet: vodItem.info,
-            providerPoster: null,
         });
         expect(store.setSelectedItem).toHaveBeenCalledTimes(1);
         const updated = store.setSelectedItem.mock.calls[0][0] as {
@@ -334,43 +332,6 @@ describe('enrichVodSelectionWithTmdb', () => {
         expect(updated.stream_id).toBe('42');
         expect(updated.info.plot).toBe('TMDB overview');
         expect(updated.info.rating).toBe(8.2);
-    });
-
-    // C204 c + S2-17-fiche: TMDB parts namesakes with the provider's own
-    // sheet (director, length), then the poster its list shows.
-    it('hands TMDB the provider sheet and the list poster to part namesakes', async () => {
-        const odyssey = {
-            ...vodItem.info,
-            tmdb_id: '',
-            name: 'FR - The Odyssey (2026)',
-            o_name: '',
-            releasedate: '2026-07-17',
-            director: 'Christopher Nolan',
-            duration: '02:52:00',
-        };
-        const poster = 'https://image.tmdb.org/t/p/w600/nolan.jpg';
-        const store = createStore({
-            stream_id: '42',
-            stream_icon: poster,
-            info: odyssey,
-        });
-        const enrichment = createEnrichment();
-
-        await enrichVodSelectionWithTmdb(store, enrichment, '42');
-
-        expect(enrichment.enrichMovie).toHaveBeenCalledTimes(1);
-        const query = (enrichment.enrichMovie as jest.Mock).mock
-            .calls[0][0] as TmdbSelectionQuery;
-        expect(query.providerSheet).toEqual(odyssey);
-        expect(query.providerPoster).toBe(poster);
-        expect(query).toEqual({
-            tmdbId: '',
-            title: 'FR - The Odyssey (2026)',
-            originalTitle: '',
-            year: 2026,
-            providerSheet: odyssey,
-            providerPoster: poster,
-        });
     });
 
     it('drops the result when the user navigated away mid-flight', async () => {
@@ -459,37 +420,6 @@ describe('enrichVodSelectionWithTmdb', () => {
                 title: 'AR - Synthetic Movie Beta (2026)',
                 originalTitle: '',
                 year: 2026,
-                // The sheet built from the catalog: nothing in it parts
-                // namesakes, and no list poster either.
-                providerSheet: {
-                    actors: '',
-                    age: '',
-                    audio: [],
-                    backdrop_path: [],
-                    bitrate: 0,
-                    cast: '',
-                    country: '',
-                    cover_big: '',
-                    description: '',
-                    director: '',
-                    duration: '',
-                    duration_secs: 0,
-                    episode_run_time: 0,
-                    genre: '',
-                    kinopoisk_url: '',
-                    movie_image: '',
-                    mpaa_rating: '',
-                    name: 'AR - Synthetic Movie Beta (2026)',
-                    o_name: '',
-                    plot: '',
-                    rating: '',
-                    rating_count_kinopoisk: 0,
-                    releasedate: '',
-                    tmdb_id: '',
-                    video: [],
-                    youtube_trailer: '',
-                },
-                providerPoster: null,
             });
             expect(store.setSelectedItem).toHaveBeenCalledTimes(1);
             const updated = store.setSelectedItem.mock.calls[0][0] as {

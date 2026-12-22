@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     CatalogTitleMatchService,
@@ -7,7 +6,6 @@ import {
 } from '@iptvnator/services';
 import type { TmdbTrendingEntry } from '@iptvnator/services';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import { DashboardDataService } from './dashboard-data.service';
 import { DashboardTrendingService } from './dashboard-trending.service';
 
 describe('DashboardTrendingService', () => {
@@ -40,11 +38,6 @@ describe('DashboardTrendingService', () => {
     let getTrendingWeek: jest.Mock;
     let matchTitles: jest.Mock;
     let isEnabled: jest.Mock;
-    /** The accounts being deleted, or gone (3B-SUPPR-COMPTE-RAILS). */
-    const gone = signal<ReadonlySet<string>>(new Set());
-    const data: Pick<DashboardDataService, 'isPresentSource'> = {
-        isPresentSource: (playlistId) => !playlistId || !gone().has(playlistId),
-    };
 
     function createService(
         options: { matchingAvailable?: boolean } = {}
@@ -62,14 +55,12 @@ describe('DashboardTrendingService', () => {
                         matchTitles,
                     },
                 },
-                { provide: DashboardDataService, useValue: data },
             ],
         });
         return TestBed.inject(DashboardTrendingService);
     }
 
     beforeEach(() => {
-        gone.set(new Set());
         isEnabled = jest.fn().mockReturnValue(true);
         getTrendingWeek = jest.fn().mockResolvedValue([entry()]);
         matchTitles = jest.fn().mockResolvedValue([match()]);
@@ -136,38 +127,6 @@ describe('DashboardTrendingService', () => {
         await service.load();
 
         expect(service.items()[0].match?.xtreamId).toBe(21);
-    });
-
-    // 3B-SUPPR-COMPTE-RAILS (Hugo, 3 Dec 2026 at 21:36: « fait le truc pas
-    // fait »): the trending list loads once a session, so a deleted
-    // account's match stayed, its card leading to an account gone.
-    it('lets go of the match in an account being deleted at once, for another account or none', async () => {
-        getTrendingWeek.mockResolvedValue([
-            entry(),
-            entry({ tmdbId: 438631, title: 'Dune', year: 2021 }),
-        ]);
-        matchTitles.mockResolvedValue([
-            match({ playlistId: 'deleted', playlistName: 'Deleted' }),
-            match({ queryTitle: 'Dune', playlistId: 'deleted', xtreamId: 7 }),
-            match({ queryTitle: 'Dune', playlistId: 'kept', xtreamId: 8 }),
-        ]);
-        const service = createService();
-        await service.load();
-        const playlistOf = () =>
-            service.items().map((item) => item.match?.playlistId ?? null);
-        expect(playlistOf()).toEqual(['deleted', 'deleted']);
-
-        gone.set(new Set(['deleted']));
-        expect(playlistOf()).toEqual([null, 'kept']);
-        expect(service.items().map((item) => item.title)).toEqual([
-            'The Matrix',
-            'Dune',
-        ]);
-
-        // Undo, or a backup bringing it back under its id.
-        gone.set(new Set());
-        expect(playlistOf()).toEqual(['deleted', 'deleted']);
-        expect(getTrendingWeek).toHaveBeenCalledTimes(1);
     });
 
     it('loads only once per session after a successful load', async () => {

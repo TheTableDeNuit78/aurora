@@ -73,9 +73,6 @@ export const DB_WORKER_OPERATIONS = [
     'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
     'DB_SET_TMDB_CARD_TITLES',
     'DB_GET_TMDB_CARD_POSTERS',
-    'DB_GET_TMDB_CARD_TITLES_UNNAMED',
-    'DB_GET_TMDB_CARD_PROVIDER_POSTERS',
-    'DB_GET_TMDB_CARD_PROVIDER_SHEET',
     'DB_MATCH_TITLES',
     'DB_FIND_TITLE_SOURCES',
     'DB_GET_VOD_SOURCE_PIN',
@@ -95,13 +92,10 @@ export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];
  * the French-sound listening's candidates carry each source's credentials,
  * which never travel to the renderer (C142 a); so do the accounts whose
  * series wait for their list's backdrops, and the list itself (C158 a); so do
- * the provider's lists of a catalog update by difference (R5, C207 b); so does
- * the Firebase read-back that wrote titles heard (3R-ECOUTE-TOUT).
+ * the provider's lists of a catalog update by difference (R5, C207 b).
  */
 export const DB_MAIN_PROCESS_WORKER_OPERATIONS = [
     'DB_FRENCH_AUDIO_CANDIDATES',
-    'DB_WRITE_HEARD_FRENCH',
-    'DB_RELOAD_HEARD_FRENCH',
     'DB_SERIES_BACKDROP_FILL_ACCOUNTS',
     'DB_FILL_SERIES_BACKDROPS',
     'DB_SYNC_XTREAM_CATALOG',

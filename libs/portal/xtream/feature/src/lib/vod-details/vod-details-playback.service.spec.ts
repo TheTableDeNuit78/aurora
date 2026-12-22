@@ -213,7 +213,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             ['playVod', 'vlc'],
             ['resumeVod', 'vlc'],
         ] as const)(
-            'carries playlist headers, and the resume point only on Resume, for %s through %s',
+            'carries playlist headers for %s through %s',
             async (action, target) => {
                 currentPlaylist.set({
                     id: ROUTE_PLAYLIST,
@@ -238,7 +238,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                     userAgent: 'SyntheticPlayer/1.0',
                     referer: 'https://portal.example/player',
                     origin: 'https://portal.example',
-                    knownDurationSeconds: 7744,
                     ...(action === 'resumeVod' ? { startTime: 120 } : {}),
                     contentInfo: {
                         playlistId: ROUTE_PLAYLIST,
@@ -254,10 +253,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                         target
                     );
                 }
-                // Play never sends the saved resume point; Resume always does.
-                const [ext] = openExternalPlayback.mock.calls[0] ?? [];
-                const sent = ext ?? service.inlinePlayback() ?? {};
-                expect('startTime' in sent).toBe(action === 'resumeVod');
             }
         );
 
@@ -538,38 +533,12 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             streamUrl,
             title: 'Route movie',
         });
-        expect(beforeStart).toHaveBeenCalledWith(currentPlaylist(), streamUrl, {
-            still: expect.any(Function),
-        });
+        expect(beforeStart).toHaveBeenCalledWith(currentPlaylist(), streamUrl);
         expect(service.playbackStartPending()).toBe(true);
         answer(false);
         await expect(start).resolves.toBe(false);
         expect(openResolvedPlayback).not.toHaveBeenCalled();
         expect(service.playbackStartPending()).toBe(false);
-    });
-
-    // 3R-ROND-ATTENTE-MOT-QUITTE: the wait for the provider is told the
-    // film's start is dropped exactly when it would be — a newer start, or
-    // the start's owner gone (the page left).
-    it('tells the wait a film’s start is dropped by a newer start or when it is no longer current', async () => {
-        beforeStart.mockReturnValueOnce(new Promise<boolean>(() => undefined));
-        let current = true;
-        void service.startResolvedPlayback(
-            { streamUrl: 'https://example.com/route.mkv', title: 'Route' },
-            () => current
-        );
-        const first = beforeStart.mock.calls[0][2] as { still: () => boolean };
-        expect(first.still()).toBe(true);
-        current = false;
-        expect(first.still()).toBe(false);
-        current = true;
-        expect(first.still()).toBe(true);
-        beforeStart.mockReturnValueOnce(new Promise<boolean>(() => undefined));
-        void service.startResolvedPlayback({
-            streamUrl: 'https://example.com/other.mkv',
-            title: 'Other',
-        });
-        expect(first.still()).toBe(false);
     });
 
     it('leaves what plays on Annuler, replaces it on « Lancer quand même »', async () => {

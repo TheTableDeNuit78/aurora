@@ -8,7 +8,7 @@ import {
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormArray, FormBuilder, FormControl, FormGroup } from '@angular/forms';
+import { FormArray, FormBuilder } from '@angular/forms';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     announceContentLanguageChange,
@@ -21,9 +21,7 @@ import {
     DEFAULT_APP_LANGUAGE,
     DEFAULT_THEME,
     EpgViewMode,
-    normalizeXtreamUpdatePeriod,
     Theme,
-    type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
 import { SettingsSnackbarService } from './settings-snackbar.service';
 import { SettingsStore } from '../services/settings-store.service';
@@ -41,21 +39,6 @@ import {
     createSettingsFromFormValue,
     SettingsForm,
 } from './settings-form.utils';
-
-/**
- * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d) beside
- * `createSettingsForm`'s controls: staged, discarded, counted and saved like
- * them (`save`). Outside that form's type, which the page and its sections
- * share: read by its name.
- */
-function withXtreamUpdatePeriod(form: SettingsForm): SettingsForm {
-    (form as FormGroup).addControl(
-        'xtreamUpdatePeriod',
-        new FormControl<XtreamUpdatePeriod>('1h', { nonNullable: true }),
-        { emitEvent: false }
-    );
-    return form;
-}
 
 type SettingsFormPatch = Parameters<SettingsForm['patchValue']>[0];
 
@@ -113,12 +96,10 @@ export class SettingsFormFacade {
         this.runtime.supportsProviderEpg;
 
     /** Settings form object */
-    readonly form = withXtreamUpdatePeriod(
-        createSettingsForm(
-            this.formBuilder,
-            this.supportsEpg,
-            this.supportsEpgDisplay
-        )
+    readonly form = createSettingsForm(
+        this.formBuilder,
+        this.supportsEpg,
+        this.supportsEpgDisplay
     );
 
     /**
@@ -217,6 +198,16 @@ export class SettingsFormFacade {
         this.refreshRestartPending();
     }
 
+    /**
+     * What the running app actually uses for a restart control when that
+     * differs from the stored value (a frame-copy opt-in the engine could
+     * not honour). Re-evaluates the pending notice.
+     */
+    setRunningValue(control: string, value: unknown): void {
+        this.launchValues.set(control, value);
+        this.refreshRestartPending();
+    }
+
     bindDashboardControlsEnabledState(): void {
         this.form
             .get('showDashboard')
@@ -291,15 +282,10 @@ export class SettingsFormFacade {
     async save(onSaved: () => void): Promise<void> {
         const saveRevision = ++this.saveRevision;
         const submittedSnapshot = this.form.getRawValue();
-        const settings = {
-            ...createSettingsFromFormValue(
-                this.form,
-                this.settingsStore.getSettings()
-            ),
-            xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
-                this.form.get('xtreamUpdatePeriod')?.value
-            ),
-        };
+        const settings = createSettingsFromFormValue(
+            this.form,
+            this.settingsStore.getSettings()
+        );
         const frenchOnlyChanged =
             (settings.showFrenchContentOnly !== false) !==
             (this.settingsStore.getSettings().showFrenchContentOnly !== false);
@@ -438,12 +424,10 @@ export class SettingsFormFacade {
     }
 
     private snapshotOfDefaults(): ReturnType<SettingsForm['getRawValue']> {
-        const defaults = withXtreamUpdatePeriod(
-            createSettingsForm(
-                this.formBuilder,
-                this.supportsEpg,
-                this.supportsEpgDisplay
-            )
+        const defaults = createSettingsForm(
+            this.formBuilder,
+            this.supportsEpg,
+            this.supportsEpgDisplay
         );
         defaults.patchValue({
             ...DEFAULT_SETTINGS,

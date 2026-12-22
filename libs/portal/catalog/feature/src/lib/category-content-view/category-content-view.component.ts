@@ -44,7 +44,7 @@ import { type CatalogFeaturedSourceItem } from './catalog-featured/catalog-featu
 import { createCatalogFeaturedTitle } from './catalog-featured/catalog-featured-title';
 import { CATALOG_PAGE_PARTS } from './catalog-page-parts';
 import { createCatalogWatchFilter } from './catalog-watch-filter';
-import { createCatalogPositionsLoad } from './catalog-positions-load';
+import { createCatalogHideWatched } from './catalog-hide-watched';
 import { createCatalogItemSubtitle } from './catalog-item-subtitle';
 import { createCatalogPageEntrance } from './catalog-page-entrance';
 import { createCatalogReturnFocus } from './catalog-return-focus';
@@ -101,7 +101,10 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.host.nativeElement
     );
 
-    readonly positionsLoad = createCatalogPositionsLoad(this.catalog);
+    readonly hideWatched = createCatalogHideWatched(
+        this.catalog,
+        this.host.nativeElement
+    );
     readonly watchFilter = createCatalogWatchFilter(
         this.catalog,
         this.host.nativeElement
@@ -122,7 +125,10 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     readonly selectedItem = this.catalog.selectedItem;
     readonly contentSortMode = this.catalog.contentSortMode;
     readonly isPaginatedContentLoading = this.catalog.isPaginatedContentLoading;
-    readonly infiniteHasMore = this.catalog.hasMore;
+    readonly sourceHasMore = this.catalog.hasMore;
+    readonly infiniteHasMore = computed(
+        () => this.sourceHasMore() && !this.hideWatched.paused()
+    );
     readonly infiniteAppending = this.catalog.isAppending;
     readonly infiniteAppendError = this.catalog.appendError;
     readonly contentError = computed(
@@ -136,7 +142,8 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     );
     readonly categoryItemSubtitle = createCatalogItemSubtitle(
         this.catalog,
-        this.watchFilter
+        this.watchFilter,
+        this.hideWatched
     );
     readonly canSortContent = computed(() => this.contentSortMode() !== null);
     readonly supportsRatingSort = computed(
@@ -174,7 +181,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     readonly showFeatured = this.featuredTitle.show;
     readonly featured = this.featuredTitle.title;
     readonly showcaseLead = viewChild<ElementRef<HTMLElement>>('showcaseLead');
-    readonly titleBarMark = viewChild<ElementRef<HTMLElement>>('titleBarMark');
     /** The old Aurora's Films page, its showcase heading the grid. */
     readonly showcase = createCategoryContentShowcase(this.catalog, this);
     /** The film rows of the card menu (C75 A), where the facade has them. */
@@ -200,6 +206,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.searchTerm(),
             this.contentSortMode() ?? '',
             this.watchFilter.value() ?? '',
+            this.hideWatched.toolbar.on(),
         ].join('|');
     });
     private previousGridResetKey: string | null = null;

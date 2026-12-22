@@ -1,6 +1,4 @@
-import type { AudioRelaySubtitlesUpdate } from '@iptvnator/shared/interfaces';
 import { EXTERNAL_SUBTITLE_TRACK_ID_BASE } from './web-video-external-subtitles';
-import { WebVideoFilmSubtitles } from './web-video-film-subtitles';
 import { WebVideoSourceTracks } from './web-video-source-tracks';
 
 class FakeVTTCue {
@@ -16,10 +14,7 @@ class FakeTextTrack {
     mode: TextTrackMode = 'hidden';
     readonly added: FakeVTTCue[] = [];
 
-    constructor(
-        public label: string,
-        public language = ''
-    ) {}
+    constructor(public label: string) {}
 
     addCue(cue: FakeVTTCue): void {
         this.added.push(cue);
@@ -99,54 +94,5 @@ describe('WebVideoSourceTracks external subtitle integration', () => {
         tracks.setSource({ kind: 'native' });
         expect(tracks.getSubtitleTracks()).toHaveLength(0);
         expect(tracks.canAdjustSubtitleDelay()).toBe(false);
-    });
-
-    it('lists a relayed film track while its film plays, and no longer once the relay let it go', async () => {
-        const onElement: FakeTextTrack[] = [];
-        const video = {
-            textTracks: Object.assign(onElement, {
-                addEventListener: jest.fn(),
-                removeEventListener: jest.fn(),
-            }),
-            addTextTrack: jest.fn(
-                (_kind: string, label: string, language: string) => {
-                    const track = new FakeTextTrack(label, language);
-                    onElement.push(track);
-                    return track;
-                }
-            ),
-            ownerDocument: document,
-        } as unknown as HTMLVideoElement;
-        const relayed = new WebVideoSourceTracks({
-            video,
-            showCaptions: () => true,
-        });
-        relayed.setSource({ kind: 'native' });
-        const film = new WebVideoFilmSubtitles({ video });
-
-        film.start(
-            'tok',
-            0,
-            jest
-                .fn<
-                    Promise<AudioRelaySubtitlesUpdate | null>,
-                    [string, number]
-                >()
-                .mockResolvedValue({
-                    tracks: [{ index: 0, language: 'eng', title: '' }],
-                    cues: [],
-                    next: 0,
-                })
-        );
-        for (let i = 0; i < 10; i += 1) await Promise.resolve();
-
-        expect(relayed.getSubtitleTracks()).toEqual([
-            expect.objectContaining({ label: 'English', language: 'en' }),
-        ]);
-
-        film.stop();
-        expect(onElement).toHaveLength(1);
-        expect(relayed.getSubtitleTracks()).toEqual([]);
-        relayed.destroy();
     });
 });

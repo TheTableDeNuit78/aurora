@@ -199,21 +199,8 @@ export class VodDetailsSelectionService {
         () => !this.selectedItem() && !this.xtreamStore.detailsError()
     );
     /**
-     * The provider answered without a usable sheet and the loaded list lacks
-     * the film: the fallback has nothing else to name it by.
-     */
-    private readonly fallbackWithoutListItem = computed(
-        () =>
-            !!this.selectedItem() &&
-            !this.selectedVodInfo() &&
-            !this.selectedCatalogItem()
-    );
-    /**
-     * H26 4-8: the film's own row (Electron), read once — while the preview
-     * shows, the backdrop and year a detail opened before kept, and the name
-     * when the provider sent nothing and the list is not loaded
-     * (3B-FICHE-SANS-DETAIL-NOM): the same address before and after the
-     * answer, so one read for both.
+     * H26 4-8: the film's own row (Electron), read only while the preview
+     * shows — the backdrop and year a detail opened before kept.
      */
     private readonly rowExtras = sheetRowExtras(() => {
         const playlistId = this.xtreamStore.currentPlaylist()?.id;
@@ -221,44 +208,17 @@ export class VodDetailsSelectionService {
         return playlistId &&
             Number.isSafeInteger(xtreamId) &&
             xtreamId > 0 &&
-            (this.awaitingDetail() || this.fallbackWithoutListItem())
+            this.awaitingDetail()
             ? { playlistId, xtreamId, type: 'movie' }
             : null;
     });
     /**
-     * 3B-FICHE-SANS-DETAIL-NOM: the film's row as the list item the fallback
-     * reads, once it has a name — never « VOD <id> » when the film has one.
-     */
-    private readonly rowCatalogItem = computed(() => {
-        const row = this.rowExtras();
-        const title = typeof row?.title === 'string' ? row.title.trim() : '';
-        return row && title
-            ? {
-                  xtream_id: this.selectedVodId(),
-                  title,
-                  poster_url: row.poster_url ?? undefined,
-                  rating: row.rating ?? undefined,
-                  added: row.added ?? undefined,
-              }
-            : null;
-    });
-    /**
-     * What the head and the fallback name the film by: the loaded list's item
-     * first, else (Electron, the list not loaded yet) the film's own row,
-     * read once for this address — never another film's.
-     */
-    private readonly catalogItemOrRow = computed(
-        () => this.selectedCatalogItem() ?? this.rowCatalogItem()
-    );
-    /**
      * C141 a: the head the list knows, while the provider's detail is on its
-     * way — never once it answered, nor once it failed. 3B-FICHE-ATTENTE-NOM:
-     * a sheet opened before the list loaded (a link, the search, Home) takes
-     * its row's name and poster meanwhile, not the loading screen.
+     * way — never once it answered, nor once it failed.
      */
     readonly catalogPreview = computed(() =>
         this.awaitingDetail()
-            ? vodCatalogPreview(this.catalogItemOrRow(), this.rowExtras())
+            ? vodCatalogPreview(this.selectedCatalogItem(), this.rowExtras())
             : null
     );
     /** The detail's info, else the list's head while the detail is on its way. */
@@ -277,7 +237,7 @@ export class VodDetailsSelectionService {
 
         return buildXtreamVodFallbackViewModel({
             vodDetails: item,
-            catalogItem: this.catalogItemOrRow(),
+            catalogItem: this.selectedCatalogItem(),
             category: this.selectedCategory(),
             vodId: this.selectedVodId(),
         });

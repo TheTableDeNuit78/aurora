@@ -14,6 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
+import type { ControlsIntro } from './controls-intro';
 import type { ControlsMenuSelection } from './controls-menu-selection';
 import type { ControlsSettings } from './controls-settings';
 import type { SettingsGroup } from './controls-settings-groups';
@@ -73,6 +74,8 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     readonly settings = input.required<ControlsSettings>();
     readonly selection = input.required<ControlsMenuSelection>();
     readonly subtitleSettings = input.required<ControlsSubtitleSettings>();
+    /** The « Générique » menu, for an episode of a known season (idea 16). */
+    readonly intro = input<ControlsIntro | null>(null);
     readonly mode = input<PlayerSettingsPanelMode>('panel');
     readonly title = input('');
     readonly closeRequested = output<void>();
@@ -171,15 +174,6 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
             return;
         }
         this.selection().externalSubtitle();
-    }
-
-    /** C301 step 2: reads the subtitles inside the film played as it is. */
-    loadFilmSubtitles(): void {
-        const state = this.state().filmSubtitles;
-        if (state !== 'offer' && state !== 'failed') {
-            return;
-        }
-        this.selection().filmSubtitles();
     }
 
     private scrollGroupIntoView(group: SettingsGroup): void {

@@ -13,8 +13,7 @@
         "src/test-setup.ts",
         "jest.config.ts",
         "src/**/*.test.ts",
-        "src/**/*.test-helpers.ts",
-        "src/**/*fixture*.ts"
+        "src/**/*.test-helpers.ts"
     ],
-    "include": ["src/**/*.ts"]
+    "include": ["src/**/*.ts", "../../../global.d.ts"]
 }

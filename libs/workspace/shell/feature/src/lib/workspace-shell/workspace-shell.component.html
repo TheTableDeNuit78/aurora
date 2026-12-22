@@ -32,17 +32,10 @@
          header goes inside it, after the screens. An account is chosen on
          Comptes, from its card: the switcher that headed "More" left it for
          good (Hugo, 29 Nov 2026 at 20:42, C215 a). -->
-    <!-- Over the content only where something passes under the bar: not on
-         Direct, nor on Films before its page scrolls under it
-         (`catalogUnderBar`). The bar rests there, as on the pages below it
-         (Hugo, 1 Dec 2026 at 14:13: « Direct il y a encore un bloc noir » ;
-         C263 a ; C276 a). -->
     <app-workspace-shell-rail
         [attr.inert]="drawerOpen ? '' : null"
         [isMacOS]="facade.isMacOS"
-        [overContent]="
-            contentUnderBar() || catalogUnderBar() || sheetUnderBar()
-        "
+        [overContent]="contentUnderBar() || catalogShowcase() || sheetUnderBar()"
         [overShowcase]="barOverShowcase()"
         [tabs]="bar.tabs()"
         [activeTab]="bar.activeTab()"

@@ -99,9 +99,6 @@ export interface SourceServerRequest {
         // C246 a: the ⚠ titles shared with the PC (`cursor`: the revision).
         | 'muted-read'
         | 'muted-apply'
-        // C277 b1: « Retirer de ton accueil », shared with the PC (`cursor`: the revision).
-        | 'home-hidden-read'
-        | 'home-hidden-apply'
         // T3, step 5: what the phone reads now, for the PC's checker.
         | 'playing-report'
         // C249 b: the TV from the phone (asked, its answer, its state).
@@ -123,7 +120,6 @@ export interface SourceServerRequest {
     };
     cursor?: string;
     muted?: import('./aurora-muted-sync').AuroraMutedRequest;
-    homeHidden?: import('./aurora-home-hidden-sync').AuroraHomeHiddenRequest;
     playing?: import('./aurora-playing').AuroraPlayingReport;
     tv?: import('./aurora-tv').AuroraTvRequest;
     activity?: {

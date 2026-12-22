@@ -75,59 +75,6 @@ describe('HtmlVideoElementSession', () => {
         expect(removeEventListener).toHaveBeenCalledTimes(7);
     });
 
-    // C316 b made HTML5 the default player: a file the browser cannot read
-    // fails on its <source>, never on the element (its `error` stays null),
-    // and showed a black frame at 0:00 without the notice nor MPV and VLC.
-    it('reports the failure of the file’s <source>, not of the relay’s, a track or a replaced one', () => {
-        const video = document.createElement('video');
-        const issues: unknown[] = [];
-        let timeline: {
-            offsetSeconds: number;
-            durationSeconds: number;
-        } | null = null;
-        const session = createSession(video, {
-            getChannelUrl: () => 'https://example.test/film.mkv',
-            emitPlaybackIssue: (issue) => issues.push(issue),
-            timeline: () => timeline,
-        });
-        session.attach();
-        const failSource = () => {
-            const source = document.createElement('source');
-            video.replaceChildren(source);
-            source.dispatchEvent(new Event('error'));
-            return source;
-        };
-
-        // While the audio relay plays, its <source> is its own: it gives
-        // the film back by itself.
-        timeline = { offsetSeconds: 0, durationSeconds: 5400 };
-        failSource();
-        expect(issues).toEqual([]);
-
-        timeline = null;
-        const track = document.createElement('track');
-        video.appendChild(track);
-        track.dispatchEvent(new Event('error'));
-        expect(issues).toEqual([]);
-
-        const replaced = failSource();
-        expect(issues).toEqual([
-            expect.objectContaining({
-                code: 'unsupported-container',
-                source: 'native',
-                sourceUrl: 'https://example.test/film.mkv',
-            }),
-        ]);
-
-        video.replaceChildren(document.createElement('source'));
-        replaced.dispatchEvent(new Event('error'));
-        expect(issues).toHaveLength(1);
-
-        session.destroy();
-        failSource();
-        expect(issues).toHaveLength(1);
-    });
-
     it('persists volume changes from the native video element', () => {
         const video = document.createElement('video');
         video.volume = 0.35;

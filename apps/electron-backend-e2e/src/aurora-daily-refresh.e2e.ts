@@ -135,45 +135,6 @@ async function startChangingPortal(): Promise<ChangingPortal> {
     };
 }
 
-/** The film a card shows: its provider id and its name. */
-type ShownFilm = Pick<FilmRow, 'stream_id' | 'name'>;
-
-/**
- * The film on the first card, read in the app's database: the card shows a
- * row of it, and the day's update matches the rows on their provider id
- * (R5), so this row's id is the one the changed list renames — whichever way
- * the import read the films. Read again until the card's text names a film
- * of the account: a card can be visible before its title. The longest title
- * the card holds is its own (a shorter one may sit inside it).
- */
-async function filmOnFirstCard(
-    page: Page,
-    cards: Locator,
-    playlistId: string,
-    portal: ChangingPortal
-): Promise<ShownFilm> {
-    const found: { film?: ShownFilm } = {};
-    await expect(async () => {
-        const firstCard = (await cards.first().innerText()).trim();
-        const films = await page.evaluate(
-            (id) => window.electron.dbGetContent(id, 'movie'),
-            playlistId
-        );
-        const named = films
-            .filter((row) => !!row.title && firstCard.includes(row.title))
-            .sort((a, b) => b.title.length - a.title.length)[0];
-        found.film = named && {
-            stream_id: Number(named.xtream_id),
-            name: named.title,
-        };
-        expect(
-            found.film,
-            `1re carte « ${firstCard} » ; films connus : ${films.length} (dernière liste du faux portail : ${portal.lastFilms().length})`
-        ).toBeDefined();
-    }).toPass({ timeout: 10_000 });
-    return found.film as ShownFilm;
-}
-
 /** A film's row in the app's database, or null. */
 function filmRow(page: Page, playlistId: string, streamId: number) {
     return page.evaluate(
@@ -196,7 +157,6 @@ async function watchUntilIdle(page: Page, button: Locator): Promise<void> {
     const deadline = Date.now() + 60_000;
     while (Date.now() < deadline) {
         expect(await dialogs.count()).toBe(0);
-        // eslint-disable-next-line playwright/prefer-web-first-assertions -- each sample, at once: the loading screen never shows, it is not awaited to go
         expect(await loading.isVisible()).toBe(false);
         expect(page.url()).toBe(start);
         if ((await button.getAttribute('aria-busy')) === 'false') return;
@@ -245,13 +205,12 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
             expect(playlistId).toBeTruthy();
 
             // The film on the first card is renamed; its favorite must stay.
-            const shown = await filmOnFirstCard(
-                page,
-                cards,
-                playlistId,
-                portal
-            );
-            const before = await filmRow(page, playlistId, shown.stream_id);
+            const firstCard = (await cards.first().innerText()).trim();
+            const shown = portal
+                .lastFilms()
+                .find((film) => firstCard.includes(film.name));
+            expect(shown).toBeDefined();
+            const before = await filmRow(page, playlistId, shown!.stream_id);
             expect(before).not.toBeNull();
             await page.evaluate(
                 ({ contentId, id }) =>
@@ -261,18 +220,15 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
             const gone = portal.lastFilms().at(-1)!.stream_id;
             const listsBefore = portal.filmLists();
 
-            portal.set('changed', shown.stream_id);
+            portal.set('changed', shown!.stream_id);
             const button = page.locator('[data-test-id="catalog-refresh"]');
             await expect(button).toBeEnabled();
             await button.click();
             await watchUntilIdle(page, button);
 
             expect(portal.filmLists()).toBe(listsBefore + 1);
-            // The changed list adds one film: the message says so (C322 A).
-            await expect(toast(page)).toContainText(
-                `${PORTAL} is up to date: 1 new movie`
-            );
-            const after = await filmRow(page, playlistId, shown.stream_id);
+            await expect(toast(page)).toContainText(`${PORTAL} is up to date.`);
+            const after = await filmRow(page, playlistId, shown!.stream_id);
             expect(after?.id).toBe(before!.id);
             expect(after?.title).toBe(RENAMED);
             expect(await filmRow(page, playlistId, ADDED_ID)).not.toBeNull();
@@ -283,14 +239,14 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
             );
             expect(
                 favorites.some(
-                    (row) => Number(row.xtream_id) === shown.stream_id
+                    (row) => Number(row.xtream_id) === shown!.stream_id
                 )
             ).toBe(true);
             // R5-cache: the open list shows the new name, without a relaunch.
             await expect(cards.filter({ hasText: RENAMED })).toHaveCount(1, {
                 timeout: 15_000,
             });
-            await expect(cards.filter({ hasText: shown.name })).toHaveCount(0);
+            await expect(cards.filter({ hasText: shown!.name })).toHaveCount(0);
             await page.screenshot({
                 path: test.info().outputPath('actualiser-en-place.png'),
             });
@@ -338,9 +294,6 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
             await expect
                 .poll(
                     async () => {
-                        // A throw here ends the poll: each sample, at once, the
-                        // loading screen never shows (it is not awaited to go).
-                        // eslint-disable-next-line playwright/prefer-web-first-assertions -- see above
                         expect(await loading.isVisible()).toBe(false);
                         return filmRow(page, playlistId, ADDED_ID);
                     },
@@ -418,13 +371,12 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
             await expect(cards.first()).toBeVisible({ timeout: 30_000 });
             // Opened from the database: the update has not read a list yet.
             expect(portal.filmLists()).toBe(listsBefore);
-            const shown = await filmOnFirstCard(
-                page,
-                cards,
-                playlistId,
-                portal
-            );
-            portal.set('changed', shown.stream_id);
+            const firstCard = (await cards.first().innerText()).trim();
+            const shown = portal
+                .lastFilms()
+                .find((film) => firstCard.includes(film.name));
+            expect(shown).toBeDefined();
+            portal.set('changed', shown!.stream_id);
             await armEmptyWatch(page, cardsSelector);
 
             // The day's update renames the first card, in place.

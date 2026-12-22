@@ -26,11 +26,6 @@ export interface PlayerResumeOffer {
     readonly position: Signal<number | null>;
     /** The controls show it: its 10 s start, once. */
     shown(): void;
-    /**
-     * The controls hid it — the title loads again (the sound relay taking
-     * over, a remount): its 10 s wait until it shows again.
-     */
-    hidden(): void;
     /** Started over or closed: gone for this playback. */
     dismiss(): void;
 }
@@ -93,15 +88,8 @@ export class ControlsResume {
             );
         });
         this.label = computed(() => formatTime(this.offer?.position() ?? 0));
-        // 3R-HTML5-SAUT-EPISODE-SANS-SON (the 5th window, 4 Dec 2026): its
-        // 10 s count while it shows only. A title whose sound the browser
-        // drops plays 1 s or so, then goes to the sound relay, which loads
-        // again (2.4 s in the e2e): the bandeau hid meanwhile and lost them.
         effect(() => {
-            const visible = this.visible();
-            untracked(() =>
-                visible ? this.offer?.shown() : this.offer?.hidden()
-            );
+            if (this.visible()) untracked(() => this.offer?.shown());
         });
     }
 

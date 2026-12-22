@@ -29,11 +29,8 @@ const SCANNED_PATHSPECS = [
 /** Material and CDK declare these in their own stylesheets. */
 const EXTERNAL_PREFIX = /^--(mat|mdc|cdk)-/;
 
-/**
- * Properties declared by a third-party stylesheet the app loads. None since
- * C318 c removed ArtPlayer, whose `--art-subtitle-bottom` was the one.
- */
-const EXTERNAL_PROPERTIES = new Map();
+/** Properties declared by a third-party stylesheet the app loads. */
+const EXTERNAL_PROPERTIES = new Map([['--art-subtitle-bottom', 'artplayer']]);
 
 /**
  * Resolves the "system" theme setting to the app class; the one place that

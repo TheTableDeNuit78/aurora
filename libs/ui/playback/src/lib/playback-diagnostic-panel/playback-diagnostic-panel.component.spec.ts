@@ -25,7 +25,7 @@ const DIAGNOSTIC: PlaybackDiagnostic = {
     sourceUrl: 'https://example.com/archive/movie.mkv',
     container: 'matroska',
     mimeType: 'video/matroska',
-    player: 'html5',
+    player: 'videojs',
     audioCodecs: [],
     videoCodecs: [],
 };
@@ -540,7 +540,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         );
         fixture.componentRef.setInput('recommendations', [
             recommendation('player', {
-                target: 'html5',
+                target: 'artplayer',
                 priority: 'primary',
             }),
             recommendation('retry'),
@@ -551,7 +551,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
 
         (
             fixture.nativeElement.querySelector(
-                '[data-test-id="playback-recommendation-html5"]'
+                '[data-test-id="playback-recommendation-artplayer"]'
             ) as HTMLButtonElement
         ).click();
         (
@@ -570,7 +570,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             ) as HTMLButtonElement
         ).click();
 
-        expect(players).toEqual(['html5']);
+        expect(players).toEqual(['artplayer']);
         expect(retries).toEqual([undefined]);
         expect(playedSources).toEqual(['playlist-8:xtream:8']);
         expect(checkedSources).toEqual(['playlist-8:xtream:8']);
@@ -745,7 +745,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
     it('shows the temporary hint only for built-in player targets', () => {
         fixture.componentRef.setInput('recommendations', [
             recommendation('player', {
-                target: 'html5',
+                target: 'videojs',
                 priority: 'primary',
             }),
             recommendation('player', { target: 'mpv' }),
@@ -754,7 +754,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.detectChanges();
 
         const builtIn = fixture.nativeElement.querySelector(
-            '[data-test-id="playback-recommendation-html5"]'
+            '[data-test-id="playback-recommendation-videojs"]'
         ) as HTMLButtonElement;
         const mpv = fixture.nativeElement.querySelector(
             '[data-test-id="playback-fallback-mpv"]'
@@ -800,7 +800,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
     it('wraps long translated reasons and temporary hints without clipping', () => {
         fixture.componentRef.setInput('recommendations', [
             recommendation('player', {
-                target: 'html5',
+                target: 'videojs',
                 priority: 'primary',
             }),
         ]);

@@ -48,13 +48,13 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
         openResolvedPlayback: jest.Mock;
         openExternalPlayback: jest.Mock;
     };
-    let player = signal(VideoPlayer.Html5Player);
+    let player = signal(VideoPlayer.VideoJs);
     const originalElectron = window.electron;
 
     beforeEach(async () => {
         window.electron = { platform: 'darwin' } as typeof window.electron;
         localStorage.removeItem('live-epg-panel-state');
-        player = signal(VideoPlayer.Html5Player);
+        player = signal(VideoPlayer.VideoJs);
 
         streamResolver = {
             loadEpgItems: jest.fn(
@@ -168,8 +168,11 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
             const webPlayer = fixture.debugElement.query(
                 By.directive(StubWebPlayerViewComponent)
             ).componentInstance as StubWebPlayerViewComponent;
-            // C318 c: ArtPlayer gone, DASH plays in HTML5 whatever the choice.
-            expect(webPlayer.playerOverride()).toBe(VideoPlayer.Html5Player);
+            expect(webPlayer.playerOverride()).toBe(
+                configuredPlayer === VideoPlayer.ArtPlayer
+                    ? VideoPlayer.ArtPlayer
+                    : VideoPlayer.Html5Player
+            );
             expect(webPlayer.playback()?.drm).toEqual(drm);
             expect(portalPlayer.openResolvedPlayback).not.toHaveBeenCalled();
             expect(player()).toBe(configuredPlayer);

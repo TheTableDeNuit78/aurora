@@ -5,10 +5,11 @@ import type { AppDatabase } from '../database.types';
 import { frenchCategoryCondition } from '../content-language-filter';
 import { alsoInFrenchCategory } from './also-in-french';
 import {
-    insertCategoriesWithChoices,
+    applyExplicitCategoryVisibility,
     updateExplicitCategoryVisibility,
 } from './category-visibility';
 import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
+import { chunkValues } from './operation-control';
 
 export type XtreamCategoryInput = {
     category_name: string;
@@ -71,10 +72,26 @@ async function insertXtreamCategories(
     db: AppDatabase,
     values: XtreamCategoryValue[]
 ): Promise<void> {
-    // Bound statement parameters while keeping all category writes atomic.
-    db.transaction((tx) =>
-        insertCategoriesWithChoices(tx, values[0].playlistId, values)
-    );
+    db.transaction((tx) => {
+        const applied = applyExplicitCategoryVisibility(
+            tx,
+            values[0].playlistId,
+            values
+        );
+        // Bound statement parameters while keeping all category writes atomic.
+        for (const chunk of chunkValues(applied, 1000)) {
+            tx.insert(schema.categories)
+                .values(chunk)
+                .onConflictDoNothing({
+                    target: [
+                        schema.categories.playlistId,
+                        schema.categories.type,
+                        schema.categories.xtreamId,
+                    ],
+                })
+                .run();
+        }
+    });
 }
 
 export async function hasCategories(

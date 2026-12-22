@@ -8,19 +8,19 @@ import { TmdbSettings } from './tmdb.interface';
  * Contains all types of supported video players
  */
 export enum VideoPlayer {
+    VideoJs = 'videojs',
     Html5Player = 'html5',
+    EmbeddedMpv = 'embedded-mpv',
     MPV = 'mpv',
     VLC = 'vlc',
-    // C318 c (Hugo, 3 Dec 2026 at 14:18): ArtPlayer, Video.js and the
-    // embedded MPV removed; a device that saved one plays in the HTML5 player
-    // (`isRemovedPlayer`, settings store).
+    ArtPlayer = 'artplayer',
 }
 
 /**
  * Whether a failed stream on this player reaches the app at all.
  *
- * Only the built-in web player raises a playback diagnostic: MPV and VLC
- * play outside the app entirely. On
+ * Only the built-in web players raise a playback diagnostic: Embedded MPV has
+ * its diagnostics suppressed, and MPV/VLC play outside the app entirely. On
  * those, anything keyed off a playback failure — VOD auto-failover above all —
  * can never fire, so offering the control there promises a feature that does
  * nothing.
@@ -28,7 +28,11 @@ export enum VideoPlayer {
 export function reportsPlaybackFailures(
     player: VideoPlayer | null | undefined
 ): boolean {
-    return player === VideoPlayer.Html5Player;
+    return (
+        player === VideoPlayer.VideoJs ||
+        player === VideoPlayer.Html5Player ||
+        player === VideoPlayer.ArtPlayer
+    );
 }
 
 export enum StartupBehavior {
@@ -62,30 +66,6 @@ export function normalizeStartupWindowMode(value: unknown): StartupWindowMode {
     return STARTUP_WINDOW_MODES.includes(value as StartupWindowMode)
         ? (value as StartupWindowMode)
         : 'normal';
-}
-
-/**
- * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d; Hugo, 7 Dec 2026 at
- * 02:20: « 1 heure, 6 heures, 12 heures ou 24 heures »): how often the new
- * films and series are looked for while he uses the app. Left alone, never
- * more often than every 6 h (`periodFor`, the update's runtime).
- */
-export type XtreamUpdatePeriod = '1h' | '6h' | '12h' | '24h';
-
-export const XTREAM_UPDATE_PERIODS: readonly XtreamUpdatePeriod[] = [
-    '1h',
-    '6h',
-    '12h',
-    '24h',
-];
-
-/** Anything else — missing, an older or hand-edited value — is the hour. */
-export function normalizeXtreamUpdatePeriod(
-    value: unknown
-): XtreamUpdatePeriod {
-    return XTREAM_UPDATE_PERIODS.includes(value as XtreamUpdatePeriod)
-        ? (value as XtreamUpdatePeriod)
-        : '1h';
 }
 
 /** `xsmall`: the old Aurora's « très petites » (C61 2 B). */
@@ -154,7 +134,7 @@ export function normalizeDashboardRailsSettings(
 export interface Settings {
     player: VideoPlayer;
     /**
-     * Use the app's shared controls in the HTML5 player.
+     * Use IPTVnator's shared controls in HTML5, Video.js, and ArtPlayer.
      * Default ON: a missing value means the user never chose, and gets the
      * shared controls; only an explicit false keeps the legacy vendor chrome.
      */
@@ -173,6 +153,13 @@ export interface Settings {
     /** Automatically play the next Xtream or Stalker episode inline. Default on. */
     seriesAutoplay?: boolean;
     /**
+     * Skip a series' intro by itself once it is known for the season —
+     * marked by the user, or named by the file's chapters — with « Watch
+     * intro again » offered for a few seconds (idea 16). Default on, like
+     * the old app (`passerGenerique ?? true`).
+     */
+    autoSkipIntro?: boolean;
+    /**
      * Dock the inline series player to the left and show an "Up Next"
      * episode rail in the leftover stage column on wide windows. On by
      * default (the rail only appears when there is genuinely unused space);
@@ -189,7 +176,7 @@ export interface Settings {
      * mouse on the left edge, tapping that edge on touch, or pressing `C` —
      * so a channel can be switched without leaving fullscreen. On by
      * default; missing values mean enabled. Applies to the shared player
-     * controls of the HTML5 player.
+     * controls (HTML5, Video.js, ArtPlayer, Embedded MPV frame-copy).
      */
     fullscreenChannelPanel?: boolean;
     /**
@@ -270,6 +257,29 @@ export interface Settings {
     remoteControlPort: number;
     /** Custom download folder path (uses system Downloads folder if not set) */
     downloadFolder?: string;
+    /**
+     * Embedded MPV frame-copy engine (experimental, macOS Apple Silicon and Linux).
+     * Applied on the next app start — the engine relaxes the window sandbox
+     * for its preload frame pump, which is fixed at window creation.
+     */
+    embeddedMpvFrameCopy?: boolean;
+    /**
+     * Extra libmpv options for the embedded engine, one `key=value` per line
+     * (no leading `--`), applied on every engine after the built-in options
+     * and the network defaults, so a line here overrides them. Keys the
+     * embed depends on (`EMBEDDED_MPV_FORBIDDEN_OPTION_KEYS`) are refused by
+     * the form and skipped at session creation. Mirrored into the
+     * main-process config like `embeddedMpvFrameCopy`; a change applies to
+     * the next embedded session.
+     */
+    embeddedMpvExtraOptions?: string;
+    /**
+     * Reload a dropped embedded MPV stream automatically (mpv error, or EOF
+     * on a live stream) with capped backoff. Default on; only a stream that
+     * already played is retried, so a dead URL stays on the manual Retry.
+     * Captured per session, so a change applies to the next session.
+     */
+    embeddedMpvAutoReconnect?: boolean;
     /** Desktop Xtream/Stalker request cooldown. Default on; applies on Save. */
     portalConnectivityGuard?: boolean;
     /**
@@ -279,13 +289,6 @@ export interface Settings {
      * explicit `false` shows everything. Favorites and history stay whole.
      */
     showFrenchContentOnly?: boolean;
-    /**
-     * « Nouveautés »: how often the new films and series are looked for
-     * while Hugo uses the app (C369 1 d). Default and any unknown value:
-     * `'1h'` (`normalizeXtreamUpdatePeriod`); read at each pass, so a new
-     * choice applies without a restart.
-     */
-    xtreamUpdatePeriod?: XtreamUpdatePeriod;
     /**
      * Show Direct's section titles, the « ##### SPORT ##### » rows a provider
      * files among its channels with nothing to play (idea 7, C104 B; Hugo,

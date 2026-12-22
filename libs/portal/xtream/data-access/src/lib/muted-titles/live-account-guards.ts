@@ -32,21 +32,6 @@ export function liveRecheckHasRoom(
 }
 
 /**
- * 3R-SON-1ER-LANCEMENT-NOIR: a page's probe takes a place: it asks only when
- * one more stays free for this app's player — two free places, on a plan that
- * says its size. An account that cannot say how many places are taken, or a
- * plan that does not say its size: no.
- */
-export function liveRoomBesidePlayer(
-    userInfo: AccountPlaces | null | undefined
-): boolean {
-    const active = wholeCount(userInfo?.active_cons);
-    if (active === null) return false;
-    const max = wholeCount(userInfo?.max_connections) ?? 0;
-    return active + 2 <= max;
-}
-
-/**
  * The channel one of the account's live addresses plays
  * (`/live/<user>/<password>/<id>.<ext>`, or `/<user>/<password>/<id>`); null
  * for another account, a film, an episode or a catch-up.
@@ -97,16 +82,12 @@ export function nothingReadsOnAccount(
 export interface LiveAccountRead {
     /** A free place (`liveRecheckHasRoom`). */
     readonly room: boolean;
-    /** Two free places: one left for the player (`liveRoomBesidePlayer`). */
-    readonly roomBesidePlayer: boolean;
     /**
      * The formats the account plays, as the store keeps them when Direct
      * opens (`with-portal.feature.ts`): the address asked is then the very
      * one Direct plays. Unset: none said.
      */
     readonly allowedOutputFormats: string[] | undefined;
-    /** C362 c: a plan of one place (`max_connections` 1). */
-    readonly oneSeat: boolean;
 }
 
 /**
@@ -129,17 +110,10 @@ export async function readLiveAccount(
             .filter(Boolean);
         return {
             room: liveRecheckHasRoom(info?.user_info),
-            roomBesidePlayer: liveRoomBesidePlayer(info?.user_info),
             allowedOutputFormats: formats.length ? formats : undefined,
-            oneSeat: wholeCount(info?.user_info?.max_connections) === 1,
         };
     } catch {
-        return {
-            room: false,
-            roomBesidePlayer: false,
-            allowedOutputFormats: undefined,
-            oneSeat: false,
-        };
+        return { room: false, allowedOutputFormats: undefined };
     } finally {
         clearTimeout(timer);
     }

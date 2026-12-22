@@ -13,6 +13,7 @@
 @tailwind utilities;
 
 // ─── Third-party ─────────────────────────────────────────────────────────────
+@import '@yangkghjh/videojs-aspect-ratio-panel/dist/videojs-aspect-ratio-panel.css';
 // No icon font: every <mat-icon> draws its lucide <svg> from the registry
 // (libs/ui/icons; choices C82 C and C99 A, Hugo, 19 and 20 Nov 2026).
 

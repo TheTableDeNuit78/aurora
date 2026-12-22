@@ -143,47 +143,6 @@ describe('cast-discovery (C228 d)', () => {
         expect(socket.close).toHaveBeenCalled();
     });
 
-    it('ends settleMs after the first TV answered, not at waitMs (Hugo, 1 Dec. 2026 at 13:38: « se démarre vite »)', async () => {
-        const socket = Object.assign(new EventEmitter(), {
-            bind: (_port: number, ready: () => void) => setImmediate(ready),
-            setMulticastInterface: jest.fn(),
-            send: jest.fn(() =>
-                setImmediate(() => socket.emit('message', tvAnswer(), { address: '192.168.1.50' }))
-            ),
-            close: jest.fn(),
-        });
-        const started = Date.now();
-        const devices = await discoverCastDevices(
-            5000,
-            {},
-            { createSocket: () => socket as unknown as Socket, interfaces: () => ['192.168.1.20'] },
-            30
-        );
-        expect(devices.map((d) => d.name)).toEqual(['Salon']);
-        // 5 s was the ceiling; the TV answered at once, so the search ended ~30 ms later.
-        expect(Date.now() - started).toBeLessThan(1000);
-        expect(socket.close).toHaveBeenCalled();
-    });
-
-    it('with no TV answering, it still waits waitMs (a slow TV is not missed)', async () => {
-        const socket = Object.assign(new EventEmitter(), {
-            bind: (_port: number, ready: () => void) => setImmediate(ready),
-            setMulticastInterface: jest.fn(),
-            send: jest.fn(),
-            close: jest.fn(),
-        });
-        const started = Date.now();
-        await expect(
-            discoverCastDevices(
-                120,
-                {},
-                { createSocket: () => socket as unknown as Socket, interfaces: () => ['192.168.1.20'] },
-                5
-            )
-        ).resolves.toEqual([]);
-        expect(Date.now() - started).toBeGreaterThanOrEqual(110);
-    });
-
     it('a socket error ends the search without throwing', async () => {
         const socket = Object.assign(new EventEmitter(), {
             bind: () => setImmediate(() => socket.emit('error', new Error('EACCES'))),

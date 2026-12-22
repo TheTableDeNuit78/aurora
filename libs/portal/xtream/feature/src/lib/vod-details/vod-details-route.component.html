@@ -277,9 +277,6 @@
                 (playbackEnded)="handleInlinePlaybackEnded()"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
-                [castAvailable]="tvCast.available"
-                [castBusy]="tvCast.busy()"
-                (castRequested)="sendToTv(playableVodItem())"
                 (externalFallbackRequested)="
                     handleExternalFallbackRequest($event)
                 "
@@ -294,12 +291,15 @@
      twice. -->
 @if (shownVodInfo(); as info) {
     <!-- The list's name (the card's) when the detail's states another year:
-         « … 2026 (1970) » was the provider's empty date (23 Nov 2026). The
-         player says the same name (`sheetHeading`). -->
-    @let heading = sheetHeading();
+         « … 2026 (1970) » was the provider's empty date (23 Nov 2026). -->
+    @let heading =
+        hero.heading(
+            info.name || item?.movie_data?.name,
+            item?.movie_data?.name
+        );
     <app-portal-detail-shell
-        [title]="heading?.title"
-        [titleHint]="heading?.providerTitle"
+        [title]="heading.title"
+        [titleHint]="heading.providerTitle"
         [avatarName]="
             selectedCatalogItem()?.title ||
             selectedCatalogItem()?.name ||
@@ -343,13 +343,7 @@
              (idea 5), the subtitles the provider lists (idea 6) and its
              extension; IPTVnator's « offline » state after them. -->
         <ng-template appDetailTags>
-            <!-- 3R-FICHE-NOM-CATEGORIE: « Films › Action [FR] », the film's
-                 own category, wherever the sheet opened from. -->
-            <app-sheet-category-line
-                kind="movie"
-                [categoryId]="selectedItem()?.movie_data?.category_id"
-            />
-            @if (heading?.language; as language) {
+            @if (heading.language; as language) {
                 <app-meta-chip
                     variant="language"
                     data-test-id="detail-language"
@@ -506,10 +500,6 @@
         (closePlayerRequested)="closeInlinePlayer()"
     >
         <ng-template appDetailTags>
-            <app-sheet-category-line
-                kind="movie"
-                [categoryId]="selectedItem()?.movie_data?.category_id"
-            />
             @if (fallbackHeading.language; as language) {
                 <app-meta-chip
                     variant="language"

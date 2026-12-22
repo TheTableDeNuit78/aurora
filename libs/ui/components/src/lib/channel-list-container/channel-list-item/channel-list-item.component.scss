@@ -148,27 +148,6 @@
     }
 }
 
-// 3R-CASE-ROND-SONDE: the spinner of a channel still starting, centred over
-// its logo in a dark round, as on its tile (`.grid-card-starting`); it fades in
-// after 300 ms, so a quick start never flashes it.
-.channel-list-item-starting {
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    margin: auto;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.55);
-    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.55);
-    opacity: 0;
-    animation: channel-list-item-starting-in 150ms ease-out 300ms forwards;
-}
-
-@keyframes channel-list-item-starting-in {
-    to {
-        opacity: 1;
-    }
-}
-
 .channel-list-item-muted {
     position: absolute;
     top: 2px;

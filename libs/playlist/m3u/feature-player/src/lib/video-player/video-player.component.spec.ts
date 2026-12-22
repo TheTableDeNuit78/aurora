@@ -72,6 +72,14 @@ import {
     StubWebPlayerViewComponent,
 } from './video-player.spec-stubs';
 
+jest.unstable_mockModule('video.js', () => ({
+    default: jest.fn(),
+}));
+
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+
 describe('VideoPlayerComponent', () => {
     let VideoPlayerComponent: typeof import('./video-player.component').VideoPlayerComponent;
     let fixture: ComponentFixture<VideoPlayerComponentInstance>;
@@ -98,7 +106,7 @@ describe('VideoPlayerComponent', () => {
         playlistId.set('playlist-1');
         localStorage.removeItem('m3u-sidebar-width');
         localStorage.removeItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         showCaptions.set(false);
         stripCountryPrefix.set(false);
         activePlaybackUrl.set(null);
@@ -260,7 +268,7 @@ describe('VideoPlayerComponent', () => {
 
     it('opens the guide, hides the sidebar without unmounting it, and keeps the player', () => {
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         fixture.detectChanges();
         const playerBefore = fixture.nativeElement.querySelector(
             'app-web-player-view'
@@ -319,7 +327,7 @@ describe('VideoPlayerComponent', () => {
 
     it('toggles the guide with G, ignores typing, and lets the guide own other keys', () => {
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         fixture.detectChanges();
 
         document.dispatchEvent(
@@ -359,7 +367,7 @@ describe('VideoPlayerComponent', () => {
 
     it('closes the guide when the live player enters fullscreen, and keeps it for a row still flagged radio — Aurora has no radio', () => {
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         fixture.detectChanges();
         component.openGuide();
         fixture.detectChanges();
@@ -393,7 +401,7 @@ describe('VideoPlayerComponent', () => {
 
     it('remembers the collapsed dock strip', () => {
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         fixture.detectChanges();
         component.openGuide();
         component.setGuideDockCollapsed(true);
@@ -408,7 +416,7 @@ describe('VideoPlayerComponent', () => {
 
     it('suspends the docked player shortcuts while the guide is open', () => {
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         fixture.detectChanges();
         const dock = fixture.nativeElement.querySelector(
             '.video-player'
@@ -433,7 +441,7 @@ describe('VideoPlayerComponent', () => {
         // across a switch, so the strip must not read it.
         currentEpgProgram.set(buildAiringProgram('Retained Show'));
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         epgPrograms$.next([buildAiringProgram('Sample Now')]);
         fixture.detectChanges();
         component.openGuide();
@@ -481,7 +489,7 @@ describe('VideoPlayerComponent', () => {
 
     it('closes the guide when the active playlist changes', () => {
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         fixture.detectChanges();
         component.openGuide();
         fixture.detectChanges();
@@ -513,7 +521,7 @@ describe('VideoPlayerComponent', () => {
 
     it('renders the inline player with the embedded EPG panel', () => {
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
 
         fixture.detectChanges();
 
@@ -530,7 +538,7 @@ describe('VideoPlayerComponent', () => {
 
     it('swaps the timeline for the list view when epgViewMode is "list"', () => {
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         epgViewMode.set('list');
 
         fixture.detectChanges();
@@ -559,7 +567,7 @@ describe('VideoPlayerComponent', () => {
         component = fixture.componentInstance;
         headerContext = TestBed.inject(WorkspaceHeaderContextService);
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
 
         fixture.detectChanges();
 
@@ -619,7 +627,7 @@ describe('VideoPlayerComponent', () => {
     it('reports remote volume support for built-in inline playback', () => {
         const updateRemoteControlStatus = window.electron
             ?.updateRemoteControlStatus as jest.Mock;
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         fixture.detectChanges();
         syncStoreState(sampleChannel);
 
@@ -760,6 +768,23 @@ describe('VideoPlayerComponent', () => {
             }
         );
         expect(trackLaunch).toHaveBeenCalledWith(launch);
+    });
+
+    it('renders the embedded mpv inline player with the EPG panel', () => {
+        syncStoreState(sampleChannel);
+        player.set(VideoPlayer.EmbeddedMpv);
+
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector('.video-player')
+        ).not.toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('app-web-player-view')
+        ).not.toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('app-epg-timeline')
+        ).not.toBeNull();
     });
 
     it('renders only the EPG panel when an external player is configured', () => {
@@ -917,9 +942,7 @@ describe('VideoPlayerComponent', () => {
         );
     });
 
-    // C318 c: ArtPlayer gone, a DASH channel plays in the HTML5 player even
-    // for a player that cannot play it (external MPV).
-    it('plays DASH channels in the HTML5 player for MPV users and forwards the ClearKey DRM config', () => {
+    it('keeps ArtPlayer for DASH channels and forwards the ClearKey DRM config', () => {
         const drm = {
             licenseType: 'clearkey',
             supported: true,
@@ -930,23 +953,23 @@ describe('VideoPlayerComponent', () => {
             url: 'http://localhost/live.mpd',
             drm,
         } as Channel);
-        player.set(VideoPlayer.MPV);
+        player.set(VideoPlayer.ArtPlayer);
 
         fixture.detectChanges();
 
         const stub = fixture.debugElement.query(
             By.directive(StubWebPlayerViewComponent)
         ).componentInstance as StubWebPlayerViewComponent;
-        expect(stub.playerOverride()).toBe(VideoPlayer.Html5Player);
+        expect(stub.playerOverride()).toBe(VideoPlayer.ArtPlayer);
         expect(stub.playback()).toEqual(expect.objectContaining({ drm }));
     });
 
-    it('keeps HTML5 users on the HTML5 player, DASH or not (C318 c: the one inline engine)', () => {
+    it('routes Video.js users to the HTML5 player only for DASH channels', () => {
         syncStoreState({
             ...sampleChannel,
             url: 'http://localhost/live.mpd',
         } as Channel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
 
         fixture.detectChanges();
 
@@ -961,7 +984,7 @@ describe('VideoPlayerComponent', () => {
         stub = fixture.debugElement.query(
             By.directive(StubWebPlayerViewComponent)
         ).componentInstance as StubWebPlayerViewComponent;
-        expect(stub.playerOverride()).toBe(VideoPlayer.Html5Player);
+        expect(stub.playerOverride()).toBe(VideoPlayer.VideoJs);
     });
 
     it.each(['', 'false', undefined])(
@@ -977,7 +1000,7 @@ describe('VideoPlayerComponent', () => {
                 radio,
             } as Channel;
             syncStoreState(audioOnlyChannel);
-            player.set(VideoPlayer.Html5Player);
+            player.set(VideoPlayer.VideoJs);
             fixture.detectChanges();
 
             expect(
@@ -997,7 +1020,7 @@ describe('VideoPlayerComponent', () => {
         component = fixture.componentInstance;
         headerContext = TestBed.inject(WorkspaceHeaderContextService);
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
 
         fixture.detectChanges();
 
@@ -1016,7 +1039,7 @@ describe('VideoPlayerComponent', () => {
 
     it('persists live EPG panel toggle changes from the timeline', () => {
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
 
         fixture.detectChanges();
 
@@ -1045,7 +1068,7 @@ describe('VideoPlayerComponent', () => {
 
     it('renders the current EPG program summary for the inline panel', () => {
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         currentEpgProgram.set(buildProgram('Current Show'));
         currentEpgProgram$.next(buildProgram('Current Show'));
 
@@ -1064,7 +1087,7 @@ describe('VideoPlayerComponent', () => {
 
     it('uses the active playback override url when archive playback is active', () => {
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         activePlaybackUrl.set('http://localhost/archive.m3u8?utc=123&lutc=456');
 
         fixture.detectChanges();
@@ -1093,7 +1116,7 @@ describe('VideoPlayerComponent', () => {
             stopTimestamp: 1782640800,
         };
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         activePlaybackUrl.set('http://localhost/archive.m3u8?utc=123&lutc=456');
         activeEpgProgram.set(archivedProgram);
 
@@ -1111,7 +1134,7 @@ describe('VideoPlayerComponent', () => {
     it('shows the active archive EPG program in the inline panel summary', () => {
         const archivedProgram = buildProgram('Archived Show');
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         activePlaybackUrl.set('http://localhost/archive.m3u8?utc=123&lutc=456');
         activeEpgProgram.set(archivedProgram);
 
@@ -1132,7 +1155,7 @@ describe('VideoPlayerComponent', () => {
 
     it('dispatches return-to-live from the inline EPG panel', () => {
         syncStoreState(sampleChannel);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         activePlaybackUrl.set('http://localhost/archive.m3u8?utc=123&lutc=456');
         activeEpgProgram.set(buildProgram('Archived Show'));
 

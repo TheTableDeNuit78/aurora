@@ -1,8 +1,6 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
 import {
     DEFAULT_PLAYER_CAPABILITIES,
     createEmptyControlsState,
@@ -30,7 +28,6 @@ function createFakeController() {
         setAudioTrack: jest.fn(),
         setSubtitleTrack: jest.fn(),
         addExternalSubtitleFile: jest.fn(),
-        loadFilmSubtitles: jest.fn(),
         setSubtitleDelay: jest.fn(),
         setSubtitleStyle: jest.fn(),
         setQualityLevel: jest.fn(),
@@ -79,11 +76,6 @@ describe('PlayerControlsComponent subtitle settings', () => {
                     SUBTITLES: 'Subtitles',
                     SUBTITLES_OFF: 'Off',
                     LOAD_SUBTITLE_FILE: 'Load subtitle file…',
-                    FILM_SUBTITLES: 'Film subtitles',
-                    FILM_SUBTITLES_LOADING: "Looking for the film's subtitles…",
-                    FILM_SUBTITLES_NONE: 'This film has no subtitles',
-                    FILM_SUBTITLES_FAILED:
-                        "The film's subtitles could not be read",
                     SUBTITLE_DELAY: 'Subtitle delay',
                     SUBTITLE_DELAY_DECREASE: 'Show subtitles earlier',
                     SUBTITLE_DELAY_INCREASE: 'Show subtitles later',
@@ -257,94 +249,5 @@ describe('PlayerControlsComponent subtitle settings', () => {
 
         fixture.componentInstance.subtitleSettings.adjustDelay(0.5);
         expect(fake.commands.setSubtitleDelay).toHaveBeenCalledWith(60);
-    });
-
-    describe("the film's own subtitles, asked from the menu (C301 step 2)", () => {
-        const filmRow = () =>
-            query(
-                '[data-test-id="player-controls-film-subtitles"]'
-            ) as HTMLButtonElement | null;
-        const chip = () =>
-            query('[data-test-id="player-controls-subtitle-chip"]');
-
-        it('offers the row on a film with no track, and asks for them once per click', () => {
-            setState({ filmSubtitles: 'offer' });
-            fixture.detectChanges();
-
-            // The subtitle button shows for the row alone.
-            expect(chip()).not.toBeNull();
-            openSubtitleMenu();
-            expect(filmRow()?.textContent?.trim()).toBe('Film subtitles');
-            expect(filmRow()?.disabled).toBe(false);
-
-            filmRow()?.click();
-            expect(fake.commands.loadFilmSubtitles).toHaveBeenCalledTimes(1);
-            fixture.detectChanges();
-            // The panel stays open: the languages come into it.
-            expect(filmRow()).not.toBeNull();
-        });
-
-        it('shows the search, not clickable, while the relay opens or lists', () => {
-            setState({ filmSubtitles: 'loading' });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(filmRow()?.textContent?.trim()).toBe(
-                "Looking for the film's subtitles…"
-            );
-            expect(filmRow()?.disabled).toBe(true);
-            // Even called past the disabled button, a search in flight
-            // never asks a second time.
-            const panel = fixture.debugElement.query(
-                By.directive(PlayerSettingsPanelComponent)
-            ).componentInstance as PlayerSettingsPanelComponent;
-            panel.loadFilmSubtitles();
-            expect(fake.commands.loadFilmSubtitles).not.toHaveBeenCalled();
-        });
-
-        it('says the film has none, with no row to click', () => {
-            setState({ filmSubtitles: 'none' });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(filmRow()).toBeNull();
-            expect(
-                query(
-                    '[data-test-id="player-controls-film-subtitles-none"]'
-                )?.textContent?.trim()
-            ).toBe('This film has no subtitles');
-        });
-
-        it('says a failed read and lets the user ask again', () => {
-            setState({ filmSubtitles: 'failed' });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(
-                query(
-                    '[data-test-id="player-controls-film-subtitles-failed"]'
-                )?.textContent?.trim()
-            ).toBe("The film's subtitles could not be read");
-            filmRow()?.click();
-            expect(fake.commands.loadFilmSubtitles).toHaveBeenCalledTimes(1);
-        });
-
-        it('shows nothing of it for a channel or a film already relayed', () => {
-            setCapabilities({ subtitles: true });
-            setState({
-                filmSubtitles: null,
-                subtitleTracks: [{ id: 0, label: 'English', selected: false }],
-            });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(filmRow()).toBeNull();
-            expect(
-                query('[data-test-id="player-controls-film-subtitles-none"]')
-            ).toBeNull();
-            setState({ filmSubtitles: null });
-            fixture.detectChanges();
-            expect(chip()).toBeNull();
-        });
     });
 });

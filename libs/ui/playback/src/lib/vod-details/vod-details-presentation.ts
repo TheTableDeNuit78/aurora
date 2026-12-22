@@ -191,6 +191,8 @@ export function formatPlaybackClock(
 }
 
 export function buildVodMenuSections(input: {
+    externalPlayerAvailable: boolean;
+    externalPlayerHint: 'MPV' | 'VLC';
     hasPlaybackPosition: boolean;
     hasStoredProgress: boolean;
     /** An external player owns the row: its next tick would undo a reset. */
@@ -198,6 +200,17 @@ export function buildVodMenuSections(input: {
     /** A start still resolving its stream: a second launch would double it. */
     startPending: boolean;
 }): VodMoreMenuSection[] {
+    const sourceRows: VodMoreMenuSection['items'][number][] = [];
+    if (input.externalPlayerAvailable) {
+        sourceRows.push({
+            id: VOD_DETAILS_MENU_ACTION.ExternalPlayer,
+            labelKey: 'PORTALS.DETAIL.OPEN_IN_EXTERNAL_PLAYER',
+            icon: 'open_in_new',
+            hint: input.externalPlayerHint,
+            disabled: input.startPending,
+            testId: 'vod-menu-external',
+        });
+    }
     const stateRows: VodMoreMenuSection['items'][number][] = [];
     if (input.hasPlaybackPosition) {
         stateRows.push({
@@ -217,7 +230,7 @@ export function buildVodMenuSections(input: {
             testId: 'vod-menu-reset-progress',
         });
     }
-    return [{ items: stateRows }];
+    return [{ items: sourceRows }, { items: stateRows }];
 }
 
 export function labelOf(

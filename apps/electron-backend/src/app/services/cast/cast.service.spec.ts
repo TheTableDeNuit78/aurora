@@ -37,51 +37,30 @@ async function until(check: () => boolean, label: string): Promise<void> {
     throw new Error(`never: ${label}`);
 }
 
-function fakeRelay(
-    options: {
-        unsupported?: string[];
-        noFfmpeg?: boolean;
-        gate?: Promise<void>;
-        /** The relay gives an HLS list when asked with a length (C275 b). */
-        hls?: boolean;
-    } = {}
-) {
+function fakeRelay(options: { unsupported?: string[]; noFfmpeg?: boolean } = {}) {
     const opened: Array<{ url: string; token: string; allowFrom?: string }> = [];
-    /** The length each `open` was given for an HLS list (null: none). */
-    const hlsAsked: Array<number | null> = [];
     const closed: string[] = [];
     let count = 0;
     const relay = {
-        inspectDetails: async (source: { url: string }) => {
-            // An essay holds the look at the film, to see what goes meanwhile.
-            if (options.gate) await options.gate;
-            return {
-                verdict: options.unsupported?.includes(source.url)
-                    ? 'unsupported-video'
-                    : 'ok',
-                durationSeconds: source.url.endsWith('42.mkv') ? 7100 : null,
-            };
-        },
+        inspectDetails: async (source: { url: string }) => ({
+            verdict: options.unsupported?.includes(source.url)
+                ? 'unsupported-video'
+                : 'ok',
+            durationSeconds: source.url.endsWith('42.mkv') ? 7100 : null,
+        }),
         open: async (
             source: { url: string },
             _owner: number,
-            openOptions: { allowFrom?: string; hlsDurationSeconds?: number | null } = {}
+            openOptions: { allowFrom?: string } = {}
         ) => {
             if (options.noFfmpeg) return null;
             const token = `t${++count}`;
             opened.push({ url: source.url, token, allowFrom: openOptions.allowFrom });
-            const length = openOptions.hlsDurationSeconds ?? null;
-            hlsAsked.push(length);
-            const url = `http://192.168.1.20:5000/audio-relay/${token}`;
-            return {
-                token,
-                url,
-                ...(options.hls && length ? { hlsUrl: `${url}/hls/index.m3u8` } : {}),
-            };
+            return { token, url: `http://192.168.1.20:5000/audio-relay/${token}` };
         },
         close: (token: string) => closed.push(token),
     };
-    return { relay: relay as unknown as AudioRelayServer, opened, hlsAsked, closed };
+    return { relay: relay as unknown as AudioRelayServer, opened, closed };
 }
 
 function setup(options: {
@@ -207,46 +186,6 @@ describe('CastService (C228 d) — against a fake TV, never the real one', () =>
         await service.stop();
     });
 
-    it('a film of known length: the Freebox gets the whole film as an HLS list from where it was, and a jump is a SEEK (C275 b)', async () => {
-        const relay = fakeRelay({ hls: true });
-        const { service, tv, last } = setup({ relay });
-        await service.start({ deviceId: 'tv-salon', queue: [film] });
-        await until(() => last()?.state === 'playing', 'playing');
-        expect(relay.hlsAsked).toEqual([7100]);
-        expect(tv().loads[0]).toMatchObject({
-            contentId: 'http://192.168.1.20:5000/audio-relay/t1/hls/index.m3u8',
-            contentType: 'application/x-mpegURL',
-            streamType: 'BUFFERED',
-            currentTime: 600,
-            duration: 7100,
-            hlsSegmentFormat: 'fmp4',
-        });
-        expect(last()?.positionSeconds).toBe(600);
-        await service.control({ type: 'seek-to', seconds: 1200 });
-        await until(() => tv().seeks.length === 1, 'one SEEK');
-        expect(tv().seeks[0]).toMatchObject({ currentTime: 1200, resumeState: 'PLAYBACK_START' });
-        // Nothing opened again: the same list, the same relay session.
-        expect(tv().loads).toHaveLength(1);
-        expect(relay.opened).toHaveLength(1);
-        await until(() => last()?.positionSeconds === 1200, 'at 1200');
-        await service.stop();
-    });
-
-    it('a film of unknown length: the stream of today, as LIVE, and no list asked for', async () => {
-        const relay = fakeRelay({ hls: true });
-        const { service, tv, last } = setup({ relay });
-        await service.start({ deviceId: 'tv-salon', queue: [episode(1)] });
-        await until(() => last()?.state === 'playing', 'playing');
-        expect(relay.hlsAsked).toEqual([null]);
-        expect(tv().loads[0]).toMatchObject({
-            contentId: 'http://192.168.1.20:5000/audio-relay/t1',
-            contentType: 'video/mp4',
-            streamType: 'LIVE',
-            hlsSegmentFormat: null,
-        });
-        await service.stop();
-    });
-
     it('positions reach the page while it plays; the last second also goes straight to the database', async () => {
         const { service, sent, saved, tv, last, mirrorPasses } = setup();
         await service.start({ deviceId: 'tv-salon', queue: [film] });
@@ -314,65 +253,6 @@ describe('CastService (C228 d) — against a fake TV, never the real one', () =>
         });
         await service.stop();
         expect(relay.closed).toEqual(['t1', 't2']);
-    });
-
-    it('« Épisodes » (C272 a): the run starts on the episode sent, and « episode » plays the one chosen', async () => {
-        const { service, relay, tv, last } = setup();
-        await service.start({
-            deviceId: 'tv-salon',
-            queue: [episode(1), episode(2), episode(3)],
-            index: 1,
-        });
-        await until(() => last()?.state === 'playing', 'E2 playing');
-        expect(relay.opened.map((o) => o.url)).toEqual([episode(2).url]);
-        expect(tv().loads[0].subtitle).toBe('S1 E2');
-        expect(last()?.queue?.map((e) => e.label)).toEqual(['S1 E1', 'S1 E2', 'S1 E3']);
-
-        await service.control({ type: 'episode', index: 0 });
-        await until(() => last()?.index === 0 && last()?.state === 'playing', 'E1 playing');
-        expect(relay.opened.map((o) => o.url)).toEqual([episode(2).url, episode(1).url]);
-        expect(relay.closed).toEqual(['t1']);
-        await service.stop();
-    });
-
-    it('a start index out of the run plays the first one', async () => {
-        const { service, relay, last } = setup();
-        await service.start({ deviceId: 'tv-salon', queue: [episode(1), episode(2)], index: 5 });
-        await until(() => last()?.state === 'playing', 'playing');
-        expect(relay.opened[0].url).toBe(episode(1).url);
-        await service.stop();
-    });
-
-    it('the TV opens its player while the PC still looks at the film (« que le film se démarre vite »)', async () => {
-        let release: () => void = () => undefined;
-        const gate = new Promise<void>((resolve) => (release = resolve));
-        const { service, tv, last } = setup({ relay: fakeRelay({ gate }) });
-        const started = service.start({ deviceId: 'tv-salon', queue: [film] });
-        await until(() => {
-            try {
-                return tv().received.includes('receiver-0 LAUNCH');
-            } catch {
-                return false;
-            }
-        }, 'LAUNCH sent before the film is looked at');
-        expect(tv().loads).toHaveLength(0);
-        release();
-        await expect(started).resolves.toEqual({ ok: true });
-        await until(() => last()?.state === 'playing', 'playing');
-        // One LAUNCH only: the session found the player already opening.
-        expect(tv().received.filter((r) => r === 'receiver-0 LAUNCH')).toHaveLength(1);
-        await service.stop();
-    });
-
-    it('a film the TV cannot read: the player opened for it on the TV is closed again', async () => {
-        const hevc = setup({ relay: fakeRelay({ unsupported: [film.url] }) });
-        await expect(hevc.service.start({ deviceId: 'tv-salon', queue: [film] })).resolves.toEqual({
-            ok: false,
-            reason: 'unsupported-video',
-        });
-        await until(() => hevc.tv().received.includes('receiver-0 STOP'), 'the player closed');
-        expect(hevc.tv().loads).toHaveLength(0);
-        expect(hevc.service.status).toBeNull();
     });
 
     it('a jump reuses the same relay stream, at the new second', async () => {

@@ -28,14 +28,18 @@ const MOUSE_BACK_BUTTON = 3;
  */
 export const BACK_PRESS_TWIN_MS = 500;
 
-/**
- * Popups that own input while they are open. The player's error is not one:
- * the HTML5 player shows it in a `role="status"` banner, so Back steps out
- * of the channel through it (Hugo, 29 Nov 2026 at 17:26: in Direct,
- * « précédent » did nothing while a channel's error showed — Video.js drew
- * it as a dialog; it left the app with C318 c).
- */
+/** Popups that own input while they are open. */
 const POPUP_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"]';
+
+/**
+ * A player's message that only looks like a popup: video.js shows a stream
+ * it cannot play in a `role="dialog"` that nobody can close (`uncloseable`)
+ * and that owns no input. Back still steps out of the channel through it
+ * (Hugo, 29 Nov 2026 at 17:26: in Direct, « précédent » did nothing while
+ * a channel's error showed). Its other dialogs, which take input (caption
+ * settings), still block.
+ */
+const PLAYER_MESSAGE_SELECTOR = '.vjs-error-display';
 
 function isShown(element: HTMLElement): boolean {
     return (
@@ -48,7 +52,7 @@ function hasOpenPopup(doc: Document): boolean {
     return (
         doc.querySelector('.cdk-overlay-backdrop-showing') !== null ||
         Array.from(doc.querySelectorAll<HTMLElement>(POPUP_SELECTOR)).some(
-            isShown
+            (popup) => !popup.matches(PLAYER_MESSAGE_SELECTOR) && isShown(popup)
         )
     );
 }

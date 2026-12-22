@@ -36,24 +36,6 @@ export function signalCatalogChanged(): void {
     tell(changeListeners, 'catalog-changed');
 }
 
-/**
- * 3R-ECOUTE-COMPTE-SUPPRIME: an account was deleted (or all of them), once
- * the worker answered. The French-sound listening stops reading its sheets
- * before the next one, not hours later.
- */
-const removalListeners = new Set<() => void>();
-
-export function onAccountsRemoved(next: () => void): () => void {
-    removalListeners.add(next);
-    return () => {
-        removalListeners.delete(next);
-    };
-}
-
-export function signalAccountsRemoved(): void {
-    tell(removalListeners, 'accounts-removed');
-}
-
 function tell(to: ReadonlySet<() => void>, name: string): void {
     for (const listener of [...to]) {
         try {

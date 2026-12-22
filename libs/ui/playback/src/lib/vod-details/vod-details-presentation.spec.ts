@@ -16,6 +16,8 @@ describe('formatPlaybackClock', () => {
 });
 
 const BASE = {
+    externalPlayerAvailable: true,
+    externalPlayerHint: 'MPV' as const,
     hasPlaybackPosition: true,
     hasStoredProgress: true,
     playbackActive: false,
@@ -29,26 +31,12 @@ function rows(input: Partial<typeof BASE>) {
 }
 
 describe('buildVodMenuSections', () => {
-    it('never offers the external player, and offers the progress reset while nothing plays', () => {
-        // 3R-LECTEURS-HTML5-SEUL-F5: HTML5 only.
+    it('offers the external player and the progress reset while nothing plays', () => {
         const ids = rows({}).map((row) => row.id);
-        expect(ids).not.toContain(VOD_DETAILS_MENU_ACTION.ExternalPlayer);
-        const states: Partial<typeof BASE>[] = [
-            { startPending: true },
-            { playbackActive: true },
-            // A start as the app gives it (vod-details-hero.state.ts).
-            { startPending: true, playbackActive: true },
-            { hasPlaybackPosition: false, hasStoredProgress: false },
-        ];
-        for (const state of states) {
-            expect(rows(state).map((row) => row.id)).not.toContain(
-                VOD_DETAILS_MENU_ACTION.ExternalPlayer
-            );
-        }
+        expect(ids).toContain(VOD_DETAILS_MENU_ACTION.ExternalPlayer);
         const reset = rows({}).find(
             (row) => row.id === VOD_DETAILS_MENU_ACTION.ResetProgress
         );
-        expect(reset).toBeDefined();
         expect(reset?.disabled).toBeFalsy();
     });
 
@@ -57,21 +45,18 @@ describe('buildVodMenuSections', () => {
             (row) => row.id === VOD_DETAILS_MENU_ACTION.StartOver
         );
         expect(restart?.disabled).toBe(true);
-        // A start as the app gives it: pending and already active.
+    });
+
+    it('disables the external launch while a start still resolves', () => {
+        const external = rows({ startPending: true }).find(
+            (row) => row.id === VOD_DETAILS_MENU_ACTION.ExternalPlayer
+        );
+        expect(external?.disabled).toBe(true);
         expect(
-            rows({ startPending: true, playbackActive: true }).find(
-                (row) => row.id === VOD_DETAILS_MENU_ACTION.StartOver
+            rows({}).find(
+                (row) => row.id === VOD_DETAILS_MENU_ACTION.ExternalPlayer
             )?.disabled
-        ).toBe(true);
-        expect(
-            rows({}).find((row) => row.id === VOD_DETAILS_MENU_ACTION.StartOver)
-                ?.disabled
-        ).toBe(false);
-        expect(
-            rows({ playbackActive: true }).find(
-                (row) => row.id === VOD_DETAILS_MENU_ACTION.StartOver
-            )?.disabled
-        ).toBe(false);
+        ).toBeFalsy();
     });
 
     it('disables the progress reset while playback owns the position', () => {

@@ -6,7 +6,6 @@ import {
     signal,
     Type,
 } from '@angular/core';
-import { SHEET_BAR_BAND, SHEET_UNDER_BAR_MEDIA } from './sheet-under-bar';
 
 /**
  * The old Aurora's Films page opened on its showcase, the home page's
@@ -101,72 +100,6 @@ export class CatalogShowcaseLayoutService {
      * shell does under the self-hosted server's offline banner.
      */
     readonly noticeAbove = computed(() => this.notices().size > 0);
-    /** The pages whose top is still clear of the bar (`watchTop`). */
-    private readonly clearTops = signal<ReadonlySet<object>>(new Set());
-    /**
-     * C276 a (Hugo, 1 Dec 2026 at 17:49: « 276 A »): with no showcase at its
-     * top — a search (D558), or the showcase still loading — the page's title
-     * starts 20px under the bar, and nothing passes under the bar until the
-     * page scrolls. True meanwhile: the bar then rests, as on the pages below
-     * it (C263 a), and takes its background back once the title goes under.
-     */
-    readonly topClear = computed(() => this.clearTops().size > 0);
-
-    /**
-     * Each page says whether its top is clear of the bar right now. Written
-     * through `update`, never read: called from a page's effect, it must not
-     * make that effect follow the report it writes (it would loop).
-     */
-    setTopClear(owner: object, clear: boolean): void {
-        this.clearTops.update((tops) => {
-            if (tops.has(owner) === clear) {
-                return tops;
-            }
-            const next = new Set(tops);
-            if (clear) {
-                next.add(owner);
-            } else {
-                next.delete(owner);
-            }
-            return next;
-        });
-    }
-
-    /**
-     * Reports `owner`'s top as clear while the window is wide enough for the
-     * page to run under the bar (`SHEET_UNDER_BAR_MEDIA`) and `mark` — a
-     * pixel at the top of the page's title — is still below the bar's band,
-     * the sheet's measure (`SheetUnderBarService.watch`). Returns the
-     * function that stops watching and clears the report.
-     */
-    watchTop(owner: object, mark: Element): () => void {
-        const view = mark.ownerDocument.defaultView;
-        if (
-            typeof view?.matchMedia !== 'function' ||
-            typeof view.IntersectionObserver !== 'function'
-        ) {
-            return () => undefined;
-        }
-        const wide = view.matchMedia(SHEET_UNDER_BAR_MEDIA);
-        let below = false;
-        const decide = () => this.setTopClear(owner, wide.matches && below);
-        const observer = new view.IntersectionObserver(
-            (entries) => {
-                for (const entry of entries) {
-                    below = entry.isIntersecting;
-                }
-                decide();
-            },
-            { rootMargin: `-${SHEET_BAR_BAND}px 0px 0px 0px` }
-        );
-        observer.observe(mark);
-        wide.addEventListener('change', decide);
-        return () => {
-            observer.disconnect();
-            wide.removeEventListener('change', decide);
-            this.setTopClear(owner, false);
-        };
-    }
 
     /**
      * Each notice says whether it shows. Several can live at once (the

@@ -14,22 +14,8 @@ import {
     effect,
     inject,
     signal,
-    untracked,
 } from '@angular/core';
-import {
-    DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY,
-    hasHomeHiddenMarks,
-    heldRecentKey,
-    hidesFromHome,
-    loadHomeHiddenMarks,
-    marksAfterHiding,
-    marksAfterUndo,
-    observeHomeHiddenMarks,
-    saveHomeHiddenMarks,
-    shareOldHomeHiddenMarks,
-    type HomeHiddenUndo,
-} from './home-hidden-marks';
-import { ActionsSubject, Store } from '@ngrx/store';
+import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import {
     PlaylistActions,
@@ -44,7 +30,6 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    SourceActivityService,
     injectTranslationTick,
 } from '@iptvnator/services';
 import {
@@ -54,12 +39,6 @@ import {
     XtreamRecentItem,
 } from '@iptvnator/portal/xtream/data-access';
 import { withoutHiddenDashboardTitles } from './dashboard-hidden-titles.util';
-import {
-    isPresentSource,
-    keepPresentSources,
-    samePresentSources,
-    type PresentSources,
-} from './dashboard-present-sources';
 import {
     buildPlaylistRecentItems,
     Channel,
@@ -123,8 +102,80 @@ export type DashboardFavoriteItem = PortalFavoriteItem;
 export type DashboardRecentlyAddedItem = PortalAddedItem;
 export type DashboardRecentlyAddedFilterKind = GlobalRecentlyAddedKind;
 
-// C277 b1: « Vider »'s marks now live in `home-hidden-marks.ts`.
-export { DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY };
+/**
+ * Where « Vider » keeps what it took off the Home page, across launches
+ * (C137 b, Hugo, 25 Nov 2026 at 15:52: it hides, the history keeps all).
+ */
+export const DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY =
+    'aurora:dashboard-hidden-from-home';
+
+/** The most marks kept, the latest ones: the oldest have long come back. */
+const MAX_HIDDEN_FROM_HOME = 2000;
+
+/** Which history row this is, whatever its date. */
+function recentIdentity(item: GlobalRecentItem): unknown[] {
+    return [item.source, item.playlist_id, item.type, String(item.id)];
+}
+
+/**
+ * One history row as it was when « Vider » held or hid it: watched again,
+ * it has a new date, and so another key.
+ */
+function heldRecentKey(item: GlobalRecentItem): string {
+    return JSON.stringify([
+        ...recentIdentity(item),
+        String(item.viewed_at ?? ''),
+    ]);
+}
+
+function readHiddenFromHome(): ReadonlySet<string> {
+    try {
+        const stored: unknown = JSON.parse(
+            localStorage.getItem(DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY) ?? '[]'
+        );
+        return new Set(
+            Array.isArray(stored)
+                ? stored.filter((key): key is string => typeof key === 'string')
+                : []
+        );
+    } catch {
+        return new Set();
+    }
+}
+
+/**
+ * The marks that still hide a row: one whose row has a new date (watched
+ * again) is gone — the old Aurora's « il revient ici dès que tu le relis ».
+ * One whose row is not in the history read is kept: it may be past what
+ * was read.
+ */
+function stillHiddenFromHome(
+    hidden: ReadonlySet<string>,
+    history: readonly GlobalRecentItem[]
+): Set<string> {
+    const keyNow = new Map(
+        history.map((item) => [
+            JSON.stringify(recentIdentity(item)),
+            heldRecentKey(item),
+        ])
+    );
+    const kept = new Set<string>();
+    for (const key of hidden) {
+        let identity: string;
+        try {
+            identity = JSON.stringify(
+                (JSON.parse(key) as unknown[]).slice(0, 4)
+            );
+        } catch {
+            continue;
+        }
+        const now = keyNow.get(identity);
+        if (now === undefined || now === key) {
+            kept.add(key);
+        }
+    }
+    return kept;
+}
 
 @Injectable({ providedIn: 'root' })
 export class DashboardDataService {
@@ -159,22 +210,18 @@ export class DashboardDataService {
      * A foreign title the listening heard in French stays, as in the catalog
      * (C142 a, Hugo, 25 Nov 2026 at 16:15: « je ne veux pas cacher un film en
      * fr »). Asked of foreign titles only (`withoutForeignLanguageTitles`).
-     * On the phone, its « Aussi en français » category says it (Hugo, 3 Dec
-     * 2026 at 15:08: « je l'a vois pas sur mon tel »).
      */
     readonly isHeardFrench = (item: {
         readonly playlist_id?: string | null;
         readonly type?: unknown;
         readonly xtream_id?: unknown;
         readonly title?: string | null;
-        readonly category_id?: unknown;
     }): boolean =>
         this.heardFrench.has(
             item.playlist_id,
             item.type,
             item.xtream_id,
-            item.title,
-            item.category_id
+            item.title
         );
 
     private readonly xtreamGlobalRecentItems = signal<GlobalRecentItem[]>([]);
@@ -236,41 +283,10 @@ export class DashboardDataService {
     private readonly playlistBackedGlobalFavoritesLoadedState = signal(false);
     private readonly xtreamRecentlyAddedLoadingState = signal(true);
     private readonly xtreamRecentlyAddedLoadedState = signal(false);
-    private readonly activity = inject(SourceActivityService);
-    private readonly storedPlaylists = this.store.selectSignal(
-        selectAllPlaylistsMeta
-    );
-    /**
-     * The sources the home page shows: an account being deleted leaves at
-     * « Supprimer », not seconds later when its catalog is gone — deleting
-     * the only one shows the empty home at once (3B-SUPPR-COMPTE-BLOQUE).
-     */
-    readonly playlists = computed(() => {
-        const leaving = this.activity.leavingIds();
-        const playlists = this.storedPlaylists();
-        return leaving.size === 0
-            ? playlists
-            : playlists.filter((playlist) => !leaving.has(playlist._id));
-    });
+    readonly playlists = this.store.selectSignal(selectAllPlaylistsMeta);
     readonly playlistsLoaded = this.store.selectSignal(
         selectPlaylistsLoadingFlag
     );
-    /**
-     * The accounts the home page shows, the same set while they do not
-     * change; null before they are known. The rows read from the database
-     * show only for them (3B-SUPPR-COMPTE-RAILS, `dashboard-present-sources`).
-     */
-    private readonly presentSources = computed<PresentSources>(
-        () =>
-            this.playlistsLoaded()
-                ? new Set(this.playlists().map((playlist) => playlist._id))
-                : null,
-        { equal: samePresentSources }
-    );
-    /** Whether a row of this account may show on the home page. */
-    readonly isPresentSource = (
-        playlistId: string | null | undefined
-    ): boolean => isPresentSource(this.presentSources(), playlistId);
     readonly xtreamPlaylistCount = computed(
         () => this.playlists().filter((playlist) => !!playlist.serverUrl).length
     );
@@ -299,29 +315,20 @@ export class DashboardDataService {
     /** Films and series mixed, newest first: the showcase's candidates. */
     readonly xtreamRecentlyAddedItems = computed(() =>
         withoutHiddenDashboardTitles(
-            keepPresentSources(
-                this.xtreamRecentlyAddedItemsState(),
-                this.presentSources()
-            ),
+            this.xtreamRecentlyAddedItemsState(),
             this.hiddenTitleKeys()
         )
     );
     /** « Nouveautés » and « Nouvelles séries », the Home page's two rows. */
     readonly xtreamRecentlyAddedMovies = computed(() =>
         withoutHiddenDashboardTitles(
-            keepPresentSources(
-                this.xtreamRecentlyAddedMoviesState(),
-                this.presentSources()
-            ),
+            this.xtreamRecentlyAddedMoviesState(),
             this.hiddenTitleKeys()
         )
     );
     readonly xtreamRecentlyAddedSeries = computed(() =>
         withoutHiddenDashboardTitles(
-            keepPresentSources(
-                this.xtreamRecentlyAddedSeriesState(),
-                this.presentSources()
-            ),
+            this.xtreamRecentlyAddedSeriesState(),
             this.hiddenTitleKeys()
         )
     );
@@ -382,10 +389,7 @@ export class DashboardDataService {
      */
     private readonly allGlobalRecentItems = computed<GlobalRecentItem[]>(() =>
         [
-            ...keepPresentSources(
-                this.xtreamGlobalRecentItems(),
-                this.presentSources()
-            ),
+            ...this.xtreamGlobalRecentItems(),
             ...this.playlistBackedGlobalRecentItems(),
         ].sort(
             (a, b) =>
@@ -401,22 +405,21 @@ export class DashboardDataService {
 
     /**
      * The rows « Vider » hid from the Home page (`hideHeldGlobalRecentItems`),
-     * here or — C277 b1, Hugo, 1 Dec 2026 18:31 — on the other device: still
-     * in the history, back once watched again.
+     * each at the date it had: still in the history, back once watched again.
      */
-    private readonly homeHiddenMarks = signal(loadHomeHiddenMarks());
+    private readonly hiddenFromHomeKeys =
+        signal<ReadonlySet<string>>(readHiddenFromHome());
 
     readonly globalRecentItems = computed<GlobalRecentItem[]>(() => {
         const held = this.heldRecentKeys();
-        const hidden = this.homeHiddenMarks();
+        const hidden = this.hiddenFromHomeKeys();
         const items =
-            held.size === 0 && !hasHomeHiddenMarks(hidden)
+            held.size === 0 && hidden.size === 0
                 ? this.allGlobalRecentItems()
-                : this.allGlobalRecentItems().filter(
-                      (item) =>
-                          !held.has(heldRecentKey(item)) &&
-                          !hidesFromHome(item, hidden)
-                  );
+                : this.allGlobalRecentItems().filter((item) => {
+                      const key = heldRecentKey(item);
+                      return !held.has(key) && !hidden.has(key);
+                  });
         return withoutForeignLanguageTitles(
             items,
             this.frenchContentOnly(),
@@ -589,14 +592,8 @@ export class DashboardDataService {
     readonly globalFavoriteItems = computed(() =>
         withoutForeignLanguageTitles(
             [
-                ...keepPresentSources(
-                    this.xtreamGlobalFavorites(),
-                    this.presentSources()
-                ),
-                ...keepPresentSources(
-                    this.m3uGlobalFavorites(),
-                    this.presentSources()
-                ),
+                ...this.xtreamGlobalFavorites(),
+                ...this.m3uGlobalFavorites(),
                 ...this.stalkerGlobalFavorites(),
             ].sort((a, b) => toTimestamp(b.added_at) - toTimestamp(a.added_at)),
             this.frenchContentOnly(),
@@ -629,21 +626,6 @@ export class DashboardDataService {
                 refreshHistory
             )
         );
-        // C277 b1: the other device's « Retirer de ton accueil », brought by
-        // the sync, leaves this Home at once; marks of before become shared.
-        inject(DestroyRef).onDestroy(
-            observeHomeHiddenMarks(window, (marks) =>
-                this.homeHiddenMarks.set(marks)
-            )
-        );
-        effect(() => {
-            const history = this.allGlobalRecentItems();
-            untracked(() => {
-                if (!this.homeHiddenMarks().local.size) return;
-                const shared = shareOldHomeHiddenMarks(history);
-                if (shared) this.homeHiddenMarks.set(shared);
-            });
-        });
         const refreshFavorites = () => void this.reloadGlobalFavorites();
         window.addEventListener(
             'iptvnator-favorites-changed',
@@ -671,21 +653,6 @@ export class DashboardDataService {
 
             void this.reloadPlaylistBackedGlobalFavorites();
         });
-
-        // 3B-SUPPR-COMPTE-RAILS: a deleted account's rows held places in the
-        // lists read with a limit (the newest titles, the history); once it
-        // is gone, they are read again and the other accounts fill them.
-        const removals = inject(ActionsSubject, { optional: true })?.subscribe(
-            (action) => {
-                if (
-                    action.type ===
-                    PlaylistActions.playlistRemovalCommitted.type
-                ) {
-                    this.readAgainAfterRemoval();
-                }
-            }
-        );
-        inject(DestroyRef).onDestroy(() => removals?.unsubscribe());
 
         effect(() => {
             this.playlistsLoaded();
@@ -834,24 +801,7 @@ export class DashboardDataService {
             .sort((a, b) => toTimestamp(b.added_at) - toTimestamp(a.added_at));
     }
 
-    /** The rails' limit of the last read of the newest titles. */
-    private recentlyAddedLimit = 20;
-
-    /** Only what the home page already loaded is read again. */
-    private readAgainAfterRemoval(): void {
-        if (this.globalRecentLoaded()) {
-            void this.reloadGlobalRecentItems();
-        }
-        if (this.globalFavoritesLoaded()) {
-            void this.reloadGlobalFavorites();
-        }
-        if (this.xtreamRecentlyAddedLoaded() && this.hasXtreamPlaylists()) {
-            void this.reloadXtreamRecentlyAddedItems(this.recentlyAddedLimit);
-        }
-    }
-
     async reloadXtreamRecentlyAddedItems(limit = 20): Promise<void> {
-        this.recentlyAddedLimit = limit;
         if (!this.xtreamRecentlyAddedLoaded()) {
             this.xtreamRecentlyAddedLoadingState.set(true);
         }
@@ -1247,10 +1197,12 @@ export class DashboardDataService {
     }
 
     /**
-     * « Tout retirer » (the old Aurora's, `accueil.md` 602-603): the rows
-     * leave the Home page at once, before their marks are written
-     * (`hideHeldGlobalRecentItems`); `releaseGlobalRecentItems` gives each
-     * back untouched: its place, its date, its position.
+     * « Tout retirer » with its « Annuler » (the old Aurora's, `accueil.md`
+     * 602-603; Hugo, 24 Nov 2026 at 13:31): the rows leave the Home page at
+     * once, and nothing is written while « Annuler » is offered — the way
+     * IPTVnator undoes a source's removal (`SourceRemovalService`) — so
+     * `releaseGlobalRecentItems` gives each back untouched: its place, its
+     * date, its position. Quitting the app meanwhile keeps them.
      */
     holdGlobalRecentItems(items: readonly GlobalRecentItem[]): void {
         this.heldRecentKeys.update((held) => {
@@ -1260,7 +1212,7 @@ export class DashboardDataService {
         });
     }
 
-    /** The held rows come back as they were. */
+    /** « Annuler »: the held rows come back as they were. */
     releaseGlobalRecentItems(items: readonly GlobalRecentItem[]): void {
         this.heldRecentKeys.update((held) => {
             const next = new Set(held);
@@ -1270,50 +1222,41 @@ export class DashboardDataService {
     }
 
     /**
-     * « Retirer », written at once — C346 a (Hugo, 4 Dec 2026 at 02:54:
-     * « Instantané + Annuler »): the other device's Home follows within
-     * seconds, no more after the 10 s of « Annuler ». The held rows still
-     * at their date in the history read again stay off the Home page, here
-     * and across launches, and the history keeps every one of them — C137 b
-     * (Hugo, 25 Nov 2026 at 15:52), the old Aurora's « Vider » (D1335:
-     * `masquer(…, 'accueil')`, nothing erased). One watched again meanwhile
-     * has a new date, and stays; a hidden one comes back once watched again.
-     * Answers what « Annuler » takes back (`undoHiddenGlobalRecentItems`). A
-     * mark that cannot be saved gives them all back.
+     * « Annuler » is gone: the held rows still at their date in the history
+     * read again stay off the Home page, here and across launches, and the
+     * history keeps every one of them — C137 b (Hugo, 25 Nov 2026 at 15:52),
+     * the old Aurora's « Vider » (D1335: `masquer(…, 'accueil')`, nothing
+     * erased). One watched again meanwhile has a new date, and stays; a
+     * hidden one comes back once watched again. A mark that cannot be saved
+     * gives them all back.
      */
     async hideHeldGlobalRecentItems(
         items: readonly GlobalRecentItem[]
-    ): Promise<HomeHiddenUndo> {
+    ): Promise<void> {
         try {
             await this.reloadGlobalRecentItems();
-            const { store, undo } = marksAfterHiding(
-                localStorage.getItem(DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY),
-                items,
-                this.allGlobalRecentItems()
+            const history = this.allGlobalRecentItems();
+            const atTheirDate = new Set(history.map(heldRecentKey));
+            const next = stillHiddenFromHome(
+                this.hiddenFromHomeKeys(),
+                history
             );
-            this.homeHiddenMarks.set(saveHomeHiddenMarks(store));
-            return undo;
+            for (const item of items) {
+                const key = heldRecentKey(item);
+                if (atTheirDate.has(key)) {
+                    next.delete(key);
+                    next.add(key);
+                }
+            }
+            const kept = [...next].slice(-MAX_HIDDEN_FROM_HOME);
+            localStorage.setItem(
+                DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY,
+                JSON.stringify(kept)
+            );
+            this.hiddenFromHomeKeys.set(new Set(kept));
         } finally {
             this.releaseGlobalRecentItems(items);
         }
-    }
-
-    /**
-     * « Annuler » (C346 a): the titles « Retirer » hid come back, here and —
-     * through the sync, within seconds — on the other device; one that
-     * device hid again since stays hidden. Throws when it cannot be saved.
-     */
-    undoHiddenGlobalRecentItems(undo: HomeHiddenUndo): void {
-        this.homeHiddenMarks.set(
-            saveHomeHiddenMarks(
-                marksAfterUndo(
-                    localStorage.getItem(
-                        DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY
-                    ),
-                    undo
-                )
-            )
-        );
     }
 
     private async removeXtreamRecentEntry(

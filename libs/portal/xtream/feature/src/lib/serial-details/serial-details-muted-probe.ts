@@ -52,10 +52,7 @@ export function probeOpenedSeriesForMutedList(source: {
                     userAgent: playlist.userAgent,
                     referer: playlist.referrer,
                     origin: playlist.origin,
-                },
-                // 3R-FICHE-SERIE-PREND-LA-PLACE, 3R-SON-1ER-LANCEMENT-NOIR:
-                // only when a place stays free for the player.
-                { onlyWithRoom: playlist }
+                }
             );
         });
     });

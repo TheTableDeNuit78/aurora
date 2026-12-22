@@ -197,8 +197,6 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     readonly items = input.required<DashboardRailCard[]>();
     readonly seeAllLink = input<string[] | null>(null);
     readonly seeAllState = input<Record<string, unknown> | null>(null);
-    /** « Nouveautés › » (3R-NOUVEAUTES-ECRAN): the page of the last update's titles. */
-    readonly newTitlesLink = input<string | null>(null);
     readonly aspectRatio = input<string>('2 / 3');
     readonly layout = input<DashboardRailLayout>('cover');
     readonly testId = input<string | null>(null);

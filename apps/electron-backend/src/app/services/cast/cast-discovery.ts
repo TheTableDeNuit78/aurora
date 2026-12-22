@@ -190,22 +190,13 @@ function privateIpv4Addresses(): string[] {
 }
 
 /**
- * Once a TV answered, the others of the house are waited this long more: the
- * TVs answer the same question together (Hugo, 1 Dec. 2026 at 13:38: « que le
- * film ou la série se démarre vite » — no more 2.5 s for one TV).
- */
-export const CAST_DISCOVERY_SETTLE_MS = 400;
-
-/**
- * Asks twice (a device may miss the first question), listens until the
- * TVs answered (`settleMs` after the first one) or `waitMs` at most, and
+ * Asks twice (a device may miss the first question), listens `waitMs`, and
  * returns each device once. Never throws: no network gives no device.
  */
 export function discoverCastDevices(
     waitMs = 2500,
     env: Record<string, string | undefined> = process.env,
-    deps: CastDiscoveryDeps = {},
-    settleMs = CAST_DISCOVERY_SETTLE_MS
+    deps: CastDiscoveryDeps = {}
 ): Promise<CastDevice[]> {
     const given = castTestDevices(env);
     if (given) return Promise.resolve(given);
@@ -230,7 +221,6 @@ export function discoverCastDevices(
             resolve([...found.values()]);
         };
         socket.on('error', finish);
-        let settling = false;
         socket.on('message', (packet: Buffer, info: RemoteInfo) => {
             try {
                 for (const device of castDevicesFromRecords(
@@ -241,10 +231,6 @@ export function discoverCastDevices(
                 }
             } catch {
                 // An unreadable answer from another device: ignored.
-            }
-            if (found.size > 0 && !settling) {
-                settling = true;
-                setTimeout(finish, settleMs);
             }
         });
         socket.bind(0, () => {

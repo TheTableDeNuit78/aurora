@@ -38,17 +38,34 @@ export interface PortalCatalogItemProgress {
     seriesBadge?: PortalSeriesBadge | null;
 }
 
-/**
- * Optional state of a provider's saved-positions read, shown by the movies
- * page's banner (« Chargement de l'historique de visionnage… », « Impossible
- * de mettre à jour la progression. Réessaie. » → Réessayer).
- */
-export interface PortalCatalogPositionsLoad {
+/** Optional exclusion filter for server-paged catalogs; source totals stay raw. */
+export interface PortalCatalogHideWatched {
+    readonly enabled: Signal<boolean>;
     readonly loadState: Signal<
         'idle' | 'loading' | 'ready' | 'error' | 'retrying'
     >;
-    /** Reads the positions again; nothing unless the last read failed. */
+    readonly hasSnapshot: Signal<boolean>;
+    readonly paused: Signal<boolean>;
+    readonly resumeVersion: Signal<number>;
+    setEnabled(value: boolean): void;
     retryPositions(): void;
+    pauseAutomaticLoading(): void;
+    continueLoading(): void;
+}
+
+/**
+ * Optional « Masquer les vus » (C109 1) of a provider that holds the whole
+ * list: the finished titles of the account shown leave it, its count and its
+ * pages, kept for each screen. The toolbar shows it once `count` is above 0.
+ */
+export interface PortalCatalogWatchedTitles {
+    readonly supported: Signal<boolean>;
+    /** Finished titles of the screen's account. */
+    readonly count: Signal<number>;
+    readonly enabled: Signal<boolean>;
+    /** On, it alone left nothing to show in the list. */
+    readonly emptied: Signal<boolean>;
+    setEnabled(value: boolean): void;
 }
 
 /**
@@ -196,7 +213,8 @@ export interface PortalCatalogFacade<
     >;
     setWatchStateFilter?(value: PortalWatchStateFilter): void;
     retryWatchFilterPositions?(): void;
-    readonly positionsLoad?: PortalCatalogPositionsLoad;
+    readonly hideWatched?: PortalCatalogHideWatched;
+    readonly watchedTitles?: PortalCatalogWatchedTitles;
     readonly mergeDuplicates?: PortalCatalogMergeDuplicates;
     readonly mutedTitles?: PortalCatalogMutedTitles;
     /** Where else an empty search in a category finds its words. */

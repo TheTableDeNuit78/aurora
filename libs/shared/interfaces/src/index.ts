@@ -16,11 +16,12 @@ export * from './lib/channel-frames.util';
 export * from './lib/content-metadata.interface';
 export * from './lib/dev-logger.util';
 export * from './lib/download-metadata.interface';
+export * from './lib/embedded-mpv-session.interface';
+export * from './lib/embedded-mpv-support-watch.util';
 export * from './lib/subtitle-style.util';
 export * from './lib/zoom-level.util';
 export * from './lib/macos-traffic-lights';
 export * from './lib/electron-api.interface';
-export * from './lib/firebase-backup-password.interface';
 export * from './lib/epg-channel-metadata.model';
 export * from './lib/epg-channel-with-programs.interface';
 export * from './lib/epg-channel.model';
@@ -30,6 +31,7 @@ export * from './lib/epg-mapping-key.util';
 export * from './lib/epg-program.model';
 export * from './lib/epg-source-reference.util';
 export * from './lib/external-player-arguments.utils';
+export * from './lib/embedded-mpv-extra-options.util';
 export * from './lib/external-player-session.interface';
 export * from './lib/global-search-result.interface';
 export * from './lib/host-connectivity.util';
@@ -136,8 +138,6 @@ export * from './lib/server-storage.contract';
 export * from './lib/source-sync.interface';
 export * from './lib/hosted-server.interface';
 export * from './lib/aurora-muted-sync';
-export * from './lib/aurora-home-hidden-sync';
-export * from './lib/aurora-home-hidden-version';
 export * from './lib/aurora-playing';
 export * from './lib/aurora-catalog';
 export * from './lib/aurora-tv';
@@ -148,4 +148,3 @@ export type {
     ContentCertification,
     AgeRatingDisplay,
 } from './lib/content-certification';
-export { categoryLabel, stripCategoryLabel } from './lib/category-label.util';

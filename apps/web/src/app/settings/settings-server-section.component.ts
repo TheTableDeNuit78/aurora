@@ -1,18 +1,14 @@
 import { SettingsHostedServerComponent } from './settings-hosted-server.component';
-import { SettingsHostedPhoneCodeComponent } from './settings-hosted-phone-code.component';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { SettingsHistorySectionComponent } from './settings-history-section.component';
 import { SettingsFavoritesSectionComponent } from './settings-favorites-section.component';
 import {
     ChangeDetectionStrategy,
     Component,
-    EnvironmentInjector,
-    effect,
     inject,
     signal,
     viewChild,
     computed,
-    type ElementRef,
 } from '@angular/core';
 import {
     FormControl,
@@ -49,13 +45,6 @@ import {
     requestSourceServer,
 } from '@iptvnator/services/source-sync';
 import { SettingChangedDirective } from './setting-changed.directive';
-import { CodeFieldRedirect } from '../code-field-redirect';
-import { normalizeAccessCode } from './phone-code';
-import {
-    QR_SYNC_PENDING_KEY,
-    enableSyncAfterQr,
-    syncLoaders,
-} from '../../qr-pairing';
 
 @Component({
     selector: 'app-settings-server-section',
@@ -65,7 +54,6 @@ import {
         SettingChangedDirective,
         SettingsActivitySectionComponent,
         SettingsHostedServerComponent,
-        SettingsHostedPhoneCodeComponent,
         SettingsFavoritesSectionComponent,
         SettingsHistorySectionComponent,
         SettingsSyncStatusComponent,
@@ -91,33 +79,6 @@ export class SettingsServerSectionComponent {
     readonly localServerUrl = computed(
         () => this.hostedServer()?.status().localUrl
     );
-    /** The PC's server runs: its phone code shows (3R-TEL-CODE6). */
-    readonly hostedRunning = computed(
-        () => this.hostedServer()?.status().state === 'running'
-    );
-    /** The phone (the page the PC serves), not the desktop app. */
-    readonly isPhone = !window.electron;
-    private readonly codeField = inject(CodeFieldRedirect);
-    private readonly environment = inject(EnvironmentInjector);
-    /** Indirection because `location.reload` cannot be stubbed. */
-    reloadPage: () => void = () => location.reload();
-    private readonly tokenInput =
-        viewChild<ElementRef<HTMLInputElement>>('serverToken');
-    private codeTaken = false;
-
-    constructor() {
-        // 3R-TEL-CODE6 (Hugo, 1 Dec 2026 at 14:57): on a phone its server
-        // refuses, the code field is taken at once — unless one is typed in.
-        effect(() => {
-            const input = this.tokenInput()?.nativeElement;
-            if (!this.isPhone || !input || this.codeTaken) return;
-            if (this.sync.state() !== 'locked') return;
-            this.codeTaken = true;
-            const active = input.ownerDocument.activeElement;
-            if (active?.matches('input, textarea, select')) return;
-            input.focus();
-        });
-    }
 
     showAbout(): void {
         this.dialog.open(SettingsServerAboutDialogComponent, dialogSize('md'));
@@ -214,8 +175,6 @@ export class SettingsServerSectionComponent {
         this.busy.set(true);
         this.connecting.set(true);
         try {
-            // « 123 456 » typed as the PC shows it: the 6 digits (3R-TEL-CODE6).
-            this.token = normalizeAccessCode(this.token);
             const input = this.urlControl.value.trim().replace(/\/+$/, '');
             const saved = this.isSavedServer() ? this.savedConnection() : null;
             const reuse = this.token ? null : saved;
@@ -242,27 +201,9 @@ export class SettingsServerSectionComponent {
                         : undefined,
                     reuse
                 );
-                // C278 a (Hugo, 1 Dec 2026 18:31): a code typed by hand turns
-                // on favourites, history and Continue watching with the PC, as
-                // the QR does — `main.ts` after the reload, here on the same
-                // server. Not a reconnection with the saved code.
-                const typed = this.token !== '';
                 this.token = '';
-                if (typed) this.markSyncPending();
-                if (this.isCurrentServer()) {
-                    await this.sync.refresh();
-                    // Sent here for the code: back to the films.
-                    if (this.sync.state() === 'connected') {
-                        // Not awaited: each one asks the PC; the mark stays
-                        // until all three are on, for the next start.
-                        if (typed)
-                            void enableSyncAfterQr(
-                                localStorage,
-                                syncLoaders(this.environment)
-                            );
-                        this.codeField.returnAfterCode();
-                    }
-                } else this.reloadPage();
+                if (this.isCurrentServer()) await this.sync.refresh();
+                else location.reload();
             }
         } catch (error) {
             this.showError(error, 'SOURCE_SYNC.CONNECTION_FAILED');
@@ -345,15 +286,6 @@ export class SettingsServerSectionComponent {
             this.showError(error);
         } finally {
             this.busy.set(false);
-        }
-    }
-
-    /** The mark `enableSyncAfterQr` reads, here and at the next start. */
-    private markSyncPending(): void {
-        try {
-            localStorage.setItem(QR_SYNC_PENDING_KEY, '1');
-        } catch {
-            // Storage refused: joined all the same, the syncs stay as they are.
         }
     }
 

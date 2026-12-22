@@ -34,6 +34,16 @@ import {
 import type { VideoPlayerComponent as VideoPlayerComponentInstance } from './video-player.component';
 import { translateServiceProvider } from './video-player.spec-harness';
 
+// The component's chain reaches video.js (ui/playback → VjsPlayer); the CJS
+// bundle breaks under the ESM jest environment, so it is mocked before the
+// dynamic import evaluates the chain.
+jest.unstable_mockModule('video.js', () => ({
+    default: jest.fn(),
+}));
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+
 /**
  * The M3U movie recognition gate: which channels swap the player + EPG zone
  * for the VOD detail host. Separate from `video-player.component.spec.ts`
@@ -57,7 +67,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
     const currentEpgProgram$ = new BehaviorSubject<EpgProgram | null>(null);
     const epgPrograms$ = new BehaviorSubject<EpgProgram[]>([]);
 
-    const player = signal<VideoPlayer>(VideoPlayer.Html5Player);
+    const player = signal<VideoPlayer>(VideoPlayer.VideoJs);
     const showCaptions = signal(false);
     const stripCountryPrefix = signal(false);
     const m3uVodDetails = signal<boolean | undefined>(true);

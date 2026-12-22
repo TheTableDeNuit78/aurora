@@ -12,10 +12,7 @@ import {
 } from './settings-general-section.component';
 
 describe('SettingsGeneralSectionComponent language select', () => {
-    async function render(
-        language: string,
-        extra: Record<string, FormControl> = {}
-    ) {
+    async function render(language: string) {
         await TestBed.configureTestingModule({
             imports: [
                 SettingsGeneralSectionComponent,
@@ -36,7 +33,6 @@ describe('SettingsGeneralSectionComponent language select', () => {
             stripCountryPrefix: new FormControl(false),
             showFrenchContentOnly: new FormControl(true),
             showLiveSectionTitles: new FormControl(false),
-            ...extra,
         });
         const fixture = TestBed.createComponent(
             SettingsGeneralSectionComponent
@@ -139,25 +135,6 @@ describe('SettingsGeneralSectionComponent language select', () => {
                 ?.querySelector('app-settings-hidden-titles')
                 ?.getAttribute('aria-labelledby')
         ).toBe('hidden-titles-label');
-    });
-
-    // 3R-NOUVEAUTES-REGLAGE (Hugo, 7 Dec 2026 at 02:20): the « Nouveautés »
-    // card's row has its own title, never the card's title said twice.
-    it('titles the new-titles row apart from its card', async () => {
-        const { fixture } = await render(Language.FRENCH, {
-            xtreamUpdatePeriod: new FormControl('1h'),
-        });
-        const host = fixture.nativeElement as HTMLElement;
-        const card = host.querySelector(
-            '[data-test-id="xtream-update-period-setting"]'
-        );
-        const h3 = card?.querySelector('h3')?.textContent?.trim();
-        const h4 = card
-            ?.querySelector('[data-setting-id="xtream-update-period"] h4')
-            ?.textContent?.trim();
-
-        expect(h3).toBe('SETTINGS.XTREAM_UPDATE_PERIOD');
-        expect(h4).toBe('SETTINGS.XTREAM_UPDATE_PERIOD_LABEL');
     });
 
     it('offers French only to a French profile: no English to pick', async () => {

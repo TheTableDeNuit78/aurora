@@ -7,60 +7,38 @@ import {
     type ServerResponse,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Readable, Writable } from 'node:stream';
-import type {
-    AudioRelaySubtitlesUpdate,
-    AudioRelaySubtitleTrack,
-} from '@iptvnator/shared/interfaces';
+import type { Readable } from 'node:stream';
 import {
     type AudioRelaySource,
     buildAudioRelayArgs,
     buildAudioRelayProbeArgs,
     normalizeRelayStart,
 } from './audio-relay-args';
-import { AudioRelayHls } from './audio-relay-hls';
 import {
     type AudioRelayVerdict,
     audioRelayVerdict,
-    parseAudioRelayBitRate,
     parseAudioRelayDuration,
     parseAudioRelayProbe,
 } from './audio-relay-probe';
-import {
-    AudioRelaySessionSubtitles,
-    listedSubtitles,
-} from './audio-relay-subtitles';
-import { RELAY_TS_PATH, type RelayTsPlan } from './audio-relay-ts';
-import { type RelayRunner, serveRelayTs } from './audio-relay-ts-serve';
 
 /** What the track listing found: the verdict, and the film's length. */
 export interface AudioRelayInspection {
     readonly verdict: AudioRelayVerdict;
     readonly durationSeconds: number | null;
-    /** The source's average bit rate, kb/s (a DLNA TV's announced length). */
-    readonly bitRateKbps?: number | null;
-    /** The picture's codec: an MPEG-TS carries only some as they are. */
-    readonly video?: string | null;
-    /** Its text subtitle tracks (`filmSubtitles` only), once read. */
-    readonly subtitles?: readonly AudioRelaySubtitleTrack[];
 }
 
 /** What the server needs of a spawned ffmpeg; `ChildProcess` fits it. */
 export interface RelayProcess {
     readonly stdout: Readable | null;
     readonly stderr: Readable | null;
-    /** Every pipe; the subtitles' from 3 on (`pipe:3`, `pipe:4`…). */
-    readonly stdio?: readonly (Readable | Writable | null | undefined)[];
     kill(): boolean;
     once(event: 'close', listener: (code: number | null) => void): unknown;
     once(event: 'error', listener: (error: Error) => void): unknown;
 }
 
-/** `extraPipes`: readable pipes after stderr, one per subtitle track. */
 export type SpawnRelayProcess = (
     binary: string,
-    args: string[],
-    extraPipes?: number
+    args: string[]
 ) => RelayProcess;
 
 export interface AudioRelayServerDeps {
@@ -73,16 +51,6 @@ export interface AudioRelayServerDeps {
     readonly probeTimeoutMs?: number;
     readonly warn?: (message: string) => void;
     /**
-     * Every sound track in the MP4 stream (C288), for the PC's player; the
-     * TV's server leaves it off and keeps the first track only.
-     */
-    readonly everyAudioTrack?: boolean;
-    /**
-     * The film's text subtitles written out as WebVTT too (C291 b), for the
-     * PC's player (`readSubtitles`); the TV's server leaves it off.
-     */
-    readonly filmSubtitles?: boolean;
-    /**
      * The address the server listens on: the loopback for the player (the
      * default), this PC's private address for a film sent to the TV (C228 d),
      * which reads it over the home network.
@@ -93,50 +61,19 @@ export interface AudioRelayServerDeps {
 export interface AudioRelayOpenOptions {
     /** Only this address may read the session (the TV), when set. */
     readonly allowFrom?: string | null;
-    /**
-     * Its length and announced size: the film is also served as MPEG-TS
-     * with byte ranges at `…/<token>/film.ts`, for a DLNA TV.
-     */
-    readonly transportStream?: RelayTsPlan | null;
-    /**
-     * Its length, in seconds: the whole film is also served as an HLS VOD
-     * list at `…/<token>/hls/index.m3u8`, for a Cast TV (C275 b).
-     */
-    readonly hlsDurationSeconds?: number | null;
-    /**
-     * Its text subtitle tracks, as the listing at opening read them; null
-     * when it could not (the first request lists them, once).
-     */
-    readonly subtitleTracks?: readonly AudioRelaySubtitleTrack[] | null;
 }
 
 export interface AudioRelayOpened {
     readonly token: string;
     /** `http://<host>:<port>/audio-relay/<token>`; add `?start=<s>`. */
     readonly url: string;
-    /** The film's HLS list, when it was opened with its length. */
-    readonly hlsUrl?: string;
 }
 
 interface RelaySession {
     readonly source: AudioRelaySource;
     readonly owner: number;
     readonly allowFrom: string | null;
-    readonly transportStream: RelayTsPlan | null;
-    readonly hlsDuration: number | null;
-    /** Null without `filmSubtitles`: then nothing changes. */
-    readonly subtitles: AudioRelaySessionSubtitles | null;
     process: RelayProcess | null;
-}
-
-/** What follows `…/<token>/` for the film's HLS list and segments. */
-export const RELAY_HLS_DIR = 'hls/';
-
-/** A length an HLS list can be made of: finite and over 0. */
-function hlsLength(seconds: number | null | undefined): number | null {
-    return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0
-        ? seconds
-        : null;
 }
 
 /** `::ffff:192.168.1.167` and `192.168.1.167` are the same IPv4 reader. */
@@ -146,18 +83,10 @@ function plainAddress(address: string | undefined): string {
 
 const PATH_PREFIX = '/audio-relay/';
 
-/** The stream is written as it is read: no length, no byte ranges. */
-const MP4_HEADERS = {
-    'Content-Type': 'video/mp4',
-    'Cache-Control': 'no-store',
-    'Accept-Ranges': 'none',
-};
-
-const defaultSpawn: SpawnRelayProcess = (binary, args, extraPipes = 0) =>
+const defaultSpawn: SpawnRelayProcess = (binary, args) =>
     spawn(binary, args, {
         windowsHide: true,
-        // One more pipe per subtitle track: `pipe:3`, `pipe:4`…
-        stdio: ['ignore', 'pipe', 'pipe', ...Array(extraPipes).fill('pipe')],
+        stdio: ['ignore', 'pipe', 'pipe'],
     });
 
 /**
@@ -177,19 +106,10 @@ export class AudioRelayServer {
     private readonly probes = new Set<RelayProcess>();
     private readonly spawnProcess: SpawnRelayProcess;
     private readonly maxSessions: number;
-    /** The DLNA TV's MPEG-TS and the Cast TV's HLS list run ffmpeg so. */
-    private readonly runner: RelayRunner;
-    private readonly hls: AudioRelayHls;
 
     constructor(private readonly deps: AudioRelayServerDeps) {
         this.spawnProcess = deps.spawnProcess ?? defaultSpawn;
         this.maxSessions = deps.maxSessions ?? 4;
-        this.runner = {
-            binary: deps.binary,
-            spawnProcess: this.spawnProcess,
-            warn: deps.warn,
-        };
-        this.hls = new AudioRelayHls(this.runner);
     }
 
     /**
@@ -218,17 +138,12 @@ export class AudioRelayServer {
                 if (settled) return;
                 settled = true;
                 clearTimeout(timer);
-                const read = verdict !== 'unknown';
                 resolve({
                     verdict,
-                    durationSeconds: read ? parseAudioRelayDuration(stderr) : null,
-                    bitRateKbps: read ? parseAudioRelayBitRate(stderr) : null,
-                    video: read
-                        ? (parseAudioRelayProbe(stderr)?.video ?? null)
-                        : null,
-                    ...(read && this.deps.filmSubtitles === true
-                        ? listedSubtitles(stderr)
-                        : {}),
+                    durationSeconds:
+                        verdict === 'unknown'
+                            ? null
+                            : parseAudioRelayDuration(stderr),
                 });
             };
             let child: RelayProcess;
@@ -275,28 +190,17 @@ export class AudioRelayServer {
             this.close(oldest);
         }
         const token = randomBytes(18).toString('base64url');
-        const hlsDuration = hlsLength(options.hlsDurationSeconds);
         this.sessions.set(token, {
             source,
             owner,
             allowFrom: options.allowFrom
                 ? plainAddress(options.allowFrom)
                 : null,
-            transportStream: options.transportStream ?? null,
-            hlsDuration,
-            subtitles:
-                this.deps.filmSubtitles === true
-                    ? new AudioRelaySessionSubtitles(options.subtitleTracks)
-                    : null,
             process: null,
         });
-        const url = `http://${this.host}:${port}${PATH_PREFIX}${token}`;
         return {
             token,
-            url,
-            ...(hlsDuration
-                ? { hlsUrl: `${url}/${RELAY_HLS_DIR}index.m3u8` }
-                : {}),
+            url: `http://${this.host}:${port}${PATH_PREFIX}${token}`,
         };
     }
 
@@ -304,14 +208,12 @@ export class AudioRelayServer {
         return this.deps.host ?? '127.0.0.1';
     }
 
-    /** With `owner`, only a session it opened (the phone's, C329 a). */
-    close(token: string, owner?: number): void {
+    close(token: string): void {
         const session = this.sessions.get(token);
-        if (!session || (owner ?? session.owner) !== session.owner) return;
+        if (!session) return;
         this.sessions.delete(token);
         session.process?.kill();
         session.process = null;
-        this.hls.close(token);
     }
 
     /** Every session a closed page left behind. */
@@ -324,7 +226,6 @@ export class AudioRelayServer {
     /** At quit: on Windows a child outlives its parent unless it is killed. */
     shutdown(): void {
         for (const token of [...this.sessions.keys()]) this.close(token);
-        this.hls.shutdown();
         for (const probe of [...this.probes]) probe.kill();
         this.probes.clear();
         this.server?.close();
@@ -334,20 +235,6 @@ export class AudioRelayServer {
 
     get openSessions(): number {
         return this.sessions.size;
-    }
-
-    /**
-     * C291 b: the film's subtitle lines read since `after` (the `next` it
-     * gave, 0 the first time); null for a token that is not `owner`'s.
-     */
-    readSubtitles(
-        token: string,
-        owner: number,
-        after: number
-    ): AudioRelaySubtitlesUpdate | null {
-        const session = this.sessions.get(token);
-        if (session?.owner !== owner) return null;
-        return session.subtitles?.store.read(after) ?? null;
     }
 
     private listen(): Promise<number> {
@@ -370,13 +257,9 @@ export class AudioRelayServer {
 
     private handle(request: IncomingMessage, response: ServerResponse): void {
         const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-        const rest = url.pathname.startsWith(PATH_PREFIX)
+        const token = url.pathname.startsWith(PATH_PREFIX)
             ? url.pathname.slice(PATH_PREFIX.length)
             : '';
-        // `<token>`, or `<token>/<file>`: the DLNA TV's `film.ts`.
-        const slash = rest.indexOf('/');
-        const token = slash < 0 ? rest : rest.slice(0, slash);
-        const file = slash < 0 ? '' : rest.slice(slash + 1);
         const session = token ? this.sessions.get(token) : undefined;
         if (
             !session ||
@@ -388,35 +271,18 @@ export class AudioRelayServer {
             response.writeHead(404).end();
             return;
         }
-        if (file.startsWith(RELAY_HLS_DIR) && session.hlsDuration) {
-            // One ffmpeg per film: a provider may allow one connection.
-            session.process?.kill();
-            session.process = null;
-            this.hls.handle(
-                token,
-                file.slice(RELAY_HLS_DIR.length),
-                session.source,
-                session.hlsDuration,
-                request,
-                response
-            );
-            return;
-        }
         if (request.method !== 'GET' && request.method !== 'HEAD') {
             response.writeHead(405, { Allow: 'GET, HEAD' }).end();
             return;
         }
-        if (file === RELAY_TS_PATH && session.transportStream) {
-            const plan = session.transportStream;
-            serveRelayTs(this.runner, session, plan, request, response);
-            return;
-        }
-        if (file) {
-            response.writeHead(404).end();
-            return;
-        }
+        // The stream is written as it is read: no length, no byte ranges.
+        const headers = {
+            'Content-Type': 'video/mp4',
+            'Cache-Control': 'no-store',
+            'Accept-Ranges': 'none',
+        };
         if (request.method === 'HEAD') {
-            response.writeHead(200, MP4_HEADERS).end();
+            response.writeHead(200, headers).end();
             return;
         }
         const binary = this.deps.binary();
@@ -426,44 +292,12 @@ export class AudioRelayServer {
         }
 
         session.process?.kill();
-        // The TV fell back from the HLS list: its ffmpeg stops first.
-        this.hls.close(token);
         const start = normalizeRelayStart(url.searchParams.get('start'));
-        const run = () => this.relay(session, start, binary, response);
-        if (session.subtitles?.tracks !== null) {
-            run();
-            return;
-        }
-        // The listing at opening could not read the film: once, now.
-        session.subtitles.whenListed(
-            () => this.inspectDetails(session.source),
-            response,
-            () => this.sessions.get(token) === session,
-            run
+        const child = this.spawnProcess(
+            binary,
+            buildAudioRelayArgs(session.source, start)
         );
-    }
-
-    /** One ffmpeg for the element, from `start`; a newer one replaces it. */
-    private relay(
-        session: RelaySession,
-        start: number,
-        binary: string,
-        response: ServerResponse
-    ): void {
-        const tracks = session.subtitles?.tracks ?? [];
-        const args = buildAudioRelayArgs(
-            session.source,
-            start,
-            this.deps.everyAudioTrack === true,
-            tracks
-        );
-        // Without subtitles, the call of before: two pipes, no more.
-        const child =
-            tracks.length > 0
-                ? this.spawnProcess(binary, args, tracks.length)
-                : this.spawnProcess(binary, args);
         session.process = child;
-        session.subtitles?.readPipes(child);
 
         let stderr = '';
         child.stderr?.on('data', (chunk: Buffer) => {
@@ -500,7 +334,7 @@ export class AudioRelayServer {
 
         child.stdout?.once('data', (first: Buffer) => {
             if (response.destroyed) return;
-            response.writeHead(200, MP4_HEADERS);
+            response.writeHead(200, headers);
             response.write(first);
             child.stdout?.pipe(response);
         });

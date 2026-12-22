@@ -32,8 +32,8 @@ import {
     tmdbEpisodeMetadataPending,
     tmdbSeasonMetadataKey,
     tmdbShowMetadataKey,
-    withRetiredHideWatchedKeys,
     withTmdbEpisodeMetadata,
+    withWatchedTitles,
 } from './features';
 
 import {
@@ -44,7 +44,6 @@ import {
 } from './xtream-details-request-guard';
 import { stripXtreamSerieInfoPlaceholders } from './xtream-detail-metadata';
 import { XtreamKeptSheets } from './xtream-kept-sheets';
-import { releaseWhenRemoved } from './xtream-removal-reset';
 import { vodInfoForEnrichment } from './xtream-tmdb-kept-merges';
 
 /** Facade composing the Xtream feature stores and cross-feature workflows. */
@@ -57,8 +56,7 @@ export const XtreamStore = signalStore(
     withPlaybackPositions(),
     withMutedTitles(),
     withHiddenTitles(),
-    // « Masquer les vus » left (29 Nov); its saved choices go at start (C348 a).
-    withRetiredHideWatchedKeys(),
+    withWatchedTitles(),
     withSelection(),
     withSearch(),
     withEpg(),
@@ -466,8 +464,6 @@ export const XtreamStore = signalStore(
             const openCatalogs = inject(XTREAM_OPEN_CATALOGS);
             openCatalogs.add(store);
             inject(DestroyRef).onDestroy(() => openCatalogs.delete(store));
-            // 3B-REPRISE-APRES-SUPPR: a deleted account leaves the store.
-            releaseWhenRemoved(store);
         },
     }))
 );

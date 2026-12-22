@@ -1,10 +1,4 @@
 import type Database from 'better-sqlite3';
-import { BACKUP_KIND_MODULES } from './backup-kinds';
-
-// The modules' contract and list, for the main process (this file is in the
-// lib's index).
-export * from './backup-kind';
-export { BACKUP_KIND_MODULES, backupKindModule } from './backup-kinds';
 
 /**
  * 3R-FIREBASE (Hugo, 30 Nov 2026 at 19:53, 20:04 and 20:09: « la dernière
@@ -32,26 +26,8 @@ export { BACKUP_KIND_MODULES, backupKindModule } from './backup-kinds';
  */
 export const BACKUP_OUTBOX_TABLE = 'backup_outbox';
 
-/** The first four kinds, written here. */
-export type BackupCoreKind = 'account' | 'favorite' | 'recent' | 'position';
-/** The kinds of `backup-kinds.ts`, one module each (3R-FIREBASE-TOUT-PETIT). */
-export type BackupModuleKind =
-    'setting' | 'category' | 'pin' | 'epg-link' | 'heard-link' | 'heard';
 /** What a mark is about. */
-export type BackupKind = BackupCoreKind | BackupModuleKind;
-
-const CORE_KINDS: readonly BackupCoreKind[] = [
-    'account',
-    'favorite',
-    'recent',
-    'position',
-];
-
-/** Every kind the outbox takes (its CHECK): the first four, then the modules'. */
-export const BACKUP_KINDS: readonly string[] = ([] as string[]).concat(
-    CORE_KINDS,
-    BACKUP_KIND_MODULES.map((module) => module.kind)
-);
+export type BackupKind = 'account' | 'favorite' | 'recent' | 'position';
 
 /** The separator of a mark's key parts (never in an id, a type or a number). */
 export const BACKUP_KEY_SEPARATOR = '\u001f';
@@ -70,17 +46,14 @@ export interface BackupMark {
     readonly seq: number;
 }
 
-const outboxTableSql = (
-    table: string
-): string => `CREATE TABLE IF NOT EXISTS ${table} (
+const OUTBOX_TABLE_SQL = `CREATE TABLE IF NOT EXISTS ${BACKUP_OUTBOX_TABLE} (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
-    kind TEXT NOT NULL CHECK (kind IN (${BACKUP_KINDS.map((kind) => `'${kind}'`).join(', ')})),
+    kind TEXT NOT NULL CHECK (kind IN ('account', 'favorite', 'recent', 'position')),
     item_key TEXT NOT NULL,
     op TEXT NOT NULL CHECK (op IN ('put', 'delete')),
     changed_at INTEGER NOT NULL,
     UNIQUE (kind, item_key)
 )`;
-const OUTBOX_TABLE_SQL = outboxTableSql(BACKUP_OUTBOX_TABLE);
 
 const SEP = 'char(31)';
 const NOW_MS = `CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)`;
@@ -148,7 +121,7 @@ const moved = (kind: BackupKind, key: (row: 'NEW' | 'OLD') => string): string =>
     ' ' +
     mark(kind, key('NEW'), 'put');
 
-const CORE_STATEMENTS: readonly string[] = [
+export const BACKUP_OUTBOX_STATEMENTS: readonly string[] = [
     OUTBOX_TABLE_SQL,
     // Accounts.
     trigger(
@@ -218,117 +191,44 @@ const CORE_STATEMENTS: readonly string[] = [
     ),
 ];
 
-/** The table, the first four kinds' triggers, then each module's. */
-export const BACKUP_OUTBOX_STATEMENTS: readonly string[] = (
-    [] as string[]
-).concat(
-    CORE_STATEMENTS,
-    ...BACKUP_KIND_MODULES.map((module) => [...module.triggers])
-);
-
 /**
  * Made once, with the table: everything Hugo already did is marked, so the
  * first backup sends it all — nothing is left out because it predates them.
  */
 const SEED = (kind: BackupKind, key: string, from: string) =>
     `INSERT OR IGNORE INTO ${BACKUP_OUTBOX_TABLE} (kind, item_key, op, changed_at) SELECT '${kind}', ${key}, 'put', ${NOW_MS} FROM ${from}`;
-type ItemSource = readonly [BackupKind, string, string];
-/** Each kind's rows and their keys: the seed's, and the check's at each start. */
-const ITEM_SOURCES: readonly ItemSource[] = ([] as ItemSource[]).concat(
-    [
-        ['account', 'NEW.id', 'playlists NEW'],
-        ['favorite', favoriteKey('NEW'), 'favorites NEW'],
-        [
-            'recent',
-            `NEW.playlist_id || ${SEP} || c.type || ${SEP} || c.xtream_id`,
-            'recently_viewed NEW JOIN content c ON c.id = NEW.content_id',
-        ],
-        ['position', positionKey('NEW'), 'playback_positions NEW'],
-    ],
-    BACKUP_KIND_MODULES.map((module): ItemSource => [
-        module.kind as BackupKind,
-        module.source[0],
-        module.source[1],
-    ])
-);
-
-/** The kinds the table's CHECK lacks (an older app made it); `null`: no table. */
-function kindsMissing(sqliteDb: Database.Database): string[] | null {
-    const row = sqliteDb
-        .prepare(
-            `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`
-        )
-        .get(BACKUP_OUTBOX_TABLE) as { sql: unknown } | undefined;
-    if (row === undefined) return null;
-    const sql = typeof row.sql === 'string' ? row.sql : '';
-    return BACKUP_KINDS.filter((kind) => sql.indexOf(`'${kind}'`) < 0);
-}
-
-/**
- * The table made again with every kind in its CHECK (SQLite cannot change a
- * CHECK in place): each mark kept with its `seq`, and the AUTOINCREMENT's
- * count never lowered — a `seq` is never given twice. The triggers that
- * write into it go first (a RENAME checks every trigger of the base); the
- * caller lays them again.
- */
-function rebuildOutbox(sqliteDb: Database.Database): void {
-    const newTable = `${BACKUP_OUTBOX_TABLE}_new`;
-    const triggers = sqliteDb
-        .prepare(
-            `SELECT name FROM sqlite_master WHERE type = 'trigger' AND substr(name, 1, ${BACKUP_OUTBOX_TABLE.length + 1}) = ?`
-        )
-        .all(`${BACKUP_OUTBOX_TABLE}_`) as { name: string }[];
-    for (const trigger of triggers) {
-        sqliteDb.prepare(`DROP TRIGGER IF EXISTS "${trigger.name}"`).run();
-    }
-    const counter = `SELECT seq FROM sqlite_sequence WHERE name = ?`;
-    const last = sqliteDb.prepare(counter).get(BACKUP_OUTBOX_TABLE) as
-        { seq: number } | undefined;
-    sqliteDb.prepare(`DROP TABLE IF EXISTS ${newTable}`).run();
-    sqliteDb.prepare(outboxTableSql(newTable)).run();
-    sqliteDb
-        .prepare(
-            `INSERT INTO ${newTable} (seq, kind, item_key, op, changed_at) SELECT seq, kind, item_key, op, changed_at FROM ${BACKUP_OUTBOX_TABLE}`
-        )
-        .run();
-    sqliteDb.prepare(`DROP TABLE ${BACKUP_OUTBOX_TABLE}`).run();
-    sqliteDb
-        .prepare(`ALTER TABLE ${newTable} RENAME TO ${BACKUP_OUTBOX_TABLE}`)
-        .run();
-    if (last === undefined) return;
-    const now = sqliteDb.prepare(counter).get(BACKUP_OUTBOX_TABLE) as
-        { seq: number } | undefined;
-    if (now === undefined) {
-        sqliteDb
-            .prepare('INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)')
-            .run(BACKUP_OUTBOX_TABLE, last.seq);
-    } else if (now.seq < last.seq) {
-        sqliteDb
-            .prepare('UPDATE sqlite_sequence SET seq = ? WHERE name = ?')
-            .run(last.seq, BACKUP_OUTBOX_TABLE);
-    }
-}
+const SEED_STATEMENTS: readonly string[] = [
+    SEED('account', 'NEW.id', 'playlists NEW'),
+    SEED('favorite', favoriteKey('NEW'), 'favorites NEW'),
+    SEED(
+        'recent',
+        `NEW.playlist_id || ${SEP} || c.type || ${SEP} || c.xtream_id`,
+        'recently_viewed NEW JOIN content c ON c.id = NEW.content_id'
+    ),
+    SEED('position', positionKey('NEW'), 'playback_positions NEW'),
+];
 
 /**
  * The table, made once, with the marks of what exists already; its triggers,
  * laid down again at each start, in one transaction: the app's own
  * definition always replaces an older one, and a table rebuilt by a
- * migration (which drops its triggers) gets them back. A table an older app
- * made gets the kinds it lacks, and their items are marked as the first
- * time (3R-FIREBASE-TOUT-PETIT).
+ * migration (which drops its triggers) gets them back.
  */
 export function ensureBackupOutbox(sqliteDb: Database.Database): void {
     sqliteDb.transaction(() => {
-        const missing = kindsMissing(sqliteDb);
-        if (missing !== null && missing.length > 0) rebuildOutbox(sqliteDb);
+        const made = sqliteDb
+            .prepare(
+                `SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`
+            )
+            .get(BACKUP_OUTBOX_TABLE);
         for (const statement of BACKUP_OUTBOX_STATEMENTS) {
             const name = triggerName(statement);
             if (name) sqliteDb.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();
             sqliteDb.prepare(statement).run();
         }
-        for (const [kind, key, from] of ITEM_SOURCES) {
-            if (missing === null || missing.indexOf(kind) >= 0) {
-                sqliteDb.prepare(SEED(kind, key, from)).run();
+        if (!made) {
+            for (const statement of SEED_STATEMENTS) {
+                sqliteDb.prepare(statement).run();
             }
         }
     })();
@@ -363,57 +263,6 @@ export function clearBackupMark(
             )
             .run(sent.kind, sent.key, sent.seq).changes === 1
     );
-}
-
-/** An item of the base, named as its mark names it. */
-export type BackupItemKey = Pick<BackupMark, 'kind' | 'key'>;
-
-const ITEM_KEYS_SQL = ITEM_SOURCES.map(
-    ([kind, key, from]) =>
-        [kind, `SELECT DISTINCT ${key} AS key FROM ${from}`] as const
-);
-
-/**
- * Every item of the base, by the key its mark has — the seed's and the
- * triggers' own expressions, one query per kind, accounts first: what the
- * check at each start compares with Firebase (`backup-verify.ts`).
- */
-export function readBackupKeys(
-    sqliteDb: Database.Database,
-    /** Only these kinds (a sealed kind's deleted traces, `backup-restore.ts`). */
-    only?: readonly string[]
-): BackupItemKey[] {
-    const items: BackupItemKey[] = [];
-    for (const [kind, sql] of ITEM_KEYS_SQL) {
-        if (only !== undefined && only.indexOf(kind) < 0) continue;
-        const rows = sqliteDb.prepare(sql).all() as { key: unknown }[];
-        for (const row of rows) {
-            if (typeof row.key === 'string') items.push({ kind, key: row.key });
-        }
-    }
-    return items;
-}
-
-/**
- * A `put` mark for each item that has none, in one transaction. A mark
- * already waiting keeps its op and its `seq` (`INSERT OR IGNORE`, never the
- * triggers' DELETE then INSERT). The number of marks added.
- */
-export function addBackupMarks(
-    sqliteDb: Database.Database,
-    items: readonly BackupItemKey[]
-): number {
-    if (items.length === 0) return 0;
-    const insert = sqliteDb.prepare(
-        `INSERT OR IGNORE INTO ${BACKUP_OUTBOX_TABLE} (kind, item_key, op, changed_at) VALUES (?, ?, 'put', ${NOW_MS})`
-    );
-    return sqliteDb.transaction(() => {
-        let added = 0;
-        for (const item of items) {
-            added += insert.run(item.kind, item.key).changes;
-        }
-        return added;
-    })();
 }
 
 /** A mark's key, split into its parts. */

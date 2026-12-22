@@ -12,7 +12,6 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     stripCountryPrefix: 'general',
     showLiveSectionTitles: 'general',
     showFrenchContentOnly: 'general',
-    xtreamUpdatePeriod: 'general',
     portalConnectivityGuard: 'general',
     player: 'playback',
     streamFormat: 'playback',
@@ -21,6 +20,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     playerAmbientMode: 'playback',
     playerUpNextRail: 'playback',
     seriesAutoplay: 'playback',
+    autoSkipIntro: 'playback',
     playerUpNextCard: 'playback',
     detailTrailerBackdrop: 'playback',
     fullscreenChannelPanel: 'playback',
@@ -29,6 +29,9 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     preferredSubtitleLanguage: 'playback',
     openStreamOnDoubleClick: 'playback',
     showExternalPlaybackBar: 'playback',
+    embeddedMpvFrameCopy: 'playback',
+    embeddedMpvExtraOptions: 'playback',
+    embeddedMpvAutoReconnect: 'playback',
     mpvPlayerPath: 'playback',
     mpvPlayerArguments: 'playback',
     mpvReuseInstance: 'playback',
@@ -57,6 +60,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
  */
 export const SETTINGS_RESTART_CONTROLS: Readonly<Record<string, string>> = {
     startupWindowMode: 'SETTINGS.STARTUP_WINDOW_MODE',
+    embeddedMpvFrameCopy: 'SETTINGS.EMBEDDED_MPV_FRAME_COPY',
 };
 
 /**
@@ -98,21 +102,13 @@ export function sectionOfSettingsPath(path: string): string | null {
  * case, and the leaves of the two nested groups. `null`: a stored value with
  * no row any more (the « Recently used sources » rail, Hugo, 17 Nov 2026; the
  * theme, Aurora alone since C99 A, 20 Nov 2026; the ambient background fill,
- * gone with the player's backdrop, C181 a, 29 Nov 2026; the player choice and
- * the MPV/VLC rows, the HTML5 player alone, 3R-LECTEURS-HTML5-SEUL-F5: a value
- * kept from before counts on no card).
+ * gone with the player's backdrop, C181 a, 29 Nov 2026).
  */
 const SETTINGS_PATH_ROWS: Readonly<Record<string, string | null>> = {
     theme: null,
     playerAmbientMode: null,
-    player: null,
-    openStreamOnDoubleClick: null,
-    mpvPlayerPath: null,
-    mpvPlayerArguments: null,
-    mpvReuseInstance: null,
-    vlcPlayerPath: null,
-    vlcPlayerArguments: null,
-    vlcReuseInstance: null,
+    player: 'video-player',
+    openStreamOnDoubleClick: 'external-player-double-click',
     epgUrl: 'epg-sources',
     epgOffsetMinutes: 'epg-offset',
     preferUploadedEpgOverXtream: 'prefer-uploaded-epg',

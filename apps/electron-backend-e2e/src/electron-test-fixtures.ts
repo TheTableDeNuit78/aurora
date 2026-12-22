@@ -1584,11 +1584,14 @@ export async function expectActiveAccount(
     title: string,
     options: { exact?: boolean } = {}
 ): Promise<void> {
-    await expect
-        .poll(() => activeAccountTitle(page), {
-            message: `the active source is « ${title} »`,
-        })
-        .toEqual(options.exact ? title : expect.stringContaining(title));
+    const poll = expect.poll(() => activeAccountTitle(page), {
+        message: `the active source is « ${title} »`,
+    });
+    if (options.exact) {
+        await poll.toBe(title);
+    } else {
+        await poll.toContain(title);
+    }
 }
 
 export function gridListCardByTitle(page: Page, title: string): Locator {
@@ -2041,10 +2044,8 @@ export async function refreshSource(
 
 /**
  * How « Refresh » ends since R5 (C216 a): `updated`, the lists were read and
- * applied (« … is up to date. », or « … is up to date: 1 new movie » when
- * the lists brought titles, C322 A — `hasText` matches what both begin
- * with); `not-read`, an empty list or an HTTP failure kept the catalog as it
- * was (« … a list could not be read »).
+ * applied (« … is up to date. »); `not-read`, an empty list or an HTTP
+ * failure kept the catalog as it was (« … a list could not be read »).
  */
 export type RefreshInPlaceEnd = 'updated' | 'not-read';
 
@@ -2052,7 +2053,7 @@ const REFRESH_IN_PLACE_END: Record<
     RefreshInPlaceEnd,
     (title: string) => string
 > = {
-    updated: (title) => `${title} is up to date`,
+    updated: (title) => `${title} is up to date.`,
     'not-read': (title) => `${title}: a list could not be read`,
 };
 

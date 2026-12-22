@@ -68,10 +68,6 @@ class StubPortalInlinePlayerComponent {
     readonly backClicked = output<void>();
     readonly streamUrlCopied = output<void>();
     readonly externalFallbackRequested = output<unknown>();
-    // « Sur la télé » in the player (Hugo, 1 Dec. 2026 at 14:09).
-    readonly castAvailable = input(false);
-    readonly castBusy = input(false);
-    readonly castRequested = output<void>();
 }
 type SparseVodItem = XtreamVodDetails & {
     readonly container_extension: string;

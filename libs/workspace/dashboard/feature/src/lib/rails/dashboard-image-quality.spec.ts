@@ -1,7 +1,5 @@
 import {
-    HERO_VIGNETTE_CSS_WIDTH,
     dashboardHeroBackdropUrl,
-    dashboardHeroVignetteUrl,
     dashboardPosterUrl,
     dashboardWideCardImages,
 } from './dashboard-image-quality';
@@ -109,67 +107,5 @@ describe('dashboardHeroBackdropUrl', () => {
         ).toBeUndefined();
         expect(dashboardHeroBackdropUrl('', 2560)).toBeUndefined();
         expect(dashboardHeroBackdropUrl(null, 2560)).toBeUndefined();
-    });
-});
-
-// The showcase's thumbnails drew TMDB's 2880- to 3840-px originals at 116 px
-// at most (`notes/fenetre-5-travail/s2-14/sonde-2.json`, 29 Nov 2026).
-describe('dashboardHeroVignetteUrl', () => {
-    it('asks TMDB for the same file at w300 up to 300 / 116 ≈ 2.586×, at w780 beyond', () => {
-        expect(dashboardHeroVignetteUrl(tmdb('original'), 1)).toBe(
-            tmdb('w300')
-        );
-        expect(dashboardHeroVignetteUrl(tmdb('w1280'), 2)).toBe(tmdb('w300'));
-        expect(dashboardHeroVignetteUrl(tmdb('w780'), 1)).toBe(tmdb('w300'));
-        expect(dashboardHeroVignetteUrl(tmdb('original'), 2.5)).toBe(
-            tmdb('w300')
-        );
-        expect(dashboardHeroVignetteUrl(tmdb('original'), 2.58)).toBe(
-            tmdb('w300')
-        );
-        // 116 CSS px × (300 / 116) = exactly 300 device px: w300 is still sharp.
-        expect(
-            dashboardHeroVignetteUrl(
-                tmdb('original'),
-                300 / HERO_VIGNETTE_CSS_WIDTH
-            )
-        ).toBe(tmdb('w300'));
-        expect(dashboardHeroVignetteUrl(tmdb('original'), 2.59)).toBe(
-            tmdb('w780')
-        );
-        expect(dashboardHeroVignetteUrl(tmdb('original'), 2.6)).toBe(
-            tmdb('w780')
-        );
-        expect(dashboardHeroVignetteUrl(tmdb('original'), 3)).toBe(
-            tmdb('w780')
-        );
-    });
-
-    it('keeps the query, and any other host as it is', () => {
-        expect(
-            dashboardHeroVignetteUrl(tmdb('original') + '?language=fr', 1)
-        ).toBe(tmdb('w300') + '?language=fr');
-        expect(dashboardHeroVignetteUrl('https://cdn.example/b.jpg', 1)).toBe(
-            'https://cdn.example/b.jpg'
-        );
-    });
-
-    it('gives nothing for a TMDB size with no file, or an empty address', () => {
-        expect(
-            dashboardHeroVignetteUrl('https://image.tmdb.org/t/p/w1280', 1)
-        ).toBeUndefined();
-        expect(dashboardHeroVignetteUrl('', 1)).toBeUndefined();
-    });
-
-    it('counts an absurd pixel ratio as 1', () => {
-        expect(dashboardHeroVignetteUrl(tmdb('original'), 0)).toBe(
-            tmdb('w300')
-        );
-        expect(dashboardHeroVignetteUrl(tmdb('original'), NaN)).toBe(
-            tmdb('w300')
-        );
-        expect(dashboardHeroVignetteUrl(tmdb('original'), Infinity)).toBe(
-            tmdb('w300')
-        );
     });
 });

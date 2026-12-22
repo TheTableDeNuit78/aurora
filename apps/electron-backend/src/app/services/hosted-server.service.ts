@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -22,9 +23,7 @@ import {
     type HostedServerStatus,
     type HostedServerWorkerMessage,
 } from '@iptvnator/shared/interfaces';
-import { hostedAudioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
-import { readHostedAccessCode } from './hosted-access-code';
 import {
     mirrorDeviceId,
     playlists,
@@ -34,10 +33,6 @@ import { onPcAccountsChanged } from './hosted-mirror-signal';
 import { pcActivityDb } from './hosted-server-activity-db';
 import { mirrorActivity } from './hosted-server-activity-mirror';
 import { mirrorMuted } from './hosted-mirror-muted';
-import {
-    HOME_HIDDEN_PATH,
-    hostedHomeHidden,
-} from './hosted-mirror-home-hidden';
 import { createPlayingRelay } from './hosted-playing-relay';
 import { hostedCatalogPush } from './hosted-catalog-push';
 import { createHostedTv } from './hosted-tv-relay';
@@ -46,18 +41,10 @@ import {
     HOSTED_MIRROR_ACTIVITY,
     HOSTED_MIRROR_LINKS,
     HOSTED_MIRROR_MUTED,
-    HOSTED_MIRROR_HOME_HIDDEN,
     HOSTED_SERVER_ENABLED,
     HOSTED_SERVER_LAN_ADDRESS,
-    HOSTED_SERVER_PREVIOUS_LAN_ADDRESS,
     store,
 } from './store.service';
-import {
-    hostedLanAddressFor,
-    lanMacFor,
-    previousLanAddressAfterStart,
-    privateAddresses,
-} from './hosted-lan-address-change';
 
 import {
     getHostedServerAccessCode,
@@ -74,7 +61,6 @@ const PORT = HOSTED_SERVER_PORT;
  */
 const ACTIVITY_SWEEP_MS = 60_000;
 let sweep: ReturnType<typeof setInterval> | undefined;
-let stopHomeHiddenWatch: (() => void) | undefined;
 
 let mirrorWindow: () => BrowserWindow | null = () => null;
 /** The page of the main window, where the checker keeps its ⚠. */
@@ -97,16 +83,6 @@ const ownSession = () => {
 
 // 3R-TEL-CATALOGUE: the PC's catalogs on its server, for its phone.
 const catalogPush = hostedCatalogPush(ownSession);
-
-// C277 b1: « Retirer de ton accueil » with the phone, in the PC page —
-// 3R-TEL-ACCUEIL-LENT: on its own lane, taken at once.
-const homeHidden = hostedHomeHidden({
-    session: ownSession,
-    page: mainPage,
-    accounts: sharedXtreamAccounts,
-    memory: () => store.get(HOSTED_MIRROR_HOME_HIDDEN, undefined),
-    keep: (memory) => store.set(HOSTED_MIRROR_HOME_HIDDEN, memory),
-});
 
 /** T3 (C245 b): the PC's accounts on its own server, and back. */
 const mirror = createMirrorRunner({
@@ -151,20 +127,22 @@ const mirror = createMirrorRunner({
             !window.isDestroyed()
         )
             window.webContents.send(HOSTED_MIRROR_WATCHED_CHANGED, changed);
-        // C246 a: then the ⚠ titles, in the page where the checker keeps
-        // them; C277 b1: then « Retirer de ton accueil », on its own lane.
-        const inPage = { apiUrl, code, instanceId, page: mainPage };
-        const warn = (what: string) => (error: unknown) =>
+        // C246 a: then the ⚠ titles, in the page where the checker keeps them.
+        try {
+            await mirrorMuted({
+                apiUrl,
+                code,
+                instanceId,
+                accounts: sharedXtreamAccounts,
+                page: mainPage,
+                memory: () => store.get(HOSTED_MIRROR_MUTED, undefined),
+                keep: (memory) => store.set(HOSTED_MIRROR_MUTED, memory),
+            });
+        } catch (error) {
             console.warn(
-                `[hosted-mirror] ${what}: ${(error as Error)?.message ?? String(error)}`
+                `[hosted-mirror] muted titles: ${(error as Error)?.message ?? String(error)}`
             );
-        await mirrorMuted({
-            ...inPage,
-            accounts: sharedXtreamAccounts,
-            memory: () => store.get(HOSTED_MIRROR_MUTED, undefined),
-            keep: (memory) => store.set(HOSTED_MIRROR_MUTED, memory),
-        }).catch(warn('muted titles'));
-        await homeHidden.run();
+        }
     },
     log: (message) => console.warn(message),
 });
@@ -195,10 +173,27 @@ onPcAccountsChanged(() => {
 function stopSweep(): void {
     if (sweep) clearInterval(sweep);
     sweep = undefined;
-    stopHomeHiddenWatch?.();
-    stopHomeHiddenWatch = undefined;
 }
 const dataDir = () => join(getIptvnatorDataRoot(), 'hosted-server');
+
+function accessCode(): string {
+    const dir = dataDir();
+    const filename = join(dir, 'access-code');
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    try {
+        writeFileSync(filename, randomBytes(10).toString('hex'), {
+            flag: 'wx',
+            mode: 0o600,
+            flush: true,
+        });
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+    const token = readFileSync(filename, 'utf8');
+    if (!/^[a-f0-9]{20}$/.test(token))
+        throw new Error('Invalid hosted access code');
+    return token;
+}
 
 function paths() {
     const root = app.getAppPath();
@@ -217,30 +212,65 @@ let child: UtilityProcess | undefined;
 let state: HostedServerStatus = { state: 'stopped' };
 let transition = Promise.resolve();
 
+function privateAddresses(): string[] {
+    return [
+        ...new Set(
+            Object.values(networkInterfaces()).flatMap((entries) =>
+                (entries ?? [])
+                    .filter(
+                        ({ family, internal, address, cidr }) =>
+                            family === 'IPv4' &&
+                            !internal &&
+                            cidr &&
+                            /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
+                                address
+                            )
+                    )
+                    .map(({ address }) => address)
+            )
+        ),
+    ];
+}
+
+/**
+ * C233 a (Hugo, 30 Nov 2026): the address the server was shared on — or,
+ * once the box gave the PC another one, the private address closest to it
+ * (the most leading parts in common: its network first). The server keeps
+ * reaching the house's devices without anybody choosing again. None shared
+ * before, or none left: local only.
+ */
+export function hostedLanAddressFor(
+    saved: string,
+    available: readonly string[]
+): string {
+    if (!saved || available.length === 0) return '';
+    if (available.includes(saved)) return saved;
+    const parts = saved.split('.');
+    const common = (address: string) => {
+        const other = address.split('.');
+        let count = 0;
+        while (count < 4 && other[count] === parts[count]) count++;
+        return count;
+    };
+    return available.reduce((best, address) =>
+        common(address) > common(best) ? address : best
+    );
+}
+
 function status(): HostedServerStatus {
     const { entry, assets } = paths();
     if (!existsSync(entry) || !existsSync(join(assets, 'index.html')))
         return { state: 'unavailable' };
-    const interfaces = networkInterfaces();
-    const availableAddresses = privateAddresses(interfaces);
+    const availableAddresses = privateAddresses();
     const lanAddress = store.get(HOSTED_SERVER_LAN_ADDRESS, '') || undefined;
-    const lanUrl =
-        lanAddress && availableAddresses.includes(lanAddress)
-            ? state.lanUrl
-            : undefined;
     return {
         ...state,
         autoStart: store.get(HOSTED_SERVER_ENABLED, false),
         availableAddresses,
         lanAddress,
-        lanUrl,
-        // 3R-TEL-ADRESSE-CHANGE: the address the phone still knows, kept since
-        // the server moved to another one (none: nothing to tell).
-        previousLanAddress:
-            store.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '') || undefined,
-        lanMac:
-            lanUrl && lanAddress
-                ? lanMacFor(lanAddress, interfaces) || undefined
+        lanUrl:
+            lanAddress && availableAddresses.includes(lanAddress)
+                ? state.lanUrl
                 : undefined,
     };
 }
@@ -252,8 +282,7 @@ async function start(lanAddress: string): Promise<void> {
     let failure: HostedServerStatus['error'] = 'startup';
     try {
         const { entry, assets } = paths();
-        // 3R-TEL-CODE6: 6 digits, the same at every start.
-        const code = readHostedAccessCode(dataDir());
+        const code = accessCode();
         const process = utilityProcess.fork(entry, [], {
             env: {
                 ...globalThis.process.env,
@@ -271,8 +300,6 @@ async function start(lanAddress: string): Promise<void> {
             serviceName: 'IPTVnator Hosted Server',
         });
         child = process;
-        // C329 a: the phone's sound relay; closed when the server exits.
-        hostedAudioRelay.attach(process);
         const instanceId = await new Promise<string>((resolve, reject) => {
             const timeout = setTimeout(() => reject(new Error()), 20000);
             // A device's write (`changed`) may come before `ready`: only
@@ -305,18 +332,6 @@ async function start(lanAddress: string): Promise<void> {
                 reject(new Error());
             });
         });
-        // 3R-TEL-ADRESSE-CHANGE: the address the phone knows, kept before the
-        // saved one is replaced below; `sharedBefore` is the one shared before
-        // this start, whoever asked (rule: previousLanAddressAfterStart). With
-        // sharing cut (no address asked), the phone still knows the saved one.
-        const previous = store.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '');
-        const sharedBefore = store.get(HOSTED_SERVER_LAN_ADDRESS, '');
-        store.set(
-            HOSTED_SERVER_PREVIOUS_LAN_ADDRESS,
-            lanAddress
-                ? previousLanAddressAfterStart(sharedBefore, lanHost, previous)
-                : previous || sharedBefore
-        );
         // The address taken in place of a gone one is the one kept from now
         // on; with none on the network for now, the chosen one stays.
         store.set(HOSTED_SERVER_LAN_ADDRESS, lanHost || lanAddress);
@@ -336,9 +351,6 @@ async function start(lanAddress: string): Promise<void> {
                 // C249 b: the phone asked for the TV — taken at once.
                 else if (message.changed === AURORA_TV_REQUESTS_PATH)
                     void tvRelay.refresh();
-                // 3R-TEL-ACCUEIL-LENT: the phone's « Retirer », at once.
-                else if (message.changed === HOME_HIDDEN_PATH)
-                    void homeHidden.run();
                 else mirror.schedule();
         });
         // The phone's bar starts from what the TV does now.
@@ -347,9 +359,6 @@ async function start(lanAddress: string): Promise<void> {
         stopSweep();
         sweep = setInterval(() => mirror.schedule(), ACTIVITY_SWEEP_MS);
         sweep.unref?.();
-        // C277 b1: the PC's own « Retirer » reaches its phone within seconds
-        // — its lane alone, not a whole mirror pass (3R-TEL-ACCUEIL-LENT).
-        stopHomeHiddenWatch = homeHidden.watch();
     } catch {
         child?.kill();
         state = { state: 'error', error: failure };
@@ -409,11 +418,6 @@ export function registerHostedServerEvents(
     ipcMain.handle(HOSTED_SERVER_CONTROL, (event, command: unknown) => {
         checkSender(event);
         if (command === 'status') return status();
-        // « C’est fait »: not a transition, the server keeps running.
-        if (command === 'forget-previous-address') {
-            store.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '');
-            return status();
-        }
         if (command === 'stop')
             return run(async () => {
                 store.set(HOSTED_SERVER_ENABLED, false);

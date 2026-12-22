@@ -43,6 +43,7 @@ import {
     SettingsChangedRows,
 } from './setting-changed.directive';
 import { SettingsDashboardSectionComponent } from './settings-dashboard-section.component';
+import { SettingsEmbeddedMpvFacade } from './settings-embedded-mpv.facade';
 import { SettingsEpgFacade } from './settings-epg.facade';
 import { SettingsEpgSectionComponent } from './settings-epg-section.component';
 import {
@@ -57,6 +58,7 @@ import { buildSettingsOverview } from './settings-overview';
 import { SettingsOverviewCardsComponent } from './settings-overview-cards.component';
 import { SettingsPageHeadComponent } from './settings-page-head.component';
 import {
+    buildSettingsPlayerOptions,
     SETTINGS_COVER_SIZE_OPTIONS,
     SETTINGS_EPG_VIEW_MODE_OPTIONS,
     SETTINGS_STARTUP_BEHAVIOR_OPTIONS,
@@ -127,6 +129,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [
         SettingsBackupFacade,
+        SettingsEmbeddedMpvFacade,
         SettingsEpgFacade,
         SettingsFormFacade,
         SettingsNavigationFacade,
@@ -160,6 +163,7 @@ export class SettingsComponent
     implements OnInit, OnDestroy, SettingsLeaveConfirmation
 {
     readonly backup = inject(SettingsBackupFacade);
+    readonly embeddedMpv = inject(SettingsEmbeddedMpvFacade);
     readonly epg = inject(SettingsEpgFacade);
     private readonly libraryStore = inject(Store);
     readonly libraryReady = this.libraryStore.selectSignal(
@@ -197,6 +201,10 @@ export class SettingsComponent
     readonly isPwa = this.runtime.isPwa;
     readonly supportsDesktopFileSave = this.runtime.supportsDesktopFileSave;
     readonly supportsEpg = this.form.supportsEpg;
+    readonly supportsManagedExternalPlayers =
+        this.runtime.supportsManagedExternalPlayers;
+    readonly supportsExternalPlayerPathSettings =
+        this.runtime.supportsExternalPlayerPathSettings;
     readonly supportsVodMultiSource = this.vodSourceDiscovery.isAvailable;
     readonly supportsRemoteControl = this.runtime.supportsRemoteControl;
     readonly supportsServerStorage = inject(
@@ -211,6 +219,14 @@ export class SettingsComponent
 
     /** Set once the form is hydrated, so form-dependent rows can render. */
     private readonly formReady = signal(false);
+
+    /** Player options */
+    readonly players = computed(() =>
+        buildSettingsPlayerOptions({
+            supportsEmbeddedMpv: this.embeddedMpv.supported(),
+            supportsManagedExternalPlayers: this.supportsManagedExternalPlayers,
+        })
+    );
 
     /** Staged leaf values that differ from the saved settings */
     readonly changeCount = computed(() => this.form.changedPaths().length);
@@ -314,6 +330,16 @@ export class SettingsComponent
             }
             this.settingsCtx.setDirtySections(sections);
         });
+        // The frame-copy opt-in may not be what the engine runs (it was not
+        // available at launch): the restart notice compares against that.
+        effect(() => {
+            if (this.embeddedMpv.support()) {
+                this.form.setRunningValue(
+                    'embeddedMpvFrameCopy',
+                    this.embeddedMpv.frameCopyActive()
+                );
+            }
+        });
     }
 
     /**
@@ -370,6 +396,7 @@ export class SettingsComponent
         this.form.hydrateFromStore();
         this.form.bindDashboardControlsEnabledState();
         this.formReady.set(true);
+        void this.embeddedMpv.load();
         // No app version and no update status: Aurora has no automatic
         // updates (Hugo #434) and shows no version (17 Nov 2026 at 03:51).
         void this.remoteControl.fetchLocalIpAddresses();

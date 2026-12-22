@@ -53,7 +53,7 @@ export function startLiveChannelCheck(): void {
         )
         .subscribe((accounts) => {
             void Promise.all([
-                import('./muted-titles.lazy'),
+                import('@iptvnator/portal/xtream/muted-titles'),
                 import('@iptvnator/ui/playback/playing-streams'),
             ]).then(([{ LiveChannelChecker }, { PlayingAnywhereService }]) => {
                 if (closed) return;

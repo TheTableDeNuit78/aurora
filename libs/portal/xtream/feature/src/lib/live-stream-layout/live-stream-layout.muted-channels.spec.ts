@@ -4,7 +4,6 @@ import { By } from '@angular/platform-browser';
 import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
 import { DownloadsService } from '@iptvnator/services';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
-import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { LiveChannelChecker } from '@iptvnator/portal/xtream/muted-titles';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
@@ -25,8 +24,8 @@ describe('Direct keeps the channels that answer without a byte', () => {
         mutedLive,
         hideMutedLive,
         restoreElectron,
-        xtreamStore,
         streamFailover,
+        xtreamStore,
     } = setupLiveStreamLayoutNativeFixture();
 
     afterEach(restoreElectron);
@@ -224,112 +223,38 @@ describe('Direct keeps the channels that answer without a byte', () => {
         expect(mutedTitles.probeTitle).not.toHaveBeenCalled();
     });
 
-    // 3R-WARN-DES-ECHEC (C361 a's choice (b), taken by the 5th window the
-    // night of 5 Dec 2026): Hugo's dead channel answered the player, sent
-    // nothing, failed at +11 s — and its ⚠ came only at +83 s, once the
-    // provider let the failed player's place go (case B in the exe).
-    describe('3R-WARN-DES-ECHEC: its server answered, no picture came', () => {
-        const url = 'https://example.com/live.ts';
-        const dead = [
+    // Video.js never fails a live HLS stream (VHS retries without end): its
+    // wait notice is when the provider is asked (the 5, 22 Nov 2026 at 00:04).
+    it('asks the provider when the player waits on the channel, keeping the 10 min verdict, and tries no backup', async () => {
+        const { fixture } = playing();
+        const player = fixture.debugElement.query(
+            By.directive(StubWebPlayerViewComponent)
+        ).componentInstance as StubWebPlayerViewComponent;
+
+        player.playbackStalled.emit();
+        for (let i = 0; i < 3; i++) await Promise.resolve();
+
+        expect(mutedTitles.probeTitle).toHaveBeenCalledTimes(1);
+        expect(mutedTitles.probeTitle).toHaveBeenCalledWith(
             'live',
             playlist.id,
             sampleChannel.xtream_id,
-            true,
-        ] as const;
-        const flush = async () => {
-            for (let i = 0; i < 6; i++) await Promise.resolve();
-        };
-        /** The fresh ask waits: the provider still counts the failed player. */
-        const askWaits = () =>
-            mutedTitles.probeTitle.mockReturnValueOnce(
-                new Promise<boolean | null>(() => undefined)
-            );
+            'https://example.com/live.ts',
+            { userAgent: undefined, referer: undefined, origin: undefined },
+            { fresh: false, confirmRefusal: expect.any(Function) }
+        );
+        expect(streamFailover.moveOn).not.toHaveBeenCalled();
+    });
 
-        it('its ⚠ at once, before the fresh ask’s verdict', async () => {
-            const { component } = playing();
-            askWaits();
-            TestBed.inject(PlayingStreamsService).answered(url);
+    it('asks nothing when the player waits on a catch-up programme', () => {
+        const { component } = playing();
+        component['panelCatchupProgram'].set({
+            title: 'Journal',
+        } as EpgProgram);
 
-            component.onInlinePlaybackFailed('network-error');
-            await flush();
+        component.onInlinePlaybackStalled();
 
-            expect(mutedTitles.recordVerdict).toHaveBeenCalledTimes(1);
-            expect(mutedTitles.recordVerdict).toHaveBeenCalledWith(...dead);
-            // The fresh ask still goes: its verdict takes the ⚠ away if the
-            // channel answers.
-            expect(mutedTitles.probeTitle).toHaveBeenCalledTimes(1);
-        });
-
-        it('none when its picture had come (as before)', async () => {
-            const { component } = playing();
-            askWaits();
-            component.onInlinePlaybackStarted(heldPlayback(component));
-            TestBed.inject(PlayingStreamsService).answered(url);
-
-            component.onInlinePlaybackFailed('network-error');
-            await flush();
-
-            expect(mutedTitles.recordVerdict).not.toHaveBeenCalledWith(
-                ...dead
-            );
-        });
-
-        it('none for a 407 or no answer: nothing was opened (C179)', async () => {
-            const { component } = playing();
-            askWaits();
-
-            component.onInlinePlaybackFailed('network-error');
-            await flush();
-
-            expect(mutedTitles.recordVerdict).not.toHaveBeenCalled();
-        });
-
-        it('none for another attempt’s answer, 2 s old or more', async () => {
-            const { component } = playing();
-            askWaits();
-            TestBed.inject(PlayingStreamsService).answered(
-                url,
-                Date.now() - 2_000
-            );
-
-            component.onInlinePlaybackFailed('network-error');
-            await flush();
-
-            expect(mutedTitles.recordVerdict).not.toHaveBeenCalled();
-        });
-
-        it('none when another address of the account takes over', async () => {
-            const { component } = playing();
-            askWaits();
-            streamFailover.moveOn.mockResolvedValueOnce(true);
-            TestBed.inject(PlayingStreamsService).answered(url);
-
-            component.onInlinePlaybackFailed('network-error');
-            await flush();
-
-            expect(mutedTitles.recordVerdict).not.toHaveBeenCalledWith(
-                ...dead
-            );
-        });
-
-        it('never after the fresh ask’s verdict', async () => {
-            const { component } = playing();
-            let release: (moved: boolean) => void = () => undefined;
-            streamFailover.moveOn.mockReturnValueOnce(
-                new Promise<boolean>((resolve) => (release = resolve))
-            );
-            mutedTitles.probeTitle.mockResolvedValueOnce(false);
-            TestBed.inject(PlayingStreamsService).answered(url);
-
-            component.onInlinePlaybackFailed('network-error');
-            await flush();
-            release(false);
-            await flush();
-
-            expect(mutedTitles.recordVerdict).not.toHaveBeenCalledWith(
-                ...dead
-            );
-        });
+        expect(mutedTitles.probeTitle).not.toHaveBeenCalled();
     });
 
     it('lets a muted channel whose picture came leave the list', () => {

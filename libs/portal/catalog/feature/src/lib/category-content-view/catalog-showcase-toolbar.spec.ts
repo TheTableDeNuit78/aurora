@@ -114,11 +114,15 @@ describe('createCatalogShowcaseToolbar', () => {
         expect(create().count().params).toEqual({ count: '106174' });
     });
 
-    it("keeps IPTVnator's text for a load and an error", () => {
+    it("keeps IPTVnator's text for a load, an error and the hide-watched count", () => {
         const toolbar = create();
         for (const text of [
             { key: 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING', params: {} },
             { key: 'PORTALS.CATALOG_LOAD_ERROR.TITLE', params: {} },
+            {
+                key: 'WORKSPACE.REFINE_HIDE_WATCHED_COUNT',
+                params: { shown: 12, count: 40 },
+            },
         ]) {
             subtitle.set(text);
             expect(toolbar.count()).toBe(text);

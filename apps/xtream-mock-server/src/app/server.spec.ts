@@ -249,6 +249,108 @@ describe('Xtream mock server factory', () => {
         ).not.toEqual([1, 2, 3, 4]);
     });
 
+    // Idea 3: `jumelles` sends three « FR - FRANCE 2 » and two « FR - TF1 »
+    // over two categories; the first channel's own stream is down, its
+    // twins' loop a real clip; and only it.
+    it('sends the jumelles channels twice under one name, the first one down', async () => {
+        const channels = getPortalData('jumelles', 'jumelles').liveStreams;
+        expect(channels.map((channel) => channel.name)).toEqual([
+            'FR - FRANCE 2',
+            'FR - TF1',
+            'FR - FRANCE 2',
+            'FR - CANAL+ HD',
+            'FR - FRANCE 2',
+            'FR - CANAL+ 4K',
+            'FR - M6',
+            'FR - TF1',
+        ]);
+        expect(channels.map((channel) => channel.stream_id)).toEqual([
+            10000, 10001, 10002, 10003, 10004, 10005, 10006, 10007,
+        ]);
+        const categories = channels.map((channel) => channel.category_id);
+        expect(new Set(categories.slice(0, 4)).size).toBe(1);
+        expect(new Set(categories.slice(4)).size).toBe(1);
+        expect(categories[4]).not.toBe(categories[0]);
+        expect(getPortalData('pays', 'pays').liveStreams[0].name).toBe(
+            'FR - TF1 (FR)'
+        );
+
+        const running = await startLoopbackServer(
+            createXtreamMockApp({ host: '127.0.0.1', port: 0 })
+        );
+        const live = (account: string, id: number, ext = 'ts') =>
+            fetch(`${running.origin}/live/${account}/${account}/${id}.${ext}`);
+        try {
+            expect((await live('jumelles', 10000)).status).toBe(404);
+            expect((await live('jumelles', 10000, 'm3u8')).status).toBe(404);
+            for (const answer of [
+                await live('jumelles', 10002),
+                await live('enregistre', 10000),
+            ]) {
+                expect(answer.status).toBe(200);
+                expect(answer.headers.get('content-type')).toContain(
+                    'video/mp2t'
+                );
+                await answer.body?.cancel();
+            }
+        } finally {
+            await running.close();
+        }
+    });
+
+    // C235 b, C236 a: `versions` names one channel's versions as Hugo's
+    // provider does; France 2 FHD and Boomerang CH answer without a byte,
+    // their versions loop a real clip; and only them.
+    it('sends the versions channels, the silent ones without a byte', async () => {
+        const channels = getPortalData('versions', 'versions').liveStreams;
+        expect(channels.map((channel) => channel.name)).toEqual([
+            'FR - FRANCE 2 FHD ◉',
+            'CH - BOOMERANG HD',
+            'FR - TF1 HD',
+            'FR - FRANCE 2 HD',
+            'BE - BOOMERANG HD',
+            'FR - M6 HD',
+        ]);
+        expect(channels.map((channel) => channel.epg_channel_id)).toEqual([
+            'France2.fr',
+            'Boomerang.ch',
+            'TF1.fr',
+            'France2.fr',
+            'Boomerang.be',
+            'M6.fr',
+        ]);
+        expect(channels.map((channel) => channel.stream_id)).toEqual([
+            10000, 10001, 10002, 10003, 10004, 10005,
+        ]);
+
+        const running = await startLoopbackServer(
+            createXtreamMockApp({ host: '127.0.0.1', port: 0 })
+        );
+        const live = (account: string, id: number, ext = 'ts') =>
+            fetch(`${running.origin}/live/${account}/${account}/${id}.${ext}`);
+        try {
+            for (const id of [10000, 10001]) {
+                const silent = await live('versions', id);
+                expect(silent.status).toBe(200);
+                expect((await silent.arrayBuffer()).byteLength).toBe(0);
+            }
+            for (const id of [10003, 10004]) {
+                const answer = await live('versions', id);
+                expect(answer.status).toBe(200);
+                expect(answer.headers.get('content-type')).toContain(
+                    'video/mp2t'
+                );
+                await answer.body?.cancel();
+            }
+            // Another account's second channel is no silent version.
+            const other = await live('jumelles', 10001);
+            expect(other.status).toBe(200);
+            await other.body?.cancel();
+        } finally {
+            await running.close();
+        }
+    });
+
     // "Show French content only" (Aurora, Hugo, 17 Nov 2026): `langues`
     // tags one title in three French, the others German, and only it.
     it('tags the langues titles FR or DE, and only those', () => {

@@ -121,32 +121,6 @@ describe('PlayerControlsComponent capability contract', () => {
         expect(narrowActionsRule).not.toContain('overflow-x: auto');
     });
 
-    // 3R-ST-VOILE: the dock's backdrop covered 55% of the player, and the
-    // subtitle line lifted above the dock (drawn inside the <video>, under
-    // it) kept 53% of its light in the exe. It now backs the dock's measured
-    // room plus a 40px fade, 0.82 to transparent (the old app's dock shade),
-    // and only drops back to its fallback height after the fade-out.
-    it('keeps the bottom scrim to the dock room plus a 40px fade, clear of the lifted subtitle line', () => {
-        const rule = (selector: string) =>
-            PLAYER_CONTROLS_STYLE_SOURCE.match(
-                new RegExp(`\\n${selector}\\s*\\{([^}]*)\\}`)
-            )?.[1] ?? '';
-        const scrim = rule('\\.player-controls__bottom-scrim');
-        const shown = rule('\\.player-controls__bottom-scrim--visible');
-
-        expect(scrim).toMatch(
-            /height:\s*calc\(var\(--player-captions-lift,\s*104px\)\s*\+\s*40px\)/
-        );
-        expect(scrim).toMatch(
-            /linear-gradient\(\s*to top,\s*rgba\(var\(--pc-scrim-ink\), 0\.82\) 0%,\s*rgba\(var\(--pc-scrim-ink\), 0\) 100%\s*\)/
-        );
-        expect(scrim).not.toMatch(/55%|0\.92/);
-        // Hiding: the height waits for the 200ms fade; showing: at once.
-        expect(scrim).toMatch(/height 0s linear 200ms/);
-        expect(shown).toMatch(/transition:\s*opacity 200ms ease-out;/);
-        expect(shown).not.toContain('height');
-    });
-
     it('routes shortcuts to the player the user interacted with most recently', () => {
         const first = createFakeController();
         const second = createFakeController();

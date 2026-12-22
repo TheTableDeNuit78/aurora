@@ -427,11 +427,7 @@ The settings page now exports/imports “playlist backups” instead of the old
 raw JSON application dump.
 
 - Export filename:
-  `aurora-sauvegarde-YYYY-MM-DD.json`, the day on the user's local clock
-  (`backupFileDay`); the manifest `kind` stays `iptvnator-playlist-backup`, so
-  older files keep importing.
-- The first screen, with no source yet, links to Settings → Backup and data
-  ("Reinstalling Aurora? Restore your backup"), where Import lives.
+  `iptvnator-playlist-backup-YYYY-MM-DD.json`
 - Import summary reports:
     - imported
     - merged

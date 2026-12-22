@@ -26,17 +26,10 @@ import { createServer as createTlsServer, type TLSSocket } from 'node:tls';
 import { FakeCastReceiver, type FakeCastLoad } from './fake-cast-receiver';
 
 interface LoadSeen extends FakeCastLoad {
-    /**
-     * Bytes 4-8 of what the stream sent first: `ftyp` for an MP4. For an HLS
-     * list, its `init.mp4`'s, once the segment it starts in read as `moof`.
-     */
+    /** Bytes 4-8 of what the stream sent first: `ftyp` for an MP4. */
     head: string | null;
-    /** An HLS list's whole length (its EXTINF summed), or null. */
-    listSeconds: number | null;
     error: string | null;
 }
-
-const HLS_TYPE = 'application/x-mpegURL';
 
 const certDir =
     process.env['FAKE_CAST_TV_CERT_DIR'] ??
@@ -70,51 +63,10 @@ async function readHead(url: string): Promise<string> {
     }
 }
 
-/**
- * An HLS list read as a player reads it (C275 b): the list, its `init.mp4`,
- * then the segment the LOAD starts in. `ftyp` once all three read right.
- */
-async function readList(seen: LoadSeen): Promise<string> {
-    const answer = await fetch(seen.contentId, {
-        signal: AbortSignal.timeout(20_000),
-    });
-    if (!answer.ok) return `list http ${answer.status}`;
-    const lines = (await answer.text()).split('\n');
-    if (lines[0] !== '#EXTM3U') return 'not an HLS list';
-    const map = /^#EXT-X-MAP:URI="([^"]+)"$/.exec(
-        lines.find((line) => line.startsWith('#EXT-X-MAP:')) ?? ''
-    );
-    const segments: Array<{ from: number; uri: string }> = [];
-    let total = 0;
-    lines.forEach((line, at) => {
-        if (!line.startsWith('#EXTINF:')) return;
-        segments.push({ from: total, uri: lines[at + 1] ?? '' });
-        total += Number.parseFloat(line.slice('#EXTINF:'.length));
-    });
-    seen.listSeconds = Math.round(total * 1000) / 1000;
-    if (!map || segments.length === 0) return 'list without init or segment';
-    const first = [...segments]
-        .reverse()
-        .find((segment) => segment.from <= seen.currentTime);
-    const at = (uri: string) => new URL(uri, seen.contentId).toString();
-    const init = await readHead(at(map[1]));
-    const segment = await readHead(at((first ?? segments[0]).uri));
-    return segment === 'moof' ? init : `segment ${segment}`;
-}
-
 tv.onLoad = (load) => {
-    const seen: LoadSeen = {
-        ...load,
-        head: null,
-        listSeconds: null,
-        error: null,
-    };
+    const seen: LoadSeen = { ...load, head: null, error: null };
     loads.push(seen);
-    const read =
-        load.contentType === HLS_TYPE
-            ? readList(seen)
-            : readHead(load.contentId);
-    read.then(
+    readHead(load.contentId).then(
         (head) => {
             seen.head = head;
         },

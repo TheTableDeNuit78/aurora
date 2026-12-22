@@ -106,11 +106,9 @@ test.describe('Aurora: Direct goes back to the previous channel (idea 34)', () =
             // names the channel it goes back to.
             await page.locator('app-web-player-view').hover();
             await expect(button).toBeVisible();
-            // The colon holds to its word (3R-FR-INSECABLE-PONCTUATION);
-            // an attribute is compared as written, not as `toHaveText`.
             await expect(button).toHaveAttribute(
                 'aria-label',
-                'Chaîne précédente\u00a0: FR - TF1 FHD (⌫)'
+                'Chaîne précédente : FR - TF1 FHD (⌫)'
             );
             const corner = page.locator('.player-controls__corner');
             await expect(corner).toHaveClass(/player-controls__corner--wide/u);
@@ -129,7 +127,7 @@ test.describe('Aurora: Direct goes back to the previous channel (idea 34)', () =
             await page.locator('app-web-player-view').hover();
             await expect(button).toHaveAttribute(
                 'aria-label',
-                'Chaîne précédente\u00a0: FR - FRANCE 2 (⌫)'
+                'Chaîne précédente : FR - FRANCE 2 (⌫)'
             );
         } finally {
             await closeElectronApp(app);

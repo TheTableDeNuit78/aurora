@@ -10,7 +10,9 @@ import {
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
+import { splitSeasonSuffix } from '@iptvnator/portal/shared/util';
 import {
+    playlistDisplayLabel,
     resolvePortalActivityWatchKind,
     type PortalActivityItem,
 } from '@iptvnator/shared/interfaces';
@@ -33,11 +35,11 @@ import {
 } from './dashboard-hero.utils';
 import {
     dashboardHeroItemKey,
+    HERO_SLOT_TYPES,
     pickDashboardHeroSources,
     type DashboardHeroSource,
     type DashboardHeroSourceInput,
 } from './dashboard-hero-slides.utils';
-import { dashboardHeroFirstPlaces } from './dashboard-hero-places';
 import {
     DASHBOARD_HERO_DECODE_FIRST,
     DASHBOARD_HERO_IMAGE_DECODER,
@@ -51,20 +53,11 @@ import {
     DASHBOARD_HERO_SOURCES,
     DashboardHeroShownTitles,
 } from './dashboard-hero-sources';
-import { dashboardTitleDisplay } from './dashboard-title-display.util';
 import {
-    DASHBOARD_HERO_TYPE_LABEL_KEYS,
-    dashboardHeroAddedThisWeek,
-    dashboardHeroFavorite,
-    dashboardHeroReasonLabelKey,
-    dashboardHeroSlideId,
-    dashboardHeroSlideTitle,
-    dashboardHeroSourceLabel,
-    dashboardHeroTechnicalLine,
-    type DashboardHeroTranslate,
-} from './dashboard-hero-slide-fields';
+    dashboardTitleDisplay,
+    dashboardTitleQualities,
+} from './dashboard-title-display.util';
 import { DashboardHeroDraw } from './dashboard-hero-draw';
-import { dashboardHeroSecondImages } from './dashboard-hero-second-image';
 import { injectDashboardTitleCountries } from './dashboard-rail-countries';
 import {
     dashboardHeroBackdropUrl,
@@ -75,8 +68,23 @@ import {
     playbackProgressPercent,
 } from './dashboard-playback.utils';
 
+const TYPE_LABEL_KEYS = {
+    live: 'WORKSPACE.DASHBOARD.TYPE_LIVE',
+    movie: 'WORKSPACE.DASHBOARD.TYPE_MOVIE',
+    series: 'WORKSPACE.DASHBOARD.TYPE_SERIES',
+} as const;
+
 const isFilmOrSeries = (item: Pick<PortalActivityItem, 'type'>) =>
     item.type === 'movie' || item.type === 'series';
+
+/** "Nouveau cette semaine": the old showcase's 7 days (BandeauVitrine.tsx:25). */
+const NEW_THIS_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+const PROVIDER_LABEL_KEYS = {
+    xtream: 'WORKSPACE.DASHBOARD.XTREAM',
+    stalker: 'WORKSPACE.DASHBOARD.STALKER',
+    m3u: 'WORKSPACE.DASHBOARD.M3U',
+} as const;
 
 /**
  * Builds the cinematic hero's rotation slides from the dashboard data:
@@ -99,8 +107,6 @@ export class DashboardHeroSlidesPresenter {
     private readonly heroDraw = inject(DashboardHeroDraw);
     private readonly heroTmdb = inject(DashboardHeroTmdbService);
     private readonly translate = inject(TranslateService);
-    private readonly instant: DashboardHeroTranslate = (key, params) =>
-        this.translate.instant(key, params);
     private readonly languageTick = injectTranslationTick();
 
     private readonly decodeImage = inject(DASHBOARD_HERO_IMAGE_DECODER);
@@ -195,7 +201,7 @@ export class DashboardHeroSlidesPresenter {
      */
     private readonly wideSources = computed(() =>
         this.ownSources
-            ? dashboardHeroFirstPlaces(
+            ? this.firstPlaces(
                   this.ownSources.sources(),
                   (source) => this.wideImageState(source.item) !== 'none'
               )
@@ -219,7 +225,7 @@ export class DashboardHeroSlidesPresenter {
     private readonly sources = computed<readonly DashboardHeroSource[]>(() =>
         this.postersOnly()
             ? this.ownSources
-                ? dashboardHeroFirstPlaces(this.ownSources.sources())
+                ? this.firstPlaces(this.ownSources.sources())
                 : pickDashboardHeroSources(this.heroInput())
             : this.wideSources()
     );
@@ -237,23 +243,6 @@ export class DashboardHeroSlidesPresenter {
         this.languageTick();
         return this.shownSources().map((source) => this.toSlide(source));
     });
-
-    /**
-     * C261: each slide's second wide image, at the size of its first, by
-     * slide id — in Films' and Series' showcase only; the home page has none.
-     */
-    readonly secondImages = computed<ReadonlyMap<string, string>>(() =>
-        this.ownSources
-            ? dashboardHeroSecondImages(
-                  this.slides(),
-                  this.shownSources().map((source) =>
-                      this.sharpBackdrop(
-                          this.extrasFor(source.item)?.secondBackdropUrl
-                      )
-                  )
-              )
-            : new Map()
-    );
 
     constructor() {
         if (!this.ownSources) {
@@ -311,6 +300,27 @@ export class DashboardHeroSlidesPresenter {
                 untracked(() => urls.forEach((url) => this.prepareImage(url)));
             });
         }
+    }
+
+    /**
+     * Films' places: its titles in their order, the first five that may be
+     * featured (a title with no wide image gives its place to the next, as
+     * on the home page). Stops at five: a hundred titles are not all judged.
+     */
+    private firstPlaces(
+        candidates: readonly DashboardHeroSource[],
+        canFeature: (source: DashboardHeroSource) => boolean = () => true
+    ): DashboardHeroSource[] {
+        const places: DashboardHeroSource[] = [];
+        for (const source of candidates) {
+            if (places.length >= HERO_SLOT_TYPES.length) {
+                break;
+            }
+            if (source.item.type !== 'live' && canFeature(source)) {
+                places.push(source);
+            }
+        }
+        return places;
     }
 
     markImageFailed(url: string): void {
@@ -450,39 +460,59 @@ export class DashboardHeroSlidesPresenter {
         const episodeBadge = buildDashboardEpisodeBadge(
             item,
             position,
-            this.instant
+            (key, params) => this.translate.instant(key, params)
         );
         // A film or a series is written as the old Aurora wrote it ("FR -
         // Trance" → "Trance" under a framed "FR"), its closing country kept
         // only where it tells two of its account's titles apart (D798).
         const countries = this.titleCountries(item.playlist_id, item.type);
         const display = dashboardTitleDisplay(item.title, countries);
+        const name = display.name;
+        // The old showcase's line after the language: "4K · 1 h 52".
+        const runtime = extras?.runtimeMinutes ?? null;
+        const technical = [
+            ...dashboardTitleQualities(item.title),
+            ...(runtime ? [this.runtimeLabel(runtime)] : []),
+        ];
+        const canStar = item.source === 'xtream' && source.kind !== 'continue';
         return {
             ...artwork,
-            id: dashboardHeroSlideId(source),
+            id: `${source.kind}:${dashboardHeroItemKey(item)}`,
             kind: source.kind,
             contentType: item.type,
-            title: dashboardHeroSlideTitle(
-                display.name,
-                watchKind,
-                episodeBadge
-            ),
+            // "Большая фарма (1 сезон)" → "Большая фарма" only while the
+            // episode badge names the season; without a badge the marker is
+            // the sole season identity of a per-season catalog entry. A movie
+            // keeps its name as is.
+            title:
+                watchKind === 'series' && episodeBadge
+                    ? splitSeasonSuffix(name).title
+                    : name,
             language: display.language,
-            newThisWeek: dashboardHeroAddedThisWeek(source),
-            technical: dashboardHeroTechnicalLine(
-                item.title,
-                extras?.runtimeMinutes ?? null,
-                this.instant
-            ),
-            favorite: dashboardHeroFavorite(this.data, source),
-            typeLabelKey: DASHBOARD_HERO_TYPE_LABEL_KEYS[watchKind],
-            reasonLabelKey: dashboardHeroReasonLabelKey(source),
+            newThisWeek: addedThisWeek(source),
+            technical: technical.length ? technical.join(' · ') : null,
+            favorite: canStar
+                ? {
+                      active:
+                          source.kind === 'favorite' ||
+                          this.data.isXtreamFavorite(item),
+                  }
+                : null,
+            typeLabelKey: TYPE_LABEL_KEYS[watchKind],
+            reasonLabelKey: this.reasonLabelKey(source),
             episodeBadge,
             rating: extras?.rating ?? null,
             genres: extras?.genres ?? [],
             // The year the cleaned name gave up stays on screen, as a chip.
             year: extras?.year ?? item.release_year ?? display.year ?? null,
-            source: dashboardHeroSourceLabel(item, this.instant),
+            source: playlistDisplayLabel(
+                item.playlist_name,
+                this.translate.instant(
+                    item.source
+                        ? PROVIDER_LABEL_KEYS[item.source]
+                        : 'WORKSPACE.DASHBOARD.PROVIDER'
+                )
+            ),
             // A channel's programme lines: never filled, no channel here.
             programmeTitle: null,
             category: null,
@@ -504,8 +534,48 @@ export class DashboardHeroSlidesPresenter {
      */
     toggleFavorite(slideId: string): Promise<boolean> | null {
         const source = this.sources().find(
-            (candidate) => dashboardHeroSlideId(candidate) === slideId
+            (candidate) =>
+                `${candidate.kind}:${dashboardHeroItemKey(candidate.item)}` ===
+                slideId
         );
         return source ? this.data.toggleXtreamFavorite(source.item) : null;
     }
+
+    /** "1 h 52" (minutes on two digits) or "48 min", as the old showcase. */
+    private runtimeLabel(minutes: number): string {
+        const hours = Math.floor(minutes / 60);
+        const rest = minutes % 60;
+        return hours > 0
+            ? this.translate.instant('WORKSPACE.DASHBOARD.HERO_RUNTIME', {
+                  hours,
+                  minutes: String(rest).padStart(2, '0'),
+              })
+            : this.translate.instant('PORTALS.DETAIL.DURATION_MINUTES', {
+                  minutes: rest,
+              });
+    }
+
+    private reasonLabelKey(source: DashboardHeroSource): string {
+        switch (source.kind) {
+            case 'continue':
+                return 'WORKSPACE.DASHBOARD.CONTINUE_WATCHING';
+            case 'favorite':
+                return 'WORKSPACE.DASHBOARD.HERO_FAVORITE';
+            case 'added':
+                return 'WORKSPACE.DASHBOARD.HERO_RECENTLY_ADDED';
+            case 'recent':
+                return 'WORKSPACE.DASHBOARD.RECENTLY_WATCHED';
+        }
+    }
+}
+
+/** Whether the catalog added this title 7 days ago at most. */
+function addedThisWeek(source: DashboardHeroSource): boolean {
+    if (source.kind !== 'added') return false;
+    const addedAt = Date.parse(source.item.added_at ?? '');
+    const age = Date.now() - addedAt;
+    // A clock a minute ahead of the provider's still counts as just added.
+    return (
+        Number.isFinite(addedAt) && age >= -60_000 && age <= NEW_THIS_WEEK_MS
+    );
 }

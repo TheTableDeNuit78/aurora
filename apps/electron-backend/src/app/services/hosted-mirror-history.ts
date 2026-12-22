@@ -10,15 +10,8 @@ import {
 } from './hosted-mirror-shared';
 
 /**
- * `clearedAt`: the server's clock at the latest clear (`HistoryState` of
- * the shared interfaces); absent from a server older than it.
- */
-type ClearedServerState = HistoryServerState & { clearedAt?: number };
-
-/**
- * T3 step 3: the history of one account — the later view wins; a removal or
- * a clear on the phone wins over an older PC view, and a view again after a
- * removal on the other side keeps the title.
+ * T3 step 3: the history of one account — the later view wins; a removal on
+ * one side and a view again on the other keeps the title.
  */
 export async function mirrorHistory(run: MirrorRun): Promise<void> {
     const {
@@ -34,7 +27,7 @@ export async function mirrorHistory(run: MirrorRun): Promise<void> {
     } = run;
     const read = await call<{
         scope: { sourceIncarnation: string; provider: string };
-        state: ClearedServerState;
+        state: HistoryServerState;
     }>(`/history/sources/${source}`);
     let current = read.state;
     const scope = {
@@ -43,9 +36,10 @@ export async function mirrorHistory(run: MirrorRun): Promise<void> {
         sourceIncarnation: read.scope.sourceIncarnation,
         provider: 'xtream',
     };
-    const agreedBefore =
-        agreed.history?.incarnation === scope.sourceIncarnation;
-    const known = agreedBefore ? { ...agreed.history!.items } : {};
+    const known =
+        agreed.history?.incarnation === scope.sourceIncarnation
+            ? { ...agreed.history.items }
+            : {};
     const serverItem = (key: string) =>
         current.items.find(
             (item) =>
@@ -54,27 +48,6 @@ export async function mirrorHistory(run: MirrorRun): Promise<void> {
         );
     const shown = (item: HistoryServerItem | undefined) =>
         !!item && !item.removed && item.revision > current.cleared;
-    // When the phone took the title away: its removal (`viewedAt` of a
-    // removed item is the server's clock at the removal) or the latest
-    // clear that covers it (`clearedAt`, the server's clock at the clear),
-    // the later of the two. An older server's clear has no time: null.
-    const goneAt = (item: HistoryServerItem | undefined) => {
-        const clearedAt = current.clearedAt;
-        const lastClear =
-            clearedAt !== undefined && Number.isSafeInteger(clearedAt)
-                ? clearedAt
-                : null;
-        // C279 a (Hugo, 1 Dec 2026 18:53): a PC view not on the server yet
-        // (the mirror runs once a minute) is covered by a later clear too —
-        // never on an account's first pass, where an old clear would wipe
-        // the PC's history from before the link.
-        if (!item) return agreedBefore ? lastClear : null;
-        const cleared = item.revision <= current.cleared ? lastClear : null;
-        if (!item.removed) return cleared;
-        return cleared === null
-            ? item.viewedAt
-            : Math.max(cleared, item.viewedAt);
-    };
     const pc = new Map<string, PcRecentRow>();
     for (const row of await db.recents(pcId))
         if (
@@ -114,7 +87,7 @@ export async function mirrorHistory(run: MirrorRun): Promise<void> {
             .slice(0, 512);
         const answer = await call<{
             applied: boolean;
-            state: ClearedServerState;
+            state: HistoryServerState;
         }>('/history/operations', {
             scope,
             operation: {
@@ -152,20 +125,9 @@ export async function mirrorHistory(run: MirrorRun): Promise<void> {
         // Only on the server: new there, or removed on the PC — sent
         // as a removal unless the phone viewed it again meanwhile.
         else if (visible) toPc = serverMoved;
-        // Only on the PC: removed or cleared on the phone, or viewed on the
-        // PC. The later wins (Hugo, 1 Dec 2026 14:43: a series removed, then
-        // cleared on the phone came back): a removal or a clear at or after
-        // the PC's last view removes it on the PC too, even when the PC row
-        // moved since the last pass (an episode rewrites its series) or
-        // nothing is agreed yet. The PC keeps whole seconds: the phone wins
-        // within the same second. A PC view after it keeps the title. An
-        // older server's clear has no time: a row the PC moved since the
-        // last pass is kept, as before.
-        else {
-            const gone = goneAt(theirs);
-            toPc =
-                !pcMoved || (gone !== null && mine !== null && gone >= mine);
-        }
+        // Only on the PC: removed on the phone, or viewed on the PC —
+        // kept when the PC viewed it again meanwhile.
+        else toPc = !pcMoved;
         if (toPc) {
             if (visible) {
                 const at = Math.floor(theirs!.viewedAt / 1000) * 1000;
