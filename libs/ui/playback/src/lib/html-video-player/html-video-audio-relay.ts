@@ -246,7 +246,9 @@ export class HtmlVideoAudioRelay {
      * it is gets a line to ask for them wherever a bridge reads them — the
      * PC's own relay, or the phone's through its server
      * (3R-TEL-PISTES-SON-SOUS-TITRES-F5); once relayed, « none » when the
-     * relay listed none.
+     * relay listed none. 3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5: while the PC
+     * reads them for ⚙, or a relay opens, « loading » — they come by
+     * themselves (Hugo: « directement »), and a touch would do nothing.
      */
     filmSubtitlesState(): PlayerFilmSubtitlesState | null {
         if (!this.source) return null;
@@ -258,7 +260,10 @@ export class HtmlVideoAudioRelay {
         if (this.subtitlesAskOpening) return 'loading';
         if (!this.subtitleBridge()) return null;
         // 3R-TEL-SOUS-TITRES-EMBLEE-F5: the PC read none — nothing to ask.
-        if (this.filmAudio.filmSubtitles()?.length === 0) return 'none';
+        const known = this.filmAudio.filmSubtitles();
+        if (known?.length === 0) return 'none';
+        if (!known && (this.opening || this.filmAudio.reading()))
+            return 'loading';
         return this.subtitlesAskFailed ? 'failed' : 'offer';
     }
 
@@ -478,8 +483,8 @@ export class HtmlVideoAudioRelay {
                 // The line chosen is not shown: none stays checked.
                 this.filmSubtitles.want(null);
                 this.filmAudio.wantSubtitle(null);
-                this.config.onChange();
             }
+            this.config.onChange();
             return false;
         };
 
@@ -514,9 +519,7 @@ export class HtmlVideoAudioRelay {
             // the relay closes before its stream — ffmpeg never ran — and the
             // file plays as it is, its sounds kept for ⚙ (no second read).
             void bridge.closeAudioRelay(result.token).catch(() => undefined);
-            giveBack();
-            this.config.onChange();
-            return false;
+            return giveBack();
         }
 
         const video = this.config.video;

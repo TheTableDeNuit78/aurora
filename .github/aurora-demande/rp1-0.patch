@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+index f15c5b30b..3f46c593b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+@@ -262,7 +262,7 @@ export class HtmlVideoAudioRelay {
+         // 3R-TEL-SOUS-TITRES-EMBLEE-F5: the PC read none — nothing to ask.
+         const known = this.filmAudio.filmSubtitles();
+         if (known?.length === 0) return 'none';
+-        if (!known && (this.opening || this.filmAudio.reading()))
++        if (!known && (this.opening))
+             return 'loading';
+         return this.subtitlesAskFailed ? 'failed' : 'offer';
+     }
