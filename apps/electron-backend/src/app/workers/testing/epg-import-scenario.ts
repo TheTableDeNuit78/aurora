@@ -239,8 +239,13 @@ export async function runEpgImportScenario(
                 server.close(() => resolveClosed())
             );
         }
-        // On a busy machine Windows can hold the emptied folder for a moment: a
-        // refused removal would fail a scenario that has already succeeded.
-        rmSync(directory, { recursive: true, force: true, maxRetries: 10 });
+        // On a busy machine Windows can hold the emptied folder for longer than
+        // these retries. The worker and both databases are closed by now: a
+        // folder left in the temporary directory must not fail the scenario.
+        try {
+            rmSync(directory, { recursive: true, force: true, maxRetries: 10 });
+        } catch (error) {
+            process.stderr.write(`Temporary folder left behind: ${error}\n`);
+        }
     }
 }

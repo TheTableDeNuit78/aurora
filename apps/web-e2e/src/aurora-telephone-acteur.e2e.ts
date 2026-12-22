@@ -228,8 +228,15 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
             for (const texte of [dou, carriere, n]) expect(texte.x).toBe(136);
             expect(dou.y).toBeLessThan(carriere.y);
             expect(carriere.y).toBeLessThan(n.y);
+            // Sa dernière ligne, sans la place des queues (g, p…) gardée dessous
+            // et reprise sur la marge (`_tight-lines.scss`).
+            const queues = await nom.evaluate((h1) =>
+                parseFloat(getComputedStyle(h1).paddingBottom)
+            );
             expect(
-                Math.abs(n.y + n.height - (portrait.y + portrait.height))
+                Math.abs(
+                    n.y + n.height - queues - (portrait.y + portrait.height)
+                )
             ).toBeLessThan(1);
             await expect(nom).toHaveCSS('font-size', '28px');
             // Dessus l'image, pas dessous.
