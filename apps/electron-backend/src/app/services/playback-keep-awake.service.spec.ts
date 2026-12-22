@@ -58,10 +58,9 @@ describe('playback keep-awake service', () => {
         mockedBlocker.isStarted.mockReturnValue(true);
     });
 
-    it('starts one display blocker across repeated activations and stops it on release', () => {
+    it('starts the display blocker on activation and stops it on release', () => {
         const { sender } = createSenderStub(1);
 
-        setPlaybackKeepAwake(sender, true);
         setPlaybackKeepAwake(sender, true);
         expect(mockedBlocker.start).toHaveBeenCalledTimes(1);
         expect(mockedBlocker.start).toHaveBeenCalledWith(
@@ -70,6 +69,15 @@ describe('playback keep-awake service', () => {
 
         setPlaybackKeepAwake(sender, false);
         expect(mockedBlocker.stop).toHaveBeenCalledWith(7);
+    });
+
+    it('holds a single blocker across repeated activations', () => {
+        const { sender } = createSenderStub(1);
+
+        setPlaybackKeepAwake(sender, true);
+        setPlaybackKeepAwake(sender, true);
+
+        expect(mockedBlocker.start).toHaveBeenCalledTimes(1);
     });
 
     it('does not stop a blocker that was never started', () => {

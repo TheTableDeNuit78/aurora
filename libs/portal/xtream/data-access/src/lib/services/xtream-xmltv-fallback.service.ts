@@ -20,7 +20,16 @@ type ElectronEpgBridge = {
         channelIds: string[],
         options?: { nowMs?: number }
     ) => Promise<Record<string, EpgProgram | null>>;
+    getEpgProgramCoverage?: (window: {
+        channelIds: string[];
+        fromMs: number;
+        toMs: number;
+    }) => Promise<string[]>;
 };
+
+/** Ids per coverage request, as the guide's own: the bridge drops those past 2,000. */
+const COVERAGE_IDS_PER_REQUEST = 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 @Injectable({ providedIn: 'root' })
 export class XtreamXmltvFallbackService {
@@ -110,6 +119,45 @@ export class XtreamXmltvFallbackService {
             );
             return {};
         }
+    }
+
+    /**
+     * Which of these guide ids have a programme on this PC in the next 24
+     * hours, in one request for them all. Empty when nothing can tell: it
+     * says what to read first, never what a channel has.
+     */
+    async idsOnThisPc(
+        epgChannelIds: ReadonlyArray<string | null | undefined>
+    ): Promise<ReadonlySet<string>> {
+        const found = new Set<string>();
+        const fn = this.bridge?.getEpgProgramCoverage;
+        if (!this.preferences.enabled() || typeof fn !== 'function')
+            return found;
+
+        const ids = Array.from(
+            new Set(epgChannelIds.map((id) => (id ?? '').trim()))
+        ).filter((id) => id.length > 0);
+        const fromMs = Date.now();
+        try {
+            for (
+                let start = 0;
+                start < ids.length;
+                start += COVERAGE_IDS_PER_REQUEST
+            ) {
+                const covered = await fn.call(this.bridge, {
+                    channelIds: ids.slice(
+                        start,
+                        start + COVERAGE_IDS_PER_REQUEST
+                    ),
+                    fromMs,
+                    toMs: fromMs + DAY_MS,
+                });
+                for (const id of covered) found.add(id);
+            }
+        } catch (error) {
+            this.logger.error('Failed to read the XMLTV coverage', error);
+        }
+        return found;
     }
 
     /**

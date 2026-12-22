@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import type { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
 import type { MiniPlayerBox } from './mini-player-box';
 import {
+    MiniArea,
     MiniCorner,
     MiniDesktopBox,
     clampMiniDesktopBox,
@@ -47,6 +48,9 @@ export class MiniDesktopPlace {
     });
     private readonly aimSignal = signal<MiniCorner | null>(null);
     private readonly gestureSignal = signal<'drag' | 'resize' | null>(null);
+
+    /** The area as the gesture under way read it; null out of a gesture. */
+    private heldArea: MiniArea | null = null;
 
     /** Ends the watch on what it must never cover, while it is small. */
     private unwatch: (() => void) | null = null;
@@ -100,8 +104,19 @@ export class MiniDesktopPlace {
         this.unwatch = null;
     }
 
+    /**
+     * The area under the app's top bar. While the mouse holds the mini, read
+     * once for the whole gesture: each move asked the page for it again.
+     */
+    area(): MiniArea {
+        return this.gestureSignal() === null
+            ? readMiniArea(this.doc)
+            : (this.heldArea ??= readMiniArea(this.doc));
+    }
+
     /** The window changed: the same corner, the width that still fits. */
     refit(): boolean {
+        this.heldArea = null;
         const kept = this.keptSignal();
         if (!kept || !this.small()) {
             return false;
@@ -119,12 +134,11 @@ export class MiniDesktopPlace {
         if (!kept || !this.small()) {
             return;
         }
-        const area = readMiniArea(this.doc);
+        this.gestureSignal.set('drag');
+        const area = this.area();
         const rect = miniDesktopRect(kept.corner, kept.width, area);
-        const view = this.doc.defaultView;
-        const right = (view?.innerWidth ?? area.width) - rect.width;
-        const bottom =
-            (view?.innerHeight ?? area.top + area.height) - rect.height;
+        const right = area.width - rect.width;
+        const bottom = area.top + area.height - rect.height;
         const held = {
             x: Math.min(Math.max(0, x), Math.max(0, right)),
             y: Math.min(Math.max(0, y), Math.max(0, bottom)),
@@ -133,7 +147,6 @@ export class MiniDesktopPlace {
         };
         this.place({ x: held.x, y: held.y, width: held.width });
         this.aimSignal.set(nearestMiniCorner(held, area));
-        this.gestureSignal.set('drag');
     }
 
     /** Let go: it settles in the corner aimed at, kept for the next time. */
@@ -153,10 +166,13 @@ export class MiniDesktopPlace {
         if (!this.keptSignal() || !this.small()) {
             return;
         }
-        this.set(box);
-        this.gestureSignal.set(save ? null : 'resize');
         if (save) {
+            this.letGo();
+            this.set(box);
             this.save();
+        } else {
+            this.gestureSignal.set('resize');
+            this.set(box);
         }
     }
 
@@ -164,10 +180,11 @@ export class MiniDesktopPlace {
     private letGo(): void {
         this.aimSignal.set(null);
         this.gestureSignal.set(null);
+        this.heldArea = null;
     }
 
     private set(box: MiniDesktopBox): void {
-        const area = readMiniArea(this.doc);
+        const area = this.area();
         const placed = clampMiniDesktopBox(box, area);
         const rect = clearMiniDesktopRect(
             miniDesktopRect(placed.corner, placed.width, area),

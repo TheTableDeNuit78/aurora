@@ -1,86 +1,41 @@
 {
- "source": "f5c2b7c88b901290f7d668d000b1f10ad3c4862b",
+ "source": "bc8eebc28e0c663018212cc3a766de01bc27e931",
  "lots": [
-  "f7",
-  "fenetres-ferment.cjs"
+  "f5",
+  "image-cle.json"
  ],
- "base": "b50054ec25fa584a05079d0faaa7f2d1bab9742a",
- "copie": "f7",
+ "base": "ee8eecbf5a8a1bb466d516e48eba32e5a953966b",
+ "copie": "f5",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
-   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts",
-   "libs/ui/epg/src/lib/epg-programme-dialog.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts"
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-convert.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-rewrap.spec.ts"
   ],
   "fausses": [
    {
-    "id": "fenetres-ferment-1",
+    "id": "image-cle-1",
     "specs": [
-     "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
     ],
-    "tombe": "closes a dialog at once",
-    "dit": "la cause : la fenêtre garde les 75 ms de Material"
+    "tombe": "a converted picture has a keyframe every 2 s",
+    "dit": "x264 choisit ses images clés seul"
    },
    {
-    "id": "fenetres-ferment-2",
+    "id": "image-cle-taille",
     "specs": [
-     "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
     ],
-    "tombe": "closes a dialog at once",
-    "dit": "un zéro nu : le voile s’ouvre sans son fondu"
-   },
-   {
-    "id": "fenetres-ferment-3",
-    "specs": [
-     "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
-    ],
-    "tombe": "closes every dialog of the app at once",
-    "dit": "une ouverture de l’app oublie l’option"
-   },
-   {
-    "id": "fenetres-ferment-4",
-    "specs": [
-     "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
-    ],
-    "tombe": "closes every dialog of the app at once",
-    "dit": "une config nommée oublie l’option"
-   },
-   {
-    "id": "fenetres-ferment-5",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "lays the old veil under a shell dialog only",
-    "dit": "le voile reste après sa fenêtre"
-   },
-   {
-    "id": "fenetres-ferment-6",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "lays the old veil under a shell dialog only",
-    "dit": "le voile à 0s : 500 ms dans la page, Échap perdu"
+    "tombe": "size probe",
+    "dit": "une sonde, pas un défaut : les tailles sont dans les titres tombés"
    }
   ],
   "formes": [
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "apps/web/src/styles.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts",
-   "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts",
-   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts",
-   "libs/ui/components/src/lib/dialog-shell/dialog-size.ts",
-   "libs/ui/epg/src/lib/epg-programme-dialog.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts"
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
   ]
  }
 }

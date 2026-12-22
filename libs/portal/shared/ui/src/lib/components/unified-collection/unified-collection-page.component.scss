@@ -19,11 +19,6 @@
     --collection-reload-dim-opacity: 0.6;
 }
 
-// Its title lays itself out in the page, as before it had this box.
-.collection-sheet {
-    display: contents;
-}
-
 .skeleton-list {
     flex: 1;
     overflow: hidden;

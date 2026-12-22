@@ -38,6 +38,7 @@ import {
 } from '../channel-list-sort.util';
 import { GroupChannelsSortService } from './group-channels-sort.service';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
+import { searchChannelsByName } from '../channel-name-search';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { ChannelListItemComponent } from '../channel-list-item/channel-list-item.component';
@@ -45,7 +46,6 @@ import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
 } from '../../menu-item-radio/menu-item-radio.directive';
-import { DIALOG_CLOSES_AT_ONCE } from '../../dialog-shell/dialog-size';
 import { ResizableDirective } from '../../resizable/resizable.directive';
 import {
     GroupManagementDialogComponent,
@@ -63,7 +63,7 @@ interface GroupView {
 }
 
 interface FilteredGroupView {
-    readonly channels: Channel[];
+    readonly channels: readonly Channel[];
     readonly count: number;
     readonly key: string;
     readonly titleMatches: boolean;
@@ -329,9 +329,7 @@ export class GroupsViewComponent {
             const titleMatches = foldSearchText(group.key).includes(term);
             const channels = titleMatches
                 ? group.channels
-                : group.channels.filter((channel) =>
-                      foldSearchText(`${channel.name ?? ''}`).includes(term)
-                  );
+                : searchChannelsByName(group.channels, term);
 
             if (channels.length === 0) {
                 return acc;
@@ -480,7 +478,6 @@ export class GroupsViewComponent {
                 })
             );
         const dialogRef = this.dialog.open(GroupManagementDialogComponent, {
-            ...DIALOG_CLOSES_AT_ONCE,
             data: {
                 groups,
                 hiddenGroupTitles: this.hiddenGroupTitles(),

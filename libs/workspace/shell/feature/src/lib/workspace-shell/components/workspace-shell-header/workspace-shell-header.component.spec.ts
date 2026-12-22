@@ -438,6 +438,10 @@ describe('WorkspaceShellHeaderComponent', () => {
             return target;
         }
 
+        it('renders nothing while the page has no Back', () => {
+            expect(backButton()).toBeNull();
+        });
+
         it('leads the header and emits Back requests', () => {
             const requested = jest.fn();
             component.backRequested.subscribe(requested);
@@ -522,8 +526,7 @@ describe('WorkspaceShellHeaderComponent', () => {
             expect(requested).toHaveBeenCalledTimes(1);
         });
 
-        it('renders nothing while the page has no Back, and takes the drawer toggle slot while it offers one', () => {
-            expect(backButton()).toBeNull();
+        it('takes the drawer toggle slot while the page offers Back', () => {
             fixture.componentRef.setInput('showContextDrawerToggle', true);
             setBackTarget(null, true);
 

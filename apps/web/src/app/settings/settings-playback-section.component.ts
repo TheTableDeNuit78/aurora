@@ -19,7 +19,6 @@ import { trackLanguageOptions } from './settings-track-languages';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { SettingChangedDirective } from './setting-changed.directive';
-import { touchPhone } from '@iptvnator/workspace/shell/util';
 
 @Component({
     selector: 'app-settings-playback-section',
@@ -41,8 +40,6 @@ import { touchPhone } from '@iptvnator/workspace/shell/util';
 })
 export class SettingsPlaybackSectionComponent {
     readonly form = input.required<FormGroup>();
-    /** A phone held upright: the fullscreen list opens under the finger. */
-    readonly phone = touchPhone();
 
     readonly streamFormatEnum = input.required<typeof StreamFormat>();
     /**

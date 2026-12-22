@@ -659,6 +659,24 @@ describe('startXtreamFirstImport (3B-COMPTE-NEUF-PREPARE)', () => {
         );
     });
 
+    it('stops with the app: an account let go after it is left alone', async () => {
+        const activity = TestBed.inject(SourceActivityService);
+        const release = activity.begin(['A']);
+        store.overrideSelector(selectPlaylistsLoadingFlag, true);
+        setAccounts([account('A')]);
+        const app = createEnvironmentInjector(
+            [],
+            TestBed.inject(EnvironmentInjector)
+        );
+        startXtreamFirstImport(app, { quiet: () => Promise.resolve() });
+        await flush();
+        app.destroy();
+        release();
+        TestBed.tick();
+        await flush();
+        expect(premierImport).not.toHaveBeenCalled();
+    });
+
     it('stops with the app: the watch ends with it, a let-go account is not even looked at', async () => {
         const activity = TestBed.inject(SourceActivityService);
         const release = activity.begin(['A']);

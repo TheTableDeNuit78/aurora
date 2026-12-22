@@ -6,12 +6,7 @@ import {
 } from '@angular/core/testing';
 import { Location } from '@angular/common';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import {
-    TranslateLoader,
-    TranslateModule,
-    TranslateService,
-    type TranslationObject,
-} from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     PlaylistActions,
     selectPlaylistsLoadFailed,
@@ -19,7 +14,6 @@ import {
 } from '@iptvnator/m3u-state';
 import { provideRouter, Router } from '@angular/router';
 import { keepStartupBar } from '@iptvnator/workspace/shell/util';
-import { Subject } from 'rxjs';
 import { AppStartupStatusComponent } from './app-startup-status.component';
 
 describe('AppStartupStatusComponent', () => {
@@ -122,61 +116,6 @@ describe('AppStartupStatusComponent', () => {
                 fixture.nativeElement.querySelector('.startup-brand')
             ).not.toBeNull();
         });
-    });
-
-    // 5-LANCEMENT-COMPTEURS-REMONTES-F2: drawn before the language file was
-    // read, the box grew by 445 px under the eye once its words came.
-    describe('before its words are there', () => {
-        const start = () => {
-            const words = new Subject<TranslationObject>();
-            TestBed.overrideProvider(TranslateLoader, {
-                useValue: { getTranslation: () => words },
-            });
-            TestBed.inject(TranslateService).use('fr');
-            const fixture = TestBed.createComponent(AppStartupStatusComponent);
-            fixture.detectChanges();
-            const box = (): HTMLElement | null =>
-                fixture.nativeElement.querySelector('.startup-box');
-            return { fixture, words, box };
-        };
-
-        it('draws the Accueil alone, then the box with its words at once', () => {
-            const { fixture, words, box } = start();
-            expect(
-                fixture.nativeElement.querySelector(
-                    '[role="status"] .startup-outline'
-                )
-            ).not.toBeNull();
-            expect(box()).toBeNull();
-            words.next({
-                STARTUP: {
-                    PREPARING: 'Préparation',
-                    STEP_SOURCES: 'Comptes',
-                    STEP_SETTINGS: 'Réglages',
-                },
-            });
-            words.complete();
-            fixture.detectChanges();
-            expect(box()?.querySelector('h1')?.textContent).toBe('Préparation');
-            expect(
-                Array.from(box()?.querySelectorAll('li') ?? []).map((li) =>
-                    li.textContent?.trim()
-                )
-            ).toEqual(['Comptes', 'Réglages']);
-        });
-
-        it.each(['late', 'checkingDatabase'] as const)(
-            'keeps the box once the wait is long, words or not (%s)',
-            (why) => {
-                const { fixture, box } = start();
-                fixture.componentInstance[why].set(true);
-                fixture.detectChanges();
-                expect(box()?.querySelector('p')).not.toBeNull();
-                expect(box()?.querySelectorAll('button')).toHaveLength(
-                    why === 'late' ? 1 : 0
-                );
-            }
-        );
     });
 
     // 3R-DEMARRAGE-ET-SECOURS-TROP-DE-VIDE-F5 (C588 B; Hugo, 19 Dec

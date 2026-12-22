@@ -3,7 +3,6 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { StreamFormat, VideoPlayer } from '@iptvnator/shared/interfaces';
-import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 
 const WEB_PLAYER_SHARED_CONTROLS_LABEL =
@@ -218,45 +217,6 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(
             queryByTestId('fullscreen-channel-panel-setting')
         ).not.toBeNull();
-    });
-
-    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse nor C key.
-    it('says how the fullscreen list opens: the mouse on the PC, the finger on a phone', () => {
-        const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
-        const said = (phone: boolean) => {
-            Object.defineProperty(globalThis, 'matchMedia', {
-                configurable: true,
-                value: (query: string) => ({
-                    matches: phone && query === TOUCH_PHONE_MEDIA,
-                    addEventListener: jest.fn(),
-                    removeEventListener: jest.fn(),
-                }),
-            });
-            const form = createForm();
-            form.get('webPlayerSharedControls')?.setValue(true);
-            const own = TestBed.createComponent(
-                SettingsPlaybackSectionComponent
-            );
-            own.componentRef.setInput('form', form);
-            own.componentRef.setInput('streamFormatEnum', StreamFormat);
-            own.detectChanges();
-            const text = (own.nativeElement as HTMLElement)
-                .querySelector('[data-setting-id="fullscreen-channel-panel"] p')
-                ?.textContent?.trim();
-            own.destroy();
-            return text;
-        };
-        try {
-            expect(said(true)).toBe(
-                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE'
-            );
-            expect(said(false)).toBe(
-                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION'
-            );
-        } finally {
-            if (kept) Object.defineProperty(globalThis, 'matchMedia', kept);
-            else delete (globalThis as Partial<typeof globalThis>).matchMedia;
-        }
     });
 
     it('hides the fullscreen channel panel toggle for a web player on the legacy vendor chrome', () => {
