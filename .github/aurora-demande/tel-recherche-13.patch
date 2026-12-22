@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/folded-text-filter.util.ts b/libs/shared/interfaces/src/lib/folded-text-filter.util.ts
+index db75bc9..6b15d01 100644
+--- a/libs/shared/interfaces/src/lib/folded-text-filter.util.ts
++++ b/libs/shared/interfaces/src/lib/folded-text-filter.util.ts
+@@ -298,7 +298,7 @@ export function createFoldedTextFilter<T>(
+         }
+         const place = waiting.indexOf(from);
+         if (place >= 0) {
+-            waiting[place] = to;
++            waiting.splice(place, 1);
+         }
+     };
+     return filter;

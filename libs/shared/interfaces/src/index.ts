@@ -83,7 +83,6 @@ export * from './lib/vod-source-language.util';
 export * from './lib/vod-source-match-key.util';
 export * from './lib/xtream-category.interface';
 export * from './lib/xtream-code-actions';
-export * from './lib/xtream-content-columns.util';
 export * from './lib/xtream-detail-answers.interface';
 export * from './lib/xtream-item.interface';
 export * from './lib/xtream-live-stream.interface';
