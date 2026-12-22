@@ -193,6 +193,7 @@ class FakeHls {
     });
     readonly loadSource = jest.fn();
     readonly startLoad = jest.fn();
+    readonly stopLoad = jest.fn();
     readonly recoverMediaError = jest.fn();
     readonly swapAudioCodec = jest.fn();
     media: { currentTime: number; played?: TimeRanges } | null = {
@@ -281,6 +282,72 @@ describe('HlsFatalRecovery', () => {
     it('lets the panel show a failure before anything played', () => {
         const { recovery } = setup();
         expect(recovery.handle(fragLost)).toBe(false);
+    });
+
+    // 3R-HLS-MORCEAU-REFUSE-ATTENTE-31S-F4: 31 s of black picture, and no end
+    // to it when the live playlist moved on.
+    describe('a segment refused before anything played', () => {
+        /** Refused at each of hls.js's own tries; the time (ms) it is given
+         * up at, if it is. */
+        function givenUpAt(
+            code: number,
+            test = setup(),
+            errorAction?: {
+                action: number;
+                flags: number;
+                nextAutoLevel?: number;
+            }
+        ): number | undefined {
+            let at = 0;
+            for (const time of [0, 1_000, 3_000, 7_000, 15_000, 23_000]) {
+                test.advance(time - at);
+                at = time;
+                const refused = {
+                    ...fragLost,
+                    fatal: false,
+                    response: { ...fragLost.response, code },
+                    errorAction,
+                };
+                expect(test.recovery.handle(refused)).toBe(false);
+                expect(test.hls.stopLoad).toHaveBeenCalledTimes(
+                    refused.fatal ? 1 : 0
+                );
+                if (refused.fatal) return time;
+            }
+            return undefined;
+        }
+
+        it.each([401, 403, 410])(
+            'goes to the panel after about 3 s, like a refused playlist (%s)',
+            (code) => {
+                expect(givenUpAt(code)).toBe(3_000);
+                expect(givenUpAt(code, setup(false))).toBe(3_000);
+            }
+        );
+
+        it('has the time to be written when it is missing (404)', () => {
+            expect(givenUpAt(404)).toBe(15_000);
+        });
+
+        it.each([408, 425, 429, 500, 503, 0])(
+            'stays with hls.js when the answer may change (%s)',
+            (code) => {
+                expect(givenUpAt(code)).toBeUndefined();
+            }
+        );
+
+        it('stays with hls.js while another quality is asked, or once a segment played', () => {
+            expect(
+                givenUpAt(403, setup(), {
+                    action: 2,
+                    flags: 0,
+                    nextAutoLevel: 0,
+                })
+            ).toBeUndefined();
+            const playing = setup();
+            playing.hls.emit(Hls.Events.FRAG_BUFFERED);
+            expect(givenUpAt(403, playing)).toBeUndefined();
+        });
     });
 
     it('counts reloads only until a segment plays again', () => {

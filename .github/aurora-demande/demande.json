@@ -1,25 +1,97 @@
 {
- "source": "38cc3dd95938dcf0685e1fce3a18e6eb280f3518",
+ "source": "2d4b9d5817f9b5666818596cd619e945814c4c73",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-live-view.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/icon-button-names.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "rp1-31",
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
+   "id": "rp1-0",
+   "e2e": "apps/web-e2e/src/aurora-live-view.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "en français : « Ajouter une ligne » en ajoute deux",
+   "nom": "R24 vue-fausse : le document rechargé 6 s plus tard, l’attente à 5 s",
    "lieu": {
-    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
-    "de": 708,
-    "a": 752
+    "fichier": "apps/web-e2e/src/aurora-live-view.e2e.ts",
+    "de": 106,
+    "a": 119
    }
+  },
+  {
+   "id": "rp1-1",
+   "e2e": "apps/web-e2e/src/aurora-live-view.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "R24 vue-témoin (doit PASSER) : la même lenteur, l’attente à 30 s",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-live-view.e2e.ts",
+    "de": 106,
+    "a": 119
+   }
+  },
+  {
+   "id": "rp1-2",
+   "e2e": "apps/web-e2e/src/icon-button-names.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "R24 icones-fausse : chaque requête Xtream 3 s plus tard, sans importFini",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/icon-button-names.e2e.ts",
+    "de": 142,
+    "a": 184
+   }
+  },
+  {
+   "id": "rp1-3",
+   "e2e": "apps/web-e2e/src/icon-button-names.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "R24 icones-témoin (doit PASSER) : la même lenteur, importFini gardé",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/icon-button-names.e2e.ts",
+    "de": 142,
+    "a": 184
+   }
+  }
+ ],
+ "tours": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-live-view.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 18,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/icon-button-names.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 142,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 387,
+   "fois": 20,
+   "workers": 2
   }
  ]
 }

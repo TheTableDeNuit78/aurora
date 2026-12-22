@@ -56,6 +56,23 @@ export function verifier(d) {
 }
 
 /**
+ * Le message d'une chute, en 400 lettres. Un lancement raté (electron.launch) les perdait toutes dans sa ligne de commande : à sa
+ * place, le code de sortie du programme et ses dernières lignes.
+ */
+export function direMessage(texte) {
+    const l = sansCouleurs(texte).split('\n').filter((x) => x.trim());
+    if (!l.some((x) => x.includes('<launching>'))) return l.slice(0, 4).join(' | ').slice(0, 400);
+    const sortie = /exitCode=(\w+), signal=(\w+)/.exec(texte);
+    const code = sortie?.[1] === 'null' ? `signal ${sortie[2]}` : sortie && `code ${sortie[1]}${+sortie[1] > 255 ? ` (0x${(+sortie[1]).toString(16)})` : ''}`;
+    const lignes = l.slice(1)
+        .filter((x) => !/<launch(ing|ed)>|did exit|temporary directories cleanup|^\s*(Browser logs|Call log):\s*$/.test(x))
+        .map((x) => x.replace(/^\s*(- )?(\[pid=\d+\])?(\[(out|err)\])?\s*/, '').slice(0, 130))
+        .filter(Boolean);
+    const fin = [...new Set(lignes)].slice(-2).join(' | ');
+    return `${l[0].slice(0, 100)} | ${code ? `sorti : ${code}` : 'sortie pas dite'} | ${fin || 'le programme n\'a rien écrit'}`.slice(0, 400);
+}
+
+/**
  * Les essais d'un results.json de Playwright, par fichier : joués, sautés, chaque tombé avec ses lignes et son message, les flous
  * (tombés une fois, verts au rejeu), et la ligne où commence chaque essai.
  */
@@ -84,8 +101,7 @@ export function lire(json) {
                         lignes.push({ fichier: m[1], ligne: +m[2] });
                     if (e.location?.file) lignes.push({ fichier: base(e.location.file), ligne: e.location.line });
                 }
-                const message = sansCouleurs(erreurs[0]?.message ?? 'tombé sans message').split('\n').filter((l) => l.trim()).slice(0, 4).join(' | ');
-                passage.tombe = { titre: spec.title, lignes, message: message.slice(0, 400) };
+                passage.tombe = { titre: spec.title, lignes, message: direMessage(erreurs[0]?.message ?? 'tombé sans message') };
                 f.tombes.push(passage.tombe);
             }
         }
@@ -131,12 +147,13 @@ export function jugerTours(x, r) {
         chauffe && `avant eux, ${chauffe} tour(s) de chauffe, ${froids.filter((p) => p.tombe).length} tombé(s)`,
     ].filter(Boolean).join(' ; ');
     if (tombes.length) {
+        // le rang du tour : tombé au 1er, c'est la machine encore froide ; au 14e, l'essai
         const vus = new Map();
-        for (const { tombe: t } of tombes) {
-            const l = `${t.titre} (${ou(t)}) — ${t.message}`;
-            vus.set(l, (vus.get(l) ?? 0) + 1);
+        for (const p of tombes) {
+            const l = `${p.tombe.titre} (${ou(p.tombe)}) — ${p.tombe.message}`;
+            vus.set(l, [...(vus.get(l) ?? []), comptes.indexOf(p) + 1]);
         }
-        return { etat: 'rouge', dit: `${nom}, ${tombes.length} tour(s) tombé(s) sur ${comptes.length} (${charge})\n${[...vus].slice(0, 6).map(([l, n]) => `   ✘ ${n} fois : ${l}`).join('\n')}` };
+        return { etat: 'rouge', dit: `${nom}, ${tombes.length} tour(s) tombé(s) sur ${comptes.length} (${charge})\n${[...vus].slice(0, 6).map(([l, n]) => `   ✘ ${n.length} fois (tour ${n.slice(0, 8).join(', ')}) : ${l}`).join('\n')}` };
     }
     if (tous.length !== voulus || tous.some((p) => p.saute))
         return { etat: 'panne', dit: `${nom}, ${tous.filter((p) => !p.saute).length} tour(s) joué(s) sur ${voulus} (${charge})` };

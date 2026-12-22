@@ -903,6 +903,7 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
     await expect(viewport).toBeFocused();
 
     const row = viewport.locator('.channel-name').first();
+    const firstName = await row.innerText();
     await row.click();
     await expect(viewport).toBeFocused();
     await page.keyboard.press('PageDown');
@@ -918,6 +919,9 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
     await waitForScrollIdle(viewport);
     await page.keyboard.press('Home');
     await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
+    // The scroll is back before its rows: until the next frame the list still
+    // holds the ones below, and the focus given to one leaves with it.
+    await expect(row).toHaveText(firstName);
     await firstAction.focus();
     await page.keyboard.press('Space');
     await expect(page.locator('app-web-player-view')).toBeVisible();

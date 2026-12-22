@@ -77,6 +77,13 @@ async function places(page: Page) {
     });
 }
 
+/** « Tout » de nouveau choisi, la page remontée sur sa vitrine. */
+async function revenirATout(page: Page): Promise<void> {
+    await page.getByTestId('catalog-category-pill').first().tap();
+    await expect(page.getByTestId('catalog-result-scope')).toHaveText('· Tout');
+    await defiler(page, 0);
+}
+
 /** La grille défilée à `top` (sa vitrine et son en-tête dedans). */
 async function defiler(page: Page, top: number): Promise<void> {
     await page
@@ -172,80 +179,80 @@ test.describe('@telephone Films : une liste neuve sous les filtres (4-11)', () =
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    test('une autre catégorie, la page descendue : la liste commence sous les filtres, pas sur la vitrine', async ({
+    test('une autre catégorie ne bouge pas la page sur sa vitrine ; descendue, une catégorie ou un mot cherché commence sous les filtres', async ({
         page,
     }) => {
+        test.setTimeout(120_000);
         await ouvrirFilms(page);
-        // Descendue jusqu'à garder « Catégories (N) » à l'écran : la vitrine
-        // passée, l'en-tête au ras du haut.
-        const avant = await places(page);
-        expect(avant.vitrine).not.toBeNull();
-        expect(avant.entete).not.toBeNull();
-        await defiler(page, Math.round((avant.entete?.haut ?? 0) + 24));
-        await expect(
-            page.getByTestId('catalog-category-pills-all-list')
-        ).toBeInViewport();
 
-        await choisirUneCategorie(page, 'la plus grande');
+        await test.step('la page encore sur sa vitrine : une autre catégorie ne la bouge pas', async () => {
+            await defiler(page, 0);
 
-        // La capture même rouge : « avant », l'ancien code remonte la vitrine.
-        try {
-            await sousLesFiltres(page);
-        } finally {
-            await capture(page, 'CATEGORIE');
-        }
-    });
+            await choisirUneCategorie(page, 1);
 
-    test('un mot cherché, la page descendue : la vitrine partie, la liste sous les filtres', async ({
-        page,
-    }) => {
-        await ouvrirFilms(page);
-        const avant = await places(page);
-        await defiler(page, Math.round((avant.entete?.haut ?? 0) + 24));
-        const champ = page.getByTestId('catalog-list-search');
-        await expect(champ).toBeInViewport();
-
-        // `catalog-list-search` est l'<input> lui-même.
-        await champ.fill('a');
-        await expect(page).toHaveURL(/[?&]q=a\b/);
-
-        // Plus de vitrine pendant une recherche (D558) : le titre seul
-        // au-dessus des filtres, et ceux-ci en haut.
-        await expect(page.locator('lib-catalog-hero')).toHaveCount(0);
-        try {
+            // Ni en haut forcé ni plus bas : là où elle était.
             await expect
-                .poll(async () => {
-                    const p = await places(page);
-                    return (
-                        p.entete !== null &&
-                        p.carte !== null &&
-                        p.entete.haut >= -1 &&
-                        p.entete.haut <= 80 &&
-                        p.carte.haut >= p.entete.bas - 1 &&
-                        p.carte.haut < TELEPHONE.height / 2
-                    );
-                })
-                .toBe(true);
-        } finally {
-            await capture(page, 'RECHERCHE');
-        }
-    });
+                .poll(() =>
+                    page.locator('app-grid-list').evaluate((g) => g.scrollTop)
+                )
+                .toBe(0);
+            await expect(page.locator('lib-catalog-hero')).toBeInViewport();
+            await capture(page, 'VITRINE');
+        });
 
-    test('la page encore sur sa vitrine : une autre catégorie ne la bouge pas', async ({
-        page,
-    }) => {
-        await ouvrirFilms(page);
-        await defiler(page, 0);
+        await test.step('une autre catégorie, la page descendue : la liste commence sous les filtres, pas sur la vitrine', async () => {
+            await revenirATout(page);
+            // Descendue jusqu'à garder « Catégories (N) » à l'écran : la vitrine
+            // passée, l'en-tête au ras du haut.
+            const avant = await places(page);
+            expect(avant.vitrine).not.toBeNull();
+            expect(avant.entete).not.toBeNull();
+            await defiler(page, Math.round((avant.entete?.haut ?? 0) + 24));
+            await expect(
+                page.getByTestId('catalog-category-pills-all-list')
+            ).toBeInViewport();
 
-        await choisirUneCategorie(page, 1);
+            await choisirUneCategorie(page, 'la plus grande');
 
-        // Ni en haut forcé ni plus bas : là où elle était.
-        await expect
-            .poll(() =>
-                page.locator('app-grid-list').evaluate((g) => g.scrollTop)
-            )
-            .toBe(0);
-        await expect(page.locator('lib-catalog-hero')).toBeInViewport();
-        await capture(page, 'VITRINE');
+            // La capture même rouge : « avant », l'ancien code remonte la vitrine.
+            try {
+                await sousLesFiltres(page);
+            } finally {
+                await capture(page, 'CATEGORIE');
+            }
+        });
+
+        await test.step('un mot cherché, la page descendue : la vitrine partie, la liste sous les filtres', async () => {
+            await revenirATout(page);
+            const avant = await places(page);
+            await defiler(page, Math.round((avant.entete?.haut ?? 0) + 24));
+            const champ = page.getByTestId('catalog-list-search');
+            await expect(champ).toBeInViewport();
+
+            // `catalog-list-search` est l'<input> lui-même.
+            await champ.fill('a');
+            await expect(page).toHaveURL(/[?&]q=a\b/);
+
+            // Plus de vitrine pendant une recherche (D558) : le titre seul
+            // au-dessus des filtres, et ceux-ci en haut.
+            await expect(page.locator('lib-catalog-hero')).toHaveCount(0);
+            try {
+                await expect
+                    .poll(async () => {
+                        const p = await places(page);
+                        return (
+                            p.entete !== null &&
+                            p.carte !== null &&
+                            p.entete.haut >= -1 &&
+                            p.entete.haut <= 80 &&
+                            p.carte.haut >= p.entete.bas - 1 &&
+                            p.carte.haut < TELEPHONE.height / 2
+                        );
+                    })
+                    .toBe(true);
+            } finally {
+                await capture(page, 'RECHERCHE');
+            }
+        });
     });
 });

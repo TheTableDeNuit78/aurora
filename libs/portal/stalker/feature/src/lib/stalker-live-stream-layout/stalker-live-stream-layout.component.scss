@@ -4,6 +4,7 @@
 @use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
 
 @include portal.live-layout;
+@include portal.live-layout-sidebar-blocks;
 @include portal.live-layout-phone-player;
 
 .category-content-header {

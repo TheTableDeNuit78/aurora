@@ -468,6 +468,11 @@ test('@web @m3u channel scrolling keeps focus after selection', async ({
     await waitForScrollIdle(viewport);
     await page.keyboard.press('Home');
     await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
+    // The scroll is back before its rows: until the next frame the list still
+    // holds the ones below, and the focus given to one leaves with it.
+    await expect(viewport.locator('.channel-name').first()).toHaveText(
+        /Station 1$/
+    );
     await pressTab(page, browserName);
     await expect(
         viewport.locator('button.channel-content').first()
