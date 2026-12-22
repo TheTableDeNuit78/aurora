@@ -60,7 +60,7 @@ export class FullscreenEpisodePanelComponent {
     /**
      * Stills whose image request failed. A provider URL that 404s (or an
      * offline machine) must not leave a broken-image frame: the row falls
-     * back to the number it would have had without a still.
+     * back to the numeral tile it would have had without a still.
      */
     readonly failedStills = signal<ReadonlySet<number>>(new Set());
 
@@ -204,11 +204,6 @@ export class FullscreenEpisodePanelComponent {
 
     hasStill(item: FullscreenEpisodePanelItem): boolean {
         return item.thumbnailUrl !== null && !this.failedStills().has(item.id);
-    }
-
-    /** « 02 », as the series sheet writes an episode's number. */
-    twoDigits(episodeNumber: number): string {
-        return String(episodeNumber).padStart(2, '0');
     }
 
     onEpisodeClick(item: FullscreenEpisodePanelItem): void {

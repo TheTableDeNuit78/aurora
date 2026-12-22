@@ -51,30 +51,6 @@ describe('EPG source settings synchronization', () => {
         );
     });
 
-    // Hugo, 20 Dec 2026 at 16:19 (case 336): a source added while a channel
-    // plays never gave it its guide, read again before the import's end.
-    it('says when the programmes of a source are in, never before', () => {
-        let progress: (data: { status: string; url: string }) => void = () =>
-            undefined;
-        window.electron = {
-            onEpgProgress: (callback: typeof progress) => (progress = callback),
-        } as unknown as typeof window.electron;
-        const service = Injector.create({
-            providers: [EpgPreferencesService, EpgSourceSettingsService],
-        }).get(EpgSourceSettingsService);
-        const imported = jest.fn();
-        service.imported$.subscribe(imported);
-
-        for (const status of ['queued', 'loading', 'error', 'cancelled'])
-            progress({ status, url: 'https://example.com/guide.xml' });
-        expect(imported).not.toHaveBeenCalled();
-
-        progress({ status: 'complete', url: 'https://example.com/guide.xml' });
-        expect(imported.mock.calls).toEqual([
-            ['https://example.com/guide.xml'],
-        ]);
-    });
-
     it('resumes only fetch-eligible sources without discarding ownership of historical local paths', async () => {
         const declaredLocal = '/tmp/playlist-declared-guide.xml';
         const manualLocal = '/tmp/user-selected-guide.xml';

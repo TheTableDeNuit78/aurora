@@ -132,4 +132,11 @@ export class FavoritesButtonComponent {
             }
         );
     }
+
+    forceRefresh() {
+        // Exposed for callers that need manual refresh after external updates.
+        if (this.stalkerStore.currentPlaylist()?._id) {
+            this.favoritesChanged$.next();
+        }
+    }
 }

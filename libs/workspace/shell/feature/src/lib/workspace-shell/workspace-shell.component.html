@@ -1,16 +1,10 @@
 @let drawerOpen = facade.showContextPanel() && contextDrawer.isOpen();
-<!-- On a phone held upright, Films' and Séries' drawer is their category
-     page (T-CATEGORIES): it stops above the bottom bar, which stays usable,
-     as its mock-up. -->
-@let categoryPage = drawerOpen && catalogShowcase() && phone();
 
 <div
-    #workspaceShellRoot
     class="workspace-shell"
     [class.content-under-bar]="contentUnderBar()"
     [class.catalog-showcase]="catalogShowcase()"
     [class.catalog-showcase--fixed]="catalogShowcase() && catalogFixedLead()"
-    [class.sheet-under-bar]="sheetUnderBar()"
     [style.--catalog-lead-height]="
         catalogShowcase() ? catalogLeadHeight() : null
     "
@@ -19,6 +13,7 @@
     "
     appPlaylistDropZone
     #dropZone="playlistDropZone"
+    [appTrafficLightsClearance]="facade.isMacOS"
 >
     <app-playlist-drop-overlay [state]="dropZone.overlayState()" />
     @if (facade.showXtreamImportOverlay()) {
@@ -36,29 +31,18 @@
          header goes inside it, after the screens. An account is chosen on
          Comptes, from its card: the switcher that headed "More" left it for
          good (Hugo, 29 Nov 2026 at 20:42, C215 a). -->
-    <!-- Over the content only where something passes under the bar: not on
-         Direct, nor on Films before its page scrolls under it
-         (`catalogUnderBar`). The bar rests there, as on the pages below it
-         (Hugo, 1 Dec 2026 at 14:13: « Direct il y a encore un bloc noir » ;
-         C263 a ; C276 a). -->
-    <!-- A phone's titled screen (« ‹ Favoris », T-ENTETE 2nd step): the
-         bar names it, and « ‹ » leads to its parent when no history is
-         behind it. A drawer keeps its button beside it (Comptes with M3U
-         lists only; an Xtream account folds it, `showsAccountPoster`).
-         The phone's search page (3R-TEL-LOUPE-DROITE) is drawn as one:
-         Back and the field alone. Its magnifier opens what Enter opens. -->
     <app-workspace-shell-rail
         [attr.inert]="drawerOpen ? '' : null"
-        [overContent]="barOverContent()"
+        [isMacOS]="facade.isMacOS"
+        [overContent]="contentUnderBar() || catalogShowcase()"
         [overShowcase]="barOverShowcase()"
         [tabs]="bar.tabs()"
         [activeTab]="bar.activeTab()"
         [moreLinks]="bar.moreLinks()"
         [downloadsCount]="facade.activeDownloadsCount()"
         [isSettingsRoute]="facade.isSettingsRoute()"
-        [hasPageBack]="bar.pageBack() !== null"
-        [pageTitled]="bar.phoneTitle() !== null || bar.phoneSearchScreen()"
         (tabSelected)="bar.open($event)"
+        (shortcutsRequested)="keyboardShortcuts.openShortcutsDialog()"
     >
         <app-workspace-shell-header
             #workspaceHeader
@@ -66,25 +50,24 @@
             [searchQuery]="facade.searchQuery()"
             [canUseSearch]="facade.canUseSearch()"
             [searchPlaceholder]="facade.searchPlaceholder()"
+            [searchScopeLabel]="facade.searchScopeLabel()"
             [searchStatusLabel]="facade.searchStatusLabel()"
+            [canClearCategoryScope]="facade.canClearCategoryScope()"
             [headerShortcut]="facade.headerShortcut()"
             [headerSidebarToggle]="facade.headerSidebarToggle()"
             [hasNoPlaylists]="facade.hasNoPlaylists()"
             [isSettingsRoute]="facade.isSettingsRoute()"
             [searchOwnedByPage]="facade.isSettingsRoute()"
-            [phoneTitle]="bar.phoneTitle()"
-            [phoneAction]="bar.phoneAction()"
-            [searchOpensPage]="
-                facade.searchCapability().advancedRouteTarget !== null
-            "
-            [phoneSearchScreen]="bar.phoneSearchScreen()"
             [showContextDrawerToggle]="facade.hasContextPanelContent()"
             [isContextDrawerOpen]="drawerOpen"
-            (backRequested)="bar.runPhoneParentBack() || facade.goBack()"
+            [contextDrawerToggleAriaKey]="facade.contextDrawerLabelKeys().aria"
+            [contextDrawerTooltipKey]="facade.contextDrawerLabelKeys().tooltip"
+            (backRequested)="facade.goBack()"
             (contextDrawerToggleRequested)="contextDrawer.toggle()"
+            (clearCategoryScopeRequested)="facade.clearCategoryScope()"
             (searchChanged)="facade.onSearchInput($event)"
             (searchSubmitted)="facade.onSearchEnter($event)"
-            (searchPageRequested)="facade.onSearchEnter('')"
+            (commandPaletteRequested)="facade.openCommandPalette()"
             (headerShortcutRequested)="facade.runHeaderShortcut()"
             (headerSidebarToggleRequested)="facade.toggleLiveSidebar()"
         />
@@ -103,9 +86,7 @@
             <!-- Phone-only (CSS-hidden above 640px): tapping the scrim is
                  one of the two ways to close the drawer, so it renders
                  whenever the drawer is open. -->
-            <!-- The phone's category page covers the page whole: no scrim,
-                 which would catch the bottom bar's taps. -->
-            @if (drawerOpen && !categoryPage) {
+            @if (drawerOpen) {
                 <div
                     class="context-drawer-backdrop"
                     data-test-id="context-drawer-backdrop"
@@ -124,20 +105,19 @@
                 [hidden]="!facade.showContextPanel()"
                 [attr.inert]="facade.showContextPanel() ? null : ''"
                 [class.drawer-open]="drawerOpen"
-                [class.category-page]="catalogShowcase() && phone()"
                 [cdkTrapFocus]="drawerOpen"
                 [cdkTrapFocusAutoCapture]="drawerOpen"
                 [attr.role]="drawerOpen ? 'dialog' : null"
-                [attr.aria-modal]="drawerOpen && !categoryPage ? 'true' : null"
+                [attr.aria-modal]="drawerOpen ? 'true' : null"
                 [attr.aria-label]="
                     drawerOpen
-                        ? ('WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOOLTIP'
-                          | translate)
+                        ? (facade.contextDrawerLabelKeys().tooltip | translate)
                         : null
                 "
                 [variant]="facade.contextPanel()"
                 [context]="facade.currentContext()"
                 [section]="facade.currentSection()"
+                [hasPlaylists]="!facade.hasNoPlaylists()"
                 [showcase]="catalogShowcase()"
             />
         }
@@ -146,9 +126,9 @@
              shadow without clipping; the scroller inside clips to a
              rectangle (see the stylesheet for why). -->
         <div class="workspace-content-frame">
-            <!-- No network at all (4-29): a row of its own above the
-                 scroller, so full-height pages keep their height. -->
-            <app-workspace-shell-offline-banner />
+            <!-- Self-hosted server storage offline: a row of its own above
+                 the scroller, so full-height pages keep their height. -->
+            <app-workspace-shell-server-banner />
             <!-- tabindex="-1": programmatic focus target for the drawer-close
                  fallback when the toggle is gone (navigated to a route without
                  a context panel); not in the Tab order. -->
@@ -158,31 +138,24 @@
                 tabindex="-1"
                 [attr.inert]="drawerOpen ? '' : null"
             >
-                <!-- 4-30: a page whose view throws shows the rescue screen
-                     in its place, the bars alive around it; « Réessayer »
-                     and any navigation give a new outlet, which shows the
-                     route the router kept. -->
-                @boundary {
-                    <router-outlet />
-                } @error (let error = $error, reset = $reset) {
-                    <app-workspace-page-rescue
-                        [error]="error"
-                        [reset]="reset"
-                    />
-                }
+                <router-outlet />
             </main>
         </div>
     </div>
 
-    <!-- The phone's bottom bar (M0): Accueil, Direct, Films, Séries at the
-         thumb, wired as the top bar's tabs. Only on a phone held upright:
-         on the PC the frame stays as it was. -->
-    @if (phone()) {
-        <app-workspace-shell-bottom-bar
-            [attr.inert]="drawerOpen && !categoryPage ? '' : null"
-            [tabs]="bar.tabs()"
-            [activeTab]="bar.activeTab()"
-            (tabSelected)="contextDrawer.close(); bar.open($event)"
-        />
+    @if (facade.showExternalPlaybackBar()) {
+        @if (facade.externalPlaybackSession(); as session) {
+            <footer
+                class="workspace-now-playing"
+                [attr.inert]="drawerOpen ? '' : null"
+            >
+                <app-external-playback-dock
+                    [session]="session"
+                    (closeClicked)="facade.closeActiveExternalSession()"
+                    (dismissClicked)="facade.dismissActiveExternalSession()"
+                    (artworkClicked)="facade.openActiveExternalSessionTarget()"
+                />
+            </footer>
+        }
     }
 </div>

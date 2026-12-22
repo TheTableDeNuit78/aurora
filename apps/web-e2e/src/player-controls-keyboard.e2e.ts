@@ -1,6 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { pictureForCase } from './case-picture.helpers';
 import { pressTab } from './e2e-helpers';
 import { expect, test } from './fixtures';
 import {
@@ -11,26 +10,19 @@ import {
 } from './player-settings-panel.fixture';
 
 /**
- * Keyboard and assistive-technology access to the shared controls in
- * Aurora: every dock control and every settings choice shows a focus
+ * Keyboard and assistive-technology access to the shared controls in both
+ * app themes: every dock control and every settings choice shows a focus
  * ring in the overlay's own colour, each settings radio group is one Tab
  * stop with arrow-key navigation, the open panel passes axe, its headings
  * stay readable over bright frames, and long German and Russian headings
- * wrap inside the compact sheet. The HTML5 player is used: since C318 c
- * removed ArtPlayer, it offers the fullest panel (subtitle file, size and
- * colour, speed).
- *
- * The shared controls' settings panel: on a wide player the speed chip opens
- * the panel beside the video and a choice applies in place; on a compact
- * player the tune button opens a bottom sheet that a tap on the video
- * dismisses. Runs against the built-in HTML5 player and a local clip so no
- * remote media is involved.
+ * wrap inside the compact sheet. ArtPlayer is used because it offers the
+ * fullest panel (subtitle file, size and colour, speed).
  */
 
 test.use({ serviceWorkers: 'block' });
 
 /** `--pc-text`, the overlay's text colour, as computed styles report it. */
-const RING_COLOR = 'rgb(238, 238, 242)';
+const RING_COLOR = 'rgb(231, 236, 243)';
 const AXE_SOURCE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
 interface FocusStop {
@@ -102,6 +94,12 @@ async function tabUntil(
     return stops;
 }
 
+async function applyTheme(page: Page, theme: 'light' | 'dark') {
+    await page.evaluate((dark) => {
+        document.body.classList.toggle('dark-theme', dark);
+    }, theme === 'dark');
+}
+
 async function expectNoAxeViolations(panel: Locator) {
     await panel.page().evaluate(AXE_SOURCE);
     const violations = await panel.evaluate(async (element) => {
@@ -167,76 +165,28 @@ function headingContrast(panel: Locator) {
     });
 }
 
-test('@web @playback the settings of the player: from the speed chip, from the keyboard, as a sheet on a compact player, then in French', async ({
+test('@web @playback keyboard reaches the dock and the settings radios with a visible ring in both themes', async ({
     page,
     browserName,
 }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(120_000);
     // Chips and the side panel need a player of at least 960px.
     await page.setViewportSize({ width: 1600, height: 1000 });
     await serveClip(page);
-    await selectPlayer(page);
-    const playlistUrl = await importPlaylist(page);
+    await selectPlayer(page, 'ArtPlayer');
+    await importPlaylist(page);
     const { view, video, controls } = await startClip(page);
+    // Park the pointer on the video away from the dock and the panel: a
+    // control that slides in under a resting pointer shows its hover
+    // tooltip, and a visible tooltip spends the next Escape on itself.
+    await view.hover({ position: { x: 24, y: 24 } });
+    const tune = controls.locator(
+        '[data-test-id="player-controls-settings-button"]'
+    );
+    const panel = controls.getByRole('dialog', { name: 'Settings' });
 
-    await test.step('the panel opens from the speed chip and applies in place', async () => {
-        const speedChip = controls.locator(
-            '[data-test-id="player-controls-speed-chip"]'
-        );
-        await expect(speedChip).toContainText('1×');
-        await expect(
-            controls.locator('[data-test-id="player-controls-settings-panel"]')
-        ).toHaveCount(0);
-
-        await speedChip.click();
-        const panel = controls.getByRole('dialog', { name: 'Settings' });
-        await expect(panel).toBeVisible();
-        await expect(panel).not.toHaveClass(/player-controls__settings--sheet/);
-        await expect(controls.locator('.player-controls__bar')).toHaveClass(
-            /player-controls__bar--panel-open/
-        );
-        // Chips fold away while the panel is open; the tune button lights up.
-        await expect(speedChip).toHaveCount(0);
-        const tune = controls.locator(
-            '[data-test-id="player-controls-settings-button"]'
-        );
-        await expect(tune).toHaveAttribute('aria-expanded', 'true');
-        await expect(tune).toHaveClass(/player-controls__tune--active/);
-        await pictureForCase(tune, 'ROUE-VIOLETTE-allumee');
-        await pictureForCase(controls, 'ROUE-VIOLETTE-lecteur');
-
-        await panel.getByRole('radio', { name: '1.5×', exact: true }).click();
-        await expect
-            .poll(() =>
-                video.evaluate((el: HTMLVideoElement) => el.playbackRate)
-            )
-            .toBe(1.5);
-        // The choice keeps the panel open for comparison…
-        await expect(panel).toBeVisible();
-
-        // …and Escape closes it; the chip now reads the modified value.
-        await page.keyboard.press('Escape');
-        await expect(panel).toHaveCount(0);
-        await expect(controls.locator('.player-controls__bar')).not.toHaveClass(
-            /player-controls__bar--panel-open/
-        );
-        await expect(
-            controls.locator('[data-test-id="player-controls-speed-chip"]')
-        ).toContainText('1.5×');
-        await expect(
-            controls.locator('[data-test-id="player-controls-speed-chip"]')
-        ).toHaveClass(/player-controls__chip--modified/);
-    });
-
-    await test.step('the keyboard reaches the dock and the settings radios with a visible ring', async () => {
-        // Park the pointer on the video away from the dock and the panel: a
-        // control that slides in under a resting pointer shows its hover
-        // tooltip, and with nothing open that tooltip takes the next Escape.
-        await view.hover({ position: { x: 24, y: 24 } });
-        const tune = controls.locator(
-            '[data-test-id="player-controls-settings-button"]'
-        );
-        const panel = controls.getByRole('dialog', { name: 'Settings' });
+    for (const theme of ['light', 'dark'] as const) {
+        await applyTheme(page, theme);
 
         // --- The dock, from the timeline to the last control. -------------
         await controls
@@ -245,7 +195,7 @@ test('@web @playback the settings of the player: from the speed chip, from the k
         const dockButtons = (
             await tabUntil(page, browserName, { within: 'app-player-controls' })
         ).filter((stop) => stop.iconButton);
-        // Every icon button wears the ring in Aurora.
+        // Every icon button wears the ring, whatever the app theme.
         expect(dockButtons.map((stop) => stop.outline)).toEqual(
             dockButtons.map(() => 'solid 2px')
         );
@@ -271,7 +221,7 @@ test('@web @playback the settings of the player: from the speed chip, from the k
         await expect(tune).toBeFocused();
         await expect(tune).toHaveAttribute('aria-haspopup', 'dialog');
         await page.screenshot({
-            path: test.info().outputPath('aurora-dock-focus.png'),
+            path: test.info().outputPath(`${theme}-dock-focus.png`),
         });
         await page.keyboard.press('Enter');
         await expect(panel).toBeVisible();
@@ -370,7 +320,7 @@ test('@web @playback the settings of the player: from the speed chip, from the k
         ).toEqual([]);
         await expectNoAxeViolations(panel);
         await page.screenshot({
-            path: test.info().outputPath('aurora-panel-focus.png'),
+            path: test.info().outputPath(`${theme}-panel-focus.png`),
         });
 
         // Focus is on a speed radio, which has no tooltip. Material spends
@@ -380,88 +330,22 @@ test('@web @playback the settings of the player: from the speed chip, from the k
         await page.keyboard.press('Escape');
         await expect(panel).toHaveCount(0);
         await expect(tune).toBeFocused();
-    });
+    }
+});
 
-    // C629: the player used to wait 250 ms for a second click, so a slower
-    // double-click went fullscreen and left the film paused.
-    await test.step('a click on the picture answers at once; a slow double-click only toggles fullscreen', async () => {
-        const paused = () =>
-            video.evaluate((el: HTMLVideoElement) => el.paused);
-        const fullscreen = () =>
-            page.evaluate(() => !!document.fullscreenElement);
-        // 150 ms per press and per pause: 300 ms from one click to the next.
-        const slowly = { delay: 150 };
-
-        await view.click();
-        // read once: a poll would hide the wait this step is about
-        expect(await paused()).toBe(false);
-        await view.dblclick(slowly);
-        // read once: the second click has already undone the first
-        expect(await paused()).toBe(false);
-        await expect.poll(fullscreen).toBe(true);
-
-        await view.click();
-        // read once: a poll would hide the wait this step is about
-        expect(await paused()).toBe(true);
-        await view.dblclick(slowly);
-        // read once: the second click has already undone the first
-        expect(await paused()).toBe(true);
-        await expect.poll(fullscreen).toBe(false);
-    });
-
-    await test.step('a compact player folds the chips into a tune button with a bottom sheet', async () => {
+// Aurora ships English and French only (Hugo, 16 nov. 2026). German and
+// Russian proved a heading long enough to wrap; French's may fit on one
+// line, so only "never overflows, never covers its control" is required.
+for (const [locale, speedHeading] of [['fr', 'Vitesse de lecture']] as const) {
+    test(`@web @playback settings sheet headings wrap in the ${locale} locale`, async ({
+        page,
+    }) => {
+        test.setTimeout(120_000);
         await page.setViewportSize({ width: 900, height: 700 });
-        // The speed is remembered for the title: 2× since the part above.
-        await expect(controls.locator('.player-controls__bar')).toHaveClass(
-            /player-controls__bar--compact/
-        );
-        await expect(
-            controls.locator('[data-test-id="player-controls-speed-chip"]')
-        ).toHaveCount(0);
+        await serveClip(page);
+        await selectPlayer(page, 'ArtPlayer');
+        const playlistUrl = await importPlaylist(page);
 
-        const tune = controls.locator(
-            '[data-test-id="player-controls-settings-button"]'
-        );
-        await tune.click();
-        const sheet = controls.getByRole('dialog', { name: 'Settings' });
-        await expect(sheet).toBeVisible();
-        await expect(sheet).toHaveClass(/player-controls__settings--sheet/);
-        await expect(controls.locator('.player-controls__bar')).toHaveClass(
-            /player-controls__bar--sheet-open/
-        );
-
-        await sheet.getByRole('radio', { name: '1.5×', exact: true }).click();
-        await expect
-            .poll(() =>
-                view
-                    .locator('video')
-                    .evaluate((el: HTMLVideoElement) => el.playbackRate)
-            )
-            .toBe(1.5);
-        // A modified value shows as a violet dot once the sheet is closed.
-        await sheet.locator('[data-test-id="player-settings-close"]').click();
-        await expect(sheet).toHaveCount(0);
-        await expect(
-            controls.locator('[data-test-id="player-controls-settings-dots"]')
-        ).toHaveCSS('background-color', 'rgb(149, 123, 255)');
-
-        // Reopen and dismiss by tapping the video: the tap closes the sheet
-        // instead of toggling playback.
-        await tune.click();
-        await expect(sheet).toBeVisible();
-        await view.click({ position: { x: 40, y: 40 } });
-        await expect(sheet).toHaveCount(0);
-        await expect(
-            controls.getByRole('button', { name: 'Play', exact: true })
-        ).toBeVisible();
-    });
-
-    // Aurora ships English and French only (Hugo, 16 nov. 2026). German and
-    // Russian proved a heading long enough to wrap; French's may fit on one
-    // line, so only "never overflows, never covers its control" is required.
-    await test.step('the headings of the sheet wrap in the fr locale', async () => {
-        const locale = 'fr';
-        const speedHeading = 'Vitesse de lecture';
         await page.goto('/workspace/settings/general');
         await page.locator('[data-test-id="select-language"]').click();
         await page.locator(`mat-option[data-test-id="${locale}"]`).click();
@@ -470,7 +354,7 @@ test('@web @playback the settings of the player: from the speed chip, from the k
         await expect(save).toBeHidden();
 
         await page.goto(playlistUrl);
-        await startClip(page);
+        const { controls } = await startClip(page);
         await controls
             .locator('[data-test-id="player-controls-settings-button"]')
             .click();
@@ -482,39 +366,45 @@ test('@web @playback the settings of the player: from the speed chip, from the k
             sheet.locator('[data-test-id="player-settings-speed"] h3')
         ).toHaveText(speedHeading);
 
-        const headings = await sheet.evaluate((host) =>
-            Array.from(host.querySelectorAll('h3, h4'), (heading) => {
-                const box = heading.getBoundingClientRect();
-                const control = heading.nextElementSibling;
-                const style = getComputedStyle(heading);
-                return {
-                    text: heading.textContent?.trim(),
-                    overflow: heading.scrollWidth - heading.clientWidth,
-                    // A group heading sits in the sheet's left column,
-                    // beside its control.
-                    intoControl:
-                        heading.tagName === 'H3' && control
-                            ? box.right - control.getBoundingClientRect().left
-                            : 0,
-                    lines: Math.round(
-                        (box.height -
-                            Number.parseFloat(style.paddingTop) -
-                            Number.parseFloat(style.paddingBottom)) /
-                            Number.parseFloat(style.lineHeight)
-                    ),
-                };
-            })
-        );
-        for (const heading of headings) {
-            expect(heading.overflow, heading.text).toBeLessThanOrEqual(0);
-            expect(heading.intoControl, heading.text).toBeLessThanOrEqual(0);
+        for (const theme of ['light', 'dark'] as const) {
+            await applyTheme(page, theme);
+            const headings = await sheet.evaluate((host) =>
+                Array.from(host.querySelectorAll('h3, h4'), (heading) => {
+                    const box = heading.getBoundingClientRect();
+                    const control = heading.nextElementSibling;
+                    const style = getComputedStyle(heading);
+                    return {
+                        text: heading.textContent?.trim(),
+                        overflow: heading.scrollWidth - heading.clientWidth,
+                        // A group heading sits in the sheet's left column,
+                        // beside its control.
+                        intoControl:
+                            heading.tagName === 'H3' && control
+                                ? box.right -
+                                  control.getBoundingClientRect().left
+                                : 0,
+                        lines: Math.round(
+                            (box.height -
+                                Number.parseFloat(style.paddingTop) -
+                                Number.parseFloat(style.paddingBottom)) /
+                                Number.parseFloat(style.lineHeight)
+                        ),
+                    };
+                })
+            );
+            for (const heading of headings) {
+                expect(heading.overflow, heading.text).toBeLessThanOrEqual(0);
+                expect(heading.intoControl, heading.text).toBeLessThanOrEqual(
+                    0
+                );
+            }
+            expect(
+                headings.find((heading) => heading.text === speedHeading)?.lines
+            ).toBeGreaterThanOrEqual(1);
+            await expectNoAxeViolations(sheet);
         }
-        expect(
-            headings.find((heading) => heading.text === speedHeading)?.lines
-        ).toBeGreaterThanOrEqual(1);
-        await expectNoAxeViolations(sheet);
         await page.screenshot({
             path: test.info().outputPath(`${locale}-sheet.png`),
         });
     });
-});
+}

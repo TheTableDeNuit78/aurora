@@ -22,6 +22,7 @@ describe('SettingsSearchFacade', () => {
         search: jest.Mock;
         reveal: jest.Mock;
         visibleEntries: jest.Mock;
+        followEmbeddedMpvSupport: () => () => void;
     };
     let facade: SettingsSearchFacade;
 
@@ -30,6 +31,7 @@ describe('SettingsSearchFacade', () => {
             search: jest.fn(() => [{ entry: best, score: 1 }]),
             reveal: jest.fn(),
             visibleEntries: jest.fn(() => []),
+            followEmbeddedMpvSupport: () => () => undefined,
         };
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],

@@ -14,10 +14,11 @@ export async function prepareSourceInventory(
     response: SourceServerResponse,
     request: SourceRequest
 ) {
+    const local = store.local;
     const observed = new Map(
-        (await store.local.dbGetAppPlaylists()).map(
-            (row) => [row._id, row.sourceSyncRevision] as const
-        )
+        (
+            await (local.dbGetAppPlaylistMetas?.() ?? local.dbGetAppPlaylists())
+        ).map((row) => [row._id, row.sourceSyncRevision] as const)
     );
     // A sibling may have written between the first response and this snapshot.
     // Revalidate only changed polls; ordinary 304 polls never read large rows.

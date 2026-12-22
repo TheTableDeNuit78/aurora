@@ -11,30 +11,16 @@
  * from `URL.origin`, so the authority a request ends up using is always the
  * authority of the URL stored on the playlist. `URL.host` also leaves any
  * `user:pass@` userinfo out, so no credential reaches the key or the log.
- *
- * `{ all: true }`: the renderer saw the PC's network come back — every host's
- * record goes, since what was recorded while it was down said nothing about
- * the portals (3R-PC-BANDEAU-HORS-LIGNE-F5).
  */
 
 import { ipcMain } from 'electron';
 import { CONNECTIVITY_GUARD_RESET } from '@iptvnator/shared/interfaces';
-import {
-    resetAllGuardedHosts,
-    resetGuardedHost,
-} from '../util/host-connectivity-guard';
+import { resetGuardedHost } from '../util/host-connectivity-guard';
 
 export function registerConnectivityGuardHandlers(): void {
     ipcMain.handle(
         CONNECTIVITY_GUARD_RESET,
-        async (
-            _event,
-            payload: { url?: string; all?: boolean } | undefined
-        ) => {
-            if (payload?.all === true) {
-                resetAllGuardedHosts();
-                return { success: true };
-            }
+        async (_event, payload: { url?: string } | undefined) => {
             const url = payload?.url;
             if (!url) {
                 return { success: false };

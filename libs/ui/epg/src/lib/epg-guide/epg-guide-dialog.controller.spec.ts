@@ -7,8 +7,16 @@ import {
     EpgGuideDialogController,
     EpgGuideDialogHost,
 } from './epg-guide-dialog.controller';
+import type {
+    EpgGuideRecordingService,
+    EpgGuideRecordingState,
+} from './epg-guide-recording.service';
 import { EpgGuideSheetService } from './epg-guide-sheet.service';
-import { EpgGuideCatchUp, EpgGuideChannel } from './epg-guide-source';
+import {
+    EpgGuideCatchUp,
+    EpgGuideChannel,
+    EpgGuideRecordingTarget,
+} from './epg-guide-source';
 
 const MINUTE_MS = 60_000;
 const START_MS = Date.UTC(2026, 0, 15, 20, 0);
@@ -358,74 +366,153 @@ describe('EpgGuideDialogController, the sheet beside the image', () => {
     });
 });
 
-// C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la supprimer »):
-// the recordings left Aurora. Even a host that would still hand over a stream
-// to record gets no « Programmer l'enregistrement », in the dialog or in the
-// sheet beside the image, and an old answer naming one does nothing.
-describe('EpgGuideDialogController, without recordings (C125)', () => {
-    function withOldHost(
-        answer: string | undefined,
+// The old guide's « Programmer l'enregistrement » (`GuidePage.tsx:884-893`):
+// the row gives its stream, the service says which button, and the answer
+// schedules or cancels — from the dialog or from the sheet beside the image.
+describe("EpgGuideDialogController, « Programmer l'enregistrement »", () => {
+    const TARGET: EpgGuideRecordingTarget = {
+        url: 'http://stream.example/b.ts',
+        channelName: 'Channel b',
+    };
+
+    function withRecording(
+        target: EpgGuideRecordingTarget | null = TARGET,
+        offsetMinutes = 0,
         sheet?: EpgGuideSheetService
     ) {
-        const open = jest.fn(() => of<string | undefined>(answer));
-        const activate = jest.fn();
-        const recordingTarget = jest.fn(() => ({
-            url: 'http://stream.example/b.ts',
-            channelName: 'Channel b',
-        }));
-        const host = {
+        const open = jest.fn(() => of<string | undefined>(undefined));
+        const recordingTarget = jest.fn(() => target);
+        const state = jest.fn(
+            (picked: EpgGuideRecordingTarget | null): EpgGuideRecordingState =>
+                picked ? 'schedule' : null
+        );
+        const schedule = jest.fn(async () => undefined);
+        const cancel = jest.fn(async () => undefined);
+        const host: EpgGuideDialogHost = {
             rows: () => CHANNELS,
-            offsetMinutes: () => 0,
+            offsetMinutes: () => offsetMinutes,
             focusRow: jest.fn(),
-            activate,
+            activate: jest.fn(),
             catchUp: () => undefined,
             recordingTarget,
         };
         return {
             open,
-            activate,
             recordingTarget,
+            state,
+            schedule,
+            cancel,
             controller: new EpgGuideDialogController(
                 { open } as unknown as EpgProgrammeDialogService,
                 host,
-                sheet
+                sheet,
+                {
+                    state,
+                    schedule,
+                    cancel,
+                } as unknown as EpgGuideRecordingService
             ),
         };
     }
 
     afterEach(() => TestBed.resetTestingModule());
 
-    it('gives the dialog no recording state, to come, on air or aired', () => {
-        for (const when of ['future', 'now', 'past'] as const) {
-            const test = withOldHost(undefined);
-            test.controller.openDetails(CHANNELS[1], block(when, true));
-            expect(test.open).toHaveBeenCalledWith(
-                expect.not.objectContaining({ recording: expect.anything() }),
-                expect.any(AbortSignal)
-            );
-            expect(test.recordingTarget).not.toHaveBeenCalled();
-        }
+    it('gives the dialog the button for the row, with the times the guide shows', () => {
+        const test = withRecording(TARGET, 60);
+        const item = block('future');
+        test.controller.openDetails(CHANNELS[1], item);
+        expect(test.recordingTarget).toHaveBeenCalledWith(CHANNELS[1]);
+        expect(test.state).toHaveBeenCalledWith(TARGET, {
+            program: item.block.program,
+            startMs: START_MS + 60 * MINUTE_MS,
+            stopMs: START_MS + 90 * MINUTE_MS,
+        });
+        expect(test.open).toHaveBeenCalledWith(
+            expect.objectContaining({ recording: 'schedule' }),
+            expect.any(AbortSignal)
+        );
     });
 
-    it('does nothing on an old « schedule-recording » or « cancel-recording » answer', () => {
-        for (const answer of ['schedule-recording', 'cancel-recording']) {
-            const test = withOldHost(answer);
-            expect(() =>
-                test.controller.openDetails(CHANNELS[1], block('future'))
-            ).not.toThrow();
-            expect(test.activate).not.toHaveBeenCalled();
-            expect(test.recordingTarget).not.toHaveBeenCalled();
-        }
+    it('offers it on air too, but never on what already aired', () => {
+        const test = withRecording();
+        test.controller.openDetails(CHANNELS[1], block('now'));
+        expect(test.open).toHaveBeenLastCalledWith(
+            expect.objectContaining({ recording: 'schedule' }),
+            expect.any(AbortSignal)
+        );
+        test.recordingTarget.mockClear();
+        test.controller.openDetails(CHANNELS[1], block('past', true));
+        expect(test.recordingTarget).not.toHaveBeenCalled();
+        expect(test.open).toHaveBeenLastCalledWith(
+            expect.objectContaining({ recording: null }),
+            expect.any(AbortSignal)
+        );
     });
 
-    it('gives the sheet beside the image no recording state either', () => {
+    it('schedules or cancels what the dialog answers, and nothing else', () => {
+        const test = withRecording();
+        test.open.mockReturnValueOnce(of('schedule-recording'));
+        test.controller.openDetails(CHANNELS[1], block('future'));
+        expect(test.schedule).toHaveBeenCalledWith(
+            TARGET,
+            expect.objectContaining({ startMs: START_MS })
+        );
+        test.open.mockReturnValueOnce(of('cancel-recording'));
+        test.controller.openDetails(CHANNELS[1], block('future'));
+        expect(test.cancel).toHaveBeenCalledWith(
+            TARGET,
+            expect.objectContaining({ startMs: START_MS })
+        );
+        test.open.mockReturnValueOnce(of(undefined));
+        test.controller.openDetails(CHANNELS[1], block('future'));
+        expect(test.schedule).toHaveBeenCalledTimes(1);
+        expect(test.cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers nothing for a row without a stream, nor without the service', () => {
+        const test = withRecording(null);
+        test.open.mockReturnValueOnce(of('schedule-recording'));
+        test.controller.openDetails(CHANNELS[1], block('future'));
+        expect(test.open).toHaveBeenCalledWith(
+            expect.objectContaining({ recording: null }),
+            expect.any(AbortSignal)
+        );
+        expect(test.schedule).not.toHaveBeenCalled();
+
+        const open = jest.fn(() => of('schedule-recording'));
+        const bare = new EpgGuideDialogController(
+            { open } as unknown as EpgProgrammeDialogService,
+            {
+                rows: () => CHANNELS,
+                offsetMinutes: () => 0,
+                focusRow: jest.fn(),
+                activate: jest.fn(),
+                catchUp: () => undefined,
+                recordingTarget: () => TARGET,
+            }
+        );
+        expect(() =>
+            bare.openDetails(CHANNELS[1], block('future'))
+        ).not.toThrow();
+        expect(open).toHaveBeenCalledWith(
+            expect.objectContaining({ recording: null }),
+            expect.any(AbortSignal)
+        );
+    });
+
+    it('answers from the sheet beside the image the same way', () => {
         TestBed.configureTestingModule({});
         const sheet = TestBed.inject(EpgGuideSheetService);
         sheet.attach();
-        const test = withOldHost(undefined, sheet);
+        const test = withRecording(TARGET, 0, sheet);
         test.controller.openDetails(CHANNELS[1], block('future'));
         expect(test.open).not.toHaveBeenCalled();
-        expect(sheet.entry()?.data).toBeDefined();
-        expect(sheet.entry()?.data).not.toHaveProperty('recording');
+        expect(sheet.entry()?.data.recording).toBe('schedule');
+        sheet.entry()?.choose('schedule-recording');
+        expect(test.schedule).toHaveBeenCalledWith(
+            TARGET,
+            expect.objectContaining({ startMs: START_MS })
+        );
+        expect(sheet.entry()).toBeNull();
     });
 });

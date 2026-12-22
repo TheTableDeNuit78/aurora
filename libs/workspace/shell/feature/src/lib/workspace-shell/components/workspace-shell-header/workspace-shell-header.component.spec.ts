@@ -2,15 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
+import { of } from 'rxjs';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import {
     WorkspaceBackPhoneSlot,
     WorkspaceBackTarget,
@@ -32,9 +30,9 @@ describe('WorkspaceShellHeaderComponent', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: of(null),
+                        onTranslationChange: of(null),
+                        onDefaultLangChange: of(null),
                         currentLang: 'en',
                         defaultLang: 'en',
                     },
@@ -48,7 +46,6 @@ describe('WorkspaceShellHeaderComponent', () => {
                         MatIcon,
                         MatIconButton,
                         MatTooltip,
-                        OnTouchPipe,
                         TranslatePipe,
                     ],
                 },
@@ -96,63 +93,6 @@ describe('WorkspaceShellHeaderComponent', () => {
         ).not.toBeNull();
     });
 
-    // T-ENTETE, 2nd step (Hugo, 7 Dec 2026 at 19:53, #2170): a phone's titled
-    // screen writes its name after Back, without the magnifier (`favoris.html`).
-    it("writes a phone's titled screen name and drops the magnifier", () => {
-        const title = () =>
-            fixture.nativeElement.querySelector(
-                '[data-test-id="workspace-header-title"]'
-            ) as HTMLElement | null;
-        expect(title()).toBeNull();
-        expect(
-            fixture.nativeElement.querySelector('.search-field')
-        ).not.toBeNull();
-
-        fixture.componentRef.setInput('phoneTitle', 'Favoris');
-        fixture.detectChanges();
-        expect(title()?.tagName).toBe('H1');
-        expect(title()?.textContent?.trim()).toBe('Favoris');
-        expect(fixture.nativeElement.querySelector('.search-field')).toBeNull();
-
-        fixture.componentRef.setInput('phoneTitle', null);
-        fixture.detectChanges();
-        expect(title()).toBeNull();
-        expect(
-            fixture.nativeElement.querySelector('.search-field')
-        ).not.toBeNull();
-    });
-
-    // T-TEL-HISTORIQUE (Hugo, 7 Dec 2026 at 19:53, #2170): a titled phone
-    // screen's action sits after its name (`historique.html:51`).
-    it("draws a titled phone screen's action after its name, never without a name", () => {
-        const run = jest.fn();
-        const action = () =>
-            fixture.nativeElement.querySelector(
-                '[data-test-id="history-clear-all"]'
-            ) as HTMLButtonElement | null;
-        fixture.componentRef.setInput('phoneAction', {
-            id: 'history-clear-all',
-            icon: 'delete',
-            labelKey: 'WORKSPACE.HISTORY.CLEAR_ALL',
-            danger: true,
-            run,
-        });
-        fixture.detectChanges();
-        expect(action()).toBeNull();
-
-        fixture.componentRef.setInput('phoneTitle', 'Historique');
-        fixture.detectChanges();
-        expect(action()).not.toBeNull();
-        expect(action()?.classList).toContain('header-phone-action--danger');
-        expect(action()?.textContent).toContain('WORKSPACE.HISTORY.CLEAR_ALL');
-        action()?.click();
-        expect(run).toHaveBeenCalledTimes(1);
-
-        fixture.componentRef.setInput('phoneAction', null);
-        fixture.detectChanges();
-        expect(action()).toBeNull();
-    });
-
     it('focuses and selects the search input on request', () => {
         const input: HTMLInputElement = fixture.nativeElement.querySelector(
             'input[type="search"]'
@@ -167,13 +107,26 @@ describe('WorkspaceShellHeaderComponent', () => {
         expect(input.selectionEnd).toBe('matrix'.length);
     });
 
-    it('associates the search label with the input', () => {
-        const label: HTMLLabelElement =
-            fixture.nativeElement.querySelector('.search-field');
-        expect(label.control).toBe(
-            fixture.nativeElement.querySelector('input[type="search"]')
-        );
-    });
+    it.each([false, true])(
+        'associates the search label with the input when the category dismiss button is %s',
+        (canClearCategoryScope) => {
+            fixture.componentRef.setInput(
+                'searchScopeLabel',
+                'Live TV / Sports'
+            );
+            fixture.componentRef.setInput(
+                'canClearCategoryScope',
+                canClearCategoryScope
+            );
+            fixture.detectChanges();
+
+            const label: HTMLLabelElement =
+                fixture.nativeElement.querySelector('.search-field');
+            expect(label.control).toBe(
+                fixture.nativeElement.querySelector('input[type="search"]')
+            );
+        }
+    );
 
     // The old Aurora's bar (barre.md § 1.0): the magnifier alone, the field
     // unfolding beside it while it holds a query (or has the focus, in CSS).
@@ -193,8 +146,9 @@ describe('WorkspaceShellHeaderComponent', () => {
         expect(field.classList).not.toContain('is-open');
     });
 
-    // Moved to the bar: the account switcher, "Add playlist" and Downloads.
-    it('leaves the account, add and downloads buttons to the bar', () => {
+    // Moved to the bar: the account switcher, "Add playlist", Downloads and
+    // the keyboard list (its "More" panel).
+    it('leaves the account, add, downloads and keyboard buttons to the bar', () => {
         const host: HTMLElement = fixture.nativeElement;
         expect(host.querySelector('app-playlist-switcher')).toBeNull();
         expect(
@@ -203,6 +157,11 @@ describe('WorkspaceShellHeaderComponent', () => {
             )
         ).toBeNull();
         expect(host.querySelector('.download-btn-wrap')).toBeNull();
+        expect(
+            host.querySelector(
+                'button[aria-label="WORKSPACE.SHORTCUTS.OPEN_ARIA"]'
+            )
+        ).toBeNull();
     });
 
     it('does not render the removed global favorites shortcut', () => {
@@ -231,30 +190,6 @@ describe('WorkspaceShellHeaderComponent', () => {
         button.click();
 
         expect(requested).toHaveBeenCalledTimes(1);
-    });
-
-    // 3R-PALETTE-CTRL-K-SUPPRIMER-F1: the palette's guide command followed
-    // the action's `disabled`; the header button is the guide's door now.
-    it('greys the contextual header shortcut while its action reports disabled', () => {
-        const disabled = signal(true);
-        fixture.componentRef.setInput('headerShortcut', {
-            icon: 'grid_view',
-            tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',
-            ariaLabelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
-            disabled,
-            run: () => undefined,
-        });
-        fixture.detectChanges();
-        const button = (): HTMLButtonElement =>
-            fixture.nativeElement.querySelector(
-                'button[aria-label="TOP_MENU.OPEN_EPG_GUIDE"]'
-            );
-
-        expect(button().disabled).toBe(true);
-
-        disabled.set(false);
-        fixture.detectChanges();
-        expect(button().disabled).toBe(false);
     });
 
     it('does not render the live rail toggle when the route has no rail', () => {
@@ -353,6 +288,32 @@ describe('WorkspaceShellHeaderComponent', () => {
         expect(chips).toEqual(['Loaded channels only']);
     });
 
+    // C61 1 B (Hugo, 18 Nov 2026 at 14:12: « c'est déjà écrit dedans Series
+    // et tout élément. Faudrait l'enlever »): no scope in the field, neither
+    // the every-item one nor a category's with its dismiss button.
+    it.each([
+        ['Movies / All items', false],
+        ['Live Streams / Sports', true],
+    ])(
+        'writes no scope chip in the field (%s, clearable: %s)',
+        (label, clearable) => {
+            fixture.componentRef.setInput('searchScopeLabel', label);
+            fixture.componentRef.setInput('canClearCategoryScope', clearable);
+            fixture.detectChanges();
+
+            const host = fixture.nativeElement as HTMLElement;
+            expect(host.querySelector('.search-chip--scope')).toBeNull();
+            expect(
+                host.querySelector(
+                    '[data-test-id="workspace-search-scope-clear"]'
+                )
+            ).toBeNull();
+            expect(
+                host.querySelector('.search-box')?.textContent
+            ).not.toContain(label);
+        }
+    );
+
     it('does not render the context drawer toggle by default', () => {
         expect(
             fixture.nativeElement.querySelector(
@@ -387,8 +348,12 @@ describe('WorkspaceShellHeaderComponent', () => {
         expect(button.getAttribute('aria-expanded')).toBe('true');
     });
 
-    it('names the drawer toggle after the categories it opens', () => {
+    it('labels the drawer toggle from the variant-aware keys', () => {
         fixture.componentRef.setInput('showContextDrawerToggle', true);
+        fixture.componentRef.setInput(
+            'contextDrawerToggleAriaKey',
+            'WORKSPACE.SHELL.CONTEXT_DRAWER_SETTINGS_TOGGLE'
+        );
         fixture.detectChanges();
 
         const button: HTMLButtonElement = fixture.nativeElement.querySelector(
@@ -396,7 +361,7 @@ describe('WorkspaceShellHeaderComponent', () => {
         );
 
         expect(button.getAttribute('aria-label')).toBe(
-            'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOGGLE'
+            'WORKSPACE.SHELL.CONTEXT_DRAWER_SETTINGS_TOGGLE'
         );
     });
 
@@ -440,6 +405,10 @@ describe('WorkspaceShellHeaderComponent', () => {
             return target;
         }
 
+        it('renders nothing while the page has no Back', () => {
+            expect(backButton()).toBeNull();
+        });
+
         it('leads the header and emits Back requests', () => {
             const requested = jest.fn();
             component.backRequested.subscribe(requested);
@@ -480,23 +449,6 @@ describe('WorkspaceShellHeaderComponent', () => {
             expect(backButton()?.hasAttribute('aria-keyshortcuts')).toBe(false);
         });
 
-        // 3R-INFOBULLES-ESC-EN-ANGLAIS-F5 (19 Dec 2026): the key in the app's
-        // language (« Échap »), as the guide says it, not « Esc » for all.
-        it('names Escape in its tooltip by the translated key, only while it applies', () => {
-            const tooltip = () =>
-                fixture.debugElement
-                    .query(By.css('[data-test-id="workspace-header-back"]'))
-                    .injector.get(MatTooltip).message;
-
-            setBackTarget('Back to Downloads', true);
-            expect(tooltip()).toBe(
-                'Back to Downloads (WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE)'
-            );
-
-            setBackTarget('Back to Downloads', false);
-            expect(tooltip()).toBe('Back to Downloads');
-        });
-
         it('runs the advertised Escape from the focused Back only while it applies', () => {
             const requested = jest.fn();
             component.backRequested.subscribe(requested);
@@ -524,8 +476,7 @@ describe('WorkspaceShellHeaderComponent', () => {
             expect(requested).toHaveBeenCalledTimes(1);
         });
 
-        it('renders nothing while the page has no Back, and takes the drawer toggle slot while it offers one', () => {
-            expect(backButton()).toBeNull();
+        it('takes the drawer toggle slot while the page offers Back', () => {
             fixture.componentRef.setInput('showContextDrawerToggle', true);
             setBackTarget(null, true);
 
@@ -620,8 +571,6 @@ describe('WorkspaceShellHeaderComponent', () => {
             '2px solid var(--bar-focus, var(--app-focus-ring))',
             '2px solid var(--bar-focus, var(--app-focus-ring))',
             'none',
-            // A titled phone screen's action (« Tout vider », T-TEL-HAUT).
-            '2px solid var(--bar-focus, var(--app-focus-ring))',
         ]);
     });
 });

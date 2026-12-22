@@ -27,7 +27,7 @@ import {
     sourceConnection,
     sourceConnectionReadFailed,
     sourceProfileName,
-    readSourceToken,
+    tokenKey,
 } from './source-connection';
 import { SyncedPlaylistStore } from './synced-playlist-store';
 import { materializeSource } from './source-materializer';
@@ -70,6 +70,7 @@ export class SourceSyncService {
     private refreshing?: Promise<void>;
     private failures = 0;
     private nextPollAt = 0;
+    private browserProfile = false;
     private metadataDirty = false;
     private cleanupQueue?: SourceCleanupQueue;
 
@@ -85,7 +86,11 @@ export class SourceSyncService {
             }
             return;
         }
-        const local = indexedDbDocumentStore(this.db, sourceProfileName());
+        const native = this.backend.localDocumentStore();
+        this.browserProfile = !native;
+        const local = native
+            ? { ...native }
+            : indexedDbDocumentStore(this.db, sourceProfileName());
         this.cleanupQueue = new SourceCleanupQueue(local, [
             (id) =>
                 retireFavoriteSourceContext(this.connection!.instanceId, id),
@@ -97,11 +102,12 @@ export class SourceSyncService {
             }),
         ]);
         const mutate = local.dbMutateAppPlaylist;
-        local.dbMutateAppPlaylist = (id, update) =>
-            mutate(id, (current) => {
-                this.cleanupQueue!.assertWritable(id);
-                return update(current);
-            });
+        if (mutate)
+            local.dbMutateAppPlaylist = (id, update) =>
+                mutate(id, (current) => {
+                    this.cleanupQueue!.assertWritable(id);
+                    return update(current);
+                });
         local.dbDeletePlaylist = this.cleanupQueue.remove;
         local.dbDeleteAllPlaylists = this.cleanupQueue.clear;
         this.store = new SyncedPlaylistStore(
@@ -131,41 +137,20 @@ export class SourceSyncService {
         const resume = () => {
             if (!document.hidden) void this.refresh();
         };
-        // A focus or a network return says « look now »: a refresh
-        // already in flight may have listed before what changed meanwhile,
-        // so one more runs after it (once, whatever arrives in between).
-        // Only after a success: a failed refresh keeps its backoff and its
-        // Retry button. The 15 s poll needs none of this.
-        let lookAgain = false;
-        let destroyed = false;
-        const lookNow = () => {
-            if (destroyed || document.hidden) return;
-            const inFlight = this.refreshing;
-            if (!inFlight) {
-                void this.refresh();
-                return;
-            }
-            if (lookAgain) return;
-            lookAgain = true;
-            const after = () => {
-                lookAgain = false;
-                if (this.state() === 'connected') lookNow();
-            };
-            void inFlight.then(after, after);
-        };
         const timer = setInterval(() => {
             if (Date.now() >= this.nextPollAt && this.state() !== 'locked')
                 resume();
         }, 15000);
-        window.addEventListener('online', lookNow);
-        window.addEventListener('focus', lookNow);
-        document.addEventListener('visibilitychange', lookNow);
+        window.addEventListener('online', resume);
+        window.addEventListener('focus', resume);
+        document.addEventListener('visibilitychange', resume);
+        const stopResume = window.electron?.onSourceSyncResume?.(resume);
         this.destroy.onDestroy(() => {
-            destroyed = true;
             clearInterval(timer);
-            window.removeEventListener('online', lookNow);
-            window.removeEventListener('focus', lookNow);
-            document.removeEventListener('visibilitychange', lookNow);
+            window.removeEventListener('online', resume);
+            window.removeEventListener('focus', resume);
+            document.removeEventListener('visibilitychange', resume);
+            stopResume?.();
         });
     }
 
@@ -182,6 +167,7 @@ export class SourceSyncService {
                     const epoch = sourceVerificationEpoch();
                     const probe = await this.request({ operation: 'instance' });
                     if (
+                        this.browserProfile &&
                         recoverPendingStatelessBackend(
                             this.connection!,
                             probe.body,
@@ -190,7 +176,10 @@ export class SourceSyncService {
                         )
                     )
                         return;
-                    if (this.connection!.instanceId.startsWith('pending:')) {
+                    if (
+                        this.connection!.instanceId.startsWith('pending:') &&
+                        !window.electron?.sourceSyncConnection
+                    ) {
                         assertSourceInstance(probe.body);
                         if (
                             probe.body.instanceId !==
@@ -201,7 +190,9 @@ export class SourceSyncService {
                                     ...this.connection!,
                                     instanceId: probe.body.instanceId!,
                                 },
-                                readSourceToken(this.connection!) ?? '',
+                                sessionStorage.getItem(
+                                    tokenKey(this.connection!)
+                                ) ?? '',
                                 this.connection!
                             );
                             location.reload();
@@ -234,7 +225,7 @@ export class SourceSyncService {
                         response,
                         (request) => this.request(request)
                     );
-                    if (!wasReady)
+                    if (!wasReady && this.browserProfile)
                         await migrateLegacyPlaylistActivity(
                             this.store!.local,
                             this.connection!,
@@ -275,8 +266,7 @@ export class SourceSyncService {
                     invalidateSourceVerification();
                     const key = error instanceof Error ? error.message : '';
                     this.state.set(
-                        key === 'SOURCE_SYNC.LOCKED' ||
-                            key === 'SOURCE_SYNC.TOO_MANY_ATTEMPTS'
+                        key === 'SOURCE_SYNC.LOCKED'
                             ? 'locked'
                             : key === 'SOURCE_SYNC.CONFLICT'
                               ? 'conflict'
@@ -328,17 +318,13 @@ export class SourceSyncService {
                         ? 'INSTANCE_CHANGED'
                         : response.status >= 500
                           ? 'OFFLINE'
-                          : response.status === 429
-                            ? 'TOO_MANY_ATTEMPTS'
-                            : response.status === 401
-                              ? 'LOCKED'
-                              : response.status === 412
-                                ? 'CONFLICT'
-                                : 'REQUEST_FAILED';
-                // 3R-TEL-CODE6: too many wrong codes is still a refused
-                // code — `locked`, which stops the polling, not `offline`.
+                          : response.status === 401
+                            ? 'LOCKED'
+                            : response.status === 412
+                              ? 'CONFLICT'
+                              : 'REQUEST_FAILED';
                 this.state.set(
-                    response.status === 401 || response.status === 429
+                    response.status === 401
                         ? 'locked'
                         : response.status === 412
                           ? 'conflict'
@@ -360,11 +346,7 @@ export class SourceSyncService {
                 invalidateSourceVerification();
             if (mutation || key === 'SOURCE_SYNC.INSTANCE_CHANGED')
                 this.errorKey.set(key ?? 'SOURCE_SYNC.REQUEST_FAILED');
-            if (
-                key === 'SOURCE_SYNC.LOCKED' ||
-                key === 'SOURCE_SYNC.TOO_MANY_ATTEMPTS'
-            )
-                this.state.set('locked');
+            if (key === 'SOURCE_SYNC.LOCKED') this.state.set('locked');
             if (!['locked', 'conflict'].includes(this.state()))
                 this.state.set('offline');
             if (mutation) {
@@ -379,7 +361,7 @@ export class SourceSyncService {
                     { duration: 7000 }
                 );
             }
-            throw new Error(key ?? 'SOURCE_SYNC.OFFLINE', { cause: error });
+            throw new Error(key ?? 'SOURCE_SYNC.OFFLINE');
         }
     }
 }

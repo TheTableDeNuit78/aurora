@@ -13,7 +13,6 @@ import {
     xtreamIpcProducerNamespaceForWorkerOperation,
 } from './xtream-ipc-producer-identity';
 import type { XtreamRawIterationResult } from './xtream-summary-contract';
-import { xtreamUpdatesInPlace } from './xtream-phase-inventory';
 import type {
     XtreamBackgroundProbeEvidence,
     XtreamScenarioTerminalEvidence,
@@ -118,15 +117,11 @@ export function createRendererCapture(
         performancePhaseEvents,
         routeReadyEpochMs: raw.phaseCapture.operationStartEpochMs + 0.1,
         scenarioId: raw.scenarioId,
-        // The update in place marks no store phase: the real probe ends its
-        // store when « … is up to date. » is said, store-to-paint before paint.
-        storeTerminalEpochMs: xtreamUpdatesInPlace(raw.scenarioId)
-            ? raw.phaseCapture.uiPaintEpochMs - raw.renderer.storeToPaintMs
-            : Math.max(
-                  ...storeEvents
-                      .filter(({ boundary }) => boundary === 'end')
-                      .map(({ epochMs }) => epochMs)
-              ),
+        storeTerminalEpochMs: Math.max(
+            ...storeEvents
+                .filter(({ boundary }) => boundary === 'end')
+                .map(({ epochMs }) => epochMs)
+        ),
         terminalEpochMs: raw.phaseCapture.terminalEpochMs,
         uiPaintedEpochMs: raw.phaseCapture.uiPaintEpochMs,
     };
@@ -195,40 +190,52 @@ export function createBackgroundEvidence(
     requests: readonly WorkerRequestPerformanceMetrics[]
 ): XtreamBackgroundProbeEvidence<XtreamUiActionProbeResult> | null {
     if (raw.scenarioId !== XTREAM_SCENARIO_ID.BACKGROUND_UI) return null;
-    // R5-e2e-banc-fond: the mock holds the update's last list until Aurora's
-    // actions are done, so they all end before its first catalog write.
-    const syncs = requests.filter(
-        ({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG'
+    const request = requireFixtureValue(
+        requests.find(
+            ({ operation }) => operation === 'DB_DELETE_XTREAM_CONTENT'
+        )
     );
-    const firstWrite = requireFixtureValue(syncs[0]?.workStartedEpochMs);
-    const syncEnd = requireFixtureValue(syncs.at(-1)?.workEndedEpochMs);
-    const step = (syncEnd - firstWrite) / 12;
+    const start = requireFixtureValue(request.workStartedEpochMs);
+    const deleteEnd = requireFixtureValue(request.workEndedEpochMs);
+    const refreshEnd = Math.max(
+        ...raw.phaseCapture.events
+            .filter(
+                ({ boundary, phase }) =>
+                    boundary === 'end' &&
+                    phase === 'store.xtream-import-terminal'
+            )
+            .map(({ epochMs }) => epochMs)
+    );
+    const step = (refreshEnd - deleteEnd) / 12;
     const categories = [
-        'navigation',
         'action',
         'navigation',
+        'navigation',
+        'action',
         'search',
     ] as const;
     const kinds = [
-        'movies',
-        'movies-category',
+        'type-filter',
         'dashboard',
+        'sources',
+        'name-a-z',
         'global-search',
     ] as const;
-    const start = firstWrite - step * (kinds.length * 2 + 1);
     const samples: XtreamUiActionSample[] = kinds.map((kind, index) => ({
         activeAfter: true,
         activeBefore: true,
         category: requireFixtureValue(categories[index]),
-        endEpochMs: start + step * (index * 2 + 2),
+        endEpochMs: deleteEnd + step * (index * 2 + 2),
         kind,
         latencyMs: step,
-        startEpochMs: start + step * (index * 2 + 1),
+        startEpochMs: deleteEnd + step * (index * 2 + 1),
     }));
     const summary = summarizeXtreamUiActionSamples(samples);
     return {
         completedEpochMs: requireFixtureValue(samples.at(-1)).endEpochMs,
-        operation: 'xtream-update',
+        operation: 'delete-xtream-content',
+        operationId: requireFixtureValue(request.operationId),
+        playlistId: requireFixtureValue(request.playlistId),
         result: {
             ...summary,
             dashboardPaintVisibility: 'visible-without-overlay',
@@ -260,15 +267,16 @@ export function createTerminal(
         background === null
             ? null
             : {
-                  // The update window: its row busy before the actions, its
-                  // « up to date » message after them — the same moment the
-                  // probe ends the store (xtream-renderer-probe.ts).
                   active: false,
-                  operation: 'xtream-update' as const,
+                  operation: 'delete-xtream-content' as const,
+                  operationId: background.operationId,
+                  playlistId: background.playlistId,
                   startedEpochMs: background.startedEpochMs - 0.1,
                   terminalEpochMs:
-                      raw.phaseCapture.uiPaintEpochMs -
-                      raw.renderer.storeToPaintMs,
+                      requireFixtureValue(background.result.samples[0])
+                          .startEpochMs -
+                      requireFixtureValue(background.result.samples[0])
+                          .latencyMs,
                   terminalStatus: 'completed' as const,
               };
     return {

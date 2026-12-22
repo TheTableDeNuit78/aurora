@@ -18,12 +18,8 @@ export const AURORA_LOADING_SCREEN_DELAY_MS = 450;
 /** Once up, it stays this long, so it never flashes (old Aurora, D254). */
 export const AURORA_LOADING_SCREEN_MIN_VISIBLE_MS = 1400;
 
-/**
- * The finished state ("ready", 100 %) stays this long: the bar gets there
- * (240 ms), then the app opens. 900 ms in the old Aurora (D260), shortened by
- * Hugo on 22 Dec 2026 (C628 B).
- */
-export const AURORA_LOADING_SCREEN_READY_PAUSE_MS = 300;
+/** The finished state ("ready", 100 %) stays this long (old Aurora, D260). */
+export const AURORA_LOADING_SCREEN_READY_PAUSE_MS = 900;
 
 /** Past this, the screen says the provider is slow (old Aurora, D289). */
 export const AURORA_LOADING_SCREEN_SLOW_AFTER_MS = 12_000;
@@ -244,20 +240,4 @@ export function auroraLoadingServerLabel(
     } catch {
         return null;
     }
-}
-
-/**
- * 3R-CHARGEMENT-SERVEUR-DEUX-FOIS: the server beside the account's name, unless
- * the name already is it — the welcome names an account after its address, and
- * the head said « <host> · <host> ». Its port alone is no news either.
- */
-export function auroraLoadingHeadServer(
-    account: string | null,
-    server: string | null
-): string | null {
-    if (!server) return null;
-    const name = account?.trim().toLowerCase();
-    if (!name) return server;
-    const host = server.toLowerCase();
-    return name === host || name === host.replace(/:\d+$/, '') ? null : server;
 }

@@ -16,20 +16,15 @@
         (keydown.space)="onCardKey($event)"
     >
         <div class="thumbnail-wrapper">
-            @if (poster(); as src) {
-                <!-- One <img> per address, as Films' cards: a broken one is
-                     hidden, the next one is drawn by its own. -->
-                @for (cover of [{ src }]; track cover.src) {
-                    <img
-                        [src]="cover.src"
-                        [alt]="title()"
-                        (error)="artwork.broke($event, cover.src)"
-                        [appPosterDrawn]="artwork"
-                        class="poster"
-                        loading="lazy"
-                        decoding="async"
-                    />
-                }
+            @if (posterUrl() && !artworkFailed()) {
+                <img
+                    [src]="posterUrl()"
+                    [alt]="title()"
+                    (error)="onImageError()"
+                    class="poster"
+                    loading="lazy"
+                    decoding="async"
+                />
             } @else if (showPlaceholder()) {
                 <div class="poster-placeholder">
                     <mat-icon [svgIcon]="getPlaceholderIcon()" />

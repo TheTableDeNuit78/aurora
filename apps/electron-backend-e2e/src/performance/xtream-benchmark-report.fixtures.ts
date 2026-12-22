@@ -16,10 +16,7 @@ import {
 import { persistThenValidateXtreamIteration } from './xtream-benchmark-report';
 import { bindFixtureCancellationEvidence } from './xtream-cancellation-evidence.fixture';
 import { bindFixtureIpcWorkerIdentities } from './xtream-ipc-worker-identity.fixture';
-import {
-    scenarioCapture,
-    XTREAM_FIXTURE_UPDATE_STORE_TO_PAINT_MS,
-} from './xtream-phase-attribution.fixtures';
+import { scenarioCapture } from './xtream-phase-attribution.fixtures';
 import { attributeXtreamPhases } from './xtream-phase-attribution';
 import {
     XTREAM_MEMORY_ACCOUNTING,
@@ -224,10 +221,7 @@ export function iteration(
         workerBinding.requests
     );
     const phaseCapture = ipcWorkerBinding.phaseCapture;
-    const phases = attributeXtreamPhases(
-        phaseCapture,
-        XTREAM_FIXTURE_UPDATE_STORE_TO_PAINT_MS
-    );
+    const phases = attributeXtreamPhases(phaseCapture);
     const requestEvidence = ipcWorkerBinding.requests;
     const capturedRequestEvidence = background
         ? invalidateWorkerRequestMetrics(requestEvidence, 3)
@@ -359,9 +353,6 @@ export function iteration(
             diagnosticArtifactsValid: diagnostic ? true : null,
             lateDatabaseRequestCount: 0,
             playlistWorkerCount: 0,
-            // No measured lead: the strict 1 ms bound of before.
-            rendererClockLeadMs: 0,
-            rendererClockUncertaintyMs: 0,
             rendererTargetCount: 1,
         },
     };

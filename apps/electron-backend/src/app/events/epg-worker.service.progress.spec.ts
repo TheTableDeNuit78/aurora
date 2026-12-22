@@ -38,12 +38,6 @@ jest.mock('../workers/worker-runtime-paths', () => ({
         mockResolveWorkerRuntimeBootstrap(...args),
 }));
 
-// 4-24 a2: the app already opened the base, so workers start at once.
-jest.mock('../database/connection', () => ({
-    isDatabaseOpen: () => true,
-    getDatabase: async () => ({}),
-}));
-
 import { EpgWorkerService } from './epg-worker.service';
 
 describe('EpgWorkerService timeout and progress reporting', () => {

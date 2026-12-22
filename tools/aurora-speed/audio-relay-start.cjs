@@ -19,12 +19,12 @@ const { app, BrowserWindow } = require('electron');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const Module = require('node:module');
 const { spawn, spawnSync } = require('node:child_process');
-const { loadAppTs } = require('./load-app-ts.cjs');
-const { mainFolder } = require('./main-folder.cjs');
 
 const ROOT = path.resolve(__dirname, '../..');
-const MAIN = mainFolder(ROOT);
+const MAIN =
+    process.env.AURORA_MAIN || path.join(path.dirname(ROOT), 'nouvelle-aurora');
 const FOLDER = path.join(MAIN, '.aurora', 'audio-relay-start');
 const OUT = process.argv[2] || path.join(FOLDER, 'result.json');
 const PASSES = Number(process.argv[3] || 3);
@@ -32,30 +32,26 @@ const OLD_ARGS = process.argv.includes('--old-args');
 const RATE = 2500000;
 const LATENCY = 40;
 
-// Every `.ts` it requires is transpiled the same way: since 3R-SOUS-TITRES-FILM (3 Dec 2026), `audio-relay-args.ts` imports
-// `./audio-relay-subtitles`, which plain require() could not find — the lock threw at load, and Electron's error box held the
-// hidden desktop until someone killed it (window 5, 12 Dec 2026 at 05:25: 26 min, the whole queue behind it). And the workspace
-// aliases resolve (`@iptvnator/shared/interfaces`, through `secure-https.ts`): load-app-ts.cjs (3R-VERROU-SON-ALIAS-NON-RESOLU-F2).
 function loadAppArgs() {
-    return loadAppTs(
+    const ts = require(path.join(ROOT, 'node_modules', 'typescript'));
+    const file = path.join(
         ROOT,
         'apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts'
     );
+    const { outputText } = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+        compilerOptions: {
+            module: ts.ModuleKind.CommonJS,
+            target: ts.ScriptTarget.ES2019,
+        },
+    });
+    const m = new Module(file);
+    m.paths = Module._nodeModulePaths(path.dirname(file));
+    m._compile(outputText, file);
+    return m.exports;
 }
 
 const FFMPEG = require(path.join(ROOT, 'node_modules', 'ffmpeg-static'));
-let appArgs;
-try {
-    appArgs = loadAppArgs();
-} catch (error) {
-    // Never Electron's error box: it waits for a click nobody gives on the hidden desktop.
-    console.error(
-        `the app's ffmpeg arguments could not be read: ${error && error.stack ? error.stack : error}`
-    );
-    app.exit(2);
-    process.exit(2);
-}
-const { buildAudioRelayArgs, buildAudioRelayProbeArgs } = appArgs;
+const { buildAudioRelayArgs, buildAudioRelayProbeArgs } = loadAppArgs();
 
 function relayArgs(url, start) {
     const args = buildAudioRelayArgs({ url }, start);

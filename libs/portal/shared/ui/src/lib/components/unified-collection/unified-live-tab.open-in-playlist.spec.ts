@@ -4,6 +4,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import {
     StreamResolverService,
     UnifiedRecentDataService,
@@ -81,12 +82,21 @@ describe('UnifiedLiveTabComponent open in playlist', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        player: signal(VideoPlayer.Html5Player),
+                        openStreamOnDoubleClick: signal(false),
+                        player: signal(VideoPlayer.VideoJs),
                         stripCountryPrefix: signal(false),
                         resolvedEpgViewMode: signal<'timeline' | 'list'>(
                             'timeline'
                         ),
                         resolvedEpgOffsetMinutes: signal(0),
+                    },
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        isEmbeddedPlayer: jest.fn().mockReturnValue(false),
+                        openResolvedPlayback: jest.fn(),
+                        openExternalPlayback: jest.fn(),
                     },
                 },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
@@ -257,7 +267,9 @@ describe('UnifiedLiveTabComponent open in playlist', () => {
             expect(component.activeItem()).toBeNull();
             expect(component.activeDetail()).toBeNull();
             expect(component.isSelecting()).toBe(false);
-            expect(component.inlinePlayback()).toBeNull();
+            expect(
+                TestBed.inject(PORTAL_PLAYER).openResolvedPlayback
+            ).not.toHaveBeenCalled();
         }
     );
 

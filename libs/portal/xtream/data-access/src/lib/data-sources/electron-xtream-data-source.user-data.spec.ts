@@ -133,20 +133,6 @@ describe('ElectronXtreamDataSource (user data delegation)', () => {
             ).toHaveBeenCalledWith(playlistId);
         });
 
-        // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6: the star emptied, the
-        // favorite still stored.
-        it('fails when the DB refuses to take a favorite or a recent title off', async () => {
-            harness.dbService.removeFromFavorites.mockResolvedValue(false);
-            harness.dbService.removeRecentItem.mockResolvedValue(false);
-
-            await expect(
-                harness.dataSource.removeFavorite(202, playlistId)
-            ).rejects.toThrow();
-            await expect(
-                harness.dataSource.removeRecentItem(202, playlistId)
-            ).rejects.toThrow();
-        });
-
         it('delegates content lookup and backdrop backfill to the DB', async () => {
             const item = { id: 1, title: 'Movie One', xtream_id: 202 };
             harness.dbService.getContentByXtreamId.mockResolvedValue(item);
@@ -412,6 +398,9 @@ describe('ElectronXtreamDataSource (user data delegation)', () => {
                 harness.dataSource.restoreUserData(playlistId, restoreState)
             ).rejects.toThrow('SQLITE_BUSY');
             expect(
+                harness.playbackService.clearAllPlaybackPositions
+            ).not.toHaveBeenCalled();
+            expect(
                 harness.playbackService.savePlaybackPosition
             ).not.toHaveBeenCalled();
             expect(
@@ -472,6 +461,9 @@ describe('ElectronXtreamDataSource (user data delegation)', () => {
             expect(
                 harness.playbackService.replaceAllPlaybackPositions
             ).toHaveBeenCalledWith(playlistId, [positionA, positionB]);
+            expect(
+                harness.playbackService.clearAllPlaybackPositions
+            ).not.toHaveBeenCalled();
             expect(
                 harness.playbackService.savePlaybackPosition
             ).not.toHaveBeenCalled();

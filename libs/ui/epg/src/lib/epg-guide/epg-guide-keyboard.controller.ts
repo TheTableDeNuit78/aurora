@@ -1,5 +1,4 @@
-import { DestroyRef, signal } from '@angular/core';
-import { onEscapeUnderTooltip } from '@iptvnator/services';
+import { signal } from '@angular/core';
 import { EpgDateNavigationDirection } from '../epg-date';
 
 export interface EpgGuideFocus {
@@ -94,9 +93,6 @@ function ownsEscape(target: EventTarget | null): boolean {
     );
 }
 
-/** The strip beside the image: it takes its own Escape, and keeps it. */
-const NOW_PLAYING_STRIP = 'app-epg-guide-now-playing';
-
 function clamp(value: number, min: number, max: number): number {
     return Math.min(max, Math.max(min, value));
 }
@@ -113,24 +109,6 @@ export class EpgGuideKeyboardController {
     readonly focus = signal<EpgGuideFocus | null>(null);
 
     constructor(private readonly host: EpgGuideKeyboardHost) {}
-
-    /**
-     * A short programme shows its title in a tooltip: with the mouse on one,
-     * the first Escape closed neither the sheet nor the guide. `press` is the
-     * guide's own key handler, which prevents the default of a key it used.
-     */
-    watchTooltips(
-        destroyRef: DestroyRef,
-        press: (event: KeyboardEvent) => void
-    ): void {
-        const stop = onEscapeUnderTooltip((event) => {
-            const target = event.target as Element | null;
-            if (target?.closest?.(NOW_PLAYING_STRIP)) return false;
-            press(event);
-            return event.defaultPrevented;
-        });
-        destroyRef.onDestroy(stop);
-    }
 
     handle(event: KeyboardEvent): boolean {
         if (

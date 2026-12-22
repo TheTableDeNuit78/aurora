@@ -33,13 +33,9 @@ export class AccountPlaceGate {
         this.allowed = null;
         const mine = ++this.latest;
         if (allowed) return null;
-        const token = this.pageToken();
-        // 3R-ROND-ATTENTE-MOT-QUITTE: a wait for the provider ends as soon as
-        // its answer would be dropped below (no word left up, no sheet).
-        const place = this.check.beforeStart(playlist, streamUrl, {
-            still: () => mine === this.latest && this.pageToken() === token,
-        });
+        const place = this.check.beforeStart(playlist, streamUrl);
         if (place === true) return null;
+        const token = this.pageToken();
         return place.then((go) => {
             if (!go || mine !== this.latest || this.pageToken() !== token) {
                 return undefined;

@@ -1,4 +1,4 @@
-import { computed, signal, type WritableSignal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
@@ -8,8 +8,11 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import {
+    VideoPlayer,
+    type PlaybackPositionData,
+} from '@iptvnator/shared/interfaces';
 import {
     SERIES_MENU_ACTION,
     type SeasonContainerComponent,
@@ -68,9 +71,12 @@ describe('SerialDetailsMenuService', () => {
     const seasonContainer = signal<SeasonContainerComponent | undefined>(
         undefined
     );
+    const startPending = signal(false);
     const categoriesSignal = signal<unknown[]>([]);
     const categoryIdSignal = signal('');
+    const openEpisodeExternally = jest.fn().mockResolvedValue(undefined);
     const openSnackBar = jest.fn();
+    let pageToken: string;
     let service: SerialDetailsMenuService;
 
     beforeEach(() => {
@@ -79,8 +85,11 @@ describe('SerialDetailsMenuService', () => {
         episodePositionsSignal.set(new Map());
         episodesSignal.set({});
         seasonContainer.set(undefined);
+        startPending.set(false);
         categoriesSignal.set([]);
         categoryIdSignal.set('');
+        pageToken = 'xtream-1:103#1.0';
+        openEpisodeExternally.mockClear();
         openSnackBar.mockClear();
         TestBed.configureTestingModule({
             providers: [
@@ -100,10 +109,21 @@ describe('SerialDetailsMenuService', () => {
                     provide: XTREAM_DATA_SOURCE,
                     useValue: {
                         removeRecentItem: jest.fn(),
+                        supportsPortableHistory: jest
+                            .fn()
+                            .mockResolvedValue(false),
                         getContentByXtreamId: jest
                             .fn()
                             .mockResolvedValue({ id: 9001 }),
                     },
+                },
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: { supportsManagedExternalPlayers: true },
+                },
+                {
+                    provide: SettingsStore,
+                    useValue: { player: signal(VideoPlayer.MPV) },
                 },
                 { provide: Router, useValue: { navigate: jest.fn() } },
                 { provide: MatSnackBar, useValue: { open: openSnackBar } },
@@ -128,7 +148,10 @@ describe('SerialDetailsMenuService', () => {
             categoryId: categoryIdSignal,
             episodePositions: episodePositionsSignal,
             playbackActive: signal(false),
+            startPending,
             resetProgress: jest.fn(),
+            pageToken: () => pageToken,
+            openEpisodeExternally,
         });
     });
 
@@ -175,72 +198,13 @@ describe('SerialDetailsMenuService', () => {
         expect(enqueueSeason).toHaveBeenCalledTimes(1);
     });
 
-    it('offers the next episode to the clipboard, never to an external player', () => {
-        // 3R-LECTEURS-HTML5-SEUL-F5: HTML5 only, even with the manager
-        // available and an episode to start.
-        expect(rowIds()).toContain(SERIES_MENU_ACTION.CopyUrl);
-        expect(rowIds()).not.toContain('external-player');
-    });
-
-    // C262: « Retélécharger » / « Supprimer du disque » of the season.
-    describe('the season on the disk (C262)', () => {
-        function diskContainer(count: number) {
-            const container = watchableContainer();
-            const disk = {
-                count: signal(count),
-                running: signal(false),
-                run: jest.fn().mockResolvedValue(true),
-            };
-            Object.assign(container.downloadPresenter, {
-                presentationVisible: signal(true),
-                eligibleEpisodeCount: signal(0),
-                seasonDisabled: signal(true),
-                disk,
-            });
-            seasonContainer.set(container);
-            return disk;
-        }
-
-        it('lists both rows in « Télécharger ▾ » while episodes are on the disk', () => {
-            const disk = diskContainer(3);
-            const [, rows] = service.downloadSections();
-            expect(rows.items).toEqual([
-                expect.objectContaining({
-                    id: SERIES_MENU_ACTION.SeasonRedownload,
-                    labelParams: { count: 3 },
-                    disabled: false,
-                }),
-                expect.objectContaining({
-                    id: SERIES_MENU_ACTION.SeasonRemoveFromDisk,
-                    labelParams: { count: 3 },
-                    tone: 'danger',
-                    disabled: false,
-                }),
-            ]);
-            disk.running.set(true);
-            expect(
-                service
-                    .downloadSections()[1]
-                    .items.every((item) => item.disabled)
-            ).toBe(true);
-            // Not in the « ⋯ ».
-            expect(rowIds()).not.toContain(SERIES_MENU_ACTION.SeasonRedownload);
-        });
-
-        it('has no disk rows without an episode on the disk', () => {
-            diskContainer(0);
-            expect(service.downloadSections()).toHaveLength(1);
-        });
-
-        it.each([
-            SERIES_MENU_ACTION.SeasonRedownload,
-            SERIES_MENU_ACTION.SeasonRemoveFromDisk,
-        ])('hands %s to the season’s disk actions', async (actionId) => {
-            const disk = diskContainer(3);
-            await service.run(actionId);
-            expect(disk.run).toHaveBeenCalledTimes(1);
-            expect(disk.run).toHaveBeenCalledWith(actionId);
-        });
+    it('offers the next episode to an external player and to the clipboard', () => {
+        expect(rowIds()).toEqual(
+            expect.arrayContaining([
+                SERIES_MENU_ACTION.ExternalPlayer,
+                SERIES_MENU_ACTION.CopyUrl,
+            ])
+        );
     });
 
     describe('« Show in category »', () => {
@@ -305,39 +269,36 @@ describe('SerialDetailsMenuService', () => {
         });
     });
 
-    it('offers no episode rows once the series is completed', () => {
+    it('offers no episode rows once the series is completed', async () => {
         // The completed quick start still names the last episode, but it
-        // is a label, not something to copy.
+        // is a label, not something to launch or copy.
         quickStartSignal.set(quickStart({ kind: 'completed', disabled: true }));
 
-        expect(rowIds()).not.toContain('external-player');
+        expect(rowIds()).not.toContain(SERIES_MENU_ACTION.ExternalPlayer);
         expect(rowIds()).not.toContain(SERIES_MENU_ACTION.CopyUrl);
+
+        await service.run(SERIES_MENU_ACTION.ExternalPlayer);
+        expect(openEpisodeExternally).not.toHaveBeenCalled();
     });
 
-    it('holds the series-watched row only while the season container holds it', () => {
-        // 3R-LECTEURS-HTML5-SEUL-F5: no forced MPV/VLC launch any more
-        // whose missing session a bulk watched action would include.
-        const id = SERIES_MENU_ACTION.SeriesWatched;
-        const container = watchableContainer();
-        seasonContainer.set(container);
+    it.each([
+        SERIES_MENU_ACTION.SeriesWatched,
+        SERIES_MENU_ACTION.ExternalPlayer,
+    ])('holds the %s row while a forced launch has not settled', (id) => {
+        seasonContainer.set(watchableContainer());
         expect(row(id)?.disabled).toBe(false);
 
-        (
-            container.watchPresenter
-                .seriesActionDisabled as WritableSignal<boolean>
-        ).set(true);
+        // The launching episode has no session yet: a bulk watched action
+        // would include it, and another launch would open beside it.
+        startPending.set(true);
         expect(row(id)?.disabled).toBe(true);
     });
 
     // H26 4-5 (Hugo, 26 Nov 2026 at 23:48: « mettre vu ou autre les trucs
     // vraiment utiles »): « ✓ Saison vue » left the « ⋯ » for its own
-    // button in the row; it waits while a season batch runs.
-    it('gives the season toggle its own button, held while a season batch runs', () => {
-        const running = signal(false);
-        seasonContainer.set({
-            ...watchableContainer(),
-            seasonWatchBatchRunning: running,
-        } as unknown as SeasonContainerComponent);
+    // button in the row; it still waits for a forced launch to settle.
+    it('gives the season toggle its own button, held while a forced launch has not settled', () => {
+        seasonContainer.set(watchableContainer());
 
         expect(rowIds()).not.toContain(SERIES_MENU_ACTION.SeasonWatched);
         expect(service.seasonWatched()).toEqual({
@@ -348,16 +309,52 @@ describe('SerialDetailsMenuService', () => {
             hintParams: { count: 2 },
         });
 
-        running.set(true);
+        startPending.set(true);
         expect(service.seasonWatched()?.disabled).toBe(true);
     });
 
-    it('starts nothing for the old MPV/VLC action', async () => {
-        // 3R-LECTEURS-HTML5-SEUL-F5: the row is gone, and so is its action.
-        await service.run('external-player');
+    describe('a failed external launch', () => {
+        let warn: jest.SpyInstance;
 
-        expect(openSnackBar).not.toHaveBeenCalled();
-        expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
+        beforeEach(() => {
+            warn = jest
+                .spyOn(console, 'warn')
+                .mockImplementation(() => undefined);
+        });
+
+        afterEach(() => warn.mockRestore());
+
+        it('is reported on the visit that asked for it', async () => {
+            openEpisodeExternally.mockRejectedValueOnce(
+                new Error('spawn failed')
+            );
+
+            await service.run(SERIES_MENU_ACTION.ExternalPlayer);
+
+            expect(openEpisodeExternally).toHaveBeenCalledWith(
+                expect.objectContaining({ id: '1002' }),
+                'mpv'
+            );
+            expect(openSnackBar).toHaveBeenCalledWith(
+                'PORTALS.PLAYBACK_ERROR',
+                undefined,
+                { duration: 3000 }
+            );
+        });
+
+        it('stays quiet once the page shows another visit', async () => {
+            openEpisodeExternally.mockImplementationOnce(async () => {
+                // The viewer left the series and came back while the
+                // launch ran: same series, a new page token.
+                pageToken = 'xtream-1:103#1.2';
+                throw new Error('spawn failed');
+            });
+
+            await service.run(SERIES_MENU_ACTION.ExternalPlayer);
+
+            expect(openEpisodeExternally).toHaveBeenCalledTimes(1);
+            expect(openSnackBar).not.toHaveBeenCalled();
+        });
     });
 
     describe('Hide from Continue Watching', () => {
@@ -404,29 +401,17 @@ describe('SerialDetailsMenuService', () => {
             );
         });
 
-        // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6
-        it('never says a series left Continue Watching when the removal is refused', async () => {
-            jest.mocked(
-                TestBed.inject(XTREAM_DATA_SOURCE).removeRecentItem
-            ).mockRejectedValueOnce(new Error('SQLite write failed'));
-
-            await service.run(SERIES_MENU_ACTION.HideFromContinueWatching);
-
-            expect(openSnackBar.mock.calls.map(([words]) => words)).toEqual([
-                'WORKSPACE.DASHBOARD.ACTION_FAILED',
-            ]);
-        });
-
-        it.each([true, false])(
-            'hides a series without a catalog row only without SQLite, as on the phone (sqlite=%s)',
-            async (sqlite) => {
+        it.each([undefined, false, true])(
+            'hides a received series without a native row only with portable history (%s)',
+            async (portable) => {
                 const data = TestBed.inject(XTREAM_DATA_SOURCE);
                 jest.mocked(data.getContentByXtreamId).mockResolvedValue(null);
-                jest.spyOn(
-                    TestBed.inject(RuntimeCapabilitiesService),
-                    'supportsXtreamSqliteDataSource',
-                    'get'
-                ).mockReturnValue(sqlite);
+                if (portable === undefined)
+                    data.supportsPortableHistory = undefined;
+                else
+                    jest.mocked(
+                        data.supportsPortableHistory!
+                    ).mockResolvedValue(portable);
                 jest.mocked(
                     TestBed.inject(XtreamStore).loadRecentItems
                 ).mockClear();
@@ -436,17 +421,17 @@ describe('SerialDetailsMenuService', () => {
                 );
                 await service.run(SERIES_MENU_ACTION.HideFromContinueWatching);
                 expect(data.removeRecentItem).toHaveBeenCalledTimes(
-                    sqlite ? 0 : 1
+                    portable ? 1 : 0
                 );
-                if (!sqlite)
+                if (portable)
                     expect(data.removeRecentItem).toHaveBeenCalledWith(
                         { id: 103, providerId: 103, type: 'series' },
                         'xtream-1'
                     );
                 expect(
                     TestBed.inject(XtreamStore).loadRecentItems
-                ).toHaveBeenCalledTimes(sqlite ? 0 : 1);
-                expect(openSnackBar).toHaveBeenCalledTimes(sqlite ? 0 : 1);
+                ).toHaveBeenCalledTimes(portable ? 1 : 0);
+                expect(openSnackBar).toHaveBeenCalledTimes(portable ? 1 : 0);
             }
         );
 
@@ -470,6 +455,9 @@ describe('SerialDetailsMenuService', () => {
                     new Promise<null>((resolve) => {
                         complete = resolve;
                     })
+                );
+                jest.mocked(data.supportsPortableHistory!).mockResolvedValue(
+                    true
                 );
                 const action = service.run(
                     SERIES_MENU_ACTION.HideFromContinueWatching
@@ -545,7 +533,7 @@ describe('SerialDetailsMenuService', () => {
             expect(rowIds()).not.toContain(
                 SERIES_MENU_ACTION.HideFromContinueWatching
             );
-            expect(rowIds()).toContain(SERIES_MENU_ACTION.CopyUrl);
+            expect(rowIds()).toContain(SERIES_MENU_ACTION.ExternalPlayer);
         });
     });
 });

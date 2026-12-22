@@ -68,30 +68,6 @@ describe('sheetRowExtras', () => {
         expect(lookup).toHaveBeenCalledWith(650020, 'playlist-1', 'movie');
     });
 
-    it('gives the name, poster, rating and date its row keeps (3B-FICHE-SANS-DETAIL-NOM)', async () => {
-        const lookup = jest.fn().mockResolvedValue({
-            xtream_id: 650020,
-            title: 'EN - The Odyssey (TELESYNC)',
-            poster_url: 'row-poster.jpg',
-            rating: '6.1',
-            added: '1764000000',
-            backdrop_url: null,
-            release_year: null,
-        });
-        const { extras } = setup(true, lookup);
-        await settle();
-
-        expect(extras()).toEqual({
-            backdrop_url: null,
-            release_year: null,
-            title: 'EN - The Odyssey (TELESYNC)',
-            poster_url: 'row-poster.jpg',
-            rating: '6.1',
-            added: '1764000000',
-        });
-        expect(lookup).toHaveBeenCalledTimes(1);
-    });
-
     it("never shows another title's answer", async () => {
         const first = deferred<object>();
         const second = deferred<object>();

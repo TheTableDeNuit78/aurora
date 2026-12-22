@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-    judge,
-    median,
-    readPasses,
-    stat,
-    windows,
-} from './check-speed-locks.mjs';
+import { judge, median, readPasses, stat } from './check-speed-locks.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIX = path.join(HERE, 'fixtures');
@@ -24,10 +16,7 @@ const live = JSON.parse(
  * The live ceilings, plus the locks retired since (`retires`): Nouveautés (e) left with its page (R3b; Hugo, 29 Nov 2026 at 20:42
  * and 20:48, C215 a). The frozen series of 27 and 28 Nov measured it, and these tests keep judging them as they were.
  */
-const ceilings = {
-    ...live,
-    verrous: [...live.verrous, ...(live.retires ?? [])],
-};
+const ceilings = { ...live, verrous: [...live.verrous, ...(live.retires ?? [])] };
 /** The same ceilings, with only the locks of one screen or more. */
 const only = (...screens) => ({
     ...ceilings,
@@ -534,11 +523,7 @@ test('the Nouveautés lock reads the finished image: 66 on a quiet machine, fall
     assert.equal(lockE.verrous[0].mesure, 'apresImage');
     const [n, r] = finImage();
     const at = (ms) =>
-        judge(
-            slower(n, 'nouveautes', 1, ms),
-            slower(r, 'nouveautes', 1, ms),
-            lockE
-        );
+        judge(slower(n, 'nouveautes', 1, ms), slower(r, 'nouveautes', 1, ms), lockE);
     const now = at(0);
     assert.equal(now.fell, false);
     assert.deepEqual(
@@ -764,160 +749,4 @@ test('Nouveautés left with its page: no live lock, no tour in measure.cjs, its 
         ),
         false
     );
-});
-
-// 3R-VERROUS-TOMBES-12DEC-F5 (the 4, 15 Dec 2026): three ceilings fell on 12 Dec without animations (H26 4-6, H26-5-8 Direct's 1st
-// tour, A 6 a logos), to be measured again on a quiet machine AND a known screen — on the screen switched off, the hidden desktop is
-// 1024×768 (C541), and nothing proved that two passes measured the same window. measure.cjs now reads it once per pass (« vue »),
-// and the command judges nothing when it changed. The window below is the one window 2's probe saw on the hidden desktop.
-const VUE = {
-    largeur: 1264,
-    hauteur: 681,
-    dpr: 1,
-    ecran: { largeur: 1024, hauteur: 768 },
-    place: { x: -54, y: 132 },
-};
-const withView = (passes, vue) => passes.map((p) => ({ ...p, vue }));
-
-test('measure.cjs reads the window once after the launch: the page in CSS px, its density, the screen and the place', () => {
-    const src = fs.readFileSync(path.join(HERE, 'measure.cjs'), 'utf8');
-    const fn = src.match(/^function vueDansLaPage\(\) \{[\s\S]*?^\}/m);
-    assert.ok(fn, 'vueDansLaPage in measure.cjs');
-    const fake = {
-        innerWidth: 1264,
-        innerHeight: 681,
-        devicePixelRatio: 1,
-        screen: { width: 1024, height: 768 },
-        screenX: -54,
-        screenY: 132,
-    };
-    assert.deepEqual(new Function('window', `return (${fn[0]})();`)(fake), VUE);
-    assert.match(src, /vue: await page\.evaluate\(vueDansLaPage\)/);
-});
-
-test('windows(): one window over every pass, its screen listed once', () => {
-    assert.deepEqual(windows(withView(series('4-11/after-normal'), VUE)), {
-        views: [{ fenetre: '1264×681 à 1', ecrans: ['1024×768'], passes: 3 }],
-        unknown: 0,
-        same: true,
-    });
-});
-
-test('windows(): the same window on two screens is one window; a bigger one, or another density, is another', () => {
-    const [a, b, c] = series('4-11/after-normal');
-    const r = windows([
-        { ...a, vue: VUE },
-        { ...b, vue: { ...VUE, ecran: { largeur: 2560, hauteur: 1440 } } },
-        { ...c, vue: { ...VUE, largeur: 1280, hauteur: 720 } },
-    ]);
-    assert.deepEqual(
-        r.views.map((v) => [v.fenetre, v.ecrans, v.passes]),
-        [
-            ['1264×681 à 1', ['1024×768', '2560×1440'], 2],
-            ['1280×720 à 1', ['1024×768'], 1],
-        ]
-    );
-    assert.equal(r.same, false);
-    const dense = windows([
-        { ...a, vue: VUE },
-        { ...b, vue: { ...VUE, dpr: 1.25 } },
-    ]);
-    assert.equal(dense.views.length, 2);
-    assert.equal(dense.same, false);
-});
-
-test('windows(): a series measured before the « vue » is unknown and judged as before; a known window beside an unknown one is not the same', () => {
-    assert.deepEqual(windows(series('4-11/after-normal')), {
-        views: [],
-        unknown: 3,
-        same: true,
-    });
-    const [a, ...rest] = series('4-11/after-normal');
-    const r = windows([{ ...a, vue: VUE }, ...rest]);
-    assert.equal(r.unknown, 2);
-    assert.equal(r.same, false);
-});
-
-/** The series of 4-11 (the command exits 0 on them, ceilings of the 4), written again in a temporary folder, each pass's window from `vueOf`. */
-function seriesWithViews(t, vueOf) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verrous-vue-'));
-    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-    for (const side of ['normal', 'reduced']) {
-        fs.mkdirSync(path.join(dir, side));
-        series(`4-11/after-${side}`).forEach((p, i) => {
-            const vue = vueOf(side, i);
-            fs.writeFileSync(
-                path.join(dir, side, `passage-${i + 1}.json`),
-                JSON.stringify(vue ? { ...p, vue } : p)
-            );
-        });
-    }
-    return dir;
-}
-const runOn = (normal, reduced) =>
-    spawnSync(
-        process.execPath,
-        [
-            path.join(HERE, 'check-speed-locks.mjs'),
-            normal,
-            reduced,
-            CEILINGS_F4,
-        ],
-        { encoding: 'utf8' }
-    );
-
-test('the command says the window, and judges as before when every pass measured the same one (exit 0)', (t) => {
-    const dir = seriesWithViews(t, () => VUE);
-    const r = runOn(path.join(dir, 'normal'), path.join(dir, 'reduced'));
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(
-        r.stdout,
-        /fenêtre mesurée : 1264×681 à 1 \(écran 1024×768\) sur 6 passages\n/
-    );
-    assert.doesNotMatch(r.stdout, /LA FENÊTRE A CHANGÉ/);
-    assert.match(r.stdout, /\| Verrou \|/);
-});
-
-test('the command judges nothing and exits 3 when one pass measured a bigger window', (t) => {
-    const dir = seriesWithViews(t, (side, i) =>
-        side === 'reduced' && i === 1
-            ? { ...VUE, largeur: 1280, hauteur: 720 }
-            : VUE
-    );
-    const r = runOn(path.join(dir, 'normal'), path.join(dir, 'reduced'));
-    assert.equal(r.status, 3, r.stdout + r.stderr);
-    assert.match(
-        r.stdout,
-        /fenêtre mesurée : 1264×681 à 1 \(écran 1024×768\) sur 5 passages ; 1280×720 à 1 \(écran 1024×768\) sur 1 passage\n/
-    );
-    assert.match(r.stdout, /LA FENÊTRE A CHANGÉ d’un passage à l’autre/);
-    assert.doesNotMatch(r.stdout, /\| Verrou \|/);
-});
-
-test('the command exits 3 when one pass of a series that has the window lacks it', (t) => {
-    const dir = seriesWithViews(t, (side, i) =>
-        side === 'normal' && i === 2 ? null : VUE
-    );
-    const r = runOn(path.join(dir, 'normal'), path.join(dir, 'reduced'));
-    assert.equal(r.status, 3, r.stdout + r.stderr);
-    assert.match(r.stdout, /; 1 passage sans elle/);
-    assert.match(r.stdout, /LA FENÊTRE A CHANGÉ/);
-});
-
-test('the command on a series measured before the « vue »: « inconnue », judged as before', () => {
-    const r = runOn(
-        path.join(FIX, '4-11/after-normal'),
-        path.join(FIX, '4-11/after-reduced')
-    );
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(
-        r.stdout,
-        /fenêtre mesurée : inconnue ; 6 passages sans elle \(mesurés avant qu’elle se relève\)\n/
-    );
-});
-
-test('the same directory given twice (Series first) counts its passes once', (t) => {
-    const dir = seriesWithViews(t, () => VUE);
-    const r = runOn(path.join(dir, 'reduced'), path.join(dir, 'reduced'));
-    assert.match(r.stdout, /sur 3 passages\n/);
 });

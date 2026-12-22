@@ -39,8 +39,18 @@ export const epgReducers = [
             };
         }
     ),
-    on(EpgActions.setCurrentEpgProgram, (state, action): PlaylistState => ({
-        ...state,
-        currentEpgProgram: action.program,
-    })),
+    on(
+        EpgActions.setCurrentEpgProgram,
+        (state, action): PlaylistState => ({
+            ...state,
+            currentEpgProgram: action.program,
+        })
+    ),
+    on(
+        EpgActions.setEpgAvailableFlag,
+        (state, action): PlaylistState => ({
+            ...state,
+            epgAvailable: action.value,
+        })
+    ),
 ];

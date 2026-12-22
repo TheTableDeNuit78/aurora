@@ -13,7 +13,6 @@ import {
     titleMemoryKeys,
     type TitleMemoryStore,
 } from './controls-title-memory';
-import { trackByLabel } from './track-by-label';
 import type {
     PlayerController,
     PlayerControlsCapabilities,
@@ -41,9 +40,11 @@ const CAPABILITIES = {
     qualityLevels: false,
     playbackSpeed: true,
     aspectRatio: true,
+    recording: false,
     pictureInPicture: false,
     fullscreen: true,
     seriesNavigation: false,
+    streamStats: false,
 } satisfies PlayerControlsCapabilities;
 
 const tracks = (labels: string[], selected = -1): PlayerTrack[] =>
@@ -80,7 +81,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         key: WritableSignal<string | null>;
         calls: string[];
         store: ReturnType<typeof memoryStore>;
-        raw: PlayerController;
     } {
         const calls: string[] = [];
         const state = signal({
@@ -104,8 +104,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
                 togglePlay: () => calls.push('toggle'),
                 setAudioTrack: (id: number) => calls.push(`audio ${id}`),
                 setSubtitleTrack: (id: number) => calls.push(`subtitles ${id}`),
-                chooseFilmSubtitle: (index: number) =>
-                    calls.push(`film subtitle ${index}`),
                 setPlaybackSpeed: (speed: number) =>
                     calls.push(`speed ${speed}`),
                 setAspectRatio: (value: string) =>
@@ -133,7 +131,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
                 })
         );
         TestBed.tick();
-        return { memory, state, key, calls, store, raw: controller };
+        return { memory, state, key, calls, store };
     }
 
     function playing(
@@ -189,60 +187,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         expect(store.all.get(FILM)?.['subtitles']).toBe('');
     });
 
-    describe('the film subtitles the PC named before the relay (3R-TEL-SOUS-TITRES-EMBLEE-F5)', () => {
-        const LINES: PlayerTrack[] = [
-            { id: 0, label: 'Français', selected: false },
-            { id: 2, label: 'English · SDH', selected: false },
-        ];
-
-        it('remembers the line chosen by its label, and passes its film index on', () => {
-            const { memory, state, calls, store } = player();
-            playing(state, { subtitleTracks: [], filmSubtitleLines: LINES });
-
-            memory.controller().commands.chooseFilmSubtitle?.(2);
-
-            expect(calls).toEqual(['film subtitle 2']);
-            expect(store.all.get(FILM)?.['subtitles']).toBe('English · SDH');
-        });
-
-        it('writes nothing for a line it does not know', () => {
-            const { memory, state, calls, store } = player();
-            playing(state, { subtitleTracks: [], filmSubtitleLines: LINES });
-
-            memory.controller().commands.chooseFilmSubtitle?.(9);
-
-            expect(calls).toEqual(['film subtitle 9']);
-            expect(store.all.get(FILM)).toBeUndefined();
-        });
-
-        it('a player that cannot choose them: the line is remembered, nothing breaks', () => {
-            const { memory, state, calls, store, raw } = player();
-            delete raw.commands.chooseFilmSubtitle;
-            playing(state, { subtitleTracks: [], filmSubtitleLines: LINES });
-
-            expect(() =>
-                memory.controller().commands.chooseFilmSubtitle?.(0)
-            ).not.toThrow();
-            expect(calls).toEqual([]);
-            expect(store.all.get(FILM)?.['subtitles']).toBe('Français');
-        });
-
-        it('never chooses one of them by itself — no relay nobody asked for — but the relay’s own track once listed', () => {
-            const store = memoryStore();
-            store.write(FILM, { subtitles: 'English · SDH' });
-            const { state, calls } = player(store, FILM, { subtitles: 'fr' });
-
-            playing(state, { subtitleTracks: [], filmSubtitleLines: LINES });
-            expect(calls).toEqual([]);
-
-            playing(state, {
-                subtitleTracks: tracks(['Français', 'English · SDH']),
-                filmSubtitleLines: undefined,
-            });
-            expect(calls).toEqual(['subtitles 1']);
-        });
-    });
-
     it('plays the title again with its choices, once the engine can take them', () => {
         const store = memoryStore();
         store.write(FILM, {
@@ -253,9 +197,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
             subtitleDelay: 0.3,
         });
         const { state, calls } = player(store);
-        // The picture format waits for nothing: set after the first picture,
-        // it would show in two sizes.
-        expect(calls).toEqual(['aspect 16:9']);
+        expect(calls).toEqual([]);
 
         playing(state);
         expect(calls.sort()).toEqual([
@@ -445,27 +387,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
             expect(calls).toEqual(['audio 0', 'subtitle file']);
         });
 
-        // C342 a (Hugo, 4 Dec. 2026 at 01:37): French sound plays France's
-        // version first, Quebec's only alone.
-        it('plays the VFF before the VFQ, the VFQ when it is alone (C342 a)', () => {
-            const QUEBEC_FIRST = [
-                { id: 0, label: 'VFQ', selected: true, language: 'fr-CA' },
-                { id: 1, label: 'VFF', selected: false, language: 'fre' },
-            ];
-            const first = player(memoryStore(), FILM, { audio: 'fr' });
-            playing(first.state, { audioTracks: QUEBEC_FIRST });
-            expect(first.calls).toEqual(['audio 1']);
-
-            const alone = player(memoryStore(), FILM, { audio: 'fr' });
-            playing(alone.state, {
-                audioTracks: [
-                    { id: 0, label: 'VO', selected: true, language: 'eng' },
-                    { id: 1, label: 'VFQ', selected: false, language: 'fr-CA' },
-                ],
-            });
-            expect(alone.calls).toEqual(['audio 1']);
-        });
-
         it('applies again on the next title', () => {
             const { state, key, calls } = player(memoryStore(), FILM, {
                 audio: 'fr',
@@ -478,204 +399,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
 
             expect(calls).toEqual(['audio 1', 'audio 1']);
         });
-
-        // 3R-ST-PREFERE-FORCEE (the 1, 4 Dec. 2026 at 10:07): « Le Message »
-        // MULTI played its English sound under « French Forced », listed
-        // first, never « French Complet »: the preferred subtitles took the
-        // first French track, forced or not, whatever the sound.
-        describe('the full or the forced track, read against the sound', () => {
-            const SOUNDS = [
-                { id: 0, label: 'Français', selected: false, language: 'fre' },
-                { id: 1, label: 'English', selected: true, language: 'eng' },
-            ];
-            const FRENCH_SOUND = SOUNDS.map((sound) => ({
-                ...sound,
-                selected: sound.id === 0,
-            }));
-            const FORCED = {
-                id: 0,
-                label: 'French Forced',
-                selected: false,
-                language: 'fre',
-            };
-            const FULL = {
-                id: 1,
-                label: 'French Complet',
-                selected: false,
-                language: 'fre',
-            };
-
-            it('shows the full track over a sound in another language, even listed after the forced one', () => {
-                const { state, calls } = player(memoryStore(), FILM, {
-                    audio: 'en',
-                    subtitles: 'fr',
-                });
-
-                playing(state, {
-                    audioTracks: SOUNDS,
-                    subtitleTracks: [FORCED, FULL],
-                });
-
-                expect(calls).toEqual(['subtitles 1']);
-            });
-
-            it('shows only the forced track over a sound in that language, and none without one', () => {
-                for (const listed of [
-                    [FORCED, FULL],
-                    [FULL, FORCED],
-                ]) {
-                    const { state, calls } = player(memoryStore(), FILM, {
-                        subtitles: 'fr',
-                    });
-                    playing(state, {
-                        audioTracks: FRENCH_SOUND,
-                        subtitleTracks: listed,
-                    });
-                    expect(calls).toEqual(['subtitles 0']);
-                }
-
-                const { state, calls } = player(memoryStore(), FILM, {
-                    subtitles: 'fr',
-                });
-                playing(state, {
-                    audioTracks: FRENCH_SOUND,
-                    subtitleTracks: [FULL],
-                });
-                expect(calls).toEqual([]);
-            });
-
-            it('waits for the sound while the title loads, then reads it', () => {
-                const { state, calls } = player(memoryStore(), FILM, {
-                    subtitles: 'fr',
-                });
-
-                // Still loading: the subtitles are listed, the sound is not.
-                state.update((current) => ({
-                    ...current,
-                    subtitleTracks: [FORCED, FULL],
-                }));
-                TestBed.tick();
-                expect(calls).toEqual([]);
-
-                state.update((current) => ({
-                    ...current,
-                    audioTracks: SOUNDS,
-                }));
-                TestBed.tick();
-                expect(calls).toEqual(['subtitles 1']);
-            });
-
-            it('does not wait for ever when the playing title lists no sound', () => {
-                const { state, calls } = player(memoryStore(), FILM, {
-                    subtitles: 'fr',
-                });
-
-                playing(state, {
-                    audioTracks: [],
-                    subtitleTracks: [FORCED, FULL],
-                });
-
-                expect(calls).toEqual(['subtitles 1']);
-            });
-
-            it('reads the sound it asks for, before the engine plays it', () => {
-                const english = player(memoryStore(), FILM, {
-                    audio: 'en',
-                    subtitles: 'fr',
-                });
-                playing(english.state, {
-                    audioTracks: FRENCH_SOUND,
-                    subtitleTracks: [FORCED, FULL],
-                });
-                expect(english.calls).toEqual(['audio 1', 'subtitles 1']);
-
-                const french = player(memoryStore(), FILM, {
-                    audio: 'fr',
-                    subtitles: 'fr',
-                });
-                playing(french.state, {
-                    audioTracks: SOUNDS,
-                    subtitleTracks: [FULL, FORCED],
-                });
-                expect(french.calls).toEqual(['audio 0', 'subtitles 0']);
-            });
-
-            it('reads the sound picked by hand before the subtitles come', () => {
-                const { memory, state, calls } = player(memoryStore(), FILM, {
-                    subtitles: 'fr',
-                });
-                state.update((current) => ({
-                    ...current,
-                    audioTracks: FRENCH_SOUND,
-                }));
-                TestBed.tick();
-
-                memory.controller().commands.setAudioTrack(1);
-                // The engine still says the French sound plays.
-                playing(state, {
-                    audioTracks: FRENCH_SOUND,
-                    subtitleTracks: [FORCED, FULL],
-                });
-
-                expect(calls).toEqual(['audio 1', 'subtitles 1']);
-            });
-        });
-    });
-});
-
-describe('trackByLabel — a remembered line (3R-NOMS-PISTES-REDITE-F5)', () => {
-    let lang = '';
-    beforeEach(() => {
-        lang = document.documentElement.lang;
-        document.documentElement.lang = 'fr';
-    });
-    afterEach(() => {
-        document.documentElement.lang = lang;
-    });
-
-    const tracks: PlayerTrack[] = [
-        { id: 0, label: 'Français · SDH', selected: false, language: 'fre' },
-        { id: 1, label: 'Français', selected: false, language: 'fre' },
-        { id: 2, label: 'Anglais · SDH', selected: false, language: 'eng' },
-        { id: 3, label: 'Commentaires', selected: false },
-    ];
-
-    it('finds the exact name first', () => {
-        expect(trackByLabel(tracks, 'Français')?.id).toBe(1);
-        expect(trackByLabel(tracks, 'Commentaires')?.id).toBe(3);
-        expect(
-            trackByLabel(
-                [
-                    { id: 5, label: 'SDH', selected: false, language: 'fre' },
-                    ...tracks,
-                ],
-                'Français · SDH'
-            )?.id
-        ).toBe(0);
-    });
-
-    it('finds a line kept under the name its track had before', () => {
-        // The names the menus gave until 9 Dec 2026.
-        expect(trackByLabel(tracks, 'Français · French SDH - SubRip')?.id).toBe(
-            0
-        );
-        expect(trackByLabel(tracks, 'Français SDH')?.id).toBe(0);
-        expect(trackByLabel(tracks, 'Anglais · English SDH - SubRip')?.id).toBe(
-            2
-        );
-        expect(trackByLabel(tracks, 'Commentaires - SRT')?.id).toBe(3);
-    });
-
-    it('never takes a track of another language or of another title', () => {
-        expect(trackByLabel(tracks, 'Allemand · SDH')).toBeUndefined();
-        expect(trackByLabel(tracks, 'Anglais')).toBeUndefined();
-        expect(trackByLabel(tracks, 'Klingon')).toBeUndefined();
-        // An empty name is no older name of a track that lost its own.
-        expect(trackByLabel(tracks, '')).toBeUndefined();
-        expect(trackByLabel(tracks, undefined)).toBeUndefined();
-        expect(
-            trackByLabel([{ id: 7, label: '', selected: false }], '')?.id
-        ).toBe(7);
     });
 });
 

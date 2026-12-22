@@ -4,6 +4,3 @@ apps/web-e2e/src/fixtures/playback/unsupported.mkv binary
 # Aurora : les relevés d'axe du garde-fou des captures se comparent octet par octet (toMatchSnapshot) ; un CRLF
 # remis à l'extraction ferait échouer chaque écran sous Windows (17 nov. 2026).
 **/*-snapshots/*.txt text eol=lf
-# Aurora : la liste max-lines, écrite en LF par son générateur, se compare octet par octet à sa sortie
-# (max-lines-baseline.test.mjs) ; un CRLF remis à l'extraction la ferait tomber sous Windows (12 déc. 2026).
-tools/eslint/max-lines-baseline.mjs text eol=lf

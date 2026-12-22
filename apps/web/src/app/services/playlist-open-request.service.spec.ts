@@ -92,7 +92,7 @@ describe('PlaylistOpenRequestService', () => {
         );
     });
 
-    it('imports a playlist the main process pushes, the file importer constructed only once a valid request arrives', async () => {
+    it('does not construct the file importer until a valid request arrives', async () => {
         service.start();
         expect(createImportService).not.toHaveBeenCalled();
 
@@ -103,6 +103,17 @@ describe('PlaylistOpenRequestService', () => {
         pushRequest(request('startup'));
         await settle();
         expect(createImportService).toHaveBeenCalledTimes(1);
+        expect(importService.importFromPath).toHaveBeenCalledWith(
+            '/tmp/startup.m3u',
+            'startup.m3u'
+        );
+    });
+
+    it('imports a playlist the main process pushes', async () => {
+        service.start();
+        pushRequest(request('startup'));
+        await settle();
+
         expect(importService.importFromPath).toHaveBeenCalledWith(
             '/tmp/startup.m3u',
             'startup.m3u'

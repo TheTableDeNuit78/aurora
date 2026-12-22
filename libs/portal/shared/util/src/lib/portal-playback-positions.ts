@@ -84,19 +84,6 @@ export function isPortalPlaybackWatched(
     );
 }
 
-/**
- * Where an episode played again starts: the second it was left at, 0 once
- * watched — as a film does (`isResumablePosition`) and as its row says; its
- * saved second was its end, and the player offered to resume there
- * (3R-RECOMMENCER-PAS-A-ZERO-F1). Undefined: it was never started.
- */
-export function portalStartSeconds(
-    position: PlaybackPositionData | null | undefined
-): number | undefined {
-    if (!position) return undefined;
-    return isPortalPlaybackWatched(position) ? 0 : position.positionSeconds;
-}
-
 export function isPortalPlaybackInProgress(
     position: PlaybackPositionData | null | undefined
 ): boolean {

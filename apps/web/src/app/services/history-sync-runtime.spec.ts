@@ -22,7 +22,6 @@ import {
 
 describe('history consent, recovery and user actions', () => {
     const original = window.electron;
-    const originalFetch = globalThis.fetch;
     beforeEach(() => {
         jest.useFakeTimers();
         localStorage.clear();
@@ -33,113 +32,130 @@ describe('history consent, recovery and user actions', () => {
         jest.clearAllTimers();
         jest.useRealTimers();
         window.electron = original;
-        globalThis.fetch = originalFetch;
         localStorage.clear();
         await prepareSourceConnection();
     });
 
-    it('enables without uploading archives and imports only a reviewed preview', async () => {
-        const f = await historyRuntimeFixture();
-        expect(f.runtime.stateKey()).toBe('HISTORY_SYNC.STATE_disabled');
-        await f.runtime.refresh();
-        expect(f.refresh).not.toHaveBeenCalled();
-        await f.runtime.setEnabled(true);
-        expect(f.runtime.enabled()).toBe(true);
-        expect(f.runtime.state()).toBe('ready');
-        expect(
-            f.request.mock.calls.some(([r]) => r.operation === 'history-apply')
-        ).toBe(false);
-        const preview = await f.runtime.previewImport();
-        expect(preview.sources.map((source) => source.items.length)).toEqual([
-            1, 1,
-        ]);
-        expect(f.raw.getRecentItems).toHaveBeenLastCalledWith(f.portal._id);
-        await f.runtime.importHistory(preview);
-        expect(f.runtime.pending()).toBe(0);
-        expect(
-            f.request.mock.calls.filter(
-                ([r]) => r.operation === 'history-apply'
-            )
-        ).toHaveLength(2);
-        expect(
-            (await f.runtime.project(f.playlist)).recentlyViewed
-        ).toHaveLength(1);
-        expect(await f.runtime.project(null as never)).toBeNull();
-        expect(
-            (
-                await f.runtime.project({
-                    ...f.playlist,
-                    playlist: undefined,
-                })
-            ).recentlyViewed
-        ).toHaveLength(1);
-        const rows = await f.runtime.invoke(f.raw as never, 'getRecentItems', [
-            f.portal._id,
-        ]);
-        expect(rows).toEqual([expect.objectContaining({ xtream_id: 41 })]);
-        const entry = {
-            portalType: 'xtream',
-            userState: { recentlyViewed: [] },
-        } as unknown as XtreamPlaylistBackupEntry;
-        expect(
-            (await f.runtime.exportHistory(f.portal, entry)).userState
-                .recentlyViewed
-        ).toHaveLength(1);
-        const before = f.request.mock.calls.length;
-        await f.runtime.backupRestorer()(f.portal._id, entry);
-        expect(
-            await f.runtime.invoke(f.raw as never, 'getRecentItems', [
+    it.each([true, false])(
+        'enables without uploading archives and imports only a reviewed preview, native=%s',
+        async (native) => {
+            const f = await historyRuntimeFixture(native);
+            expect(f.runtime.stateKey()).toBe('HISTORY_SYNC.STATE_disabled');
+            await f.runtime.refresh();
+            expect(f.refresh).not.toHaveBeenCalled();
+            await f.runtime.setEnabled(true);
+            expect(f.runtime.enabled()).toBe(true);
+            expect(f.runtime.state()).toBe('ready');
+            expect(
+                f.request.mock.calls.some(
+                    ([r]) => r.operation === 'history-apply'
+                )
+            ).toBe(false);
+            const preview = await f.runtime.previewImport();
+            expect(
+                preview.sources.map((source) => source.items.length)
+            ).toEqual([1, 1]);
+            expect(f.raw.getRecentItems).toHaveBeenLastCalledWith(
                 f.portal._id,
-            ])
-        ).toEqual([]);
-        const m3uEntry = {
-            portalType: 'm3u',
-            userState: { recentlyViewed: [] },
-        } as unknown as PlaylistBackupEntry;
-        expect(
-            (await f.runtime.exportHistory(f.playlist, m3uEntry)).userState
-                .recentlyViewed
-        ).toHaveLength(1);
-        await f.runtime.backupRestorer()(f.playlist._id, m3uEntry);
-        expect((await f.runtime.project(f.playlist)).recentlyViewed).toEqual(
-            []
-        );
-        expect(f.request).toHaveBeenCalledTimes(before);
-        await f.runtime.setEnabled(false);
-        expect(f.runtime.enabled()).toBe(false);
-        expect(f.runtime.state()).toBe('disabled');
-        expect(f.dispatch).toHaveBeenCalled();
-    });
+                ...(native ? [{ all: true }] : [])
+            );
+            await f.runtime.importHistory(preview);
+            expect(f.runtime.pending()).toBe(0);
+            expect(
+                f.request.mock.calls.filter(
+                    ([r]) => r.operation === 'history-apply'
+                )
+            ).toHaveLength(2);
+            expect(
+                (await f.runtime.project(f.playlist)).recentlyViewed
+            ).toHaveLength(1);
+            expect(await f.runtime.project(null as never)).toBeNull();
+            expect(
+                (
+                    await f.runtime.project({
+                        ...f.playlist,
+                        playlist: undefined,
+                    })
+                ).recentlyViewed
+            ).toHaveLength(1);
+            const rows = await f.runtime.invoke(
+                f.raw as never,
+                'getRecentItems',
+                [f.portal._id]
+            );
+            expect(rows).toEqual([expect.objectContaining({ xtream_id: 41 })]);
+            const entry = {
+                portalType: 'xtream',
+                userState: { recentlyViewed: [] },
+            } as unknown as XtreamPlaylistBackupEntry;
+            expect(
+                (await f.runtime.exportHistory(f.portal, entry)).userState
+                    .recentlyViewed
+            ).toHaveLength(1);
+            const before = f.request.mock.calls.length;
+            await f.runtime.backupRestorer()(f.portal._id, entry);
+            expect(
+                await f.runtime.invoke(f.raw as never, 'getRecentItems', [
+                    f.portal._id,
+                ])
+            ).toEqual([]);
+            const m3uEntry = {
+                portalType: 'm3u',
+                userState: { recentlyViewed: [] },
+            } as unknown as PlaylistBackupEntry;
+            expect(
+                (await f.runtime.exportHistory(f.playlist, m3uEntry)).userState
+                    .recentlyViewed
+            ).toHaveLength(1);
+            await f.runtime.backupRestorer()(f.playlist._id, m3uEntry);
+            expect(
+                (await f.runtime.project(f.playlist)).recentlyViewed
+            ).toEqual([]);
+            expect(f.request).toHaveBeenCalledTimes(before);
+            await f.runtime.setEnabled(false);
+            expect(f.runtime.enabled()).toBe(false);
+            expect(f.runtime.state()).toBe('disabled');
+            expect(f.dispatch).toHaveBeenCalled();
+        }
+    );
 
-    it('restores an unchanged source after creating or retiring another source', async () => {
-        const f = await historyRuntimeFixture();
-        await f.runtime.setEnabled(true);
-        await f.runtime.importHistory(await f.runtime.previewImport());
-        const restore = f.runtime.backupRestorer();
-        const requests = f.request.mock.calls.length;
-        const base = f.records.get(historyScopeKey(f.scopes[1]))!.base;
-        retireFavoriteSourceContext(historyInstance, 'synthetic-new-source');
-        f.raw.getRecentItems.mockResolvedValue([]);
-        await restore(f.portal._id, {
-            portalType: 'xtream',
-            userState: { recentlyViewed: [] },
-        } as unknown as XtreamPlaylistBackupEntry);
-        expect(
-            await f.runtime.invoke(f.raw as never, 'getRecentItems', [
-                f.portal._id,
-            ])
-        ).toEqual([]);
-        expect(f.records.get(historyScopeKey(f.scopes[1]))!.base).toEqual(base);
-        retireFavoriteSourceContext(historyInstance, f.portal._id);
-        await restore(f.playlist._id, {
-            portalType: 'm3u',
-            userState: { recentlyViewed: [] },
-        } as unknown as PlaylistBackupEntry);
-        expect((await f.runtime.project(f.playlist)).recentlyViewed).toEqual(
-            []
-        );
-        expect(f.request).toHaveBeenCalledTimes(requests);
-    });
+    it.each([true, false])(
+        'restores an unchanged source after creating or retiring another source, native=%s',
+        async (native) => {
+            const f = await historyRuntimeFixture(native);
+            await f.runtime.setEnabled(true);
+            await f.runtime.importHistory(await f.runtime.previewImport());
+            const restore = f.runtime.backupRestorer();
+            const requests = f.request.mock.calls.length;
+            const base = f.records.get(historyScopeKey(f.scopes[1]))!.base;
+            retireFavoriteSourceContext(
+                historyInstance,
+                'synthetic-new-source'
+            );
+            f.raw.getRecentItems.mockResolvedValue([]);
+            await restore(f.portal._id, {
+                portalType: 'xtream',
+                userState: { recentlyViewed: [] },
+            } as unknown as XtreamPlaylistBackupEntry);
+            expect(
+                await f.runtime.invoke(f.raw as never, 'getRecentItems', [
+                    f.portal._id,
+                ])
+            ).toEqual([]);
+            expect(f.records.get(historyScopeKey(f.scopes[1]))!.base).toEqual(
+                base
+            );
+            retireFavoriteSourceContext(historyInstance, f.portal._id);
+            await restore(f.playlist._id, {
+                portalType: 'm3u',
+                userState: { recentlyViewed: [] },
+            } as unknown as PlaylistBackupEntry);
+            expect(
+                (await f.runtime.project(f.playlist)).recentlyViewed
+            ).toEqual([]);
+            expect(f.request).toHaveBeenCalledTimes(requests);
+        }
+    );
 
     it.each(['source', 'consent', 'profile'] as const)(
         'rejects a renewed backup restorer when its %s changes',
@@ -236,10 +252,16 @@ describe('history consent, recovery and user actions', () => {
         }
     );
 
-    it.each(['unrelated', 'target', 'profile'] as const)(
-        'retains a confirmed watch only for its original source, change=%s',
-        async (change) => {
-            const f = await historyRuntimeFixture();
+    it.each(
+        [true, false].flatMap((native) =>
+            (['unrelated', 'target', 'profile'] as const).map(
+                (change) => [native, change] as const
+            )
+        )
+    )(
+        'retains a confirmed watch only for its original source, native=%s change=%s',
+        async (native, change) => {
+            const f = await historyRuntimeFixture(native);
             await f.runtime.setEnabled(true);
             f.offline(true);
             let release!: () => void;
@@ -320,9 +342,7 @@ describe('history consent, recovery and user actions', () => {
             ])
         ).rejects.toThrow('History storage failed');
         expect(f.runtime.error()).toBe(true);
-        f.store.mutate.mockRejectedValueOnce(
-            new Error('Synthetic storage failure')
-        );
+        f.local.mockRejectedValueOnce(new Error('Synthetic storage failure'));
         await expect(
             f.runtime.mutate(f.playlist, { kind: 'clear' })
         ).rejects.toThrow('History storage failed');
@@ -332,24 +352,28 @@ describe('history consent, recovery and user actions', () => {
         ).toHaveLength(1);
     });
 
-    it.each(['offline', 'instance', 'capability'] as const)(
+    it.each(['offline', 'instance', 'capability', 'storage'] as const)(
         'does not persist unsupported or failed consent, %s',
         async (failure) => {
             const f = await historyRuntimeFixture();
             const before = localStorage.getItem(historyConsent);
-            f.request.mockImplementationOnce(async () => {
-                if (failure === 'offline') throw new Error('Synthetic offline');
-                return {
-                    status: 200,
-                    body: {
-                        instanceId:
-                            failure === 'instance'
-                                ? 'synthetic-other'
-                                : historyInstance,
-                        capabilities: [],
-                    },
-                };
-            });
+            if (failure === 'storage')
+                f.capabilities.supportsHistoryStorage = false;
+            else
+                f.request.mockImplementationOnce(async () => {
+                    if (failure === 'offline')
+                        throw new Error('Synthetic offline');
+                    return {
+                        status: 200,
+                        body: {
+                            instanceId:
+                                failure === 'instance'
+                                    ? 'synthetic-other'
+                                    : historyInstance,
+                            capabilities: [],
+                        },
+                    };
+                });
             if (failure === 'capability') {
                 await f.runtime.setEnabled(true);
                 expect(f.runtime.state()).toBe('incompatible');
@@ -384,10 +408,10 @@ describe('history consent, recovery and user actions', () => {
             await invokeHistory(
                 TestBed.inject(EnvironmentInjector),
                 f.raw as never,
-                'getRecentItems',
+                'supportsPortableHistory',
                 [f.portal._id]
             )
-        ).toEqual([expect.objectContaining({ xtream_id: 41, type: 'movie' })]);
+        ).toBe(true);
         const before = f.refresh.mock.calls.length;
         window.dispatchEvent(new Event('online'));
         await f.runtime.refresh();
@@ -444,7 +468,7 @@ describe('history consent, recovery and user actions', () => {
         expect(f.runtime.state()).toBe('ready');
     });
     it('downloads persisted opt-in on startup without adopting pre-existing history', async () => {
-        const f = await historyRuntimeFixture(true);
+        const f = await historyRuntimeFixture(true, true);
         await jest.advanceTimersByTimeAsync(0);
         await f.runtime.refresh();
         expect(f.runtime.enabled()).toBe(true);
@@ -485,7 +509,6 @@ describe('history consent, recovery and user actions', () => {
         await expect(f.runtime.project(f.playlist)).rejects.toThrow(
             'History profile unavailable'
         );
-        expect(f.store.read).not.toHaveBeenCalled();
-        expect(f.store.mutate).not.toHaveBeenCalled();
+        expect(f.local).not.toHaveBeenCalled();
     });
 });

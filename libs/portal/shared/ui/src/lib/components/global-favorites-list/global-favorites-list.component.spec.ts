@@ -60,6 +60,7 @@ describe('GlobalFavoritesListComponent', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
+                        openStreamOnDoubleClick: signal(false),
                         resolvedEpgOffsetMinutes: signal(0),
                     },
                 },
@@ -375,7 +376,7 @@ describe('GlobalFavoritesListComponent', () => {
             expect.objectContaining({
                 data: channel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '560px',
+                width: '760px',
             })
         );
     });

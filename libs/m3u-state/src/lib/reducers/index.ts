@@ -15,7 +15,11 @@ export const playlistReducer = createReducer(
 
 // Selectors
 export const selectPlaylists = (state: PlaylistState) => state.playlists;
+export const selectPlaylistId = (state: PlaylistState) =>
+    state.playlists?.selectedId;
 
+export const selectIsEpgAvailableReducer = (state: PlaylistState) =>
+    state.epgAvailable;
 export const selectActiveReducer = (state: PlaylistState) => state.active;
 export const selectActivePlaybackUrlReducer = (state: PlaylistState) =>
     state.activePlaybackUrl;

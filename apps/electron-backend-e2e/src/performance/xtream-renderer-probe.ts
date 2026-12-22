@@ -132,30 +132,13 @@ export async function installXtreamRendererProbe(
                 terminalEpochMs: null,
                 uiPaintedEpochMs: null,
             };
-            // R5 (C216 a): « Actualiser » on a fully imported account updates
-            // it in place — nothing emptied, no import, no route change. The
-            // renderer sees no phase and no database event of it (the main
-            // process asks the worker itself, xtream-catalog-update.ts): its
-            // store is done when « <title> is up to date. » is said, right
-            // after the playlist's new date is dispatched.
-            const updatesInPlace =
+            const routeHydratesAfterImport =
                 scenarioId === 'xtream-refresh-large' ||
                 scenarioId === 'xtream-background-ui';
-            const requiredStoreTerminalCount = 1;
+            const requiredStoreTerminalCount = routeHydratesAfterImport ? 2 : 1;
             const isVisible = (element: Element | null): boolean =>
                 element instanceof HTMLElement &&
                 element.getClientRects().length > 0;
-            // « <title> is up to date. », or « <title> is up to date: 3 new
-            // movies… » when the update brought films or series (C322 A).
-            const updatedMessage = `${sourceTitle} is up to date`;
-            const updatedMessageVisible = (): boolean =>
-                Array.from(
-                    document.querySelectorAll('mat-snack-bar-container')
-                ).some(
-                    (message) =>
-                        isVisible(message) &&
-                        (message.textContent ?? '').includes(updatedMessage)
-                );
             const catalogVisible = (): boolean =>
                 isVisible(
                     document.querySelector(
@@ -169,43 +152,13 @@ export async function installXtreamRendererProbe(
                         '.workspace-loading-overlay, [data-test-id="aurora-loading-screen"]'
                     )
                 );
-            // The source as Aurora shows it: IPTVnator's row, or the account
-            // poster (C184) — busy() disables its bin, always shown.
-            const named = (root: Element, selector: string): boolean =>
-                root.querySelector(selector)?.textContent?.trim() ===
-                state.sourceTitle;
-            const sourceBusy = (): boolean | undefined => {
-                const row = Array.from(
-                    document.querySelectorAll('app-source-row')
-                ).find((element) => named(element, '.source-row__name'));
-                if (row) {
-                    return (
-                        row.querySelector('.source-row__busy, mat-spinner') !==
-                        null
-                    );
-                }
-                const poster = document.querySelector(
-                    '[data-test-id="account-poster"]'
-                );
-                if (poster && named(poster, '.poster__name')) {
-                    return (
-                        poster.querySelector(
-                            '[data-test-id="account-busy"], [data-test-id="account-delete"][disabled]'
-                        ) !== null
-                    );
-                }
-                return undefined;
-            };
             const sourceRowAbsent = (): boolean =>
-                sourceBusy() === undefined &&
-                !Array.from(
-                    document.querySelectorAll(
-                        '[data-test-id="account-card"] .card__name'
-                    )
-                ).some(
-                    (name) => name.textContent?.trim() === state.sourceTitle
+                !Array.from(document.querySelectorAll('app-source-row')).some(
+                    (row) =>
+                        row
+                            .querySelector('.source-row__name')
+                            ?.textContent?.trim() === state.sourceTitle
                 );
-            const sourceRowIdle = (): boolean => sourceBusy() === false;
             const terminalDomGate = (): boolean => {
                 if (
                     state.storeTerminalEpochMs === null ||
@@ -229,17 +182,6 @@ export async function installXtreamRendererProbe(
                         !location.pathname.includes('/workspace/xtreams/')
                     );
                 }
-                if (updatesInPlace) {
-                    // The message shows wherever the background actions left
-                    // the window; a plain refresh also ends on Sources, its
-                    // row idle again.
-                    return (
-                        updatedMessageVisible() &&
-                        (scenarioId === 'xtream-background-ui' ||
-                            (location.pathname.endsWith('/workspace/sources') &&
-                                sourceRowIdle()))
-                    );
-                }
                 return (
                     location.pathname.includes('/workspace/xtreams/') &&
                     catalogVisible()
@@ -247,18 +189,6 @@ export async function installXtreamRendererProbe(
             };
             const phaseHook: RendererPerformancePhaseHook = (event) => {
                 state.performancePhaseEvents.push(event);
-                if (updatesInPlace) {
-                    // An import's end here means the click took the re-import,
-                    // not the update in place this scenario measures.
-                    if (
-                        state.operationStartEpochMs > 0 &&
-                        event.boundary === 'end' &&
-                        event.phase === 'store.xtream-import-terminal'
-                    ) {
-                        state.invalidReason ??= 'xtream-update-reimported';
-                    }
-                    return;
-                }
                 const requiredPhase =
                     scenarioId === 'xtream-delete-large'
                         ? 'store.xtream-delete-row'
@@ -302,14 +232,6 @@ export async function installXtreamRendererProbe(
                     total: numberOrNull(event.total),
                 };
                 state.dbOperationEvents.push(sanitized);
-                if (
-                    updatesInPlace &&
-                    state.operationStartEpochMs > 0 &&
-                    operation === 'delete-xtream-content'
-                ) {
-                    // The update in place never empties the catalog.
-                    state.invalidReason ??= 'xtream-update-emptied-catalog';
-                }
                 if (operation === 'delete-xtream-content') {
                     if (status === 'started' || status === 'progress') {
                         state.activeDeleteOperationId ??= sanitized.operationId;
@@ -431,19 +353,11 @@ export async function installXtreamRendererProbe(
                 }
                 state.lastFrameAt = timestamp;
                 const routeReady =
-                    scenarioId === 'xtream-delete-large' || updatesInPlace
+                    scenarioId === 'xtream-delete-large'
                         ? location.pathname.endsWith('/workspace/sources')
                         : location.pathname.includes('/workspace/xtreams/');
                 if (state.operationStartEpochMs > 0 && routeReady) {
                     state.routeReadyEpochMs ??= epoch();
-                }
-                if (
-                    updatesInPlace &&
-                    state.operationStartEpochMs > 0 &&
-                    state.storeTerminalEpochMs === null &&
-                    updatedMessageVisible()
-                ) {
-                    state.storeTerminalEpochMs = epoch();
                 }
                 if (state.operationStartEpochMs > 0 && terminalDomGate()) {
                     state.domReadyEpochMs ??= epoch();

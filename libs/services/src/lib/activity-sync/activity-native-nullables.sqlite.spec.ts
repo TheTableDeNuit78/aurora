@@ -5,7 +5,10 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { eq } from 'drizzle-orm';
 import { of } from 'rxjs';
 import * as schema from '@iptvnator/shared/database/schema';
-import { SqliteActivityServerStore } from '@iptvnator/shared/database/activity-sync';
+import {
+    SqliteActivityLocalStore,
+    SqliteActivityServerStore,
+} from '@iptvnator/shared/database/activity-sync';
 import { parseActivityOperation } from '@iptvnator/shared/interfaces/activity-sync';
 import type {
     PlaybackPositionData,
@@ -13,7 +16,6 @@ import type {
     StalkerPlaylistBackupEntry,
 } from '@iptvnator/shared/interfaces';
 import { ActivitySyncClient } from './activity-sync-client';
-import { MemoryActivityStore } from './memory-activity-store.test-helpers';
 import { createPlaylistBackupService } from '../playlist-backup.service.test-helpers';
 
 function fixture() {
@@ -55,7 +57,10 @@ describe('nullable positions from historical SQLite', () => {
                     sourceIncarnation: 'synthetic-incarnation',
                     provider: 'xtream' as const,
                 };
-                const local = new MemoryActivityStore();
+                const local = new SqliteActivityLocalStore(
+                    f.sqlite,
+                    'synthetic-nas'
+                );
                 const server = new SqliteActivityServerStore(
                     f.sqlite,
                     () => undefined

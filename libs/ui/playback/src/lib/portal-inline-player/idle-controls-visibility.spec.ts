@@ -4,6 +4,17 @@ describe('IdleControlsVisibility', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
 
+    it('starts visible', () => {
+        const controls = new IdleControlsVisibility(3000);
+        expect(controls.visible()).toBe(true);
+    });
+
+    it('hides after the idle delay with no activity', () => {
+        const controls = new IdleControlsVisibility(3000);
+        jest.advanceTimersByTime(3000);
+        expect(controls.visible()).toBe(false);
+    });
+
     it('stays visible while activity keeps arriving before the delay elapses', () => {
         const controls = new IdleControlsVisibility(3000);
 
@@ -16,15 +27,21 @@ describe('IdleControlsVisibility', () => {
         expect(controls.visible()).toBe(true);
     });
 
-    it('starts visible, hides after the idle delay, shows again on activity and hides again a full delay later', () => {
+    it('reveals controls again once new activity arrives after hiding', () => {
         const controls = new IdleControlsVisibility(3000);
-        expect(controls.visible()).toBe(true);
 
         jest.advanceTimersByTime(3000);
         expect(controls.visible()).toBe(false);
 
         controls.notifyActivity();
         expect(controls.visible()).toBe(true);
+    });
+
+    it('hides again after the delay following fresh activity', () => {
+        const controls = new IdleControlsVisibility(3000);
+
+        jest.advanceTimersByTime(3000);
+        controls.notifyActivity();
         jest.advanceTimersByTime(2999);
         expect(controls.visible()).toBe(true);
 

@@ -130,8 +130,33 @@ async function cadreALaTaille(page: Page): Promise<void> {
     expect(mesure.fondDuDepart).toContain('rgb(106, 92, 255)');
 }
 
-/** Le .mkv du faux serveur irait à hls.js : la fiche le reçoit en .mp4. */
-async function ficheEnMp4(page: Page): Promise<void> {
+// 1280 × 800 : le cadre de la maquette, pour poser la capture à côté.
+test.use({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
+
+test.beforeEach(async ({ page, request }) => {
+    await request.post(
+        `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
+    );
+    await page.route('https://**', (route) => route.abort());
+    await configureMockProviderBackend(page);
+    await page.goto('/');
+    await interceptXtreamRequests(page);
+});
+
+test('@compte-plein la fiche d’un film demande avant de lancer', async ({
+    page,
+    request,
+}, testInfo) => {
+    const [categorie] = await api<Array<{ category_name: string }>>(
+        request,
+        'get_vod_categories'
+    );
+    const [film] = await api<Array<{ name: string; stream_id: number }>>(
+        request,
+        'get_vod_streams'
+    );
+    await routeMovieClip(page);
+    // Le .mkv du faux serveur irait à hls.js : la fiche le reçoit en .mp4.
     await page.route('**/localhost:3000/xtream**', async (route) => {
         const original = new URL(route.request().url());
         if (original.searchParams.get('action') !== 'get_vod_info') {
@@ -146,36 +171,6 @@ async function ficheEnMp4(page: Page): Promise<void> {
         body.payload.movie_data.container_extension = 'mp4';
         await route.fulfill({ response, json: body });
     });
-}
-
-// 1280 × 800 : le cadre de la maquette, pour poser la capture à côté.
-test.use({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
-
-test.beforeEach(async ({ page, request }) => {
-    await request.post(
-        `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
-    );
-    await page.route('https://**', (route) => route.abort());
-    await configureMockProviderBackend(page);
-    await page.goto('/');
-    await interceptXtreamRequests(page);
-});
-
-test('@compte-plein la fiche d’un film demande avant de lancer ; Aurora rouverte reconnaît le film qu’elle vient de lâcher', async ({
-    page,
-    request,
-}, testInfo) => {
-    test.setTimeout(120_000);
-    const [categorie] = await api<Array<{ category_name: string }>>(
-        request,
-        'get_vod_categories'
-    );
-    const [film] = await api<Array<{ name: string; stream_id: number }>>(
-        request,
-        'get_vod_streams'
-    );
-    await routeMovieClip(page);
-    await ficheEnMp4(page);
     await preparer(page);
     await ouvrirCarte(page, categorie.category_name, film.name);
 
@@ -205,26 +200,6 @@ test('@compte-plein la fiche d’un film demande avant de lancer ; Aurora rouver
             video(page).evaluate((el) => (el as HTMLVideoElement).currentSrc)
         )
         .toContain(`/${film.stream_id}.mp4`);
-
-    // C319 b (3R-COMPTE-PLEIN-RELANCE, Hugo, 3 déc. 2026 à 14:14 : « (b) ») : le
-    // fournisseur compte encore ~5 min le film qu'Aurora vient d'arrêter. Aurora
-    // fermée puis rouverte dans ces minutes le reconnaît pour le sien : plus de
-    // « Compte plein » à tort. Le faux serveur garde sa place prise (une sur une),
-    // comme le vrai le film d'avant.
-    const lu = () =>
-        video(page).evaluate((el) => (el as HTMLVideoElement).currentSrc);
-    // Aurora fermée pendant le film, puis rouverte aussitôt.
-    await page.reload();
-    await expect(lire).toBeEnabled({ timeout: 15_000 });
-    await lire.click();
-    await expect
-        .poll(lu, { timeout: 15_000 })
-        .toContain(`/${film.stream_id}.mp4`);
-    await expect(feuille(page)).toHaveCount(0);
-    await page.screenshot({
-        animations: 'disabled',
-        path: testInfo.outputPath('compte-plein-relance.png'),
-    });
 });
 
 test('@compte-plein la fiche d’une série demande avant le premier épisode, pas avant le suivant', async ({

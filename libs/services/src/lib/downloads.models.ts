@@ -36,8 +36,6 @@ export interface DownloadItem {
     bytesDownloaded?: number;
     totalBytes?: number;
     errorMessage?: string;
-    /** 4-22: its place in the queue; null for a row older than the order. */
-    queuePosition?: number | null;
     createdAt?: string;
     updatedAt?: string;
 }

@@ -84,6 +84,26 @@ describe('SourceRemovalToastComponent', () => {
         );
     });
 
+    it('takes the focus from a closing surface and gives it back after', () => {
+        const trigger = document.createElement('button');
+        document.body.appendChild(trigger);
+        trigger.focus();
+        data['returnFocusTo'] = trigger;
+        const element = render();
+        const undo = element.querySelector<HTMLButtonElement>(
+            '.source-removal-toast__undo'
+        );
+
+        opened.next();
+        expect(document.activeElement).toBe(undo);
+
+        // The toast leaves the page and its focus with it.
+        element.remove();
+        dismissed.next();
+        expect(document.activeElement).toBe(trigger);
+        trigger.remove();
+    });
+
     it('leaves the focus where the user put it', () => {
         render();
         const elsewhere = document.createElement('button');

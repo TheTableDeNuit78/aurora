@@ -3,7 +3,7 @@ import {
     DeferBlockBehavior,
     TestBed,
 } from '@angular/core/testing';
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslateModule } from '@ngx-translate/core';
@@ -13,15 +13,28 @@ import {
 } from '@iptvnator/playback/util';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
-import { STORE_KEY, VideoPlayer } from '@iptvnator/shared/interfaces';
+import {
+    STORE_KEY,
+    VideoPlayer,
+    type ExternalPlayerSession,
+} from '@iptvnator/shared/interfaces';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { of } from 'rxjs';
 import {
+    StubArtPlayerComponent,
+    StubEmbeddedMpvPlayerComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
+    StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import { PlayingStreamsService } from './playing-streams.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
+
+jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 describe('WebPlayerViewComponent playback history', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
@@ -33,11 +46,8 @@ describe('WebPlayerViewComponent playback history', () => {
             await import('./web-player-view.component'));
     });
 
-    // C319 b: the stream service reads the stops on disk when it is made —
-    // each test starts as a first launch, not as the previous test reopened.
-    beforeEach(() => localStorage.removeItem('aurora-stopped-streams'));
-
     beforeEach(async () => {
+        const externalSession = signal<ExternalPlayerSession | null>(null);
         await TestBed.configureTestingModule({
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
@@ -48,14 +58,14 @@ describe('WebPlayerViewComponent playback history', () => {
                         get: (key: string) =>
                             of(
                                 key === STORE_KEY.Settings
-                                    ? { player: VideoPlayer.Html5Player }
+                                    ? { player: VideoPlayer.VideoJs }
                                     : undefined
                             ),
                     },
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { isElectron: true },
+                    useValue: { supportsManagedExternalPlayers: true },
                 },
                 {
                     provide: ElectronStreamHeadersService,
@@ -68,13 +78,25 @@ describe('WebPlayerViewComponent playback history', () => {
                         webPlayerSharedControls: () => false,
                     },
                 },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: {
+                        activeSession: externalSession,
+                        visibleSession: externalSession,
+                        dismissActiveSession: jest.fn(),
+                        closeSession: jest.fn(),
+                    },
+                },
             ],
         })
             .overrideComponent(WebPlayerViewComponent, {
                 set: {
                     imports: [
+                        StubArtPlayerComponent,
+                        StubEmbeddedMpvPlayerComponent,
                         StubFullscreenChannelPanelComponent,
                         StubHtmlVideoPlayerComponent,
+                        StubVjsPlayerComponent,
                     ],
                     // The diagnostic panel itself is not under test here.
                     schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -117,13 +139,13 @@ describe('WebPlayerViewComponent playback history', () => {
         gate.defer({ sessionKey: 'live:p1:a' }, commit);
 
         playTo(0);
-        player().playbackIssue.emit({
+        vjs().playbackIssue.emit({
             code: PlaybackDiagnosticCode.MediaDecodeError,
-            source: PlaybackDiagnosticSource.Hls,
+            source: PlaybackDiagnosticSource.Vhs,
             sourceUrl: 'https://example.com/a',
             container: 'm3u8',
             mimeType: 'application/x-mpegURL',
-            player: 'html5',
+            player: 'videojs',
             audioCodecs: [],
             videoCodecs: [],
         });
@@ -137,11 +159,7 @@ describe('WebPlayerViewComponent playback history', () => {
         gate.defer({ sessionKey: 'live:p1:a' }, commit);
 
         [0, 1, 2, 3].forEach((currentTime) =>
-            player().timeUpdate.emit({
-                currentTime,
-                duration: 0,
-                playing: false,
-            })
+            vjs().timeUpdate.emit({ currentTime, duration: 0, playing: false })
         );
 
         expect(commit).not.toHaveBeenCalled();
@@ -182,7 +200,7 @@ describe('WebPlayerViewComponent playback history', () => {
         playTo(0, 0.5, 1);
         expect(commit).not.toHaveBeenCalled();
 
-        player().timeUpdate.emit({
+        vjs().timeUpdate.emit({
             currentTime: 1500,
             duration: 2848,
             playing: false,
@@ -229,13 +247,12 @@ describe('WebPlayerViewComponent playback history', () => {
 
     function playTo(...positions: number[]): void {
         positions.forEach((currentTime) =>
-            player().timeUpdate.emit({ currentTime, duration: 0 })
+            vjs().timeUpdate.emit({ currentTime, duration: 0 })
         );
     }
 
-    function player(): StubHtmlVideoPlayerComponent {
-        return fixture.debugElement.query(
-            By.directive(StubHtmlVideoPlayerComponent)
-        ).componentInstance as StubHtmlVideoPlayerComponent;
+    function vjs(): StubVjsPlayerComponent {
+        return fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
+            .componentInstance as StubVjsPlayerComponent;
     }
 });

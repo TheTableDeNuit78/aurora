@@ -4,227 +4,160 @@
     aria-labelledby="account-poster-name"
     data-test-id="account-poster"
 >
-    <!-- comptes.html:84: on a phone that goes through the PC, whose
-         accounts these are, under the bar's title. -->
-    @if (pcOwned()) {
-        <p class="poster__resume" data-test-id="account-pc-summary">
-            {{ 'WORKSPACE.SOURCES.ACCOUNT.PC_SUMMARY' | translate }}
-        </p>
-    }
-    <!-- comptes.html:87-111: on a phone held upright, the account in a
-         card; on the PC the very same nodes, bare, as before. -->
-    @if (phone()) {
-        <div class="poster__card" data-test-id="account-phone-card">
-            <ng-container [ngTemplateOutlet]="accountBody" />
-        </div>
-    } @else {
-        <ng-container [ngTemplateOutlet]="accountBody" />
-    }
-    <!-- comptes.html:113-116: in place of the four buttons that would
-         write on the PC. -->
-    @if (pcOwned()) {
-        <p class="poster__pc-note" data-test-id="account-pc-note">
-            <svg
-                class="poster__pc-note-icon"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
+    <div class="poster__head">
+        <h2 id="account-poster-name" class="poster__name">{{ p.title }}</h2>
+        <span
+            class="state"
+            [class.state--ok]="p.state === 'ok'"
+            [class.state--ko]="p.state === 'ko'"
+            [class.state--neutral]="p.state === 'neutral'"
+            data-test-id="account-state"
+            ><i
+                class="state__dot"
+                [class.state__dot--alive]="p.state === 'ok'"
+            ></i
+            >{{ p.stateText }}</span
+        >
+        <span class="poster__gap"></span>
+        @if (canPrepare()) {
+            <button
+                type="button"
+                class="poster__prepare"
+                data-test-id="account-prepare"
+                [disabled]="busy()"
+                [attr.title]="
+                    'WORKSPACE.SOURCES.ACCOUNT.PREPARE_HINT' | translate
+                "
+                (click)="prepare.emit(account())"
             >
+                {{ 'WORKSPACE.SOURCES.ACCOUNT.PREPARE' | translate }}
+            </button>
+        }
+        <button
+            type="button"
+            class="poster__edit"
+            aria-haspopup="dialog"
+            data-test-id="account-edit"
+            (click)="edit.emit(account())"
+        >
+            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
                 <g
                     fill="none"
                     stroke="currentColor"
-                    stroke-width="1.8"
+                    stroke-width="2"
                     stroke-linecap="round"
                     stroke-linejoin="round"
                 >
-                    <rect x="5" y="11" width="14" height="10" rx="2" />
-                    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                    <path d="M4 20h4L19 9l-4-4L4 16z" />
+                    <path d="M14 6l4 4" />
                 </g>
             </svg>
-            <span>{{ 'WORKSPACE.SOURCES.ACCOUNT.PC_NOTE' | translate }}</span>
-        </p>
+            {{ 'WORKSPACE.SOURCES.ACCOUNT.EDIT' | translate }}
+        </button>
+        <button
+            type="button"
+            class="poster__delete"
+            data-test-id="account-delete"
+            [disabled]="busy()"
+            [attr.aria-label]="'WORKSPACE.SOURCES.ACCOUNT.DELETE' | translate"
+            [attr.title]="'WORKSPACE.SOURCES.ACCOUNT.DELETE' | translate"
+            (click)="remove.emit(account())"
+        >
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <g
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.9"
+                    stroke-linecap="round"
+                >
+                    <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />
+                </g>
+            </svg>
+        </button>
+    </div>
+
+    <!-- C184 a: a long delete shows its step and its share, and can stop. -->
+    @if (deleteStep(); as step) {
+        <div class="poster__busy" role="status" data-test-id="account-busy">
+            <span class="poster__busy-step">{{ step }}</span>
+            @if (deleteProgress() !== null) {
+                <span class="poster__busy-value">{{ deleteProgress() }}%</span>
+            }
+            <span class="poster__gap"></span>
+            @if (canStopDelete()) {
+                <button
+                    type="button"
+                    class="poster__stop"
+                    data-test-id="account-stop-delete"
+                    (click)="stopDelete.emit(account())"
+                >
+                    {{ 'WORKSPACE.SOURCES.ACCOUNT.STOP_DELETE' | translate }}
+                </button>
+            }
+            <span class="poster__busy-track" aria-hidden="true">
+                <span
+                    class="poster__busy-fill"
+                    [class.poster__busy-fill--unknown]="
+                        deleteProgress() === null
+                    "
+                    [style.width.%]="deleteProgress() ?? 100"
+                ></span>
+            </span>
+        </div>
     }
 
-    <ng-template #accountBody>
-        <div class="poster__head">
-            <h2 id="account-poster-name" class="poster__name">{{ p.title }}</h2>
-            <span
-                class="state"
-                [class.state--ok]="p.state === 'ok'"
-                [class.state--ko]="p.state === 'ko'"
-                [class.state--neutral]="p.state === 'neutral'"
-                data-test-id="account-state"
-                ><i
-                    class="state__dot"
-                    [class.state__dot--alive]="p.state === 'ok'"
-                ></i
-                >{{ p.stateText }}</span
-            >
-            <span class="poster__gap"></span>
-            @if (canPrepare()) {
-                <button
-                    type="button"
-                    class="poster__prepare"
-                    data-test-id="account-prepare"
-                    [disabled]="busy()"
-                    [attr.title]="
-                        'WORKSPACE.SOURCES.ACCOUNT.PREPARE_HINT' | translate
-                    "
-                    (click)="prepare.emit(account())"
-                >
-                    {{ 'WORKSPACE.SOURCES.ACCOUNT.PREPARE' | translate }}
-                </button>
-            }
-            <!-- Through the PC, a phone neither edits nor deletes: the note. -->
-            @if (!pcOwned()) {
-                <button
-                    type="button"
-                    class="poster__edit"
-                    aria-haspopup="dialog"
-                    data-test-id="account-edit"
-                    (click)="edit.emit(account())"
-                >
-                    <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                    >
-                        <g
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                        >
-                            <path d="M4 20h4L19 9l-4-4L4 16z" />
-                            <path d="M14 6l4 4" />
-                        </g>
-                    </svg>
-                    {{ 'WORKSPACE.SOURCES.ACCOUNT.EDIT' | translate }}
-                </button>
-                <button
-                    type="button"
-                    class="poster__delete"
-                    data-test-id="account-delete"
-                    [disabled]="busy()"
-                    [attr.aria-label]="
-                        'WORKSPACE.SOURCES.ACCOUNT.DELETE' | translate
-                    "
-                    [attr.title]="
-                        'WORKSPACE.SOURCES.ACCOUNT.DELETE' | translate
-                    "
-                    (click)="remove.emit(account())"
-                >
-                    <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                    >
-                        <g
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.9"
-                            stroke-linecap="round"
-                        >
-                            <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />
-                        </g>
-                    </svg>
-                </button>
-            }
-        </div>
+    <p class="poster__big" data-test-id="account-big">{{ p.big }}</p>
+    <!-- One run of text: a line break here would print « 2027 . ». -->
+    <p class="poster__sentence" data-test-id="account-sentence">
+        {{ p.sentence.before }}<b>{{ p.sentence.bold }}</b
+        >{{ p.sentence.after }}
+    </p>
 
-        <!-- C184 a: a long delete shows its step and its share, and can stop. -->
-        @if (deleteStep(); as step) {
-            <div class="poster__busy" role="status" data-test-id="account-busy">
-                <span class="poster__busy-step">{{ step }}</span>
-                @if (deleteProgress() !== null) {
-                    <span class="poster__busy-value"
-                        >{{ deleteProgress() }}%</span
-                    >
-                }
-                <span class="poster__gap"></span>
-                @if (canStopDelete()) {
-                    <button
-                        type="button"
-                        class="poster__stop"
-                        data-test-id="account-stop-delete"
-                        (click)="stopDelete.emit(account())"
-                    >
-                        {{
-                            'WORKSPACE.SOURCES.ACCOUNT.STOP_DELETE' | translate
-                        }}
-                    </button>
-                }
-                <span class="poster__busy-track" aria-hidden="true">
-                    <span
-                        class="poster__busy-fill"
-                        [class.poster__busy-fill--unknown]="
-                            deleteProgress() === null
-                        "
-                        [style.width.%]="deleteProgress() ?? 100"
-                    ></span>
-                </span>
+    @if (p.timeline; as timeline) {
+        <div class="timeline" data-test-id="account-timeline">
+            <div class="timeline__track">
+                <div class="timeline__fill"></div>
             </div>
-        }
-
-        <p class="poster__big" data-test-id="account-big">{{ p.big }}</p>
-        <!-- One run of text: a line break here would print « 2027 . ». -->
-        <p class="poster__sentence" data-test-id="account-sentence">
-            {{ p.sentence.before }}<b>{{ p.sentence.bold }}</b
-            >{{ p.sentence.after }}
-        </p>
-
-        @if (p.timeline; as timeline) {
-            <div class="timeline" data-test-id="account-timeline">
-                <div class="timeline__track">
-                    <div class="timeline__fill"></div>
-                </div>
+            @if (timeline.warnAtPercent !== null) {
+                <div
+                    class="timeline__mark"
+                    data-test-id="account-timeline-mark"
+                    [style.left.%]="timeline.warnAtPercent"
+                ></div>
+            }
+            <div class="timeline__labels">
+                <span>{{ 'WORKSPACE.SOURCES.ACCOUNT.TODAY' | translate }}</span>
                 @if (timeline.warnAtPercent !== null) {
-                    <div
-                        class="timeline__mark"
-                        data-test-id="account-timeline-mark"
-                        [style.left.%]="timeline.warnAtPercent"
-                    ></div>
+                    <span class="timeline__warns">{{ timeline.warns }}</span>
                 }
-                <div class="timeline__labels">
-                    <span class="timeline__today">{{
-                        'WORKSPACE.SOURCES.ACCOUNT.TODAY' | translate
-                    }}</span>
-                    @if (timeline.warnAtPercent !== null) {
-                        <span class="timeline__warns">{{
-                            timeline.warns
-                        }}</span>
-                    }
-                    <span class="timeline__end">{{ timeline.end }}</span>
-                </div>
-            </div>
-        }
-
-        <div class="boxes">
-            <div class="box" data-test-id="account-connections">
-                <div class="box__label">
-                    {{ 'WORKSPACE.SOURCES.ACCOUNT.CONNECTIONS' | translate }}
-                </div>
-                <div class="box__value">{{ p.connections.value }}</div>
-                <div class="box__detail">{{ p.connections.detail }}</div>
-            </div>
-            <div class="box" data-test-id="account-server">
-                <div class="box__label">
-                    {{ 'WORKSPACE.SOURCES.ACCOUNT.SERVER' | translate }}
-                </div>
-                <div class="box__value">{{ p.server.value }}</div>
-                <div class="box__detail">{{ p.server.detail }}</div>
-            </div>
-            <div class="box box--wide" data-test-id="account-catalogue">
-                <div class="box__label">
-                    {{ 'WORKSPACE.SOURCES.ACCOUNT.CATALOGUE' | translate }}
-                </div>
-                <div class="box__value">{{ p.catalogue.value }}</div>
-                <div class="box__detail">{{ p.catalogue.detail }}</div>
+                <span class="timeline__end">{{ timeline.end }}</span>
             </div>
         </div>
-    </ng-template>
+    }
+
+    <div class="boxes">
+        <div class="box" data-test-id="account-connections">
+            <div class="box__label">
+                {{ 'WORKSPACE.SOURCES.ACCOUNT.CONNECTIONS' | translate }}
+            </div>
+            <div class="box__value">{{ p.connections.value }}</div>
+            <div class="box__detail">{{ p.connections.detail }}</div>
+        </div>
+        <div class="box" data-test-id="account-server">
+            <div class="box__label">
+                {{ 'WORKSPACE.SOURCES.ACCOUNT.SERVER' | translate }}
+            </div>
+            <div class="box__value">{{ p.server.value }}</div>
+            <div class="box__detail">{{ p.server.detail }}</div>
+        </div>
+        <div class="box" data-test-id="account-catalogue">
+            <div class="box__label">
+                {{ 'WORKSPACE.SOURCES.ACCOUNT.CATALOGUE' | translate }}
+            </div>
+            <div class="box__value">{{ p.catalogue.value }}</div>
+            <div class="box__detail">{{ p.catalogue.detail }}</div>
+        </div>
+    </div>
 
     @if (cards().length > 0) {
         <div class="cards" data-test-id="account-cards">
@@ -280,63 +213,49 @@
         </div>
     }
 
-    <!-- Through the PC, a phone neither adds nor cleans: only the cards'
-         hint stays, when there are cards. -->
-    @if (!pcOwned() || cards().length > 0) {
-        <div class="add-row">
-            @if (!pcOwned()) {
-                <button
-                    type="button"
-                    class="add-row__add"
-                    aria-haspopup="dialog"
-                    data-test-id="account-add"
-                    (click)="add.emit()"
+    <div class="add-row">
+        <button
+            type="button"
+            class="add-row__add"
+            aria-haspopup="dialog"
+            data-test-id="account-add"
+            (click)="add.emit()"
+        >
+            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                <g
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
                 >
-                    <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                    >
-                        <g
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                        >
-                            <path d="M12 5v14M5 12h14" />
-                        </g>
-                    </svg>
-                    {{
-                        (cards().length > 0
-                            ? 'WORKSPACE.SOURCES.ACCOUNT.ADD'
-                            : 'WORKSPACE.SOURCES.ACCOUNT.ADD_SECOND'
-                        ) | translate
-                    }}
-                </button>
-                @if (cleanCount() > 0) {
-                    <span class="add-row__sep" aria-hidden="true">·</span>
-                    <button
-                        type="button"
-                        class="add-row__clean"
-                        aria-haspopup="dialog"
-                        data-test-id="account-clean"
-                        (click)="clean.emit()"
-                    >
-                        {{ 'SOURCE_CLEANUP.TITLE' | translate }}
-                        <span class="add-row__count">{{ cleanCount() }}</span>
-                    </button>
-                }
-            }
-            @if (cards().length > 0) {
-                <span class="add-row__gap"></span>
-                <span class="add-row__hint">{{
-                    phone()
-                        ? ('WORKSPACE.SOURCES.ACCOUNT.CARDS_HINT_PHONE'
-                          | translate)
-                        : ('WORKSPACE.SOURCES.ACCOUNT.CARDS_HINT' | translate)
-                }}</span>
-            }
-        </div>
-    }
+                    <path d="M12 5v14M5 12h14" />
+                </g>
+            </svg>
+            {{
+                (cards().length > 0
+                    ? 'WORKSPACE.SOURCES.ACCOUNT.ADD'
+                    : 'WORKSPACE.SOURCES.ACCOUNT.ADD_SECOND'
+                ) | translate
+            }}
+        </button>
+        @if (cleanCount() > 0) {
+            <span class="add-row__sep" aria-hidden="true">·</span>
+            <button
+                type="button"
+                class="add-row__clean"
+                aria-haspopup="dialog"
+                data-test-id="account-clean"
+                (click)="clean.emit()"
+            >
+                {{ 'SOURCE_CLEANUP.TITLE' | translate }}
+                <span class="add-row__count">{{ cleanCount() }}</span>
+            </button>
+        }
+        @if (cards().length > 0) {
+            <span class="add-row__gap"></span>
+            <span class="add-row__hint">{{
+                'WORKSPACE.SOURCES.ACCOUNT.CARDS_HINT' | translate
+            }}</span>
+        }
+    </div>
 </section>

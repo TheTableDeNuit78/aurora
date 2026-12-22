@@ -36,7 +36,11 @@ export async function recordXtreamRecent(
         contentType,
         ...(sqlite && identity ? [identity] : [])
     );
-    const contentId = content?.id ?? (sqlite ? null : xtreamId);
+    const contentId =
+        content?.id ??
+        (!sqlite || (await dataSource.supportsPortableHistory?.(playlistId))
+            ? xtreamId
+            : null);
     if (!current() || contentId == null) return;
     await dataSource.addRecentItem(
         { id: contentId, type: contentType, providerId: xtreamId },
@@ -141,13 +145,9 @@ export async function removeXtreamRecent(
         contentType?: 'live' | 'movie' | 'series';
     }
 ) {
-    try {
-        await dataSource.removeRecentItem(
-            contentType ? { id: itemId, type: contentType } : itemId,
-            playlistId
-        );
-    } catch {
-        // Refused: the list read again still has the row.
-    }
+    await dataSource.removeRecentItem(
+        contentType ? { id: itemId, type: contentType } : itemId,
+        playlistId
+    );
     return loadXtreamRecent(dataSource, playlistId);
 }

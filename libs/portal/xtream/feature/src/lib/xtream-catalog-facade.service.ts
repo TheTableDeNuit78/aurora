@@ -32,31 +32,11 @@ import {
     xtreamGridFavoriteType,
 } from './xtream-grid-favorites';
 import { createXtreamHiddenTitles } from './xtream-hidden-titles';
+import { createXtreamHideWatched } from './xtream-hide-watched';
 import { createXtreamMergeDuplicates } from './xtream-merge-duplicates';
+import { XtreamMutedTitlesService } from './xtream-muted-titles';
 
 const SORT_STORAGE_KEY = 'xtream-category-sort-mode';
-
-/**
- * 3R-NOUVEAUTES-ECRAN: a navigation's state may ask Films or Series for one
- * order for this visit only — « Tous les films → » of the « Nouveautés » page
- * asks « Ajouts récents » —; Hugo's own saved order stays his.
- */
-export const XTREAM_CATALOG_SORT_STATE = 'xtreamCatalogSort';
-
-/**
- * The order the navigation asked for, once: taken out of the history entry,
- * so Back from a sheet keeps the order Hugo chose since.
- */
-function takeAskedSortMode(): PortalCatalogSortMode | null {
-    const state = globalThis.history?.state as Record<string, unknown> | null;
-    const asked = state?.[XTREAM_CATALOG_SORT_STATE];
-    if (typeof asked !== 'string' || !isValidSortMode(asked)) return null;
-    const rest: Record<string, unknown> = {};
-    for (const key of Object.keys(state ?? {}))
-        if (key !== XTREAM_CATALOG_SORT_STATE) rest[key] = state?.[key];
-    globalThis.history.replaceState(rest, '');
-    return asked;
-}
 
 const isValidSortMode = (mode: string | null): mode is PortalCatalogSortMode =>
     mode === 'date-desc' ||
@@ -97,6 +77,14 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     /** The old « Sans doublons » on Films and Series (C61 2 B). */
     readonly mergeDuplicates = createXtreamMergeDuplicates(this.xtreamStore);
 
+    /** The old « Masquer les vus » on Films and Series (C109 1). */
+    readonly watchedTitles = createXtreamHideWatched(this.xtreamStore);
+
+    /**
+     * « Masquer ceux qui ne répondent pas » on Films (C72 A), Series and
+     * Live (C103 A): each screen its own list and switch.
+     */
+    readonly mutedTitles = inject(XtreamMutedTitlesService);
     /** Where else an empty search in a category finds its words (D635). */
     readonly searchElsewhere = this.xtreamStore.searchElsewhere;
 
@@ -135,7 +123,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     readonly appendError = computed(() => false);
     readonly isPaginatedContentLoading =
         this.xtreamStore.isPaginatedContentLoading;
-    readonly searchQuery = this.xtreamStore.categorySearchTerm;
     readonly selectedCategoryTitle = computed(() => {
         if (!this.xtreamStore.selectedCategoryId()) {
             return null;
@@ -150,9 +137,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     });
     readonly categoryItemCount = computed(
         () => this.xtreamStore.selectItemsFromSelectedCategory().length
-    );
-    readonly catalogTitles = computed<readonly object[]>(() =>
-        this.xtreamStore.getVisibleContentByType()(this.contentType())
     );
     readonly contentSortMode = computed<PortalCatalogSortMode>(() => {
         const mode = this.xtreamStore.contentSortMode();
@@ -197,12 +181,8 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     });
 
     initialize(categoryId?: string | null): void {
-        const asked = takeAskedSortMode();
         const savedSortMode = localStorage.getItem(SORT_STORAGE_KEY);
-        if (asked) {
-            // This visit only: never written as his choice.
-            this.xtreamStore.setContentSortMode(asked);
-        } else if (isValidSortMode(savedSortMode)) {
+        if (isValidSortMode(savedSortMode)) {
             this.setContentSortMode(savedSortMode);
         }
 
@@ -210,6 +190,9 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         // refreshes persisted progress. Filtering and append remain memory-only.
         this.refreshPositions();
         this.mergeDuplicates.restore();
+        this.watchedTitles.restore();
+        // Before the first render: no card vanishes once the grid is shown.
+        this.mutedTitles.restore(this.xtreamStore.currentPlaylist()?.id);
 
         this.clearSelectedItem();
 
@@ -255,6 +238,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
 
     setWatchStateFilter(value: PortalWatchStateFilter): void {
         if (!this.supportsWatchStateFilter) return;
+        this.watchedTitles.statusAsked(value);
         this.xtreamStore.setWatchStateFilter(value);
     }
 

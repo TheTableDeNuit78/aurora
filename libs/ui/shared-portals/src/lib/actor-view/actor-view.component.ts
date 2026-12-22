@@ -4,7 +4,6 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    effect,
     ElementRef,
     inject,
     input,
@@ -16,10 +15,9 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { phoneUpright, SheetPrefetchDirective } from '@iptvnator/ui/components';
+import { SheetPrefetchDirective } from '@iptvnator/ui/components';
 import { map } from 'rxjs';
 import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access';
-import { SheetUnderBarService } from '@iptvnator/portal/shared/util';
 import { ActorFilmographyCredit, ActorProfile } from '@iptvnator/services';
 import {
     ActorCardBadge,
@@ -88,8 +86,7 @@ const POSTER_TONES = 6;
         TranslatePipe,
     ],
     templateUrl: './actor-view.component.html',
-    // The phone's sheet after the PC's: its rules win where both apply.
-    styleUrls: ['./actor-view.component.scss', './actor-view.phone.scss'],
+    styleUrls: ['./actor-view.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ActorViewComponent {
@@ -243,24 +240,9 @@ export class ActorViewComponent {
     /** Whether three lines hide some of it (the « read it all » shows). */
     readonly bioCut = signal(false);
     private readonly bio = viewChild<ElementRef<HTMLElement>>('bio');
-    /** The pixel the bar watches on a phone held upright (always there). */
-    private readonly barMark =
-        viewChild.required<ElementRef<HTMLElement>>('barMark');
-    private readonly phone = phoneUpright();
 
     constructor() {
         registerWorkspaceBack({ run: () => this.backClicked.emit() });
-        // 3R-TEL-FICHE-ACTEUR-F5: on a phone held upright the page runs under
-        // the bar, laid on the image of the sheet the viewer came from (the
-        // mock-up's `.entete.sur-image`), which drops its background until
-        // the portrait reaches it — as a film's sheet. Not on the PC, nor on
-        // a phone turned sideways: their page starts below the bar.
-        const underBar = inject(SheetUnderBarService);
-        effect((onCleanup) => {
-            if (this.phone()) {
-                onCleanup(underBar.watch(this, this.barMark().nativeElement));
-            }
-        });
         afterRenderEffect(() => {
             const element = this.bio()?.nativeElement;
             this.profile();

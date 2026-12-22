@@ -65,7 +65,6 @@ it('upgrades a fresh legacy entry once under its existing key', async () => {
         ...legacy,
         release_dates: { results: [] },
         textless_backdrop_path: null,
-        textless_backdrop_path_2: null,
     };
     const request = jest
         .spyOn(api, 'getMovieDetails')
@@ -89,7 +88,6 @@ it.each([{ results: [] }, { status_code: 34 }])(
             ...legacy,
             release_dates,
             textless_backdrop_path: null,
-            textless_backdrop_path_2: null,
         };
         await seed(current);
         const request = jest.spyOn(api, 'getMovieDetails');
@@ -134,7 +132,6 @@ it('waits five minutes before retrying a failed legacy classification upgrade', 
         ...legacy,
         release_dates: { results: [] },
         textless_backdrop_path: null,
-        textless_backdrop_path_2: null,
     };
     request.mockResolvedValue(updated);
     expect(await open()).toEqual(updated);
@@ -184,7 +181,6 @@ it('upgrades TV payloads using content_ratings rather than release_dates', async
         ...old,
         content_ratings: { results: [{ iso_3166_1: 'US', rating: 'TV-MA' }] },
         textless_backdrop_path: null,
-        textless_backdrop_path_2: null,
     };
     const request = jest.spyOn(api, 'getTvDetails').mockResolvedValue(current);
     expect(await client.enrichTv({ tmdbId: 1, title: old.name })).toEqual(

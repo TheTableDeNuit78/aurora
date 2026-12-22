@@ -6,7 +6,6 @@ import {
     TITLE_MATCH_TITLE_LIMIT,
     groupTitleMatchesByKey,
     pickTitleMatch,
-    setLocalTitleMatcher,
 } from './catalog-title-match.service';
 
 describe('catalog title matching', () => {
@@ -191,53 +190,6 @@ describe('catalog title matching', () => {
                 pick({ titles: ['Unmatched'], year: null }, [match()])
             ).toBeNull();
         });
-
-        // An exact hit carries no year from the worker or the phone: the
-        // row's bracketed release tag decides (Woody Harrelson's 2016 « Le
-        // Duel » took « FR - The Duel (2024) » by its original title, in
-        // Hugo's base, 10 Dec 2026).
-        it('rejects an exact hit whose bracketed tag contradicts the year', () => {
-            expect(
-                pick({ titles: ['Le Duel', 'The Duel'], year: 2016 }, [
-                    match({
-                        queryTitle: 'The Duel',
-                        catalogTitle: 'FR - The Duel (2024)',
-                    }),
-                ])
-            ).toBeNull();
-        });
-
-        it('takes an exact hit tagged with the lookup year first', () => {
-            const picked = pick({ titles: ['The Odyssey'], year: 2026 }, [
-                match({ queryTitle: 'The Odyssey', xtreamId: 1 }),
-                match({
-                    queryTitle: 'The Odyssey',
-                    catalogTitle: 'FR - The Odyssey (2026)',
-                    xtreamId: 2,
-                }),
-            ]);
-
-            expect(picked?.xtreamId).toBe(2);
-        });
-
-        it('reads no tag in a year that belongs to the name', () => {
-            expect(
-                pick({ titles: ['Blade Runner 2049'], year: 2017 }, [
-                    match({
-                        queryTitle: 'Blade Runner 2049',
-                        catalogTitle: 'EN - Blade Runner 2049',
-                    }),
-                ])?.xtreamId
-            ).toBe(1);
-        });
-
-        it('keeps the worker year of a year-stripped hit', () => {
-            expect(
-                pick({ titles: ['Dune'], year: 2021 }, [
-                    match({ trailingYear: 1984, catalogTitle: 'Dune (2021)' }),
-                ])
-            ).toBeNull();
-        });
     });
 });
 
@@ -355,128 +307,5 @@ describe('CatalogTitleMatchService requests', () => {
 
         expect(dbMatchTitles).toHaveBeenCalledTimes(2);
         warn.mockRestore();
-    });
-});
-
-// 3R-TEL-ACCUEIL-TMDB-F5: a phone matches the catalogs it keeps.
-describe('CatalogTitleMatchService on a phone', () => {
-    const match = (queryTitle: string) => ({
-        queryTitle,
-        playlistId: 'pl-1',
-        playlistName: 'Portal',
-        categoryId: 7,
-        xtreamId: 1,
-        type: 'movie' as const,
-        trailingYear: null,
-    });
-
-    function service(): CatalogTitleMatchService {
-        TestBed.configureTestingModule({});
-        return TestBed.inject(CatalogTitleMatchService);
-    }
-
-    afterEach(() => {
-        setLocalTitleMatcher(null);
-        delete (window as { electron?: unknown }).electron;
-    });
-
-    it('is unavailable with neither the worker nor a matcher', async () => {
-        const matching = service();
-        expect(matching.isAvailable).toBe(false);
-        await expect(matching.matchTitles(['Dune'])).resolves.toEqual([]);
-    });
-
-    it('asks its matcher once, with the distinct titles, under the cap', async () => {
-        const matcher = jest.fn(async (titles: readonly string[]) =>
-            titles.map(match)
-        );
-        setLocalTitleMatcher(matcher);
-        const matching = service();
-
-        expect(matching.isAvailable).toBe(true);
-        const asked = [
-            'Dune',
-            ' ',
-            'Dune',
-            ...Array.from(
-                { length: TITLE_MATCH_TITLE_LIMIT + 5 },
-                (_, index) => `Title ${index}`
-            ),
-        ];
-        const result = await matching.matchTitles(asked);
-
-        expect(matcher).toHaveBeenCalledTimes(1);
-        const [sent] = matcher.mock.calls[0];
-        expect(sent).toHaveLength(TITLE_MATCH_TITLE_LIMIT);
-        expect(sent[0]).toBe('Dune');
-        expect(sent[1]).toBe('Title 0');
-        expect(result.map(({ queryTitle }) => queryTitle)).toEqual(sent);
-    });
-
-    it('answers nothing when its matcher fails', async () => {
-        const warn = jest
-            .spyOn(console, 'warn')
-            .mockImplementation(() => undefined);
-        setLocalTitleMatcher(jest.fn().mockRejectedValue(new Error('gone')));
-
-        await expect(service().matchTitles(['Dune'])).resolves.toEqual([]);
-        expect(warn).toHaveBeenCalledWith(
-            'Title matching on this device failed:',
-            expect.objectContaining({ message: 'gone' })
-        );
-        warn.mockRestore();
-    });
-
-    it('lets the PC worker answer first when both are there', async () => {
-        const matcher = jest.fn();
-        setLocalTitleMatcher(matcher);
-        const dbMatchTitles = jest.fn(async (batch: string[]) =>
-            batch.map(match)
-        );
-        (window as { electron?: unknown }).electron = { dbMatchTitles };
-
-        await expect(service().matchTitles(['Dune'])).resolves.toEqual([
-            match('Dune'),
-        ]);
-        expect(matcher).not.toHaveBeenCalled();
-    });
-
-    it('asks nothing for no title', async () => {
-        const matcher = jest.fn();
-        setLocalTitleMatcher(matcher);
-
-        await expect(service().matchTitles([])).resolves.toEqual([]);
-        expect(matcher).not.toHaveBeenCalled();
-    });
-
-    it('is unavailable again once its matcher is taken away', () => {
-        setLocalTitleMatcher(jest.fn());
-        setLocalTitleMatcher(null);
-        expect(service().isAvailable).toBe(false);
-    });
-
-    it('asks its device whether it may match, at each use', async () => {
-        const matcher = jest.fn(async (titles: readonly string[]) =>
-            titles.map(match)
-        );
-        let served = false;
-        setLocalTitleMatcher(matcher, () => served);
-        const matching = service();
-
-        expect(matching.isAvailable).toBe(false);
-        await expect(matching.matchTitles(['Dune'])).resolves.toEqual([]);
-        expect(matcher).not.toHaveBeenCalled();
-
-        served = true;
-        expect(matching.isAvailable).toBe(true);
-        await expect(matching.matchTitles(['Dune'])).resolves.toEqual([
-            match('Dune'),
-        ]);
-    });
-
-    it('forgets the last availability with the matcher', () => {
-        setLocalTitleMatcher(jest.fn(), () => false);
-        setLocalTitleMatcher(jest.fn());
-        expect(service().isAvailable).toBe(true);
     });
 });

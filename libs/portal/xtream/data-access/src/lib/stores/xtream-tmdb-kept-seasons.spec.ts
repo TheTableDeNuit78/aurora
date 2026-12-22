@@ -80,25 +80,19 @@ const series = {
 
 describe('a kept season (C145 d)', () => {
     const name = 'Synthetic Series Alpha';
-    let merged: ReturnType<typeof mergeEpisodesWithTmdb>;
-    beforeEach(() => {
-        merged = mergeEpisodesWithTmdb(
-            seasonOne,
-            tmdbSeason(1).episodes as never,
-            name
-        );
-    });
-    let kept: ReturnType<typeof keptTmdbSeason>;
-    beforeEach(() => {
-        kept = keptTmdbSeason({
-            tmdbId: 1399,
-            name,
-            seasonCount: 2,
-            provider: seasonOne,
-            merged,
-            overview: 'Season 1 overview',
-            poster: 'https://image.tmdb.org/t/p/w342/season-1.jpg',
-        });
+    const merged = mergeEpisodesWithTmdb(
+        seasonOne,
+        tmdbSeason(1).episodes as never,
+        name
+    );
+    const kept = keptTmdbSeason({
+        tmdbId: 1399,
+        name,
+        seasonCount: 2,
+        provider: seasonOne,
+        merged,
+        overview: 'Season 1 overview',
+        poster: 'https://image.tmdb.org/t/p/w342/season-1.jpg',
     });
     const sheet = { ...series, info: { name, tmdb_id: 1399 } };
     const keptSeasons = (): KeptTmdbSeasons => {

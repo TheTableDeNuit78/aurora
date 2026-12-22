@@ -1,6 +1,8 @@
 import type { Playlist } from '@iptvnator/shared/interfaces';
 
 export async function readLocalSourcesForImport(): Promise<Playlist[]> {
+    if (window.electron?.sourceSyncLocalSources)
+        return window.electron.sourceSyncLocalSources();
     return new Promise((resolve, reject) => {
         const request = indexedDB.open('iptvnator');
         request.onupgradeneeded = () => {

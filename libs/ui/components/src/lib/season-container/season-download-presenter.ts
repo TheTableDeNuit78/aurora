@@ -17,7 +17,6 @@ import {
 import { isEpisodeDownloadEligible } from '@iptvnator/portal/shared/util';
 import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
 import { DownloadsService, type DownloadItem } from '@iptvnator/services';
-import { SeasonDiskActions } from './season-disk-actions';
 
 export const EPISODE_DOWNLOAD_ACTIONS = {
     Blocked: 'blocked',
@@ -225,25 +224,17 @@ export class SeasonDownloadPresenter {
 
     /**
      * Episodes of the selected season downloaded and playable here — the
-     * rows that say "On disk". None while downloads are not shown at all, so
+     * rows that say "On disk". Zero while downloads are not shown at all, so
      * the season summary never counts what the rows do not mark.
      */
-    readonly onDiskRows = computed<readonly SeasonEpisodeDownloadRow[]>(() =>
+    readonly onDiskEpisodeCount = computed(() =>
         this.presentationVisible()
             ? this.rows().filter(
                   (row) =>
                       row.presentation.action === EPISODE_DOWNLOAD_ACTIONS.Play
-              )
-            : []
+              ).length
+            : 0
     );
-
-    readonly onDiskEpisodeCount = computed(() => this.onDiskRows().length);
-
-    /** C262: « Retélécharger » / « Supprimer du disque » of those rows. */
-    readonly disk = new SeasonDiskActions({
-        rows: this.onDiskRows,
-        batchRunning: this.batchRunning,
-    });
 
     readonly seasonDisabled = computed(() => {
         const sources = this.sources();
@@ -251,7 +242,6 @@ export class SeasonDownloadPresenter {
             !sources ||
             sources.isLoading() ||
             this.batchRunning() ||
-            this.disk.running() ||
             !this.downloadsService.hasLoadedDownloads() ||
             !this.downloadsService.hasAuthoritativeDownloadList() ||
             !sources.selectedSeason() ||

@@ -6,11 +6,9 @@ import {
     channelItemByTitle,
     contentCardByTitle,
     expect,
-    expectRefreshInPlace,
     launchElectronApp,
     openGlobalFavorites,
     openGlobalRecent,
-    openInApp,
     openSourceEditor,
     openSources,
     refreshSource,
@@ -20,10 +18,9 @@ import {
     switchUnifiedCollectionContent,
     test,
 } from './electron-test-fixtures';
-import { createLocalMediaServer } from './local-media-server';
+import { createLocalMediaServer } from './embedded-mpv-frame-copy-packaged-fixtures';
 import { startDownload } from './downloads.e2e-support';
 import {
-    closeInlinePlayer,
     routePlayableStreams,
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
@@ -35,17 +32,15 @@ import {
 import { openDownloadsDisk } from './downloads-disk.helpers';
 
 const sourceName = 'Preserved Xtream';
-const liveSeriesName = 'Preserved Live and Series';
 const clip = readFileSync(
     join(__dirname, '../../web-e2e/src/fixtures/playback/episode.webm')
 );
 
-test('disabled catalogs preserve playable saved items, resume progress, downloaded files and history beyond 100 rows; disabled Live TV and Series favorites and history remain playable without catalog requests', async ({
+test('disabled catalogs preserve playable saved items, resume progress, downloaded files and history beyond 100 rows', async ({
     dataDir,
 }) => {
-    test.setTimeout(210000);
+    test.setTimeout(120000);
     const recorder = await recordCatalogRequests();
-    const liveSeries = await recordCatalogRequests();
     const media = await createLocalMediaServer({
         body: clip,
         resourcePath: '/movie.webm',
@@ -166,14 +161,8 @@ test('disabled catalogs preserve playable saved items, resume progress, download
             .uncheck();
         recorder.actions.length = 0;
         await saveSourceDialog(page, dialog);
-        // Nothing ticked: one message says so, nothing is asked (C597 B).
-        await expectRefreshInPlace(
-            page,
-            sourceName,
-            () => refreshSource(page, sourceName),
-            'nothing-selected'
-        );
-        await openInApp(page, `/workspace/xtreams/${saved.playlistId}/vod`);
+        await refreshSource(page, sourceName, { confirm: true });
+        await page.waitForURL(/\/workspace\/xtreams\//);
         await expect(
             page.locator(
                 '.workspace-loading-overlay, [data-test-id="aurora-loading-screen"]'
@@ -183,8 +172,8 @@ test('disabled catalogs preserve playable saved items, resume progress, download
             await persistedHistoryCount(app, dataDir, saved.playlistId)
         ).toBe(105);
         expect(catalogActions(recorder.actions)).toEqual([]);
-        // Nothing was parked, so nothing waits for a restoration at this
-        // test's planned graceful restart.
+        // Empty selections need no catalog overlay, but native user-state
+        // restoration must finish before this test's planned graceful restart.
         await expect
             .poll(() =>
                 page.evaluate(
@@ -196,14 +185,14 @@ test('disabled catalogs preserve playable saved items, resume progress, download
         await expect
             .poll(() =>
                 page.evaluate(
-                    async (id) =>
-                        (await window.electron.dbGetAppState(
+                    (id) =>
+                        window.electron.dbGetAppState(
                             `xtream-history-recovery:${id}`
-                        )) || null,
+                        ),
                     saved.playlistId
                 )
             )
-            .toBeNull();
+            .toBe('');
 
         app = await restartElectronApp(app, dataDir);
         page = app.mainWindow;
@@ -251,7 +240,9 @@ test('disabled catalogs preserve playable saved items, resume progress, download
                     .first()
                     .evaluate((video: HTMLVideoElement) => video.currentTime)
             ).toBeGreaterThanOrEqual(9);
-            await closeInlinePlayer(page);
+            await page
+                .getByRole('button', { name: 'Close player', exact: true })
+                .click();
             await page.getByTestId('workspace-header-back').click();
         }
 
@@ -356,12 +347,24 @@ test('disabled catalogs preserve playable saved items, resume progress, download
             })
         );
         expect(readFileSync(filePath)).toEqual(clip);
+    } finally {
+        await closeElectronApp(app);
+        await recorder.close();
+        await media.close();
+    }
+});
 
-        // Another account, its Live TV and Series unticked: their favorites
-        // and history still play, and nothing of its catalog is asked.
+test('disabled Live TV and Series favorites and history remain playable without catalog requests', async ({
+    dataDir,
+}) => {
+    test.setTimeout(90000);
+    const recorder = await recordCatalogRequests();
+    const app = await launchElectronApp(dataDir);
+    const page = app.mainWindow;
+    try {
         await addXtreamPortal(page, {
-            name: liveSeriesName,
-            serverUrl: liveSeries.url,
+            name: sourceName,
+            serverUrl: recorder.url,
             contentTypes: ['live', 'series'],
         });
         await expect
@@ -375,7 +378,7 @@ test('disabled catalogs preserve playable saved items, resume progress, download
                               `xtream-import-status:${playlist._id}:series`
                           )
                         : null;
-                }, liveSeriesName)
+                }, sourceName)
             )
             .toBe('completed');
         await expect(
@@ -383,7 +386,7 @@ test('disabled catalogs preserve playable saved items, resume progress, download
                 '.workspace-loading-overlay, [data-test-id="aurora-loading-screen"]'
             )
         ).not.toBeVisible();
-        const kept = await page.evaluate(async (name) => {
+        const saved = await page.evaluate(async (name) => {
             const playlist = (await window.electron.dbGetAppPlaylists()).find(
                 (row) => row.title === name
             );
@@ -400,49 +403,57 @@ test('disabled catalogs preserve playable saved items, resume progress, download
                 await window.electron.dbAddRecentItem(item.id, playlist._id);
             }
             return { live: live.title, series: series.title };
-        }, liveSeriesName);
+        }, sourceName);
         await openSources(page);
-        dialog = await openSourceEditor(page, liveSeriesName);
+        const dialog = await openSourceEditor(page, sourceName);
         for (const type of ['live', 'series'])
             await dialog
                 .getByTestId(`xtream-load-${type}`)
                 .getByRole('checkbox')
                 .uncheck();
-        liveSeries.actions.length = 0;
+        recorder.actions.length = 0;
         await saveSourceDialog(page, dialog);
-        await routePlayableStreams(page, [liveSeries.url]);
+        await routePlayableStreams(page, [recorder.url]);
         for (const origin of ['favorites', 'history']) {
             if (origin === 'favorites') await openGlobalFavorites(page);
             else await openGlobalRecent(page);
             await switchUnifiedCollectionScope(page, 'All playlists');
             await switchUnifiedCollectionContent(page, 'Live TV');
-            const live = channelItemByTitle(page, kept.live).first();
+            const live = channelItemByTitle(page, saved.live).first();
             await expect(live).toContainText('Disabled');
             await startAndConfirmPlayback(page, () => live.dblclick());
             // Switching media type tears down the full-page Live TV player.
             await switchUnifiedCollectionContent(page, 'Series');
-            const series = contentCardByTitle(page, kept.series).first();
+            const series = contentCardByTitle(page, saved.series).first();
             await expect(series).toContainText('Disabled');
             await series.click();
             await expect(page.locator('app-content-hero')).toContainText(
-                kept.series
+                saved.series
             );
             await startAndConfirmPlayback(page, async () => {
+                await expect(
+                    page
+                        .locator(
+                            '.season-card, .episode-card, .episode-list-item'
+                        )
+                        .first()
+                ).toBeVisible();
+                const season = page.locator('.season-card').first();
+                if (await season.count()) await season.click();
                 const episode = page
                     .locator('.episode-card, .episode-list-item')
                     .first();
-                await expect(episode).toBeVisible();
                 await episode.scrollIntoViewIfNeeded();
                 await episode.click();
             });
-            await closeInlinePlayer(page);
+            await page
+                .getByRole('button', { name: 'Close player', exact: true })
+                .click();
             await page.getByTestId('workspace-header-back').click();
         }
-        expect(catalogActions(liveSeries.actions)).toEqual([]);
+        expect(catalogActions(recorder.actions)).toEqual([]);
     } finally {
         await closeElectronApp(app);
         await recorder.close();
-        await liveSeries.close();
-        await media.close();
     }
 });

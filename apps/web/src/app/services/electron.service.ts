@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
@@ -7,7 +7,6 @@ import { DialogService } from '@iptvnator/ui/components/confirm-dialog';
 import {
     DataService,
     type PlaylistImportRecovery,
-    type PlaylistUrlProbe,
     SettingsStore,
     SourceActivityService,
 } from '@iptvnator/services';
@@ -17,15 +16,20 @@ import {
     CONNECTIVITY_GUARD_RESET,
     createPortalRequestError,
     ELECTRON_BRIDGE_SECURITY_ERROR_CODES,
+    ElectronBridgePlayerError,
     ERROR,
-    isHostConnectivityFastFailMessage,
+    EXTERNAL_PLAYER_ERROR_KEYS,
+    EXTERNAL_PLAYER_LAUNCH_FAILED_KEY,
+    EXTERNAL_PLAYER_UNKNOWN_ERROR_KEY,
     isPortalRequestCancelledError,
     isPortalRequestFailureEnvelope,
     normalizeHost,
     parseSecurityPolicyError,
+    PlayerContentInfo,
     Playlist,
     PLAYLIST_PARSE_BY_URL,
     PLAYLIST_UPDATE,
+    readExternalPlayerErrorCode,
     XTREAM_REQUEST,
     XTREAM_RESPONSE,
     XtreamCodeActions,
@@ -42,6 +46,19 @@ import {
     createPortalDebugRequestContext,
     logPortalDebugEvent,
 } from '@iptvnator/portal/shared/util/logger';
+
+interface PlayerLaunchPayload {
+    readonly launchId?: string;
+    readonly headers?: Record<string, string>;
+    readonly origin?: string;
+    readonly referer?: string;
+    readonly startTime?: number;
+    readonly thumbnail?: string;
+    readonly title?: string;
+    readonly url: string;
+    readonly ['user-agent']?: string;
+    readonly contentInfo?: PlayerContentInfo;
+}
 
 interface ErrorStatus {
     readonly message?: string;
@@ -70,46 +87,47 @@ export class ElectronService extends DataService {
         XtreamCodeActions.GetSimpleDataTable,
         XtreamCodeActions.GetSimpleDateTable,
     ]);
-    /**
-     * The failure toasts' helper, loaded with the first failure: off the
-     * startup path (the initial-bytes ratchet). A field so specs can
-     * substitute it, like `LazySnackBar.loadSnackBarModule`.
-     */
-    loadRequestFailureToasts = () => import('./request-failure-toast');
-    /**
-     * The helper once a failure loaded it — until then no toast of a passing
-     * failure can be on screen, so an answer has nothing to close
-     * (3R-PC-BANDEAU-HORS-LIGNE-F5).
-     */
-    private failureToasts: Awaited<
-        ReturnType<ElectronService['loadRequestFailureToasts']>
-    > | null = null;
 
     constructor() {
         super();
+        this.setupPlayerErrorListener();
         this.setupPortalDebugListener();
-        this.setupNetworkBackListener();
     }
 
-    /**
-     * The PC's network came back: the main process forgets every failure its
-     * connectivity guard recorded while it was down, so a sheet asking again
-     * contacts its portal for real instead of being refused on the spot for
-     * 30 s (3R-PC-BANDEAU-HORS-LIGNE-F5). Registered with the service, before
-     * any sheet's own `online` listener, so the reset leaves first.
-     */
-    private setupNetworkBackListener() {
-        const stop = new AbortController();
-        window.addEventListener(
-            'online',
-            () => {
-                void window.electron
-                    ?.resetAllHostConnectivityGuards?.()
-                    .catch(() => undefined);
-            },
-            { signal: stop.signal }
+    private setupPlayerErrorListener() {
+        // Listen for player errors from the backend
+        if (window.electron?.onPlayerError) {
+            window.electron.onPlayerError((data: ElectronBridgePlayerError) => {
+                this.logger.error(`${data.player} Error:`, data.error);
+                void this.snackBar.open(
+                    this.translateService.instant(
+                        data.code
+                            ? EXTERNAL_PLAYER_ERROR_KEYS[data.code]
+                            : EXTERNAL_PLAYER_UNKNOWN_ERROR_KEY,
+                        { player: data.player, error: data.error }
+                    ),
+                    this.translateService.instant('CLOSE'),
+                    {
+                        duration: 7000,
+                        panelClass: ['error-snackbar'],
+                    }
+                );
+            });
+        }
+    }
+
+    private showPlayerLaunchError(player: 'MPV' | 'VLC', error: unknown): void {
+        const code = readExternalPlayerErrorCode(error);
+        void this.snackBar.open(
+            this.translateService.instant(
+                code
+                    ? EXTERNAL_PLAYER_ERROR_KEYS[code]
+                    : EXTERNAL_PLAYER_LAUNCH_FAILED_KEY,
+                { player }
+            ),
+            this.translateService.instant('CLOSE'),
+            { duration: 5000 }
         );
-        inject(DestroyRef).onDestroy(() => stop.abort());
     }
 
     private setupPortalDebugListener() {
@@ -134,6 +152,10 @@ export class ElectronService extends DataService {
         });
     }
 
+    getAppVersion(): string {
+        return AppConfig.version;
+    }
+
     override fetchPlaylistDefinition(
         url: string,
         userAgent?: string
@@ -142,21 +164,6 @@ export class ElectronService extends DataService {
             ...this.settingsStore.getTrustOptions(),
             userAgent,
         });
-    }
-
-    /** The welcome's list check: the import's trust options and User-Agent. */
-    override async probePlaylistUrl(
-        url: string,
-        userAgent?: string
-    ): Promise<PlaylistUrlProbe | null> {
-        const result = await window.electron.probePlaylistUrl(url, {
-            ...this.settingsStore.getTrustOptions(),
-            userAgent,
-        });
-        if (!result.reachable) {
-            throw new Error('The list address does not answer');
-        }
-        return { ms: result.ms, status: result.status, isM3u: result.isM3u };
     }
 
     override playlistImportRecovery(
@@ -222,6 +229,32 @@ export class ElectronService extends DataService {
                 await window.electron.resetHostConnectivityGuard(url);
             }
             return undefined as T;
+        }
+
+        if (type === 'OPEN_MPV_PLAYER' || type === 'OPEN_VLC_PLAYER') {
+            const data = payload as PlayerLaunchPayload;
+            const mpv = type === 'OPEN_MPV_PLAYER';
+            try {
+                return (await window.electron[mpv ? 'openInMpv' : 'openInVlc'](
+                    data.url,
+                    data.title ?? '',
+                    data.thumbnail ?? '',
+                    data['user-agent'],
+                    data.referer ?? undefined,
+                    data.origin ?? undefined,
+                    data.contentInfo,
+                    data.startTime,
+                    data.headers ?? undefined,
+                    data.launchId
+                )) as T;
+            } catch (error: unknown) {
+                this.showPlayerLaunchError(mpv ? 'MPV' : 'VLC', error);
+                this.logger.error(
+                    mpv ? 'MPV launch error:' : 'VLC launch error:',
+                    error
+                );
+                throw error;
+            }
         }
 
         if (type === AUTO_UPDATE_PLAYLISTS) {
@@ -309,9 +342,6 @@ export class ElectronService extends DataService {
                     'stalker'
                 );
             }
-            // 3R-PC-BANDEAU-HORS-LIGNE-F5: the network and the portal
-            // answered — a toast that said otherwise goes now.
-            this.failureToasts?.dismissPassingFailureToast(this.snackBar);
             return response;
         } catch (err: unknown) {
             if (isPortalRequestCancelledError(err)) {
@@ -324,7 +354,7 @@ export class ElectronService extends DataService {
             const errorInfo = this.getErrorDetails(err);
             this.logger.error('Stalker request error:', err);
             if (!payload.silent) {
-                await this.openRequestFailureToast(errorInfo?.message, () =>
+                void this.snackBar.open(
                     this.translateService.instant(
                         'PORTALS.REQUEST_ERRORS.STALKER',
                         {
@@ -338,7 +368,11 @@ export class ElectronService extends DataService {
                                 this.extractHttpStatusCode(err) ??
                                 '—',
                         }
-                    )
+                    ),
+                    this.translateService.instant('CLOSE'),
+                    {
+                        duration: 5000,
+                    }
                 );
             }
             throw err;
@@ -387,8 +421,10 @@ export class ElectronService extends DataService {
                 } else if (statusCode === 401) {
                     messageKey = 'HOME.URL_UPLOAD.ERROR_401';
                 }
-                return this.openPlaylistFailureToast(error, () =>
-                    this.translateService.instant(messageKey)
+                void this.snackBar.open(
+                    this.translateService.instant(messageKey),
+                    this.translateService.instant('CLOSE'),
+                    { duration: 5000 }
                 );
             });
     }
@@ -472,44 +508,12 @@ export class ElectronService extends DataService {
             ) {
                 return;
             }
-            const detailed = () =>
-                this.getPlaylistRefreshErrorMessage(error, data);
-            if (data.filePath) {
-                void this.snackBar.open(
-                    detailed(),
-                    this.translateService.instant('CLOSE'),
-                    { duration: 5000 }
-                );
-                return;
-            }
-            await this.openPlaylistFailureToast(error, detailed);
+            void this.snackBar.open(
+                this.getPlaylistRefreshErrorMessage(error, data),
+                this.translateService.instant('CLOSE'),
+                { duration: 5000 }
+            );
         }
-    }
-
-    /**
-     * 3R-TEL-BANDEAU-LISTE-CODE-F4 (C481 C, Hugo, 10 Dec 2026 at 14:14; his go
-     * at 14:55): a list by address that could not be fetched — its name not
-     * found, or its provider silent — said in plain words, the same as on
-     * the phone (`playlistFailureSentence`, loaded with the first failure:
-     * the initial-bytes ratchet). Any other failure keeps `detailed`; a
-     * helper that did not load too.
-     */
-    private async openPlaylistFailureToast(
-        error: unknown,
-        detailed: () => string
-    ): Promise<void> {
-        const helper = await this.loadRequestFailureToasts().catch(() => null);
-        void this.snackBar.open(
-            helper
-                ? helper.playlistFailureSentence(
-                      this.translateService,
-                      error,
-                      detailed
-                  )
-                : detailed(),
-            this.translateService.instant('CLOSE'),
-            { duration: 5000 }
-        );
     }
 
     private getPlaylistRefreshErrorMessage(
@@ -691,11 +695,6 @@ export class ElectronService extends DataService {
                 // stream URLs go to it (`XtreamServerMirrorsService`).
                 ...(response.servedBy ? { servedBy: response.servedBy } : {}),
             };
-            // 3R-PC-BANDEAU-HORS-LIGNE-F5: the network and the provider
-            // answered — a toast that said otherwise goes now, as on the
-            // phone (`pwa-xtream-request.ts`). Not for a probe or a
-            // connection test: they may ask another source's provider.
-            this.failureToasts?.dismissPassingFailureToast(this.snackBar);
             window.postMessage(result);
             return result;
         } catch (error: unknown) {
@@ -723,11 +722,15 @@ export class ElectronService extends DataService {
 
             // Only show snackbar for user-triggered Xtream requests
             if (!isSilentAction) {
-                await this.openRequestFailureToast(normalizedMessage, () =>
+                void this.snackBar.open(
                     this.translateService.instant(
                         'PORTALS.REQUEST_ERRORS.XTREAM',
                         { message: normalizedMessage }
-                    )
+                    ),
+                    this.translateService.instant('CLOSE'),
+                    {
+                        duration: 5000,
+                    }
                 );
             }
 
@@ -739,51 +742,6 @@ export class ElectronService extends DataService {
                 message: normalizedMessage,
             };
         }
-    }
-
-    /**
-     * Opens a user-triggered portal request's failure toast, once while the
-     * same sentence shows (request-failure-toast.ts). Settles once the toast
-     * is asked for, not shown: the caller's result or error follows it as
-     * before. A helper that did not load still lets the toast open, and never
-     * turns the request's failure into another error.
-     *
-     * The provider not answering is said in plain words, without the portal
-     * address: a request the main-process connectivity guard skipped (its
-     * English fast-fail names the address — known here, so it holds even
-     * without the helper), one whose portal let no connection in, or one
-     * that ran out of time (3R-BANDEAU-STALKER-DELAI-F4: both known by the
-     * helper, loaded with the first failure: the initial-bytes ratchet).
-     * A PC without any network says so first (3R-PC-BANDEAU-HORS-LIGNE-F5,
-     * `openDesktopPortalFailureToast`), and such a passing toast goes with
-     * the next answer. Any other failure keeps its `detailed` sentence. Only
-     * the snackbar changes: the ERROR result and the thrown error keep the
-     * wording their callers recognise.
-     */
-    private async openRequestFailureToast(
-        cause: unknown,
-        detailed: () => string
-    ): Promise<void> {
-        const helper = await this.loadRequestFailureToasts().catch(() => null);
-        if (helper) {
-            this.failureToasts = helper;
-            helper.openDesktopPortalFailureToast(
-                this.snackBar,
-                this.translateService,
-                cause,
-                detailed
-            );
-            return;
-        }
-        void this.snackBar.open(
-            isHostConnectivityFastFailMessage(cause)
-                ? this.translateService.instant(
-                      'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE'
-                  )
-                : detailed(),
-            this.translateService.instant('CLOSE'),
-            { duration: 5000 }
-        );
     }
 
     private getReadableXtreamErrorMessage(error: unknown): string {

@@ -31,6 +31,7 @@ describe('DashboardPortalLiveEpgPresenter', () => {
     >;
     let pending: ReturnType<typeof signal<ReadonlySet<string>>>;
     let offsetMinutes: ReturnType<typeof signal<number>>;
+    let service: { answersPortals: boolean };
 
     /** Keys of every sync call, sorted: the wanted set has no order. */
     const wantedKeys = (): string[][] =>
@@ -43,13 +44,18 @@ describe('DashboardPortalLiveEpgPresenter', () => {
         programs = signal<ReadonlyMap<string, EpgProgram | null>>(new Map());
         pending = signal<ReadonlySet<string>>(new Set());
         offsetMinutes = signal(0);
+        service = { answersPortals: true };
         TestBed.configureTestingModule({
             providers: [
                 DashboardLiveEpgClock,
                 DashboardPortalLiveEpgPresenter,
                 {
                     provide: DashboardPortalLiveEpgService,
-                    useValue: { sync, programs, pending },
+                    useValue: Object.assign(service, {
+                        sync,
+                        programs,
+                        pending,
+                    }),
                 },
                 {
                     provide: SettingsStore,
@@ -60,7 +66,7 @@ describe('DashboardPortalLiveEpgPresenter', () => {
         presenter = TestBed.inject(DashboardPortalLiveEpgPresenter);
     });
 
-    it('asks only for visible cards, deduplicated across rails', () => {
+    it('asks only for pinned and visible cards, deduplicated across rails', () => {
         const items = signal<readonly PortalActivityItem[]>([
             xtreamLive(1),
             xtreamLive(2),
@@ -72,6 +78,7 @@ describe('DashboardPortalLiveEpgPresenter', () => {
         TestBed.tick();
         expect(wantedKeys().at(-1)).toEqual([]);
 
+        presenter.setPinnedKeys(['xtream::p::1', null, undefined]);
         presenter.setVisibleCards('favorites', [
             { id: 'f2', liveEpgSourceKey: 'xtream::p::2' },
             { id: 'f3', liveEpgSourceKey: 'xtream::p::3' },
@@ -81,17 +88,25 @@ describe('DashboardPortalLiveEpgPresenter', () => {
             { id: 'm3u', liveEpgSourceKey: null },
         ] as never);
         TestBed.tick();
-        expect(wantedKeys().at(-1)).toEqual(['xtream::p::2', 'xtream::p::3']);
+        expect(wantedKeys().at(-1)).toEqual([
+            'xtream::p::1',
+            'xtream::p::2',
+            'xtream::p::3',
+        ]);
 
         // Scrolled away: the favourites rail now shows only channel 3.
         presenter.setVisibleCards('favorites', [
             { id: 'f3', liveEpgSourceKey: 'xtream::p::3' },
         ] as never);
         TestBed.tick();
-        expect(wantedKeys().at(-1)).toEqual(['xtream::p::2', 'xtream::p::3']);
+        expect(wantedKeys().at(-1)).toEqual([
+            'xtream::p::1',
+            'xtream::p::2',
+            'xtream::p::3',
+        ]);
         presenter.setVisibleCards('recent', []);
         TestBed.tick();
-        expect(wantedKeys().at(-1)).toEqual(['xtream::p::3']);
+        expect(wantedKeys().at(-1)).toEqual(['xtream::p::1', 'xtream::p::3']);
     });
 
     it('keeps the live-EPG clock stopped while no portal card is wanted', () => {
@@ -130,9 +145,7 @@ describe('DashboardPortalLiveEpgPresenter', () => {
         presenter.connect(
             signal<readonly PortalActivityItem[]>([xtreamLive(1)])
         );
-        presenter.setVisibleCards('recent', [
-            { id: 'r1', liveEpgSourceKey: 'xtream::p::1' },
-        ] as never);
+        presenter.setPinnedKeys(['xtream::p::1']);
         TestBed.tick();
         const before = sync.mock.calls.length;
 
@@ -146,9 +159,7 @@ describe('DashboardPortalLiveEpgPresenter', () => {
         presenter.connect(
             signal<readonly PortalActivityItem[]>([xtreamLive(1)])
         );
-        presenter.setVisibleCards('recent', [
-            { id: 'r1', liveEpgSourceKey: 'xtream::p::1' },
-        ] as never);
+        presenter.setPinnedKeys(['xtream::p::1']);
         TestBed.tick();
         expect(wantedKeys().at(-1)).toEqual(['xtream::p::1']);
 
@@ -176,5 +187,20 @@ describe('DashboardPortalLiveEpgPresenter', () => {
         );
         expect(presenter.programFor('xtream::p::1')).toBe(program);
         expect(presenter.programFor('xtream::p::2')).toBeNull();
+    });
+
+    it('awaits a first answer until the card has one, also before it is queued', () => {
+        expect(presenter.awaitsFirstAnswer(null)).toBe(false);
+        // Not queued yet (the pin reaches the queue through an effect).
+        expect(presenter.awaitsFirstAnswer('xtream::p::1')).toBe(true);
+
+        programs.set(new Map([['xtream::p::1', null]]));
+        expect(presenter.awaitsFirstAnswer('xtream::p::1')).toBe(false);
+    });
+
+    it('never awaits an answer where portals are not asked', () => {
+        service.answersPortals = false;
+
+        expect(presenter.awaitsFirstAnswer('xtream::p::1')).toBe(false);
     });
 });

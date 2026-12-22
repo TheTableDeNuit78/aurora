@@ -116,6 +116,7 @@ describe('stalker series position compatibility', () => {
         });
     });
 
+
     it('keeps an exact zero reset ahead of watched legacy progress for guarded cleanup', () => {
         const episode = createEpisode({ legacyTrackingId: LEGACY_TRACKING_ID });
         const reset = createPosition({
@@ -182,17 +183,20 @@ describe('stalker series position compatibility', () => {
             positionSeconds: 30,
         });
 
-        const result = reconcile([episode], [legacyPosition, exactPosition]);
+        const result = reconcile(
+            [episode],
+            [legacyPosition, exactPosition]
+        );
 
         expect(result.positionsByTrackingId.get(SCOPED_TRACKING_ID)).toBe(
             exactPosition
         );
-        expect(result.legacyPositionByTrackingId.get(SCOPED_TRACKING_ID)).toBe(
-            legacyPosition
-        );
-        expect(result.positionsByTrackingId.has(LEGACY_TRACKING_ID)).toBe(
-            false
-        );
+        expect(
+            result.legacyPositionByTrackingId.get(SCOPED_TRACKING_ID)
+        ).toBe(legacyPosition);
+        expect(
+            result.positionsByTrackingId.has(LEGACY_TRACKING_ID)
+        ).toBe(false);
     });
 
     it('aliases only the current parent legacy row under the scoped ID without mutating it', () => {
@@ -225,9 +229,9 @@ describe('stalker series position compatibility', () => {
         });
         expect(migrated).not.toBe(currentParentLegacy);
         expect(currentParentLegacy.contentXtreamId).toBe(LEGACY_TRACKING_ID);
-        expect(result.legacyPositionByTrackingId.get(SCOPED_TRACKING_ID)).toBe(
-            currentParentLegacy
-        );
+        expect(
+            result.legacyPositionByTrackingId.get(SCOPED_TRACKING_ID)
+        ).toBe(currentParentLegacy);
 
         const foreignResult = reconcile(
             [episode],
@@ -260,9 +264,10 @@ describe('stalker series position compatibility', () => {
             ).positionsByTrackingId.has(SCOPED_TRACKING_ID)
         ).toBe(true);
         expect(
-            reconcile([episode], [absentCoordinates]).positionsByTrackingId.has(
-                SCOPED_TRACKING_ID
-            )
+            reconcile(
+                [episode],
+                [absentCoordinates]
+            ).positionsByTrackingId.has(SCOPED_TRACKING_ID)
         ).toBe(true);
     });
 
@@ -322,7 +327,10 @@ describe('stalker series position compatibility', () => {
                 }
             ),
             clearPlaybackPosition: jest.fn(
-                async (_playlistId: string, contentXtreamId: number) => {
+                async (
+                    _playlistId: string,
+                    contentXtreamId: number
+                ) => {
                     order.push(`clear:${contentXtreamId}`);
                 }
             ),
@@ -388,12 +396,20 @@ describe('stalker series position compatibility', () => {
             }),
         });
 
-        const rejection = await save.catch((error: unknown) => error);
-        expect(rejection).toBeInstanceOf(StalkerSeriesPositionPartialSaveError);
-        if (!(rejection instanceof StalkerSeriesPositionPartialSaveError)) {
+        const rejection = await save.catch(
+            (error: unknown) => error
+        );
+        expect(rejection).toBeInstanceOf(
+            StalkerSeriesPositionPartialSaveError
+        );
+        if (
+            !(rejection instanceof
+                StalkerSeriesPositionPartialSaveError)
+        ) {
             throw new Error('Expected a partial save error');
         }
         expect(rejection.cause).toBe(clearError);
+        expect(rejection.scopedPositionSaved).toBe(true);
         expect(order).toEqual([
             `save:${SCOPED_TRACKING_ID}`,
             `clear:${LEGACY_TRACKING_ID}`,
@@ -470,7 +486,9 @@ describe('stalker series position compatibility', () => {
         async ({ position, legacyPosition }) => {
             const saveRepository = {
                 savePlaybackPosition: jest.fn().mockResolvedValue(undefined),
-                clearPlaybackPosition: jest.fn().mockResolvedValue(undefined),
+                clearPlaybackPosition: jest
+                    .fn()
+                    .mockResolvedValue(undefined),
             };
             await expect(
                 saveStalkerSeriesPosition({
@@ -480,14 +498,17 @@ describe('stalker series position compatibility', () => {
                     legacyPosition,
                 })
             ).resolves.toBe(false);
-            expect(saveRepository.savePlaybackPosition).toHaveBeenCalledWith(
-                PLAYLIST_ID,
-                position
-            );
-            expect(saveRepository.clearPlaybackPosition).not.toHaveBeenCalled();
+            expect(
+                saveRepository.savePlaybackPosition
+            ).toHaveBeenCalledWith(PLAYLIST_ID, position);
+            expect(
+                saveRepository.clearPlaybackPosition
+            ).not.toHaveBeenCalled();
 
             const clearRepository = {
-                clearPlaybackPosition: jest.fn().mockResolvedValue(undefined),
+                clearPlaybackPosition: jest
+                    .fn()
+                    .mockResolvedValue(undefined),
             };
             await expect(
                 clearStalkerSeriesPosition({
@@ -497,10 +518,12 @@ describe('stalker series position compatibility', () => {
                     legacyPosition,
                 })
             ).resolves.toBe(false);
-            expect(clearRepository.clearPlaybackPosition).toHaveBeenCalledTimes(
-                1
-            );
-            expect(clearRepository.clearPlaybackPosition).toHaveBeenCalledWith(
+            expect(
+                clearRepository.clearPlaybackPosition
+            ).toHaveBeenCalledTimes(1);
+            expect(
+                clearRepository.clearPlaybackPosition
+            ).toHaveBeenCalledWith(
                 PLAYLIST_ID,
                 position.contentXtreamId,
                 position.contentType
@@ -524,7 +547,10 @@ describe('stalker series position compatibility', () => {
         const order: string[] = [];
         const repository = {
             clearPlaybackPosition: jest.fn(
-                async (_playlistId: string, contentXtreamId: number) => {
+                async (
+                    _playlistId: string,
+                    contentXtreamId: number
+                ) => {
                     order.push(`clear:${contentXtreamId}`);
                     rows.delete(contentXtreamId);
                 }
@@ -564,7 +590,10 @@ describe('stalker series position compatibility', () => {
         const clearError = new Error('legacy clear failed');
         const repository = {
             clearPlaybackPosition: jest.fn(
-                async (_playlistId: string, contentXtreamId: number) => {
+                async (
+                    _playlistId: string,
+                    contentXtreamId: number
+                ) => {
                     if (contentXtreamId === LEGACY_TRACKING_ID) {
                         throw clearError;
                     }
@@ -583,9 +612,9 @@ describe('stalker series position compatibility', () => {
         ).rejects.toBe(clearError);
         expect(rows.get(SCOPED_TRACKING_ID)).toBe(exactPosition);
         expect(
-            reconcile([episode], [...rows.values()]).positionsByTrackingId.get(
-                SCOPED_TRACKING_ID
-            )
+            reconcile([episode], [...rows.values()])
+                .positionsByTrackingId
+                .get(SCOPED_TRACKING_ID)
         ).toBe(exactPosition);
     });
 
@@ -605,7 +634,10 @@ describe('stalker series position compatibility', () => {
         const clearError = new Error('scoped clear failed');
         const repository = {
             clearPlaybackPosition: jest.fn(
-                async (_playlistId: string, contentXtreamId: number) => {
+                async (
+                    _playlistId: string,
+                    contentXtreamId: number
+                ) => {
                     order.push(contentXtreamId);
                     if (contentXtreamId === SCOPED_TRACKING_ID) {
                         throw clearError;
@@ -628,9 +660,9 @@ describe('stalker series position compatibility', () => {
         expect(rows.get(SCOPED_TRACKING_ID)).toBe(exactPosition);
 
         const refreshed = reconcile([episode], [...rows.values()]);
-        expect(refreshed.positionsByTrackingId.get(SCOPED_TRACKING_ID)).toBe(
-            exactPosition
-        );
+        expect(
+            refreshed.positionsByTrackingId.get(SCOPED_TRACKING_ID)
+        ).toBe(exactPosition);
         expect(refreshed.legacyPositionByTrackingId.size).toBe(0);
     });
 });

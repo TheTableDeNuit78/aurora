@@ -8,7 +8,13 @@ interface ProbeModule {
     XTREAM_RENDERER_STATE_KEY?: string;
     assertCompleteXtreamRendererProbe?: (value: unknown) => void;
     assertXtreamBackgroundDeleteActive?: (page: unknown) => Promise<void>;
-    assertXtreamBackgroundRefreshActive?: (page: unknown) => Promise<void>;
+    assertXtreamBackgroundRefreshActive?: (
+        page: unknown,
+        identity: {
+            readonly operationId: string;
+            readonly playlistId: string;
+        }
+    ) => Promise<void>;
     beginXtreamRendererOperation?: (page: unknown) => Promise<number>;
     installXtreamRendererProbe?: (
         page: unknown,
@@ -64,16 +70,9 @@ test('requires a final store marker, DOM gate, and two rendered frames', () => {
     const source = readFileSync(probeUrl, 'utf8');
 
     assert.match(source, /store\.xtream-import-terminal/);
-    // Aurora's import publishes one terminal store; R5's update in place
-    // (C216 a) marks none — its store ends on « <title> is up to date. »,
-    // or « <title> is up to date: 3 new movies… » when titles came (C322 A):
-    // the probe looks for what both begin with.
-    assert.match(source, /const requiredStoreTerminalCount = 1;/);
-    assert.match(source, /updatesInPlace/);
-    assert.match(
-        source,
-        /const updatedMessage = `\$\{sourceTitle\} is up to date`;/
-    );
+    assert.match(source, /routeHydratesAfterImport/);
+    assert.match(source, /requiredStoreTerminalCount/);
+    assert.match(source, /routeHydratesAfterImport\s*\?\s*2\s*:\s*1/);
     assert.match(source, /store\.xtream-delete-row/);
     assert.match(source, /workspace-loading-overlay/);
     assert.match(source, /xtream-content-gate/);
@@ -154,54 +153,40 @@ test('rejects incomplete and internally inconsistent terminal evidence', async (
     );
 });
 
-test('keeps the update in place active until « up to date », and never with a content delete (R5)', async () => {
+test('keeps a completed delete inside the identified refresh lifecycle until store terminal', async () => {
     const module = await modulePromise;
     const assertRefreshActive = module?.assertXtreamBackgroundRefreshActive;
     assert.ok(assertRefreshActive);
     assert.ok(module?.XTREAM_RENDERER_STATE_KEY);
     const stateKey = module.XTREAM_RENDERER_STATE_KEY;
     const target = globalThis as unknown as Record<string, unknown>;
+    const identity = {
+        operationId: 'delete-operation-1',
+        playlistId: 'playlist-1',
+    };
     const page = {
         evaluate: async (
             callback: (argument: unknown) => unknown,
             argument: unknown
         ) => callback(argument),
     };
-    target[stateKey] = backgroundRefreshState();
+    target[stateKey] = backgroundRefreshState(identity);
     try {
-        await assert.doesNotReject(() => assertRefreshActive(page));
-        // « … is up to date. » said: the update is over.
+        await assert.doesNotReject(() => assertRefreshActive(page, identity));
         target[stateKey] = {
-            ...backgroundRefreshState(),
+            ...backgroundRefreshState(identity),
             storeTerminalEpochMs: 200,
         };
         await assert.rejects(
-            () => assertRefreshActive(page),
+            () => assertRefreshActive(page, identity),
             /xtream-background-refresh-not-active/
         );
-        // IPTVnator's refresh emptied the catalog first; the update in
-        // place never does.
-        target[stateKey] = {
-            ...backgroundRefreshState(),
-            dbOperationEvents: [
-                {
-                    operation: 'delete-xtream-content',
-                    operationId: 'delete-operation-1',
-                    playlistId: 'playlist-1',
-                    status: 'started',
-                },
-            ],
-        };
+        target[stateKey] = backgroundRefreshState({
+            ...identity,
+            operationId: 'different-operation',
+        });
         await assert.rejects(
-            () => assertRefreshActive(page),
-            /xtream-background-refresh-not-active/
-        );
-        target[stateKey] = {
-            ...backgroundRefreshState(),
-            scenarioId: XTREAM_SCENARIO_ID.REFRESH_LARGE,
-        };
-        await assert.rejects(
-            () => assertRefreshActive(page),
+            () => assertRefreshActive(page, identity),
             /xtream-background-refresh-not-active/
         );
     } finally {
@@ -240,11 +225,23 @@ function completeProbe(): Record<string, unknown> {
     };
 }
 
-function backgroundRefreshState(): Record<string, unknown> {
+function backgroundRefreshState(identity: {
+    readonly operationId: string;
+    readonly playlistId: string;
+}): Record<string, unknown> {
     return {
-        // The update in place runs in the main process: no database
-        // operation event reaches the renderer.
-        dbOperationEvents: [],
+        dbOperationEvents: [
+            {
+                operation: 'delete-xtream-content',
+                ...identity,
+                status: 'started',
+            },
+            {
+                operation: 'delete-xtream-content',
+                ...identity,
+                status: 'completed',
+            },
+        ],
         invalidReason: null,
         operationStartEpochMs: 100,
         scenarioId: XTREAM_SCENARIO_ID.BACKGROUND_UI,

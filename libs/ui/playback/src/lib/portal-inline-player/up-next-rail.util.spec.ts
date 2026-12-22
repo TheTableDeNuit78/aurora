@@ -1,5 +1,4 @@
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
-import { buildFullscreenEpisodePanelSeasons } from '../fullscreen-episode-panel/fullscreen-episode-panel.util';
 import { buildUpNextRailItems } from './up-next-rail.util';
 import {
     resolveSeriesPlaybackEpisodeState,
@@ -207,62 +206,6 @@ describe('buildUpNextRailItems', () => {
         expect(byId(12)?.progressPercent).toBe(50);
         expect(byId(11)?.progressPercent).toBeNull();
         expect(byId(13)?.progressPercent).toBeNull();
-    });
-
-    it('marks an episode seen to its end as watched, like the fullscreen list', () => {
-        const items = buildUpNextRailItems({
-            episodesBySeason: EPISODES_BY_SEASON,
-            currentEpisodeId: 13,
-            playbackPositions: new Map<number, PlaybackPositionData>([
-                [11, position(11, 1150, 1200)],
-                [12, position(12, 600, 1200)],
-            ]),
-        });
-
-        expect(items.map((item) => item.watched)).toEqual([
-            true,
-            false,
-            false,
-            false,
-            false,
-        ]);
-    });
-
-    // 3R-ECRANS-IPTVNATOR (Hugo, 19 Dec 2026 at 01:12): the rail repeated
-    // « FR - Insecure - S01E01 » on every row, beside the code itself.
-    it('takes the series’ name and the code off the names, under both of its names', () => {
-        const options = {
-            episodesBySeason: {
-                '1': [
-                    episode(11, 1, 1, {
-                        title: 'FR - Money Heist - S01E01 - Le plan',
-                    }),
-                    episode(12, 1, 2, { title: 'La casa de papel - S01E02' }),
-                    episode(13, 1, 3, { title: '  Le braquage ' }),
-                    episode(14, 1, 4, { title: undefined }),
-                ],
-            },
-            currentEpisodeId: 11,
-            seriesTitle: 'La casa de papel',
-            seriesProviderName: 'FR - Money Heist',
-        };
-        const items = buildUpNextRailItems(options);
-
-        expect(items.map((item) => item.name)).toEqual([
-            'Le plan',
-            '',
-            'Le braquage',
-            '',
-        ]);
-        expect(items.map((item) => item.episodeNumber)).toEqual([1, 2, 3, 4]);
-        // What the pick carries to the player stays the provider's title.
-        expect(items[0].title).toBe('FR - Money Heist - S01E01 - Le plan');
-
-        // The two lists of the player say the same of every episode.
-        const [season] = buildFullscreenEpisodePanelSeasons(options);
-        expect(season.episodes).toEqual(
-            items.map((item) => expect.objectContaining(item))
-        );
     });
 
     it('uses http(s) episode thumbnails and rejects other schemes', () => {

@@ -13,6 +13,7 @@ const DRM_LABELS: Record<PlaybackDrmSystem, string> = {
 
 const STAGE_KEYS: Readonly<Record<string, string>> = {
     manifest: 'MANIFEST',
+    playlist: 'PLAYLIST',
     level: 'PLAYLIST',
     segment: 'SEGMENT',
     key: 'KEY',
@@ -26,7 +27,11 @@ const STAGE_KEYS: Readonly<Record<string, string>> = {
 export function getDiagnosticEvidenceDetails(
     issue: PlaybackDiagnostic
 ): PlaybackDiagnosticDetail[] {
-    const stage = issue.shaka?.stage ?? issue.hls?.stage ?? issue.mpegTs?.stage;
+    const stage =
+        issue.shaka?.stage ??
+        issue.hls?.stage ??
+        issue.mpegTs?.stage ??
+        issue.vhs?.stage;
     const stageKey = stage ? STAGE_KEYS[stage] : undefined;
     const drm = (issue.drmSystems ?? [])
         .map((system) => DRM_LABELS[system])

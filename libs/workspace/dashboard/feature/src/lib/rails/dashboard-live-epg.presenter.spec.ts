@@ -53,9 +53,11 @@ describe('DashboardLiveEpgPresenter', () => {
     /** Portal answers are the sibling presenter's job; stub it out here. */
     let portal: {
         connect: jest.Mock;
+        setPinnedKeys: jest.Mock;
         setVisibleCards: jest.Mock;
         programFor: jest.Mock;
         isPending: jest.Mock;
+        awaitsFirstAnswer: jest.Mock;
     };
 
     const setup = (cards: DashboardRailCard[]) => {
@@ -83,9 +85,11 @@ describe('DashboardLiveEpgPresenter', () => {
         dashboardRails = signal({ ...DEFAULT_DASHBOARD_RAILS_SETTINGS });
         portal = {
             connect: jest.fn(),
+            setPinnedKeys: jest.fn(),
             setVisibleCards: jest.fn(),
             programFor: jest.fn(() => undefined),
             isPending: jest.fn(() => false),
+            awaitsFirstAnswer: jest.fn(() => false),
         };
 
         TestBed.configureTestingModule({
@@ -206,6 +210,7 @@ describe('DashboardLiveEpgPresenter', () => {
         setup([]);
 
         expect(getCurrentProgramsForChannels).not.toHaveBeenCalled();
+        expect(portal.setPinnedKeys).not.toHaveBeenCalled();
     });
 
     it('does not borrow a matching XMLTV programme for an unavailable card', () => {

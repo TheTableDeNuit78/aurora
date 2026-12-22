@@ -1,6 +1,7 @@
 import { materializePendingXtreamFavorites } from './xtream-pending-favorites';
 import { DatabaseService } from './database-electron.service';
 import { Injector, runInInjectionContext } from '@angular/core';
+import { PlaylistStorageBackend } from './playlist-storage-backend';
 
 describe('DatabaseService browser guards', () => {
     const originalElectron = window.electron;
@@ -19,7 +20,12 @@ describe('DatabaseService browser guards', () => {
             .mockImplementation(() => undefined);
 
         const injector = Injector.create({
-            providers: [],
+            providers: [
+                {
+                    provide: PlaylistStorageBackend,
+                    useValue: { kind: () => 'indexeddb' },
+                },
+            ],
         });
         service = runInInjectionContext(injector, () => new DatabaseService());
     });
@@ -161,7 +167,11 @@ describe('DatabaseService browser guards', () => {
         );
     });
 
-    it.each(['getAllGlobalFavorites', 'getFavorites'] as const)(
+    it.each([
+        'getGlobalFavorites',
+        'getAllGlobalFavorites',
+        'getFavorites',
+    ] as const)(
         '%s still reads healthy favorites when a pending conversion fails',
         async (method) => {
             const pending = JSON.stringify({
@@ -189,6 +199,7 @@ describe('DatabaseService browser guards', () => {
                         .fn()
                         .mockResolvedValue({ type: 'xtream' }),
                     dbRestoreXtreamFavorites: restore,
+                    dbGetGlobalFavorites: read,
                     dbGetAllGlobalFavorites: read,
                     dbGetFavorites: read,
                     dbGetFavoritesForBackup: jest.fn(),
@@ -239,6 +250,7 @@ describe('DatabaseService browser guards', () => {
                     .fn()
                     .mockResolvedValue({ success: true }),
                 dbGetFavorites: read,
+                dbGetGlobalFavorites: read,
                 dbGetAllGlobalFavorites: read,
                 dbGetFavoritesForBackup: jest.fn(),
             };
@@ -274,12 +286,13 @@ describe('DatabaseService browser guards', () => {
                 );
             }
             for (const method of [
+                'getGlobalFavorites',
                 'getAllGlobalFavorites',
                 'getFavorites',
             ] as const) {
                 await expect(service[method]('broken')).resolves.toEqual(rows);
             }
-            expect(read).toHaveBeenCalledTimes(2);
+            expect(read).toHaveBeenCalledTimes(3);
             if (failure === 'getItem') {
                 expect(bridge.dbRestoreXtreamFavorites).toHaveBeenCalledWith(
                     'healthy',
@@ -313,6 +326,7 @@ describe('DatabaseService browser guards', () => {
                 .fn()
                 .mockResolvedValue({ success: true }),
             dbGetFavorites: jest.fn().mockResolvedValue(rows),
+            dbGetGlobalFavorites: jest.fn().mockResolvedValue(rows),
             dbGetAllGlobalFavorites: jest.fn().mockResolvedValue(rows),
             dbGetFavoritesForBackup: jest.fn().mockResolvedValue(rows),
             dbReplaceAllPlaybackPositions: undefined as jest.Mock | undefined,
@@ -323,6 +337,7 @@ describe('DatabaseService browser guards', () => {
         });
         for (const method of [
             'getFavorites',
+            'getGlobalFavorites',
             'getAllGlobalFavorites',
         ] as const) {
             await expect(service[method]('playlist-1')).resolves.toEqual(rows);
@@ -398,6 +413,7 @@ describe('DatabaseService browser guards', () => {
             service.getContentByXtreamId(20229, 'playlist-1', 'movie')
         ).resolves.toBeNull();
         await expect(service.getGlobalRecentlyViewed()).resolves.toEqual([]);
+        await expect(service.getGlobalFavorites()).resolves.toEqual([]);
         await expect(service.getAllGlobalFavorites()).resolves.toEqual([]);
         await expect(
             service.clearGlobalRecentlyViewed()

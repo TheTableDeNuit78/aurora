@@ -44,9 +44,6 @@ export class WebPlayerResumeOffer implements PlayerResumeOffer {
     private readonly offered = signal<number | null>(null);
     private decidedFor: string | null = null;
     private timer: ReturnType<typeof setTimeout> | null = null;
-    /** What is left of its 10 s, counted while it shows only. */
-    private leftMs = RESUME_OFFER_SECONDS * 1000;
-    private shownAt = 0;
 
     readonly position = computed(() => this.offered());
 
@@ -73,7 +70,6 @@ export class WebPlayerResumeOffer implements PlayerResumeOffer {
         if (sessionKey === this.decidedFor) return;
         this.decidedFor = sessionKey;
         this.clearTimer();
-        this.leftMs = RESUME_OFFER_SECONDS * 1000;
         this.offered.set(
             !isLive &&
                 Number.isFinite(startTime) &&
@@ -85,15 +81,10 @@ export class WebPlayerResumeOffer implements PlayerResumeOffer {
 
     shown(): void {
         if (this.timer !== null || this.offered() === null) return;
-        this.shownAt = Date.now();
-        this.timer = setTimeout(() => this.dismiss(), this.leftMs);
-    }
-
-    /** Hidden while it stands: what is left of its 10 s waits. */
-    hidden(): void {
-        if (this.timer === null) return;
-        this.leftMs = Math.max(0, this.leftMs - (Date.now() - this.shownAt));
-        this.clearTimer();
+        this.timer = setTimeout(
+            () => this.dismiss(),
+            RESUME_OFFER_SECONDS * 1000
+        );
     }
 
     dismiss(): void {

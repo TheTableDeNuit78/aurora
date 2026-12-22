@@ -1,18 +1,26 @@
-@use '../../../../../../ui/styles/app-controls' as controls;
-
 :host {
-    display: block;
+    display: flex;
+    margin: 10px;
+    justify-content: center;
 }
 
-.derive-device-ids mat-checkbox {
-    @include controls.check-box;
+form {
+    width: 100%;
 }
 
-// Under the words of its box.
+.loading-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.derive-device-ids {
+    margin: 4px 0 12px;
+}
+
 .derive-device-ids__note {
-    margin: 0;
-    padding-inline-start: 28px;
-    color: var(--app-faint-color, var(--app-muted-color));
-    font-size: 12.5px;
+    margin: 4px 0 0;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 12px;
     line-height: 1.45;
 }

@@ -32,36 +32,31 @@ const PLAYLIST = {
     isFullStalkerPortal: false,
 } as PlaylistMeta;
 
-const createTestContentStore = () =>
-    signalStore(
-        { protectedState: false },
-        withState({
-            currentPlaylist: undefined as PlaylistMeta | undefined,
-            selectedContentType: 'vod' as 'vod' | 'series' | 'itv',
-            selectedCategoryId: undefined as string | null | undefined,
-            searchPhrase: '',
-            page: 0,
-        }),
-        withMethods((store) => ({
-            setCurrentPlaylist(playlist: PlaylistMeta | undefined) {
-                patchState(store, { currentPlaylist: playlist });
-            },
-            setSelectedContentType(type: 'vod' | 'series' | 'itv') {
-                patchState(store, { selectedContentType: type });
-            },
-            setSelectedCategory(id: string | null | undefined) {
-                patchState(store, { selectedCategoryId: id });
-            },
-            setPage(page: number) {
-                patchState(store, { page });
-            },
-        })),
-        withStalkerContent()
-    );
-let TestContentStore: ReturnType<typeof createTestContentStore>;
-beforeEach(() => {
-    TestContentStore = createTestContentStore();
-});
+const TestContentStore = signalStore(
+    { protectedState: false },
+    withState({
+        currentPlaylist: undefined as PlaylistMeta | undefined,
+        selectedContentType: 'vod' as 'vod' | 'series' | 'itv',
+        selectedCategoryId: undefined as string | null | undefined,
+        searchPhrase: '',
+        page: 0,
+    }),
+    withMethods((store) => ({
+        setCurrentPlaylist(playlist: PlaylistMeta | undefined) {
+            patchState(store, { currentPlaylist: playlist });
+        },
+        setSelectedContentType(type: 'vod' | 'series' | 'itv') {
+            patchState(store, { selectedContentType: type });
+        },
+        setSelectedCategory(id: string | null | undefined) {
+            patchState(store, { selectedCategoryId: id });
+        },
+        setPage(page: number) {
+            patchState(store, { page });
+        },
+    })),
+    withStalkerContent()
+);
 
 /** Request payload the content feature sends through `sendIpcEvent`. */
 interface StalkerIpcRequest {
@@ -621,47 +616,6 @@ describe('withStalkerContent failure states', () => {
             'Movie page 2',
         ]);
         expect(store.hasMoreContent()).toBe(false);
-    });
-
-    it('asks once for a page the genres land after, and keeps "All" waiting for them', async () => {
-        const genres = createDeferred<unknown>();
-        const pageTwo =
-            createDeferred<ReturnType<typeof createContentResponse>>();
-        dataService.sendIpcEvent.mockImplementation((_event, request) => {
-            if (request.params?.action !== 'get_ordered_list')
-                return genres.promise;
-            return request.params.p === 2
-                ? pageTwo.promise
-                : Promise.resolve(createContentResponse('One'));
-        });
-        const pagesAsked = () =>
-            dataService.sendIpcEvent.mock.calls
-                .map(([, request]) => request.params)
-                .filter((params) => params?.action === 'get_ordered_list')
-                .map((params) => `${params?.category}/${params?.p}`);
-
-        store.setSelectedContentType('vod');
-        store.setCurrentPlaylist(PLAYLIST);
-        store.setSelectedCategory('*');
-        for (let turn = 0; turn < 5; turn += 1) await flushResources();
-        expect(pagesAsked()).toEqual([]);
-
-        store.setSelectedCategory('5');
-        await waitForCondition(() => store.getPaginatedContent().length === 1);
-        store.setPage(1);
-        await waitForCondition(() => pagesAsked().length === 2);
-
-        genres.resolve({ js: [{ id: '5', title: 'Action' }] });
-        await waitForCondition(() => store.vodCategories().length > 0);
-        for (let turn = 0; turn < 5; turn += 1) await flushResources();
-        pageTwo.resolve(createContentResponse('Two'));
-        await waitForCondition(() => store.getPaginatedContent().length === 2);
-        expect(pagesAsked()).toEqual(['5/1', '5/2']);
-
-        store.setPage(0);
-        store.setSelectedCategory('*');
-        await waitForCondition(() => pagesAsked().length === 3);
-        expect(pagesAsked()[2]).toBe('*/1');
     });
 
     it('stops paging when an append adds no unique items despite total_items', async () => {

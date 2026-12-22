@@ -29,22 +29,73 @@ function diagnostic(
 }
 
 describe('playback target capabilities', () => {
-    // C318 c: the HTML5 player, the one inline target, plays each kind with
-    // its engine.
     it.each([
-        [PlaybackSourceKind.Hls, PlaybackEngineFamily.HlsJs],
-        [PlaybackSourceKind.MpegTs, PlaybackEngineFamily.MpegTsJs],
-        [PlaybackSourceKind.Dash, PlaybackEngineFamily.Shaka],
-        [PlaybackSourceKind.Native, PlaybackEngineFamily.NativeMedia],
-        [PlaybackSourceKind.Unknown, null],
-    ] as const)('maps %s to %s', (sourceKind, expectedFamily) => {
-        expect(getInlinePlaybackEngineFamily(sourceKind)).toBe(expectedFamily);
+        [
+            PlaybackSourceKind.Hls,
+            InlinePlaybackPlayer.VideoJs,
+            PlaybackEngineFamily.Vhs,
+        ],
+        [
+            PlaybackSourceKind.Hls,
+            InlinePlaybackPlayer.Html5,
+            PlaybackEngineFamily.HlsJs,
+        ],
+        [
+            PlaybackSourceKind.Hls,
+            InlinePlaybackPlayer.ArtPlayer,
+            PlaybackEngineFamily.HlsJs,
+        ],
+        [
+            PlaybackSourceKind.MpegTs,
+            InlinePlaybackPlayer.VideoJs,
+            PlaybackEngineFamily.MpegTsJs,
+        ],
+        [
+            PlaybackSourceKind.MpegTs,
+            InlinePlaybackPlayer.Html5,
+            PlaybackEngineFamily.MpegTsJs,
+        ],
+        [
+            PlaybackSourceKind.MpegTs,
+            InlinePlaybackPlayer.ArtPlayer,
+            PlaybackEngineFamily.MpegTsJs,
+        ],
+        [PlaybackSourceKind.Dash, InlinePlaybackPlayer.VideoJs, null],
+        [
+            PlaybackSourceKind.Dash,
+            InlinePlaybackPlayer.Html5,
+            PlaybackEngineFamily.Shaka,
+        ],
+        [
+            PlaybackSourceKind.Dash,
+            InlinePlaybackPlayer.ArtPlayer,
+            PlaybackEngineFamily.Shaka,
+        ],
+        [
+            PlaybackSourceKind.Native,
+            InlinePlaybackPlayer.VideoJs,
+            PlaybackEngineFamily.NativeMedia,
+        ],
+        [
+            PlaybackSourceKind.Native,
+            InlinePlaybackPlayer.Html5,
+            PlaybackEngineFamily.NativeMedia,
+        ],
+        [
+            PlaybackSourceKind.Native,
+            InlinePlaybackPlayer.ArtPlayer,
+            PlaybackEngineFamily.NativeMedia,
+        ],
+    ] as const)('maps %s on %s to %s', (sourceKind, target, expectedFamily) => {
+        expect(getInlinePlaybackEngineFamily(sourceKind, target)).toBe(
+            expectedFamily
+        );
     });
 
     it.each([
         [PlaybackDiagnosticSource.Hls, {}, PlaybackSourceKind.Hls],
         [
-            PlaybackDiagnosticSource.Source,
+            PlaybackDiagnosticSource.Vhs,
             { container: 'm3u8' },
             PlaybackSourceKind.Hls,
         ],
@@ -54,7 +105,7 @@ describe('playback target capabilities', () => {
             PlaybackSourceKind.Hls,
         ],
         [
-            PlaybackDiagnosticSource.Source,
+            PlaybackDiagnosticSource.Vhs,
             {
                 mimeType: '  Application/Vnd.Apple.MPEGURL; charset=UTF-8  ',
             },
@@ -66,13 +117,18 @@ describe('playback target capabilities', () => {
             PlaybackSourceKind.Hls,
         ],
         [
-            PlaybackDiagnosticSource.Source,
+            PlaybackDiagnosticSource.Vhs,
             { mimeType: 'audio/x-mpegurl' },
             PlaybackSourceKind.Hls,
         ],
         [PlaybackDiagnosticSource.Shaka, {}, PlaybackSourceKind.Dash],
         [
             PlaybackDiagnosticSource.Source,
+            { container: 'mpd' },
+            PlaybackSourceKind.Dash,
+        ],
+        [
+            PlaybackDiagnosticSource.Vhs,
             { container: 'mpd' },
             PlaybackSourceKind.Dash,
         ],
@@ -100,7 +156,7 @@ describe('playback target capabilities', () => {
             mimeType: 'video/mp4',
         }),
         diagnostic({
-            source: PlaybackDiagnosticSource.Source,
+            source: PlaybackDiagnosticSource.Vhs,
             container: 'mpd',
             mimeType: 'application/vnd.apple.mpegurl',
         }),
@@ -110,7 +166,7 @@ describe('playback target capabilities', () => {
             mimeType: 'application/dash+xml',
         }),
         diagnostic({
-            source: PlaybackDiagnosticSource.Source,
+            source: PlaybackDiagnosticSource.Vhs,
             mimeType: 'application/not-mpegurl',
         }),
     ])('keeps insufficient or contradictory evidence unknown', (issue) => {
@@ -155,36 +211,63 @@ describe('playback target capabilities', () => {
         }
     );
 
-    // 3R-LECTEURS-HTML5-SEUL-F5 (U1): the HTML5 player is the one target —
-    // MPV and VLC are no longer listed, not even as unavailable, and the
-    // option that set their availability left with them.
-    it('lists the HTML5 player alone', () => {
+    it('creates capabilities in canonical order', () => {
         expect(
             createPlaybackTargetCapabilities({
                 sourceKind: PlaybackSourceKind.Hls,
+                managedExternalPlayersAvailable: true,
             })
         ).toEqual([
+            {
+                kind: 'inline',
+                target: InlinePlaybackPlayer.VideoJs,
+                available: true,
+                engineFamily: PlaybackEngineFamily.Vhs,
+            },
             {
                 kind: 'inline',
                 target: InlinePlaybackPlayer.Html5,
                 available: true,
                 engineFamily: PlaybackEngineFamily.HlsJs,
             },
+            {
+                kind: 'inline',
+                target: InlinePlaybackPlayer.ArtPlayer,
+                available: true,
+                engineFamily: PlaybackEngineFamily.HlsJs,
+            },
+            { kind: 'external', target: 'mpv', available: true },
+            { kind: 'external', target: 'vlc', available: true },
         ]);
     });
 
-    it('offers the HTML5 player for DASH', () => {
+    it('marks Video.js unavailable for DASH and mirrors external availability', () => {
         expect(
             createPlaybackTargetCapabilities({
                 sourceKind: PlaybackSourceKind.Dash,
+                managedExternalPlayersAvailable: false,
             })
         ).toEqual([
+            {
+                kind: 'inline',
+                target: InlinePlaybackPlayer.VideoJs,
+                available: false,
+                engineFamily: null,
+            },
             {
                 kind: 'inline',
                 target: InlinePlaybackPlayer.Html5,
                 available: true,
                 engineFamily: PlaybackEngineFamily.Shaka,
             },
+            {
+                kind: 'inline',
+                target: InlinePlaybackPlayer.ArtPlayer,
+                available: true,
+                engineFamily: PlaybackEngineFamily.Shaka,
+            },
+            { kind: 'external', target: 'mpv', available: false },
+            { kind: 'external', target: 'vlc', available: false },
         ]);
     });
 
@@ -192,27 +275,29 @@ describe('playback target capabilities', () => {
         expect(
             createPlaybackTargetCapabilities({
                 sourceKind: PlaybackSourceKind.Unknown,
+                managedExternalPlayersAvailable: true,
             })
         ).toEqual([
+            {
+                kind: 'inline',
+                target: InlinePlaybackPlayer.VideoJs,
+                available: false,
+                engineFamily: null,
+            },
             {
                 kind: 'inline',
                 target: InlinePlaybackPlayer.Html5,
                 available: false,
                 engineFamily: null,
             },
+            {
+                kind: 'inline',
+                target: InlinePlaybackPlayer.ArtPlayer,
+                available: false,
+                engineFamily: null,
+            },
+            { kind: 'external', target: 'mpv', available: true },
+            { kind: 'external', target: 'vlc', available: true },
         ]);
     });
-
-    it.each(Object.values(PlaybackSourceKind))(
-        'never lists MPV, VLC or an outside player for %s',
-        (sourceKind) => {
-            const capabilities = createPlaybackTargetCapabilities({
-                sourceKind,
-            });
-
-            expect(capabilities.map((c) => [c.kind, c.target])).toEqual([
-                ['inline', InlinePlaybackPlayer.Html5],
-            ]);
-        }
-    );
 });

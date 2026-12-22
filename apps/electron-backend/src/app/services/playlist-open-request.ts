@@ -1,13 +1,15 @@
 /**
  * Playlist files handed to the app by the operating system.
  *
- * Two entry points converge here:
- *  - a first launch with a path argument (`Aurora playlist.m3u`, which is also
- *    what the Windows file association does),
+ * Three entry points converge here:
+ *  - a first launch with a path argument (`iptvnator playlist.m3u`, which is
+ *    also what the Windows file association does; the Linux one passes a
+ *    `file://` URI instead),
  *  - a second launch while the app is already running, whose argv the
- *    single-instance guard forwards.
+ *    single-instance guard forwards,
+ *  - macOS, which never puts the path in argv and emits `open-file` instead.
  *
- * Both can fire before the renderer exists, so requests are queued in the
+ * All three can fire before the renderer exists, so requests are queued in the
  * main process until a renderer announces itself. A request leaves the queue
  * only once that renderer *acknowledges* it: `webContents.send()` returns
  * before the listener runs, and a reload or a dead render process keeps the
@@ -44,9 +46,12 @@ export function isPlaylistFilePath(candidate: string): boolean {
 }
 
 /**
- * The association command and a shell argument supply a plain path, returned
- * untouched; a program may hand over a percent-encoded `file:///C:/…` URI
- * instead, which is decoded.
+ * Linux desktop entries end in `%U`, so file managers hand over a
+ * percent-encoded `file:///…` URI rather than a path — Electron Builder appends
+ * that exec code unconditionally unless `linux.executableArgs` already carries
+ * one, and putting one there would also pass it to the app as a real argument.
+ * Every other source (macOS `open-file`, the Windows association command, a
+ * shell argument) supplies a plain path, which is returned untouched.
  */
 function toLocalPath(candidate: string): string | null {
     if (!/^file:\/\//i.test(candidate)) {
@@ -96,13 +101,15 @@ export function createPlaylistOpenRequest(
  * Picks every playlist path out of a process argv, in the order given.
  *
  * `argv[0]` is the executable and is always skipped; so is every switch, since
- * Electron and Chromium add plenty of them (`--remote-debugging-port=9222`, …)
- * and a switch value is never the user's file.
+ * Electron and Chromium add plenty of them (`--remote-debugging-port=9222`,
+ * `--ozone-platform=x11`, …) and a switch value is never the user's file.
  * In development the renderer entry (`main.js`) sits in argv too, but it is
  * not a playlist file so the extension check filters it out.
  *
- * One launch may carry several playlists, one argument each: stopping at the
- * first match would silently drop the others.
+ * Selecting several playlists in a Linux file manager delivers them as one
+ * launch with one argument each, because the desktop entry ends in `%U` — the
+ * plural exec code — so stopping at the first match would silently drop the
+ * rest of the selection.
  */
 export function extractPlaylistOpenRequestsFromArgv(
     argv: readonly string[],
@@ -145,9 +152,7 @@ export class PlaylistOpenRequestQueue {
      * Queues a whole selection at once. One flush for the batch, so a delivery
      * that fails partway leaves the untouched remainder in arrival order.
      */
-    enqueueAll(
-        requests: readonly (PlaylistOpenRequest | null | undefined)[]
-    ): void {
+    enqueueAll(requests: readonly (PlaylistOpenRequest | null | undefined)[]): void {
         for (const request of requests) {
             if (request) {
                 this.pending.push(request);

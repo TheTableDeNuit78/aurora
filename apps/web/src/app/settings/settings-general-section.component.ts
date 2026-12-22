@@ -5,11 +5,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-    DEFAULT_APP_LANGUAGE,
-    Language,
-    type XtreamUpdatePeriod,
-} from '@iptvnator/shared/interfaces';
+import { DEFAULT_APP_LANGUAGE, Language } from '@iptvnator/shared/interfaces';
 import {
     StartupBehaviorOption,
     StartupWindowModeOption,
@@ -18,21 +14,6 @@ import { markSectionForCheckOnFormEvents } from './settings-section-form-render'
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { SettingsHiddenTitlesComponent } from './settings-hidden-titles.component';
 import { SettingChangedDirective } from './setting-changed.directive';
-import { touchPhone } from '@iptvnator/workspace/shell/util';
-
-/**
- * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d): the 4 choices, the hour
- * first, as `XTREAM_UPDATE_PERIODS`.
- */
-export const XTREAM_UPDATE_PERIOD_OPTIONS: readonly {
-    readonly value: XtreamUpdatePeriod;
-    readonly labelKey: string;
-}[] = [
-    { value: '1h', labelKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_1H' },
-    { value: '6h', labelKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_6H' },
-    { value: '12h', labelKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_12H' },
-    { value: '24h', labelKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_24H' },
-];
 
 export interface AppLanguageOption {
     /** The enum key, for the `LANGUAGES.<key>` label. */
@@ -79,8 +60,6 @@ export function offeredAppLanguages(
 })
 export class SettingsGeneralSectionComponent {
     readonly form = input.required<FormGroup>();
-    /** A phone held upright: « Titres masqués » speaks of the finger. */
-    readonly phone = touchPhone();
 
     constructor() {
         // Parent patches (Discard, backup import) change the form outside
@@ -106,11 +85,4 @@ export class SettingsGeneralSectionComponent {
     /** Desktop only: the window-mode select needs the main-process mirror and F11 */
     readonly supportsStartupWindowMode = input(false);
     readonly supportsPortalConnectivityGuard = input(false);
-    /**
-     * The app on the PC only: the update runs in Electron alone
-     * (`xtream-daily-update-runtime.ts`); in a browser « Nouveautés » would
-     * change nothing (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
-     */
-    readonly supportsXtreamUpdatePeriod = input(false);
-    readonly xtreamUpdatePeriodOptions = XTREAM_UPDATE_PERIOD_OPTIONS;
 }

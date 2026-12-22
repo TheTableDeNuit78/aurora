@@ -1,5 +1,3 @@
-import { categoryLabel } from '@iptvnator/shared/interfaces';
-
 /**
  * The old Aurora's category column grouped a long list by the prefix
  * providers put on their names — « FR - Action », « EN | Drama »,
@@ -7,18 +5,40 @@ import { categoryLabel } from '@iptvnator/shared/interfaces';
  * `notes/ecrans-ancien/films.md` § 1 « Groupes de la colonne », § 2.4, and
  * his capture of Direct, `125224.png`, « ▾ AF 11 »).
  *
- * Its rule: more than 12 categories shown, at least two labels each shared
+ * Its rule: more than 12 categories shown, at least two prefixes each shared
  * by two categories or more; the groups A to Z, after the categories without
- * a shared label, which keep their order. The label is the one the
- * « Categories to show » dialog lists by too (`categoryLabel`, C310): the end
- * between brackets of « VOD - ACTION [FR] » groups it under FR, where the
- * old column, reading only the start, left a provider's whole Films list
- * flat under one shared « VOD ». Inside a group a name drops its label —
- * only that one (`stripCategoryLabel`).
+ * a shared prefix, which keep their order. Inside a group a name drops its
+ * prefix — only that one: « |FR| VOD - Kids » reads « VOD - Kids » under FR.
  */
+
+/** « |EU| DAZN » — a tag between bars, spaces allowed inside. */
+const BARRED = /^\s*\|\s*([\p{L}\p{N} ]{1,14}?)\s*\|\s*/u;
+/** « FR - Action », « EN | Drama », « UK: News », « 4K • Nature ». */
+const LEADING = /^\s*([\p{L}\p{N}&+]{1,14}?)\s*[-|:•·/]\s+/u;
 
 /** More than this many shown categories before any grouping. */
 const FLAT_UP_TO = 12;
+
+function matchPrefix(name: string): RegExpExecArray | null {
+    return BARRED.exec(name) ?? LEADING.exec(name);
+}
+
+/** The provider's prefix of a category name, upper-cased, or `null`. */
+export function categoryPrefix(name: string): string | null {
+    const match = matchPrefix(name);
+    const prefix = match?.[1].trim();
+    return prefix ? prefix.toUpperCase() : null;
+}
+
+/** The name shown inside its group: without the prefix that groups it. */
+export function stripCategoryPrefix(name: string): string {
+    const match = matchPrefix(name);
+    if (!match) {
+        return name;
+    }
+    const rest = name.slice(match[0].length).trim();
+    return rest || name;
+}
 
 export interface CategoryPrefixGroup<T> {
     readonly prefix: string;
@@ -60,7 +80,7 @@ export function groupCategoriesByPrefix<T>(
     if (items.length <= FLAT_UP_TO) {
         return null;
     }
-    const prefixes = items.map((item) => categoryLabel(nameOf(item) ?? ''));
+    const prefixes = items.map((item) => categoryPrefix(nameOf(item) ?? ''));
     const tally = new Map<string, number>();
     for (const prefix of prefixes) {
         if (prefix) {

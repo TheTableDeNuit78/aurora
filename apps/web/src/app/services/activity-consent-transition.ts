@@ -24,6 +24,7 @@ interface ConsentControls {
     busy: WritableSignal<boolean>;
     error: WritableSignal<boolean>;
     state: WritableSignal<string>;
+    supportsStorage: boolean;
     instanceId?: string;
     refreshSources(): Promise<void>;
     client(): ActivitySyncClient;
@@ -56,6 +57,8 @@ export async function changeActivityConsent(
             previous = null;
         }
         if (enabled) {
+            if (!controls.supportsStorage)
+                throw new Error('Activity storage unavailable');
             await controls.refreshSources();
             const response = await requestSourceServer({
                 operation: 'instance',

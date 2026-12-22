@@ -2,12 +2,11 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
 import {
     titlesToldApartByCountry,
     type TitleCountries,
 } from '@iptvnator/shared/interfaces';
-import { PosterTwins } from '@iptvnator/ui/components';
 import { WORKSPACE_SCROLL_KEY_ATTRIBUTE } from '@iptvnator/workspace/shell/util';
 import {
     DashboardRailCard,
@@ -205,7 +204,7 @@ describe('DashboardRailComponent', () => {
         }
     );
 
-    describe('rendered rail', () => {
+    describe('expiry badge rendering', () => {
         beforeEach(() => {
             // jsdom has no ResizeObserver; the component observes its track
             // element after view init.
@@ -548,72 +547,6 @@ describe('DashboardRailComponent', () => {
             ).toBe('movie');
         });
 
-        // Hugo, 20 Dec 2026 at 16:19: a favourite whose site is dead showed
-        // an icon here while Films drew its poster from TMDB.
-        it('draws a poster its site no longer serves from TMDB, then the icon', async () => {
-            const file = 'umOllMBRB1zMFMJFRnTlQorApSM.jpg';
-            const own = (id: string) => `http://dead.test/${id}/${file}`;
-            const element = await renderCards([
-                card({
-                    id: 'girl',
-                    title: 'AR - An Easy Girl (2019)',
-                    contentType: 'movie',
-                    imageUrl: own('girl'),
-                }),
-                card({
-                    id: 'tf1',
-                    title: 'TF1',
-                    contentType: 'live',
-                    imageUrl: own('tf1'),
-                }),
-            ]);
-            const fixture = renderedFixture;
-            if (!fixture) throw new Error('the rail was not rendered');
-            TestBed.inject(TmdbCardPostersService).install({
-                enabled: () => true,
-                lookUp: async (titles, heard) =>
-                    heard(titles.map((title) => [title, '/named.jpg'])),
-            });
-            const picture = (place: number) =>
-                element
-                    .querySelectorAll('.rail__art')
-                    [place].querySelector('img');
-            const breakPicture = async (place: number) => {
-                picture(place)?.dispatchEvent(new Event('error'));
-                fixture.detectChanges();
-                // The titles asked of TMDB once this render is over.
-                await Promise.resolve();
-                await Promise.resolve();
-                fixture.detectChanges();
-                return picture(place)?.getAttribute('src');
-            };
-
-            expect(picture(0)?.getAttribute('src')).toBe(own('girl'));
-            expect(await breakPicture(0)).toBe(
-                `https://image.tmdb.org/t/p/w500/${file}`
-            );
-            expect(await breakPicture(0)).toBe(
-                'https://image.tmdb.org/t/p/w500/named.jpg'
-            );
-            expect(await breakPicture(0)).toBeUndefined();
-            // A channel's logo keeps its one address.
-            expect(await breakPicture(1)).toBeUndefined();
-        });
-
-        it('tells a site is alive at its first picture drawn', async () => {
-            const url = 'http://alive.test/umOllMBRB1zMFMJFRnTlQorApSM.jpg';
-            const element = await renderCards([
-                card({ id: 'a', contentType: 'movie', imageUrl: url }),
-            ]);
-            const drew = jest.spyOn(TestBed.inject(PosterTwins), 'drew');
-
-            element
-                .querySelector('.rail__art img')
-                ?.dispatchEvent(new Event('load'));
-
-            expect(drew).toHaveBeenCalledWith(url);
-        });
-
         // "Tout voir ›" next to the title, without the count IPTVnator added.
         it('says "See all" without a count', async () => {
             const element = await renderCards([card({ id: 'a' })], false, {
@@ -626,6 +559,36 @@ describe('DashboardRailComponent', () => {
             );
             expect(seeAll?.textContent).not.toContain('SEE_ALL_COUNT');
             expect(seeAll?.textContent).not.toContain('42');
+        });
+
+        it('renders the chip only for cards with a badge and tones expired ones', async () => {
+            const element = await renderCards([
+                card({
+                    id: 'expiring',
+                    subtitle: 'Xtream',
+                    expiryBadge: {
+                        kind: 'expiring',
+                        label: 'Expires in 3 d',
+                    },
+                }),
+                card({
+                    id: 'expired',
+                    subtitle: 'Stalker',
+                    expiryBadge: { kind: 'expired', label: 'Expired' },
+                }),
+                card({ id: 'plain', subtitle: 'M3U' }),
+            ]);
+
+            const chips = element.querySelectorAll('.rail__card-expiry');
+            expect(chips).toHaveLength(2);
+            expect(chips[0].textContent?.trim()).toBe('Expires in 3 d');
+            expect(
+                chips[0].classList.contains('rail__card-expiry--expired')
+            ).toBe(false);
+            expect(chips[1].textContent?.trim()).toBe('Expired');
+            expect(
+                chips[1].classList.contains('rail__card-expiry--expired')
+            ).toBe(true);
         });
 
         it('renders the episode chip and remaining time, and drops an empty meta row', async () => {

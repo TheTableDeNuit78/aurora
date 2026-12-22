@@ -37,11 +37,8 @@ export const XTREAM_NOT_APPLICABLE = {
     PROFILE_OUTSIDE_DIAGNOSTIC: 'not-captured-outside-diagnostic',
     RESTORE_NOT_INVOKED: 'not-invoked-by-scenario',
     RESTORE_NO_USER_DATA: 'no-user-data',
-    // Aurora's search is timed by its global-search gesture, never by the
-    // update's phases (R5-e2e-banc-fond; IPTVnator's Sources search had no
-    // Xtream marker at all).
-    SEARCH_TIMED_BY_ITS_GESTURE:
-        'aurora-search-timed-by-its-global-search-gesture',
+    SOURCES_SEARCH_MARKER:
+        'sources-search-does-not-publish-xtream-search-results',
 } as const;
 
 export const XTREAM_RENDERER_VISIBILITY = {
@@ -216,13 +213,6 @@ export interface XtreamIterationValidity {
     readonly diagnosticArtifactsValid: boolean | null;
     readonly lateDatabaseRequestCount: number;
     readonly playlistWorkerCount: number;
-    /**
-     * The renderer clock's measured lead over the main's, and half its best
-     * round trip, as the capture judged the IPC markers with: a renderer
-     * source may run that far past a worker receipt (1 ms more), no further.
-     */
-    readonly rendererClockLeadMs: number;
-    readonly rendererClockUncertaintyMs: number;
     readonly rendererTargetCount: number;
 }
 

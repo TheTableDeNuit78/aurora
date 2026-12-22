@@ -9,25 +9,24 @@ import {
     type Observable,
 } from 'rxjs';
 
-type DownloadsTab = 'disk' | 'active' | 'downloads';
+type DownloadsTab = 'disk' | 'active' | 'recording' | 'downloads';
 
 function tabOf(params: ParamMap): DownloadsTab {
     const view = params.get('view');
     // `library`, the gone Library page's address, opens « Sur le disque ».
     if (view === 'disk' || view === 'library') return 'disk';
     if (view === 'active') return 'active';
-    return 'downloads';
+    return params.get('filter') === 'recording' ? 'recording' : 'downloads';
 }
 
 /**
- * When the downloads page re-reads its list. « En cours » (?view=active) and
- * « Sur le disque » (?view=disk; C205 b, C215 a, 29 Nov 2026) are one page: a
- * tab change only changes the query, so it re-reads — a file deleted
- * meanwhile reads « introuvable » —, as does the window coming back (deleted
- * in the Explorer). Without `?view` the page picks its tab itself: the first
- * click on one re-reads too. A search (?q=) or a chip — the gone
- * « Enregistrements » one's `?filter=recording` included (C125) — keeps the
- * list it has.
+ * When the downloads page re-reads its lists. « En cours » (?view=active),
+ * « Sur le disque » (?view=disk; C205 b, C215 a, 29 Nov 2026) and
+ * Enregistrements (?filter=recording) are one page: a tab change only changes
+ * the query, so it re-reads — a file deleted meanwhile reads « introuvable »
+ * —, as does the window coming back (deleted in the Explorer). Without
+ * `?view` the page picks its tab itself: the first click on one re-reads too.
+ * A search (?q=) or a Films/Séries chip keeps the list it has.
  */
 export function downloadsListRefreshes(
     route: Pick<ActivatedRoute, 'queryParamMap'>,
@@ -40,14 +39,18 @@ export function downloadsListRefreshes(
 }
 
 /**
- * Re-reads the downloads on each of those, for as long as the page lives
- * (call it from its constructor: it reads the page's route). The service
- * skips when it is unavailable.
+ * Re-reads both lists on each of those, for as long as the page lives (call
+ * it from its constructor: it reads the page's route). Each service skips
+ * when it is unavailable.
  */
-export function reloadListsOnTabOrFocus(downloads: {
-    loadDownloads(): Promise<void>;
-}): void {
+export function reloadListsOnTabOrFocus(
+    downloads: { loadDownloads(): Promise<void> },
+    recordings: { loadRecordings(): Promise<void> }
+): void {
     downloadsListRefreshes(inject(ActivatedRoute))
         .pipe(takeUntilDestroyed())
-        .subscribe(() => void downloads.loadDownloads());
+        .subscribe(() => {
+            void downloads.loadDownloads();
+            void recordings.loadRecordings();
+        });
 }

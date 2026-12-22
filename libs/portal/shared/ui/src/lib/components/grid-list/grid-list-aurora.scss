@@ -136,6 +136,12 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
             opacity: 0.55;
         }
 
+        // A film known to answer without a byte (C72 A): its whole poster
+        // fades, what sits on it included (the old `.mediaCard.muet .poster`).
+        &.grid-card--muted .card-thumbnail-container {
+            opacity: 0.72;
+        }
+
         mat-card-actions {
             display: block;
             min-height: 0;
@@ -244,7 +250,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
         // C62 B, Hugo, 18 Nov 2026 at 12:55): white read 1.97:1 on Aurora's
         // green; the light themes keep it.
         color: var(--app-on-success-color, #0e0e12);
-        font-weight: 700;
+        font-weight: 800;
         text-transform: uppercase;
 
         mat-icon {
@@ -278,14 +284,14 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
         background: rgba(0, 0, 0, 0.66);
         color: #fff;
         font-size: 9.5px;
-        font-weight: 700;
+        font-weight: 800;
         letter-spacing: 0.04em;
         line-height: 1;
         backdrop-filter: blur(2px);
     }
 
     .grid-card-tag--4k {
-        background: linear-gradient(120deg, #6a5cff, #cd3d80);
+        background: linear-gradient(120deg, #6a5cff, #ff6cab);
     }
 
     .grid-card-tag--hdr {

@@ -277,8 +277,6 @@ const PHASES = Object.freeze({
     ],
     playlistGet: ['sqlite.read', 'deserialize.playlist'],
     playlistUpsert: ['serialize.playlist', 'sqlite.write'],
-    // Aurora's search: the query, then its rank (content.operations.ts).
-    search: ['sqlite.search.query', 'normalize.search-rank'],
     xtreamCacheClear: ['sqlite.xtream-cache-clear.write-transactions'],
     xtreamDelete: [
         'sqlite.xtream-delete.collect-user-data',
@@ -289,42 +287,21 @@ const PHASES = Object.freeze({
 const WORKER_REQUEST_INVENTORY: Readonly<
     Record<XtreamScenarioId, readonly XtreamWorkerRequestInventoryEntry[]>
 > = Object.freeze({
-    // Aurora's import, read from a real smoke run on 30 Nov 2026 (the
-    // settlement error lists what the main process saw): IPTVnator's requests,
-    // twice the app-state reads, and Aurora's own reads (Home rows, favorites,
-    // provider time zone, detail answers, titles told apart by country).
     [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE]: inventory(
         request('DB_UPSERT_APP_PLAYLIST', 1, PHASES.playlistUpsert),
         request('DB_GET_PLAYLIST', 1),
         request('DB_GET_ALL_PLAYBACK_POSITIONS', 1),
-        ...fullImportRequests({
-            appState: 12,
-            categories: 6,
-            content: 6,
-            setAppState: 3,
-        }),
-        ...auroraImportReads()
+        ...fullImportRequests()
     ),
     [XTREAM_SCENARIO_ID.REFRESH_LARGE]: refreshRequests(),
-    // One worker invocation per delete (playlist-delete-action.service.ts,
-    // IPTVnator #1593): the NgRx persistence follow-up the harness first
-    // expected is gone (the real smoke s30 of 30 Nov 2026 saw only this one).
     [XTREAM_SCENARIO_ID.DELETE_LARGE]: inventory(
-        request('DB_DELETE_PLAYLIST', 1, PHASES.playlistDelete)
+        request('DB_DELETE_PLAYLIST', 2, PHASES.playlistDelete)
     ),
-    // Aurora's cancelled import, read from the real smoke s32 of 30 Nov
-    // 2026: IPTVnator's requests with Aurora's app-state reads (10), then the
-    // reads Aurora starts with any import (provider time zone, Home rows,
-    // counts, detail answers) — not the ones that follow a completed import.
     [XTREAM_SCENARIO_ID.CANCEL_IMPORT]: inventory(
         request('DB_UPSERT_APP_PLAYLIST', 1, PHASES.playlistUpsert),
         request('DB_GET_PLAYLIST', 1),
         request('DB_GET_ALL_PLAYBACK_POSITIONS', 1),
-        request('DB_GET_APP_STATE', 10),
-        request('DB_COUNT_CONTENT_BY_TYPE', 1),
-        request('DB_GET_GLOBAL_RECENTLY_ADDED', 2),
-        request('DB_GET_XTREAM_DETAIL_ANSWERS', 1),
-        request('DB_SET_PLAYLIST_SERVER_TIMEZONE', 1),
+        request('DB_GET_APP_STATE', 4),
         request('DB_GET_CATEGORIES', 6, PHASES.categoriesRead),
         request('DB_SAVE_CATEGORIES', 3, PHASES.categoriesWrite),
         request('DB_GET_CONTENT', 1, PHASES.contentRead),
@@ -332,24 +309,11 @@ const WORKER_REQUEST_INVENTORY: Readonly<
         request('DB_SET_APP_STATE', 3),
         request('DB_CLEAR_XTREAM_IMPORT_CACHE', 3, PHASES.xtreamCacheClear)
     ),
-    // R5-e2e-banc-fond: the update in place while Aurora's gestures run on
-    // its held series list (Films, one of its categories, the Accueil, the
-    // search), read from the real smoke s46 of 30 Nov 2026. The update's own
-    // requests, but no poster recount (the window has left the accounts
-    // page); the gestures' reads; and the category column counting again
-    // once the update brings its categories (workspace-context-panel, the
-    // « Catégories (N) » total), still running at the terminal.
     [XTREAM_SCENARIO_ID.BACKGROUND_UI]: inventory(
-        request('DB_GET_APP_STATE', 6),
-        request('DB_SYNC_XTREAM_CATALOG', 3),
-        request('DB_UPDATE_PLAYLIST', 1),
-        request('DB_GET_ALL_CATEGORIES', 5),
-        request('DB_GET_ALL_GLOBAL_FAVORITES', 2),
-        request('DB_GET_ALL_PLAYBACK_POSITIONS', 2),
-        request('DB_GET_FAVORITES', 2),
-        request('DB_GET_GLOBAL_RECENTLY_ADDED', 4),
-        request('DB_GET_RECENTLY_VIEWED', 2),
-        request('DB_SEARCH_CONTENT', 1, PHASES.search)
+        ...refreshRequests(),
+        request('DB_GET_RECENTLY_VIEWED', 1),
+        request('DB_GET_ALL_GLOBAL_FAVORITES', 1),
+        request('DB_GET_GLOBAL_RECENTLY_ADDED', 1)
     ),
 });
 
@@ -371,32 +335,22 @@ function fullImportRequests(
     );
 }
 
-function auroraImportReads(): readonly XtreamWorkerRequestInventoryEntry[] {
-    return inventory(
-        request('DB_COUNT_CONTENT_BY_TYPE', 1),
-        request('DB_GET_ALL_CATEGORIES', 1),
-        request('DB_GET_FAVORITES', 1),
-        request('DB_GET_GLOBAL_RECENTLY_ADDED', 3),
-        request('DB_GET_XTREAM_DETAIL_ANSWERS', 1),
-        request('DB_SET_PLAYLIST_SERVER_TIMEZONE', 1),
-        request('DB_TITLES_TOLD_APART_BY_COUNTRY', 1)
-    );
-}
-
-/**
- * R5 (C216 a, Hugo, 29 Nov 2026): « Préparer » updates a fully imported
- * account in place — nothing deleted, nothing re-imported. Seen on the real
- * smoke of 30 Nov 2026 (s24): the main process syncs the three catalogue
- * types (DB_SYNC_XTREAM_CATALOG) and stamps the playlist, the renderer reads
- * its state six times, and the account poster counts the catalogue again
- * once the update lets it go (workspace-sources.component.ts, countContent).
- */
 function refreshRequests(): readonly XtreamWorkerRequestInventoryEntry[] {
     return inventory(
-        request('DB_GET_APP_STATE', 6),
-        request('DB_SYNC_XTREAM_CATALOG', 3),
+        request('DB_DELETE_XTREAM_CONTENT', 1, PHASES.xtreamDelete),
+        request('DB_GET_ALL_PLAYBACK_POSITIONS', 1),
         request('DB_UPDATE_PLAYLIST', 1),
-        request('DB_COUNT_CONTENT_BY_TYPE', 1)
+        request('DB_GET_APP_PLAYLIST', 1, PHASES.playlistGet),
+        request('DB_GET_PLAYLIST', 2),
+        request('DB_UPSERT_APP_PLAYLIST', 1, PHASES.playlistUpsert),
+        ...fullImportRequests({
+            appState: 12,
+            categories: 9,
+            content: 9,
+            setAppState: 6,
+        }),
+        request('DB_RESTORE_XTREAM_USER_DATA', 1),
+        request('DB_CLEAR_ALL_PLAYBACK_POSITIONS', 1)
     );
 }
 

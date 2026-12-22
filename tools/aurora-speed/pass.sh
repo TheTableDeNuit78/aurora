@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # One pass of measure.cjs inside an exe, on the hidden desktop (window 1, 27 Nov 2026).
 # Usage: [SANS_ANIMATIONS=1] [GARDER_PROFIL=1] [PASS_ANCIEN=1] bash tools/aurora-speed/pass.sh <n> <out dir> <exe dir>
-# Needs, in the main folder (main-folder.sh: AURORA_MAIN, else the folder whose .git this copy shares): `.aurora/profil-copie` (a copy
+# Needs, in the main folder (AURORA_MAIN, by default the `nouvelle-aurora` folder beside this copy): `.aurora/profil-copie` (a copy
 # of the profile, brought back into `.aurora/profil-mesure-speed-<window>` for every pass — never %APPDATA%\aurora nor the profile of
 # the exe Hugo uses) and `notes/mesures-hooks/bureau-cache.ps1` (the hidden desktop: nothing comes to the front). Sound muted, port 9342 (f1), 9344 (f4), 9345 (f5).
 # Before and after every pass, `.claude/hooks/mode-jeu.cjs` (Hugo, 26 Nov 2026 at 01:00: « je vais joue ca va fausser des trucs »):
-# if he plays, exit 5 (nothing measured) or 6 (thrown away). An exe that raised the base's schema generation during the pass
-# (schema-generation.cjs, read before and after): exit 7, thrown away — it measured a migration of the copy, not the app.
+# if he plays, exit 5 (nothing measured) or 6 (thrown away).
 # Faster between passes (window 5, 27 Nov 2026, Hugo at 20:32: « faudrait voir si on peut ameliorer le temps d'attente »; measured
 # in a 24 s pass: `joue` 4.2 s before and 4.2 s after, the copy 1.2 s, the wait for the exe up to 1 s):
 #   - the profile comes back by mirror-profile.cjs (0.5 s): byte-identical to profil-copie, only what the previous pass changed rewritten;
@@ -23,8 +22,7 @@ E_DIR=$(cd "${3:?exe dir}" 2>/dev/null && pwd) || { echo "aucun dossier $3"; exi
 E="$E_DIR/Aurora.exe"
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-. "$HERE/main-folder.sh"
-MAIN=$(aurora_main_folder "$ROOT")
+MAIN=${AURORA_MAIN:-$(dirname "$ROOT")/nouvelle-aurora}
 # Each window its own profile, desktop and port (SPEED_WINDOW=f4 or f5 in theirs): never the same files.
 WIN=${SPEED_WINDOW:-$(basename "$ROOT" | sed -n 's/^nouvelle-aurora-//p')}
 WIN=${WIN:-main}
@@ -54,8 +52,6 @@ else
     COPIE="copié (miroir $(echo "$M" | sed -n 's/.*"ms":\([0-9]*\).*/\1/p') ms)"
 fi
 rm -f "$PROFIL"/user-data/DevToolsActivePort
-# 3R-VERROUS-MIGRATION-MESUREE-SANS-ALERTE-F2 (window 2, 21 Dec 2026): the base's schema generation before the exe, read again after.
-GEN_AVANT=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
 echo "passage $N : profil $COPIE $(date +%T) ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
 PW=$(cygpath -w "$PROFIL")
 EW=$(cygpath -w "$E")
@@ -78,17 +74,5 @@ else
 fi
 kill -0 $EXE 2>/dev/null && echo "l'exe ne s'est pas fermé en 60 s"
 if joue; then echo "Hugo a joué pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6; fi
-# An exe newer than the copy migrates it during the pass: the pass then measured that migration, not the app (21 Dec 2026: the copy at
-# generation 0, start-up 3815 ms instead of 528, taken for a regression for hours). Thrown away; two numbers, or nothing is judged.
-GEN_APRES=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
-case "$GEN_AVANT/$GEN_APRES" in
-    [0-9]*/[0-9]*)
-        if [ "$GEN_APRES" -gt "$GEN_AVANT" ]; then
-            echo "passage $N : MIGRATION MESURÉE — l'exe a monté la base du profil de la génération $GEN_AVANT à $GEN_APRES pendant le passage : jeté ; remettre .aurora/profil-copie au schéma de cet exe avant de mesurer"
-            rm -f "$OUT/passage-$N.json"
-            exit 7
-        fi
-        ;;
-esac
 echo "passage $N : mesure code $code, fin $(date +%T)"
 exit $code

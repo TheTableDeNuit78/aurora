@@ -58,16 +58,6 @@ describe('C200 account search groups — the pure parts', () => {
         expect(titleMatchesTerm('Matrix', '   ')).toBe(false);
     });
 
-    // 3R-RECHERCHE-SANS-ACCENTS-F5 (Hugo, 9 Dec 2026: « si je mets pas
-    // d'accent ou de ' par exemple a l'homme … »).
-    it('matches a word typed without its apostrophe or hyphen, or with the other apostrophe', () => {
-        expect(titleMatchesTerm('À l’homme qui rit', 'a lhomme')).toBe(true);
-        expect(titleMatchesTerm('À l’homme qui rit', "a l'homme")).toBe(true);
-        expect(titleMatchesTerm('À l’homme qui rit', 'qui lhomme')).toBe(true);
-        expect(titleMatchesTerm('Spider-Man', 'spiderman')).toBe(true);
-        expect(titleMatchesTerm('Homme de fer', 'lhomme')).toBe(false);
-    });
-
     it('keeps only this account’s finished films and loose episodes', () => {
         const items = [
             download({ id: 1, title: 'Matrix' }),
@@ -140,7 +130,9 @@ describe('C200 account search groups — the pure parts', () => {
         ]);
         // An episode's own name finds its series too.
         expect(
-            matchingDownloadedSeries(items, 'p1', 'secrets').map((s) => s.title)
+            matchingDownloadedSeries(items, 'p1', 'secrets').map(
+                (s) => s.title
+            )
         ).toEqual(['Dark']);
     });
 

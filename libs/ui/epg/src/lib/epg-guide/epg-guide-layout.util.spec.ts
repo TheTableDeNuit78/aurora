@@ -31,10 +31,7 @@ function program(startMs: number, stopMs: number, title = 'P'): EpgProgram {
 }
 
 describe('epg-guide-layout.util', () => {
-    let axis: ReturnType<typeof buildGuideDayAxis>;
-    beforeEach(() => {
-        axis = buildGuideDayAxis('2026-09-06');
-    });
+    const axis = buildGuideDayAxis('2026-09-06');
 
     // T11, Idée 2: at 240 px/h, « 11:12 » sat 48px right of the 11:00 line and
     // left « 11:( » peeking out (notes/ecrans-1322/guide-1057/g3.png).

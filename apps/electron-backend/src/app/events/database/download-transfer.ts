@@ -3,12 +3,10 @@ import { truncate } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
-import { toDiskWriteError, watchDiskRefusal } from './download-disk-write';
 import {
     getPartialDownloadSize,
     type ReservedPartialDownloadFile,
 } from './download-file-path';
-import { abandonAnswer, refuseAPage } from './download-not-a-film';
 import {
     persistProgress,
     persistTransferStart,
@@ -20,10 +18,8 @@ import {
     readPartialTail,
 } from './download-overlap';
 import {
-    acceptsByteRanges,
     getIndeterminateRangeEnd,
     getResponseValidator,
-    getResumeOffset,
     getTotalBytes,
     getUnsatisfiedRangeTotal,
     validateResumeResponse,
@@ -46,14 +42,12 @@ import {
     InterruptedTransferError,
     isRangeNotSatisfiable,
     isRetainableNetworkCode,
-    toRefusedTransfer,
     TruncatedTransferError,
 } from './download-transfer-errors';
 
 export {
     describeError,
     InterruptedTransferError,
-    RefusedTransferError,
     toRetainedInterruption,
     TruncatedTransferError,
 } from './download-transfer-errors';
@@ -179,18 +173,13 @@ export async function transferToPartialFile(
                 'the resume range is beyond the server content'
             );
         }
-        throw (
-            toRefusedTransfer(error, retainedOffset, task.totalBytes) ?? error
-        );
+        throw error;
     }
 
     const readable = response.data;
-    // 4-22: may it step aside for a download put first? Only if this
-    // server resumes it where it is.
-    task.rangeResumable = acceptsByteRanges(response.status, response.headers);
-    let effectiveOffset: number;
+    let effectiveOffset = resumeOffset;
     let expectedOverlap: Buffer | null = null;
-    let verifyOverlap: boolean;
+    let verifyOverlap = false;
     try {
         effectiveOffset = validateResumeResponse(
             reservation,
@@ -198,7 +187,6 @@ export async function transferToPartialFile(
             response.headers,
             resumeOffset
         );
-        await refuseAPage(response, task, effectiveOffset, retainedOffset);
         // Overlap verification only holds when the response actually starts
         // at the rewound offset; a 200 answer to a Range request restarts
         // from byte zero and rewrites instead.
@@ -211,7 +199,10 @@ export async function transferToPartialFile(
             );
         }
     } catch (error) {
-        abandonAnswer(readable);
+        // Abandon the unconsumed response body; swallow its error events so
+        // destroying a stream nobody is piping cannot crash the process.
+        readable.on('error', () => undefined);
+        readable.destroy();
         throw error;
     }
 
@@ -220,7 +211,8 @@ export async function transferToPartialFile(
         // replay treated as the end. They cannot be appended without a fresh
         // overlap proof, so retire this response and let the next attempt
         // resume through the ordinary rewound verification.
-        abandonAnswer(readable);
+        readable.on('error', () => undefined);
+        readable.destroy();
         const probeTotal = getTotalBytes(response.headers, effectiveOffset);
         task.totalBytes = probeTotal;
         throw new TruncatedTransferError({
@@ -306,7 +298,6 @@ export async function transferToPartialFile(
     const output = createWriteStream(reservation.partialPath, {
         flags: appendsToRetained ? 'a' : 'w',
     });
-    const diskRefused = watchDiskRefusal(readable, output);
     const abortStream = () => {
         readable.destroy(new Error('Download aborted'));
     };
@@ -440,12 +431,6 @@ export async function transferToPartialFile(
                 interruptedProgress.networkCode
             );
         }
-        if (diskRefused()) {
-            throw toDiskWriteError(error, task, reservation, {
-                totalBytes: provenTotal(),
-                writtenBytes: progressFloor + output.bytesWritten,
-            });
-        }
         throw error;
     } finally {
         stopIdleTimeout();
@@ -529,4 +514,19 @@ export async function transferToPartialFile(
         });
     }
     return { bytesDownloaded, totalBytes: settledTotal };
+}
+
+function getResumeOffset(
+    task: DownloadTask,
+    reservation: ReservedPartialDownloadFile
+): number {
+    const resumeOffset = getPartialDownloadSize(reservation.path);
+    if (
+        task.totalBytes !== null &&
+        task.totalBytes !== undefined &&
+        resumeOffset > task.totalBytes
+    ) {
+        throw new Error('Partial download is larger than expected');
+    }
+    return resumeOffset;
 }

@@ -16,10 +16,8 @@ import {
     groupTitleMatchesByKey,
     mapPersonFilmography,
     mapPersonProfile,
-    matchQueryTitles,
     onContentLanguageChange,
     pickTitleMatch,
-    titleAliases,
 } from '@iptvnator/services';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
@@ -190,8 +188,7 @@ export class StalkerActorRouteComponent {
         return pickTitleMatch(
             {
                 type: credit.mediaType === 'movie' ? 'movie' : 'series',
-                // The original title too: « The Odyssey » for « L'Odyssée ».
-                titles: titleAliases(credit),
+                titles: [credit.title],
                 year: credit.year,
             },
             this.globalIndex()
@@ -223,7 +220,7 @@ export class StalkerActorRouteComponent {
         // Guard against actor→actor navigation: a slow match for the
         // previous person must not overwrite the current one's results
         const requestedPersonId = this.personId();
-        const titles = matchQueryTitles(this.filmography());
+        const titles = this.filmography().map((credit) => credit.title);
         const matchToken = this.matchRequest.start();
         this.isMatchingGlobal.set(true);
         try {

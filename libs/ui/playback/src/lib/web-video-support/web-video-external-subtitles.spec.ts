@@ -206,112 +206,18 @@ describe('WebVideoExternalSubtitles', () => {
         };
         video.addTextTrack.mockReturnValueOnce(failingTrack);
 
-        expect(session.addFromFile({ ...SRT_FILE, name: 'broken.srt' })).toBe(
-            false
-        );
+        expect(
+            session.addFromFile({ ...SRT_FILE, name: 'broken.srt' })
+        ).toBe(false);
 
         expect(session.hasTracks()).toBe(false);
         // The half-populated track is silenced, emptied, and stays owned so
         // the native enumeration cannot surface it as a phantom engine track.
         expect(failingTrack.mode).toBe('disabled');
         expect(failingTrack.added).toHaveLength(0);
-        expect(session.ownsTrack(failingTrack as unknown as TextTrack)).toBe(
-            true
-        );
-    });
-
-    it("places a relayed film's file lines at their second of the film less the relay's start, and moves them with it (3R-SOUS-TITRES-FICHIER-FILM-RELAYE-DECALES-F5)", () => {
-        // The relay took the film back at 25 min: the element counts from 1500.
-        let start = 1500;
-        session = new WebVideoExternalSubtitles({
-            getVideo: () => video as unknown as HTMLVideoElement,
-            deselectEngineSubtitles,
-            refresh,
-            timelineOffset: () => start,
-        });
-        const film: ExternalSubtitleFile = {
-            name: 'film.srt',
-            format: 'srt',
-            content: [
-                '1',
-                '00:25:10,000 --> 00:25:12,000',
-                'Vingt-cinq',
-                '',
-                '2',
-                '00:40:05,000 --> 00:40:07,000',
-                'Quarante',
-                '',
-            ].join('\n'),
-        };
-        const times = () =>
-            lastTrack().added.map((cue) => [cue.startTime, cue.endTime]);
-
-        expect(session.addFromFile(film)).toBe(true);
-        // Before: 1510 on the element, the film's 50:10.
-        expect(times()).toEqual([
-            [10, 12],
-            [905, 907],
-        ]);
-
-        // A jump to 40 min: the element starts again at 0 = the film's 2400.
-        start = 2400;
-        session.syncTimeline();
-        expect(times()).toEqual([
-            [-890, -888],
-            [5, 7],
-        ]);
-
-        // The panel's delay on top, then the film given back to the element.
-        session.setDelay(1.5);
-        expect(times()).toEqual([
-            [-888.5, -886.5],
-            [6.5, 8.5],
-        ]);
-        start = 0;
-        session.syncTimeline();
-        expect(times()).toEqual([
-            [1511.5, 1513.5],
-            [2406.5, 2408.5],
-        ]);
-    });
-
-    it('leaves the lines alone when the start did not move, and a later file takes the current start', () => {
-        let start = 600;
-        session = new WebVideoExternalSubtitles({
-            getVideo: () => video as unknown as HTMLVideoElement,
-            deselectEngineSubtitles,
-            refresh,
-            timelineOffset: () => start,
-        });
-        session.addFromFile(SRT_FILE);
-        const first = lastTrack();
-        const writes: number[] = [];
-        for (const cue of first.added) {
-            let value = cue.startTime;
-            Object.defineProperty(cue, 'startTime', {
-                get: () => value,
-                set: (next: number) => {
-                    writes.push(next);
-                    value = next;
-                },
-            });
-        }
-        session.syncTimeline();
-        expect(writes).toEqual([]);
-
-        // A relay that moved while no event reached the files: the next file
-        // re-reads it, and both stay on one start.
-        start = 700;
-        session.addFromFile({ ...SRT_FILE, name: 'other.srt' });
-        expect(lastTrack().added.map((cue) => cue.startTime)).toEqual([
-            -699, -690,
-        ]);
-        expect(first.added.map((cue) => cue.startTime)).toEqual([-699, -690]);
-
-        // An unreadable start counts as the element's own clock.
-        start = Number.NaN;
-        session.syncTimeline();
-        expect(first.added.map((cue) => cue.startTime)).toEqual([1, 10]);
+        expect(
+            session.ownsTrack(failingTrack as unknown as TextTrack)
+        ).toBe(true);
     });
 
     it('fails closed when the runtime lacks addTextTrack or VTTCue', () => {

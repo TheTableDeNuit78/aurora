@@ -1,4 +1,4 @@
-import { reflectComponentType, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -130,10 +130,10 @@ describe('SourceRowComponent', () => {
         });
         expect(
             read(
-                render({
-                    ...M3U,
-                    updateDate: new Date(2026, 9, 2).getTime(),
-                })
+                render(
+                    { ...M3U, updateDate: new Date(2026, 9, 2).getTime() },
+                    { look: 'card' }
+                )
             )
         ).toEqual({
             name: 'biggie.to:8080, WORKSPACE.SOURCES.ROW.UNREACHABLE, HOME.PLAYLISTS.CHANNELS_COUNT, http://biggie.to:8080/get.php?type=m3u_plus, WORKSPACE.SOURCES.ROW.UPDATED',
@@ -152,8 +152,9 @@ describe('SourceRowComponent', () => {
         });
     });
 
-    it('shows no address for a local file', () => {
+    it('draws no status dot for a local file', () => {
         const element = render(LOCAL);
+        expect(element.querySelector('.source-tile__dot')).toBeNull();
         expect(element.querySelector('.source-row__part--url')).toBeNull();
     });
 
@@ -168,6 +169,37 @@ describe('SourceRowComponent', () => {
         expect(retry).not.toBeNull();
         retry?.click();
         expect(statusService.recheck).toHaveBeenCalledWith(M3U);
+        expect(
+            element
+                .querySelector('.source-tile__dot')
+                ?.getAttribute('data-state')
+        ).toBe('bad');
+    });
+
+    it("names the check's cause on the dot, and an M3U check's scope", () => {
+        const dotLabel = (element: HTMLElement) =>
+            element
+                .querySelector('.source-tile__dot')
+                ?.getAttribute('aria-label');
+        statuses.set('m3u', { reachability: 'bad', reason: 'auth' });
+        expect(dotLabel(render(M3U))).toBe(
+            'SOURCE_HEALTH.REASON.auth · SOURCE_HEALTH.M3U_SCOPE'
+        );
+
+        // Without a kept cause the dot falls back to its colour's wording.
+        statuses.set('xtream', { reachability: 'bad' });
+        expect(
+            dotLabel(
+                render({
+                    ...M3U,
+                    _id: 'xtream',
+                    url: undefined,
+                    serverUrl: 'http://portal.test',
+                    username: 'joe',
+                    password: 'hunter2',
+                })
+            )
+        ).toBe('SOURCE_HEALTH.REASON.network');
     });
 
     it("keeps counting a failure's duration while the list stays open", () => {
@@ -232,41 +264,19 @@ describe('SourceRowComponent', () => {
         expect(refresh).toHaveBeenCalledTimes(1);
     });
 
-    // C215 a (Hugo, 29 Nov 2026 at 20:42) took the account switcher out, and
-    // C531 A (Hugo, 12 Dec 2026 at 16:09: « Le code mort, c'est vraiment du
-    // code mort, supprime-le aussi ») its leftovers: the row's compact size,
-    // its listbox highlight, its ⋯ menu opened from the keyboard and the
-    // two info items only that menu had.
-    it('keeps none of the account switcher’s inputs and outputs', () => {
-        const mirror = reflectComponentType(SourceRowComponent);
-        const inputs = mirror?.inputs.map((item) => item.propName) ?? [];
-        const outputs = mirror?.outputs.map((item) => item.propName) ?? [];
-        expect(inputs).toContain('playlist');
-        expect(inputs).not.toContain('size');
-        expect(inputs).not.toContain('highlighted');
-        // IPTVnator's row look left with its « Sources » screen (C577 B).
-        expect(inputs).not.toContain('look');
-        expect(outputs).toContain('activated');
-        for (const gone of [
-            'playlistInfoRequested',
-            'accountInfoRequested',
-            'menuClosed',
-        ]) {
-            expect(outputs).not.toContain(gone);
-        }
-        expect('openMenu' in SourceRowComponent.prototype).toBe(false);
-    });
-
-    it('is a button, with its ⋯ in the tab order', () => {
-        const element = render(M3U, { current: true });
-        const body = element.querySelector('.source-row__body');
-        expect(body?.getAttribute('role')).toBe('button');
-        expect(body?.getAttribute('aria-current')).toBe('true');
+    it('is a plain option in the switcher, with a pointer-only menu', () => {
+        const element = render(M3U, { size: 'compact', current: true });
         expect(
-            element.querySelector('.source-row__more')?.tagName.toLowerCase()
-        ).toBe('button');
-        expect(element.querySelector('.source-row__check')).toBeNull();
-        expect(element.querySelector('.source-row__part--url')).not.toBeNull();
+            element.querySelector('.source-row__body')?.getAttribute('role')
+        ).toBeNull();
+        expect(element.querySelector('button')).toBeNull();
+        expect(
+            element
+                .querySelector('.source-row__more--compact')
+                ?.getAttribute('aria-hidden')
+        ).toBe('true');
+        expect(element.querySelector('.source-row__check')).not.toBeNull();
+        expect(element.querySelector('.source-row__part--url')).toBeNull();
     });
 
     it('checks the source while shown and cancels when removed', () => {
@@ -290,8 +300,10 @@ describe('SourceRowComponent', () => {
             ...M3U,
             updateDate: new Date(2026, 9, 2).getTime(),
         };
-        it('reads « channels · address · updated »', () => {
-            const element = render(UPDATED);
+        it('drops the tile, then reads « channels · address · updated »', () => {
+            const element = render(UPDATED, { look: 'card' });
+            expect(element.querySelector('.source-row--card')).not.toBeNull();
+            expect(element.querySelector('app-source-tile')).toBeNull();
             const texts = Array.from(
                 element.querySelectorAll('.source-row__part')
             ).map((part) => part.textContent?.trim());
@@ -300,6 +312,11 @@ describe('SourceRowComponent', () => {
                 'http://biggie.to:8080/get.php?type=m3u_plus',
                 'WORKSPACE.SOURCES.ROW.UPDATED',
             ]);
+            // The regular row keeps its type, its import date and its tile.
+            const row = render(UPDATED);
+            expect(row.querySelector('.source-row--card')).toBeNull();
+            expect(row.querySelector('app-source-tile')).not.toBeNull();
+            expect(row.querySelectorAll('.source-row__part').length).toBe(5);
         });
 
         it('dates a list never refreshed by its import, as the old card did', () => {
@@ -317,26 +334,30 @@ describe('SourceRowComponent', () => {
                     (part) => part.textContent?.trim()
                 );
             // The date the card gives a list refreshed at its import time.
-            render({
-                ...M3U,
-                updateDate: new Date(M3U.importDate).getTime(),
-            });
+            render(
+                { ...M3U, updateDate: new Date(M3U.importDate).getTime() },
+                { look: 'card' }
+            );
             const atImport = updatedDate();
             expect(atImport).toBeTruthy();
             instant.mockClear();
 
             // Just added, never refreshed (vu le 20 nov. 2026 à 02:39 dans l'exe).
-            const element = render(M3U);
+            const element = render(M3U, { look: 'card' });
             expect(parts(element)).toEqual([
                 'HOME.PLAYLISTS.CHANNELS_COUNT',
                 'http://biggie.to:8080/get.php?type=m3u_plus',
                 'WORKSPACE.SOURCES.ROW.UPDATED',
             ]);
             expect(updatedDate()).toBe(atImport);
+            // The regular row still says only when it was added.
+            expect(parts(render(M3U))).not.toContain(
+                'WORKSPACE.SOURCES.ROW.UPDATED'
+            );
         });
 
         it('offers « Chaînes » and the red delete beside edit and refresh', () => {
-            const element = render(M3U, { canRefresh: true });
+            const element = render(M3U, { look: 'card', canRefresh: true });
             const activated = jest.fn();
             const removed = jest.fn();
             fixture.componentInstance.activated.subscribe(activated);
@@ -369,12 +390,12 @@ describe('SourceRowComponent', () => {
         });
 
         it('cannot delete what something else holds, nor while busy', () => {
-            let element = render(M3U, { removable: false });
+            let element = render(M3U, { look: 'card', removable: false });
             expect(
                 element.querySelector<HTMLButtonElement>('.source-row__remove')
                     ?.disabled
             ).toBe(true);
-            element = render(M3U, { refreshing: true });
+            element = render(M3U, { look: 'card', refreshing: true });
             expect(
                 element.querySelector<HTMLButtonElement>(
                     '.source-row__channels'
@@ -384,6 +405,17 @@ describe('SourceRowComponent', () => {
                 element.querySelector<HTMLButtonElement>('.source-row__remove')
                     ?.disabled
             ).toBe(true);
+        });
+
+        it('leaves the regular row and the switcher without the card buttons', () => {
+            for (const inputs of [{}, { size: 'compact', look: 'card' }]) {
+                const element = render(M3U, inputs);
+                expect(element.querySelector('.source-row--card')).toBeNull();
+                expect(
+                    element.querySelector('.source-row__channels')
+                ).toBeNull();
+                expect(element.querySelector('.source-row__remove')).toBeNull();
+            }
         });
     });
 });

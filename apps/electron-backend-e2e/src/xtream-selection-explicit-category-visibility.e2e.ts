@@ -17,7 +17,7 @@ import {
     test,
     xtreamMockServer,
 } from './electron-test-fixtures';
-import { crashElectronApp } from './support/crash-electron-app';
+import { terminateElectronProcess } from './electron-process-termination';
 
 for (const scenario of ['edit', 'crash', 'archive'] as const)
     test(`explicit visibility of an idle disabled retained category survives export and re-enable (scenario=${scenario})`, async ({
@@ -223,7 +223,13 @@ for (const scenario of ['edit', 'crash', 'archive'] as const)
                             )
                         )
                         .toBe(true);
-                    await crashElectronApp(app, dataDir);
+                    const child = app.electronApp.process();
+                    const exited = new Promise<void>((resolve) =>
+                        child.once('exit', () => resolve())
+                    );
+                    terminateElectronProcess(child, 'SIGKILL');
+                    await exited;
+                    await closeElectronApp(app);
                     app = await launchElectronApp(dataDir);
                     page = app.mainWindow;
                 } else await expect(dialog).not.toBeVisible();

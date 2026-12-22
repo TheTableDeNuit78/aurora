@@ -3,7 +3,6 @@
  * Operations for managing user's recently viewed content
  */
 
-import { pcActivityChanged } from '../../services/hosted-mirror-signal';
 import { handleWorkerRequest } from './worker-events.utils';
 
 // Renderer clears dormant source/profile history before these native writes.
@@ -11,13 +10,11 @@ import { handleWorkerRequest } from './worker-events.utils';
 const flushDeferredHistory = (event: Electron.IpcMainInvokeEvent): void =>
     event.sender.session.flushStorageData();
 
-// T3 step 3: each view the PC writes or removes reaches its own server too.
 handleWorkerRequest('DB_GET_RECENTLY_VIEWED', () => ({}));
 handleWorkerRequest(
     'DB_CLEAR_RECENTLY_VIEWED',
     () => ({}),
-    flushDeferredHistory,
-    pcActivityChanged
+    flushDeferredHistory
 );
 
 handleWorkerRequest(
@@ -34,9 +31,7 @@ handleWorkerRequest(
         contentId,
         playlistId,
         backdropUrl,
-    }),
-    undefined,
-    pcActivityChanged
+    })
 );
 
 handleWorkerRequest(
@@ -44,8 +39,7 @@ handleWorkerRequest(
     (playlistId: string) => ({
         playlistId,
     }),
-    flushDeferredHistory,
-    pcActivityChanged
+    flushDeferredHistory
 );
 
 handleWorkerRequest(
@@ -53,16 +47,12 @@ handleWorkerRequest(
     (contentId: number, playlistId: string) => ({
         contentId,
         playlistId,
-    }),
-    undefined,
-    pcActivityChanged
+    })
 );
 
 handleWorkerRequest(
     'DB_REMOVE_RECENT_ITEMS_BATCH',
     (items: { contentId: number; playlistId: string }[]) => ({
         items,
-    }),
-    undefined,
-    pcActivityChanged
+    })
 );

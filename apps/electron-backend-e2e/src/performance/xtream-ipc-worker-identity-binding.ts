@@ -15,9 +15,6 @@ const DB_METHOD_OPERATION = Object.freeze({
     dbRestoreXtreamUserData: 'DB_RESTORE_XTREAM_USER_DATA',
     dbSaveCategories: 'DB_SAVE_CATEGORIES',
     dbSaveContent: 'DB_SAVE_CONTENT',
-    // Aurora's search under the background update (R5-e2e-banc-fond, the
-    // real smoke s47 of 30 Nov 2026): a producer IPC the harness never met.
-    dbSearchContent: 'DB_SEARCH_CONTENT',
     dbUpsertAppPlaylist: 'DB_UPSERT_APP_PLAYLIST',
 });
 const WORKER_OPERATIONS = new Set<string>(Object.values(DB_METHOD_OPERATION));

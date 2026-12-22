@@ -39,6 +39,18 @@ export function upNextRailWidth(size: StageSize | null): number {
     );
 }
 
+/** Safe `url(...)` value, or null when the poster URL is not a plain http/data URL. */
+export function ambientImageStyle(
+    url: string | null | undefined
+): string | null {
+    if (!url || !/^(https?:|data:)/i.test(url)) {
+        return null;
+    }
+
+    const safe = url.replace(/"/g, '%22').replace(/\\/g, '%5C');
+    return `url("${safe}")`;
+}
+
 /**
  * Reports the element's border-box size through a ResizeObserver and returns
  * the disconnect callback. Measuring the border box (not the content box)

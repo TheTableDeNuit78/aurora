@@ -174,6 +174,9 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             playlistUrls: Array.from(new Set(playlistUrls)).sort(),
         });
     });
+    readonly openStreamOnDoubleClick = computed(() =>
+        this.settingsStore.openStreamOnDoubleClick()
+    );
 
     /** Item size for virtual scroll - compact when no EPG */
     readonly itemSize = computed(() => (this.shouldShowEpg() ? 68 : 52));
@@ -204,8 +207,6 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      * list owns the active channel.
      */
     readonly resetActiveChannelOnDestroy = input(true);
-    /** Groups view only: the groups without their channels, shown as tiles. */
-    readonly railOnly = input(false);
     readonly sidebarWidthRequested = output<number>();
     readonly sidebarWidthRequestEnded = output<number>();
     readonly sidebarToggleRequested = output<void>();
@@ -520,11 +521,6 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      */
     onChannelSelected(channel: Channel): void {
         this.store.dispatch(ChannelActions.setActiveChannel({ channel }));
-    }
-
-    /** Nothing plays any more: the page shows its tiles again. */
-    leaveChannel(): void {
-        this.store.dispatch(ChannelActions.resetActiveChannel());
     }
 
     onChannelPlaybackRequested(channel: Channel): void {

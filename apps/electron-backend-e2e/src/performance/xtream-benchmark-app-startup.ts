@@ -25,7 +25,6 @@ import {
 import { disableGenericElectronFixtureProbes } from './xtream-benchmark-runtime';
 import {
     captureXtreamLaunchIdentity,
-    type XtreamElectronPidLedger,
     type XtreamLaunchIdentity,
 } from './xtream-process-evidence';
 import {
@@ -55,21 +54,13 @@ export interface LaunchedXtreamBenchmarkApp
 
 export interface LaunchXtreamBenchmarkAppOptions {
     readonly configuration: XtreamBenchmarkConfiguration;
-    readonly electronPids: XtreamElectronPidLedger;
+    readonly seenElectronPids: Set<number>;
 }
 
-/** The main PID each launch's identity named, kept for its exit. */
-const launchedMainPids = new WeakMap<LaunchedElectronApp, number>();
-
 async function disposeXtreamAppResource(
-    resource: XtreamAppResource,
-    electronPids: XtreamElectronPidLedger
+    resource: XtreamAppResource
 ): Promise<void> {
     await closeElectronAppAndConfirmExit(resource.app);
-    // Reached only once the exit is confirmed: Windows may now hand this
-    // PID to a later launch, which then is a fresh process.
-    const mainPid = launchedMainPids.get(resource.app);
-    if (mainPid !== undefined) electronPids.recordExit(mainPid);
     await removeXtreamDataDirectory(resource.dataDirectory);
 }
 
@@ -142,9 +133,8 @@ async function prepareXtreamAppResource(
     const launch = await captureXtreamLaunchIdentity(
         app.electronApp,
         app.electronApp.process().pid,
-        options.electronPids
+        options.seenElectronPids
     );
-    launchedMainPids.set(app, launch.electronPid);
     const rendererWindowIdentity = await resolveRendererWindowIdentity(app);
     return { launch, rendererWindowIdentity };
 }
@@ -155,8 +145,7 @@ export async function launchXtreamBenchmarkApp(
     const started = await runXtreamStartupWithRetry({
         classifyFailure: classifyXtreamStartupFailure,
         create: () => createXtreamAppResource(options.configuration),
-        dispose: (resource) =>
-            disposeXtreamAppResource(resource, options.electronPids),
+        dispose: disposeXtreamAppResource,
         maxAttempts: 2,
         prepare: (resource) => prepareXtreamAppResource(resource, options),
     });
@@ -173,8 +162,7 @@ export async function launchXtreamBenchmarkApp(
 
 export async function disposeXtreamBenchmarkApp(
     app: LaunchedElectronApp,
-    dataDirectory: string,
-    electronPids: XtreamElectronPidLedger
+    dataDirectory: string
 ): Promise<void> {
-    await disposeXtreamAppResource({ app, dataDirectory }, electronPids);
+    await disposeXtreamAppResource({ app, dataDirectory });
 }

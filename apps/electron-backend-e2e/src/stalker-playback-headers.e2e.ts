@@ -87,9 +87,8 @@ test('@electron @stalker built-in player plays an auth-gated portal stream', asy
         const playingVideo = await video.elementHandle();
         await categories.nth(1).click();
         const search = app.mainWindow.locator('input[type="search"]').first();
-        // Typing filters the open page; Enter would open the portal's whole
-        // search, Films and Series (C217 a, R3a) — not this list.
         await search.fill('TV');
+        await search.press('Enter');
         await expect(app.mainWindow).toHaveURL(/q=TV/);
         await expect(
             app.mainWindow.locator('#live-channels .channel-name')

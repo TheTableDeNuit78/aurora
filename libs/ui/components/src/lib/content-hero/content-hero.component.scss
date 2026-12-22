@@ -66,32 +66,24 @@ $title-leading: 1.1;
     // `.page`: 20px above the head and its side gutter; the band, absolute,
     // still runs edge to edge. 28px under the head: the old rows' own margin
     // (`.relatedRow`), so the first section never touches the poster.
-    // Under the top bar (C263 a), the head keeps clear what the bar and its
-    // Back pill cover (`--detail-under-bar`, from the sheet; 0 elsewhere).
-    padding: calc(20px + var(--detail-under-bar, 0px)) var(--detail-gutter) 28px;
+    padding: 20px var(--detail-gutter) 28px;
     box-sizing: border-box;
-    // `overflow: hidden` clips the 420px band on a head shorter than it.
+    // `overflow: hidden` clips the scaled blurred backdrop fallback.
     overflow: hidden;
     background: var(--surface-bg);
 
     // The old `.backdrop`: 420px from the top, the artwork framed at
-    // `center 22%`, faded out from 52% down (218.4px). Under the top bar
-    // (C263 a) it climbs up to the window's top: as much taller, its fade
-    // where it was.
+    // `center 22%`, faded out from 52% down.
     &__backdrop {
         position: absolute;
         inset: 0 0 auto;
-        height: calc(420px + var(--detail-under-bar, 0px));
+        height: 420px;
         background-size: cover;
         background-position: center 22%;
         background-repeat: no-repeat;
         z-index: 0;
         overflow: hidden;
-        mask-image: linear-gradient(
-            #000 0%,
-            #000 calc(218.4px + var(--detail-under-bar, 0px)),
-            transparent 100%
-        );
+        mask-image: linear-gradient(#000 0%, #000 52%, transparent 100%);
 
         // The old `.imageDeFond` (styles.css:4507-4521): hidden until it is
         // decoded, then there at once — no transition.
@@ -109,6 +101,13 @@ $title-leading: 1.1;
                 visibility: visible;
             }
         }
+
+        // IPTVnator's fallback, no longer drawn by the sheet: the poster,
+        // blurred and scaled past its edges.
+        &--blurred {
+            filter: blur(22px) saturate(1.2);
+            transform: scale(1.12);
+        }
     }
 
     // The muted trailer sits over the still backdrop and under the scrim.
@@ -120,7 +119,7 @@ $title-leading: 1.1;
     // otherwise take the clicks; the top band is clear of the content.
     &__trailer-mute {
         position: absolute;
-        top: calc(16px + var(--detail-under-bar, 0px));
+        top: 16px;
         right: 16px;
         z-index: 3;
         display: grid;
@@ -153,17 +152,11 @@ $title-leading: 1.1;
     &__vignette {
         position: absolute;
         inset: 0 0 auto;
-        height: calc(420px + var(--detail-under-bar, 0px));
+        height: 420px;
         z-index: 1;
         pointer-events: none;
-        // Down into the ink from 36% to 97% of the band (151.2px, 407.4px),
-        // as far under the head when the band climbs under the bar.
         background:
-            linear-gradient(
-                180deg,
-                transparent calc(151.2px + var(--detail-under-bar, 0px)),
-                var(--surface-bg) calc(407.4px + var(--detail-under-bar, 0px))
-            ),
+            linear-gradient(180deg, transparent 36%, var(--surface-bg) 97%),
             linear-gradient(
                 100deg,
                 var(--surface-bg) 6%,
@@ -232,7 +225,8 @@ $title-leading: 1.1;
 
     &__image,
     &__handed,
-    &__initials {
+    &__initials,
+    &__placeholder {
         display: block;
         width: 100%;
         aspect-ratio: 2 / 3;
@@ -324,6 +318,36 @@ $title-leading: 1.1;
     &__initials--waiting::before {
         animation: poster-letters 0s 300ms both;
     }
+
+    &__placeholder {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: rgba(255, 255, 255, 0.8);
+        background: linear-gradient(135deg, #3a3a3a 0%, #2a2a2a 100%);
+        overflow: hidden;
+
+        &-icon {
+            font-size: 48px;
+            width: 48px;
+            height: 48px;
+            opacity: 0.5;
+            margin-bottom: 12px;
+        }
+
+        &-text {
+            font-size: 1rem;
+            font-weight: 500;
+            text-align: center;
+            display: -webkit-box;
+            -webkit-line-clamp: 4;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+            padding: 16px;
+        }
+    }
 }
 
 // Gone once the sheet's poster has faded in over them.
@@ -402,7 +426,7 @@ $title-leading: 1.1;
         margin: 0;
         max-width: 100%;
         font-size: $title-size;
-        font-weight: 700;
+        font-weight: 800;
         line-height: $title-leading;
         letter-spacing: -0.02em;
         color: var(--text-primary);

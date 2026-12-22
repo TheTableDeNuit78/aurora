@@ -6,11 +6,8 @@ import {
 } from '@iptvnator/playback/util';
 import { getDiagnosticDescriptionKey } from './playback-diagnostic-view.util';
 
-let metadata: ReturnType<typeof createPlaybackSourceMetadata>;
-beforeEach(() => {
-    metadata = createPlaybackSourceMetadata({
-        url: 'https://private.test/live.mpd',
-    });
+const metadata = createPlaybackSourceMetadata({
+    url: 'https://private.test/live.mpd',
 });
 function shaka(code: number, category = 6): PlaybackDiagnostic {
     const result = classifyShakaPlaybackIssue(

@@ -8,6 +8,7 @@ import {
     signal,
     ChangeDetectionStrategy,
 } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -22,7 +23,12 @@ type BadgeStatus =
 @Component({
     selector: 'app-epg-source-status',
     standalone: true,
-    imports: [MatProgressSpinnerModule, MatTooltipModule, TranslatePipe],
+    imports: [
+        MatIconModule,
+        MatProgressSpinnerModule,
+        MatTooltipModule,
+        TranslatePipe,
+    ],
     templateUrl: './epg-source-status.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './epg-source-status.component.scss',
@@ -33,13 +39,8 @@ export class EpgSourceStatusComponent implements OnInit {
     private readonly epgProgress = inject(EpgProgressService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
 
-    /**
-     * What is known of one address: a row whose address is edited keeps its
-     * component, and must not call the new one up to date.
-     */
-    private readonly known = signal<{ url: string; fresh: boolean } | null>(
-        null
-    );
+    private readonly freshnessLoaded = signal(false);
+    private readonly isFresh = signal(false);
 
     readonly status = computed<BadgeStatus>(() => {
         const progress = this.epgProgress
@@ -53,9 +54,8 @@ export class EpgSourceStatusComponent implements OnInit {
             if (progress.status === 'complete') return 'fresh';
         }
 
-        const known = this.known();
-        if (known?.url !== this.url()) return 'unknown';
-        return known.fresh ? 'fresh' : 'stale';
+        if (!this.freshnessLoaded()) return 'unknown';
+        return this.isFresh() ? 'fresh' : 'stale';
     });
 
     readonly errorMessage = computed(
@@ -72,7 +72,8 @@ export class EpgSourceStatusComponent implements OnInit {
                 .imports()
                 .find((item) => item.url === this.url());
             if (progress?.status === 'complete') {
-                this.known.set({ url: progress.url, fresh: true });
+                this.freshnessLoaded.set(true);
+                this.isFresh.set(true);
             }
         });
     }
@@ -85,9 +86,7 @@ export class EpgSourceStatusComponent implements OnInit {
         if (!url) return;
 
         const result = await this.epgBridge.checkFreshness([url], 12);
-        this.known.set({
-            url,
-            fresh: result?.freshUrls.includes(url) ?? false,
-        });
+        this.isFresh.set(result?.freshUrls.includes(url) ?? false);
+        this.freshnessLoaded.set(true);
     }
 }

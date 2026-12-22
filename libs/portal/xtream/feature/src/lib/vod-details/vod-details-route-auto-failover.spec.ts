@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import {
     configureVodDetailsRouteTestBed,
@@ -8,15 +9,15 @@ import {
 } from './vod-details-route.harness';
 
 /**
- * Auto-failover: what happens when the preference is stored, or cannot be.
- * Split from the playback-actions spec to keep both inside the repository's
- * file-size rule.
+ * Who gets offered auto-failover, and what happens when the preference cannot
+ * be stored. Split from the playback-actions spec to keep both inside the
+ * repository's file-size rule.
  */
 describe('VodDetailsRouteComponent — auto-failover', () => {
     let fixture: ComponentFixture<VodDetailsRouteComponent>;
     let restoreLogging: (() => void) | undefined;
     const stubs = createVodDetailsRouteStubs();
-    const { snackBarOpen, updateSettings } = stubs;
+    const { selectedPlayer, snackBarOpen, updateSettings } = stubs;
 
     beforeEach(async () => {
         restoreLogging = silenceRouteLogging();
@@ -31,8 +32,34 @@ describe('VodDetailsRouteComponent — auto-failover', () => {
     });
 
     beforeEach(() => {
+        selectedPlayer.set(VideoPlayer.Html5Player);
         updateSettings.mockReset().mockResolvedValue(undefined);
         snackBarOpen.mockClear();
+    });
+
+    it.each([VideoPlayer.MPV, VideoPlayer.VLC, VideoPlayer.EmbeddedMpv])(
+        'is not offered on %s',
+        (player) => {
+            // Those players never raise the playback diagnostic that
+            // calls onPlaybackFailed(), so the switch could never happen.
+            selectedPlayer.set(player);
+
+            expect(fixture.componentInstance.autoFailoverSupported()).toBe(
+                false
+            );
+        }
+    );
+
+    it.each([
+        VideoPlayer.Html5Player,
+        VideoPlayer.VideoJs,
+        VideoPlayer.ArtPlayer,
+    ])('is offered on %s', (player) => {
+        selectedPlayer.set(player);
+
+        expect(fixture.componentInstance.autoFailoverSupported()).toBe(
+            true
+        );
     });
 
     it('tells the user when the preference could not be stored', async () => {

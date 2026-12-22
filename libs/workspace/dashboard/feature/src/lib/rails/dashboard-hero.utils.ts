@@ -13,12 +13,6 @@ export interface DashboardHeroAction {
     readonly testId: string;
 }
 
-/** A title's own page: where a click on the hero's title goes. */
-export interface DashboardHeroLink {
-    readonly link: string[];
-    readonly state?: Record<string, unknown>;
-}
-
 /** One rotation slide of the cinematic dashboard hero. */
 export interface DashboardHeroSlide extends DashboardHeroArtwork {
     /** Stable across data refreshes: the active slide is tracked by it. */
@@ -70,12 +64,6 @@ export interface DashboardHeroSlide extends DashboardHeroArtwork {
     readonly accentHue: number;
     readonly primaryAction: DashboardHeroAction;
     readonly secondaryAction: DashboardHeroAction | null;
-    /**
-     * A click on the title opens the title's page (Hugo's choice C120 1,
-     * 24 Nov 2026: « Un clic sur le titre ouvre la fiche »), never playing:
-     * « Lire » stays the button's. Null for a channel, which has no page.
-     */
-    readonly detailLink: DashboardHeroLink | null;
     /**
      * The old Films showcase's third round (`.heroRond`): Films only, where
      * the app can download (Electron); null on the home page.

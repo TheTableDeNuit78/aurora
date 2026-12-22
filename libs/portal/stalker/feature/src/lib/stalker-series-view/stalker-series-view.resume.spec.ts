@@ -5,7 +5,9 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
+    PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
+    PORTAL_PLAYER,
     SERIES_QUICK_START_ACTION_KIND,
     type SeriesResumeTarget,
 } from '@iptvnator/portal/shared/util';
@@ -37,6 +39,7 @@ describe('StalkerSeriesViewComponent dashboard resume handoff', () => {
     const resolveVodPlayback = jest.fn();
     const fetchVodSeriesEpisodes = jest.fn();
     const getSeriesPlaybackPositions = jest.fn();
+    const openResolvedPlayback = jest.fn();
     const currentPlaylist = signal({
         _id: 'stalker-1',
         title: 'Portal',
@@ -108,6 +111,7 @@ describe('StalkerSeriesViewComponent dashboard resume handoff', () => {
             );
         fetchVodSeriesEpisodes.mockReset();
         getSeriesPlaybackPositions.mockReset().mockResolvedValue([]);
+        openResolvedPlayback.mockReset();
 
         await TestBed.configureTestingModule({
             imports: [StalkerSeriesViewComponent],
@@ -140,6 +144,10 @@ describe('StalkerSeriesViewComponent dashboard resume handoff', () => {
                     },
                 },
                 {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
+                },
+                {
                     provide: PORTAL_PLAYBACK_POSITIONS,
                     useValue: {
                         getSeriesPlaybackPositions,
@@ -147,6 +155,13 @@ describe('StalkerSeriesViewComponent dashboard resume handoff', () => {
                         savePlaybackPositionOrThrow: jest.fn(),
                         clearPlaybackPosition: jest.fn(),
                         clearPlaybackPositionOrThrow: jest.fn(),
+                    },
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        isEmbeddedPlayer: () => false,
+                        openResolvedPlayback,
                     },
                 },
                 {
@@ -159,6 +174,7 @@ describe('StalkerSeriesViewComponent dashboard resume handoff', () => {
                     useValue: {
                         isEnabled: () => false,
                         getSeason: jest.fn().mockResolvedValue(null),
+                        getSeasonEpisodes: jest.fn(),
                     },
                 },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
@@ -186,52 +202,39 @@ describe('StalkerSeriesViewComponent dashboard resume handoff', () => {
 
     afterEach(() => fixture.destroy());
 
-    // 3R-RECOMMENCER-PAS-A-ZERO-F1: a watched episode clicked again starts
-    // at 0 too, not at its end.
-    it.each([
-        ['asked from the beginning, despite its saved offset', 300, true],
-        ['watched to its end, clicked again', 1790, false],
-    ])(
-        'plays an episode from 0: %s',
-        async (_case, positionSeconds, restart) => {
-            getSeriesPlaybackPositions.mockImplementation(async () => [
-                {
-                    playlistId: 'stalker-1',
-                    contentXtreamId: trackingIdOf('1', 2),
-                    contentType: 'episode',
-                    seriesXtreamId: 30001,
-                    seasonNumber: 1,
-                    episodeNumber: 2,
-                    positionSeconds,
-                    durationSeconds: 1800,
-                } satisfies PlaybackPositionData,
-            ]);
-            await settle();
-            const episode = fixture.componentInstance
-                .mappedSeasons()
-                ?.['1']?.find((item) => Number(item.episode_num) === 2);
-            expect(episode).toBeDefined();
+    it('plays an episode from the beginning despite its saved offset', async () => {
+        getSeriesPlaybackPositions.mockImplementation(async () => [
+            {
+                playlistId: 'stalker-1',
+                contentXtreamId: trackingIdOf('1', 2),
+                contentType: 'episode',
+                seriesXtreamId: 30001,
+                seasonNumber: 1,
+                episodeNumber: 2,
+                positionSeconds: 300,
+                durationSeconds: 1800,
+            } satisfies PlaybackPositionData,
+        ]);
+        await stabilize();
+        const episode = fixture.componentInstance
+            .mappedSeasons()
+            ?.['1']?.find((item) => Number(item.episode_num) === 2);
+        expect(episode).toBeDefined();
 
-            if (restart)
-                fixture.componentInstance.onEpisodeRestartRequested(
-                    episode as XtreamSerieEpisode
-                );
-            else
-                fixture.componentInstance.onEpisodeClicked(
-                    episode as XtreamSerieEpisode
-                );
-            await settle();
+        fixture.componentInstance.onEpisodeRestartRequested(
+            episode as XtreamSerieEpisode
+        );
+        await settle();
 
-            expect(resolveVodPlayback).toHaveBeenCalledWith(
-                '/media/file_30001.mpg',
-                'Regular Series',
-                'poster.jpg',
-                2,
-                trackingIdOf('1', 2),
-                0
-            );
-        }
-    );
+        expect(resolveVodPlayback).toHaveBeenCalledWith(
+            '/media/file_30001.mpg',
+            'Regular Series',
+            'poster.jpg',
+            2,
+            trackingIdOf('1', 2),
+            0
+        );
+    });
 
     it('resumes the handoff episode at its saved offset once the series positions are read', async () => {
         // Position saved under the episode's own tracking id — resolved
@@ -267,15 +270,7 @@ describe('StalkerSeriesViewComponent dashboard resume handoff', () => {
             trackingIdOf('1', 2),
             300
         );
-        // In the app's own player, at the saved offset.
-        expect(fixture.componentInstance.inlinePlayback()).toEqual(
-            expect.objectContaining({
-                startTime: 300,
-                contentInfo: expect.objectContaining({
-                    contentXtreamId: trackingIdOf('1', 2),
-                }),
-            })
-        );
+        expect(openResolvedPlayback).toHaveBeenCalledTimes(1);
 
         // One-shot: further change detection never replays the handoff.
         await settle();
@@ -560,8 +555,9 @@ describe('StalkerSeriesViewComponent dashboard resume handoff', () => {
         await settle();
 
         expect(
-            fixture.componentInstance.episodePlaybackPositions().get(episodeId)
-                ?.positionSeconds
+            fixture.componentInstance
+                .episodePlaybackPositions()
+                .get(episodeId)?.positionSeconds
         ).toBe(603);
     });
 });

@@ -42,14 +42,11 @@ describe('createXtreamGuideCatchUp — start over (idea 17)', () => {
     let offset = 0;
     let item: XtreamLiveChannelItem = archived;
     const play = jest.fn();
-    let catchUp: ReturnType<typeof createXtreamGuideCatchUp>;
-    beforeEach(() => {
-        catchUp = createXtreamGuideCatchUp(
-            () => offset,
-            (picked) => (picked.epgKey === 'c1' ? item : undefined),
-            play
-        );
-    });
+    const catchUp = createXtreamGuideCatchUp(
+        () => offset,
+        (picked) => (picked.epgKey === 'c1' ? item : undefined),
+        play
+    );
 
     beforeEach(() => {
         jest.spyOn(Date, 'now').mockReturnValue(NOW_MS);

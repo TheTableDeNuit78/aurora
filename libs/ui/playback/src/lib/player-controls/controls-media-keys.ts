@@ -1,4 +1,5 @@
 import { Signal, computed, effect, untracked } from '@angular/core';
+import type { SystemMediaKey } from '@iptvnator/shared/interfaces';
 import type {
     PlayerChannelZapDirection,
     PlayerChannelZapHost,
@@ -89,7 +90,7 @@ export function mediaKeysOf(
 
 /**
  * The keyboard's media keys (lecture/pause, suivant, précédent) for the
- * player drawn in the page (HTML5) — idea 38.
+ * players drawn in the page (Video.js, HTML5, ArtPlayer) — idea 38.
  *
  * Through the page's media session, not a global shortcut: Windows sends the
  * keys to the session that plays, so they stay with any other application
@@ -107,6 +108,27 @@ export function mediaKeysOf(
  */
 export class ControlsMediaKeys {
     private static readonly holders: ControlsMediaKeys[] = [];
+
+    /**
+     * A key the desktop took from the system for the embedded mpv, which has
+     * no media in the page: the controls holding the keys answer it. False
+     * when no controls hold them.
+     */
+    static press(key: SystemMediaKey): boolean {
+        const holders = ControlsMediaKeys.holders;
+        const holder = holders[holders.length - 1];
+        if (!holder) {
+            return false;
+        }
+        if (key === 'playpause') {
+            holder.deps.togglePlay();
+        } else if (key === 'nexttrack') {
+            holder.next();
+        } else {
+            holder.previous();
+        }
+        return true;
+    }
 
     constructor(private readonly deps: ControlsMediaKeysDeps) {
         effect((onCleanup) => {

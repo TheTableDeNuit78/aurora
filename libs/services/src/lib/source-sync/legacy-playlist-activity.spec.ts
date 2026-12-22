@@ -1,8 +1,7 @@
 import { type Playlist } from '@iptvnator/shared/interfaces';
 import { applySourceDefinition } from '@iptvnator/shared/interfaces/source-definition';
-import type { BrowserPlaylistStore } from '../playlist-storage-backend';
+import type { PlaylistDocumentStore } from '../playlist-storage-backend';
 import { migrateLegacyPlaylistActivity } from './legacy-playlist-activity';
-import { memoryPlaylistStore } from './memory-playlist-store.test-helpers';
 import { requestSourceServer } from './source-api';
 jest.mock('./source-api', () => ({ requestSourceServer: jest.fn() }));
 
@@ -18,9 +17,8 @@ describe('existing browser playlist activity upgrade', () => {
     const originalFetch = globalThis.fetch;
     let rows: Map<string, Playlist>;
     let state: Map<string, string>;
-    let local: BrowserPlaylistStore;
-    // Built in each test (C441 A): built at load, Stryker ties applySourceDefinition to none.
-    const oldPlaylist = () => ({
+    let local: PlaylistDocumentStore;
+    const old = {
         ...applySourceDefinition({
             id: 'p',
             title: 'Old',
@@ -38,20 +36,23 @@ describe('existing browser playlist activity upgrade', () => {
                 added_at: '2026-10-26',
             },
         ],
-    });
-    let old: ReturnType<typeof oldPlaylist>;
+    };
     beforeEach(() => {
-        old = oldPlaylist();
         rows = new Map();
         state = new Map();
         localStorage.clear();
-        local = memoryPlaylistStore(rows, {
+        local = {
             dbGetAppState: async (key) => state.get(key) ?? null,
             dbSetAppState: async (key, value) => {
                 state.set(key, value);
                 return { success: true };
             },
-        });
+            dbGetAppPlaylist: async (id) => rows.get(id) ?? null,
+            dbUpsertAppPlaylist: async (row) => {
+                rows.set(row._id, row);
+                return { success: true };
+            },
+        } as PlaylistDocumentStore;
         globalThis.fetch = jest
             .fn()
             .mockResolvedValue({ ok: true, json: async () => [old] });

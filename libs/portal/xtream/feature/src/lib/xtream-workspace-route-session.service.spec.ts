@@ -209,7 +209,6 @@ describe('XtreamWorkspaceRouteSession', () => {
             }
         ),
         prefetchWarmContent: jest.fn().mockResolvedValue(undefined),
-        publishWarmContent: jest.fn().mockResolvedValue(undefined),
         releaseWarmContentPrefetch: jest.fn(),
         restoreKeptSheets: jest.fn(),
         vodStreams: signal<object[]>([]),
@@ -245,7 +244,12 @@ describe('XtreamWorkspaceRouteSession', () => {
             provider: 'xtreams',
             playlistId: PLAYLIST_ID,
             section: getXtreamSectionFromUrl(url) as
-                'favorites' | 'live' | 'search' | 'series' | 'vod' | null,
+                | 'favorites'
+                | 'live'
+                | 'search'
+                | 'series'
+                | 'vod'
+                | null,
         }));
 
         xtreamStore.resetStore.mockClear();
@@ -264,7 +268,6 @@ describe('XtreamWorkspaceRouteSession', () => {
         xtreamStore.prefetchWarmContent
             .mockReset()
             .mockResolvedValue(undefined);
-        xtreamStore.publishWarmContent.mockReset().mockResolvedValue(undefined);
         xtreamStore.releaseWarmContentPrefetch.mockClear();
         xtreamStore.restoreKeptSheets.mockClear();
         xtreamStore.vodStreams.set([]);
@@ -308,11 +311,10 @@ describe('XtreamWorkspaceRouteSession', () => {
     });
 
     // A warm playlist's saved catalogs are read while the provider answers
-    // its status (fenêtre 4, 21 nov. 2026: Nouveautés waited ~165 ms for the
-    // provider before reading anything, on Hugo's profile; that page left
-    // with R3, and the account's search reads the same whole-account scope).
-    // The open page's own shows once read (5-FILMS-F3); the path chosen after
-    // the status publishes the others.
+    // its status; the reads are published only by the path chosen after it
+    // (fenêtre 4, 21 nov. 2026: Nouveautés waited ~165 ms for the provider
+    // before reading anything, on Hugo's profile; that page left with R3,
+    // and the account's search reads the same whole-account scope).
     it('reads the route scope ahead while the provider status is pending', async () => {
         router.url = `/workspace/xtreams/${PLAYLIST_ID}/search`;
         const status = createDeferred<PortalStatusType>();
@@ -321,8 +323,9 @@ describe('XtreamWorkspaceRouteSession', () => {
         TestBed.inject(XtreamWorkspaceRouteSession);
         await flushEffects();
 
-        expect(xtreamStore.prefetchWarmContent).toHaveBeenCalledWith('search');
-        expect(xtreamStore.publishWarmContent).toHaveBeenCalledTimes(1);
+        expect(xtreamStore.prefetchWarmContent).toHaveBeenCalledWith(
+            'search'
+        );
         expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
         expect(xtreamStore.releaseWarmContentPrefetch).not.toHaveBeenCalled();
 
@@ -367,10 +370,8 @@ describe('XtreamWorkspaceRouteSession', () => {
     // C145 d (26 Nov 2026): a sheet opened with its TMDB part matched its
     // Similar rail against the whole catalog before its first image (41 ms,
     // traced on Hugo's provider): each catalog's titles are normalized when
-    // the app is idle, and a new catalog again. On a faked clock: a loaded
-    // machine spent the real 8 ms slices, and the 40 ms left to them, before
-    // the first title (twice on 22 Dec 2026).
-    it('normalizes the catalogs titles when the app is idle', () => {
+    // the app is idle, and a new catalog again.
+    it('normalizes the catalogs titles when the app is idle', async () => {
         const reads = { movie: 0, series: 0, reloaded: 0 };
         const row = (id: number, title: string, count: keyof typeof reads) => ({
             stream_id: id,
@@ -382,26 +383,19 @@ describe('XtreamWorkspaceRouteSession', () => {
         });
         xtreamStore.checkPortalStatus.mockImplementation(async () => 'active');
 
-        jest.useFakeTimers();
-        try {
-            TestBed.inject(XtreamWorkspaceRouteSession);
-            xtreamStore.vodStreams.set([row(1, 'Heat', 'movie')]);
-            xtreamStore.serialStreams.set([row(2, 'Dark', 'series')]);
-            TestBed.tick();
-            expect(reads).toEqual({ movie: 0, series: 0, reloaded: 0 });
+        TestBed.inject(XtreamWorkspaceRouteSession);
+        xtreamStore.vodStreams.set([row(1, 'Heat', 'movie')]);
+        xtreamStore.serialStreams.set([row(2, 'Dark', 'series')]);
+        TestBed.tick();
+        expect(reads).toEqual({ movie: 0, series: 0, reloaded: 0 });
 
-            jest.advanceTimersByTime(40);
-            expect(reads).toEqual({ movie: 1, series: 1, reloaded: 0 });
+        await new Promise((done) => setTimeout(done, 40));
+        expect(reads).toEqual({ movie: 1, series: 1, reloaded: 0 });
 
-            xtreamStore.vodStreams.set([row(3, 'Alien', 'reloaded')]);
-            TestBed.tick();
-            expect(reads).toEqual({ movie: 1, series: 1, reloaded: 0 });
-
-            jest.advanceTimersByTime(40);
-            expect(reads).toEqual({ movie: 1, series: 1, reloaded: 1 });
-        } finally {
-            jest.useRealTimers();
-        }
+        xtreamStore.vodStreams.set([row(3, 'Alien', 'reloaded')]);
+        TestBed.tick();
+        await new Promise((done) => setTimeout(done, 40));
+        expect(reads).toEqual({ movie: 1, series: 1, reloaded: 1 });
     });
 
     it('lets a failed read-ahead change nothing', async () => {
@@ -417,7 +411,6 @@ describe('XtreamWorkspaceRouteSession', () => {
         await flushEffects();
 
         expect(xtreamStore.prefetchWarmContent).toHaveBeenCalledWith('vod');
-        expect(xtreamStore.publishWarmContent).not.toHaveBeenCalled();
         expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
     });
 
@@ -474,85 +467,6 @@ describe('XtreamWorkspaceRouteSession', () => {
         routerEvents.next(new NavigationEnd(1, router.url, router.url));
         expect(selectedContentType()).toBe('live');
         expect(xtreamStore.resetStore).not.toHaveBeenCalled();
-    });
-
-    // 3R-ONGLET-PENDANT-SYNCHRO-FILMS-SOUS-SERIES-F5 (20 Dec 2026): films
-    // stayed under « Séries », and a film clicked there asked the provider
-    // for a series by the film's id (pwa-detail-overscroll.e2e.ts, a 404).
-    describe('a section opened while the account still syncs', () => {
-        const openSection = (path: string) => {
-            router.url = `/workspace/xtreams/${path}`;
-            routerEvents.next(new NavigationEnd(1, router.url, router.url));
-            TestBed.tick();
-        };
-        const setStates = (
-            live: 'idle' | 'loading' | 'ready',
-            vod: 'idle' | 'loading' | 'ready',
-            series: 'idle' | 'loading' | 'ready'
-        ) => contentLoadStateByType.set({ live, vod, series });
-        const startLoading = async () => {
-            xtreamStore.checkPortalStatus.mockResolvedValue('active');
-            const loaded = createDeferred<void>();
-            xtreamStore.initializeContent.mockImplementationOnce(
-                () => loaded.promise
-            );
-            TestBed.inject(XtreamWorkspaceRouteSession);
-            await flushEffects();
-            expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
-            return loaded;
-        };
-
-        it('shows its own titles, or their loading, before the load ends', async () => {
-            const loaded = await startLoading();
-            setStates('ready', 'ready', 'loading');
-
-            openSection(`${PLAYLIST_ID}/series/7`);
-            expect(selectedContentType()).toBe('series');
-            expect(selectedCategoryId()).toBe(7);
-            expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
-
-            loaded.resolve();
-            await flushEffects();
-            expect(selectedContentType()).toBe('series');
-            expect(selectedCategoryId()).toBe(7);
-        });
-
-        it('waits for a section not asked yet, never drawn as an empty list', async () => {
-            await startLoading();
-            setStates('idle', 'loading', 'idle');
-            openSection(`${PLAYLIST_ID}/series`);
-            expect(selectedContentType()).toBe('vod');
-
-            setStates('loading', 'loading', 'loading');
-            TestBed.tick();
-            expect(selectedContentType()).toBe('series');
-        });
-
-        it("leaves another account's section to its own turn", async () => {
-            await startLoading();
-            setStates('ready', 'ready', 'ready');
-            openSection(`${NEXT_PLAYLIST_ID}/series`);
-            expect(selectedContentType()).toBe('vod');
-        });
-
-        it('shows it while the source is busy elsewhere, and resets nothing', async () => {
-            currentPlaylist.set(XTREAM_PLAYLIST);
-            playlistId.set(PLAYLIST_ID);
-            isContentInitialized.set(true);
-            setStates('ready', 'ready', 'ready');
-            TestBed.inject(XtreamWorkspaceRouteSession);
-            // Its own first sync, done before the source gets busy.
-            TestBed.tick();
-            await flushEffects();
-            const finishEdit = TestBed.inject(SourceActivityService).begin([
-                PLAYLIST_ID,
-            ]);
-
-            openSection(`${PLAYLIST_ID}/series`);
-            expect(selectedContentType()).toBe('series');
-            expect(xtreamStore.resetStore).not.toHaveBeenCalled();
-            finishEdit();
-        });
     });
 
     it('waits for an active catalog edit before resetting the route and uses the latest section', async () => {
@@ -804,38 +718,28 @@ describe('XtreamWorkspaceRouteSession', () => {
         expect(selectedCategoryId()).toBe(101);
     });
 
-    // Not initialized: films kept beside Séries that failed. Hydrating them
-    // would lift the error that asks Séries again once the network is back.
-    it.each([
-        ['', true],
-        [' beside a failed one', false],
-    ])(
-        'does not rehydrate cached offline content when switching categories in a ready section%s',
-        async (_beside, initialized) => {
-            router.url = `/workspace/xtreams/${PLAYLIST_ID}/vod/101`;
-            currentPlaylist.set(XTREAM_PLAYLIST);
-            playlistId.set(PLAYLIST_ID);
-            portalStatus.set('unavailable');
-            isContentInitialized.set(initialized);
-            contentLoadStateByType.set({
-                live: 'idle',
-                vod: 'ready',
-                series: 'idle',
-            });
+    it('does not rehydrate cached offline content when switching categories in a ready section', async () => {
+        router.url = `/workspace/xtreams/${PLAYLIST_ID}/vod/101`;
+        currentPlaylist.set(XTREAM_PLAYLIST);
+        playlistId.set(PLAYLIST_ID);
+        portalStatus.set('unavailable');
+        isContentInitialized.set(true);
+        contentLoadStateByType.set({
+            live: 'idle',
+            vod: 'ready',
+            series: 'idle',
+        });
 
-            TestBed.inject(XtreamWorkspaceRouteSession);
-            await flushEffects();
+        TestBed.inject(XtreamWorkspaceRouteSession);
+        await flushEffects();
 
-            expect(xtreamStore.setSelectedContentType).toHaveBeenCalledWith(
-                'vod'
-            );
-            expect(xtreamStore.setSelectedCategory).toHaveBeenCalledWith(101);
-            expect(selectedCategoryId()).toBe(101);
-            expect(xtreamStore.hasUsableOfflineCache).not.toHaveBeenCalled();
-            expect(xtreamStore.hydrateCachedContent).not.toHaveBeenCalled();
-            expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
-        }
-    );
+        expect(xtreamStore.setSelectedContentType).toHaveBeenCalledWith('vod');
+        expect(xtreamStore.setSelectedCategory).toHaveBeenCalledWith(101);
+        expect(selectedCategoryId()).toBe(101);
+        expect(xtreamStore.hasUsableOfflineCache).not.toHaveBeenCalled();
+        expect(xtreamStore.hydrateCachedContent).not.toHaveBeenCalled();
+        expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+    });
 
     it('hydrates an offline cached type once and skips later category hydrations', async () => {
         router.url = `/workspace/xtreams/${PLAYLIST_ID}/series`;
@@ -936,29 +840,6 @@ describe('XtreamWorkspaceRouteSession', () => {
         expect(xtreamStore.hasUsableOfflineCache).not.toHaveBeenCalled();
         expect(xtreamStore.initializeContent).toHaveBeenCalled();
         expect(xtreamStore.hydrateCachedContent).not.toHaveBeenCalled();
-    });
-
-    // 5-FILMS-F3: shown before the answer, the page is ready; its hydration
-    // still marks the account loaded, or the offline notice never comes.
-    it('marks a page shown before an unavailable status as loaded', async () => {
-        xtreamStore.publishWarmContent.mockImplementation(async () => {
-            contentLoadStateByType.update((state) => ({
-                ...state,
-                vod: 'ready',
-            }));
-        });
-        xtreamStore.checkPortalStatus.mockImplementation(async () => {
-            portalStatus.set('unavailable');
-            return 'unavailable';
-        });
-
-        TestBed.inject(XtreamWorkspaceRouteSession);
-        await flushEffects();
-        await flushEffects();
-
-        expect(xtreamStore.hydrateCachedContent).toHaveBeenCalledWith('vod');
-        expect(isContentInitialized()).toBe(true);
-        expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
     });
 
     it('hydrates cached search routes when any Xtream content is persisted', async () => {

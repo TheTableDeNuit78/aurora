@@ -4,12 +4,13 @@ import type {
     DashboardRecentlyAddedItem,
     GlobalRecentItem,
 } from '@iptvnator/workspace/dashboard/data-access';
-import type { EpgProgram } from '@iptvnator/shared/interfaces';
+import type { EpgProgram, PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { DEFAULT_DASHBOARD_RAILS_SETTINGS } from '@iptvnator/shared/interfaces';
 import {
     buildDashboardCollectionViewState,
     buildDashboardContinueWatchingActions,
     buildDashboardRailSeeAllState,
+    buildDashboardSourceActions,
     liveRailTitleKeyForSource,
     recentContentSkeletonLayout,
     shouldShowLiveFavoritesSkeleton,
@@ -35,6 +36,76 @@ import {
 import { resolveDashboardHeroArtwork } from './dashboard-hero.utils';
 import type { DashboardRailCard } from './dashboard-rail.component';
 import { COLLECTION_VIEW_STATE_KEY } from '@iptvnator/portal/shared/util';
+
+describe('buildDashboardSourceActions', () => {
+    const basePlaylist = {
+        _id: 'playlist-1',
+        title: 'Playlist',
+        importDate: '2026-04-24T08:00:00.000Z',
+        autoRefresh: false,
+    } as PlaylistMeta;
+
+    const actionIds = (playlist: PlaylistMeta, canRefresh: boolean) =>
+        buildDashboardSourceActions(playlist, canRefresh).map(
+            (action) => action.id
+        );
+
+    it('exposes refresh, info, and remove for refreshable M3U sources', () => {
+        const playlist = {
+            ...basePlaylist,
+            url: 'https://example.com/playlist.m3u',
+        } as PlaylistMeta;
+
+        expect(actionIds(playlist, true)).toEqual([
+            'refresh',
+            'playlist-info',
+            'remove',
+        ]);
+    });
+
+    it('exposes refresh, info, and remove for file-backed M3U sources', () => {
+        const playlist = {
+            ...basePlaylist,
+            filePath: '/tmp/local-playlist.m3u',
+        } as PlaylistMeta;
+
+        expect(actionIds(playlist, true)).toEqual([
+            'refresh',
+            'playlist-info',
+            'remove',
+        ]);
+    });
+
+    it('exposes refresh, info, account, and remove for refreshable Xtream sources', () => {
+        const playlist = {
+            ...basePlaylist,
+            serverUrl: 'https://provider.example.test',
+            username: 'demo',
+            password: 'secret',
+        } as PlaylistMeta;
+
+        expect(actionIds(playlist, true)).toEqual([
+            'refresh',
+            'playlist-info',
+            'account-info',
+            'remove',
+        ]);
+    });
+
+    it('exposes info, account, and remove for Stalker sources', () => {
+        const playlist = {
+            ...basePlaylist,
+            macAddress: '00:1A:79:00:00:01',
+            portalUrl: 'https://stalker.example.test',
+        } as PlaylistMeta;
+
+        expect(actionIds(playlist, false)).toEqual([
+            'playlist-info',
+            'account-info',
+            'remove',
+        ]);
+    });
+});
 
 describe('buildDashboardContinueWatchingActions', () => {
     const actionIds = (options: {
@@ -1053,9 +1124,9 @@ describe('Home cards and their category', () => {
         expect(categoryName).toHaveBeenCalledWith(
             expect.objectContaining({ category_id: 888 })
         );
-        // The two rails write the same card, under their own ids.
-        expect({ ...trending, id: '' }).toEqual({ ...recommended, id: '' });
-        expect(trending.id).toBe('trending-tv-1');
-        expect(recommended.id).toBe('rec-tv-1');
+        // No match: the TMDB name, and the search it opens.
+        expect(
+            component.toTrendingCard({ ...tmdb, match: null } as never).title
+        ).toBe('Claws');
     });
 });

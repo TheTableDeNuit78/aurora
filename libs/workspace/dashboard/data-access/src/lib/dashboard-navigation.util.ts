@@ -1,7 +1,7 @@
 import {
-    getXtreamContentRoute,
     PlaylistMeta,
     PlaybackPositionData,
+    PortalActivityType,
     PortalAddedItem,
     PortalFavoriteItem,
     PortalRecentItem,
@@ -29,26 +29,25 @@ import {
 
 export type DashboardContentKind = 'all' | 'channels' | 'vod' | 'series';
 
-/**
- * The router link that opens a source.
- *
- * C536 A (Hugo, 12 Dec 2026 at 22:17: « 536A, pardon. C'est mieux le A,
- * non? »): where the account's content selection applies — the PC's SQLite
- * import, `contentSelection` — an Xtream account opens on its first enabled
- * section in sidebar order, so a Live-only account lands on Live instead of
- * an empty Movies page. Without the selection (the PWA loads every type)
- * Movies stays, as the sidebar's account row and a fresh import decide too
- * (`recent-playlists.component.ts` `open`, `effects.ts` `navigateToPlaylist`).
- */
-export function getPlaylistLink(
-    playlist: PlaylistMeta,
-    options: { readonly contentSelection?: boolean } = {}
-): string[] {
+export function isTypeInKind(
+    type: PortalActivityType,
+    kind: DashboardContentKind
+): boolean {
+    if (kind === 'all') {
+        return true;
+    }
+    if (kind === 'channels') {
+        return type === 'live';
+    }
+    if (kind === 'vod') {
+        return type === 'movie';
+    }
+    return type === 'series';
+}
+
+export function getPlaylistLink(playlist: PlaylistMeta): string[] {
     if (playlist.serverUrl) {
-        const section = options.contentSelection
-            ? getXtreamContentRoute(playlist.xtreamContentTypes)
-            : null;
-        return ['/workspace', 'xtreams', playlist._id, section ?? 'vod'];
+        return ['/workspace', 'xtreams', playlist._id, 'vod'];
     }
 
     if (playlist.macAddress) {

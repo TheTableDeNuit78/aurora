@@ -24,16 +24,14 @@ describe('downloadsListRefreshes', () => {
         expect(refreshes).toBe(3);
         queryParams.next(convertToParamMap({ filter: 'movie' }));
         expect(refreshes).toBe(3);
-        // C125 (Hugo, 24 Nov 2026): « Enregistrements » left the page; its
-        // old `?filter=recording` is a chip like the others, no re-read.
         queryParams.next(convertToParamMap({ filter: 'recording' }));
-        expect(refreshes).toBe(3);
-        target.dispatchEvent(new Event('focus'));
         expect(refreshes).toBe(4);
+        target.dispatchEvent(new Event('focus'));
+        expect(refreshes).toBe(5);
 
         subscription.unsubscribe();
         target.dispatchEvent(new Event('focus'));
-        expect(refreshes).toBe(4);
+        expect(refreshes).toBe(5);
     });
 
     // C205 b, C215 a (29 Nov 2026): « En cours » ⇄ « Sur le disque », and the

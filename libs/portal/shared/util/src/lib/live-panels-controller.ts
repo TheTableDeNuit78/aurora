@@ -61,11 +61,10 @@ export class LivePanelsController {
     constructor(private readonly options: LivePanelsControllerOptions) {
         const surface = options.surface;
         this.isSidebarCollapsed = this.sidebarState.isCollapsedFor(surface);
-        // Every panel folded, the header keeps the title it had and comes back
-        // with: changed at the press, the title jumped aside while it slid.
-        const channelsAlone = this.sidebarState.channelsShowAloneFor(surface);
+        const categoriesHidden =
+            this.sidebarState.areCategoriesHiddenFor(surface);
         this.canOpenCategoriesPopover = computed(
-            () => this.categoriesPopover !== null && channelsAlone()
+            () => this.categoriesPopover !== null && categoriesHidden()
         );
         this.isCategoriesRailFolded = computed(
             () => this.canOpenCategoriesPopover() && !this.isSidebarCollapsed()

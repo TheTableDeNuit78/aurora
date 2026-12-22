@@ -118,6 +118,9 @@ describe('VodDetailsRouteComponent — source caption', () => {
         const playback = fixture.debugElement.injector.get(
             VodDetailsPlaybackService
         );
+        // The inline path, or Restart would tear the host down and the test
+        // would pass on the player being gone rather than on the latch.
+        stubs.isEmbeddedPlayer.mockReturnValue(true);
         withActiveSource('playlist-1', 650020);
         playback.inlinePlayback.set({
             streamUrl: 'http://example.com/movie.mkv',
@@ -145,6 +148,7 @@ describe('VodDetailsRouteComponent — source caption', () => {
         const playback = fixture.debugElement.injector.get(
             VodDetailsPlaybackService
         );
+        stubs.isEmbeddedPlayer.mockReturnValue(true);
         withActiveSource('playlist-1', 650020);
         playback.inlinePlayback.set({
             streamUrl: 'http://example.com/movie.mkv',
@@ -182,26 +186,28 @@ describe('VodDetailsRouteComponent — source caption', () => {
         expect(component.activeSourceCaption()).not.toBeNull();
     });
 
-    it('never claims playback from an MPV/VLC session: only the app plays the film', () => {
+    it('says nothing while an external player is still launching', () => {
         currentPlaylist.set({ id: 'playlist-1' });
         const component = fixture.componentInstance;
         withActiveSource('playlist-1', 650020);
 
-        // 3R-LECTEURS-HTML5-SEUL-F5: the page opens no external player any
-        // more, so a session matching this very film (left by an older
-        // build) must not make the caption say « Playing from … ».
-        for (const status of ['launching', 'opened', 'playing']) {
-            activeSession.set({
-                player: 'mpv',
-                status,
-                contentInfo: {
-                    playlistId: 'playlist-1',
-                    contentXtreamId: 650020,
-                    contentType: 'vod',
-                },
-            });
-            expect(component.activeSourceCaption()).toBeNull();
-        }
+        const session = (status: string) => ({
+            player: 'mpv',
+            status,
+            contentInfo: {
+                playlistId: 'playlist-1',
+                contentXtreamId: 650020,
+                contentType: 'vod',
+            },
+        });
+
+        // MPV has been asked to open; nothing is on screen yet.
+        activeSession.set(session('launching'));
+        expect(component.activeSourceCaption()).toBeNull();
+
+        // Its window is up, so the film really is playing — just not here.
+        activeSession.set(session('playing'));
+        expect(component.activeSourceCaption()).not.toBeNull();
     });
 
     it('stops claiming playback once the error screen is up', async () => {

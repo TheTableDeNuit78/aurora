@@ -30,13 +30,6 @@ import {
 export interface SourceCleanupDialogData extends SourceCleanupContext {
     playlists: readonly PlaylistMeta[];
 }
-
-const TYPE_NAMES = {
-    xtream: 'Xtream',
-    m3u: 'M3U',
-    stalker: 'Stalker',
-} as const;
-
 @Component({
     selector: 'app-source-cleanup-dialog',
     imports: [
@@ -80,16 +73,16 @@ const TYPE_NAMES = {
                 </p>
             }
             @if (!locked()) {
-                <div class="cleanup__selection">
+                <div class="selection-actions">
                     <button
-                        mat-flat-button
+                        mat-button
                         [disabled]="checking()"
                         (click)="model.selectAll(true)"
                     >
                         {{ 'SOURCE_CLEANUP.SELECT_ALL' | translate }}
                     </button>
                     <button
-                        mat-flat-button
+                        mat-button
                         [disabled]="checking()"
                         (click)="model.selectAll(false)"
                     >
@@ -99,7 +92,7 @@ const TYPE_NAMES = {
             }
             @for (group of groups(); track group.key) {
                 @if (group.entries.length) {
-                    <h3 class="cleanup__group">
+                    <h3>
                         {{ 'SOURCE_CLEANUP.GROUP.' + group.key | translate }}
                     </h3>
                     @for (entry of group.entries; track entry.playlist._id) {
@@ -129,7 +122,7 @@ const TYPE_NAMES = {
                                 }}</span>
                             </mat-checkbox>
                             <div class="source-meta">
-                                <span>{{ typeName(entry.playlist) }}</span>
+                                <span>{{ type(entry.playlist) }}</span>
                                 @if (entry.status === 'ready') {
                                     <span>{{
                                         'SOURCE_HEALTH.REASON.' +
@@ -206,7 +199,46 @@ const TYPE_NAMES = {
         </app-dialog-shell>
     `,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    styleUrl: './source-cleanup-dialog.component.scss',
+    styles: [
+        `
+            :host {
+                display: block;
+            }
+            .selection-actions {
+                display: flex;
+                flex-wrap: wrap;
+            }
+            h3 {
+                font-size: 14px;
+                margin: 18px 0 6px;
+            }
+            .source-row {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                padding: 8px 0;
+                border-bottom: 1px solid var(--mat-sys-outline-variant);
+            }
+            .source-title {
+                overflow-wrap: anywhere;
+            }
+            .source-meta {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-left: 40px;
+                font-size: 12px;
+                color: var(--mat-sys-on-surface-variant);
+            }
+            .source-row > button {
+                grid-column: 2;
+                grid-row: 1 / span 2;
+                align-self: center;
+            }
+            .source-meta {
+                grid-column: 1;
+            }
+        `,
+    ],
 })
 export class SourceCleanupDialogComponent {
     readonly data = inject<SourceCleanupDialogData>(MAT_DIALOG_DATA);
@@ -214,11 +246,7 @@ export class SourceCleanupDialogComponent {
     /** The language shown, for the dates: DatePipe alone stays in en-US. */
     readonly dateLocale = injectDateLocale();
     private readonly ref = inject(MatDialogRef<SourceCleanupDialogComponent>);
-    /** « Xtream », never the code's own « xtream ». */
-    protected typeName(playlist: PlaylistMeta): string {
-        const type = sourceHealthType(playlist);
-        return type ? TYPE_NAMES[type] : '';
-    }
+    readonly type = sourceHealthType;
     readonly locked = computed(() => this.model.phase() === 'deleting');
     readonly checking = computed(() =>
         this.model.entries().some((e) => e.status === 'checking')

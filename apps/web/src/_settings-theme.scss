@@ -12,6 +12,19 @@ $settings-select-density: mat.define-theme(
 // keeps white cards with hairline borders; dark uses the widget surface with
 // a faint light border, per the UI guidelines' theme split.
 .settings-container {
+    // Compact switch, nearer the 22px toggle of the concept than Material's
+    // default 32px track; the 40px state layer keeps the touch target.
+    @include mat.slide-toggle-overrides(
+        (
+            track-width: 40px,
+            track-height: 24px,
+            selected-handle-size: 18px,
+            unselected-handle-size: 14px,
+            pressed-handle-size: 20px,
+            with-icon-handle-size: 18px,
+        )
+    );
+
     // Compact select without a floating label (the row title names it).
     .settings-select.mat-mdc-form-field {
         @include mat.form-field-density($settings-select-density);
@@ -212,7 +225,7 @@ $settings-select-density: mat.define-theme(
     --settings-pill-hover-bg: #24242e;
     --settings-pill-hover-fg: #eeeef2;
     --settings-pill-active-bg: #6a5cff;
-    --settings-pill-active-image: var(--app-chosen-bg);
+    --settings-pill-active-image: linear-gradient(120deg, #6a5cff, #9d5cff);
     --settings-pill-active-fg: #ffffff;
     --settings-field-bg: #131318;
     --settings-field-border: #3a3a47;

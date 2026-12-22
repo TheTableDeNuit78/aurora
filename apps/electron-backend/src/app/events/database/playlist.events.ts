@@ -8,40 +8,30 @@ import { XTREAM_HISTORY_RECOVERY_PREFIX } from '@iptvnator/shared/interfaces';
 import type { XtreamCatalogStateCondition } from '@iptvnator/shared/interfaces';
 import { recoverLegacyProfile } from '../../services/legacy-profile-recovery';
 import { databaseWorkerClient } from '../../services/database-worker-client';
-import { signalAccountsRemoved } from '../../services/catalog-imported-signal';
-import { pcAccountsChanged } from '../../services/hosted-mirror-signal';
 import {
     handleWorkerRequest,
     requestWorkerWithEvents,
 } from './worker-events.utils';
 
 ipcMain.handle('DB_RECOVER_LEGACY_PLAYLISTS', () => recoverLegacyProfile());
-// T3 (C245 b): each account write reaches the PC's own server too.
 handleWorkerRequest(
     'DB_MIGRATE_APP_PLAYLISTS',
-    (playlists: Record<string, unknown>[]) => ({ playlists }),
-    undefined,
-    pcAccountsChanged
+    (playlists: Record<string, unknown>[]) => ({ playlists })
 );
 handleWorkerRequest(
     'DB_CREATE_PLAYLIST',
-    (playlist: Record<string, unknown>) => playlist,
-    undefined,
-    pcAccountsChanged
+    (playlist: Record<string, unknown>) => playlist
 );
 handleWorkerRequest(
     'DB_UPSERT_APP_PLAYLIST',
-    (playlist: Record<string, unknown>) => playlist,
-    undefined,
-    pcAccountsChanged
+    (playlist: Record<string, unknown>) => playlist
 );
 handleWorkerRequest(
     'DB_UPSERT_APP_PLAYLISTS',
-    (playlists: Record<string, unknown>[]) => playlists,
-    undefined,
-    pcAccountsChanged
+    (playlists: Record<string, unknown>[]) => playlists
 );
 handleWorkerRequest('DB_GET_APP_PLAYLISTS', () => ({}));
+handleWorkerRequest('DB_GET_STANDALONE_SOURCES', () => ({}));
 handleWorkerRequest('DB_GET_APP_PLAYLIST_METAS', () => ({}));
 handleWorkerRequest('DB_GET_APP_PLAYLIST', (playlistId: string) => ({
     playlistId,
@@ -78,9 +68,7 @@ handleWorkerRequest(
     ) => ({
         playlistId,
         updates,
-    }),
-    undefined,
-    pcAccountsChanged
+    })
 );
 handleWorkerRequest('DB_GET_APP_STATE', (key: string) => ({ key }));
 handleWorkerRequest(
@@ -108,14 +96,10 @@ ipcMain.handle(
     'DB_DELETE_PLAYLIST',
     async (event, playlistId: string, operationId?: string) => {
         try {
-            const result = await requestWorkerWithEvents(
-                event,
-                'DB_DELETE_PLAYLIST',
-                { playlistId, operationId }
-            );
-            pcAccountsChanged();
-            signalAccountsRemoved();
-            return result;
+            return await requestWorkerWithEvents(event, 'DB_DELETE_PLAYLIST', {
+                playlistId,
+                operationId,
+            });
         } catch (error) {
             console.error('Error handling DB_DELETE_PLAYLIST:', error);
             throw error;
@@ -127,14 +111,11 @@ ipcMain.handle(
     'DB_DELETE_ALL_PLAYLISTS',
     async (event, operationId?: string) => {
         try {
-            const result = await requestWorkerWithEvents(
+            return await requestWorkerWithEvents(
                 event,
                 'DB_DELETE_ALL_PLAYLISTS',
                 { operationId }
             );
-            pcAccountsChanged();
-            signalAccountsRemoved();
-            return result;
         } catch (error) {
             console.error('Error handling DB_DELETE_ALL_PLAYLISTS:', error);
             throw error;

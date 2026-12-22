@@ -3,11 +3,15 @@
         <header class="settings-group__header server-header">
             <h2>{{ 'HOSTED_SERVER.TITLE' | translate }}</h2>
             <p>{{ 'HOSTED_SERVER.DESCRIPTION' | translate }}</p>
+            <a
+                class="server-help"
+                [href]="guides.desktop"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ 'HOSTED_SERVER.SETUP_GUIDE' | translate }}</a
+            >
         </header>
-        <div
-            class="settings-card server-fields"
-            data-setting-id="hosted-server"
-        >
+        <div class="settings-card server-fields">
             <app-settings-sync-status
                 [state]="status().state"
                 [stateKey]="stateKeys[status().state]"
@@ -23,48 +27,6 @@
                     <p class="server-message">
                         {{ 'HOSTED_SERVER.DEVICES' | translate }}
                     </p>
-                    @if (previousAddress(); as previous) {
-                        <div
-                            class="server-message hosted-address-changed"
-                            role="status"
-                            data-test-id="hosted-server-address-changed"
-                        >
-                            <p class="server-message">
-                                {{
-                                    'HOSTED_SERVER.ADDRESS_CHANGED'
-                                        | translate: { previous }
-                                }}
-                            </p>
-                            @if (status().lanMac; as mac) {
-                                <p
-                                    class="server-message"
-                                    data-test-id="hosted-server-address-reserve"
-                                >
-                                    {{
-                                        'HOSTED_SERVER.ADDRESS_RESERVE'
-                                            | translate
-                                                : {
-                                                      address:
-                                                          status().lanAddress,
-                                                      mac,
-                                                  }
-                                    }}
-                                </p>
-                            }
-                            <button
-                                mat-button
-                                type="button"
-                                data-test-id="hosted-server-address-changed-done"
-                                [disabled]="busy()"
-                                (click)="forgetPreviousAddress()"
-                            >
-                                {{
-                                    'HOSTED_SERVER.ADDRESS_CHANGED_DONE'
-                                        | translate
-                                }}
-                            </button>
-                        </div>
-                    }
                 } @else {
                     <p class="server-message">
                         {{
@@ -82,9 +44,6 @@
                             data-test-id="hosted-server-address"
                             >{{ address }}</code
                         >
-                    }
-                    <ng-content select="app-settings-hosted-phone-code" />
-                    @if (status().lanUrl; as address) {
                         <button
                             mat-button
                             type="button"
@@ -95,14 +54,14 @@
                         <button
                             mat-button
                             type="button"
-                            [attr.aria-expanded]="!!qrData()"
-                            (click)="showQr()"
-                            data-test-id="hosted-server-show-qr"
+                            [attr.aria-expanded]="!!code()"
+                            aria-controls="hosted-server-code"
+                            (click)="showCode()"
                         >
                             {{
-                                (qrData()
-                                    ? 'HOSTED_SERVER.HIDE_QR'
-                                    : 'HOSTED_SERVER.SHOW_QR'
+                                (code()
+                                    ? 'HOSTED_SERVER.HIDE_CODE'
+                                    : 'HOSTED_SERVER.SHOW_CODE'
                                 ) | translate
                             }}
                         </button>
@@ -117,18 +76,12 @@
                         {{ 'HOSTED_SERVER.STOP' | translate }}
                     </button>
                 </div>
-                @if (qrData(); as data) {
-                    <div class="hosted-qr" data-test-id="hosted-server-qr">
-                        <qrcode
-                            [qrdata]="data"
-                            [width]="180"
-                            errorCorrectionLevel="M"
-                        ></qrcode>
-                        <p class="server-message">
-                            {{ 'HOSTED_SERVER.QR_HINT' | translate }}
-                        </p>
-                    </div>
-                }
+                <code
+                    id="hosted-server-code"
+                    class="hosted-value"
+                    [hidden]="!code()"
+                    >{{ code() }}</code
+                >
             } @else if (
                 status().state === 'stopped' || status().state === 'error'
             ) {

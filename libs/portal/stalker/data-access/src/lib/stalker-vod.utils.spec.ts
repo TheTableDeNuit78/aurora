@@ -1,4 +1,5 @@
 import { VodDetailsItem } from '@iptvnator/shared/interfaces';
+import { StalkerFavoriteItem } from './models';
 import {
     buildStalkerFavoritePayload,
     matchesFavoriteById,
@@ -9,6 +10,7 @@ import {
     createStalkerInlineDetailState,
     createStalkerDetailViewState,
     isStalkerSeriesFlag,
+    normalizeStalkerFavoriteItem,
     normalizeStalkerSeriesFlag,
     normalizeStalkerVodDetailsItem,
     toggleStalkerVodFavorite,
@@ -210,7 +212,7 @@ describe('stalker-vod.utils regressions', () => {
 
     it('normalizes nested favorite details for the shared inline detail shell', () => {
         const detailState = createStalkerInlineDetailState(
-            {
+            normalizeStalkerFavoriteItem({
                 id: '7',
                 category_id: 'vod',
                 name: 'Nested Movie',
@@ -230,7 +232,7 @@ describe('stalker-vod.utils regressions', () => {
                         rating_kinopoisk: '',
                     },
                 },
-            } as Parameters<typeof createStalkerInlineDetailState>[0],
+            } as StalkerFavoriteItem),
             null
         );
 
@@ -371,6 +373,15 @@ describe('stalker-vod.utils regressions', () => {
 
             expect(normalized.use_http_tmp_link).toBe('1');
             expect(normalized.use_load_balancing).toBe('0');
+        });
+
+        it('keeps both flags on a normalized favorite', () => {
+            const normalized = normalizeStalkerFavoriteItem(
+                FLAGGED_ROW as StalkerFavoriteItem
+            );
+
+            expect(normalized.details.use_http_tmp_link).toBe('1');
+            expect(normalized.details.use_load_balancing).toBe('0');
         });
 
         it('leaves an unflagged row without inventing flags', () => {
