@@ -1,9 +1,8 @@
 {
- "source": "b847c4a50756f5987955b59f2db7a1615e530bfe",
+ "source": "1812010435981ca2261e9a8f25f7c0d20cfcff75",
  "lots": [
   "f2",
-  "channel-initials.util.spec.ts",
-  "petits-faux-circulaire.spec.ts"
+  "channel-initials.util.spec.ts"
  ],
  "base": "1c1c106ffb4be65d0e2ae8ee59d4a501edf8088b",
  "copie": "f2",
@@ -11,17 +10,11 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts",
-   "libs/shared/m3u-utils/src/lib/petits-faux-circulaire.spec.ts"
+   "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "libs/shared/m3u-utils/src/lib/petits-faux-circulaire.spec.ts",
-   "libs/shared/m3u-utils/src/lib/petits-faux-range.ts",
-   "libs/shared/m3u-utils/src/lib/petits-faux-seul.ts",
-   "libs/shared/m3u-utils/src/lib/petits-faux-type.spec.ts",
-   "libs/shared/m3u-utils/src/lib/petits-faux-type.ts",
-   "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.html"
+   "libs/shared/m3u-utils/src/lib/petits-faux-seul.ts"
   ]
  }
 }
