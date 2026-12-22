@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
+index fcf0bc4f0..d23de4ce7 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
+@@ -170,7 +170,7 @@ export class SerialDetailsComponent implements OnDestroy {
+     /** C487 C: « Réessayer » of a series whose detail did not come. */
+     readonly detailRetry = createSerialDetailRetry({
+         store: this.xtreamStore,
+-        serialId: () => String(this.routeParams()['serialId'] ?? ''),
++        serialId: () => '',
+         categoryId: () => Number(this.routeParams()['categoryId']),
+     });
+     /**

@@ -1,13 +1,13 @@
-diff --git a/libs/shared/interfaces/src/lib/host-unreachable.util.ts b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-index b0844b108..871b77d7e 100644
---- a/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-+++ b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-@@ -53,7 +53,7 @@ export function isHostUnreachableMessage(message: unknown): boolean {
-  * what the PC writes and to the connectivity guard's codes.
-  */
- const PROXY_HOST_UNREACHABLE_PATTERN =
--    /\bBad Gateway \((?:ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\)|Provider URL host could not be resolved/;
-+    /\bBad Gateway \((?:ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\)|Provider URL host could not be resolved/;
+diff --git a/libs/shared/m3u-utils/src/lib/kodiprop.utils.ts b/libs/shared/m3u-utils/src/lib/kodiprop.utils.ts
+index e1e16a15b..b8b032888 100644
+--- a/libs/shared/m3u-utils/src/lib/kodiprop.utils.ts
++++ b/libs/shared/m3u-utils/src/lib/kodiprop.utils.ts
+@@ -237,7 +237,7 @@ function normalizeKeyComponent(value: string | undefined): string | undefined {
+ }
  
- /**
-  * Whether the PC's proxy said the portal let no connection in: a message, or
+ function base64ToHex(value: string): string | undefined {
+-    if (!/^[A-Za-z0-9_+/-]+={0,2}$/.test(value)) {
++    if (!/^[A-Za-z0-9_+/-]+={1,2}$/.test(value)) {
+         return undefined;
+     }
+ 

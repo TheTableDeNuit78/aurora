@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
+index 4a98cb54a..9aea7438f 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
+@@ -174,7 +174,6 @@ export class FullscreenEpisodePanelComponent {
+     }
+ 
+     onSeasonSelected(seasonKey: string): void {
+-        this.selectedSeasonKey.set(seasonKey);
+         this.seasonSelected.emit(seasonKey);
+     }
+ 

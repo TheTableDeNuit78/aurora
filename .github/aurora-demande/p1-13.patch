@@ -1,11 +1,15 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.scss
-index 0f86efb91..e64530ecb 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.scss
-@@ -107,5 +107,5 @@ $bar-height: 74px;
-             > .mat-mdc-snack-bar-container:not(.settings-snackbar)
-     ) {
-     box-sizing: border-box;
--    padding-bottom: calc(#{$bar-height} + env(safe-area-inset-bottom, 0px));
-+    padding-bottom: calc(#{$bar-height} - 20px + env(safe-area-inset-bottom, 0px));
- }
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+index 52d01c859..524154590 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+@@ -89,9 +89,7 @@ export class XtreamUrlService {
+ 
+         const streamFormat = this.resolveLiveStreamFormat(
+             credentials,
+-            format ??
+-                this.settingsStore.streamFormat() ??
+-                StreamFormat.AutoStreamFormat
++            format ?? StreamFormat.AutoStreamFormat
+         );
+         return `${normalizedCredentials.serverUrl}/live/${normalizedCredentials.username}/${normalizedCredentials.password}/${xtreamId}.${streamFormat}`;
+     }

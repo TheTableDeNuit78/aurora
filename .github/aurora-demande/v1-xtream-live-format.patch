@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+index 52d01c859..0f01c4059 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+@@ -105,7 +105,7 @@ export class XtreamUrlService {
+             this.settingsStore.streamFormat() ?? StreamFormat.AutoStreamFormat;
+         const formats = this.getNormalizedAllowedOutputFormats(credentials);
+         if (
+-            requested !== StreamFormat.AutoStreamFormat ||
++            requested === StreamFormat.TsStreamFormat ||
+             !formats?.includes('m3u8') ||
+             !formats.includes('ts')
+         )

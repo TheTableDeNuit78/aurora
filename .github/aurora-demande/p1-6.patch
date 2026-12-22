@@ -1,13 +1,13 @@
-diff --git a/libs/shared/interfaces/src/lib/host-unreachable.util.ts b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-index b0844b108..871b77d7e 100644
---- a/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-+++ b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-@@ -53,7 +53,7 @@ export function isHostUnreachableMessage(message: unknown): boolean {
-  * what the PC writes and to the connectivity guard's codes.
+diff --git a/apps/web/src/app/services/request-failure-toast.ts b/apps/web/src/app/services/request-failure-toast.ts
+index 85e8ff271..a827c55d2 100644
+--- a/apps/web/src/app/services/request-failure-toast.ts
++++ b/apps/web/src/app/services/request-failure-toast.ts
+@@ -129,7 +129,7 @@ function sourceSyncKey(failure: unknown): string | null {
   */
- const PROXY_HOST_UNREACHABLE_PATTERN =
--    /\bBad Gateway \((?:ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\)|Provider URL host could not be resolved/;
-+    /\bBad Gateway \((?:ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\)|Provider URL host could not be resolved/;
- 
- /**
-  * Whether the PC's proxy said the portal let no connection in: a message, or
+ function passingFailureKey(failure: unknown): string | null {
+     if (globalThis.navigator?.onLine === false)
+-        return 'PORTALS.REQUEST_ERRORS.OFFLINE';
++        return 'PORTALS.REQUEST_ERRORS.PC_UNREACHABLE';
+     if (
+         isPcNoAnswer(failure) ||
+         sourceSyncKey(failure) === 'SOURCE_SYNC.OFFLINE'

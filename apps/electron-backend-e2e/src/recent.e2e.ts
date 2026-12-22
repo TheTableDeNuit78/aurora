@@ -59,6 +59,57 @@ import {
 } from './support/open-active-account';
 
 test.describe('Electron Recently Viewed', () => {
+    test('keeps unified live detail open when re-clicking the active M3U recent item', async ({
+        dataDir,
+    }) => {
+        const filePath = writeTemporaryM3uFile(
+            dataDir,
+            'm3u-live-reclick.m3u',
+            [
+                {
+                    groupTitle: 'Live',
+                    name: 'Stable Recent Channel',
+                    url: 'https://streams.example.test/stable-recent.m3u8',
+                },
+            ]
+        );
+        const app = await launchElectronApp(dataDir);
+        await routePlayableStreams(app.mainWindow);
+
+        try {
+            await importM3uPlaylistFromNativeDialog(app, filePath);
+            await waitForM3uCatalog(app.mainWindow);
+
+            await startAndConfirmPlayback(app.mainWindow, () =>
+                channelItemByTitle(app.mainWindow, 'Stable Recent Channel')
+                    .first()
+                    .click()
+            );
+
+            await openPlaylistRecent(app.mainWindow);
+
+            const item = channelItemByTitle(
+                app.mainWindow,
+                'Stable Recent Channel'
+            ).first();
+            const livePlayer = app.mainWindow
+                .locator(
+                    'app-unified-live-tab .content-container .video-player'
+                )
+                .first();
+
+            await item.click();
+            await expect(livePlayer).toBeVisible({ timeout: 20000 });
+            await expect(item).toHaveClass(/(^|\s)active(\s|$)/);
+
+            await item.click();
+            await expect(livePlayer).toBeVisible({ timeout: 20000 });
+            await expect(item).toHaveClass(/(^|\s)active(\s|$)/);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     test('@persistence @m3u @electron tracks M3U recent channels in newest-first order, supports all-playlists scope, persists favorites after restart, and clears only after one confirmation', async ({
         dataDir,
     }) => {
@@ -155,7 +206,7 @@ test.describe('Electron Recently Viewed', () => {
         }
     });
 
-    test('keeps unified live detail open when re-clicking the active M3U recent item, and removes one M3U recent live channel from the all-playlists context menu', async ({
+    test('removes one M3U recent live channel from the all-playlists context menu', async ({
         dataDir,
     }) => {
         const filePath = writeTemporaryM3uFile(
@@ -193,27 +244,6 @@ test.describe('Electron Recently Viewed', () => {
             );
 
             await openPlaylistRecent(app.mainWindow);
-
-            // Re-clicking the active recent item keeps the unified live
-            // detail open. Its own test before, from a playlist of one
-            // channel played the same way: fused here, one launch less (the
-            // hunt for tests, 22 Dec 2026).
-            const item = channelItemByTitle(
-                app.mainWindow,
-                'Context Recent Two'
-            ).first();
-            const livePlayer = app.mainWindow
-                .locator(
-                    'app-unified-live-tab .content-container .video-player'
-                )
-                .first();
-            await item.click();
-            await expect(livePlayer).toBeVisible({ timeout: 20000 });
-            await expect(item).toHaveClass(/(^|\s)active(\s|$)/);
-            await item.click();
-            await expect(livePlayer).toBeVisible({ timeout: 20000 });
-            await expect(item).toHaveClass(/(^|\s)active(\s|$)/);
-
             await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
             await expect
                 .poll(() => visibleLiveTitles(app.mainWindow))
@@ -239,13 +269,10 @@ test.describe('Electron Recently Viewed', () => {
         }
     });
 
-    test('@persistence @xtream @electron tracks Xtream live, movie, and series history across playlist and all-playlists scope, opens its movies and series inline with no « Open in » in their « ⋯ », persists after restart, and supports clearing', async ({
+    test('@persistence @xtream @electron tracks Xtream live, movie, and series history across playlist and all-playlists scope, persists after restart, and supports clearing', async ({
         dataDir,
         request,
     }) => {
-        // Two tests before, from the same portal and plays: fused here, one
-        // launch less (the hunt for tests, 22 Dec 2026).
-        test.setTimeout(120_000);
         await resetMockServers(request, ['xtream']);
         const liveFixture = await fetchXtreamLiveFixture(
             request,
@@ -324,9 +351,111 @@ test.describe('Electron Recently Viewed', () => {
             await switchUnifiedCollectionContent(app.mainWindow, 'Series');
             await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
 
-            // Its movies and series open inline. The episode goes on in the
-            // mini (4b-1), over the corner where a sheet has its « ⋯ »:
-            // closed, as a hand would.
+            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
+            await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
+            await expect(
+                channelItemByTitle(app.mainWindow, liveTitle)
+            ).toHaveCount(1);
+            await switchUnifiedCollectionContent(app.mainWindow, 'Movies');
+            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
+            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
+            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
+
+            const restarted = await restartElectronApp(app, dataDir);
+            app.electronApp = restarted.electronApp;
+            app.mainWindow = restarted.mainWindow;
+
+            // From the bar (S2-6, C167 b: « Comptes » is the poster).
+            await enterAccountFirstSection(app.mainWindow, portalTitle);
+            await waitForXtreamCatalog(app.mainWindow, { cached: true });
+            const recentPath = sourceRecentPath(app.mainWindow);
+            await openPlaylistRecent(app.mainWindow);
+            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
+            await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
+            await expect(
+                channelItemByTitle(app.mainWindow, liveTitle)
+            ).toHaveCount(1);
+            await switchUnifiedCollectionContent(app.mainWindow, 'Movies');
+            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
+            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
+            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
+
+            await openSourceRecent(app.mainWindow, recentPath);
+            await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
+            await cancelClearRecentItems(app.mainWindow, 'Live TV');
+            await expect(
+                channelItemByTitle(app.mainWindow, liveTitle)
+            ).toHaveCount(1);
+            await clearRecentItems(app.mainWindow, 'Live TV');
+            await expect(
+                channelItemByTitle(app.mainWindow, liveTitle)
+            ).toHaveCount(0);
+            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
+            await clearRecentItems(app.mainWindow, 'Movies');
+            await expect(
+                contentCardByTitle(app.mainWindow, movieTitle)
+            ).toHaveCount(0);
+            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
+            await clearRecentItems(app.mainWindow, 'Series');
+            await expect(
+                contentCardByTitle(app.mainWindow, seriesTitle)
+            ).toHaveCount(0);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('opens Xtream recent movies and series inline, with no « Open in » in their « ⋯ »', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const vodFixture = await fetchXtreamVodFixture(
+            request,
+            xtreamCredentials
+        );
+        const seriesFixture = await fetchXtreamSeriesFixture(
+            request,
+            xtreamCredentials
+        );
+        const portalTitle = 'Xtream Recent Detail Source';
+        const app = await launchElectronApp(dataDir);
+        await routePlayableStreams(app.mainWindow);
+
+        try {
+            await addXtreamPortal(app.mainWindow, {
+                name: portalTitle,
+            });
+            await waitForXtreamWorkspaceReady(app.mainWindow);
+
+            await app.mainWindow
+                .getByRole('link', { name: 'Movies', exact: true })
+                .click();
+            await clickCategoryByNameExact(
+                app.mainWindow,
+                vodFixture.categoryName
+            );
+            const movieTitle = await clickFirstGridListCard(app.mainWindow);
+            await startAndConfirmPlayback(app.mainWindow, () =>
+                playCurrentDetail(app.mainWindow)
+            );
+            await goBackFromDetail(app.mainWindow);
+
+            await app.mainWindow
+                .getByRole('link', { name: 'Series', exact: true })
+                .click();
+            await clickCategoryByNameExact(
+                app.mainWindow,
+                seriesFixture.categoryName
+            );
+            const seriesTitle = await clickFirstGridListCard(app.mainWindow);
+            await startAndConfirmPlayback(app.mainWindow, () =>
+                playFirstSeriesEpisode(app.mainWindow)
+            );
+
+            await openPlaylistRecent(app.mainWindow);
+            // The episode goes on in the mini (4b-1), over the corner where a
+            // sheet has its « ⋯ »: closed, as a hand would.
             await closeDesktopMini(app.mainWindow);
             await expectActiveAccount(app.mainWindow, portalTitle);
 
@@ -404,68 +533,15 @@ test.describe('Electron Recently Viewed', () => {
             await expectPathname(app.mainWindow, /\/workspace\/global-recent$/);
             await switchUnifiedCollectionContent(app.mainWindow, 'Series');
             await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
-
-            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
-            await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
-            await expect(
-                channelItemByTitle(app.mainWindow, liveTitle)
-            ).toHaveCount(1);
-            await switchUnifiedCollectionContent(app.mainWindow, 'Movies');
-            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
-            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
-            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
-
-            const restarted = await restartElectronApp(app, dataDir);
-            app.electronApp = restarted.electronApp;
-            app.mainWindow = restarted.mainWindow;
-
-            // From the bar (S2-6, C167 b: « Comptes » is the poster).
-            await enterAccountFirstSection(app.mainWindow, portalTitle);
-            await waitForXtreamCatalog(app.mainWindow, { cached: true });
-            const recentPath = sourceRecentPath(app.mainWindow);
-            await openPlaylistRecent(app.mainWindow);
-            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
-            await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
-            await expect(
-                channelItemByTitle(app.mainWindow, liveTitle)
-            ).toHaveCount(1);
-            await switchUnifiedCollectionContent(app.mainWindow, 'Movies');
-            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
-            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
-            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
-
-            await openSourceRecent(app.mainWindow, recentPath);
-            await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
-            await cancelClearRecentItems(app.mainWindow, 'Live TV');
-            await expect(
-                channelItemByTitle(app.mainWindow, liveTitle)
-            ).toHaveCount(1);
-            await clearRecentItems(app.mainWindow, 'Live TV');
-            await expect(
-                channelItemByTitle(app.mainWindow, liveTitle)
-            ).toHaveCount(0);
-            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
-            await clearRecentItems(app.mainWindow, 'Movies');
-            await expect(
-                contentCardByTitle(app.mainWindow, movieTitle)
-            ).toHaveCount(0);
-            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
-            await clearRecentItems(app.mainWindow, 'Series');
-            await expect(
-                contentCardByTitle(app.mainWindow, seriesTitle)
-            ).toHaveCount(0);
         } finally {
             await closeElectronApp(app);
         }
     });
 
-    test('@persistence @stalker @electron tracks Stalker live, movie, and series history across playlist and all-playlists scope, opens its movies and series inline without showing the sidebar, preserves it after restart, and clears only after one confirmation', async ({
+    test('@persistence @stalker @electron tracks Stalker live, movie, and series history across playlist and all-playlists scope, preserves it after restart, and clears only after one confirmation', async ({
         dataDir,
         request,
     }) => {
-        // Two tests before, from the same portal and plays: fused here, one
-        // launch less (the hunt for tests, 22 Dec 2026).
-        test.setTimeout(120_000);
         await resetMockServers(request, ['stalker']);
         const liveFixture = await fetchStalkerCategoryFixture(request, 'itv');
         const vodFixture = await fetchStalkerCategoryFixture(request, 'vod');
@@ -538,44 +614,6 @@ test.describe('Electron Recently Viewed', () => {
                 contentCardByTitle(app.mainWindow, seriesTitle)
             ).toHaveCount(1);
 
-            // Its movies and series open inline from recent, without showing
-            // the sidebar.
-            await expectActiveAccount(app.mainWindow, portalTitle);
-            await switchUnifiedCollectionContent(app.mainWindow, 'Movies');
-            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
-            await contentCardByTitle(app.mainWindow, movieTitle)
-                .first()
-                .click();
-            await expectInlineCollectionDetail(app.mainWindow, {
-                pathname: /\/workspace\/global-recent$/,
-                title: movieTitle,
-                playlistTitle: portalTitle,
-            });
-            await playCurrentDetail(app.mainWindow);
-            await expectInlinePlayerWithoutDialog(app.mainWindow);
-
-            await goBackFromDetail(app.mainWindow);
-            await expectPathname(app.mainWindow, /\/workspace\/global-recent$/);
-            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
-
-            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
-            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
-            await contentCardByTitle(app.mainWindow, seriesTitle)
-                .first()
-                .click();
-            await expectInlineCollectionDetail(app.mainWindow, {
-                pathname: /\/workspace\/global-recent$/,
-                title: seriesTitle,
-                playlistTitle: portalTitle,
-            });
-            await playFirstSeriesEpisode(app.mainWindow);
-            await expectInlinePlayerWithoutDialog(app.mainWindow);
-
-            await goBackFromDetail(app.mainWindow);
-            await expectPathname(app.mainWindow, /\/workspace\/global-recent$/);
-            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
-            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
-
             await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
             await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
             await expect(
@@ -623,6 +661,95 @@ test.describe('Electron Recently Viewed', () => {
                 channelItemByTitle(app.mainWindow, liveTitle)
             ).toHaveCount(0);
             await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('opens Stalker recent movies and series inline from recent without showing the sidebar', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['stalker']);
+        const vodFixture = await fetchStalkerCategoryFixture(request, 'vod');
+        const seriesFixture = await fetchStalkerCategoryFixture(
+            request,
+            'series'
+        );
+        const [movieTitle] = pickDistinctTitles(
+            vodFixture.items,
+            getStalkerTitle
+        );
+        const [seriesTitle] = pickDistinctTitles(
+            seriesFixture.items,
+            getStalkerTitle
+        );
+        const portalTitle = 'Stalker Recent Detail Source';
+        const app = await launchElectronApp(dataDir);
+        await routePlayableStreams(app.mainWindow);
+
+        try {
+            await addStalkerPortal(app.mainWindow, {
+                name: portalTitle,
+            });
+            await waitForStalkerCatalog(app.mainWindow);
+
+            await app.mainWindow
+                .getByRole('link', { name: 'Movies', exact: true })
+                .click();
+            await clickCategoryById(app.mainWindow, vodFixture.categoryId);
+            await clickGridListCardByTitle(app.mainWindow, movieTitle);
+            await startAndConfirmPlayback(app.mainWindow, () =>
+                playCurrentDetail(app.mainWindow)
+            );
+            await goBackFromDetail(app.mainWindow);
+
+            await app.mainWindow
+                .getByRole('link', { name: 'Series', exact: true })
+                .click();
+            await clickCategoryById(app.mainWindow, seriesFixture.categoryId);
+            await clickGridListCardByTitle(app.mainWindow, seriesTitle);
+            await startAndConfirmPlayback(app.mainWindow, () =>
+                playFirstSeriesEpisode(app.mainWindow)
+            );
+
+            await openPlaylistRecent(app.mainWindow);
+            await expectActiveAccount(app.mainWindow, portalTitle);
+
+            await switchUnifiedCollectionContent(app.mainWindow, 'Movies');
+            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
+            await contentCardByTitle(app.mainWindow, movieTitle)
+                .first()
+                .click();
+            await expectInlineCollectionDetail(app.mainWindow, {
+                pathname: /\/workspace\/global-recent$/,
+                title: movieTitle,
+                playlistTitle: portalTitle,
+            });
+            await playCurrentDetail(app.mainWindow);
+            await expectInlinePlayerWithoutDialog(app.mainWindow);
+
+            await goBackFromDetail(app.mainWindow);
+            await expectPathname(app.mainWindow, /\/workspace\/global-recent$/);
+            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
+
+            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
+            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
+            await contentCardByTitle(app.mainWindow, seriesTitle)
+                .first()
+                .click();
+            await expectInlineCollectionDetail(app.mainWindow, {
+                pathname: /\/workspace\/global-recent$/,
+                title: seriesTitle,
+                playlistTitle: portalTitle,
+            });
+            await playFirstSeriesEpisode(app.mainWindow);
+            await expectInlinePlayerWithoutDialog(app.mainWindow);
+
+            await goBackFromDetail(app.mainWindow);
+            await expectPathname(app.mainWindow, /\/workspace\/global-recent$/);
+            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
+            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
         } finally {
             await closeElectronApp(app);
         }

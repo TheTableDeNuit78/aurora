@@ -1,14 +1,13 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-index aa88c341a..496649690 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-@@ -401,7 +401,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
-         type: DbCategoryType
-     ): Promise<boolean> {
-         const categoryType: CategoryType = type === 'movies' ? 'vod' : type;
--        const cacheKey = `${playlistId}-${categoryType}-categories`;
-+        const cacheKey = `${playlistId}-${type}-categories`;
-+        void categoryType;
-         if (!this.categoryCache.has(cacheKey)) {
-             await this.openPcCatalog(
-                 playlistId,
+diff --git a/libs/ui/components/src/lib/season-container/episode-item.component.ts b/libs/ui/components/src/lib/season-container/episode-item.component.ts
+index 76055253b..16bc31544 100644
+--- a/libs/ui/components/src/lib/season-container/episode-item.component.ts
++++ b/libs/ui/components/src/lib/season-container/episode-item.component.ts
+@@ -237,7 +237,7 @@ export class EpisodeItemComponent {
+             pointerType !== '' &&
+             target instanceof HTMLElement
+         ) {
+-            target.blur();
++            void target;
+         }
+     }
+ }

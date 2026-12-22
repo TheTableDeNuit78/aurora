@@ -1,25 +1,13 @@
-diff --git a/apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.ts b/apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.ts
-index 03cce4edb..c03694590 100644
---- a/apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.ts
-+++ b/apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.ts
-@@ -51,7 +51,7 @@ export function createTmdbProxyRouter(options: TmdbProxyOptions): Router {
-         res.json({ available: currentKey() !== null });
-     });
-     router.use('/3', async (req, res) => {
--        if (!isTmdbProxyPath(req.path)) return fail(res, 404, 'not_found');
-+        if (!isTmdbProxyPath(req.path)) return fail(res, 403, 'not_found');
-         const key = currentKey();
-         if (!key) return fail(res, 503, 'tmdb_unavailable');
-         const url = upstreamUrl(req.path, req.url, key);
-diff --git a/apps/web/src/app/services/request-failure-toast.ts b/apps/web/src/app/services/request-failure-toast.ts
-index 85e8ff271..63f44a198 100644
---- a/apps/web/src/app/services/request-failure-toast.ts
-+++ b/apps/web/src/app/services/request-failure-toast.ts
-@@ -17,6 +17,7 @@ import { isProviderHttpErrorMessage } from '@iptvnator/shared/interfaces/provide
- export { isHostUnreachableMessage } from '@iptvnator/shared/interfaces/host-unreachable';
- 
- type Toasts = Pick<LazySnackBar, 'open'>;
-+// Un changement sans effet : le serveur ouvert se recompile.
- 
- /** A portal that did not answer in time: axios's, the system's, the PC's. */
- const PORTAL_TIMEOUT =
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-end-time.ts b/libs/ui/playback/src/lib/player-controls/controls-end-time.ts
+index c37ee9737..31b7a261c 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-end-time.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-end-time.ts
+@@ -54,7 +54,7 @@ export function formatEndTime(
+     locale: string
+ ): string {
+     const rate = Number.isFinite(speed) && speed > 0 ? speed : 1;
+-    const end = new Date(nowMs + (remainingSeconds / rate) * 1000);
++    const end = new Date(nowMs + (remainingSeconds / rate) * 60_000);
+     const format = clockFormat(locale);
+     if (format) {
+         return format.format(end);

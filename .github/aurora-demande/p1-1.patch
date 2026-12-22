@@ -1,13 +1,13 @@
-diff --git a/libs/shared/interfaces/src/lib/host-unreachable.util.ts b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-index b0844b108..7f338b2f6 100644
---- a/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-+++ b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-@@ -53,7 +53,7 @@ export function isHostUnreachableMessage(message: unknown): boolean {
-  * what the PC writes and to the connectivity guard's codes.
-  */
- const PROXY_HOST_UNREACHABLE_PATTERN =
--    /\bBad Gateway \((?:ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\)|Provider URL host could not be resolved/;
-+    /\bBad Gateway \((?:ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\)/;
- 
- /**
-  * Whether the PC's proxy said the portal let no connection in: a message, or
+diff --git a/libs/playback/util/src/lib/diagnostics/shaka-error-classifier.ts b/libs/playback/util/src/lib/diagnostics/shaka-error-classifier.ts
+index a4446be6d..fb51abb88 100644
+--- a/libs/playback/util/src/lib/diagnostics/shaka-error-classifier.ts
++++ b/libs/playback/util/src/lib/diagnostics/shaka-error-classifier.ts
+@@ -89,7 +89,7 @@ export function createUnsupportedDrmDiagnostic(
+     return createPlaybackDiagnostic({
+         code: DiagnosticCode.DrmOrEncryption,
+         source: DiagnosticSource.Shaka,
+-        metadata: system ? { ...metadata, drmSystems: [system] } : metadata,
++        metadata: system ? { ...metadata, drmSystems: [] } : metadata,
+         details: 'Unsupported DRM license configuration',
+         runtimeSupport: PlaybackRuntimeSupport.DrmConfigurationUnsupported,
+     });

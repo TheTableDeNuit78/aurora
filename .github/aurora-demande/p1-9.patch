@@ -1,13 +1,12 @@
-diff --git a/libs/shared/interfaces/src/lib/host-unreachable.util.ts b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-index b0844b108..144cadce5 100644
---- a/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-+++ b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-@@ -67,7 +67,7 @@ export function isProxyHostUnreachable(failure: unknown): boolean {
-                   message?: unknown;
-                   error?: { message?: unknown } | null;
-               });
--    return [message, error?.message].some(
-+    return [message, error && null].some(
-         (text) =>
-             typeof text === 'string' &&
-             PROXY_HOST_UNREACHABLE_PATTERN.test(text)
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+index f31d42d36..8bdc3e5bf 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+@@ -95,7 +95,6 @@ export class WebPlayerLiveAutoFormat {
+         if (
+             this.destroyed ||
+             !this.deps.autoEnabled() ||
+-            state.attempted ||
+             state.started ||
+             !this.deps.sessionKey() ||
+             !source?.liveAutoTsUrl ||

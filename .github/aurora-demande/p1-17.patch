@@ -1,25 +1,13 @@
-diff --git a/apps/web/src/app/services/request-failure-toast.ts b/apps/web/src/app/services/request-failure-toast.ts
-index 85e8ff271..63f44a198 100644
---- a/apps/web/src/app/services/request-failure-toast.ts
-+++ b/apps/web/src/app/services/request-failure-toast.ts
-@@ -17,6 +17,7 @@ import { isProviderHttpErrorMessage } from '@iptvnator/shared/interfaces/provide
- export { isHostUnreachableMessage } from '@iptvnator/shared/interfaces/host-unreachable';
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-pause-screen.ts b/libs/ui/playback/src/lib/player-controls/controls-pause-screen.ts
+index 2fceab27f..15f5cee60 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-pause-screen.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-pause-screen.ts
+@@ -106,7 +106,7 @@ export class ControlsPauseScreen {
+                 (numbered || label || shown.year === null
+                     ? null
+                     : String(shown.year)),
+-            overview: text(details.overview),
++            overview: null,
+         };
+     });
  
- type Toasts = Pick<LazySnackBar, 'open'>;
-+// Un changement sans effet : le serveur ouvert se recompile.
- 
- /** A portal that did not answer in time: axios's, the system's, the PC's. */
- const PORTAL_TIMEOUT =
-diff --git a/apps/web/src/index.html b/apps/web/src/index.html
-index 818f7527e..1d583eb03 100644
---- a/apps/web/src/index.html
-+++ b/apps/web/src/index.html
-@@ -71,7 +71,7 @@
-                     animation: initial-splash-late 1ms 15s forwards;
-                 }
-                 #initial-splash button {
--                    min-height: 44px;
-+                    height: 36px;
-                     padding: 0 18px;
-                     border: 0;
-                     border-radius: 9px;

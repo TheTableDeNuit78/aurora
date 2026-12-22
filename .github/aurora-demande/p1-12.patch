@@ -1,12 +1,12 @@
-diff --git a/apps/web/src/app/services/pwa.service.ts b/apps/web/src/app/services/pwa.service.ts
-index 4e11e9c25..97922442d 100644
---- a/apps/web/src/app/services/pwa.service.ts
-+++ b/apps/web/src/app/services/pwa.service.ts
-@@ -546,7 +546,6 @@ export class PwaService extends DataService {
-             // 3R-TEL-BANDEAU-STALKER-RESTE-APRES-RETOUR-F5: the network, the
-             // PC and the portal answered — a toast that said otherwise goes
-             // now, as for Xtream (`pwa-xtream-request.ts`) and on the PC.
--            this.failureToasts?.dismissPassingFailureToast(this.snackBar);
-             return responseBody.payload;
-         } catch (err: unknown) {
-             const errorInfo = this.getErrorDetails(err);
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index cc3c145e6..be46af84e 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -972,6 +972,7 @@ export class LiveStreamLayoutComponent
+         onConfirmed?: () => void,
+         keepStarting = false
+     ): void {
++        if (this.slowStart['timer'] !== null) return;
+         const request = this.tuneRequests.begin();
+         const playlist = this.xtreamStore.currentPlaylist();
+         const account = playlist && { ...playlist, _id: playlist.id };

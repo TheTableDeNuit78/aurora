@@ -107,93 +107,86 @@ test.describe('@telephone Historique et Favoris, téléphone tenu debout', () =>
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    test('Historique : sa frise et ses lignes simples ; Favoris : ses affiches, leur nom et leur étoile', async ({
+    test('Historique : la frise des jours, des lignes simples, la marge de 16 px', async ({
         page,
     }) => {
-        test.setTimeout(60_000);
         await preparer(page);
+        await page.goto('/workspace/global-recent');
+        const jours = page.locator('.hist-days');
+        const ligne = jours.locator('li.hist-row').first();
+        await expect(ligne).toBeVisible();
 
-        await test.step('Historique : la frise des jours, des lignes simples, la marge de 16 px', async () => {
-            await page.goto('/workspace/global-recent');
-            const jours = page.locator('.hist-days');
-            const ligne = jours.locator('li.hist-row').first();
-            await expect(ligne).toBeVisible();
+        // La marge de la maquette : 16 px, la frise 28 px plus loin.
+        const j = await boite(jours);
+        expect(Math.round(j.x)).toBe(16);
+        expect(await style(jours, 'padding-left')).toBe('28px');
 
-            // La marge de la maquette : 16 px, la frise 28 px plus loin.
-            const j = await boite(jours);
-            expect(Math.round(j.x)).toBe(16);
-            expect(await style(jours, 'padding-left')).toBe('28px');
+        // Le trait de la frise : 2 px, à 7 px du bord des jours.
+        expect(await style(jours, 'width', '::before')).toBe('2px');
+        expect(await style(jours, 'left', '::before')).toBe('7px');
 
-            // Le trait de la frise : 2 px, à 7 px du bord des jours.
-            expect(await style(jours, 'width', '::before')).toBe('2px');
-            expect(await style(jours, 'left', '::before')).toBe('7px');
+        // Le jour : 15 px gras, son rond de 12 px sur le trait.
+        const titre = jours.locator('.hist-day__title').first();
+        expect(await style(titre, 'font-size')).toBe('15px');
+        expect(await style(titre, 'font-weight')).toBe('700');
+        expect(await style(titre, 'width', '::before')).toBe('12px');
+        expect(await style(titre, 'border-radius', '::before')).toBe('50%');
 
-            // Le jour : 15 px gras, son rond de 12 px sur le trait.
-            const titre = jours.locator('.hist-day__title').first();
-            expect(await style(titre, 'font-size')).toBe('15px');
-            expect(await style(titre, 'font-weight')).toBe('700');
-            expect(await style(titre, 'width', '::before')).toBe('12px');
-            expect(await style(titre, 'border-radius', '::before')).toBe('50%');
+        // La ligne : sans cadre ni fond ; l'affiche de 48 px en 2:3.
+        expect(await style(ligne, 'border-top-width')).toBe('0px');
+        expect(await style(ligne, 'padding')).toBe('8px 0px');
+        const affiche = await boite(ligne.locator('.hist-poster'));
+        expect(Math.round(affiche.width)).toBe(48);
+        expect(Math.round(affiche.height)).toBe(72);
+        expect(await style(ligne.locator('.hist-title'), 'font-size')).toBe(
+            '15px'
+        );
+        expect(await style(ligne.locator('.hist-time'), 'font-size')).toBe(
+            '13px'
+        );
 
-            // La ligne : sans cadre ni fond ; l'affiche de 48 px en 2:3.
-            expect(await style(ligne, 'border-top-width')).toBe('0px');
-            expect(await style(ligne, 'padding')).toBe('8px 0px');
-            const affiche = await boite(ligne.locator('.hist-poster'));
-            expect(Math.round(affiche.width)).toBe(48);
-            expect(Math.round(affiche.height)).toBe(72);
-            expect(await style(ligne.locator('.hist-title'), 'font-size')).toBe(
-                '15px'
-            );
-            expect(await style(ligne.locator('.hist-time'), 'font-size')).toBe(
-                '13px'
-            );
+        // La corbeille : ronde, 30 px.
+        const corbeille = await boite(ligne.locator('.hist-remove'));
+        expect(Math.round(corbeille.width)).toBe(30);
+        expect(Math.round(corbeille.height)).toBe(30);
 
-            // La corbeille : ronde, 30 px.
-            const corbeille = await boite(ligne.locator('.hist-remove'));
-            expect(Math.round(corbeille.width)).toBe(30);
-            expect(Math.round(corbeille.height)).toBe(30);
+        // Jamais commencé : ni « il reste », ni barre sous le texte.
+        await expect(ligne.getByTestId('history-row-remaining')).toHaveCount(0);
+        await expect(ligne.getByTestId('history-row-bar')).toHaveCount(0);
+    });
 
-            // Jamais commencé : ni « il reste », ni barre sous le texte.
-            await expect(
-                ligne.getByTestId('history-row-remaining')
-            ).toHaveCount(0);
-            await expect(ligne.getByTestId('history-row-bar')).toHaveCount(0);
-        });
+    test('Favoris : les affiches à 16 px du bord, le nom dessous, l’étoile ronde', async ({
+        page,
+    }) => {
+        await preparer(page);
+        await page.goto('/workspace/global-favorites');
+        const carte = page
+            .locator('.fav-family__covers app-content-card')
+            .first();
+        await expect(carte).toBeVisible();
 
-        await test.step('Favoris : les affiches à 16 px du bord, le nom dessous, l’étoile ronde', async () => {
-            await page.goto('/workspace/global-favorites');
-            const carte = page
-                .locator('.fav-family__covers app-content-card')
-                .first();
-            await expect(carte).toBeVisible();
+        // La marge : 16 px, pas plus (ni la page ni la famille n'en ajoutent).
+        const affiche = await boite(carte.locator('.thumbnail-wrapper'));
+        expect(Math.round(affiche.x)).toBe(16);
 
-            // La marge : 16 px, pas plus (ni la page ni la famille n'en ajoutent).
-            const affiche = await boite(carte.locator('.thumbnail-wrapper'));
-            expect(Math.round(affiche.x)).toBe(16);
+        // Trois colonnes de 112,67 px (358 − 2 × 10 = 338 / 3).
+        expect(Math.round(affiche.width)).toBe(113);
 
-            // Trois colonnes de 112,67 px (358 − 2 × 10 = 338 / 3).
-            expect(Math.round(affiche.width)).toBe(113);
+        // Le nom SOUS l'affiche, comme le PC (4-C265A ; Hugo, 1 déc. 2026 à
+        // 12:29, #1496 : « Le choix 265A » — « comme le PC : titre dessous,
+        // langue en bas à droite, sur toutes les pages des maquettes »).
+        const nom = await boite(carte.locator('.card-info h3'));
+        expect(nom.height).toBeGreaterThan(0);
+        expect(nom.y).toBeGreaterThanOrEqual(affiche.y + affiche.height - 1);
 
-            // Le nom SOUS l'affiche, comme le PC (4-C265A ; Hugo, 1 déc. 2026 à
-            // 12:29, #1496 : « Le choix 265A » — « comme le PC : titre dessous,
-            // langue en bas à droite, sur toutes les pages des maquettes »).
-            const nom = await boite(carte.locator('.card-info h3'));
-            expect(nom.height).toBeGreaterThan(0);
-            expect(nom.y).toBeGreaterThanOrEqual(
-                affiche.y + affiche.height - 1
-            );
-
-            // L'étoile : un rond de 30 px en haut à droite, à 6 px des bords.
-            const etoile = await boite(carte.locator('.content-card__fav'));
-            expect(Math.round(etoile.width)).toBe(30);
-            expect(Math.round(etoile.height)).toBe(30);
-            expect(
-                Math.round(
-                    affiche.x + affiche.width - (etoile.x + etoile.width)
-                )
-            ).toBe(6);
-            expect(Math.round(etoile.y - affiche.y)).toBe(6);
-        });
+        // L'étoile : un rond de 30 px en haut à droite, à 6 px des bords.
+        const etoile = await boite(carte.locator('.content-card__fav'));
+        expect(Math.round(etoile.width)).toBe(30);
+        expect(Math.round(etoile.height)).toBe(30);
+        expect(
+            Math.round(affiche.x + affiche.width - (etoile.x + etoile.width))
+        ).toBe(6);
+        expect(Math.round(etoile.y - affiche.y)).toBe(6);
     });
 });
 

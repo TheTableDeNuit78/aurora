@@ -1,13 +1,13 @@
-diff --git a/apps/web/src/app/hosted-tmdb.ts b/apps/web/src/app/hosted-tmdb.ts
-index 755bce291..f054edfb2 100644
---- a/apps/web/src/app/hosted-tmdb.ts
-+++ b/apps/web/src/app/hosted-tmdb.ts
-@@ -29,7 +29,7 @@ export function provideHostedTmdb(): EnvironmentProviders {
-     return provideAppInitializer(() => {
-         if (typeof window === 'undefined') return;
-         if (!window.electron) {
--            inject(TmdbPcRelayService).start();
-+            inject(TmdbPcRelayService);
-             matchKeptCatalogs(inject(Injector), inject(DestroyRef));
-             return;
-         }
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+index 635a1a9f2..196cba06c 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+@@ -11,7 +11,7 @@
+                     [knownDurationSeconds]="
+                         resolvedPlayback().knownDurationSeconds ?? null
+                     "
+-                    [fullscreenTarget]="fullscreenSurface"
++                    [fullscreenTarget]="null"
+                     [mediaTitle]="resolvedMediaTitle()"
+                     [upNext]="upNext()"
+                     [timelineSegments]="timelineSegments()"

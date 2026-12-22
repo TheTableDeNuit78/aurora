@@ -1,13 +1,13 @@
-diff --git a/libs/shared/interfaces/src/lib/host-unreachable.util.ts b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-index b0844b108..144cadce5 100644
---- a/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-+++ b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
-@@ -67,7 +67,7 @@ export function isProxyHostUnreachable(failure: unknown): boolean {
-                   message?: unknown;
-                   error?: { message?: unknown } | null;
-               });
--    return [message, error?.message].some(
-+    return [message, error && null].some(
-         (text) =>
-             typeof text === 'string' &&
-             PROXY_HOST_UNREACHABLE_PATTERN.test(text)
+diff --git a/apps/web/src/app/services/request-failure-toast.ts b/apps/web/src/app/services/request-failure-toast.ts
+index 85e8ff271..7198b7ff8 100644
+--- a/apps/web/src/app/services/request-failure-toast.ts
++++ b/apps/web/src/app/services/request-failure-toast.ts
+@@ -161,7 +161,7 @@ function keepPassing(snackBar: Toasts, toast: ShownToast): void {
+  * detailed failure's toast stays: an answer elsewhere does not undo it.
+  */
+ export function dismissPassingFailureToast(snackBar: Toasts): void {
+-    passingBySnackBar.get(snackBar)?.dismiss();
++    void passingBySnackBar.get(snackBar);
+ }
+ 
+ /**

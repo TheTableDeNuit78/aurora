@@ -12,16 +12,23 @@ import { getDatabase, initDatabase } from '@iptvnator/shared/database';
 import { getReadOnlyDatabase } from '@iptvnator/shared/database';
 
 // Schema and types
-import { content, categories, playlists, type Content } from '@iptvnator/shared/database';
+import {
+    content,
+    categories,
+    playlists,
+    type Content,
+} from '@iptvnator/shared/database';
 ```
 
 ## Exports
 
 ### Schema (`schema.ts`)
+
 - **Tables**: `playlists`, `categories`, `content`, `recentlyViewed`, `favorites`
 - **Types**: `Playlist`, `Category`, `Content`, `RecentlyViewed`, `Favorite` (and `New*` variants)
 
 ### Connection (`connection.ts`)
+
 - `getDatabase(options?)` - Full read-write access
 - `getReadOnlyDatabase()` - Read-only access for agent queries
 - `initDatabase(options?)` - Initialize with custom options
@@ -29,6 +36,7 @@ import { content, categories, playlists, type Content } from '@iptvnator/shared/
 - `getDatabasePath()` - Get database file path
 
 ### Connection observer (`connection-observer.ts`)
+
 - `setDatabaseConnectionObserver(observer | null)` - Called by `initDatabase` with each connection it opens, before any statement runs on it. The Electron main process registers one only with `IPTVNATOR_PERF_CAPTURE=1`, to count main-thread SQL statements. The module has no runtime dependencies and is also importable as `@iptvnator/shared/database/connection-observer`.
 
 ## Activity-sync storage
@@ -186,9 +194,7 @@ schema through the ALTER list, so it reproduces an upgraded profile's order). Sn
 `src/lib/testing/fixtures/` and are independent of the current schema, so moving
 the index ahead of its column migration makes the 0.19 case fail again.
 
-Run this coverage with `pnpm nx test database --runInBand`. The Electron UI and
-worker upgrade flow is also covered by
-`pnpm nx run electron-backend-e2e:e2e-ci--src/legacy-playlist-migration.e2e.ts`.
+Run this coverage with `pnpm nx test database --runInBand`.
 For an orphaned 0.24 favorites table, initial startup and restart through the
 real Electron UI and worker are covered by
 `pnpm nx run electron-backend-e2e:e2e-ci--src/favorites-legacy.e2e.ts`.

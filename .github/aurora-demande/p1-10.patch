@@ -1,13 +1,13 @@
-diff --git a/apps/web/src/app/services/request-failure-toast.ts b/apps/web/src/app/services/request-failure-toast.ts
-index 85e8ff271..050a211b9 100644
---- a/apps/web/src/app/services/request-failure-toast.ts
-+++ b/apps/web/src/app/services/request-failure-toast.ts
-@@ -61,7 +61,7 @@ const PC_NO_ANSWER = Symbol.for('aurora.pcNoAnswer');
- export function isPcNoAnswer(failure: unknown): boolean {
-     const error = failure as
-         (Record<symbol, unknown> & { status?: unknown }) | null | undefined;
--    return error?.[PC_NO_ANSWER] === true || error?.status === 0;
-+    return error?.status === 0;
- }
- 
- /**
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+index f31d42d36..02008431d 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+@@ -110,7 +110,7 @@ export class WebPlayerLiveAutoFormat {
+             status > 599 ||
+             // Key/license requests must never cause a format downgrade.
+             (issue.hls &&
+-                !['manifest', 'level', 'segment'].includes(issue.hls.stage))
++                !['level', 'segment'].includes(issue.hls.stage))
+         )
+             return false;
+         this.state.set({ ...state, attempted: true, pending: true });

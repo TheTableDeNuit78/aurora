@@ -1,13 +1,13 @@
-diff --git a/apps/web/src/app/services/request-failure-toast.ts b/apps/web/src/app/services/request-failure-toast.ts
-index 85e8ff271..4f0f5a823 100644
---- a/apps/web/src/app/services/request-failure-toast.ts
-+++ b/apps/web/src/app/services/request-failure-toast.ts
-@@ -61,7 +61,7 @@ const PC_NO_ANSWER = Symbol.for('aurora.pcNoAnswer');
- export function isPcNoAnswer(failure: unknown): boolean {
-     const error = failure as
-         (Record<symbol, unknown> & { status?: unknown }) | null | undefined;
--    return error?.[PC_NO_ANSWER] === true || error?.status === 0;
-+    return error?.[PC_NO_ANSWER] === true;
- }
- 
- /**
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+index f3c7ff656..7945b6cf9 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+@@ -402,7 +402,7 @@ export class SerialDetailsPlaybackService {
+         // until the player closes, up to 15 s (the throttle) behind.
+         this.positionWriter.flush();
+         const navigation = this.inlineSeriesNavigation();
+-        if (!navigation?.autoplayEnabled || !navigation.canNext) {
++        if (!navigation?.canNext) {
+             return;
+         }
+         this.playNextEpisode();

@@ -1,25 +1,14 @@
-diff --git a/apps/web/src/app/services/request-failure-toast.ts b/apps/web/src/app/services/request-failure-toast.ts
-index 85e8ff271..63f44a198 100644
---- a/apps/web/src/app/services/request-failure-toast.ts
-+++ b/apps/web/src/app/services/request-failure-toast.ts
-@@ -17,6 +17,7 @@ import { isProviderHttpErrorMessage } from '@iptvnator/shared/interfaces/provide
- export { isHostUnreachableMessage } from '@iptvnator/shared/interfaces/host-unreachable';
- 
- type Toasts = Pick<LazySnackBar, 'open'>;
-+// Un changement sans effet : le serveur ouvert se recompile.
- 
- /** A portal that did not answer in time: axios's, the system's, the PC's. */
- const PORTAL_TIMEOUT =
-diff --git a/apps/web/src/index.html b/apps/web/src/index.html
-index 818f7527e..15a4b7713 100644
---- a/apps/web/src/index.html
-+++ b/apps/web/src/index.html
-@@ -96,7 +96,7 @@
-         <div id="initial-splash" role="status" aria-label="Chargement d’Aurora">
-             <span class="splash-mark">Aurora</span>
-             <span class="splash-spinner" aria-hidden="true"></span>
--            <form>
-+            <form action="/">
-                 <p>
-                     C’est plus long que d’habitude. Vérifie que ton PC est
-                     allumé, avec Aurora ouverte, et ta connexion.
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-up-next.ts b/libs/ui/playback/src/lib/player-controls/controls-up-next.ts
+index 3586e4845..5e67e0d33 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-up-next.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-up-next.ts
+@@ -93,8 +93,7 @@ export class ControlsUpNext {
+             // countdown would promise one. Autoplay replaces the playback.
+             state.status === 'ended' ||
+             !this.deps.capabilities().seriesNavigation ||
+-            !this.deps.showControls() ||
+-            this.deps.settingsOpen()
++            !this.deps.showControls()
+         ) {
+             return null;
+         }

@@ -1,13 +1,13 @@
-diff --git a/apps/web/src/app/services/request-failure-toast.ts b/apps/web/src/app/services/request-failure-toast.ts
-index 85e8ff271..e2f2e4766 100644
---- a/apps/web/src/app/services/request-failure-toast.ts
-+++ b/apps/web/src/app/services/request-failure-toast.ts
-@@ -89,7 +89,7 @@ export function isProviderNotAnswering(failure: unknown): boolean {
-  * own words (`PROVIDER_HTTP_ERROR_MESSAGE`).
-  */
- export function isProviderAnswerError(failure: unknown): boolean {
--    return isProviderHttpErrorMessage(
-+    return !failure && isProviderHttpErrorMessage(
-         (failure as { message?: unknown } | null)?.message
-     );
- }
+diff --git a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+index 87731f384..ea232f3e6 100644
+--- a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
++++ b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+@@ -86,7 +86,7 @@ export function watchDetailFailure(
+ 
+     effect((onCleanup) => {
+         const now = cause();
+-        if (now === null || now === 'failed') return;
++        if (now !== 'failed') return;
+         const askAgain = () => {
+             // Quiet: no toast every 15 s — the sheet's line says why.
+             if (!retry.pending())

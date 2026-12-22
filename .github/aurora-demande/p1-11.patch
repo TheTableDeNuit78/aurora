@@ -1,13 +1,13 @@
-diff --git a/apps/web/src/app/services/request-failure-toast.ts b/apps/web/src/app/services/request-failure-toast.ts
-index 85e8ff271..4f0f5a823 100644
---- a/apps/web/src/app/services/request-failure-toast.ts
-+++ b/apps/web/src/app/services/request-failure-toast.ts
-@@ -61,7 +61,7 @@ const PC_NO_ANSWER = Symbol.for('aurora.pcNoAnswer');
- export function isPcNoAnswer(failure: unknown): boolean {
-     const error = failure as
-         (Record<symbol, unknown> & { status?: unknown }) | null | undefined;
--    return error?.[PC_NO_ANSWER] === true || error?.status === 0;
-+    return error?.[PC_NO_ANSWER] === true;
- }
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 64487733f..1802a190b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -373,7 +373,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         this.hlsRecovery = null;
+         const hls = this.hls;
+         this.hls = null;
+-        hls?.destroy();
++        void hls;
+     }
  
- /**
+     private getShakaSession(): ShakaVideoSession {
