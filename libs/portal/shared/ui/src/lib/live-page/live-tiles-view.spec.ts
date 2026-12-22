@@ -31,7 +31,11 @@ describe('injectLiveLanguage (the language Direct names countries in)', () => {
 describe('createLiveTilesView (the old grid / list switch of Direct)', () => {
     beforeEach(() => localStorage.clear());
 
-    it('starts on the tiles, as the old `defaultView="grid"`, and keeps the list for Direct apart, under its own key', () => {
+    it('starts on the tiles, as the old `defaultView="grid"`', () => {
+        expect(createLiveTilesView().view()).toBe('grid');
+    });
+
+    it('keeps the list for Direct apart, under its own key', () => {
         localStorage.setItem('aurora-catalog-view-vod', 'list');
         const first = createLiveTilesView();
         expect(first.view()).toBe('grid');

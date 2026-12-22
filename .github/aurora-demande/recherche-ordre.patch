@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -801,7 +801,7 @@ export async function searchContent(
+                     )
+                 )
+                 .orderBy(
+-                    desc(sql<number>`(${and(...typed.conditions)})`),
++                    asc(sql<number>`(${and(...typed.conditions)})`),
+                     asc(schema.content.type),
+                     asc(schema.content.id)
+                 )

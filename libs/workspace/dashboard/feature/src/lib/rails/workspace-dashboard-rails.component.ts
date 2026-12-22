@@ -489,7 +489,9 @@ export class WorkspaceDashboardRailsComponent {
                 // Out of « Reprendre », still a seed of « Parce que vous
                 // avez regardé… » (Hugo, 18 Nov 2026 at 02:23).
                 this.recommendationsService.keepAsSeeds([item]);
-                this.removeRecentCard(item);
+                this.runContinueWatchingMutation(() =>
+                    this.data.removeGlobalRecentItem(item)
+                );
                 break;
         }
     }
@@ -508,21 +510,8 @@ export class WorkspaceDashboardRailsComponent {
         if (!item) {
             return;
         }
-        this.removeRecentCard(item);
-    }
-
-    /**
-     * One title's ⋮: its card leaves at once, as « Tout retirer » empties
-     * the row (5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4) — it waited for the
-     * write, then for the whole history read again. A removal that cannot be
-     * written gives it back, and says so.
-     */
-    private removeRecentCard(item: GlobalRecentItem): void {
-        this.data.holdGlobalRecentItems([item]);
         this.runContinueWatchingMutation(() =>
-            this.data
-                .removeGlobalRecentItem(item)
-                .finally(() => this.data.releaseGlobalRecentItems([item]))
+            this.data.removeGlobalRecentItem(item)
         );
     }
 

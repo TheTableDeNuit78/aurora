@@ -1,66 +1,74 @@
 {
- "source": "af6ffd1b9850019bc8ed8ae6a47acacdbbbdc9d4",
+ "source": "494a84332e403536d3af8f2641a2e284b2343feb",
  "lots": [
-  "f4",
-  "petits.json"
+  "f3",
+  "recherche.json"
  ],
- "base": "8c41bd7456b7f66964b604dfb60aa5877f450785",
- "copie": "f4",
+ "base": "e6640758efd536f17bfb628a9380efb23d287b47",
+ "copie": "f3",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts"
   ],
   "fausses": [
    {
-    "id": "vu-accueil-00",
+    "id": "recherche-sans-index",
     "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "drops a title the user marks as watched at the click, gives it back when the write is refused, and moves a series on",
+    "tombe": "keeps the titles written as typed",
     "dit": ""
    },
    {
-    "id": "vu-accueil-01",
+    "id": "recherche-mot-compose",
     "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "drops a title the user marks as watched at the click, gives it back when the write is refused, and moves a series on",
+    "tombe": "keeps the titles written as typed",
     "dit": ""
    },
    {
-    "id": "vu-accueil-02",
+    "id": "recherche-sans-borne",
     "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "drops a title the user marks as watched at the click, gives it back when the write is refused, and moves a series on",
+    "tombe": "keeps the titles written as typed",
     "dit": ""
    },
    {
-    "id": "vu-accueil-03",
+    "id": "recherche-un-mot-perdu",
     "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "drops a title the user marks as watched at the click, gives it back when the write is refused, and moves a series on",
+    "tombe": "keeps the titles written as typed",
     "dit": ""
    },
    {
-    "id": "vu-accueil-04",
+    "id": "recherche-ordre",
     "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "drops a title the user marks as watched at the click, gives it back when the write is refused, and moves a series on",
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
+   },
+   {
+    "id": "recherche-index-pas-entier",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the titles written as typed",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-playback-positions.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts"
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.ts"
   ]
  }
 }

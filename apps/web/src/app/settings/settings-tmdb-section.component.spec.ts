@@ -213,6 +213,13 @@ describe('SettingsTmdbSectionComponent', () => {
         expect(queryByTestId('tmdb-m3u-vod-details')).toBeNull();
     });
 
+    it('sizes the cache as soon as the section page opens', async () => {
+        await settle();
+
+        expect(getStats).toHaveBeenCalledTimes(1);
+        expect(queryByTestId('tmdb-cache-size')?.textContent).toContain('42');
+    });
+
     // 3R-POIDS-FICHIER-EN-FRANCAIS-F5: it wrote « 2.0 KB » on a French screen.
     it('writes the weight of the cache in the language shown', async () => {
         const translate = TestBed.inject(TranslateService);
@@ -242,7 +249,7 @@ describe('SettingsTmdbSectionComponent', () => {
     // question came): clearing sends every card back to the provider's
     // names until TMDB answers again, so it asks first, like « Clear EPG
     // data ».
-    it('sizes the cache as soon as its page opens, asks before clearing, and clears nothing until the answer', async () => {
+    it('asks before clearing, and clears nothing until the answer', async () => {
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation(
             'en',
@@ -258,8 +265,6 @@ describe('SettingsTmdbSectionComponent', () => {
             true
         );
         await settle();
-        expect(getStats).toHaveBeenCalledTimes(1);
-        expect(queryByTestId('tmdb-cache-size')?.textContent).toContain('42');
 
         clearButton().click();
         await fixture.whenStable();

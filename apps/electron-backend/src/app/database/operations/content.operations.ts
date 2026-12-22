@@ -56,6 +56,12 @@ export { scoreSearchTextMatch } from './content-search.util';
 
 /** The rows one account search reads before its ranking keeps 50. */
 const SEARCH_CANDIDATE_LIMIT = 200;
+/**
+ * The titles a search reads through the index alone (`selectThroughIndex`).
+ * On a 153 344-title account, 92 three-letter strings of 10 495 have more
+ * than 2 000 (22 Dec 2026): years, « the », « ing »…
+ */
+const INDEX_SEARCH_LIMIT = 2_500;
 
 /**
  * Per-word title conditions, AND-ed by the caller. A word's condition is the
@@ -86,6 +92,12 @@ const SEARCH_CANDIDATE_LIMIT = 200;
  * (« l'homme » → « l’homme »), and for a short first word typed without its
  * accent at the start of a name (« a l'homme » → « À l'homme »): a term
  * with any of them sets `foldsAccents` too.
+ *
+ * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
+ * joined word's intact spelling (« a&e ») is the typed pass's alone.
+ * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
+ * together (« the lion » never reads every « the »); `otherConditions`: the
+ * rest of its conditions, once those titles are known.
  */
 function buildContentTitleSearchConditions(
     searchTerm: string,
@@ -100,7 +112,9 @@ function buildContentTitleSearchConditions(
         buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
             buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
 
-    const conditions = getSearchWordPlans(searchTerm)
+    const plans = getSearchWordPlans(searchTerm);
+    const indexedWords: string[] = [];
+    const otherConditions = plans
         .map((plan) => {
             const tokenConditions = plan.tokenGroups
                 .map((tokens) => {
@@ -117,6 +131,10 @@ function buildContentTitleSearchConditions(
                               : buildContentTitleFtsTokenMatchQuery(tokens);
                     if (wordMatchQuery) {
                         foldsAccents = true;
+                        if (pass === 'folded' && plan.compound === null) {
+                            indexedWords.push(wordMatchQuery);
+                            return undefined;
+                        }
                         if (pass === 'folded') {
                             return sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`;
                         }
@@ -181,7 +199,19 @@ function buildContentTitleSearchConditions(
                 : or(tokenArm, ...compoundConditions);
         })
         .filter((condition) => condition !== undefined);
-    return { conditions, foldsAccents };
+    const wordsMatchQuery = indexedWords.join(' AND ');
+    return {
+        conditions: wordsMatchQuery
+            ? [
+                  sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordsMatchQuery})`,
+                  ...otherConditions,
+              ]
+            : otherConditions,
+        otherConditions,
+        wordsMatchQuery,
+        foldsAccents,
+        withinFolded: plans.every((plan) => plan.compound === null),
+    };
 }
 
 export type GlobalRecentlyAddedKind = 'all' | 'vod' | 'series';
@@ -725,7 +755,64 @@ export async function searchContent(
     // then those found only without their accents, in the places left. One
     // unordered query for both let SQLite fill all 50 places of « noel » with
     // « Noël » and drop its 26 « Noel ».
+    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass reads every title
+    // of the account, the folded one only those the index gives. When the
+    // index holds all the typed pass can find, those titles are the whole
+    // answer: the ones written as typed first, then the others, each in the
+    // order both passes read them (type, then row). A word of too many titles
+    // (« the », 23 459) keeps both passes: the first finds its places at
+    // once, where all of them would be read and sorted here.
+    const selectThroughIndex = async () => {
+        if (!typed.withinFolded) return null;
+        const folded = buildContentTitleSearchConditions(
+            searchTerm,
+            'fts',
+            'folded'
+        );
+        if (!folded.wordsMatchQuery) return null;
+        try {
+            // An index that could not be rebuilt at open (a full disk) is
+            // empty, or holds « Noël » under its accent only. The table that
+            // folds is created and filled in one transaction (connection.ts,
+            // `upgradeContentTitleFtsTokenizer`): it alone holds every title.
+            const [index] = (await db.all(
+                sql`SELECT sql LIKE '%remove_diacritics%' AS whole FROM sqlite_master WHERE type = 'table' AND name = 'content_title_fts'`
+            )) as { whole: number }[];
+            if (!index?.whole) return null;
+            const found = (await db.all(
+                sql`SELECT rowid AS id FROM content_title_fts WHERE content_title_fts MATCH ${folded.wordsMatchQuery} LIMIT ${INDEX_SEARCH_LIMIT + 1}`
+            )) as { id: number }[];
+            if (found.length > INDEX_SEARCH_LIMIT) return null;
+            if (found.length === 0) return [];
+            const ids = JSON.stringify(found.map(({ id }) => id));
+            return await db
+                .select(selectContentFields())
+                .from(schema.content)
+                .innerJoin(
+                    schema.categories,
+                    eq(schema.content.categoryId, schema.categories.id)
+                )
+                .where(
+                    and(
+                        ...sourceConditions,
+                        sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
+                        ...folded.otherConditions,
+                        ...filterConditions
+                    )
+                )
+                .orderBy(
+                    desc(sql<number>`(${and(...typed.conditions)})`),
+                    asc(schema.content.type),
+                    asc(schema.content.id)
+                )
+                .limit(SEARCH_CANDIDATE_LIMIT);
+        } catch {
+            return null;
+        }
+    };
     const selectOwnNames = async () => {
+        const indexed = await selectThroughIndex();
+        if (indexed) return indexed;
         let asTyped;
         try {
             asTyped = await selectCandidates(

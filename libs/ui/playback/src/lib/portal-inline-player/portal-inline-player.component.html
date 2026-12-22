@@ -217,7 +217,6 @@
     <app-fullscreen-episode-panel
         [seasons]="episodePanel.seasons()"
         [open]="open()"
-        (seasonPrefetch)="episodePanelSeasonPrefetch.emit($event)"
         (seasonSelected)="episodePanelSeasonSelected.emit($event)"
         (episodeSelected)="onPanelEpisodeSelected($event, close)"
     />

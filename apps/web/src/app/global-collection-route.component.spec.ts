@@ -117,6 +117,12 @@ describe('GlobalCollectionDetailHostComponent', () => {
         );
     });
 
+    it('renders nothing until an item arrives', async () => {
+        await stabilize();
+
+        expect(queryDetail()).toBeNull();
+    });
+
     it.each(['xtream', 'stalker'] as const)(
         'keeps the detail skeleton visible while the %s module loads',
         async (sourceType) => {
@@ -154,9 +160,7 @@ describe('GlobalCollectionDetailHostComponent', () => {
         }
     );
 
-    it('renders nothing until an item arrives, nor for a source without a collection detail component', async () => {
-        await stabilize();
-        expect(queryDetail()).toBeNull();
+    it('ignores sources without a collection detail component', async () => {
         fixture.componentInstance.item.set({
             ...xtreamSeriesItem,
             uid: 'm3u::pl-1::vod:1',

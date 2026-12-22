@@ -4,7 +4,6 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     type AutoSeasonContext,
-    openingSeasonKey,
     resolveAutoSelectedSeason,
 } from './season-auto-select.util';
 
@@ -78,38 +77,6 @@ function context(
         ...overrides,
     };
 }
-
-// 5-FICHES-SAISON-OUVERTE-AVANT-F4: asked ahead for the season the sheet
-// opens on, so the same answer as the container's, from the same rows.
-describe('openingSeasonKey', () => {
-    const { seasons } = context({ '0': ['1'], '1': ['11'], '2': ['21', '22'] });
-
-    it.each([
-        {
-            what: 'never played: the first one, past the extras',
-            rows: [],
-            key: '1',
-        },
-        { what: 'under way', rows: [inProgress(21)], key: '2' },
-        { what: 'its first one watched', rows: [watched(11)], key: '2' },
-        {
-            what: 'all watched: the last one',
-            rows: [watched(11), watched(21), watched(22)],
-            key: '2',
-        },
-        { what: 'extras alone played', rows: [inProgress(1)], key: '1' },
-    ])('$what', ({ rows, key }) => {
-        expect(openingSeasonKey(seasons, rows)).toBe(key);
-    });
-
-    it('takes what a provider answers: no season, or one that is no list', () => {
-        expect(openingSeasonKey(undefined, [])).toBeUndefined();
-        expect(openingSeasonKey({}, [])).toBeUndefined();
-        expect(
-            openingSeasonKey({ '1': {} as never, '2': seasons['2'] }, [])
-        ).toBe('2');
-    });
-});
 
 describe('resolveAutoSelectedSeason', () => {
     it('returns undefined without season keys', () => {

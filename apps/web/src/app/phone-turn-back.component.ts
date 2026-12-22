@@ -5,7 +5,6 @@ import {
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
-import { startPhoneBackCloses } from './phone-back-closes';
 
 /**
  * 3R-TEL-VERTICAL-F5 (Hugo, 8 Dec 2026 at 13:04: « pour le téléphone,
@@ -17,9 +16,6 @@ import { startPhoneBackCloses } from './phone-back-closes';
  * `TOUCH_PHONE_LANDSCAPE_MEDIA` (its sheet, not encapsulated: its `:has()`
  * hides it under the phone's big player, a film lies down). Hidden from
  * screen readers: the page under it is still the one read.
- *
- * The one piece a phone alone fetches, so what a phone alone needs starts
- * here too: Android's back closes what is open (`startPhoneBackCloses`).
  */
 @Component({
     selector: 'app-phone-turn-back',
@@ -38,8 +34,4 @@ import { startPhoneBackCloses } from './phone-back-closes';
     host: { 'aria-hidden': 'true' },
     imports: [MatIcon, TranslatePipe],
 })
-export class PhoneTurnBackComponent {
-    constructor() {
-        startPhoneBackCloses();
-    }
-}
+export class PhoneTurnBackComponent {}
