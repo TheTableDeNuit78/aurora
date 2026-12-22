@@ -7,20 +7,26 @@ import {
 } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
-import { CoverSize, Theme } from '@iptvnator/shared/interfaces';
+import { CoverSize } from '@iptvnator/shared/interfaces';
+import { MiniPlayerKeepClearDirective } from '@iptvnator/ui/components/mini-player-keep-clear';
 import { sectionOfSettingsPath } from './settings-change-tracking';
 import type { SettingsLook } from './settings-form.facade';
-import { CoverSizeOption, ThemeOption } from './settings.models';
+import { CoverSizeOption } from './settings.models';
 
 /**
  * Staged edits that all belong to Appearance are a trial (mock-up
  * reglages.html, frame 3, idea 1): the save bar becomes this panel beside
- * the Appearance cards. Anything staged elsewhere keeps the bar.
+ * the Appearance cards. Anything staged elsewhere keeps the bar — and the
+ * top bar's order too (4-20): the panel previews covers, never the bar.
  */
 export function isAppearanceTrial(paths: readonly string[]): boolean {
     return (
         paths.length > 0 &&
-        paths.every((path) => sectionOfSettingsPath(path) === 'appearance')
+        paths.every(
+            (path) =>
+                sectionOfSettingsPath(path) === 'appearance' &&
+                path !== 'barOrder'
+        )
     );
 }
 
@@ -46,7 +52,7 @@ const PREVIEW_COVERS: readonly { art: string; progress: number }[] = [
 ];
 
 interface TrialPart {
-    path: 'theme' | 'coverSize' | 'showCoverTitles';
+    path: 'coverSize' | 'showCoverTitles';
     /** Translation key of the staged value's name */
     staged: string;
     /** Translation key of the saved value's name */
@@ -56,13 +62,11 @@ interface TrialPart {
 /**
  * The trial of frame 3: the Home page drawn with the staged look, then
  * « Essai : X » with « Garder » (Save) and « Revenir à Y » (Discard). The
- * theme is already applied to the whole app while it is staged (IPTVnator's
- * live preview), so the note says what « Revenir » brings back instead of
- * the mock-up's « l'app reste en Iris ».
+ * app keeps its saved look until « Garder », as the note says.
  */
 @Component({
     selector: 'app-settings-trial-panel',
-    imports: [TranslateModule],
+    imports: [MiniPlayerKeepClearDirective, TranslateModule],
     templateUrl: './settings-trial-panel.component.html',
     styleUrl: './settings-trial-panel.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,28 +77,19 @@ export class SettingsTrialPanelComponent {
     readonly form = input.required<FormGroup>();
     /** The look as last saved: what « Revenir » brings back */
     readonly saved = input.required<SettingsLook>();
-    readonly themeOptions = input.required<readonly ThemeOption[]>();
     readonly coverSizeOptions = input.required<readonly CoverSizeOption[]>();
     readonly canSave = input(true);
     readonly revert = output<void>();
 
-    /** What is in trial, theme first, as the cards read. */
+    /** What is in trial, in the order of the cards. */
     readonly parts = computed<TrialPart[]>(() => {
         const paths = new Set(this.paths());
         const staged = this.form().getRawValue() as {
-            theme: Theme;
             coverSize: CoverSize;
             showCoverTitles: boolean;
         };
         const saved = this.saved();
         const parts: TrialPart[] = [];
-        if (paths.has('theme')) {
-            parts.push({
-                path: 'theme',
-                staged: this.themeKey(staged.theme),
-                saved: this.themeKey(saved.theme),
-            });
-        }
         if (paths.has('coverSize')) {
             parts.push({
                 path: 'coverSize',
@@ -111,11 +106,6 @@ export class SettingsTrialPanelComponent {
         }
         return parts;
     });
-
-    /** The saved theme's name while the theme is in trial */
-    readonly savedThemeKey = computed(
-        () => this.parts().find((part) => part.path === 'theme')?.saved ?? null
-    );
 
     /** « Revenir à Y » names Y when one thing is in trial. */
     readonly revertToKey = computed(() => {
@@ -139,13 +129,6 @@ export class SettingsTrialPanelComponent {
                 .showCoverTitles !== false
         );
     });
-
-    private themeKey(theme: Theme): string {
-        return (
-            this.themeOptions().find((option) => option.value === theme)
-                ?.labelKey ?? `THEMES.${theme}`
-        );
-    }
 
     private coverSizeKey(size: CoverSize): string {
         return (

@@ -309,6 +309,8 @@
                         [historyItems]="model().history"
                         [pendingIds]="pendingIds()"
                         [rateOf]="rateOf"
+                        [canMove]="canMove()"
+                        [waitsBehindActive]="waitsBehindActive()"
                         (itemAction)="runAction($event)"
                         (openRequested)="openInLibrary($event)"
                         (offlineRequested)="openOfflineDetail($event)"

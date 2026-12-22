@@ -1,3 +1,7 @@
+import {
+    HEARD_FRENCH_LABEL,
+    isLabelledHeardFrench,
+} from './heard-french-label.util';
 import { PROVIDER_PIPE_CLASS } from './title-normalization.util';
 
 /**
@@ -291,12 +295,16 @@ export function unambiguousCategoryLanguage(
  * The stream's own title prefix is the more specific signal and wins; the
  * category-derived language stands in only when the title says nothing. Both
  * are guesses — this feeds the filter select and the copy-row chip, never a
- * ranking decision.
+ * ranking decision. A copy heard in French wears « FR » here too, as on its
+ * card and its sheet (`isLabelledHeardFrench`, Hugo, 20 Dec 2026 at 01:55:
+ * « changer l'étiquette en français ») — the one « N'afficher que le
+ * français » hides beside the open film above all (C614 A).
  */
 export function vodSourceLanguage(source: {
     rawTitle?: string | null;
     categoryLanguage?: string | null;
 }): string | null {
+    if (isLabelledHeardFrench(source.rawTitle)) return HEARD_FRENCH_LABEL;
     return (
         titleLanguagePrefix(source.rawTitle) ?? source.categoryLanguage ?? null
     );

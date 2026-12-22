@@ -43,7 +43,6 @@ interface ConfirmConfig {
 }
 
 interface ExpectedDownloadsComponent {
-    readonly activeCount: () => number;
     readonly categories: () => readonly XtreamCategory[];
     readonly model: () => {
         readonly active: readonly { readonly item: DownloadItem }[];
@@ -290,8 +289,6 @@ describe('DownloadsComponent', () => {
                         'Recover any needed content at {{path}}, remove that recovery copy, then try again.',
                     COPY_PATH: 'Copy recovery path',
                 },
-                ACTIVE_COUNT: '{{count}} active',
-                TRACKED_DOWNLOADS: 'Tracked downloads',
                 CHANGE_FOLDER: 'Change folder',
                 CLEAR_FINISHED: 'Clear finished',
                 FILTER: {
@@ -516,7 +513,7 @@ describe('DownloadsComponent', () => {
         // « En cours » lists 2 and 3; the finished 1 is « Sur le disque ».
         expect(chip('all')?.count).toBe(2);
         expect(chip('in-progress')?.count).toBe(1);
-        expect(component.activeCount()).toBe(1);
+        expect(component.model().activeCount).toBe(1);
         expect(
             (fixture.nativeElement as HTMLElement).querySelector(
                 '[data-test-id="downloads-filter-recording"]'

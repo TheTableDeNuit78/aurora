@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { LIVE_ASKED_STORAGE_PREFIX } from '@iptvnator/portal/xtream/muted-titles';
+import { NetworkStatusService } from '@iptvnator/services';
+import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
-import { playlist, sampleChannel } from './live-stream-layout-stubs.spec-data';
+import { sampleChannel } from './live-stream-layout-stubs.spec-data';
 
 /** Lets the `.then` after `moveOn` run. */
 const settle = async () => {
@@ -25,31 +26,25 @@ const belgian = channel(301, 'BE - FRANCE 2 HD', 'France2.fr');
 const african = channel(311, 'AF - FRANCE 2');
 const tf1 = channel(401, 'FR - TF1 HD');
 
-/** The channels the app saw answer of late, as the sweep keeps them. */
-function answered(...ids: number[]) {
-    localStorage.setItem(
-        `${LIVE_ASKED_STORAGE_PREFIX}${playlist.id}`,
-        JSON.stringify(ids.map((id) => [id, Date.now()]))
-    );
-}
-
 // C235 b and C236 a (Hugo, 30 Nov 2026 at 17:59, 18:07 and 18:12): one
-// channel's versions — its name without the country nor the quality. A ⚠
-// channel whose version in its own country plays starts it in its place;
-// another country is only offered.
-describe('Direct plays a ⚠ channel’s version that plays', () => {
-    const { emptyList, mutedLive, mutedTitles, restoreElectron, xtreamStore } =
-        setupLiveStreamLayoutNativeFixture();
+// channel's versions — its name without the country nor the quality. A
+// channel that just failed, whose version in its own country played, starts
+// it in its place; another country is only offered.
+describe('Direct plays the version that plays, for a channel that just failed', () => {
+    const {
+        emptyList,
+        knownToFail,
+        knownToPlay,
+        restoreElectron,
+        startOf,
+        xtreamStore,
+    } = setupLiveStreamLayoutNativeFixture();
 
-    afterEach(() => {
-        restoreElectron();
-        localStorage.removeItem(`${LIVE_ASKED_STORAGE_PREFIX}${playlist.id}`);
-    });
+    afterEach(restoreElectron);
 
     function open(rows: readonly unknown[]) {
         emptyList.set([...rows]);
-        // « Tout », as the real store gives it: where the checker's service
-        // (3R-T1) reads each channel's versions for the ⚠ it shows.
+        // « Tout », as the real store gives it.
         xtreamStore.liveRootContent.mockReturnValue([...rows]);
         xtreamStore.constructStreamUrl.mockImplementation(
             (...args: unknown[]) =>
@@ -67,9 +62,9 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
                 (button.nativeElement as HTMLElement).textContent?.trim()
             );
 
-    it('starts the version of its own country that answered, under the channel’s tile', () => {
-        mutedLive.set(new Set([france2.xtream_id, france2Hevc.xtream_id]));
-        answered(france2Hd.xtream_id, belgian.xtream_id);
+    it('starts the version of its own country that played, under the channel’s tile', () => {
+        knownToFail(france2.xtream_id, france2Hevc.xtream_id);
+        knownToPlay(france2Hd.xtream_id, belgian.xtream_id);
         const { fixture, component } = open([
             france2,
             belgian,
@@ -100,59 +95,61 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
         expect(bar(fixture)).toEqual([]);
     });
 
-    it('takes the ⚠ off a channel whose version in its own country plays, in every list', () => {
-        // C236 a: France 2 FHD has a French version that answered — no ⚠;
-        // « AF - FRANCE 2 » has none in its country — its ⚠ stays.
-        mutedLive.set(new Set([france2.xtream_id, african.xtream_id]));
-        answered(france2Hd.xtream_id, belgian.xtream_id);
-        const { fixture } = open([france2, france2Hd, belgian, african, tf1]);
+    it('starts France’s version on its guide for a Belgian channel that just failed, under the channel’s tile (C330 b)', () => {
+        knownToFail(belgian.xtream_id);
+        knownToPlay(france2Hd.xtream_id);
+        const { fixture, component } = open([belgian, france2, france2Hd]);
+        component.playLive(belgian, true);
         fixture.detectChanges();
 
-        const lists = fixture.debugElement
-            .queryAll(By.css('app-grid-list, app-portal-channels-list'))
-            .map(
-                (list) =>
-                    (
-                        list.componentInstance as {
-                            mutedIds: () => ReadonlySet<string> | null;
-                        }
-                    ).mutedIds() ?? new Set<string>()
-            );
-        expect(lists.length).toBeGreaterThan(0);
-        for (const shown of lists) {
-            expect(shown.has(String(france2.xtream_id))).toBe(false);
-            expect(shown.has(String(african.xtream_id))).toBe(true);
-        }
+        expect(component.activePlayback()).toEqual(
+            expect.objectContaining({
+                streamUrl: urlOf(france2Hd.xtream_id),
+                title: 'BE - FRANCE 2 HD',
+                isLive: true,
+            })
+        );
+        expect(component['activeGuideItem']()).toBe(belgian);
+        expect(bar(fixture)).toEqual([]);
     });
 
-    it('gives a verdict to the stream it was read on, never to the channel clicked', () => {
-        mutedLive.set(new Set([france2.xtream_id]));
-        answered(france2Hd.xtream_id);
+    it('hands a refused Belgian channel to France’s on its guide, under its tile (C330 b)', async () => {
+        const { fixture, component } = open([belgian, france2Hd]);
+        component.playLive(belgian, true);
+        fixture.detectChanges();
+
+        component.onInlinePlaybackFailed('network-error');
+        await settle();
+
+        expect(component.activePlayback()?.streamUrl).toBe(
+            urlOf(france2Hd.xtream_id)
+        );
+        expect(component['activeGuideItem']()).toBe(belgian);
+        expect(startOf(belgian.xtream_id)).toBeNull();
+    });
+
+    it('gives what is read to the stream it was read on, never to the channel clicked', async () => {
+        knownToFail(france2.xtream_id);
         const { fixture, component } = open([france2, france2Hd]);
         component.playLive(france2, true);
         fixture.detectChanges();
+        component.onInlinePlaybackFailed('network-error');
+        await settle();
         const playback = component.activePlayback();
-        if (!playback) throw new Error('Nothing plays.');
+        if (playback?.streamUrl !== urlOf(france2Hd.xtream_id))
+            throw new Error('France 2 HD does not play.');
 
         component.onInlinePlaybackStarted(playback);
-        component.onInlinePlaybackStalled();
 
-        // The ⚠ of France 2 FHD stays: its own stream never played.
-        expect(mutedTitles.recordVerdict).not.toHaveBeenCalled();
-        expect(mutedTitles.probeTitle).toHaveBeenCalledWith(
-            'live',
-            playlist.id,
-            france2Hd.xtream_id,
-            urlOf(france2Hd.xtream_id),
-            expect.anything(),
-            expect.objectContaining({ fresh: false })
-        );
+        expect(startOf(france2Hd.xtream_id)).toBe(true);
+        // France 2 FHD's own stream never played.
+        expect(startOf(france2.xtream_id)).toBe(false);
     });
 
     it('never starts a version that is not known to play, nor another country’s', () => {
-        mutedLive.set(new Set([france2.xtream_id]));
-        // Belgium's answered, France's HD was never asked.
-        answered(belgian.xtream_id);
+        knownToFail(france2.xtream_id);
+        // Belgium's played, France's HD was never started.
+        knownToPlay(belgian.xtream_id);
         const { fixture, component } = open([france2, belgian, france2Hd]);
 
         component.playLive(france2, true);
@@ -163,8 +160,8 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
         );
     });
 
-    it('plays a channel without ⚠ as it did, its versions aside', () => {
-        answered(france2Hd.xtream_id);
+    it('plays a channel that did not fail as it did, its versions aside', () => {
+        knownToPlay(france2Hd.xtream_id);
         const { fixture, component } = open([france2, france2Hd]);
 
         component.playLive(france2, true);
@@ -176,9 +173,9 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
         expect(bar(fixture)).toEqual([]);
     });
 
-    it('offers the other versions under the player while the stream playing is ⚠', () => {
-        mutedLive.set(new Set([france2.xtream_id, france2Hevc.xtream_id]));
-        answered(belgian.xtream_id);
+    it('offers the other versions under the player while the stream playing is one that failed', () => {
+        knownToFail(france2.xtream_id, france2Hevc.xtream_id);
+        knownToPlay(belgian.xtream_id);
         const { fixture, component } = open([
             african,
             france2,
@@ -192,7 +189,7 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
         fixture.detectChanges();
 
         // Its own country first, then its guide's, then the others; never
-        // a ⚠ one (HEVC), nor another channel (TF1).
+        // one that failed too (HEVC), nor another channel (TF1).
         expect(bar(fixture)).toEqual([
             'FR - FRANCE 2 HD',
             'BE - FRANCE 2 HD',
@@ -213,15 +210,36 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
         expect(bar(fixture)).toEqual([]);
     });
 
-    it('shows the bar once the channel stops and its provider says ⚠', () => {
+    it('shows the bar once the channel has failed', () => {
         const { fixture, component } = open([france2, belgian]);
         component.playLive(france2, true);
         fixture.detectChanges();
         expect(bar(fixture)).toEqual([]);
 
-        mutedLive.set(new Set([france2.xtream_id]));
+        knownToFail(france2.xtream_id);
         fixture.detectChanges();
 
+        expect(bar(fixture)).toEqual(['BE - FRANCE 2 HD']);
+    });
+
+    it('offers no other version while there is no connection, and again once it is back', () => {
+        const { fixture, component } = open([france2, belgian]);
+        component.playLive(france2, true);
+        knownToFail(france2.xtream_id);
+        fixture.detectChanges();
+        expect(bar(fixture)).toEqual(['BE - FRANCE 2 HD']);
+
+        const online = jest.spyOn(window.navigator, 'onLine', 'get');
+        try {
+            online.mockReturnValue(false);
+            TestBed.inject(NetworkStatusService).check();
+            fixture.detectChanges();
+            expect(bar(fixture)).toEqual([]);
+        } finally {
+            online.mockRestore();
+        }
+        TestBed.inject(NetworkStatusService).check();
+        fixture.detectChanges();
         expect(bar(fixture)).toEqual(['BE - FRANCE 2 HD']);
     });
 
@@ -241,8 +259,8 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
             urlOf(fhd.xtream_id)
         );
         expect(component['activeGuideItem']()).toBe(hevc);
-        // The stream with bytes is not muted: its provider is not asked.
-        expect(mutedTitles.probeTitle).not.toHaveBeenCalled();
+        // The stream has bytes: only its picture does not decode here.
+        expect(startOf(hevc.xtream_id)).toBeNull();
 
         // That one fails too: the HEVC one under another name, last.
         component.onInlinePlaybackFailed('unsupported-codec');
@@ -271,20 +289,17 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
             urlOf(france2Hd.xtream_id)
         );
         expect(component['activeGuideItem']()).toBe(france2);
-        // A version was left: the channel's provider is not asked yet.
-        expect(mutedTitles.probeTitle).not.toHaveBeenCalled();
+        // A version was left: nothing is known of the channel yet.
+        expect(startOf(france2.xtream_id)).toBeNull();
 
-        // It stops too: its own verdict, never the channel's.
+        // It is refused too: what is known of it, never of the channel.
+        const streams = TestBed.inject(PlayingStreamsService);
+        streams.begin(urlOf(france2Hd.xtream_id));
+        streams.refused(urlOf(france2Hd.xtream_id), 404);
         component.onInlinePlaybackFailed('network-error');
         await settle();
-        expect(mutedTitles.probeTitle).toHaveBeenCalledWith(
-            'live',
-            playlist.id,
-            france2Hd.xtream_id,
-            urlOf(france2Hd.xtream_id),
-            expect.anything(),
-            expect.objectContaining({ fresh: true })
-        );
+        expect(startOf(france2Hd.xtream_id)).toBe(false);
+        expect(startOf(france2.xtream_id)).toBeNull();
         // Belgium is never played in its place.
         expect(component.activePlayback()?.streamUrl).toBe(
             urlOf(france2Hd.xtream_id)

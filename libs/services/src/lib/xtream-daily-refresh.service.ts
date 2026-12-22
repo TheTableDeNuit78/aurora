@@ -22,8 +22,36 @@ interface WaitingRestore {
     readonly waiting: DailyRefreshRestore.XtreamWaitingRestore;
 }
 
-/** C207 b (Hugo, 29 Nov 2026): at most once a day per Xtream account. */
-export const XTREAM_DAILY_UPDATE_MS = 24 * 60 * 60 * 1000;
+/**
+ * How long an Xtream account waits after an update read in full: 6 h, four
+ * updates a day (3R-NOUVEAUTES-6H, choice 1 b; Hugo, 1 Dec 2026 at 01:28:
+ * « choix 1 b »). Once a day before (C207 b, 29 Nov 2026). The name stays:
+ * the notes and the rules cite it.
+ */
+export const XTREAM_DAILY_UPDATE_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * 3R-NOUVEAUTES-1H-USAGE (C369 c; Hugo, 5 Dec 2026 at 19:51: « fait C »):
+ * while Hugo uses the app — it opened, he clicked or typed in it, or opened
+ * the dashboard, the films or the series within the last hour —, an
+ * account read in full an hour ago is due again. Left alone, the app keeps
+ * {@link XTREAM_DAILY_UPDATE_MS}. His provider says nothing of a list that
+ * did not change (no ETag, no Last-Modified, no length: read on 5 Dec at
+ * 19:48), so a due account is downloaded whole.
+ */
+export const XTREAM_IN_USE_UPDATE_MS = 60 * 60 * 1000;
+
+/**
+ * Said on `window` each time an account's catalog changed, once its lists
+ * may reload — after `waitBeforeReload`, so never over a playback when the
+ * automatic update hands it one (3R-NOUVEAUTES-NOTIF; Hugo, 1 Dec 2026 at
+ * 01:25: « recharge l'ecran […] asns voir visuel de changement »). The
+ * dashboard's newest-titles rails read again on it
+ * (`connectDashboardRecentlyAdded`). An event rather than this service: the
+ * dashboard is the first screen, and this service stays off its chunk
+ * (R-octets-initiaux). `detail`: `{ playlistId }`.
+ */
+export const XTREAM_CATALOG_CHANGED_EVENT = 'aurora-xtream-catalog-changed';
 
 export type XtreamAccountUpdate =
     /**
@@ -39,11 +67,33 @@ export type XtreamAccountUpdate =
     | {
           status: 'done';
           outcome: XtreamCatalogUpdateOutcome;
-          /** Set when every catalog was read: the next update waits a day. */
+          /**
+           * Set when every catalog was read: the next update waits
+           * {@link XTREAM_DAILY_UPDATE_MS}.
+           */
           updateDate?: number;
           /** Catalogs a list too short for its catalog kept as they were. */
           shrunk: XtreamContentType[];
           /** True when a row or a category changed. */
+          changed: boolean;
+      };
+
+/** What the first import of a new account did (3B-COMPTE-NEUF-PREPARE). */
+export type XtreamNewAccountImport =
+    /**
+     * Not an Xtream account, an update already running (`busy`), or no ticked
+     * catalog left that no import ever filled — or one whose import failed,
+     * stopped or runs: its route takes those (C220 b).
+     */
+    | { status: 'skipped'; reason: 'not-xtream' | 'busy' | 'not-new' }
+    /** An older main process, without the update. */
+    | { status: 'unsupported' }
+    | {
+          status: 'done';
+          outcome: XtreamCatalogUpdateOutcome;
+          /** Set once every ticked catalog is written: the account is ready. */
+          updateDate?: number;
+          /** True when a row or a category was written. */
           changed: boolean;
       };
 
@@ -99,6 +149,22 @@ export function tellOpenCatalogs(
 }
 
 /**
+ * 3R-NOUVEAUTES-NOTIF: the window told an account's catalog changed. What
+ * listens is its own: the update is done.
+ */
+function announceCatalogChanged(playlistId: string): void {
+    try {
+        window.dispatchEvent(
+            new CustomEvent(XTREAM_CATALOG_CHANGED_EVENT, {
+                detail: { playlistId },
+            })
+        );
+    } catch {
+        // Nothing to undo here.
+    }
+}
+
+/**
  * The account's catalogs updated by difference in the main process: it
  * downloads the lists and the worker applies them; only the counts come here.
  * Null where the bridge cannot (an older main process). Here, with the update
@@ -110,6 +176,33 @@ async function updateCatalogInMain(
 ): Promise<XtreamCatalogUpdateOutcome | null> {
     if (typeof window.electron?.xtreamUpdateCatalog !== 'function') return null;
     return window.electron.xtreamUpdateCatalog(request);
+}
+
+/** The account's lists to download: its addresses, its login, its agent. */
+function catalogRequest(
+    playlist: PlaylistMeta & {
+        serverUrl: string;
+        username: string;
+        password: string;
+    },
+    types: XtreamContentType[],
+    acceptShrunk: XtreamContentType[] = []
+): XtreamCatalogUpdateRequest {
+    return {
+        playlistId: playlist._id,
+        types,
+        url: playlist.serverUrl,
+        fallbackUrls: xtreamServerCandidates(
+            playlist.serverUrl,
+            playlist.backupServerUrls
+        ).slice(1),
+        username: playlist.username,
+        password: playlist.password,
+        ...(playlist.userAgent?.trim()
+            ? { userAgent: playlist.userAgent.trim() }
+            : {}),
+        ...(acceptShrunk.length ? { acceptShrunk } : {}),
+    };
 }
 
 /**
@@ -138,29 +231,19 @@ export class XtreamDailyRefreshService {
     } | null>(null);
     /** The last account whose catalog changed: open lists read it again. */
     readonly changed = this.changedState.asReadonly();
-    private readonly listeners = new Set<
-        (update: XtreamAccountUpdated) => void
-    >();
 
     /**
-     * Told each update that wrote its account's day or changed its catalog,
-     * once written, after the open account has taken it
-     * (`tellOpenCatalogs`); a changed one given a `waitBeforeReload`, once
-     * that wait is over. Returns the way to stop listening.
+     * `period`: {@link XTREAM_DAILY_UPDATE_MS}, or
+     * {@link XTREAM_IN_USE_UPDATE_MS} while Hugo uses the app.
      */
-    observeUpdates(
-        listener: (update: XtreamAccountUpdated) => void
-    ): () => void {
-        this.listeners.add(listener);
-        return () => {
-            this.listeners.delete(listener);
-        };
-    }
-
-    isDue(playlist: PlaylistMeta, now = Date.now()): boolean {
+    isDue(
+        playlist: PlaylistMeta,
+        now = Date.now(),
+        period = XTREAM_DAILY_UPDATE_MS
+    ): boolean {
         if (!isXtreamAccountPlaylist(playlist)) return false;
         const last = Number(playlist.updateDate);
-        return !Number.isFinite(last) || now - last >= XTREAM_DAILY_UPDATE_MS;
+        return !Number.isFinite(last) || now - last >= period;
     }
 
     isUpdating(playlistId: string): boolean {
@@ -175,11 +258,10 @@ export class XtreamDailyRefreshService {
      * `waitBeforeReload` (3R-NOUVEAUTES-AUTO, C251 b; Hugo, 1 Dec 2026:
      * « il recharge l'ecran ou il est sauf sil est entrain de lire un
      * film.serieou direct »): what a changed catalog's reload waits for — the
-     * open lists, the listeners and `changed`; the day's update hands it the
-     * end of a playback. The database, the open account's day and the result
-     * come at the same moment as without it, and the account is no longer
-     * « en cours » meanwhile: « Actualiser » stays usable, and reloads at
-     * once, without it.
+     * open lists and `changed`; the day's update hands it the end of a
+     * playback. The database, the open account's day and the result come at
+     * the same moment as without it, and the account is no longer « en cours »
+     * meanwhile: « Actualiser » stays usable, and reloads at once, without it.
      */
     async updateAccount(
         playlist: PlaylistMeta,
@@ -213,21 +295,9 @@ export class XtreamDailyRefreshService {
             const acceptShrunk = types.filter((type) =>
                 options.acceptShrunk?.includes(type)
             );
-            const outcome = await updateCatalogInMain({
-                playlistId: id,
-                types,
-                url: playlist.serverUrl,
-                fallbackUrls: xtreamServerCandidates(
-                    playlist.serverUrl,
-                    playlist.backupServerUrls
-                ).slice(1),
-                username: playlist.username,
-                password: playlist.password,
-                ...(playlist.userAgent?.trim()
-                    ? { userAgent: playlist.userAgent.trim() }
-                    : {}),
-                ...(acceptShrunk.length ? { acceptShrunk } : {}),
-            });
+            const outcome = await updateCatalogInMain(
+                catalogRequest(playlist, types, acceptShrunk)
+            );
             if (!outcome) return { status: 'unsupported' };
             const shrunk: XtreamContentType[] = [];
             let read = true;
@@ -294,8 +364,98 @@ export class XtreamDailyRefreshService {
     }
 
     /**
+     * 3B-COMPTE-NEUF-PREPARE: the ticked catalogs no import ever filled
+     * (`'idle'`), when every other one is `completed`. None while an import
+     * failed, stopped or runs: the account's route takes those (C220 b).
+     */
+    async newCatalogs(playlist: PlaylistMeta): Promise<XtreamContentType[]> {
+        if (!isXtreamAccountPlaylist(playlist)) return [];
+        const fresh: XtreamContentType[] = [];
+        for (const type of normalizeXtreamContentTypes(
+            playlist.xtreamContentTypes
+        )) {
+            const status = await this.db.getXtreamImportStatus(
+                playlist._id,
+                type
+            );
+            if (status === 'idle') fresh.push(type);
+            else if (status !== 'completed') return [];
+        }
+        return fresh;
+    }
+
+    /**
+     * 3B-COMPTE-NEUF-PREPARE (Hugo, 3 Dec 2026 at 19:25: « il doit se faire
+     * direct quand je met ma save ou un nouveau compte »): an account whose
+     * catalogs were never imported — restored by its backup, added by the
+     * phone — imported in the background, without being opened: the main
+     * process downloads its lists, the worker writes each catalog whole
+     * (`importXtreamCatalogFirst`). No loading screen, no toast. Once every
+     * ticked catalog is written, `afterCatalog` (the backup's parked restore,
+     * as the route applies it), then the account's day; the dashboard reads
+     * its rails again ({@link XTREAM_CATALOG_CHANGED_EVENT}). A catalog not
+     * read keeps no status: the next pass tries it again.
+     */
+    async importNewAccount(
+        playlist: PlaylistMeta,
+        options: { readonly afterCatalog?: () => Promise<void> } = {}
+    ): Promise<XtreamNewAccountImport> {
+        const id = playlist._id;
+        if (!isXtreamAccountPlaylist(playlist))
+            return { status: 'skipped', reason: 'not-xtream' };
+        if (this.isUpdating(id)) return { status: 'skipped', reason: 'busy' };
+        this.setUpdating(id, true);
+        try {
+            const types = await this.newCatalogs(playlist);
+            if (types.length === 0)
+                return { status: 'skipped', reason: 'not-new' };
+            const outcome = await updateCatalogInMain(
+                catalogRequest(playlist, types)
+            );
+            if (!outcome) return { status: 'unsupported' };
+            let ready = outcome.types.length === types.length;
+            let changed = false;
+            for (const type of outcome.types) {
+                if (!type.downloaded || !type.applied || type.skipped) {
+                    ready = false;
+                    continue;
+                }
+                if (type.added + type.categoriesAdded > 0) changed = true;
+            }
+            let updateDate: number | undefined;
+            try {
+                if (ready) {
+                    await options.afterCatalog?.();
+                    updateDate = Date.now();
+                    await this.db.updateXtreamPlaylistDetails({
+                        id,
+                        updateDate,
+                    });
+                }
+            } finally {
+                // Written is written: told even when the restore failed.
+                if (changed || updateDate !== undefined)
+                    this.tell({
+                        playlistId: id,
+                        changed,
+                        ...(updateDate === undefined ? {} : { updateDate }),
+                    });
+            }
+            return {
+                status: 'done',
+                outcome,
+                changed,
+                ...(updateDate === undefined ? {} : { updateDate }),
+            };
+        } finally {
+            this.setUpdating(id, false);
+        }
+    }
+
+    /**
      * An update told: `changed` set when its catalog changed, the open
-     * account first, synchronously (R5-cache-vide), then the listeners.
+     * account first, synchronously (R5-cache-vide), then, when it changed,
+     * the window ({@link XTREAM_CATALOG_CHANGED_EVENT}).
      * `dayTold`: the open account already holds the day (`tellOnceWaited`).
      */
     private tell(update: XtreamAccountUpdated, dayTold = false): void {
@@ -311,14 +471,7 @@ export class XtreamDailyRefreshService {
                 ? { playlistId: update.playlistId, changed: update.changed }
                 : update
         );
-        for (const listener of [...this.listeners]) {
-            // A reader that fails is its own: the update is done.
-            try {
-                listener(update);
-            } catch {
-                // Nothing to undo here.
-            }
-        }
+        if (update.changed) announceCatalogChanged(update.playlistId);
     }
 
     /**

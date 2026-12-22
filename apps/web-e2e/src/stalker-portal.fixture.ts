@@ -5,7 +5,12 @@ import {
     getRegisteredProviderUrl,
     interceptProviderTargetRegistration,
 } from './provider-target-route';
-import { openAddPlaylist } from './workspace-bar.helpers';
+import { keepStalkerPortal } from './kept-account.helpers';
+import {
+    expectStalkerPortalAdded,
+    openAddPlaylistWithStalker,
+    STALKER_METHOD,
+} from './stalker-portals.helpers';
 
 /**
  * Mock-portal endpoints, scenario MACs and page helpers of `stalker.e2e.ts`.
@@ -30,9 +35,6 @@ export const BACKEND_PROXY = `${MOCK_SERVER}/stalker`;
 /** Default scenario MAC — balanced catalog, 8 categories, 40 items */
 export const DEFAULT_MAC = '00:1A:79:00:00:01';
 
-/** Minimal scenario MAC — 2 categories, 5 items (edge case testing) */
-export const MINIMAL_MAC = '00:1A:79:00:00:03';
-
 /** Embedded-series MAC — 50% of VOD items carry an embedded series[] array */
 export const EMBEDDED_SERIES_MAC = '00:1A:79:00:00:05';
 
@@ -56,9 +58,7 @@ export const STATIC_CMD_MAC = '00:1A:79:00:00:0A';
 export interface StatefulAuthMacs {
     authenticatedFlow: string;
     loginRequired: string;
-    tokenReuse: string;
     deviceConflict: string;
-    reauthentication: string;
 }
 
 export function getStatefulAuthMacs({
@@ -85,9 +85,7 @@ export function getStatefulAuthMacs({
     return {
         authenticatedFlow: `${workerPrefix}:01`,
         loginRequired: `${workerPrefix}:02`,
-        tokenReuse: `${workerPrefix}:03`,
         deviceConflict: `${workerPrefix}:04`,
-        reauthentication: `${workerPrefix}:05`,
     };
 }
 
@@ -128,23 +126,32 @@ export async function interceptStalkerRequests(page: Page): Promise<void> {
     });
 }
 
-/**
- * Add a Stalker portal via the UI:
- * 1. Click the "add playlist" button to open the unified dialog
- * 2. Select "Stalker" toggle
- * 3. Fill in the form and submit
- */
+/** A Stalker portal, opened on Movies; by its form only on a server's page. */
 export async function addStalkerPortal(
     page: Page,
     options: { name?: string; mac?: string } = {}
 ): Promise<void> {
     const { name = 'Mock Stalker Portal', mac = DEFAULT_MAC } = options;
+    const portal = { title: name, portalUrl: PORTAL_URL, macAddress: mac };
+    if (!(await keepStalkerPortal(page, portal)))
+        await fillStalkerPortalForm(page, options);
+}
 
-    await openAddPlaylist(page);
-    const dialog = page.locator('mat-dialog-container');
-    await expect(dialog).toBeVisible();
-    // v0.22 redesign: tabs were replaced with a flat 5-card radio picker.
-    await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+/**
+ * Add a Stalker portal via the UI:
+ * 1. Open the unified dialog, « Stalker portals » switched on first when
+ *    the dialog does not offer Stalker yet (C546 D)
+ * 2. Select its "Stalker portal" method
+ * 3. Fill in the form and submit
+ */
+export async function fillStalkerPortalForm(
+    page: Page,
+    options: { name?: string; mac?: string } = {}
+): Promise<void> {
+    const { name = 'Mock Stalker Portal', mac = DEFAULT_MAC } = options;
+
+    const dialog = await openAddPlaylistWithStalker(page);
+    await dialog.getByRole('radio', { name: STALKER_METHOD }).click();
 
     await setInputValue(dialog.locator('input#title'), name);
     await setInputValue(dialog.locator('input#portalUrl'), PORTAL_URL);
@@ -156,7 +163,7 @@ export async function addStalkerPortal(
     });
     await expect(addButton).toBeEnabled({ timeout: 10_000 });
     await addButton.click();
-    await expect(dialog).toBeHidden();
+    await expectStalkerPortalAdded(dialog);
     await page.waitForURL(/stalker.*vod/);
 }
 
@@ -182,10 +189,8 @@ export async function addFullStalkerPortal(
         password,
     } = options;
 
-    await openAddPlaylist(page);
-    const dialog = page.locator('mat-dialog-container');
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+    const dialog = await openAddPlaylistWithStalker(page);
+    await dialog.getByRole('radio', { name: STALKER_METHOD }).click();
 
     await setInputValue(dialog.locator('input#title'), name);
     await setInputValue(dialog.locator('input#portalUrl'), FULL_PORTAL_URL);
@@ -206,7 +211,7 @@ export async function addFullStalkerPortal(
     });
     await expect(addButton).toBeEnabled({ timeout: 10_000 });
     await addButton.click();
-    await expect(dialog).toBeHidden();
+    await expectStalkerPortalAdded(dialog);
 
     if (expectContent) {
         await page.waitForURL(/stalker.*vod/, { timeout: 30_000 });

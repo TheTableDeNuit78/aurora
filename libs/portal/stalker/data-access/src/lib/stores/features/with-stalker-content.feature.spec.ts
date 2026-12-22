@@ -32,31 +32,36 @@ const PLAYLIST = {
     isFullStalkerPortal: false,
 } as PlaylistMeta;
 
-const TestContentStore = signalStore(
-    { protectedState: false },
-    withState({
-        currentPlaylist: undefined as PlaylistMeta | undefined,
-        selectedContentType: 'vod' as 'vod' | 'series' | 'itv',
-        selectedCategoryId: undefined as string | null | undefined,
-        searchPhrase: '',
-        page: 0,
-    }),
-    withMethods((store) => ({
-        setCurrentPlaylist(playlist: PlaylistMeta | undefined) {
-            patchState(store, { currentPlaylist: playlist });
-        },
-        setSelectedContentType(type: 'vod' | 'series' | 'itv') {
-            patchState(store, { selectedContentType: type });
-        },
-        setSelectedCategory(id: string | null | undefined) {
-            patchState(store, { selectedCategoryId: id });
-        },
-        setPage(page: number) {
-            patchState(store, { page });
-        },
-    })),
-    withStalkerContent()
-);
+const createTestContentStore = () =>
+    signalStore(
+        { protectedState: false },
+        withState({
+            currentPlaylist: undefined as PlaylistMeta | undefined,
+            selectedContentType: 'vod' as 'vod' | 'series' | 'itv',
+            selectedCategoryId: undefined as string | null | undefined,
+            searchPhrase: '',
+            page: 0,
+        }),
+        withMethods((store) => ({
+            setCurrentPlaylist(playlist: PlaylistMeta | undefined) {
+                patchState(store, { currentPlaylist: playlist });
+            },
+            setSelectedContentType(type: 'vod' | 'series' | 'itv') {
+                patchState(store, { selectedContentType: type });
+            },
+            setSelectedCategory(id: string | null | undefined) {
+                patchState(store, { selectedCategoryId: id });
+            },
+            setPage(page: number) {
+                patchState(store, { page });
+            },
+        })),
+        withStalkerContent()
+    );
+let TestContentStore: ReturnType<typeof createTestContentStore>;
+beforeEach(() => {
+    TestContentStore = createTestContentStore();
+});
 
 /** Request payload the content feature sends through `sendIpcEvent`. */
 interface StalkerIpcRequest {

@@ -9,7 +9,6 @@ import { DialogService } from '@iptvnator/ui/components';
 import {
     CollectionScope,
     ScopeToggleService,
-    WorkspaceViewCommandService,
 } from '@iptvnator/portal/shared/util';
 import {
     UnifiedFavoritesDataService,
@@ -91,12 +90,10 @@ export function unifiedCollectionPageBed(
         openConfirmDialog: jest.fn(),
     };
     const snackBar = { open: jest.fn() };
-    const workspaceViewCommands = {
-        registerCommand: jest.fn(),
-    };
+    const startUrl = '/workspace/global-favorites';
     const router = {
         navigate: jest.fn().mockResolvedValue(true),
-        url: '/workspace/global-favorites',
+        url: startUrl,
     };
 
     function setRouteParams(params: Record<string, unknown>): void {
@@ -120,8 +117,11 @@ export function unifiedCollectionPageBed(
     > {
         playlistsLoaded.set(false);
         playlists.set([]);
+        // The router outlives each case: a case that moves its address must
+        // not open the next case's details as another provider's (shuffled
+        // order, 3O-MELANGE-15-SUITES-DEPENDENT-ORDRE-F2).
+        router.url = startUrl;
         jest.clearAllMocks();
-        workspaceViewCommands.registerCommand.mockReturnValue(jest.fn());
         routeParamMap$ = new BehaviorSubject(convertToParamMap({}));
         routeQueryParamMap$ = new BehaviorSubject(convertToParamMap({}));
         workspaceParamMap$ = new BehaviorSubject(convertToParamMap({}));
@@ -199,10 +199,6 @@ export function unifiedCollectionPageBed(
                     useValue: dialogService,
                 },
                 {
-                    provide: WorkspaceViewCommandService,
-                    useValue: workspaceViewCommands,
-                },
-                {
                     provide: RuntimeCapabilitiesService,
                     useValue: {
                         supportsEpg: false,
@@ -243,7 +239,6 @@ export function unifiedCollectionPageBed(
         recentData,
         dialogService,
         snackBar,
-        workspaceViewCommands,
         router,
         setRouteParams,
         setRouteQueryParams,

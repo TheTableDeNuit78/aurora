@@ -55,9 +55,7 @@ export class EpgScopedBatchLookup {
             fallbackSourceUrls
         );
         const existingRequest = this.ctx.cache.batchInFlight(batchCacheKey);
-        // Tag entries with the offset the verdict was computed with, not the
-        // one current when the response lands.
-        const offsetMinutes = this.ctx.offsetMinutes();
+        const start = this.ctx.cache.startLookup();
         const request$ =
             existingRequest ??
             this.fetchBatch(
@@ -72,7 +70,7 @@ export class EpgScopedBatchLookup {
                         this.ctx.cache.set(
                             this.ctx.cache.keyFor(channelId, sourceUrls),
                             fetchedMap.get(channelId) ?? null,
-                            offsetMinutes,
+                            start,
                             cacheTimestamp
                         );
                     });

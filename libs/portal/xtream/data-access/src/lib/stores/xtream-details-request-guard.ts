@@ -103,10 +103,22 @@ export type XtreamDetailsAnswerCache = ReturnType<
     typeof createXtreamDetailsAnswerCache
 >;
 
+/** Why a sheet's provider answer did not come. */
+export interface XtreamDetailsFailure {
+    readonly error: unknown;
+}
+
 /** C145 d1: the answers, with the sheets kept on disk maybe still read back. */
 export interface XtreamDetailsAnswers extends XtreamDetailsAnswerCache {
-    /** While the sheet's kept answers are read back, their reading. */
-    readonly ready?: (key: string) => Promise<void> | undefined;
+    /**
+     * While the sheet's kept answers are read back, or the sheet asked ahead:
+     * what its opening waits for. It carries the failure of a sheet asked
+     * ahead that failed slowly — the opening's own, not asked again
+     * (3R-FICHE-FOURNISSEUR-FIGE-60-S-F5).
+     */
+    readonly ready?: (
+        key: string
+    ) => Promise<XtreamDetailsFailure | undefined> | undefined;
     /**
      * C145 d2: the kept answer was asked of the provider moments ago (its
      * card's sheet asked ahead) — drawn, it is not asked again in silence.
@@ -133,7 +145,8 @@ export interface XtreamDetailsRequest<T> {
     /**
      * C139 a, « Réessayer »: the sheet is on screen already — ask again
      * without drawing the kept answer, clearing or showing the wait; a
-     * failure leaves the sheet as it is.
+     * failure leaves a sheet on screen as it is, and a sheet that had failed
+     * (nothing kept) fails again with its new cause (3R-FICHE-HORS-LIGNE-F5).
      */
     readonly refresh?: boolean;
     /**
@@ -155,7 +168,10 @@ export interface XtreamDetailsRequest<T> {
  * again); with nothing on screen the failure is the sheet's error, as
  * before. Settles once the provider's answer is handled, never rejects.
  * While the sheets kept on disk are read back (C145 d1), it shows the wait
- * and then runs as above: a sheet among them is drawn whole, at once.
+ * and then runs as above: a sheet among them is drawn whole, at once. A sheet
+ * asked ahead that failed slowly while the opening waited for it is that
+ * opening's failure: a provider that let 30 s go by is not asked for 30 more
+ * before the sheet says why (3R-FICHE-FOURNISSEUR-FIGE-60-S-F5).
  */
 export function requestXtreamDetails<T>(
     cache: XtreamDetailsAnswers,
@@ -167,14 +183,17 @@ export function requestXtreamDetails<T>(
     options.clear();
     return waiting
         .catch(() => undefined)
-        .then(() =>
-            options.isCurrent() ? askXtreamDetails(cache, options) : undefined
+        .then((failedAhead) =>
+            options.isCurrent()
+                ? askXtreamDetails(cache, options, failedAhead)
+                : undefined
         );
 }
 
 function askXtreamDetails<T>(
     cache: XtreamDetailsAnswers,
-    options: XtreamDetailsRequest<T>
+    options: XtreamDetailsRequest<T>,
+    failedAhead?: XtreamDetailsFailure
 ): Promise<void> {
     const { key, isCurrent, drawNow, refresh = false } = options;
     const kept = drawNow || refresh ? cache.get(key) : undefined;
@@ -196,8 +215,10 @@ function askXtreamDetails<T>(
     if (!refresh && shown !== undefined && cache.fresh?.(key))
         return Promise.resolve();
 
-    return options
-        .request()
+    const asked = failedAhead
+        ? Promise.reject<T>(failedAhead.error)
+        : options.request();
+    return asked
         .then(async (answer) => {
             if (!isCurrent()) return;
             const text = JSON.stringify(answer);
@@ -222,7 +243,11 @@ function askXtreamDetails<T>(
         })
         .catch((error: unknown) => {
             if (!isCurrent()) return;
-            if (refresh || shown !== undefined) {
+            // A sheet on screen keeps itself (C139 a: its answer is kept). A
+            // retry of a sheet that failed — nothing kept, nothing shown — is
+            // a failure again, with its new cause (3R-FICHE-HORS-LIGNE-F5:
+            // offline, then the PC silent… the line follows).
+            if (shown !== undefined) {
                 options.warn('Details refresh failed', error);
             } else {
                 options.fail(error);

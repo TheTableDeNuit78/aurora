@@ -13,7 +13,6 @@ import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import {
-    createXtreamConnectionTestState,
     DatabaseService,
     PlaylistsService,
     PlaylistStorageBackend,
@@ -50,7 +49,6 @@ interface PlaylistInfoSaveHost {
     readonly isRefreshingSelectedCatalogs: WritableSignal<boolean>;
     readonly isHydratingStalkerPlaylist: Signal<boolean>;
     readonly stalkerPlaylistHydrationFailed: Signal<boolean>;
-    readonly connectionTest: ReturnType<typeof createXtreamConnectionTestState>;
     readonly epg: PlaylistEpgSourceEditor;
     updateXtreamPlaylist(
         playlist: PlaylistMeta,
@@ -81,7 +79,7 @@ export class PlaylistInfoSaver {
     ) {}
 
     async saveChanges(playlist: PlaylistMeta): Promise<void> {
-        if (this.host.isSaving() || this.host.connectionTest.testing()) {
+        if (this.host.isSaving()) {
             return;
         }
 

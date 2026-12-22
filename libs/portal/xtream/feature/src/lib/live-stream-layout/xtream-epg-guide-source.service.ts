@@ -29,7 +29,6 @@ import type {
     EpgGuideSearchUpdate,
     EpgGuideSource,
 } from '@iptvnator/ui/epg';
-import { withoutMutedChannels } from './live-muted-channels';
 import { guideChannelNamer } from './xtream-guide-channel-names';
 import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
 import { xtreamGuideGroupScopes } from './xtream-guide-scopes';
@@ -109,13 +108,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
             liveChannelShownName
         )
     );
-    // C108 A (Hugo, 23 Nov 2026 at 19:00: « C108A »): what Direct's tiles
-    // show — without the channels that do not answer while its switch is on,
-    // before the twins are grouped, so a twin that answers stands in for a
-    // muted one. The revision stays: switching reloads no schedule.
-    private readonly shownItems = computed(() =>
-        withoutMutedChannels(this.store, this.items())
-    );
 
     private readonly favorites = injectXtreamGuideFavorites(
         this.session,
@@ -172,11 +164,11 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                 items.filter((item) => favorites.get(item.xtream_id) === item)
             );
         }
-        // As Direct's tiles (C87 A, idea 3, C108 A). The favorites, above,
+        // As Direct's tiles (C87 A, idea 3). The favorites, above,
         // stay as they are, as the Favorites screen keeps them.
         return xtreamGuideScopeRows(
             scope,
-            this.shownItems(),
+            this.items(),
             this.store.getCategoriesBySelectedType()
         );
     });
@@ -249,10 +241,8 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     private play?: (
         item: XtreamLiveChannelItem,
         scope: readonly XtreamLiveChannelItem[],
-        retry?: boolean,
         onConfirmed?: () => void
     ) => void;
-    private canRetryUnverified?: () => boolean;
     canRetuneActive?: (watchLive?: boolean) => boolean;
     private playArchive?: (
         program: EpgProgram,
@@ -297,12 +287,10 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
 
     bind(
         play: NonNullable<XtreamEpgGuideSourceService['play']>,
-        canRetryUnverified?: () => boolean,
         canRetuneActive?: (watchLive?: boolean) => boolean,
         playArchive?: XtreamEpgGuideSourceService['playArchive']
     ): void {
         this.play = play;
-        this.canRetryUnverified = canRetryUnverified;
         this.canRetuneActive = canRetuneActive;
         this.playArchive = playArchive;
     }
@@ -348,29 +336,8 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                   );
         if (!exact) return;
         const queue = exact === scoped ? this.visibleItems(displayed) : [exact];
-        if (onConfirmed) this.play?.(exact, queue, false, onConfirmed);
+        if (onConfirmed) this.play?.(exact, queue, onConfirmed);
         else this.play?.(exact, queue);
-    }
-
-    retryActive(
-        channel: EpgGuideChannel,
-        displayed?: readonly EpgGuideChannel[],
-        onConfirmed?: () => void
-    ): boolean {
-        if (
-            !this.session() ||
-            !this.livePlayback() ||
-            channel.id !== this.activeChannelId() ||
-            !this.canRetryUnverified?.() ||
-            !this.play
-        )
-            return false;
-        const item = this.scopedItem(channel);
-        if (!item) return false;
-        const queue = this.visibleItems(displayed);
-        if (onConfirmed) this.play(item, queue, true, onConfirmed);
-        else this.play(item, queue, true);
-        return true;
     }
 
     private visibleItems(displayed?: readonly EpgGuideChannel[]) {
@@ -391,7 +358,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         const { read, checkCurrent } = this.schedules.reader(signal);
         const term = foldSearchText(query);
         const catalog = new Map<string, XtreamLiveChannelItem>();
-        for (const rows of [this.scopedItems(), this.shownItems()]) {
+        for (const rows of [this.scopedItems(), this.items()]) {
             for (const item of rows) {
                 const key = scheduleKey(item);
                 if (!catalog.has(key)) catalog.set(key, item);

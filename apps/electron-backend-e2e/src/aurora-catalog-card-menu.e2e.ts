@@ -1,4 +1,4 @@
-import { mkdirSync } from 'fs';
+import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import type { Page } from '@playwright/test';
 import {
@@ -31,8 +31,73 @@ async function vodDownloads(page: Page) {
     );
 }
 
-test.describe('Aurora: the old card menu on Films (C75 A)', () => {
-    test('opens, stars, marks, copies and downloads a film from its card menu', async ({
+// ---------------------------------------------------------------------------
+// C80 B (Hugo, 19 Nov 2026 at 16:25): the card's right-click menu drawn as
+// the old app's `.ctxMenu` (`notes/ecrans-ancien/fiche-film.md:98-108`,
+// `bibliotheque.md:390-398`, `ContextMenu.tsx:1-84`): a 200px frame on the
+// raised surface #15151c, its #24242e line, 9px corners, the deep shadow and
+// 4px inside; 13px rows of 8px 10px, 9px corners, a 15px icon 9px before the
+// words; #24242e under the mouse and on keyboard focus only (the old menu
+// focused nothing when it opened); `fadeUp` in, gone at once. The page's
+// only menu since « Refine » left (C170 a, Hugo, 28 Nov 2026 at 21:35).
+// ---------------------------------------------------------------------------
+
+const RAISED = 'rgb(21, 21, 28)';
+const LINE = 'rgb(36, 36, 46)';
+const HOVER = 'rgb(36, 36, 46)';
+const TEXT = 'rgb(238, 238, 242)';
+const NONE = 'rgba(0, 0, 0, 0)';
+
+// ---------------------------------------------------------------------------
+// C83 B (Hugo, 19 Nov 2026 at 17:12): the old card menu opened at the pointer
+// and, near an edge of the window, only slid up or left, just enough to fit
+// (`ContextMenu.tsx:57-66`). Material turned it over instead, above or before
+// the pointer. Read here where the menu is painted, frame after frame, for a
+// right-click in the middle, near the bottom, near the right edge and in the
+// corner. (« Refine », the page's other menu, left with C170 a.)
+// C86 A (Hugo, 19 Nov 2026 at 17:50): it stops at the old menu's margins, on
+// its real size, also where Material, which keeps none, left it at the pointer.
+// ---------------------------------------------------------------------------
+
+const WIDTH = 1600;
+const HEIGHT = 900;
+/** What the menu keeps from the right edge: the old `innerWidth − 220`. */
+const RIGHT_MARGIN = 20;
+/** And from the bottom edge (C86 A). */
+const BOTTOM_MARGIN = 4;
+
+interface Reading {
+    readonly left: number;
+    readonly top: number;
+    readonly opacity: string;
+}
+
+interface Place {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+    /** Where the pane was after each frame painted since the right-click. */
+    readonly frames: readonly Reading[];
+    /**
+     * Reads queued by a frame drawn before the right-click: one can land
+     * between the menu's opening and Angular's next render, which always
+     * runs before the next paint (its setTimeout / requestAnimationFrame
+     * race), so what it sees was never on screen. Kept for the record.
+     */
+    readonly early: readonly Reading[];
+}
+
+type Watched = Window & {
+    placeFrames?: Reading[];
+    placeEarly?: Reading[];
+    placeRafs?: number;
+    placeClickedAt?: number;
+    placeWatching?: boolean;
+};
+
+test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and its place (C83 B)', () => {
+    test('opens, stars, marks, copies and downloads a film from its card menu, drawn as the old one, at the pointer even near an edge; the posters’ tags written small (D1)', async ({
         dataDir,
         request,
     }) => {
@@ -84,6 +149,418 @@ test.describe('Aurora: the old card menu on Films (C75 A)', () => {
 
             await page.getByTestId('bar-tab-movies').click();
             await expect(cards).toHaveCount(4, { timeout: 30_000 });
+
+            // D1 (Aurora, 18 Nov 2026 at 14:06): "FR - The Prosecutor (2024) vostfr" had
+            // no tag on its poster — 10 titles of Hugo's catalogue end so. The tags that
+            // are never words read in any case; those that can be words ("hd", "multi")
+            // stay capitals only. The `casse` portal closes its films with " vostfr",
+            // " 4k hdr", " hd multi", and nothing.
+            await test.step('tags « vostfr » and « 4k hdr », not « hd multi »', async () => {
+                // A card is found by the title written under its poster: its tags
+                // come after the title in the page (20 Nov 2026), so the card's
+                // whole text no longer ends with the title's closing words.
+                const titled = (words: RegExp) =>
+                    page.locator('.title', { hasText: words });
+                const cardTitled = (words: RegExp) =>
+                    cards.filter({ has: titled(words) });
+                // Each closing exists on exactly one card: a missing tag is then
+                // the card's, not a filter that found nothing.
+                for (const words of [
+                    / vostfr\s*$/,
+                    / 4k hdr\s*$/,
+                    / hd multi\s*$/,
+                ]) {
+                    await expect(cardTitled(words)).toHaveCount(1);
+                }
+                const tagsOf = (words: RegExp) =>
+                    cardTitled(words).locator(
+                        '[data-test-id="grid-card-tags"] .grid-card-tag'
+                    );
+                await expect(tagsOf(/ vostfr\s*$/)).toHaveText(['VOSTFR']);
+                await expect(tagsOf(/ 4k hdr\s*$/)).toHaveText(['4K', 'HDR']);
+                await expect(tagsOf(/ hd multi\s*$/)).toHaveCount(0);
+                await expect(
+                    cards
+                        .filter({
+                            hasNot: titled(/ (vostfr|4k hdr|hd multi)\s*$/),
+                        })
+                        .locator('[data-test-id="grid-card-tags"]')
+                ).toHaveCount(0);
+            });
+
+            await test.step('the menu drawn as the old one (C80 B)', async () => {
+                const panel = page.locator('.mat-mdc-menu-panel');
+                const backgrounds = () =>
+                    rows.evaluateAll((all) =>
+                        all.map((el) => getComputedStyle(el).backgroundColor)
+                    );
+                await cards.first().click({ button: 'right' });
+                await expect(row('hide')).toBeVisible();
+                await expect(rows).toHaveCount(6);
+                // The picture once it has finished coming in.
+                await expect(panel).toHaveCSS('opacity', '1');
+                await expect(panel).toHaveCSS('transform', 'none');
+                await page.mouse.move(8, 890);
+                await page.screenshot({
+                    path: test.info().outputPath('films-menu-carte-look.png'),
+                });
+
+                await expect(panel).toHaveClass(/\bcatalog-card-menu-panel\b/);
+                await expect
+                    .poll(() =>
+                        panel.evaluate((el) => {
+                            const frame = getComputedStyle(el);
+                            const inside = getComputedStyle(
+                                el.querySelector(
+                                    '.mat-mdc-menu-content'
+                                ) as Element
+                            );
+                            return {
+                                minWidth: frame.minWidth,
+                                background: frame.backgroundColor,
+                                line: [
+                                    frame.borderTopWidth,
+                                    frame.borderTopStyle,
+                                    frame.borderTopColor,
+                                ].join(' '),
+                                corners: frame.borderTopLeftRadius,
+                                shadow: frame.boxShadow,
+                                inside: inside.padding,
+                                motion: [
+                                    frame.animationDuration,
+                                    frame.animationTimingFunction,
+                                ],
+                            };
+                        })
+                    )
+                    .toEqual({
+                        minWidth: '200px',
+                        background: RAISED,
+                        line: `1px solid ${LINE}`,
+                        corners: '9px',
+                        shadow: 'rgba(0, 0, 0, 0.6) 0px 18px 50px 0px',
+                        inside: '4px',
+                        motion: ['0.13s', 'cubic-bezier(0.2, 0.7, 0.3, 1)'],
+                    });
+                // The old `fadeUp`: from transparent, 6px lower.
+                await expect
+                    .poll(() =>
+                        panel.evaluate((el) => {
+                            const name = getComputedStyle(el).animationName;
+                            for (const sheet of Array.from(
+                                document.styleSheets
+                            )) {
+                                let list: CSSRuleList;
+                                try {
+                                    list = sheet.cssRules;
+                                } catch {
+                                    continue;
+                                }
+                                for (const rule of Array.from(list)) {
+                                    if (
+                                        rule instanceof CSSKeyframesRule &&
+                                        rule.name === name
+                                    ) {
+                                        return Array.from(rule.cssRules).map(
+                                            (f) => {
+                                                const frame =
+                                                    f as CSSKeyframeRule;
+                                                return [
+                                                    frame.keyText,
+                                                    frame.style.opacity,
+                                                    frame.style.transform,
+                                                ];
+                                            }
+                                        );
+                                    }
+                                }
+                            }
+                            return name;
+                        })
+                    )
+                    .toEqual([['0%', '0', 'translateY(6px)']]);
+
+                // Each row: 13px words after a 15px icon, 9px apart, 8px 10px
+                // inside, 9px corners, 35.5px high (19.5 + 16, as the old count).
+                const looks = await rows.evaluateAll((all) =>
+                    all.map((el) => {
+                        const item = getComputedStyle(el);
+                        const icon = getComputedStyle(
+                            el.querySelector('mat-icon') as Element
+                        );
+                        // The old body's `14px/1.5`, inherited by its buttons.
+                        const words = getComputedStyle(
+                            el.querySelector(
+                                '.mat-mdc-menu-item-text'
+                            ) as Element
+                        );
+                        return {
+                            display: `${item.display} ${item.alignItems}`,
+                            inside: item.padding,
+                            corners: item.borderTopLeftRadius,
+                            words: `${item.fontSize} ${item.textAlign} ${item.color}`,
+                            font: [
+                                words.fontFamily.split(',')[0].trim(),
+                                words.fontWeight,
+                                words.fontSize,
+                                words.lineHeight,
+                            ],
+                            height:
+                                Math.round(
+                                    el.getBoundingClientRect().height * 10
+                                ) / 10,
+                            icon: [
+                                icon.width,
+                                icon.height,
+                                icon.fontSize,
+                                icon.marginRight,
+                                icon.color,
+                            ],
+                        };
+                    })
+                );
+                expect(looks).toHaveLength(6);
+                for (const look of looks) {
+                    expect(look).toEqual({
+                        display: 'flex center',
+                        inside: '8px 10px',
+                        corners: '9px',
+                        words: `13px left ${TEXT}`,
+                        font: ['"Familjen Grotesk"', '400', '13px', '19.5px'],
+                        height: 35.5,
+                        icon: ['15px', '15px', '15px', '9px', TEXT],
+                    });
+                }
+
+                // Opened by the mouse, nothing is lit, though the first row
+                // still has the focus for the keyboard.
+                await expect(row('open')).toBeFocused();
+                await expect.poll(backgrounds).toEqual(Array(6).fill(NONE));
+                // The keyboard lights the row it reaches.
+                await page.keyboard.press('ArrowDown');
+                await expect(row('favorite')).toBeFocused();
+                await expect(row('favorite')).toHaveCSS(
+                    'background-color',
+                    HOVER
+                );
+                await expect(row('open')).toHaveCSS('background-color', NONE);
+                // The mouse lights the row under it.
+                await row('copy-link').hover();
+                await expect(row('copy-link')).toHaveCSS(
+                    'background-color',
+                    HOVER
+                );
+                await expect(row('watched')).toHaveCSS(
+                    'background-color',
+                    NONE
+                );
+
+                // Gone at once, as the old menu: its leaving takes 1ms, not
+                // Material's 100ms fade after 25ms.
+                await page.evaluate(() => {
+                    const el = document.querySelector(
+                        '.catalog-card-menu-panel'
+                    ) as Element;
+                    (
+                        window as unknown as { leaving: Promise<string[]> }
+                    ).leaving = new Promise((resolve) => {
+                        new MutationObserver((_, watch) => {
+                            if (
+                                !el.classList.contains(
+                                    'mat-menu-panel-exit-animation'
+                                )
+                            ) {
+                                return;
+                            }
+                            watch.disconnect();
+                            const frame = getComputedStyle(el);
+                            resolve([
+                                frame.animationName,
+                                frame.animationDuration,
+                                frame.animationDelay,
+                            ]);
+                        }).observe(el, {
+                            attributes: true,
+                            attributeFilter: ['class'],
+                        });
+                    });
+                });
+                await page.mouse.move(8, 890);
+                await page.keyboard.press('Escape');
+                // read once: a promise, settled by the first frame of the leaving
+                expect(
+                    await page.evaluate(
+                        () =>
+                            (
+                                window as unknown as {
+                                    leaving: Promise<string[]>;
+                                }
+                            ).leaving
+                    )
+                ).toEqual(['_mat-menu-exit', '0.001s', '0s']);
+                await expect(rows).toHaveCount(0);
+
+                // « Refine » left (C170 a): its sort and watch status are the
+                // toolbar's native lists, no other menu.
+                await expect(page.locator('button.refine-action')).toHaveCount(
+                    0
+                );
+                await expect(
+                    page.locator('[data-test-id="catalog-sort-select"]')
+                ).toBeVisible();
+            });
+
+            await test.step('the menu at the pointer, and near an edge slid just enough to fit (C83 B)', async () => {
+                const panel = page.locator(
+                    '.mat-mdc-menu-panel.catalog-card-menu-panel'
+                );
+                const rows = panel.locator('[data-test-id]');
+
+                const openAt = async (x: number, y: number): Promise<Place> => {
+                    await expect(rows).toHaveCount(0);
+                    // After each paint (a frame, then a task), where the pane is.
+                    await page.evaluate(() => {
+                        const host = window as Watched;
+                        host.placeFrames = [];
+                        host.placeEarly = [];
+                        host.placeRafs = 0;
+                        host.placeClickedAt = Infinity;
+                        host.placeWatching = true;
+                        const watch = () => {
+                            if (!host.placeWatching) return;
+                            requestAnimationFrame(() => {
+                                const frame = (host.placeRafs =
+                                    (host.placeRafs ?? 0) + 1);
+                                setTimeout(() => {
+                                    const panel = document.querySelector(
+                                        '.catalog-card-menu-panel'
+                                    );
+                                    const pane =
+                                        panel?.closest('.cdk-overlay-pane');
+                                    if (panel && pane) {
+                                        const box =
+                                            pane.getBoundingClientRect();
+                                        const reading = {
+                                            left: box.left,
+                                            top: box.top,
+                                            opacity:
+                                                getComputedStyle(panel).opacity,
+                                        };
+                                        if (
+                                            frame >
+                                            (host.placeClickedAt ?? Infinity)
+                                        ) {
+                                            host.placeFrames?.push(reading);
+                                        } else {
+                                            host.placeEarly?.push(reading);
+                                        }
+                                    }
+                                    watch();
+                                });
+                            });
+                        };
+                        watch();
+                    });
+                    // The grid reads the pointer from the event, as from the mouse
+                    // (Playwright's own dispatchEvent drops it: the card's middle).
+                    await cards.first().evaluate(
+                        (card, [clientX, clientY]) => {
+                            const host = window as Watched;
+                            host.placeClickedAt = host.placeRafs ?? 0;
+                            card.dispatchEvent(
+                                new MouseEvent('contextmenu', {
+                                    clientX,
+                                    clientY,
+                                    button: 2,
+                                    bubbles: true,
+                                    cancelable: true,
+                                })
+                            );
+                        },
+                        [x, y]
+                    );
+                    await expect(rows).toHaveCount(6);
+                    await expect(panel).toHaveCSS('opacity', '1');
+                    const place = await page.evaluate(() => {
+                        const host = window as Watched;
+                        host.placeWatching = false;
+                        const pane = document
+                            .querySelector('.catalog-card-menu-panel')
+                            ?.closest('.cdk-overlay-pane') as Element;
+                        const box = pane.getBoundingClientRect();
+                        return {
+                            left: box.left,
+                            top: box.top,
+                            width: box.width,
+                            height: box.height,
+                            frames: host.placeFrames ?? [],
+                            early: host.placeEarly ?? [],
+                        };
+                    });
+                    await page.keyboard.press('Escape');
+                    await expect(rows).toHaveCount(0);
+                    return place;
+                };
+
+                const pointers = {
+                    middle: [700, 400],
+                    bottom: [700, 860],
+                    right: [1560, 400],
+                    corner: [1560, 860],
+                    // Where the menu just fits: Material keeps it at the pointer.
+                    justRight: [1385, 400],
+                    justBottom: [700, 675],
+                } as const;
+                const places: Record<string, Place> = {};
+                for (const [name, [x, y]] of Object.entries(pointers)) {
+                    places[name] = await openAt(x, y);
+                }
+
+                // « Refine » left (C170 a, Hugo, 28 Nov 2026 at 21:35): no
+                // other menu to place.
+                await expect(page.locator('button.refine-action')).toHaveCount(
+                    0
+                );
+
+                writeFileSync(
+                    test.info().outputPath('places.json'),
+                    JSON.stringify({ pointers, places }, null, 2)
+                );
+
+                for (const [name, [x, y]] of Object.entries(pointers)) {
+                    const place = places[name];
+                    // Where the old menu went: at the pointer, slid back only
+                    // as far as the window asks.
+                    const left = Math.min(
+                        x,
+                        WIDTH - RIGHT_MARGIN - place.width
+                    );
+                    const top = Math.min(
+                        y,
+                        HEIGHT - BOTTOM_MARGIN - place.height
+                    );
+                    expect([name, place.left, place.top]).toEqual([
+                        name,
+                        left,
+                        top,
+                    ]);
+                    // Never painted anywhere else on the way in.
+                    expect(place.frames.length).toBeGreaterThan(0);
+                    for (const frame of place.frames) {
+                        expect([name, frame.left, frame.top]).toEqual([
+                            name,
+                            left,
+                            top,
+                        ]);
+                    }
+                }
+                // Its six rows still fit as they did: 200 × 223 (C80 B).
+                expect([
+                    places['corner'].width,
+                    places['corner'].height,
+                ]).toEqual([200, 223]);
+            });
+
             const card = cards.first();
             const name = (await card.getAttribute('title')) ?? '';
             expect(name).not.toBe('');

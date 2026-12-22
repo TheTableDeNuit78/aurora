@@ -75,16 +75,16 @@ describe('VodDetailsRouteComponent — playback actions', () => {
         );
     }
 
-    it('owns an external session for a copy in its own playlist', () => {
+    // « Sur la télé » (EN PAUSE) still reads the session matched to the film.
+    it('matches an MPV session of a copy in its own playlist, for « Sur la télé »', () => {
         currentPlaylist.set({ id: 'playlist-1' });
-        const component = fixture.componentInstance;
         const playback = fixture.debugElement.injector.get(
             VodDetailsPlaybackService
         );
 
         // A pinned copy can now live in the route's OWN playlist. Comparing
         // playlists alone would call this "the route source", and the page
-        // would disown the session it started for it.
+        // would disown the session matched to it.
         withActiveSource('playlist-1', 4242);
         activeSession.set({
             player: 'mpv',
@@ -97,54 +97,10 @@ describe('VodDetailsRouteComponent — playback actions', () => {
         });
 
         expect(playback.matchedExternalPlayback()).not.toBeNull();
-        expect(component.isExternalStopAction()).toBe(true);
-    });
-
-    it('wires diagnostic fallback acceptance to source-switch supersession', () => {
-        currentPlaylist.set({ id: 'playlist-1' });
-        const component = fixture.componentInstance;
-        const supersede = jest.spyOn(
-            component.multiSource,
-            'supersedePendingSwitch'
-        );
-        const launched = {
-            id: 'diagnostic-session',
-            player: 'mpv' as const,
-            status: 'opened' as const,
-            title: 'Example',
-            streamUrl: 'https://example.com/movie.mkv',
-            startedAt: '2026-08-09T00:00:00.000Z',
-            updatedAt: '2026-08-09T00:00:01.000Z',
-            canClose: true,
-            contentInfo: {
-                playlistId: 'playlist-1',
-                contentXtreamId: 650020,
-                contentType: 'vod' as const,
-            },
-        };
-        const launch = Promise.resolve(launched);
-        stubs.openExternalPlayback.mockReturnValueOnce(launch);
-
-        component.handleExternalFallbackRequest({
-            player: 'mpv',
-            playback: {
-                streamUrl: launched.streamUrl,
-                title: launched.title,
-                contentInfo: launched.contentInfo,
-            },
-            diagnostic: {},
-            trackLaunch: jest.fn(),
-        } as never);
-
-        expect(supersede).toHaveBeenCalledTimes(1);
-        expect(supersede.mock.invocationCallOrder[0]).toBeLessThan(
-            stubs.openExternalPlayback.mock.invocationCallOrder[0]
-        );
     });
 
     it('drops the carried position when Restart starts from the beginning', async () => {
         currentPlaylist.set({ id: 'playlist-1' });
-        stubs.isEmbeddedPlayer.mockReturnValue(true);
         const component = fixture.componentInstance;
         const reported = jest.spyOn(component.multiSource, 'reportPosition');
 
@@ -162,7 +118,10 @@ describe('VodDetailsRouteComponent — playback actions', () => {
         expect(reported).toHaveBeenCalledWith(0);
     });
 
-    it('keeps the previous source state when its external close fails', async () => {
+    // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde HTML5
+    // seul, par défaut, et supprime les autres »): an MPV session left
+    // running (from before the update) is neither closed nor waited for.
+    it('plays the film in the app beside an MPV session, which it leaves alone', async () => {
         currentPlaylist.set({ id: 'playlist-1' });
         activeSession.set({
             id: 'previous-session',
@@ -179,8 +138,10 @@ describe('VodDetailsRouteComponent — playback actions', () => {
                 contentType: 'vod',
             },
         });
-        closeSession.mockRejectedValueOnce(new Error('close ipc failed'));
         const component = fixture.componentInstance;
+        const playback = fixture.debugElement.injector.get(
+            VodDetailsPlaybackService
+        );
         const markRouteSourceActive = jest.spyOn(
             component.multiSource,
             'markRouteSourceActive'
@@ -195,65 +156,42 @@ describe('VodDetailsRouteComponent — playback actions', () => {
             },
         } as never);
 
-        expect(markRouteSourceActive).not.toHaveBeenCalled();
-        expect(beginPlayback).not.toHaveBeenCalled();
-        expect(stubs.openResolvedPlayback).not.toHaveBeenCalled();
-    });
-
-    it('stops the external player when the button says Stop', async () => {
-        currentPlaylist.set({ id: 'playlist-1' });
-        downloadsAvailable.set(true);
-        isDownloaded.mockReturnValue(true);
-        getDownloadedFilePath.mockReturnValue('/downloads/example.mp4');
-        activeSession.set({
-            player: 'mpv',
-            status: 'playing',
-            contentInfo: {
-                playlistId: 'playlist-1',
-                contentXtreamId: 650020,
-                contentType: 'vod',
-            },
-        });
-
-        const component = fixture.componentInstance;
-        const playPinned = jest.spyOn(
-            component.multiSource,
-            'playPinnedSource'
+        expect(closeSession).not.toHaveBeenCalled();
+        expect(playback.inlinePlayback()?.streamUrl).toBe(
+            'http://example.com/movie/650020.mp4'
         );
-        expect(component.isExternalStopAction()).toBe(true);
-
-        await component.onPrimaryAction({} as XtreamVodDetails);
-
-        // Consulting the pin first would launch a second player while the
-        // first keeps running — the control doing the opposite of its label.
-        expect(playPinned).not.toHaveBeenCalled();
-        expect(closeSession).toHaveBeenCalled();
-        expect(playDownload).not.toHaveBeenCalled();
+        expect(markRouteSourceActive).toHaveBeenCalled();
+        expect(beginPlayback).toHaveBeenCalled();
     });
 
-    it('stops external playback without a usable provider item', async () => {
-        currentPlaylist.set({ id: 'playlist-1' });
-        downloadsAvailable.set(true);
-        isDownloaded.mockReturnValue(true);
-        getDownloadedFilePath.mockReturnValue('/downloads/example.mp4');
-        activeSession.set({
-            player: 'mpv',
-            status: 'playing',
-            contentInfo: {
-                playlistId: 'playlist-1',
-                contentXtreamId: 650020,
-                contentType: 'vod',
-            },
-        });
+    // The primary button no longer reads « Arrêter » nor « Ouverture dans
+    // MPV… »: a downloaded film plays its file whatever MPV is doing.
+    it.each(['launching', 'playing'] as const)(
+        'plays the downloaded file beside an MPV session %s, with or without a provider item',
+        async (status) => {
+            currentPlaylist.set({ id: 'playlist-1' });
+            downloadsAvailable.set(true);
+            isDownloaded.mockReturnValue(true);
+            getDownloadedFilePath.mockReturnValue('/downloads/example.mp4');
+            activeSession.set({
+                player: 'mpv',
+                status,
+                contentInfo: {
+                    playlistId: 'playlist-1',
+                    contentXtreamId: 650020,
+                    contentType: 'vod',
+                },
+            });
+            const component = fixture.componentInstance;
 
-        const component = fixture.componentInstance;
-        expect(component.isExternalStopAction()).toBe(true);
+            await component.onPrimaryAction({} as XtreamVodDetails);
+            await component.onPrimaryAction(null);
 
-        await component.onPrimaryAction(null);
-
-        expect(closeSession).toHaveBeenCalled();
-        expect(playDownload).not.toHaveBeenCalled();
-    });
+            expect(playDownload).toHaveBeenCalledTimes(2);
+            expect(playDownload).toHaveBeenCalledWith('/downloads/example.mp4');
+            expect(closeSession).not.toHaveBeenCalled();
+        }
+    );
 
     it('plays a completed download before provider resume or pin resolution', async () => {
         currentPlaylist.set({ id: 'playlist-1' });
@@ -286,49 +224,20 @@ describe('VodDetailsRouteComponent — playback actions', () => {
 
         expect(playDownload).toHaveBeenCalledWith('/downloads/example.mp4');
         expect(playPinned).not.toHaveBeenCalled();
-        expect(stubs.openResolvedPlayback).not.toHaveBeenCalled();
     });
 
-    it('does not bypass a pending external launch through the primary handler', async () => {
+    // A reset still writing holds every start (the menu's « Remettre à
+    // zéro »): one made meanwhile would resume from the row being cleared.
+    it('guards Restart and provider actions while a reset still writes', async () => {
         currentPlaylist.set({ id: 'playlist-1' });
-        downloadsAvailable.set(true);
-        isDownloaded.mockReturnValue(true);
-        getDownloadedFilePath.mockReturnValue('/downloads/example.mp4');
-        activeSession.set({
-            player: 'mpv',
-            status: 'launching',
-            contentInfo: {
-                playlistId: 'playlist-1',
-                contentXtreamId: 650020,
-                contentType: 'vod',
-            },
-        });
         const component = fixture.componentInstance;
+        const playback = fixture.debugElement.injector.get(
+            VodDetailsPlaybackService
+        );
         const playPinned = jest.spyOn(
             component.multiSource,
             'playPinnedSource'
         );
-
-        await component.onPrimaryAction({
-            movie_data: {
-                stream_id: 650020,
-                name: 'Example',
-                container_extension: 'mp4',
-            },
-        } as never);
-
-        expect(component.isExternalLaunchPending()).toBe(true);
-        expect(playDownload).not.toHaveBeenCalled();
-        expect(playPinned).not.toHaveBeenCalled();
-        expect(stubs.openResolvedPlayback).not.toHaveBeenCalled();
-    });
-
-    it('guards Restart and provider actions before external IPC settles', async () => {
-        currentPlaylist.set({ id: 'playlist-1' });
-        stubs.openResolvedPlayback.mockReturnValue(
-            new Promise(() => undefined)
-        );
-        const component = fixture.componentInstance;
         const item = {
             movie_data: {
                 stream_id: 650020,
@@ -337,23 +246,24 @@ describe('VodDetailsRouteComponent — playback actions', () => {
             },
         } as never;
 
-        void component.restartVod(item);
-        for (
-            let attempt = 0;
-            attempt < 20 && stubs.openResolvedPlayback.mock.calls.length === 0;
-            attempt += 1
-        ) {
-            await new Promise<void>((resolve) => setTimeout(resolve));
-        }
-        expect(component.isExternalLaunchPending()).toBe(true);
+        playback.pendingResets.set([
+            { playlistId: 'playlist-1', contentId: 650020 },
+        ]);
+        expect(component.startBlocked()).toBe(true);
         await component.restartVod(item);
         await component.playFromProviderSource(item);
 
-        expect(component.isExternalLaunchPending()).toBe(true);
-        expect(stubs.openResolvedPlayback).toHaveBeenCalledTimes(1);
+        expect(playPinned).not.toHaveBeenCalled();
+        expect(playback.inlinePlayback()).toBeNull();
+
+        playback.pendingResets.set([]);
+        expect(component.startBlocked()).toBe(false);
+        await component.playFromProviderSource(item);
+        expect(playPinned).toHaveBeenCalledTimes(1);
+        expect(playback.inlinePlayback()).not.toBeNull();
     });
 
-    it('does not let the provider secondary bypass a pending external launch', async () => {
+    it('lets the provider secondary start beside an MPV launch of the film', async () => {
         currentPlaylist.set({ id: 'playlist-1' });
         activeSession.set({
             player: 'mpv',
@@ -378,22 +288,20 @@ describe('VodDetailsRouteComponent — playback actions', () => {
             },
         } as never);
 
-        expect(component.isExternalLaunchPending()).toBe(true);
-        expect(playPinned).not.toHaveBeenCalled();
-        expect(stubs.openResolvedPlayback).not.toHaveBeenCalled();
+        expect(playPinned).toHaveBeenCalledTimes(1);
     });
 
-    it('follows external playback progress, which has no timeupdate', () => {
+    it('feeds the stored position to the source controller while no player shows', () => {
         const component = fixture.componentInstance;
         const playback = fixture.debugElement.injector.get(
             VodDetailsPlaybackService
         );
         const reported = jest.spyOn(component.multiSource, 'reportPosition');
 
-        // MPV/VLC report only through the polled position, so this IS their
-        // live timecode. Treating it as a one-shot seed would freeze the
-        // resume point at the start and rewind a later source switch by
-        // however long the user had been watching.
+        // Without a player on screen there is no timeupdate: the stored
+        // position is the only timecode a source switch can start from.
+        // Treating it as a one-shot seed would freeze the resume point and
+        // rewind a later switch.
         playback.vodPlaybackPosition.set({
             playlistId: 'playlist-1',
             contentXtreamId: 650020,
@@ -551,8 +459,6 @@ describe('VodDetailsRouteComponent — playback actions', () => {
             fixture.componentInstance.playableVodItem()
         );
 
-        expect(stubs.openResolvedPlayback).not.toHaveBeenCalled();
-
         selectedItem.set({
             info: { name: 'Movie B', description: 'Movie B details' },
             movie_data: {
@@ -646,7 +552,6 @@ describe('VodDetailsRouteComponent — playback actions', () => {
 
     it('replaces an alternative’s timecode when Resume starts the route copy', async () => {
         currentPlaylist.set({ id: 'playlist-1' });
-        stubs.isEmbeddedPlayer.mockReturnValue(true);
         const component = fixture.componentInstance;
         const playback = fixture.debugElement.injector.get(
             VodDetailsPlaybackService
@@ -701,7 +606,6 @@ describe('VodDetailsRouteComponent — playback actions', () => {
 
     it('takes the route wrappers when the primary button falls through', async () => {
         currentPlaylist.set({ id: 'playlist-1' });
-        stubs.isEmbeddedPlayer.mockReturnValue(true);
         const component = fixture.componentInstance;
         withActiveSource('playlist-1', 650020);
         jest.spyOn(component.multiSource, 'playPinnedSource').mockResolvedValue(
@@ -763,40 +667,6 @@ describe('VodDetailsRouteComponent — playback actions', () => {
         ).resolves.toBe(2538);
     });
 
-    it('launches the pinned copy, from its own resume point, in the forced player', async () => {
-        currentPlaylist.set({ id: 'playlist-1' });
-        const component = fixture.componentInstance;
-        withActiveSource('playlist-1', 650020);
-        Object.defineProperty(component['msUi'], 'primaryIsPinnedCopy', {
-            configurable: true,
-            value: () => true,
-        });
-        const pinnedPlay = jest
-            .spyOn(component.multiSource, 'playPinnedSource')
-            .mockResolvedValue('played');
-        const routePlay = jest.spyOn(component, 'playVod');
-
-        await component.openInExternalPlayer(
-            {
-                movie_data: {
-                    stream_id: 650020,
-                    name: 'Example',
-                    container_extension: 'mp4',
-                },
-            } as never,
-            'mpv'
-        );
-
-        // The menu's launch and the primary button must agree on the copy
-        // and on where it resumes: the route copy's own position says
-        // nothing about the pinned one.
-        expect(pinnedPlay).toHaveBeenCalledWith(
-            component['msUi'].resumeSecondsFor,
-            { player: 'mpv', replacePlaying: true }
-        );
-        expect(routePlay).not.toHaveBeenCalled();
-    });
-
     it('restarts the pinned copy, not the route copy', async () => {
         currentPlaylist.set({ id: 'playlist-1' });
         const component = fixture.componentInstance;
@@ -825,5 +695,77 @@ describe('VodDetailsRouteComponent — playback actions', () => {
         const [resumeFor, options] = pinnedPlay.mock.calls[0];
         await expect(resumeFor?.({} as never)).resolves.toBe(0);
         expect(options).toEqual({ replacePlaying: true });
+    });
+
+    describe('3R-LECTEUR-TITRE-ANGLAIS — the player says the sheet’s name', () => {
+        // Seen in the exe on 5 Dec 2026: Films and the sheet read « L'Homme à
+        // la Hotte », the player « The Man with the Bag » (the detail's name).
+        const hotte = (info: Record<string, unknown>) =>
+            ({
+                info: { releasedate: '2026-11-20', ...info },
+                movie_data: {
+                    stream_id: 650020,
+                    name: "FR - L'Homme à la Hotte (2026)",
+                    container_extension: 'mkv',
+                    category_id: '235',
+                },
+            }) as unknown as XtreamVodDetails;
+        const h1 = () =>
+            (fixture.nativeElement as HTMLElement)
+                .querySelector('app-content-hero h1')
+                ?.textContent?.replace(/\s+/g, ' ')
+                .trim();
+
+        function start(item: XtreamVodDetails): VodDetailsPlaybackService {
+            currentPlaylist.set({ id: 'playlist-1' });
+            selectedItem.set(item);
+            fixture.detectChanges();
+            return fixture.debugElement.injector.get(VodDetailsPlaybackService);
+        }
+
+        it('titles the film with the list’s name when the detail names another title', async () => {
+            const item = hotte({ name: 'The Man with the Bag' });
+            const playback = start(item);
+
+            await fixture.componentInstance.playVod(item);
+
+            expect(h1()).toContain("L'Homme à la Hotte");
+            expect(h1()).not.toContain('The Man with the Bag');
+            expect(playback.inlinePlayback()?.title).toBe("L'Homme à la Hotte");
+        });
+
+        it('titles the film with TMDB’s name once the sheet shows it, on resume too', async () => {
+            const item = hotte({
+                name: "L'Homme à la Hotte",
+                tmdb_title: 'Le Bonhomme à la hotte',
+            });
+            const playback = start(item);
+
+            await fixture.componentInstance.resumeVod(item);
+
+            expect(h1()).toContain('Le Bonhomme à la hotte');
+            expect(playback.inlinePlayback()?.title).toBe(
+                'Le Bonhomme à la hotte'
+            );
+        });
+
+        it('keeps the sheet’s name when another copy of the film plays', async () => {
+            const playback = start(hotte({ name: 'The Man with the Bag' }));
+
+            await playback.startResolvedPlayback({
+                streamUrl: 'http://other.example/movie/9.mkv',
+                title: 'EN - The Man with the Bag (2026)',
+                contentInfo: {
+                    playlistId: 'playlist-2',
+                    contentXtreamId: 9,
+                    contentType: 'vod',
+                },
+            });
+
+            expect(playback.inlinePlayback()?.title).toBe("L'Homme à la Hotte");
+            expect(playback.inlinePlayback()?.streamUrl).toBe(
+                'http://other.example/movie/9.mkv'
+            );
+        });
     });
 });

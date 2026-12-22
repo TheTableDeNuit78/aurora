@@ -377,12 +377,19 @@ describe('host connectivity guard fast-fail message', () => {
     // has a consequence — a parsed status makes discovery walk every candidate
     // and can fire lazy repair against a host we just declared dead; timeout
     // wording loses the abort-early semantics; an auth phrase fires repair too.
-    const message = buildHostConnectivityFastFailMessage(
-        'http://portal.example:8080'
-    );
-    const ipcWrapped = new Error(
-        `Error invoking remote method 'STALKER_REQUEST': ${message}`
-    );
+    // C441 A: built in a beforeEach, not at collection (Stryker ties to a test
+    // only the code run between its start and its end).
+    let message: string;
+    let ipcWrapped: Error;
+
+    beforeEach(() => {
+        message = buildHostConnectivityFastFailMessage(
+            'http://portal.example:8080'
+        );
+        ipcWrapped = new Error(
+            `Error invoking remote method 'STALKER_REQUEST': ${message}`
+        );
+    });
 
     it('carries no HTTP status, bare or IPC-wrapped', () => {
         expect(

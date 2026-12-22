@@ -80,6 +80,23 @@ describe('ControlsSettings', () => {
         expect(settings.focusGroup()).toBeNull();
     });
 
+    it('C416 A: asks for the film languages when ⚙ opens, never when it closes or cannot open', () => {
+        const listFilmTracks = jest.fn();
+        commands.listFilmTracks = listFilmTracks;
+
+        settings.toggle();
+        settings.open('audio');
+        expect(listFilmTracks).not.toHaveBeenCalled();
+
+        setCapabilities({ playbackSpeed: true });
+        settings.toggle();
+        expect(listFilmTracks).toHaveBeenCalledTimes(1);
+        settings.toggle();
+        expect(listFilmTracks).toHaveBeenCalledTimes(1);
+        settings.open('speed');
+        expect(listFilmTracks).toHaveBeenCalledTimes(2);
+    });
+
     it('is hidden with the controls even while the menu flag is set', () => {
         setCapabilities({ playbackSpeed: true });
         settings.open();
@@ -89,7 +106,7 @@ describe('ControlsSettings', () => {
         expect(settings.isOpen()).toBe(false);
     });
 
-    it('derives on/modified state and the tune dots', () => {
+    it('derives on/modified state and the tune dot', () => {
         setCapabilities({
             audioTracks: true,
             subtitles: true,
@@ -109,8 +126,7 @@ describe('ControlsSettings', () => {
             ],
             qualityAutoEnabled: true,
         });
-        expect(settings.dots()).toEqual({ cyan: false, violet: false });
-        expect(settings.hasDots()).toBe(false);
+        expect(settings.hasDot()).toBe(false);
         expect(settings.subtitleLabel()).toBeNull();
         expect(settings.speedLabel()).toBe('1×');
 
@@ -136,7 +152,63 @@ describe('ControlsSettings', () => {
         expect(settings.speedModified()).toBe(true);
         expect(settings.speedLabel()).toBe('1.25×');
         expect(settings.aspectModified()).toBe(true);
-        expect(settings.dots()).toEqual({ cyan: true, violet: true });
+        expect(settings.hasDot()).toBe(true);
+    });
+
+    it.each([
+        [
+            'subtitles on',
+            {
+                subtitleTracks: [{ id: 5, label: 'Russian', selected: true }],
+                subtitlesEnabled: true,
+            },
+        ],
+        [
+            'another audio track',
+            {
+                audioTracks: [
+                    { id: 1, label: 'English', selected: false },
+                    { id: 2, label: 'German', selected: true },
+                ],
+            },
+        ],
+        ['another speed', { playbackSpeed: 1.25 }],
+        ['another picture format', { aspectRatio: '16:9' }],
+        [
+            'a chosen quality',
+            {
+                qualityLevels: [
+                    { id: 0, label: '1080p', selected: true },
+                    { id: 1, label: '720p', selected: false },
+                ],
+                qualityAutoEnabled: false,
+            },
+        ],
+    ])('marks the folded tune with its dot for %s alone', (_, patch) => {
+        setCapabilities({
+            audioTracks: true,
+            subtitles: true,
+            playbackSpeed: true,
+            aspectRatio: true,
+            qualityLevels: true,
+        });
+        const neutral = {
+            audioTracks: [
+                { id: 1, label: 'English', selected: true },
+                { id: 2, label: 'German', selected: false },
+            ],
+            subtitleTracks: [{ id: 5, label: 'Russian', selected: false }],
+            qualityLevels: [
+                { id: 0, label: '1080p', selected: false },
+                { id: 1, label: '720p', selected: false },
+            ],
+            qualityAutoEnabled: true,
+        };
+        setState(neutral);
+        expect(settings.hasDot()).toBe(false);
+
+        setState({ ...neutral, ...patch });
+        expect(settings.hasDot()).toBe(true);
     });
 
     it('treats the first aspect preset as the unmodified default', () => {

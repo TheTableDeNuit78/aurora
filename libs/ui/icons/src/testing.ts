@@ -122,7 +122,8 @@ let resetKeepsIcons = false;
  * A spec that calls `TestBed.resetTestingModule()` itself (63 specs in the
  * projects that draw converted icons, 19 Nov. 2026) also drops what the
  * `beforeEach` below configured: its icons then render empty — silently, or
- * as the test's failure (`stalker-account-info.component.spec.ts:240`). So
+ * as the test's failure (IPTVnator's Stalker account dialog spec, gone with
+ * its dialog since C531). So
  * the static reset the specs call gives the registry back. Angular's own
  * teardown resets the instance (`TestBedImpl.INSTANCE`), not this static: it
  * is left as it is, and the next test starts clean.

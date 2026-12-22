@@ -1,9 +1,7 @@
 import { Observable, from, of } from 'rxjs';
 import { catchError, map, switchMap, timeout } from 'rxjs/operators';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
-import { EpgLookupOptions } from './epg-runtime-bridge.service';
 import { normalizeEpgPrograms } from './epg-program-normalization.util';
-import { normalizeLookupSourceUrls } from './epg-lookup-normalization.util';
 import type { EpgLookupContext } from './epg-lookup-context';
 
 /**
@@ -16,42 +14,10 @@ export class EpgSingleProgramLookup {
     constructor(private readonly ctx: EpgLookupContext) {}
 
     /**
-     * Gets the current EPG program for a specific channel (with caching)
-     * @param channelId Channel ID (tvg-id or channel name)
-     * @returns Observable of current program or null
-     */
-    forChannel(
-        channelId: string,
-        options?: EpgLookupOptions
-    ): Observable<EpgProgram | null> {
-        if (!this.ctx.bridge.supportsProgramLookup || !channelId) {
-            return of(null);
-        }
-
-        const sourceUrls = normalizeLookupSourceUrls(options);
-        if (sourceUrls.length > 0) {
-            return this.scoped(
-                channelId,
-                sourceUrls,
-                this.ctx.globalSourceUrls(sourceUrls)
-            );
-        }
-
-        const globalSourceUrls = this.ctx.globalSourceUrls();
-        if (globalSourceUrls.length > 0) {
-            return this.scoped(channelId, globalSourceUrls, []);
-        }
-
-        return this.unscoped(channelId);
-    }
-
-    /**
      * The lookup across every imported source, cached under the source-less
-     * key. Kept separate from `getCurrentProgramForChannel`, which re-applies
-     * the Settings-managed scope whenever global URLs exist: a caller that
-     * has already decided it wants the unscoped pool — the `anySourceFallback`
-     * retry on a preload without the batch endpoint — must not have that
-     * scope put back on.
+     * key, with no Settings-managed scope put back on: for a caller that has
+     * already decided it wants the unscoped pool (the `anySourceFallback`
+     * retry on a preload without the batch endpoint).
      */
     unscoped(channelId: string): Observable<EpgProgram | null> {
         // Check cache first

@@ -43,6 +43,20 @@ describe('TmdbCardPostersService', () => {
 
     afterEach(() => TestBed.resetTestingModule());
 
+    it('a card drawn before the pass lends its source follows it', async () => {
+        const posters = TestBed.inject(TmdbCardPostersService);
+        const nemo = computed(() =>
+            posters.posterOf('FR - Nemo (2003)', 'movie')
+        );
+        expect(nemo()).toBeUndefined();
+
+        setUp();
+        expect(nemo()).toBeUndefined();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(nemo()).toBe(`${TMDB_CARD_POSTER_BASE}/nemo.jpg`);
+    });
+
     it('asks every card of one render in one call, once, and the cards follow', async () => {
         const posters = setUp();
         const nemo = computed(() =>

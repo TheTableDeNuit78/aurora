@@ -54,6 +54,16 @@ export interface DownloadTask {
     probeEof?: boolean;
     /** R6 (E3): this download's connection relaunches, once it relaunched one. */
     slowRelaunch?: SlowRelaunchState;
+    /**
+     * 4-22: the server of the current response can resume it with `Range`
+     * (a 206, or `Accept-Ranges: bytes`). Unknown until a response came.
+     */
+    rangeResumable?: boolean;
+    /**
+     * 4-22: it steps aside for a download put first — stopped like a pause,
+     * then written as waiting and queued again, to resume where it was.
+     */
+    yieldRequested?: boolean;
 }
 
 export function requestDownloadCancellation(task: DownloadTask): boolean {
@@ -65,6 +75,31 @@ export function requestDownloadCancellation(task: DownloadTask): boolean {
 
 export function requestDownloadPause(task: DownloadTask): boolean {
     if (task.catchupCommitStarted) return false;
+    // A pause asked while it steps aside wins: it stays paused.
+    task.yieldRequested = false;
+    task.pauseRequested = true;
+    task.abortController?.abort();
+    return true;
+}
+
+/**
+ * 4-22 (C553 A, question 2): a running download steps aside only when its
+ * server can resume it — never an archive (it starts over), never one
+ * already stopping or committing.
+ */
+export function canDownloadYield(task: DownloadTask): boolean {
+    return (
+        !task.catchup &&
+        !task.catchupCommitStarted &&
+        !task.cancelRequested &&
+        !task.pauseRequested &&
+        task.rangeResumable === true
+    );
+}
+
+export function requestDownloadYield(task: DownloadTask): boolean {
+    if (!canDownloadYield(task)) return false;
+    task.yieldRequested = true;
     task.pauseRequested = true;
     task.abortController?.abort();
     return true;

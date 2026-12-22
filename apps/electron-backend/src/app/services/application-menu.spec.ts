@@ -34,80 +34,55 @@ jest.mock('electron', () => ({
 
 describe('application menu', () => {
     const labels = ENGLISH_MENU_LABELS;
-    it.each(['darwin', 'win32', 'linux'] as const)(
-        'offers settings and standard roles on %s',
-        (platform) => {
-            const dispatch = jest.fn();
-            const template = applicationMenuTemplate(
-                platform,
-                dispatch,
-                labels
-            );
-            const children = template.flatMap((item) =>
-                Array.isArray(item.submenu)
-                    ? (item.submenu as MenuItemConstructorOptions[])
-                    : []
-            );
-            const settings = children.find(
-                (item) => item.id === 'app-settings'
-            )!;
-            expect(settings.accelerator).toBe('CommandOrControl+,');
-            (settings.click as () => void)();
-            expect(dispatch.mock.calls).toEqual([['settings']]);
-            // Aurora has no automatic updates (Hugo #434): no « Check for
-            // updates… » entry, and no Help menu that held only it.
-            expect(
-                children.some((item) => item.id === 'app-check-for-updates')
-            ).toBe(false);
-            expect(template.some((item) => item.role === 'help')).toBe(false);
-            expect(template.map((item) => item.role)).toEqual(
-                expect.arrayContaining([
-                    'fileMenu',
-                    'editMenu',
-                    'viewMenu',
-                    'windowMenu',
-                ])
-            );
-            expect(template[0].label === 'Aurora').toBe(platform === 'darwin');
-        }
-    );
+    it('offers settings and standard roles', () => {
+        const dispatch = jest.fn();
+        const template = applicationMenuTemplate(dispatch, labels);
+        const children = template.flatMap((item) =>
+            Array.isArray(item.submenu)
+                ? (item.submenu as MenuItemConstructorOptions[])
+                : []
+        );
+        const settings = children.find((item) => item.id === 'app-settings')!;
+        expect(settings.accelerator).toBe('CommandOrControl+,');
+        (settings.click as () => void)();
+        expect(dispatch.mock.calls).toEqual([['settings']]);
+        // Aurora has no automatic updates (Hugo #434): no « Check for
+        // updates… » entry, and no Help menu that held only it. Nor the menu
+        // named after the app: that one is macOS's (C571 A).
+        expect(
+            children.some((item) => item.id === 'app-check-for-updates')
+        ).toBe(false);
+        expect(template.map((item) => item.role)).toEqual([
+            'fileMenu',
+            'editMenu',
+            'viewMenu',
+            'windowMenu',
+        ]);
+    });
 
-    it.each(['darwin', 'win32', 'linux'] as const)(
-        'keeps native reload accelerators off the Recent shortcut on %s',
-        (platform) => {
-            const view = applicationMenuTemplate(
-                platform,
-                jest.fn(),
-                labels
-            ).find((item) => item.role === 'viewMenu');
-            const items = view?.submenu as MenuItemConstructorOptions[];
-            expect(Array.isArray(items)).toBe(true);
-            expect(
-                items.some(
-                    (item) =>
-                        item.role === 'reload' || item.role === 'forceReload'
-                )
-            ).toBe(false);
-            expect(items.some((item) => item.role === 'toggleDevTools')).toBe(
-                true
-            );
-        }
-    );
+    it('installs no native reload accelerator', () => {
+        const view = applicationMenuTemplate(jest.fn(), labels).find(
+            (item) => item.role === 'viewMenu'
+        );
+        const items = view?.submenu as MenuItemConstructorOptions[];
+        expect(Array.isArray(items)).toBe(true);
+        expect(
+            items.some(
+                (item) => item.role === 'reload' || item.role === 'forceReload'
+            )
+        ).toBe(false);
+        expect(items.some((item) => item.role === 'toggleDevTools')).toBe(true);
+    });
 
-    it.each(['win32', 'linux'] as const)(
-        'leaves F11 registration to the guarded renderer on %s',
-        (platform) => {
-            const view = applicationMenuTemplate(
-                platform,
-                jest.fn(),
-                labels
-            ).find((item) => item.role === 'viewMenu');
-            const fullscreen = (
-                view?.submenu as MenuItemConstructorOptions[]
-            ).find((item) => item.role === 'togglefullscreen');
-            expect(fullscreen?.registerAccelerator).toBe(false);
-        }
-    );
+    it('leaves F11 registration to the guarded renderer', () => {
+        const view = applicationMenuTemplate(jest.fn(), labels).find(
+            (item) => item.role === 'viewMenu'
+        );
+        const fullscreen = (view?.submenu as MenuItemConstructorOptions[]).find(
+            (item) => item.role === 'togglefullscreen'
+        );
+        expect(fullscreen?.registerAccelerator).toBe(false);
+    });
 
     it('loads translated labels and safely falls back when assets are missing', () => {
         const directory = resolve('apps/web/src/assets/i18n');
@@ -199,38 +174,30 @@ describe('application menu', () => {
         ]);
     }
 
-    it.each(['darwin', 'win32', 'linux'] as const)(
-        "names every role in French on %s, none with Electron's English name",
-        (platform) => {
-            const french = readMenuLabels(
-                resolve('apps/web/src/assets/i18n'),
-                'fr'
-            );
-            // « Services » is the same word in French (macOS only).
-            const english = new Set(
-                Object.values(ENGLISH_MENU_LABELS).filter(
-                    (label) => label !== 'Services'
-                )
-            );
-            const roles = allItems(
-                applicationMenuTemplate(platform, jest.fn(), french)
-            ).filter((item) => item.role);
-            expect(roles.length).toBeGreaterThan(15);
-            for (const item of roles) {
-                expect([item.role, item.label]).toEqual([
-                    item.role,
-                    expect.stringMatching(/\S/),
-                ]);
-                expect([item.role, english.has(item.label!)]).toEqual([
-                    item.role,
-                    false,
-                ]);
-            }
+    it("names every role in French, none with Electron's English name", () => {
+        const french = readMenuLabels(
+            resolve('apps/web/src/assets/i18n'),
+            'fr'
+        );
+        const english = new Set(Object.values(ENGLISH_MENU_LABELS));
+        const roles = allItems(
+            applicationMenuTemplate(jest.fn(), french)
+        ).filter((item) => item.role);
+        expect(roles.length).toBeGreaterThan(15);
+        for (const item of roles) {
+            expect([item.role, item.label]).toEqual([
+                item.role,
+                expect.stringMatching(/\S/),
+            ]);
+            expect([item.role, english.has(item.label!)]).toEqual([
+                item.role,
+                false,
+            ]);
         }
-    );
+    });
 
-    it('writes out on Windows the File and Window submenus Electron would fill', () => {
-        const template = applicationMenuTemplate('win32', jest.fn(), labels);
+    it('writes out the File and Window submenus Electron would fill', () => {
+        const template = applicationMenuTemplate(jest.fn(), labels);
         const submenuRoles = (role: string) =>
             (
                 template.find((item) => item.role === role)
@@ -242,6 +209,18 @@ describe('application menu', () => {
             'zoom',
             'close',
         ]);
+    });
+
+    // Each zoom role brings its own keys (Ctrl + and −, Ctrl 0), seen or not
+    // (3R-ENLEVER-ZOOM-APP-F4). The Window menu's « zoom » (« Agrandir »)
+    // sizes the window.
+    it('holds no zoom of the page', () => {
+        const roles = allItems(applicationMenuTemplate(jest.fn(), labels)).map(
+            (item) => item.role
+        );
+        for (const role of ['zoomIn', 'zoomOut', 'resetZoom']) {
+            expect(roles).not.toContain(role);
+        }
     });
 
     it('falls back to English label by label in a half-filled file', () => {

@@ -12,21 +12,12 @@ export const SEARCH_INPUT_DEBOUNCE_MS = 300;
 /** Transient router intent: changing scope keeps the raw input and debounce. */
 export const CATEGORY_SCOPE_CLEAR_NAVIGATION = 'clear-category-scope';
 
-/**
- * How long a purely local Xtream load (reading the saved catalog from SQLite)
- * may run before the full-screen import overlay appears. A warm catalog
- * finishes in tens of milliseconds; showing the overlay for that only flashes
- * it between the skeleton and the loaded page. Remote imports and refresh
- * preparation are not delayed.
- */
-export const XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS = 300;
-
 export const SEARCH_PLAYLIST_PLACEHOLDER =
     'WORKSPACE.SHELL.SEARCH_PLAYLIST_PLACEHOLDER';
-/** The same, without « (Ctrl+F) »: a phone or a tablet has no keyboard. */
+/** The same, without « (Ctrl+F) »: a phone has no keyboard. */
 export const SEARCH_PLAYLIST_PLACEHOLDER_TOUCH =
     'WORKSPACE.SHELL.SEARCH_PLAYLIST_PLACEHOLDER_TOUCH';
-/** A device whose only pointer is a finger, with no hover (phone, tablet). */
+/** A device whose only pointer is a finger, with no hover (a phone). */
 export const TOUCH_ONLY_MEDIA = '(hover: none) and (pointer: coarse)';
 export const SEARCH_SECTION_PLACEHOLDER =
     'WORKSPACE.SHELL.SEARCH_SECTION_PLACEHOLDER';
@@ -53,8 +44,6 @@ export const RAIL_TOOLTIP_KEYS: Readonly<
     all: 'WORKSPACE.SHELL.RAIL_ALL_CHANNELS',
     groups: 'WORKSPACE.SHELL.RAIL_GROUPS',
 };
-
-export type XtreamImportPhaseTone = 'remote' | 'local' | null;
 
 /**
  * Header toggle for the live-channel rail of the current route. It exists in

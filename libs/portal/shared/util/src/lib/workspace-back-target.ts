@@ -33,5 +33,12 @@ export interface WorkspaceBackTarget {
      * run it; on the bar's screens no pill shows, as for the history Back.
      */
     readonly gesturesOnly?: boolean;
+    /**
+     * 4b-1 — the page that offers it (its host element). While the router
+     * keeps that page aside, out of the document (a PC's sheet or Direct
+     * whose player went on as the mini), its Back stands aside too: the page
+     * shown offers its own, or the history's.
+     */
+    readonly element?: Element;
     run(): void;
 }

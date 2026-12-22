@@ -21,25 +21,20 @@ export type WorkspaceBackGestureResult = 'back' | 'blocked' | 'none';
 const MOUSE_BACK_BUTTON = 3;
 
 /**
- * In Electron on Windows and Linux one mouse Back press also reaches the
- * window as `app-command`: on release on Windows, on press on Linux, and
- * either before or after the renderer sees the button. A command and a
- * press this close together are one press.
+ * In Electron one mouse Back press also reaches the window as `app-command`,
+ * on release, either before or after the renderer sees the button. A command
+ * and a press this close together are one press.
  */
 export const BACK_PRESS_TWIN_MS = 500;
 
-/** Popups that own input while they are open. */
-const POPUP_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"]';
-
 /**
- * A player's message that only looks like a popup: video.js shows a stream
- * it cannot play in a `role="dialog"` that nobody can close (`uncloseable`)
- * and that owns no input. Back still steps out of the channel through it
- * (Hugo, 29 Nov 2026 at 17:26: in Direct, « précédent » did nothing while
- * a channel's error showed). Its other dialogs, which take input (caption
- * settings), still block.
+ * Popups that own input while they are open. The player's error is not one:
+ * the HTML5 player shows it in a `role="status"` banner, so Back steps out
+ * of the channel through it (Hugo, 29 Nov 2026 at 17:26: in Direct,
+ * « précédent » did nothing while a channel's error showed — Video.js drew
+ * it as a dialog; it left the app with C318 c).
  */
-const PLAYER_MESSAGE_SELECTOR = '.vjs-error-display';
+const POPUP_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"]';
 
 function isShown(element: HTMLElement): boolean {
     return (
@@ -52,7 +47,7 @@ function hasOpenPopup(doc: Document): boolean {
     return (
         doc.querySelector('.cdk-overlay-backdrop-showing') !== null ||
         Array.from(doc.querySelectorAll<HTMLElement>(POPUP_SELECTOR)).some(
-            (popup) => !popup.matches(PLAYER_MESSAGE_SELECTOR) && isShown(popup)
+            isShown
         )
     );
 }
@@ -61,10 +56,10 @@ function hasOpenPopup(doc: Document): boolean {
  * Routes platform Back gestures to the header's Back
  * (`WorkspaceBackNavigationService.goBack()`): the mouse Back button here,
  * the Alt+← / Cmd+[ chord through `WorkspaceKeyboardShortcutsService`, and
- * in Electron the window's `app-command` and trackpad swipe, which the main
- * process forwards. A gesture runs Back, or is swallowed while something
- * sits above the page, and then keeps the browser from its own history
- * step; see {@link WorkspaceBackGestureResult}.
+ * in Electron the window's `app-command`, which the main process forwards.
+ * A gesture runs Back, or is swallowed while something sits above the page,
+ * and then keeps the browser from its own history step; see
+ * {@link WorkspaceBackGestureResult}.
  */
 @Injectable()
 export class WorkspaceBackGesturesService {
@@ -87,7 +82,7 @@ export class WorkspaceBackGesturesService {
 
     private readonly onMouseDown = (event: MouseEvent): void => {
         if (event.button !== MOUSE_BACK_BUTTON) return;
-        // A command that ran Back just before was this press (Linux).
+        // A command that ran Back just before was this press.
         this.press = { handled: this.takeUnpaired('window') };
     };
 
@@ -162,8 +157,8 @@ export class WorkspaceBackGesturesService {
     private onWindowCommand(): WorkspaceBackGestureResult {
         const press = this.press;
         if (press && !press.handled) {
-            // The command of the press in progress (Linux sends it on press,
-            // Windows with the release): Back runs now, the mouseup is spent.
+            // The command of the press in progress, which Windows sends with
+            // the release: Back runs now, the mouseup is spent.
             const result = this.runBack();
             press.handled = result === 'back';
             return result;

@@ -12,10 +12,12 @@ jest.mock('@iptvnator/portal/shared/util', () => ({
 }));
 
 const performanceHookSymbol = Symbol.for(RENDERER_PERFORMANCE_PHASE_HOOK_KEY);
-const TestSearchStore = signalStore(
-    withState({ playlistId: 'playlist-1' }),
-    withSearch()
-);
+const createTestSearchStore = () =>
+    signalStore(withState({ playlistId: 'playlist-1' }), withSearch());
+let TestSearchStore: ReturnType<typeof createTestSearchStore>;
+beforeEach(() => {
+    TestSearchStore = createTestSearchStore();
+});
 
 function createDeferred<T>() {
     let resolve!: (value: T) => void;

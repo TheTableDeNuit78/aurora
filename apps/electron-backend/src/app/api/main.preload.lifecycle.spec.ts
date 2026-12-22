@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
-import { SOURCE_SYNC_RESUME } from '@iptvnator/shared/interfaces/ipc-commands';
+import { FIREBASE_BACKUP_CHANGE_PASSWORD } from '@iptvnator/shared/interfaces/ipc-commands';
 
 const subscriptions: Array<{
     name: string;
@@ -27,45 +27,9 @@ const subscriptions: Array<{
         forwardsPayload: true,
     },
     {
-        name: 'external player session',
-        channel: 'EXTERNAL_PLAYER_SESSION_UPDATE',
-        subscribe: (api, cb) => api.onExternalPlayerSessionUpdate!(cb),
-        forwardsPayload: true,
-    },
-    {
-        name: 'embedded MPV session',
-        channel: 'EMBEDDED_MPV_SESSION_UPDATE',
-        subscribe: (api, cb) => api.onEmbeddedMpvSessionUpdate!(cb),
-        forwardsPayload: true,
-    },
-    {
-        name: 'media key',
-        channel: 'MEDIA_KEY_PRESSED',
-        subscribe: (api, cb) => api.onMediaKey!(cb),
-        forwardsPayload: true,
-    },
-    {
-        name: 'channel change',
-        channel: 'CHANNEL_CHANGE',
-        subscribe: (api, cb) => api.onChannelChange!(cb),
-        forwardsPayload: true,
-    },
-    {
-        name: 'remote control',
-        channel: 'REMOTE_CONTROL_COMMAND',
-        subscribe: (api, cb) => api.onRemoteControlCommand!(cb),
-        forwardsPayload: true,
-    },
-    {
         name: 'downloads update',
         channel: 'DOWNLOADS_UPDATE_EVENT',
         subscribe: (api, cb) => api.onDownloadsUpdate(cb),
-        forwardsPayload: false,
-    },
-    {
-        name: 'source sync resume',
-        channel: SOURCE_SYNC_RESUME,
-        subscribe: (api, cb) => api.onSourceSyncResume!(cb),
         forwardsPayload: false,
     },
     {
@@ -198,10 +162,6 @@ describe.each([false, true])(
                     },
                 },
                 ipcRenderer: ipc,
-                webFrame: {
-                    getZoomLevel: jest.fn().mockReturnValue(0),
-                    setZoomLevel: jest.fn(),
-                },
                 webUtils: { getPathForFile: jest.fn() },
             }));
             await import('./main.preload');
@@ -218,6 +178,38 @@ describe.each([false, true])(
             if (originalDocument)
                 Object.defineProperty(globalThis, 'document', originalDocument);
             else Reflect.deleteProperty(globalThis, 'document');
+        });
+
+        it('exposes nothing of the embedded MPV nor of its media keys, which left with it (C318 c)', () => {
+            const left = Object.keys(api).filter((name) =>
+                /EmbeddedMpv|MediaKey/i.test(name)
+            );
+            expect(left).toEqual([]);
+        });
+
+        it('exposes no MPV or VLC launch, session, path nor error method, which left the main process with them (P18f E2)', () => {
+            const left = Object.keys(api).filter((name) =>
+                /mpv|vlc|externalPlayer|playerError/i.test(name)
+            );
+            expect(left).toEqual([]);
+            // Nor does the bridge listen on their two channels any more.
+            expect(ipc.listenerCount('EXTERNAL_PLAYER_SESSION_UPDATE')).toBe(0);
+            expect(ipc.listenerCount('player-error')).toBe(0);
+        });
+
+        it('exposes « Changer le mot de passe » on its one channel, the demand as it is (3R-FIREBASE-CHANGER-MDP)', async () => {
+            const input = {
+                oldPassword: 'Ancien-Secret-41',
+                newPassword: 'Nouveau-Secret-42',
+            };
+            ipc.invoke.mockClear();
+            expect(typeof api.firebaseBackupChangePassword).toBe('function');
+            await api.firebaseBackupChangePassword?.(input);
+            expect(ipc.invoke).toHaveBeenCalledTimes(1);
+            expect(ipc.invoke).toHaveBeenCalledWith(
+                FIREBASE_BACKUP_CHANGE_PASSWORD,
+                input
+            );
         });
 
         it("hands the day's update delay as a number read from its own environment: no IPC, nothing to count before the first card (R5)", () => {

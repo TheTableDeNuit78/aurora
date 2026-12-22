@@ -24,7 +24,6 @@ type TestDownloadsService = {
     isLoadingDownloads: Signal<boolean>;
     hasAuthoritativeDownloadList: Signal<boolean>;
     hasLoadedDownloads: Signal<boolean>;
-    getDownload: DownloadsService['getDownload'];
     loadDownloads: DownloadsService['loadDownloads'];
     loadDownloadFolder: DownloadsService['loadDownloadFolder'];
     pauseDownload: DownloadsService['pauseDownload'];
@@ -56,7 +55,10 @@ type DownloadsElectronStub = {
         Promise<{ success: boolean }>,
         [number, string]
     >;
-    downloadsSelectFolder?: jest.Mock<Promise<string | null>, []>;
+    downloadsSelectFolder?: jest.Mock<
+        Promise<string | null>,
+        [defaultPath?: string]
+    >;
     downloadsGetList: jest.Mock<Promise<DownloadItem[]>, []>;
 };
 
@@ -326,6 +328,136 @@ describe('DownloadsService', () => {
         expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
     });
 
+    // 3R-SAUVEGARDE-DOSSIER-CHOISIR: the service forwards the folder the dialog
+    // should open on (the main opens it only when it exists on this PC) and keeps
+    // the folder the dialog returns.
+    it('passes the folder the native dialog opens on', async () => {
+        const electron = {
+            downloadsSelectFolder: jest.fn<
+                Promise<string | null>,
+                [defaultPath?: string]
+            >(async () => 'C:\\Films'),
+            downloadsGetList: jest.fn(async () => []),
+        };
+        testWindow.electron = electron;
+        const service = createService();
+
+        await expect(service.selectFolder('C:\\Films')).resolves.toBe(
+            'C:\\Films'
+        );
+        expect(electron.downloadsSelectFolder).toHaveBeenCalledWith(
+            'C:\\Films'
+        );
+        expect(service.downloadFolder()).toBe('C:\\Films');
+    });
+
+    it('stores the folder picked in the dialog, not the one it opened on', async () => {
+        const electron = {
+            downloadsSelectFolder: jest.fn<
+                Promise<string | null>,
+                [defaultPath?: string]
+            >(async () => 'D:\\Autre'),
+            downloadsGetList: jest.fn(async () => []),
+        };
+        testWindow.electron = electron;
+        const service = createService();
+
+        await expect(service.selectFolder('C:\\Films')).resolves.toBe(
+            'D:\\Autre'
+        );
+        expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
+        expect(electron.downloadsSelectFolder).toHaveBeenCalledWith(
+            'C:\\Films'
+        );
+        expect(service.downloadFolder()).toBe('D:\\Autre');
+    });
+
+    it('keeps the current folder when the dialog opened on a backup folder is cancelled', async () => {
+        const electron = {
+            downloadsSelectFolder: jest.fn<
+                Promise<string | null>,
+                [defaultPath?: string]
+            >(async () => null),
+            downloadsGetList: jest.fn(async () => []),
+        };
+        testWindow.electron = electron;
+        const consoleError = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        const service = createService();
+        service.downloadFolder.set('E:\\Avant');
+
+        await expect(service.selectFolder('C:\\Films')).resolves.toBeNull();
+        expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
+        expect(electron.downloadsSelectFolder).toHaveBeenCalledWith(
+            'C:\\Films'
+        );
+        expect(service.downloadFolder()).toBe('E:\\Avant');
+        // A cancelled dialog is not an error: nothing is logged.
+        expect(consoleError).not.toHaveBeenCalled();
+    });
+
+    it('resolves null and keeps the folder when the folder dialog fails', async () => {
+        const error = new Error('authorize failed');
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const electron = {
+            downloadsSelectFolder: jest.fn<
+                Promise<string | null>,
+                [defaultPath?: string]
+            >(async () => {
+                throw error;
+            }),
+            downloadsGetList: jest.fn(async () => []),
+        };
+        testWindow.electron = electron;
+        const service = createService();
+        service.downloadFolder.set('E:\\Avant');
+
+        await expect(service.selectFolder('C:\\Films')).resolves.toBeNull();
+        expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
+        expect(electron.downloadsSelectFolder).toHaveBeenCalledWith(
+            'C:\\Films'
+        );
+        expect(service.downloadFolder()).toBe('E:\\Avant');
+        expect(console.error).toHaveBeenCalledWith(
+            '[DownloadsService] Error selecting folder:',
+            error
+        );
+    });
+
+    it('asks nothing of the bridge without downloads (the web version)', async () => {
+        const electron = {
+            downloadsSelectFolder: jest.fn<
+                Promise<string | null>,
+                [defaultPath?: string]
+            >(async () => 'D:\\Autre'),
+            downloadsGetList: jest.fn(async () => []),
+        };
+        testWindow.electron = electron;
+        const service = createService();
+        service.isAvailable = () => false;
+
+        await expect(service.selectFolder('C:\\Films')).resolves.toBeNull();
+        expect(electron.downloadsSelectFolder).not.toHaveBeenCalled();
+    });
+
+    it('passes no folder when called without one (the Downloads screen)', async () => {
+        const electron = {
+            downloadsSelectFolder: jest.fn<
+                Promise<string | null>,
+                [defaultPath?: string]
+            >(async () => '/selected'),
+            downloadsGetList: jest.fn(async () => []),
+        };
+        testWindow.electron = electron;
+        const service = createService();
+        service.downloadFolder.set('E:\\Avant');
+
+        await expect(service.selectFolder()).resolves.toBe('/selected');
+        expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
+        expect(electron.downloadsSelectFolder.mock.calls[0][0]).toBeUndefined();
+    });
+
     it('forwards pause requests to the main process', async () => {
         const electron = {
             downloadsGetList: jest.fn(async () => []),
@@ -376,17 +508,6 @@ describe('DownloadsService', () => {
             success: true,
         });
         expect(electron.downloadsRedownloadMissing).toHaveBeenCalledWith(42);
-    });
-
-    it('gets a download from the current signal by managed id', () => {
-        const matching = {
-            ...createDownload(42),
-            metadataSnapshot,
-        };
-        const service = createService([createDownload(7), matching]);
-
-        expect(service.getDownload(42)).toBe(matching);
-        expect(service.getDownload(99)).toBeUndefined();
     });
 
     it('updates metadata by managed id and reloads the authoritative list on success', async () => {

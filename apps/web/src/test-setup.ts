@@ -2,7 +2,6 @@
 import 'zone.js';
 import 'zone.js/testing';
 import { setupZonelessTestEnv } from 'jest-preset-angular/setup-env/zoneless/index.mjs';
-import { installDuplicateVideoJsQualityLevelsWarnFilter } from '@iptvnator/shared/testing';
 import { installAuroraIconsInTests } from '@iptvnator/ui/icons/testing';
 
 Object.defineProperty(globalThis, 'jest', {
@@ -27,7 +26,6 @@ if (!Element.prototype.animate) {
         }) as unknown as Animation;
 }
 
-installDuplicateVideoJsQualityLevelsWarnFilter();
 // C82 C: the app's icon registry in every TestBed, as app.config gives it.
 installAuroraIconsInTests();
 

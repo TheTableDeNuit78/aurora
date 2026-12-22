@@ -186,7 +186,11 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         // Import cancellation must not reject independent detail/cache readers.
         if (options?.signal || options?.sessionId) {
             return this.loadCategories(
-                playlistId, credentials, type, dbType, options
+                playlistId,
+                credentials,
+                type,
+                dbType,
+                options
             );
         }
         const requestKey = `${playlistId}:${dbType}`;
@@ -319,7 +323,12 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         if (!(await this.isEnabled(playlistId, type))) return [];
         if (options?.signal || options?.sessionId) {
             return this.loadContent(
-                playlistId, credentials, type, onProgress, onTotal, options
+                playlistId,
+                credentials,
+                type,
+                onProgress,
+                onTotal,
+                options
             );
         }
         const requestKey = `${playlistId}:${type}`;
@@ -497,13 +506,8 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
     // Recently Viewed Operations
     // =========================================================================
 
-    async getRecentItems(
-        playlistId: string,
-        options?: { all: true }
-    ): Promise<XtreamContentItem[]> {
-        return options?.all
-            ? this.dbService.getRecentItemsOrThrow(playlistId)
-            : this.dbService.getRecentItems(playlistId);
+    async getRecentItems(playlistId: string): Promise<XtreamContentItem[]> {
+        return this.dbService.getRecentItems(playlistId);
     }
 
     async addRecentItem(

@@ -29,12 +29,6 @@ export function handleGetEvents(req: Request, res: Response): void {
     });
 }
 
-export function getWatchdogPings(
-    mac: string
-): { count: number; lastInit: string } | undefined {
-    return watchdogPings.get(mac.toLowerCase());
-}
-
 export function resetWatchdogPings(mac?: string): void {
     if (mac) {
         watchdogPings.delete(mac.toLowerCase());

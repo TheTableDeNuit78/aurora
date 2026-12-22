@@ -12,13 +12,23 @@ import {
     DownloadsService,
     StreamProbeService,
 } from '@iptvnator/services';
-import { PlayingStreamsService } from '@iptvnator/ui/playback';
+import {
+    AURORA_ELSEWHERE_PLAYING_EVENT,
+    AURORA_ELSEWHERE_PLAYING_GLOBAL,
+    AURORA_ELSEWHERE_STOPPED_GLOBAL,
+    AURORA_PLAYING_STOPPED_MS,
+} from '@iptvnator/shared/interfaces';
+import {
+    PlayingAnywhereService,
+    PlayingStreamsService,
+} from '@iptvnator/ui/playback';
 import { of } from 'rxjs';
 import {
     ACCOUNT_FULL_CHECK_TIMEOUT_MS,
     AccountFullCheckService,
 } from './account-full-check.service';
 import { AccountFullSheetComponent } from './account-full-sheet.component';
+import { PlaybackDownloadPauseService } from './playback-download-pause.service';
 
 const ACCOUNT = {
     _id: 'mine',
@@ -34,6 +44,10 @@ function setup(
     answer: boolean | undefined = false,
     downloads: DownloadItem[] = []
 ) {
+    // C319 b: the stream service reads the stops on disk when it is made —
+    // each setup is an app that knows nothing yet, not the previous one
+    // reopened (that case: playing-streams.service.spec.ts).
+    localStorage.removeItem('aurora-stopped-streams');
     const getAccountInfo = jest.fn().mockResolvedValue({
         user_info: userInfo,
     });
@@ -66,6 +80,14 @@ function setup(
 }
 
 const FULL = { active_cons: '1', max_connections: '1' };
+
+const page = window as unknown as Record<string, unknown>;
+/** What the PC's main process sets when the phone reports (C407 D). */
+const phoneSays = (reads: string[], stopped: { url: string; at: number }[]) => {
+    page[AURORA_ELSEWHERE_PLAYING_GLOBAL] = reads;
+    page[AURORA_ELSEWHERE_STOPPED_GLOBAL] = stopped;
+    window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
+};
 
 describe('AccountFullCheckService (compte plein)', () => {
     afterEach(() => {
@@ -174,9 +196,227 @@ describe('AccountFullCheckService (compte plein)', () => {
         await expect(other.service.confirmStart(ACCOUNT)).resolves.toBe(false);
     });
 
-    it('does not take the ⚠’s probe of a moment ago for another device (R4-compte-plein-faux)', async () => {
-        // The ⚠'s background probe (Accueil, Direct) opened one of the
-        // account's channels a moment ago; the provider still counts it.
+    describe('the place Hugo’s phone just let go (C407 D)', () => {
+        afterEach(() => {
+            delete page[AURORA_ELSEWHERE_PLAYING_GLOBAL];
+            delete page[AURORA_ELSEWHERE_STOPPED_GLOBAL];
+        });
+
+        it('does not take the film the phone just closed for another device, for six minutes', async () => {
+            const just = setup(FULL);
+            phoneSays([], [{ url: MY_FILM, at: Date.now() - 2 * 60_000 }]);
+            await expect(just.service.confirmStart(ACCOUNT)).resolves.toBe(
+                true
+            );
+            expect(just.open).not.toHaveBeenCalled();
+            TestBed.resetTestingModule();
+
+            const old = setup(FULL);
+            phoneSays(
+                [],
+                [{ url: MY_FILM, at: Date.now() - RELEASED_STREAM_GRACE_MS }]
+            );
+            await expect(old.service.confirmStart(ACCOUNT)).resolves.toBe(
+                false
+            );
+            TestBed.resetTestingModule();
+
+            const other = setup(FULL);
+            phoneSays([], [{ url: OTHER_ACCOUNT_CHANNEL, at: Date.now() }]);
+            await expect(other.service.confirmStart(ACCOUNT)).resolves.toBe(
+                false
+            );
+        });
+
+        it('still takes the phone that reads for someone else, as the provider does — and says it is his phone', async () => {
+            const reading = setup(FULL);
+            phoneSays([MY_FILM], []);
+            await expect(reading.service.confirmStart(ACCOUNT)).resolves.toBe(
+                false
+            );
+            // 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (C560 point 1 B).
+            expect(reading.open).toHaveBeenCalledWith(
+                AccountFullSheetComponent,
+                expect.objectContaining({ data: { kind: 'phone' } })
+            );
+        });
+
+        it('keeps « un autre appareil » when the phone reads another account, or a stranger holds a place too', async () => {
+            const elsewhere = setup(FULL);
+            phoneSays([OTHER_ACCOUNT_CHANNEL], []);
+            await expect(elsewhere.service.confirmStart(ACCOUNT)).resolves.toBe(
+                false
+            );
+            expect(elsewhere.open).toHaveBeenCalledWith(
+                AccountFullSheetComponent,
+                expect.objectContaining({ data: { kind: 'other-device' } })
+            );
+            TestBed.resetTestingModule();
+
+            const stranger = setup({ active_cons: '2', max_connections: '2' });
+            phoneSays([MY_FILM], []);
+            await expect(stranger.service.confirmStart(ACCOUNT)).resolves.toBe(
+                false
+            );
+            expect(stranger.open).toHaveBeenCalledWith(
+                AccountFullSheetComponent,
+                expect.objectContaining({ data: { kind: 'other-device' } })
+            );
+        });
+
+        it('counts each stop: this app’s and the phone’s of the same film are two places', async () => {
+            // The provider still counts both, over the one-place plan.
+            const both = setup({ active_cons: '2', max_connections: '1' });
+            both.streams.begin(MY_FILM)();
+            phoneSays([], [{ url: MY_FILM, at: Date.now() }]);
+            await expect(both.service.confirmStart(ACCOUNT)).resolves.toBe(
+                true
+            );
+            expect(both.open).not.toHaveBeenCalled();
+        });
+
+        it('the server keeps a said stop as long as this app keeps its own', () => {
+            expect(AURORA_PLAYING_STOPPED_MS).toBeGreaterThanOrEqual(
+                RELEASED_STREAM_GRACE_MS
+            );
+        });
+    });
+
+    describe('on the phone, the place Hugo’s PC just let go (C407 D, the other way)', () => {
+        /** The phone's read of its PC's server: what it brings, if it answers. */
+        const pcSays = (answers: boolean, stopped: string[] = []) => {
+            const anywhere = TestBed.inject(PlayingAnywhereService);
+            const said = jest
+                .spyOn(anywhere, 'elsewhereStoppedWithin')
+                .mockReturnValue([]);
+            const refresh = jest
+                .spyOn(anywhere, 'refreshElsewhereStops')
+                .mockImplementation(async () => {
+                    if (answers) said.mockReturnValue(stopped);
+                });
+            return refresh;
+        };
+
+        it('asks the PC only when the sheet would show, then weighs it again', async () => {
+            const free = setup({ active_cons: '0', max_connections: '1' });
+            const unasked = pcSays(true, [MY_FILM]);
+            await expect(free.service.confirmStart(ACCOUNT)).resolves.toBe(
+                true
+            );
+            expect(unasked).not.toHaveBeenCalled();
+            TestBed.resetTestingModule();
+
+            const full = setup(FULL);
+            const asked = pcSays(true, [MY_FILM]);
+            await expect(full.service.confirmStart(ACCOUNT)).resolves.toBe(
+                true
+            );
+            expect(asked).toHaveBeenCalledTimes(1);
+            expect(full.open).not.toHaveBeenCalled();
+        });
+
+        it('shows the sheet as before when the PC stopped nothing of the account, or does not answer', async () => {
+            const other = setup(FULL);
+            pcSays(true, [OTHER_ACCOUNT_CHANNEL]);
+            await expect(other.service.confirmStart(ACCOUNT)).resolves.toBe(
+                false
+            );
+            expect(other.open).toHaveBeenCalledTimes(1);
+            TestBed.resetTestingModule();
+
+            const silent = setup(FULL);
+            pcSays(false, [MY_FILM]);
+            await expect(silent.service.confirmStart(ACCOUNT)).resolves.toBe(
+                false
+            );
+            expect(silent.open).toHaveBeenCalledTimes(1);
+        });
+
+        /** The sheet the phone shows when its PC's answer says it reads `reads` (null: no answer). */
+        const sheetWhenPcReads = async (
+            userInfo: unknown,
+            reads: readonly string[] | null
+        ) => {
+            const { service, open } = setup(userInfo);
+            const anywhere = TestBed.inject(PlayingAnywhereService);
+            const pc = jest.spyOn(anywhere, 'pcReadingNow').mockReturnValue([]);
+            pcSays(reads !== null).mockImplementation(async () => {
+                if (reads) pc.mockReturnValue(reads);
+            });
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+            const sheet = (open.mock.calls[0]?.[1] as { data?: unknown })?.data;
+            TestBed.resetTestingModule();
+            return sheet;
+        };
+
+        // 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2, C560 point 1 B).
+        it('says « ton PC » when what its PC reads holds the place — read in the same answer, never a PC not heard', async () => {
+            expect(await sheetWhenPcReads(FULL, [MY_FILM])).toEqual({
+                kind: 'pc',
+            });
+            // Another account, a stranger too, or no answer: as before.
+            for (const [userInfo, reads] of [
+                [FULL, [OTHER_ACCOUNT_CHANNEL]],
+                [{ active_cons: '2', max_connections: '2' }, [MY_FILM]],
+                [FULL, null],
+            ] as const)
+                expect(await sheetWhenPcReads(userInfo, reads)).toEqual({
+                    kind: 'other-device',
+                });
+        });
+
+        it('drops a start left while the PC was asked: no sheet on the page he went to', async () => {
+            const left = setup(FULL);
+            let still = true;
+            pcSays(false).mockImplementation(async () => {
+                still = false;
+            });
+            await expect(
+                left.service.confirmStart(ACCOUNT, { still: () => still })
+            ).resolves.toBe(false);
+            expect(left.open).not.toHaveBeenCalled();
+        });
+    });
+
+    // Moved here from the spec of our own probe's wait, gone with that probe
+    // (3R-ENLEVER-NE-REPONDENT-PAS): he left Direct, stopped or clicked
+    // elsewhere while the account was read (3R-ROND-ATTENTE-MOT-QUITTE).
+    it('opens no sheet and pauses no download when the start was dropped while the account was read', async () => {
+        for (const read of [FULL, { active_cons: '0', max_connections: '1' }]) {
+            const { service, open } = setup(read, true);
+            const pauses = jest.spyOn(
+                TestBed.inject(PlaybackDownloadPauseService),
+                'beforeStart'
+            );
+            const dropped = new AbortController();
+            const asking = service.confirmStart(ACCOUNT, {
+                still: () => true,
+                dropped: dropped.signal,
+            });
+            dropped.abort();
+            await expect(asking).resolves.toBe(false);
+            expect(open).not.toHaveBeenCalled();
+            expect(pauses).not.toHaveBeenCalled();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    // 3R-ENLEVER-NE-REPONDENT-PAS (Hugo, 18 Dec 2026 at 23:19): nothing asks
+    // the channels on its own any more, so nothing of ours is waited out: the
+    // account is read once, and the sheet comes at once.
+    it('reads a full account once, then shows the sheet at once', async () => {
+        jest.useFakeTimers();
+        const { service, getAccountInfo, open } = setup(FULL);
+        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+        // Past the 90 s the app's own probes were once waited out.
+        await jest.advanceTimersByTimeAsync(120_000);
+        expect(getAccountInfo).toHaveBeenCalledTimes(1);
+        expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not take the failed title’s ask of a moment ago for another device (R4-compte-plein-faux)', async () => {
+        // A film that failed was just asked for its first bytes
+        // (`injectTitleFailureCheck`); the provider still counts it.
         const host = window as unknown as { electron?: unknown };
         host.electron = {
             probeStreamUrl: jest
@@ -285,5 +525,87 @@ describe('AccountFullCheckService (compte plein)', () => {
         await expect(cancel.service.confirmStart(ACCOUNT)).resolves.toBe(false);
         expect(cancel.open).toHaveBeenCalled();
         expect(cancel.pauseDownload).not.toHaveBeenCalled();
+    });
+
+    // 3R-PAUSE-TELECHARGEMENT-AUTRE-APPAREIL-F1 (the 1st window, 16 Dec 2026,
+    // seen by the e2e of « Compte plein »): the pause weighed the plan against
+    // this app's players alone — on two places, one held by another device and
+    // one by this app's download, « Lancer quand même » paused nothing, and
+    // the provider counted three streams for two places.
+    describe('the places someone else holds, left to them by the pause', () => {
+        const download: DownloadItem = {
+            id: 3,
+            playlistId: 'mine',
+            xtreamId: 3,
+            contentType: 'vod',
+            title: 'Le film',
+            url: 'http://x.example/movie/u/p/3.mp4',
+            status: 'downloading',
+        };
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => {
+            delete page[AURORA_ELSEWHERE_PLAYING_GLOBAL];
+            delete page[AURORA_ELSEWHERE_STOPPED_GLOBAL];
+        });
+
+        it('« Lancer quand même » on two places, one held elsewhere, pauses the download', async () => {
+            const anyway = setup(
+                { active_cons: '2', max_connections: '2' },
+                true,
+                [download]
+            );
+            await expect(anyway.service.confirmStart(ACCOUNT)).resolves.toBe(
+                true
+            );
+            expect(anyway.open).toHaveBeenCalled();
+            expect(anyway.pauseDownload).toHaveBeenCalledWith(3);
+        });
+
+        it('three places, one held elsewhere: the player and the download fit beside it', async () => {
+            const room = setup(
+                { active_cons: '2', max_connections: '3' },
+                false,
+                [download]
+            );
+            await expect(room.service.confirmStart(ACCOUNT)).resolves.toBe(
+                true
+            );
+            room.streams.begin(MY_FILM);
+            TestBed.tick();
+            expect(room.pauseDownload).not.toHaveBeenCalled();
+        });
+
+        it('counts the phone once: among the pause’s players, never also as someone else', async () => {
+            // Three places: the phone and the download read, the PC starts —
+            // three streams, the plan's three.
+            const phone = setup(
+                { active_cons: '2', max_connections: '3' },
+                false,
+                [download]
+            );
+            phoneSays(['http://x.example/live/u/p/7.ts'], []);
+            await expect(phone.service.confirmStart(ACCOUNT)).resolves.toBe(
+                true
+            );
+            expect(phone.open).not.toHaveBeenCalled();
+            phone.streams.begin(MY_FILM);
+            TestBed.tick();
+            expect(phone.pauseDownload).not.toHaveBeenCalled();
+            TestBed.resetTestingModule();
+
+            // Someone else besides: no room left for the download.
+            const crowd = setup(
+                { active_cons: '3', max_connections: '3' },
+                true,
+                [download]
+            );
+            phoneSays(['http://x.example/live/u/p/7.ts'], []);
+            await expect(crowd.service.confirmStart(ACCOUNT)).resolves.toBe(
+                true
+            );
+            crowd.streams.begin(MY_FILM);
+            TestBed.tick();
+            expect(crowd.pauseDownload).toHaveBeenCalledWith(3);
+        });
     });
 });

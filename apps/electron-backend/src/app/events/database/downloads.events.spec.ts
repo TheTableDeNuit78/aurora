@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
     createDownloadRow,
     getHandler,
@@ -427,5 +430,222 @@ describe('downloads events: partial-file cleanup', () => {
 
         expect(mockRemovePartialDownloadFile).toHaveBeenCalledTimes(2);
         expect(deleteWhere).toHaveBeenCalledTimes(1);
+    });
+});
+
+// 3R-SAUVEGARDE-DOSSIER-TELECHARGEMENT (Hugo, 7 Dec 2026 at 03:14): a backup
+// file's `downloadFolder` setting is restored only when it is a folder on this
+// PC — only the setting: downloads still go to the folder the main authorized.
+describe('downloads events: a backup download folder on this PC', () => {
+    let root = '';
+
+    beforeEach(async () => {
+        await setupDownloadsEventsHarness();
+        root = await mkdtemp(join(tmpdir(), 'backup-download-folder-'));
+    });
+
+    afterEach(async () => {
+        if (root) await rm(root, { recursive: true, force: true });
+        root = '';
+    });
+
+    it('says true only for a folder that exists, false for anything else', async () => {
+        const handler = getHandler('DOWNLOADS_FOLDER_EXISTS');
+        const existingFolder = join(root, 'Films');
+        const missingFolder = join(root, 'Absent');
+        const aFile = join(root, 'film.mp4');
+        await mkdir(existingFolder);
+        await writeFile(aFile, 'image');
+
+        expect(await handler(null, existingFolder)).toBe(true);
+        expect(await handler(null, missingFolder)).toBe(false);
+        expect(await handler(null, aFile)).toBe(false);
+        expect(await handler(null, '')).toBe(false);
+        expect(await handler(null, 42)).toBe(false);
+        expect(await handler(null, Buffer.from(existingFolder))).toBe(false);
+    });
+
+    it('refuses a path without its drive letter, even to a folder that exists', async () => {
+        const handler = getHandler('DOWNLOADS_FOLDER_EXISTS');
+        const existingFolder = join(root, 'Films');
+        await mkdir(existingFolder);
+        // `\Users\…\Films` (drive letter dropped) reaches the same folder
+        // through the current drive: path.isAbsolute takes it, the probe must
+        // not.
+        const withoutDrive = existingFolder.slice(2);
+        // The premise: this path really reaches the folder, so `false` can only
+        // come from the probe's refusal.
+        expect((await stat(withoutDrive)).isDirectory()).toBe(true);
+
+        expect(await handler(null, withoutDrive)).toBe(false);
+    });
+
+    it('answers both callers when the same folder is asked twice at once', async () => {
+        const handler = getHandler('DOWNLOADS_FOLDER_EXISTS');
+        const existingFolder = join(root, 'Films');
+        await mkdir(existingFolder);
+
+        const answers = await Promise.all([
+            handler(null, existingFolder),
+            handler(null, existingFolder),
+        ]);
+        expect(answers).toEqual([true, true]);
+    });
+
+    it('takes nothing but the folder from the renderer', async () => {
+        const handler = getHandler('DOWNLOADS_FOLDER_EXISTS');
+        const existingFolder = join(root, 'Films');
+        await mkdir(existingFolder);
+        // The probe takes a `stat` and a delay of its own, for its tests: none
+        // of them crosses the channel.
+        const fakeStat = jest.fn(async () => ({ isDirectory: () => false }));
+        expect(await handler(null, existingFolder, { stat: fakeStat })).toBe(
+            true
+        );
+        expect(fakeStat).not.toHaveBeenCalled();
+    });
+
+    it('never authorizes the folder it finds', async () => {
+        // The fake Electron's folders go under this test's folder: a wrong
+        // authorization would write there, never elsewhere on the disk.
+        const { app } = jest.requireMock('electron') as {
+            app: { getPath: jest.Mock<string, [string]> };
+        };
+        app.getPath.mockImplementation((name) => join(root, name));
+        const existingFolder = join(root, 'Films');
+        await mkdir(existingFolder);
+        const preferred = getHandler('DOWNLOADS_GET_DEFAULT_FOLDER');
+        const before = await preferred(null);
+        expect(before).toBe(join(root, 'downloads'));
+        expect(before).not.toBe(existingFolder);
+
+        const exists = getHandler('DOWNLOADS_FOLDER_EXISTS');
+        expect(await exists(null, existingFolder)).toBe(true);
+        expect(await preferred(null)).toBe(before);
+        await expect(
+            stat(
+                join(root, 'userData', 'download-directory-authorization.json')
+            )
+        ).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+});
+
+// 3R-SAUVEGARDE-DOSSIER-CHOISIR (Hugo, 7 Dec 2026 at 03:14): after a restore,
+// « Choose this folder » opens the native dialog on the backup's folder — only
+// a starting point, and only a folder on this PC. The dialog here always
+// cancels: an accepted one would write the choice under '/user-data'.
+describe('downloads events: the folder dialog opens on a backup folder', () => {
+    let root = '';
+
+    beforeEach(async () => {
+        await setupDownloadsEventsHarness();
+        root = await mkdtemp(join(tmpdir(), 'aurora-choisir-'));
+    });
+
+    afterEach(async () => {
+        if (root) await rm(root, { recursive: true, force: true });
+        root = '';
+    });
+
+    /** The harness's fake dialog, the one downloads.events calls. */
+    async function cancellingDialog() {
+        const { dialog } = await import('electron');
+        const showOpenDialog = jest.mocked(dialog.showOpenDialog);
+        showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
+        return showOpenDialog;
+    }
+
+    it('opens on a folder that exists on this PC', async () => {
+        const films = join(root, 'Films');
+        await mkdir(films);
+        const showOpenDialog = await cancellingDialog();
+
+        await expect(
+            getHandler('DOWNLOADS_SELECT_FOLDER')(null, films)
+        ).resolves.toBeNull();
+        expect(showOpenDialog).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                defaultPath: films,
+                properties: ['openDirectory', 'createDirectory'],
+            })
+        );
+    });
+
+    it('opens on a folder written with / as Windows writes it', async () => {
+        const films = join(root, 'Films');
+        await mkdir(films);
+        const showOpenDialog = await cancellingDialog();
+
+        await expect(
+            getHandler('DOWNLOADS_SELECT_FOLDER')(
+                null,
+                films.split('\\').join('/')
+            )
+        ).resolves.toBeNull();
+        expect(showOpenDialog).toHaveBeenLastCalledWith(
+            expect.objectContaining({ defaultPath: films })
+        );
+    });
+
+    it.each<[string, (dir: string) => Promise<unknown>]>([
+        ['no start', async () => undefined],
+        ['a folder that does not exist', async (dir) => join(dir, 'Absent')],
+        ['a network share', async () => '\\\\NAS\\Films'],
+        ['a name without a path', async () => 'Films'],
+        ['an empty text', async () => ''],
+        ['a number', async () => 42],
+        [
+            'a file that exists',
+            async (dir) => {
+                const aFile = join(dir, 'film.mkv');
+                await writeFile(aFile, '');
+                expect((await stat(aFile)).isFile()).toBe(true);
+                return aFile;
+            },
+        ],
+        [
+            'a folder that exists, named without its drive letter',
+            async (dir) => {
+                const films = join(dir, 'Films');
+                await mkdir(films);
+                // As in « refuses a path without its drive letter ».
+                const withoutDrive = films.slice(2);
+                expect((await stat(withoutDrive)).isDirectory()).toBe(true);
+                return withoutDrive;
+            },
+        ],
+    ])(
+        'opens on the system Downloads folder for %s',
+        async (_name, makeStart) => {
+            const start = await makeStart(root);
+            const showOpenDialog = await cancellingDialog();
+
+            await expect(
+                getHandler('DOWNLOADS_SELECT_FOLDER')(null, start)
+            ).resolves.toBeNull();
+            expect(showOpenDialog).toHaveBeenLastCalledWith(
+                expect.objectContaining({ defaultPath: '/downloads' })
+            );
+            expect(showOpenDialog).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it('opens on the Downloads folder when called without one after a backup folder', async () => {
+        const films = join(root, 'Films');
+        await mkdir(films);
+        const showOpenDialog = await cancellingDialog();
+        const handler = getHandler('DOWNLOADS_SELECT_FOLDER');
+
+        await expect(handler(null, films)).resolves.toBeNull();
+        await expect(handler(null, undefined)).resolves.toBeNull();
+        expect(showOpenDialog).toHaveBeenNthCalledWith(
+            1,
+            expect.objectContaining({ defaultPath: films })
+        );
+        expect(showOpenDialog).toHaveBeenNthCalledWith(
+            2,
+            expect.objectContaining({ defaultPath: '/downloads' })
+        );
+        expect(showOpenDialog).toHaveBeenCalledTimes(2);
     });
 });

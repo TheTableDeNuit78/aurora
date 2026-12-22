@@ -10,6 +10,7 @@ import {
     openSources,
     sourceRowByTitle,
     test,
+    m3uChannels,
 } from './electron-test-fixtures';
 
 // ---------------------------------------------------------------------------
@@ -65,7 +66,7 @@ test.describe('Aurora — a refresh that comes back empty keeps the channels', (
         try {
             await importM3uPlaylistFromNativeDialog(app, file);
             await page.waitForURL(/\/workspace\/playlists\/.+/);
-            await expect(page.getByTestId('channel-item')).toHaveCount(3);
+            await expect(m3uChannels(page)).toHaveCount(3);
             const playlistId = decodeURIComponent(
                 page.url().split('/workspace/playlists/')[1] ?? ''
             ).split(/[/?#]/)[0];
@@ -105,20 +106,16 @@ test.describe('Aurora — a refresh that comes back empty keeps the channels', (
             await expect(success).toHaveCount(0);
 
             await openPlaylist(page, title);
-            await expect(page.getByTestId('channel-item')).toHaveCount(3);
-            await expect(
-                page.getByTestId('channel-item').first()
-            ).toContainText('Kept One');
+            await expect(m3uChannels(page)).toHaveCount(3);
+            await expect(m3uChannels(page).first()).toContainText('Kept One');
 
             // A refresh that brings channels still replaces the list.
             writeFileSync(file, m3u(['Fresh One', 'Fresh Two']));
             await refreshFromSources(page, title);
             await expectPlaylistUpdatedToast(page);
             await openPlaylist(page, title);
-            await expect(page.getByTestId('channel-item')).toHaveCount(2);
-            await expect(
-                page.getByTestId('channel-item').first()
-            ).toContainText('Fresh One');
+            await expect(m3uChannels(page)).toHaveCount(2);
+            await expect(m3uChannels(page).first()).toContainText('Fresh One');
         } finally {
             await closeElectronApp(app);
         }

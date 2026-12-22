@@ -1,7 +1,3 @@
-import type {
-    TmdbTransferRequest,
-    TmdbTransferSession,
-} from '@iptvnator/shared/interfaces';
 import { safeStringifyForTrace, trace, traceSqlStatement } from './debug-trace';
 
 describe('debug trace redaction', () => {
@@ -32,13 +28,13 @@ describe('debug trace redaction', () => {
         expect(output).toContain('get_profile');
     });
 
-    it('redacts both TMDB transfer tokens and the API key from diagnostic payloads', () => {
-        const session: TmdbTransferSession = {
+    it('redacts every field ending in Token and a TMDB key from diagnostic payloads', () => {
+        const session = {
             senderToken: 'synthetic-sender-token',
             receiverToken: 'synthetic-receiver-token',
             expiresInMs: 300_000,
         };
-        const request: TmdbTransferRequest = {
+        const request = {
             action: 'send',
             transferToken: session.senderToken,
             apiKey: 'synthetic-tmdb-api-key',

@@ -27,11 +27,7 @@ import {
     SourceStatusService,
     sourceStatusBucket,
 } from '@iptvnator/portal/shared/data-access';
-import {
-    CATALOG_LIST_SEARCH,
-    isLiveExternalPlayerSession,
-    PORTAL_EXTERNAL_PLAYBACK,
-} from '@iptvnator/portal/shared/util';
+import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
 import {
     PlaylistInfoComponent,
     playlistInfoDialogConfig,
@@ -69,29 +65,26 @@ import {
     WorkspacePlaylistType,
 } from '@iptvnator/workspace/shell/util';
 import { AccountFactsService } from './account-facts.service';
+import { keepPosterAccountActive } from './poster-account-activation';
+import { keepPcCatalogueCounted, pcCatalogueUrl } from './pc-catalogue-counts';
 import { isAccount, showsAccountPoster } from './account-poster';
 import {
     AccountCatalogue,
     AccountPosterComponent,
 } from './account-poster.component';
+import { ServerHealthComponent } from './server-health.component';
 import {
     isSortOptionActive,
     SOURCE_SORT_OPTIONS,
     SourceSortOption,
 } from './workspace-sources-sort-options';
 
-const TYPE_TITLE_KEYS = {
-    all: 'WORKSPACE.SOURCES.ALL_PLAYLISTS',
-    // The bar's tab name, as the old page's title: « Playlists M3U » (T18).
-    m3u: 'WORKSPACE.SHELL.BAR.M3U',
-    xtream: 'WORKSPACE.SOURCES.XTREAM_PLAYLISTS',
-    stalker: 'WORKSPACE.SOURCES.STALKER_PLAYLISTS',
-} as const;
-
 /**
- * The Sources page: a 28px title with the visible count, Clean up (desktop,
- * with a count of sources that do not respond) and the sort menu, above the
- * list. The side list's filters live in `SourcesViewStateService`.
+ * The bar's « Comptes » (the account's poster) and « Playlists M3U » (its
+ * title, Clean up on the desktop and the sort menu above the cards). IPTVnator's
+ * « Sources » page, its counted title and its filters panel, is gone (C577 B,
+ * Hugo, 19 Dec 2026 at 01:13: « Écran de source, faut le supprimer. »): without
+ * an account, « Comptes » shows the same cards as « Playlists M3U ».
  */
 @Component({
     selector: 'app-workspace-sources',
@@ -105,6 +98,7 @@ const TYPE_TITLE_KEYS = {
         MenuItemRadioCheckDirective,
         MenuItemRadioDirective,
         RecentPlaylistsComponent,
+        ServerHealthComponent,
         TranslatePipe,
     ],
     templateUrl: './workspace-sources.component.html',
@@ -122,9 +116,6 @@ export class WorkspaceSourcesComponent {
     private readonly removal = inject(SourceRemovalService);
     private readonly viewState = inject(SourcesViewStateService);
     private readonly workspaceActions = inject(WORKSPACE_SHELL_ACTIONS);
-    private readonly playback = inject(PORTAL_EXTERNAL_PLAYBACK, {
-        optional: true,
-    });
     private readonly imports = inject(WorkspaceShellXtreamImportService, {
         optional: true,
     });
@@ -164,58 +155,33 @@ export class WorkspaceSourcesComponent {
 
     readonly hasPlaylists = computed(() => this.playlists().length > 0);
     /**
-     * « Playlists M3U » (the bar's tab sets the M3U filter), as the old
-     * Aurora drew it (T18): its title stays above the empty screen too, and
-     * the cards below fill the page's width.
+     * « Playlists M3U », as the old Aurora drew it (T18): its title stays
+     * above the empty screen too, and the cards below fill the page's width.
+     * « Comptes » shows it too while there is no account but a source to
+     * show; with nothing at all, the welcome stands alone.
      */
-    readonly m3uScreen = computed(() => this.viewState.filter().type === 'm3u');
-    readonly showHeader = computed(
-        () => this.hasPlaylists() || this.m3uScreen()
+    readonly m3uScreen = computed(
+        () =>
+            !this.posterMode() &&
+            (this.viewState.type() === 'm3u' || this.hasPlaylists())
     );
     /**
      * Sort and clean need something to act on: on « Playlists M3U », an M3U
      * playlist (an Xtream account alone leaves the empty screen), whatever
-     * its state or the search; elsewhere, any source, as before.
+     * its state or the search.
      */
-    readonly showActions = computed(() => {
-        if (!this.m3uScreen()) {
-            return this.hasPlaylists();
-        }
-        const filter = { ...this.viewState.filter(), status: 'all' as const };
-        return (
-            filterSources(this.playlists(), filter, '', this.bucketOf).length >
+    readonly showActions = computed(
+        () =>
+            filterSources(this.playlists(), this.viewState.type(), '').length >
             0
-        );
-    });
-    readonly visibleCount = computed(() => {
-        const filter = this.viewState.filter();
-        return filterSources(
-            this.playlists(),
-            this.showFailingFirst ? filter : { ...filter, status: 'all' },
-            this.searchQuery(),
-            this.bucketOf
-        ).length;
-    });
-    readonly title = computed(() => {
-        this.languageTick();
-        const filter = this.viewState.filter();
-        // C91 B: on « Playlists M3U » the status panel is folded, so a status
-        // chosen on « Comptes » does not rename the page.
-        const key =
-            this.showFailingFirst &&
-            filter.status === 'bad' &&
-            !this.m3uScreen()
-                ? 'WORKSPACE.SOURCES.STATUS_BAD'
-                : TYPE_TITLE_KEYS[filter.type];
-        return this.translate.instant(key);
-    });
+    );
 
     readonly canCleanSources = computed(
         () =>
             this.runtime.supportsSourceHealth &&
             this.playlists().some((p) => sourceHealthType(p))
     );
-    /** Sources last seen not responding, across every filter. */
+    /** Sources last seen not responding, accounts included. */
     readonly failingCount = computed(
         () => this.playlists().filter((p) => this.bucketOf(p) === 'bad').length
     );
@@ -237,15 +203,14 @@ export class WorkspaceSourcesComponent {
      * Hugo on 17 Nov 2026 at 13:22): with one Xtream or Stalker account, the
      * tab opens on the account's poster, and on it alone since S2-6 (C167 b,
      * Hugo, 28 Nov 2026 at 21:26: « je veux vraiment comme la maquette »):
-     * IPTVnator's list, its header and its filters stay on « Playlists M3U ».
-     * The shell folds its left column by the same rule (`showsAccountPoster`).
+     * the list and its header stay on « Playlists M3U ». An account whose
+     * delete waits for its « Annuler » counts no more: alone, it left the page
+     * empty for those 4 s; « Annuler » brings its poster back.
      */
     readonly posterMode = computed(() =>
-        showsAccountPoster(this.allPlaylists(), this.viewState.filter().type)
+        showsAccountPoster(this.playlists(), this.viewState.type())
     );
-    private readonly accounts = computed(() =>
-        this.playlists().filter(isAccount)
-    );
+    readonly accounts = computed(() => this.playlists().filter(isAccount));
     private readonly chosenAccountId = signal<string | null>(null);
     /**
      * The open account: the card last clicked, else the source IPTVnator has
@@ -292,14 +257,17 @@ export class WorkspaceSourcesComponent {
     } | null>(null);
     /**
      * T19d: the open account's catalogue, counted in the app's database; « … »
-     * while it counts. Where nothing is stored to count (the web, a Stalker
-     * portal, which IPTVnator reads on demand): `unknown`, « — ».
+     * while it counts. On the phone, an Xtream account's comes from the PC's
+     * server (T-TEL-COMPTES-CATALOGUE, `pc-catalogue-counts.ts`). Where
+     * nothing is stored to count (a plain web page, a Stalker portal, which
+     * IPTVnator reads on demand): `unknown`, « — ».
      */
     readonly openCatalogue = computed<AccountCatalogue | 'unknown' | null>(
         () => {
             const open = this.openAccount();
             if (!open) return null;
-            if (!this.canPrepareOpen()) return 'unknown';
+            if (!this.canPrepareOpen() && !pcCatalogueUrl(open))
+                return 'unknown';
             const counted = this.counted();
             return counted?.id === open._id ? counted.counts : null;
         }
@@ -323,34 +291,14 @@ export class WorkspaceSourcesComponent {
             );
         });
 
-        // R3-compte (C206 a): with the switcher gone, a lone account had no
-        // way left to become active again — after the active one was deleted
-        // (the store clears it), or once an M3U playlist was opened. The
-        // poster's account is then the bar's, so Films, Séries and Direct are
-        // the poster's. An active account stays until a card changes it; one
-        // a refresh, an import or a delete holds waits, as a card does. Not
-        // before the library is in: `PlaylistContextFacade` brings the stored
-        // one back then, and this must not race it.
-        effect(() => {
-            const open = this.openAccount();
-            if (!open) return;
-            const facade = this.injector.get(PlaylistContextFacade);
-            if (!facade.allPlaylistsLoaded()) return;
-            const activeId = facade.activePlaylistId();
-            if (activeId === open._id) return;
-            const active = activeId
-                ? this.allPlaylists().find((p) => p._id === activeId)
-                : undefined;
-            if (active && isAccount(active)) return;
-            const id = open._id;
-            if (
-                this.injector.get(SourceActivityService).isBusy(id) ||
-                this.injector.get(PlaylistRefreshActionService).isSourceBusy(id)
-            ) {
-                return;
-            }
-            untracked(() => facade.activatePlaylist(id));
-        });
+        // R3-compte (C206 a): the poster's account stays the active one.
+        keepPosterAccountActive(
+            this.openAccount,
+            this.allPlaylists,
+            this.injector
+        );
+        // On the phone, the PC's server gives the catalogue's counts.
+        keepPcCatalogueCounted(this, this.counted, this.injector);
 
         // The catalogue counted for each account opened, and again once a
         // Préparer (or an import) lets it go; an answer for an account left
@@ -484,11 +432,6 @@ export class WorkspaceSourcesComponent {
                 current: (id: string) =>
                     this.playlists().find((p) => p._id === id),
                 protected: (id: string) =>
-                    (isLiveExternalPlayerSession(
-                        this.playback?.activeSession()
-                    ) &&
-                        this.playback?.activeSession()?.contentInfo
-                            ?.playlistId === id) ||
                     activity.isBusy(id) ||
                     refresh.isSourceBusy(id) ||
                     !!this.imports?.isSourceBusy(id) ||

@@ -3,7 +3,6 @@ import {
     isStalkerStreamCredentialSafe,
     PlaylistMeta,
     StalkerPortalActions,
-    StalkerPortalItem,
 } from '@iptvnator/shared/interfaces';
 import { StalkerSessionService } from '../../stalker-session.service';
 import { StalkerContentTypes } from '../../stalker-content-types';
@@ -34,13 +33,6 @@ export interface StalkerPlayerRequestDeps {
     dataService: DataService;
     stalkerSession: StalkerSessionService;
     portalRepair?: StalkerPortalRepairApi;
-}
-
-export interface StalkerPlayableItemLike
-    extends StalkerPortalItem,
-        StalkerLinkFlagSource {
-    cmd?: string;
-    has_files?: unknown;
 }
 
 export async function fetchStalkerPlaybackLink(
@@ -162,28 +154,4 @@ export async function fetchStalkerMovieFileId(
 
     const fileId = response?.js?.data?.[0]?.id;
     return fileId == null ? null : String(fileId);
-}
-
-export async function fetchStalkerExpireDate(
-    deps: StalkerPlayerRequestDeps,
-    playlist: PlaylistMeta
-): Promise<string> {
-    const response = await executeStalkerRequest<StalkerPlayerResponse>(
-        deps,
-        playlist,
-        {
-            type: 'account_info',
-            action: 'get_main_info',
-            JsHttpRequest: '1-xml',
-        }
-    );
-
-    const expireDate = response?.js?.account_info?.expire_date;
-    const numericExpireDate = Number(expireDate);
-
-    if (expireDate && !Number.isNaN(numericExpireDate)) {
-        return new Date(numericExpireDate * 1000).toLocaleDateString();
-    }
-
-    return expireDate ? String(expireDate) : 'Unknown';
 }

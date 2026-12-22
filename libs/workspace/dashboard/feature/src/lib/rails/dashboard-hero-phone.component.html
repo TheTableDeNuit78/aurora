@@ -1,0 +1,189 @@
+<div class="hero-phone__track" #track>
+    @for (slide of slides(); track slide.id) {
+        @let current = $index === activeIndex();
+        @let pill = pillOf(slide);
+        <article
+            class="hero-phone__card"
+            [class.hero-phone__card--live]="slide.contentType === 'live'"
+            [style.--hero-hue]="slide.accentHue"
+            role="group"
+            [attr.aria-roledescription]="
+                'WORKSPACE.DASHBOARD.HERO_ROLE_SLIDE' | translate
+            "
+            [attr.aria-label]="
+                'WORKSPACE.DASHBOARD.HERO_SLIDE_POSITION'
+                    | translate
+                        : {
+                              index: $index + 1,
+                              count: slides().length,
+                          }
+            "
+            [attr.aria-current]="current ? 'true' : null"
+            [attr.data-test-id]="current ? 'dashboard-hero-slide' : null"
+            [attr.data-hero-kind]="slide.kind"
+        >
+            <!-- The PC's image; none, or one that failed: the card's own
+                 ground (the PC's), never an empty frame. -->
+            @if (slide.backdropUrl; as url) {
+                <img
+                    class="hero-phone__image"
+                    [src]="url"
+                    alt=""
+                    decoding="async"
+                    [attr.loading]="current ? 'eager' : 'lazy'"
+                    (error)="imageFailed.emit(url)"
+                />
+            }
+            <!-- Touching the card off its buttons opens the title's page,
+                 never playing, as a click on the PC's title does (Hugo's
+                 choice C120 1): its title and its picture included. -->
+            @if (slide.detailLink; as detail) {
+                <a
+                    class="hero-phone__open"
+                    [attr.data-test-id]="
+                        current ? 'dashboard-hero-title-link' : null
+                    "
+                    [routerLink]="detail.link"
+                    [state]="detail.state ?? {}"
+                    appSheetPrefetch
+                    (sheetPrefetch)="
+                        prefetched.emit({
+                            link: detail.link,
+                            urgent: $event.urgent,
+                        })
+                    "
+                    [attr.aria-label]="
+                        'WORKSPACE.DASHBOARD.HERO_DETAILS' | translate
+                    "
+                ></a>
+            }
+            <div class="hero-phone__body">
+                @if (pill.length > 0) {
+                    <p class="hero-phone__pill">
+                        @for (fact of pill; track $index) {
+                            @if (!$first) {
+                                <span class="hero-phone__sep" aria-hidden="true"
+                                    >|</span
+                                >
+                            }
+                            <span>{{ fact }}</span>
+                        }
+                    </p>
+                }
+                <h2 class="hero-phone__title">{{ slide.title }}</h2>
+                @if (slide.programmeTitle ?? slide.description; as summary) {
+                    <p class="hero-phone__summary">{{ summary }}</p>
+                }
+                <div class="hero-phone__actions">
+                    @let primary = slide.primaryAction;
+                    <a
+                        class="hero-phone__primary"
+                        [attr.data-test-id]="current ? primary.testId : null"
+                        [routerLink]="primary.link"
+                        [state]="primary.state ?? {}"
+                        appSheetPrefetch
+                        (sheetPrefetch)="
+                            prefetched.emit({
+                                link: primary.link,
+                                urgent: $event.urgent,
+                            })
+                        "
+                    >
+                        <mat-icon aria-hidden="true" [svgIcon]="primary.icon" />
+                        <span>{{ primary.labelKey | translate }}</span>
+                    </a>
+                    @if (slide.favorite; as favorite) {
+                        <button
+                            type="button"
+                            class="hero-phone__star"
+                            [class.hero-phone__star--active]="favorite.active"
+                            [attr.data-test-id]="
+                                current ? 'dashboard-hero-favorite' : null
+                            "
+                            [attr.aria-pressed]="favorite.active"
+                            [attr.aria-label]="
+                                (favorite.active
+                                    ? 'WORKSPACE.DASHBOARD.HERO_REMOVE_FAVORITE'
+                                    : 'WORKSPACE.DASHBOARD.HERO_ADD_FAVORITE'
+                                ) | translate
+                            "
+                            (click)="favoriteToggled.emit(slide.id)"
+                        >
+                            <mat-icon
+                                aria-hidden="true"
+                                [svgIcon]="
+                                    favorite.active ? 'star' : 'star_border'
+                                "
+                            />
+                        </button>
+                    }
+                </div>
+            </div>
+        </article>
+    }
+</div>
+
+<div class="hero-phone__points">
+    @if (canRotate()) {
+        <button
+            type="button"
+            class="hero-phone__round"
+            data-test-id="dashboard-hero-pause"
+            [attr.aria-pressed]="userPaused()"
+            [attr.aria-label]="
+                (userPaused()
+                    ? 'WORKSPACE.DASHBOARD.HERO_PLAY'
+                    : 'WORKSPACE.DASHBOARD.HERO_PAUSE'
+                ) | translate
+            "
+            (click)="pauseToggled.emit()"
+        >
+            <mat-icon
+                aria-hidden="true"
+                [svgIcon]="userPaused() ? 'play_arrow' : 'pause'"
+            />
+        </button>
+    }
+    <div
+        class="hero-phone__dots"
+        role="group"
+        [attr.aria-label]="
+            'WORKSPACE.DASHBOARD.HERO_THUMBNAILS_LABEL' | translate
+        "
+    >
+        @for (slide of slides(); track slide.id) {
+            @let current = $index === activeIndex();
+            <button
+                type="button"
+                class="hero-phone__point"
+                data-test-id="dashboard-hero-dot"
+                [class.is-active]="current"
+                [class.hero__dot--active]="current"
+                [attr.aria-current]="current ? 'true' : null"
+                [attr.aria-label]="
+                    'WORKSPACE.DASHBOARD.HERO_SHOW_SLIDE'
+                        | translate
+                            : {
+                                  index: $index + 1,
+                                  count: $count,
+                                  title: slide.title,
+                              }
+                "
+                (click)="selected.emit($index)"
+            >
+                <span class="hero-phone__bar">
+                    <!-- A new one for each title shown: it starts from
+                         nothing. Its end shows the next title. -->
+                    @if (current) {
+                        <i
+                            class="hero-phone__fill hero__dot-fill"
+                            [class.hero-phone__fill--running]="canRotate()"
+                            [class.hero-phone__fill--paused]="paused()"
+                            (animationend)="rotationEnded.emit()"
+                        ></i>
+                    }
+                </span>
+            </button>
+        }
+    </div>
+</div>

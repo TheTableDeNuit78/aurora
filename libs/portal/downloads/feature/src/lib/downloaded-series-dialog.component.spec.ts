@@ -12,7 +12,6 @@ const TRANSLATIONS = {
     CLOSE_DIALOG: 'Close dialog',
     DOWNLOADS: {
         COPY_URL: 'Copy download URL',
-        DOWNLOADED_EPISODES: 'Downloaded episodes',
         EPISODE_COUNT_ONE: '1 episode',
         EPISODE_COUNT_OTHER: '{{count}} episodes',
         PLAY: 'Play',
@@ -23,6 +22,7 @@ const TRANSLATIONS = {
             UNIT: { B: 'B', KB: 'KB', MB: 'MB', GB: 'GB', TB: 'TB' },
         },
     },
+    PORTALS: { DETAIL: { EPISODE_NUMBER: 'Episode {{episode}}' } },
 };
 
 function episode(overrides: Partial<DownloadItem>): DownloadItem {
@@ -127,6 +127,60 @@ describe('DownloadedSeriesDialogComponent', () => {
         expect(rows()[0].textContent).toContain('S01E01');
         expect(rows()[1].textContent).toContain('S01E03');
         expect(rows()[2].textContent).toContain('S02E01');
+    });
+
+    /** « S01E01 · Arrival », as written. */
+    function names(): (string | undefined)[] {
+        return rows().map((row) =>
+            row
+                .querySelector('.downloaded-series-dialog__name')
+                ?.textContent?.replace(/\s+/g, ' ')
+                .trim()
+        );
+    }
+
+    // 3R-ECRANS-IPTVNATOR-TOUS-SUPPRIMER-OU-REFAIRE-F5 (9/n): each row said
+    // « S01E01 » in a pill, then « Signal House - S01E01 - Arrival ».
+    it('names an episode without the series nor its code', () => {
+        expect(names()).toEqual([
+            'S01E01 · Arrival',
+            'S01E03 · Relay',
+            'S02E01 · Return',
+        ]);
+    });
+
+    it('says « Episode N » without a name, the title without a number', () => {
+        fixture.componentRef.setInput('members', () => [
+            episode({ id: 41, episodeNumber: 4, title: 'Signal House S01E04' }),
+            episode({
+                id: 42,
+                seasonNumber: undefined,
+                episodeNumber: undefined,
+                title: 'Signal House - The making of',
+            }),
+        ]);
+        fixture.detectChanges();
+        expect(names()).toEqual([
+            'S01E04 · Episode 4',
+            'Signal House - The making of',
+        ]);
+    });
+
+    it('writes « Play » in a word, the three other actions as icons', () => {
+        const actions = Array.from(
+            rows()[0].querySelectorAll(
+                '.downloaded-series-dialog__actions button'
+            ),
+            (action) =>
+                action.querySelector('mat-icon')?.getAttribute('svgIcon') ??
+                action.textContent?.trim()
+        );
+        expect(actions).toEqual([
+            'Play',
+            'folder_open',
+            'content_copy',
+            'delete_outline',
+        ]);
     });
 
     it('writes each size in the language shown (défaut croisé #19)', () => {

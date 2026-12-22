@@ -1,18 +1,23 @@
 import {
     AURORA_ELSEWHERE_PLAYING_EVENT,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
+    AURORA_ELSEWHERE_STOPPED_GLOBAL,
+    AURORA_PLAYING_EXCEPT_QUERY,
     AURORA_PLAYING_PATH,
+    AURORA_PLAYING_PC_DEVICE,
     HOSTED_MIRROR_HEADER,
+    parseAuroraPlayingStopped,
     parseAuroraPlayingUrls,
+    type AuroraElsewhereStop,
 } from '@iptvnator/shared/interfaces';
 
 /**
  * T3, step 5 (« le téléphone lit »), the PC's side: when the phone tells its
  * server what it reads (each change, then every 15 s), the server says so
  * (`changed`) and this relay reads it back and sets it in the page, where
- * `PlayingAnywhereService` hands it to the ⚠ checker: the checker waits while
- * the phone reads, and cuts its probe when the phone starts. Nothing else of
- * the PC sees it (« Compte plein », the downloads' pause, a 407's count).
+ * `PlayingAnywhereService` hands it on (the downloads' pause).
+ * C407 D: with what the phone SAID it stopped, set on the PC's clock — the
+ * provider keeps its place ~5 min, which « Compte plein » counts as its own.
  */
 
 /** After a failed read: try again in 5 s. */
@@ -32,7 +37,7 @@ export interface PlayingRelayPage {
 
 export interface PlayingRelayDeps {
     session(): PlayingRelaySession | undefined;
-    /** The page where the checker runs; none: nothing to set yet. */
+    /** The page told what the phone reads; none: nothing to set yet. */
     page(): PlayingRelayPage | null;
     log(message: string): void;
     fetch?: typeof fetch;
@@ -48,9 +53,12 @@ export interface PlayingRelay {
     stop(): Promise<void>;
 }
 
-/** The script that sets what the phone reads in the page. */
-export function elsewherePlayingScript(urls: readonly string[]): string {
-    return `(() => { window[${JSON.stringify(AURORA_ELSEWHERE_PLAYING_GLOBAL)}] = ${JSON.stringify(urls)}; window.dispatchEvent(new CustomEvent(${JSON.stringify(AURORA_ELSEWHERE_PLAYING_EVENT)})); })()`;
+/** The script that sets what the phone reads, and said it stopped, in the page. */
+export function elsewherePlayingScript(
+    urls: readonly string[],
+    stops: readonly AuroraElsewhereStop[]
+): string {
+    return `(() => { window[${JSON.stringify(AURORA_ELSEWHERE_PLAYING_GLOBAL)}] = ${JSON.stringify(urls)}; window[${JSON.stringify(AURORA_ELSEWHERE_STOPPED_GLOBAL)}] = ${JSON.stringify(stops)}; window.dispatchEvent(new CustomEvent(${JSON.stringify(AURORA_ELSEWHERE_PLAYING_EVENT)})); })()`;
 }
 
 export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
@@ -67,6 +75,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         ((timer: unknown) =>
             clearTimeout(timer as ReturnType<typeof setTimeout>));
     let shown: readonly string[] = [];
+    let shownStops: readonly AuroraElsewhereStop[] = [];
     let knownUntil = 0;
     let timer: unknown;
     let generation = 0;
@@ -83,22 +92,34 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         }, ms);
     };
 
-    const show = async (urls: readonly string[], gen: number) => {
+    const show = async (
+        urls: readonly string[],
+        stops: readonly AuroraElsewhereStop[],
+        gen: number
+    ) => {
         if (gen !== generation) return;
         // Empty twice: nothing to say. Not empty: said again each time, so a
         // page loaded since (a reload, the window made again) has it too.
-        if (!urls.length && !shown.length) return;
+        if (
+            !urls.length &&
+            !stops.length &&
+            !shown.length &&
+            !shownStops.length
+        )
+            return;
         const page = deps.page();
         if (!page) return;
-        await page.executeJavaScript(elsewherePlayingScript(urls));
+        await page.executeJavaScript(elsewherePlayingScript(urls, stops));
         shown = urls;
+        shownStops = stops;
     };
 
     const read = async (
         session: PlayingRelaySession & { instanceId: string }
     ) => {
+        // Without the PC's own stops (C407 D): its page counts them itself.
         const response = await (deps.fetch ?? fetch)(
-            `${session.apiUrl}${AURORA_PLAYING_PATH}`,
+            `${session.apiUrl}${AURORA_PLAYING_PATH}?${AURORA_PLAYING_EXCEPT_QUERY}=${AURORA_PLAYING_PC_DEVICE}`,
             {
                 headers: {
                     Authorization: `Bearer ${session.code}`,
@@ -113,6 +134,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         const body = (await response.json()) as {
             urls?: unknown;
             expiresInMs?: unknown;
+            stopped?: unknown;
         } | null;
         const expiresInMs =
             typeof body?.expiresInMs === 'number' &&
@@ -120,7 +142,17 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             body.expiresInMs >= 0
                 ? body.expiresInMs
                 : null;
-        return { urls: parseAuroraPlayingUrls(body?.urls), expiresInMs };
+        // « How long ago » on the server's clock → « when » on the page's,
+        // the PC's: one clock judges them there (`elsewhereStoppedWithin`).
+        const at = now();
+        const stops = parseAuroraPlayingStopped(body?.stopped).map(
+            ({ url, agoMs }) => ({ url, at: at - agoMs })
+        );
+        return {
+            urls: parseAuroraPlayingUrls(body?.urls),
+            stops,
+            expiresInMs,
+        };
     };
 
     const pass = async () => {
@@ -129,7 +161,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         if (!session?.instanceId) {
             schedule(null);
             knownUntil = 0;
-            await show([], gen);
+            await show([], [], gen);
             return;
         }
         try {
@@ -140,7 +172,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             if (gen !== generation) return;
             knownUntil =
                 state.expiresInMs === null ? 0 : now() + state.expiresInMs;
-            await show(state.urls, gen);
+            await show(state.urls, state.stops, gen);
             schedule(
                 state.expiresInMs === null
                     ? null
@@ -151,8 +183,10 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             deps.log(
                 `[hosted-playing] ${(error as Error)?.message ?? String(error)}`
             );
-            // What was read stays until it would have expired anyway.
-            if (now() >= knownUntil) await show([], gen).catch(() => undefined);
+            // What was read stays until it would have expired anyway; the
+            // stops too, the page judging their age (C407 D).
+            if (now() >= knownUntil && shown.length)
+                await show([], shownStops, gen).catch(() => undefined);
             schedule(PLAYING_RELAY_RETRY_MS);
         }
     };
@@ -181,7 +215,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             schedule(null);
             knownUntil = 0;
             const gen = generation;
-            await show([], gen).catch(() => undefined);
+            await show([], [], gen).catch(() => undefined);
         },
     };
     return relay;

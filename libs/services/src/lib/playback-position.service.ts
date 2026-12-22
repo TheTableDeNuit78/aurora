@@ -2,6 +2,12 @@ import { inject, Injectable } from '@angular/core';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { PlaybackPositionRuntimeBridgeService } from './playback-position-runtime-bridge.service';
 
+/**
+ * One retry covers a transient failure (a locked database, a dropped IPC
+ * reply) without hammering storage.
+ */
+const SAVE_ATTEMPTS = 2;
+
 @Injectable({
     providedIn: 'root',
 })
@@ -10,18 +16,54 @@ export class PlaybackPositionService {
         PlaybackPositionRuntimeBridgeService
     );
 
+    /**
+     * Never throws — about twenty callers fire and forget it. Same write as
+     * `trySavePlaybackPosition`, for callers that do not need the answer.
+     */
     async savePlaybackPosition(
         playlistId: string,
         data: PlaybackPositionData
     ): Promise<void> {
-        try {
-            await this.playbackPositionBridge.savePlaybackPosition(
-                playlistId,
-                data
-            );
-        } catch (error) {
-            console.error('Error saving playback position:', error);
+        await this.trySavePlaybackPosition(playlistId, data);
+    }
+
+    /**
+     * Saves one position and says whether storage acknowledged it. Never
+     * throws. A rejected IPC and an unacknowledged `{ success: false }` both
+     * count as a failure (the lenient bridge call used to let the latter pass
+     * for a save): it is retried once, and a second failure is logged with
+     * what was lost instead of being swallowed.
+     *
+     * @returns true once storage confirmed the write; false when this
+     * runtime has no position storage (web/PWA: nothing to write, nothing
+     * logged) or when every attempt failed.
+     */
+    async trySavePlaybackPosition(
+        playlistId: string,
+        data: PlaybackPositionData
+    ): Promise<boolean> {
+        const bridge = this.playbackPositionBridge;
+        if (!bridge.supportsStorage) {
+            return false;
         }
+
+        let lastError: unknown;
+        for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt++) {
+            try {
+                await bridge.savePlaybackPositionOrThrow(playlistId, data);
+                return true;
+            } catch (error) {
+                lastError = error;
+            }
+        }
+
+        console.warn(
+            `Playback position not saved after ${SAVE_ATTEMPTS} attempts ` +
+                `(${data.contentType} ${data.contentXtreamId} at ` +
+                `${data.positionSeconds}s, playlist ${playlistId}):`,
+            lastError
+        );
+        return false;
     }
 
     async getPlaybackPosition(
@@ -110,16 +152,6 @@ export class PlaybackPositionService {
             playlistId,
             items
         );
-    }
-
-    async clearAllPlaybackPositions(playlistId: string): Promise<void> {
-        try {
-            await this.playbackPositionBridge.clearAllPlaybackPositions(
-                playlistId
-            );
-        } catch (error) {
-            console.error('Error clearing all playback positions:', error);
-        }
     }
 
     async clearPlaybackPosition(

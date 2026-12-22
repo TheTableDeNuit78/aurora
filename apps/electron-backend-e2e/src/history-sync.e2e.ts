@@ -1,19 +1,16 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { openServerDevice, type ServerDevice } from './source-sync-device';
 import { startSourceSyncServer } from './source-sync-test-server';
-import { applyTheme } from './theme-contrast';
 import {
-    launchElectronApp,
-    closeElectronApp,
     openSettings,
     openSettingsSection,
     openSources,
     sourceRowByTitle,
     openGlobalRecent,
     clearCurrentUnifiedCollection,
+    setSwitch,
     startInEnglish,
+    m3uChannels,
 } from './electron-test-fixtures';
 import {
     routePlayableStreams,
@@ -30,23 +27,22 @@ async function settings(page: Page, enabled?: boolean) {
     await openSettings(page);
     await openSettingsSection(page, 'server');
     if (enabled !== undefined)
-        await page
-            .getByTestId('history-sync-enable')
-            .getByRole('checkbox')
-            .setChecked(enabled);
+        await setSwitch(
+            page.getByTestId('history-sync-enable').getByRole('switch'),
+            enabled
+        );
     if (enabled)
         await expect(
             page.getByTestId('history-sync-settings').getByRole('status')
         ).toContainText(/synchronized|synchronis/i, { timeout: 30000 });
 }
-test('shares confirmed synthetic M3U history and preserves import, ordering, clear and opt-out across runtimes @history @web @electron @persistence', async ({
+test('shares confirmed synthetic M3U history and preserves import, ordering, clear and opt-out between two devices of the server @history @web @persistence', async ({
     browser,
 }, testInfo) => {
     const server = await startSourceSyncServer();
     const context = await browser.newContext({ serviceWorkers: 'block' });
     await context.addInitScript(startInEnglish);
-    const directory = mkdtempSync(join(tmpdir(), 'iptvnator-history-mixed-'));
-    let desktop: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+    let second: ServerDevice | undefined;
     try {
         const page = await context.newPage();
         await page.route('**/assets/app-config.js', (route) =>
@@ -94,13 +90,13 @@ test('shares confirmed synthetic M3U history and preserves import, ordering, cle
             await sourceRowByTitle(client, 'Synthetic history')
                 .getByText('Synthetic history', { exact: true })
                 .click();
-            await expect(client.getByTestId('channel-item')).toHaveCount(2);
+            await expect(m3uChannels(client)).toHaveCount(2);
         };
         const play = async (client: Page, index: number) => {
             await open(client);
             await startAndConfirmPlayback(
                 client,
-                () => client.getByTestId('channel-item').nth(index).click(),
+                () => m3uChannels(client).nth(index).click(),
                 3
             );
         };
@@ -163,41 +159,30 @@ test('shares confirmed synthetic M3U history and preserves import, ordering, cle
         } finally {
             await cold.close();
         }
-        writeFileSync(
-            join(directory, 'source-server.json'),
-            JSON.stringify({ apiUrl: server.apiUrl, instanceId })
-        );
-        desktop = await launchElectronApp(directory);
-        let native = desktop.mainWindow;
+        second = await openServerDevice(browser, server.apiUrl);
+        let native = second.page;
         await routePlayableStreams(native);
         await settings(page, true);
         expect(await visible()).toHaveLength(0);
         await settings(native, true);
         const originalViewport = page.viewportSize()!;
         await page.setViewportSize({ width: 390, height: 844 });
-        for (const colorScheme of ['light', 'dark'] as const) {
-            // Aurora, the default theme, stays dark whatever the system says
-            // (8d6104272): each theme is set the way SettingsService does.
-            await applyTheme(page, colorScheme);
-            await expect(page.locator('body')).toHaveClass(
-                new RegExp(`${colorScheme}-theme`)
-            );
-            const section = page.getByTestId('history-sync-settings');
-            await section.scrollIntoViewIfNeeded();
-            expect(
-                await section.evaluate(
-                    (element) => element.scrollWidth <= element.clientWidth
-                )
-            ).toBe(true);
-            await section.screenshot({
-                animations: 'disabled',
-                path: testInfo.outputPath(
-                    `history-settings-${colorScheme}.png`
-                ),
-            });
-        }
+        // Aurora, the only theme, stays dark whatever the system says
+        // (8d6104272); the light palette is no longer put on the page
+        // (3R-THEME-CLAIR-BOUCLES-E2E-F2).
+        await expect(page.locator('body')).toHaveClass(/dark-theme/);
+        const section = page.getByTestId('history-sync-settings');
+        await section.scrollIntoViewIfNeeded();
+        expect(
+            await section.evaluate(
+                (element) => element.scrollWidth <= element.clientWidth
+            )
+        ).toBe(true);
+        await section.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath('history-settings-aurora.png'),
+        });
         await page.setViewportSize(originalViewport);
-        await applyTheme(page, 'light');
         await page.getByTestId('history-import-preview').click();
         await expect(page.getByTestId('history-import-confirm')).toBeEnabled();
         await page.getByTestId('history-import-confirm').click();
@@ -250,9 +235,7 @@ test('shares confirmed synthetic M3U history and preserves import, ordering, cle
         await settings(native, false);
         await play(native, 0);
         expect(await visible()).toHaveLength(0);
-        await closeElectronApp(desktop);
-        desktop = await launchElectronApp(directory);
-        native = desktop.mainWindow;
+        native = await second.reopen();
         await routePlayableStreams(native);
         await openGlobalRecent(native);
         await expect(
@@ -268,9 +251,8 @@ test('shares confirmed synthetic M3U history and preserves import, ordering, cle
         await native.getByTestId('history-import-confirm').click();
         await expect.poll(async () => (await visible()).length).toBe(2);
     } finally {
-        if (desktop) await closeElectronApp(desktop);
+        await second?.close();
         await context.close();
         await server.close();
-        rmSync(directory, { recursive: true, force: true });
     }
 });

@@ -244,12 +244,7 @@ describe('XtreamWorkspaceRouteSession', () => {
             provider: 'xtreams',
             playlistId: PLAYLIST_ID,
             section: getXtreamSectionFromUrl(url) as
-                | 'favorites'
-                | 'live'
-                | 'search'
-                | 'series'
-                | 'vod'
-                | null,
+                'favorites' | 'live' | 'search' | 'series' | 'vod' | null,
         }));
 
         xtreamStore.resetStore.mockClear();
@@ -323,9 +318,7 @@ describe('XtreamWorkspaceRouteSession', () => {
         TestBed.inject(XtreamWorkspaceRouteSession);
         await flushEffects();
 
-        expect(xtreamStore.prefetchWarmContent).toHaveBeenCalledWith(
-            'search'
-        );
+        expect(xtreamStore.prefetchWarmContent).toHaveBeenCalledWith('search');
         expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
         expect(xtreamStore.releaseWarmContentPrefetch).not.toHaveBeenCalled();
 
@@ -370,8 +363,10 @@ describe('XtreamWorkspaceRouteSession', () => {
     // C145 d (26 Nov 2026): a sheet opened with its TMDB part matched its
     // Similar rail against the whole catalog before its first image (41 ms,
     // traced on Hugo's provider): each catalog's titles are normalized when
-    // the app is idle, and a new catalog again.
-    it('normalizes the catalogs titles when the app is idle', async () => {
+    // the app is idle, and a new catalog again. On a faked clock: a loaded
+    // machine spent the real 8 ms slices, and the 40 ms left to them, before
+    // the first title (twice on 22 Dec 2026).
+    it('normalizes the catalogs titles when the app is idle', () => {
         const reads = { movie: 0, series: 0, reloaded: 0 };
         const row = (id: number, title: string, count: keyof typeof reads) => ({
             stream_id: id,
@@ -383,19 +378,26 @@ describe('XtreamWorkspaceRouteSession', () => {
         });
         xtreamStore.checkPortalStatus.mockImplementation(async () => 'active');
 
-        TestBed.inject(XtreamWorkspaceRouteSession);
-        xtreamStore.vodStreams.set([row(1, 'Heat', 'movie')]);
-        xtreamStore.serialStreams.set([row(2, 'Dark', 'series')]);
-        TestBed.tick();
-        expect(reads).toEqual({ movie: 0, series: 0, reloaded: 0 });
+        jest.useFakeTimers();
+        try {
+            TestBed.inject(XtreamWorkspaceRouteSession);
+            xtreamStore.vodStreams.set([row(1, 'Heat', 'movie')]);
+            xtreamStore.serialStreams.set([row(2, 'Dark', 'series')]);
+            TestBed.tick();
+            expect(reads).toEqual({ movie: 0, series: 0, reloaded: 0 });
 
-        await new Promise((done) => setTimeout(done, 40));
-        expect(reads).toEqual({ movie: 1, series: 1, reloaded: 0 });
+            jest.advanceTimersByTime(40);
+            expect(reads).toEqual({ movie: 1, series: 1, reloaded: 0 });
 
-        xtreamStore.vodStreams.set([row(3, 'Alien', 'reloaded')]);
-        TestBed.tick();
-        await new Promise((done) => setTimeout(done, 40));
-        expect(reads).toEqual({ movie: 1, series: 1, reloaded: 1 });
+            xtreamStore.vodStreams.set([row(3, 'Alien', 'reloaded')]);
+            TestBed.tick();
+            expect(reads).toEqual({ movie: 1, series: 1, reloaded: 0 });
+
+            jest.advanceTimersByTime(40);
+            expect(reads).toEqual({ movie: 1, series: 1, reloaded: 1 });
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it('lets a failed read-ahead change nothing', async () => {
@@ -467,6 +469,85 @@ describe('XtreamWorkspaceRouteSession', () => {
         routerEvents.next(new NavigationEnd(1, router.url, router.url));
         expect(selectedContentType()).toBe('live');
         expect(xtreamStore.resetStore).not.toHaveBeenCalled();
+    });
+
+    // 3R-ONGLET-PENDANT-SYNCHRO-FILMS-SOUS-SERIES-F5 (20 Dec 2026): films
+    // stayed under « Séries », and a film clicked there asked the provider
+    // for a series by the film's id (pwa-detail-overscroll.e2e.ts, a 404).
+    describe('a section opened while the account still syncs', () => {
+        const openSection = (path: string) => {
+            router.url = `/workspace/xtreams/${path}`;
+            routerEvents.next(new NavigationEnd(1, router.url, router.url));
+            TestBed.tick();
+        };
+        const setStates = (
+            live: 'idle' | 'loading' | 'ready',
+            vod: 'idle' | 'loading' | 'ready',
+            series: 'idle' | 'loading' | 'ready'
+        ) => contentLoadStateByType.set({ live, vod, series });
+        const startLoading = async () => {
+            xtreamStore.checkPortalStatus.mockResolvedValue('active');
+            const loaded = createDeferred<void>();
+            xtreamStore.initializeContent.mockImplementationOnce(
+                () => loaded.promise
+            );
+            TestBed.inject(XtreamWorkspaceRouteSession);
+            await flushEffects();
+            expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
+            return loaded;
+        };
+
+        it('shows its own titles, or their loading, before the load ends', async () => {
+            const loaded = await startLoading();
+            setStates('ready', 'ready', 'loading');
+
+            openSection(`${PLAYLIST_ID}/series/7`);
+            expect(selectedContentType()).toBe('series');
+            expect(selectedCategoryId()).toBe(7);
+            expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
+
+            loaded.resolve();
+            await flushEffects();
+            expect(selectedContentType()).toBe('series');
+            expect(selectedCategoryId()).toBe(7);
+        });
+
+        it('waits for a section not asked yet, never drawn as an empty list', async () => {
+            await startLoading();
+            setStates('idle', 'loading', 'idle');
+            openSection(`${PLAYLIST_ID}/series`);
+            expect(selectedContentType()).toBe('vod');
+
+            setStates('loading', 'loading', 'loading');
+            TestBed.tick();
+            expect(selectedContentType()).toBe('series');
+        });
+
+        it("leaves another account's section to its own turn", async () => {
+            await startLoading();
+            setStates('ready', 'ready', 'ready');
+            openSection(`${NEXT_PLAYLIST_ID}/series`);
+            expect(selectedContentType()).toBe('vod');
+        });
+
+        it('shows it while the source is busy elsewhere, and resets nothing', async () => {
+            currentPlaylist.set(XTREAM_PLAYLIST);
+            playlistId.set(PLAYLIST_ID);
+            isContentInitialized.set(true);
+            setStates('ready', 'ready', 'ready');
+            TestBed.inject(XtreamWorkspaceRouteSession);
+            // Its own first sync, done before the source gets busy.
+            TestBed.tick();
+            await flushEffects();
+            const finishEdit = TestBed.inject(SourceActivityService).begin([
+                PLAYLIST_ID,
+            ]);
+
+            openSection(`${PLAYLIST_ID}/series`);
+            expect(selectedContentType()).toBe('series');
+            expect(xtreamStore.resetStore).not.toHaveBeenCalled();
+            finishEdit();
+        });
     });
 
     it('waits for an active catalog edit before resetting the route and uses the latest section', async () => {

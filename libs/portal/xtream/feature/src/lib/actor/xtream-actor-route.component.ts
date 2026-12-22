@@ -19,8 +19,10 @@ import {
     groupTitleMatchesByKey,
     mapPersonFilmography,
     mapPersonProfile,
+    matchQueryTitles,
     onContentLanguageChange,
     pickTitleMatch,
+    titleAliases,
 } from '@iptvnator/services';
 import { CatalogTitleMatch, isNewTitle } from '@iptvnator/shared/interfaces';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
@@ -410,7 +412,10 @@ export class XtreamActorRouteComponent {
     private portalMatchFor(credit: ActorFilmographyCredit) {
         const index =
             credit.mediaType === 'movie' ? this.vodIndex() : this.serialIndex();
-        return lookupCatalogTitle(index, credit.title, credit.year);
+        // The app's title, then the original: « The Odyssey » for « L'Odyssée ».
+        const find = (title: string) =>
+            lookupCatalogTitle(index, title, credit.year);
+        return titleAliases(credit).map(find).find(Boolean) ?? null;
     }
 
     private globalMatchFor(
@@ -419,7 +424,7 @@ export class XtreamActorRouteComponent {
         return pickTitleMatch(
             {
                 type: credit.mediaType === 'movie' ? 'movie' : 'series',
-                titles: [credit.title],
+                titles: titleAliases(credit),
                 year: credit.year,
             },
             this.globalIndex()
@@ -451,11 +456,9 @@ export class XtreamActorRouteComponent {
         // Guard against actor→actor navigation: a slow match for the
         // previous person must not overwrite the current one's results
         const requestedPersonId = this.personId();
-        // The best known first: the library matches a capped number of
-        // titles (TITLE_MATCH_TITLE_LIMIT), so a famous one is never cut.
-        const titles = sortByFame(this.filmography()).map(
-            (credit) => credit.title
-        );
+        // The best known first, never cut by TITLE_MATCH_TITLE_LIMIT, each
+        // followed by its original title.
+        const titles = matchQueryTitles(sortByFame(this.filmography()));
         const matchToken = this.matchRequest.start();
         this.isMatchingGlobal.set(true);
         try {

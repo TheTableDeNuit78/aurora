@@ -28,7 +28,10 @@ import {
 @Component({
     selector: 'app-player-timeline',
     templateUrl: './player-timeline.component.html',
-    styleUrl: './player-timeline.component.scss',
+    styleUrls: [
+        './player-timeline.component.scss',
+        './player-timeline-phone.scss',
+    ],
     imports: [TranslatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: 'player-controls__timeline' },
@@ -86,7 +89,7 @@ export class PlayerTimelineComponent {
         });
         // The stylesheet centres the label on its anchor; once laid out, it
         // is moved by its measured width to stay inside the player, which a
-        // long programme or chapter title would otherwise overflow.
+        // long programme title would otherwise overflow.
         afterRenderEffect({
             earlyRead: () => {
                 const percent = this.label().percent();

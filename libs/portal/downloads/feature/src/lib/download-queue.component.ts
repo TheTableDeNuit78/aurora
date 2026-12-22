@@ -12,8 +12,14 @@ import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import type { DownloadItem } from '@iptvnator/services';
-import { injectTranslationTick } from '@iptvnator/services';
+import {
+    formatByteAmount,
+    formatByteAmountLike,
+    injectTranslationTick,
+    type DownloadItem,
+    type FormattedAmount,
+} from '@iptvnator/services';
+import type { ElectronDownloadMovePlacement } from '@iptvnator/shared/interfaces';
 import type {
     DownloadItemAction,
     DownloadItemActionType,
@@ -28,13 +34,6 @@ import {
     DownloadRateLineComponent,
     type DownloadRateReader,
 } from './throughput/download-rate-line.component';
-import {
-    formatByteAmount,
-    formatByteAmountLike,
-    type FormattedAmount,
-} from './throughput/throughput-format';
-
-type DownloadProgressMode = 'determinate' | 'indeterminate';
 
 /** « 1,2 Go »: the number never parts from its unit. */
 const NO_BREAK_SPACE = '\u00a0';
@@ -71,25 +70,6 @@ const STATUS_ICONS: Readonly<Record<DownloadItem['status'], string>> = {
     canceled: 'close',
 };
 
-const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
-
-export function formatDownloadBytes(bytes: number | undefined): string {
-    if (!Number.isFinite(bytes) || bytes === undefined || bytes <= 0) {
-        return '0 B';
-    }
-
-    const unitIndex = Math.max(
-        0,
-        Math.min(
-            Math.floor(Math.log(bytes) / Math.log(1024)),
-            BYTE_UNITS.length - 1
-        )
-    );
-    const value = bytes / 1024 ** unitIndex;
-    const rounded = Math.round(value * 10) / 10;
-    return `${rounded} ${BYTE_UNITS[unitIndex]}`;
-}
-
 @Component({
     selector: 'app-download-queue',
     imports: [
@@ -123,6 +103,13 @@ export class DownloadQueueComponent {
      * without it the cards keep their sizes alone.
      */
     readonly rateOf = input<DownloadRateReader | null>(null);
+    /** 4-22: ↑ ↓ and « Télécharger en premier » on each waiting line. */
+    readonly canMove = input(false);
+    /**
+     * 4-22: put first, these wait for the running download (its id), whose
+     * server cannot resume (`DownloadManagerActionsService`).
+     */
+    readonly waitsBehindActive = input<ReadonlyMap<number, number>>(new Map());
     readonly itemAction = output<DownloadItemAction>();
     readonly openRequested = output<DownloadItem>();
     /**
@@ -165,6 +152,91 @@ export class DownloadQueueComponent {
     emitAction(type: DownloadItemActionType, item: DownloadItem): void {
         if (!this.isPending(item.id)) {
             this.itemAction.emit({ type, item });
+        }
+    }
+
+    /**
+     * 4-22 (C553 A): the lines that wait — queued or paused —, in the order
+     * shown (`compareActive`), the list's filter and search included.
+     */
+    private readonly waitingIds = computed(() =>
+        this.activeItems()
+            .filter((row) => this.isWaiting(row))
+            .map((row) => row.item.id)
+    );
+
+    private readonly running = computed(
+        () =>
+            this.activeItems().find(
+                (row) => row.item.status === 'downloading'
+            ) ?? null
+    );
+
+    isWaiting(row: DownloadListItemViewModel): boolean {
+        return (
+            this.canMove() &&
+            !this.isMissingFile(row) &&
+            (row.item.status === 'queued' || row.item.status === 'paused')
+        );
+    }
+
+    /** The first waiting line has nothing above it but the running one. */
+    isFirstWaiting(row: DownloadListItemViewModel): boolean {
+        return this.waitingIds()[0] === row.item.id;
+    }
+
+    isLastWaiting(row: DownloadListItemViewModel): boolean {
+        const ids = this.waitingIds();
+        return ids[ids.length - 1] === row.item.id;
+    }
+
+    /** ↑ past the line above; on the first line, « Télécharger en premier ». */
+    moveUp(row: DownloadListItemViewModel): void {
+        const ids = this.waitingIds();
+        const index = ids.indexOf(row.item.id);
+        if (index <= 0) {
+            this.moveFirst(row);
+            return;
+        }
+        this.emitMove(row.item, {
+            position: 'before',
+            targetId: ids[index - 1],
+        });
+    }
+
+    moveDown(row: DownloadListItemViewModel): void {
+        const ids = this.waitingIds();
+        const index = ids.indexOf(row.item.id);
+        if (index === -1 || index === ids.length - 1) return;
+        this.emitMove(row.item, {
+            position: 'after',
+            targetId: ids[index + 1],
+        });
+    }
+
+    moveFirst(row: DownloadListItemViewModel): void {
+        this.emitMove(row.item, { position: 'first' });
+    }
+
+    /**
+     * Put first, it waits for the running one, whose server cannot resume:
+     * that one's title, while it still runs.
+     */
+    waitsBehindTitle(row: DownloadListItemViewModel): string | null {
+        const running = this.running();
+        return row.item.status === 'queued' &&
+            running !== null &&
+            this.waitsBehindActive().get(row.item.id) === running.item.id
+            ? running.item.title
+            : null;
+    }
+
+    private emitMove(
+        item: DownloadItem,
+        placement: ElectronDownloadMovePlacement
+    ): void {
+        if (!this.isPending(item.id)) {
+            this.itemAction.emit({ type: 'move', item, placement });
         }
     }
 
@@ -245,16 +317,6 @@ export class DownloadQueueComponent {
         );
     }
 
-    progressMode(item: DownloadItem): DownloadProgressMode | null {
-        if (item.status === 'paused') {
-            return this.hasKnownTotal(item) ? 'determinate' : null;
-        }
-        if (item.status === 'queued' || item.status === 'downloading') {
-            return this.hasKnownTotal(item) ? 'determinate' : 'indeterminate';
-        }
-        return null;
-    }
-
     progressValue(item: DownloadItem): number {
         if (!this.hasKnownTotal(item)) {
             return 0;
@@ -265,10 +327,6 @@ export class DownloadQueueComponent {
                 ? Math.max(0, item.bytesDownloaded)
                 : 0;
         return Math.min(100, (downloaded / item.totalBytes) * 100);
-    }
-
-    formatBytes(bytes: number | undefined): string {
-        return formatDownloadBytes(bytes);
     }
 
     /** The ring's colour: every row has one, like the old Aurora's. */

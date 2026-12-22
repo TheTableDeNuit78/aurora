@@ -9,6 +9,7 @@
     storageKey="unified-live-tab-sidebar-width"
 >
     <app-global-favorites-list
+        class="sidebar-content"
         [channels]="channelsForList()"
         [mode]="mode()"
         [showEpg]="epgVisibility.any"
@@ -31,30 +32,42 @@
 
 <div class="content-container">
     @if (activeDetail()) {
-        @if (shouldUseInlinePlayer()) {
-            <div class="video-player">
-                <app-web-player-view
-                    [playbackSessionKey]="playbackSessionKey()"
-                    [streamUrl]="currentStreamUrl()"
-                    [title]="activeDetail()?.playback?.title ?? ''"
-                    [playback]="inlinePlayback()"
-                    [playerOverride]="inlinePlayer()"
-                    [timelineSegments]="catchupTimelineSegments()"
-                    (externalFallbackRequested)="
-                        handleExternalFallbackRequest($event)
-                    "
-                />
-            </div>
+        <!-- 3R-TEL-LECTEUR-DIRECT-FAVORIS-F5: on a phone, the whole screen
+             (‹, the channel's name), then the mini over the list; on the PC,
+             the mini once the page is left (4b-1): the panel's programme. -->
+        <div
+            class="video-player"
+            [appLivePlayerPhone]="currentStreamUrl()"
+            [livePlayerTitle]="activeDetail()?.playback?.title ?? ''"
+            [livePlayerProgramme]="liveEpgPanelSummary()"
+            [livePlayerEpgOffset]="epgOffsetMinutes()"
+            [livePlayerArchive]="!!activeTimeshift()"
+            [livePlayerSegments]="catchupTimelineSegments()"
+            (livePlayerClosed)="onClose()"
+        >
+            <app-web-player-view
+                [playbackSessionKey]="playbackSessionKey()"
+                [streamUrl]="currentStreamUrl()"
+                [title]="activeDetail()?.playback?.title ?? ''"
+                [playback]="inlinePlayback()"
+                [timelineSegments]="catchupTimelineSegments()"
+            />
+            <app-live-player-phone-chrome />
+        </div>
+
+        <!-- On a phone the list is the page under the mini; folded, its way
+             back stays where the player was. -->
+        @if (phonePlayer() && isSidebarCollapsed()) {
+            <app-channel-list-hidden-state
+                (restore)="restoreSidebarRequested.emit()"
+            />
         }
 
-        @if (showsEpgPanel()) {
+        @if (showsEpgPanel() && !phonePlayer()) {
             <div
-                class="epg"
-                [class.epg--inline]="shouldUseInlinePlayer()"
+                class="epg epg--inline"
                 [class.epg--list]="epgViewMode() === 'list'"
-                [class.epg-collapsed]="
-                    shouldUseInlinePlayer() && isLiveEpgPanelCollapsed()
-                "
+                [class.epg-collapsed]="isLiveEpgPanelCollapsed()"
             >
                 <div class="epg-content">
                     @if (epgViewMode() === 'list') {
@@ -71,10 +84,7 @@
                             [activeProgram]="activeTimeshiftProgram()"
                             [isLivePlayback]="!activeTimeshift()"
                             [selectedDate]="selectedLiveEpgDate()"
-                            [collapsed]="
-                                shouldUseInlinePlayer() &&
-                                isLiveEpgPanelCollapsed()
-                            "
+                            [collapsed]="isLiveEpgPanelCollapsed()"
                             [summary]="liveEpgPanelSummary()"
                             [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
                             (programActivated)="
@@ -113,10 +123,7 @@
                             [activeProgram]="activeTimeshiftProgram()"
                             [isLivePlayback]="!activeTimeshift()"
                             [selectedDate]="selectedLiveEpgDate()"
-                            [collapsed]="
-                                shouldUseInlinePlayer() &&
-                                isLiveEpgPanelCollapsed()
-                            "
+                            [collapsed]="isLiveEpgPanelCollapsed()"
                             [summary]="liveEpgPanelSummary()"
                             [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
                             (programActivated)="

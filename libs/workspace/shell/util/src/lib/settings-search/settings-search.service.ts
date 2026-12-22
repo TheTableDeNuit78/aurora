@@ -2,19 +2,14 @@ import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
-import {
-    RuntimeCapabilitiesService,
-    ServerStorageStatusService,
-} from '@iptvnator/services';
-import {
-    EmbeddedMpvSupport,
-    watchEmbeddedMpvSupport,
-} from '@iptvnator/shared/interfaces';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { touchPhone } from '../touch-phone';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { rankSearchMatch, tokenizeSearchQuery } from './settings-search-rank';
 import {
     meetsSettingsRequirements,
     SETTINGS_SECTION_DEFINITIONS,
+    settingsSectionLabelKey,
 } from './settings-search-sections';
 import {
     SettingsRevealRequest,
@@ -25,27 +20,22 @@ import {
 } from './settings-search.types';
 
 /**
- * Searchable index of the settings page, shared by the settings page search
- * and the command palette so both return the same results in the same
- * order. Also owns "reveal": navigating to a row's section page and asking
+ * Searchable index of the settings page, read by the settings page search.
+ * Also owns "reveal": navigating to a row's section page and asking
  * the page to scroll to and highlight it.
  */
 @Injectable({ providedIn: 'root' })
 export class SettingsSearchService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
-    private readonly serverStorageStatus = inject(ServerStorageStatusService);
     private readonly vodSourceDiscovery = inject(VodSourceDiscoveryService);
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
+    /** A phone held upright, followed when it turns (`TOUCH_PHONE_MEDIA`). */
+    private readonly phone = touchPhone();
 
     private readonly revealRequest = signal<SettingsRevealRequest | null>(null);
     private revealNonce = 0;
     private readonly revealListeners = new Set<() => void>();
-    private readonly embeddedMpvSupport = signal<EmbeddedMpvSupport | null>(
-        null
-    );
-    private embeddedMpvSupportChecked = false;
-    private embeddedMpvSupportLoad: Promise<void> | undefined;
 
     /** Row the settings page should scroll to and highlight next. */
     readonly pendingReveal = this.revealRequest.asReadonly();
@@ -56,93 +46,19 @@ export class SettingsSearchService {
             runtime.supportsEpgImport && runtime.supportsEpgDataManagement;
         return {
             desktop: runtime.isElectron,
+            'browser-page': !runtime.isElectron,
             epg: epgSources,
             // Same rule as SettingsFormFacade.supportsEpgDisplay.
             'epg-display':
                 epgSources ||
                 runtime.supportsEpg ||
                 runtime.supportsProviderEpg,
-            'remote-control': runtime.supportsRemoteControl,
             'startup-window-mode': runtime.supportsStartupWindowMode,
             'portal-connectivity-guard':
                 runtime.supportsPortalConnectivityGuard,
-            'managed-external-players': runtime.supportsManagedExternalPlayers,
-            'external-player-paths': runtime.supportsExternalPlayerPathSettings,
             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
-            'embedded-mpv': !!this.embeddedMpvSupport()?.supported,
-            'embedded-mpv-frame-copy':
-                !!this.embeddedMpvSupport()?.frameCopyAvailable,
-            'server-storage': this.serverStorageStatus.isActive(),
+            'pc-layout': !this.phone(),
         };
-    }
-
-    /**
-     * Probes embedded MPV support so rows that need it become searchable.
-     * Returns the pending probe, or `undefined` when there is nothing to
-     * wait for. Call it lazily (palette open), never from shell bootstrap:
-     * supported desktop builds may load the native addon while answering.
-     * Only a final answer is kept; after an inconclusive one, or a failed
-     * request, the next call asks again.
-     */
-    ensureEmbeddedMpvSupportLoaded(): Promise<void> | undefined {
-        const getSupport = this.embeddedMpvSupportProbe();
-        if (!getSupport) {
-            return undefined;
-        }
-
-        this.embeddedMpvSupportLoad ??= getSupport()
-            .then((support) => this.takeEmbeddedMpvSupport(support))
-            .catch(() => this.takeEmbeddedMpvSupport(null))
-            .finally(() => {
-                this.embeddedMpvSupportLoad = undefined;
-            });
-        return this.embeddedMpvSupportLoad;
-    }
-
-    /**
-     * For a surface that keeps showing these rows (the settings page): probes
-     * like `ensureEmbeddedMpvSupportLoaded()` and follows an inconclusive
-     * answer until it is final, so the rows appear by themselves. Returns
-     * the function that ends it; call it when the surface goes away, so
-     * nothing keeps asking for an answer no one shows.
-     */
-    followEmbeddedMpvSupport(): () => void {
-        const getSupport = this.embeddedMpvSupportProbe();
-        if (!getSupport) {
-            return () => undefined;
-        }
-
-        return watchEmbeddedMpvSupport(
-            getSupport,
-            (support) => this.takeEmbeddedMpvSupport(support),
-            () => this.takeEmbeddedMpvSupport(null)
-        );
-    }
-
-    /** The support request, or `undefined` when there is nothing to ask. */
-    private embeddedMpvSupportProbe():
-        (() => Promise<EmbeddedMpvSupport>) | undefined {
-        if (this.embeddedMpvSupportChecked) {
-            return undefined;
-        }
-
-        const electron =
-            typeof window === 'undefined' ? undefined : window.electron;
-        if (
-            !this.runtime.supportsEmbeddedMpv ||
-            typeof electron?.getEmbeddedMpvSupport !== 'function'
-        ) {
-            this.embeddedMpvSupportChecked = true;
-            return undefined;
-        }
-
-        return () => electron.getEmbeddedMpvSupport();
-    }
-
-    private takeEmbeddedMpvSupport(support: EmbeddedMpvSupport | null): void {
-        this.embeddedMpvSupport.set(support);
-        this.embeddedMpvSupportChecked =
-            support !== null && !support.inconclusive;
     }
 
     /**
@@ -176,6 +92,26 @@ export class SettingsSearchService {
     }
 
     /**
+     * A row's name where it is shown: the phone's when it has one. The page
+     * search reads it (C395 c).
+     */
+    entryLabelKey(entry: SettingsSearchEntry): string {
+        return this.phone()
+            ? (entry.phoneLabelKey ?? entry.labelKey)
+            : entry.labelKey;
+    }
+
+    /** A section's name where it is shown (« Connexion au PC » on a phone). */
+    sectionLabelKey(
+        section: Pick<
+            SettingsSectionDefinition,
+            'navLabelKey' | 'phoneNavLabelKey'
+        >
+    ): string {
+        return settingsSectionLabelKey(section, !this.phone());
+    }
+
+    /**
      * Ranked matches for `query` in the current UI language; best first,
      * ties in settings page order. Empty for a blank query.
      */
@@ -196,11 +132,14 @@ export class SettingsSearchService {
                 continue;
             }
 
-            const label = this.translate.instant(entry.labelKey);
+            // The names the page shows here: the phone's where they differ.
+            const label = this.translate.instant(this.entryLabelKey(entry));
             const description = entry.descriptionKey
                 ? this.translate.instant(entry.descriptionKey)
                 : '';
-            const sectionLabel = this.translate.instant(section.navLabelKey);
+            const sectionLabel = this.translate.instant(
+                this.sectionLabelKey(section)
+            );
             const score = rankSearchMatch(tokens, {
                 label,
                 keywords: entry.keywords,

@@ -103,7 +103,7 @@ describe('French names a source like the top bar (C102 A)', () => {
             expect({ key, text: french.get(key) }).toEqual({
                 key,
                 text: expect.stringMatching(
-                    /^Source « \{\{name\}\} » supprimée/
+                    /^Source «\u00a0\{\{name\}\}\u00a0» supprimée/
                 ),
             });
         }

@@ -7,25 +7,72 @@ export interface RawCategory {
 }
 
 const LIVE_CATEGORY_NAMES = [
-    'News', 'Sports', 'Movies', 'Entertainment', 'Kids',
-    'Documentary', 'Music', 'Comedy', 'Drama', 'Reality TV',
-    'Lifestyle', 'Travel', 'Food', 'Tech', 'Science',
-    'History', 'Nature', 'Animation', 'Gaming', 'Shopping',
+    'News',
+    'Sports',
+    'Movies',
+    'Entertainment',
+    'Kids',
+    'Documentary',
+    'Music',
+    'Comedy',
+    'Drama',
+    'Reality TV',
+    'Lifestyle',
+    'Travel',
+    'Food',
+    'Tech',
+    'Science',
+    'History',
+    'Nature',
+    'Animation',
+    'Gaming',
+    'Shopping',
 ];
 
 const VOD_CATEGORY_NAMES = [
-    'Action', 'Comedy', 'Drama', 'Horror', 'Thriller',
-    'Romance', 'Sci-Fi', 'Fantasy', 'Animation', 'Documentary',
-    'Biography', 'Crime', 'Mystery', 'Adventure', 'Family',
-    'War', 'Western', 'Musical', 'Sport', 'History',
+    'Action',
+    'Comedy',
+    'Drama',
+    'Horror',
+    'Thriller',
+    'Romance',
+    'Sci-Fi',
+    'Fantasy',
+    'Animation',
+    'Documentary',
+    'Biography',
+    'Crime',
+    'Mystery',
+    'Adventure',
+    'Family',
+    'War',
+    'Western',
+    'Musical',
+    'Sport',
+    'History',
 ];
 
 const SERIES_CATEGORY_NAMES = [
-    'Drama Series', 'Comedy Series', 'Crime Series', 'Sci-Fi Series',
-    'Reality Shows', 'Anime', 'Soap Opera', 'Mini Series',
-    'Documentary Series', 'Kids Shows', 'Action Series', 'Fantasy Series',
-    'Medical', 'Legal', 'Political', 'Romance Series', 'Historical',
-    'Thriller Series', 'Horror Series', 'Western Series',
+    'Drama Series',
+    'Comedy Series',
+    'Crime Series',
+    'Sci-Fi Series',
+    'Reality Shows',
+    'Anime',
+    'Soap Opera',
+    'Mini Series',
+    'Documentary Series',
+    'Kids Shows',
+    'Action Series',
+    'Fantasy Series',
+    'Medical',
+    'Legal',
+    'Political',
+    'Romance Series',
+    'Historical',
+    'Thriller Series',
+    'Horror Series',
+    'Western Series',
 ];
 
 function nameList(type: 'live' | 'vod' | 'series'): string[] {
@@ -51,14 +98,6 @@ export function generateCategories(
         category_name: names[i % names.length],
         parent_id: 0,
     }));
-}
-
-/** Stable category ID base for use in item generators. */
-export { BASE_ID as CATEGORY_ID_BASE };
-
-/** Deterministic icon URL for a category */
-export function categoryIcon(type: string, id: string): string {
-    return `https://picsum.photos/seed/cat-${type}-${id}/64/64`;
 }
 
 // Re-export faker so generators share the same seeded instance.

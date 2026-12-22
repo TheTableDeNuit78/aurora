@@ -191,7 +191,7 @@ describe('database worker operation lifecycle', () => {
         new Error('synthetic delete failure'),
         'synthetic delete failure',
     ])(
-        'returns a failed deletion without a completed event and can process the next request (%s)',
+        'returns a failed deletion without a completed event and can process the next request (%p)',
         async (error) => {
             deletePlaylist.mockRejectedValue(error);
             await handle({

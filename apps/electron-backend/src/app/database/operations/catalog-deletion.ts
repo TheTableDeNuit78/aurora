@@ -1,4 +1,4 @@
-import { eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
 import {
@@ -133,6 +133,8 @@ export interface ContentDeletionOptions {
     /** Progress phase reported after every committed group. */
     readonly phase: string;
     readonly rowsPerTransaction?: number;
+    /** Only the rows it matches go; every row of the categories without it. */
+    readonly only?: SQL;
 }
 
 /**
@@ -158,7 +160,14 @@ export async function deleteContentByCategoryGroups(
             (tx) =>
                 tx
                     .delete(schema.content)
-                    .where(inArray(schema.content.categoryId, group))
+                    .where(
+                        options.only
+                            ? and(
+                                  inArray(schema.content.categoryId, group),
+                                  options.only
+                              )
+                            : inArray(schema.content.categoryId, group)
+                    )
                     .run().changes
         );
         deleted += changes;

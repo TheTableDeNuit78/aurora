@@ -5,13 +5,21 @@ import {
     PLAYLIST_BACKUP_KIND,
     PLAYLIST_BACKUP_VERSION,
 } from '@iptvnator/shared/interfaces';
-import { PlaylistBackupError } from './playlist-backup.service';
+import { backupFileDay, PlaylistBackupError } from './playlist-backup.service';
 import { createPlaylistBackupService } from './playlist-backup.service.test-helpers';
 
 describe('PlaylistBackupService', () => {
     afterEach(() => {
         jest.restoreAllMocks();
         localStorage.clear();
+    });
+
+    it('names the backup file after the day on his clock, not UTC', () => {
+        // Built in local time: 00:30 on 4 Dec wherever the test runs. In
+        // Paris that instant is still 3 Dec in UTC, the day the name used to
+        // carry.
+        expect(backupFileDay(new Date(2026, 11, 4, 0, 30))).toBe('2026-12-04');
+        expect(backupFileDay(new Date(2026, 0, 9, 23, 59))).toBe('2026-01-09');
     });
 
     it('exports self-contained M3U data and strips Stalker session fields', async () => {
@@ -69,11 +77,19 @@ describe('PlaylistBackupService', () => {
 
         const backup = await service.exportBackup();
 
-        expect(backup.defaultFileName).toEqual(
-            expect.stringMatching(
-                /^iptvnator-playlist-backup-\d{4}-\d{2}-\d{2}\.json$/
-            )
+        expect(backup.defaultFileName).toMatch(
+            /^aurora-sauvegarde-\d{4}-\d{2}-\d{2}\.json$/
         );
+        expect(backup.defaultFileName).not.toContain('iptvnator');
+        // The date in the name is the export day of the manifest, on his
+        // clock.
+        expect(backup.defaultFileName).toBe(
+            `aurora-sauvegarde-${backupFileDay(
+                new Date(backup.manifest.exportedAt)
+            )}.json`
+        );
+        // The format never changes: older backup files keep importing.
+        expect(backup.manifest.kind).toBe('iptvnator-playlist-backup');
         expect(backup.manifest.settings).toEqual({
             epgUrls: ['https://example.com/epg.xml'],
         });

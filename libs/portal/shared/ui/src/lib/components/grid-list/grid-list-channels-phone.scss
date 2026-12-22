@@ -1,0 +1,236 @@
+// ─── Direct's channels on a phone held upright (T-TEL-CHAINES) ───────────────
+// `notes/maquettes-appareils/maquettes/direct.html` (:52-57, :158-200) and the
+// mock-ups' shared sheet (`.ligne-chaine`, `.logo-chaine`, `.ligne-corps`,
+// `.badge`, `.progression`, `.rond.mini`): a channel of Direct's tiles and of
+// the Favourites' channels is a row, no longer a framed card — its logo 48px,
+// « FR » and the name, the programme and its red dot, the bar, the round star
+// on the right, a thin line between two rows, one column. The list view
+// (`.grid-list--channel-rows`) and the PC keep theirs. Last in `styleUrls`.
+//
+// `:not(.grid-list--channel-rows)`: never the list view (`tiles()` says so
+// already), and one class heavier than the Favourites' own columns for the
+// tiles (`unified-favorites-families.component.scss:57-65`, 0,4,1): 0,5,0.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    :host.grid-list--tiles:not(.grid-list--channel-rows) {
+        // 1. One column whatever the size pill, no gap between two rows.
+        .grid-list__grid {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0;
+        }
+
+        // 2. The row: no card — no fill, frame, corners nor lift. One
+        // height for every row, a programme or not, the first one's line kept
+        // (transparent): the render window measures one row pitch
+        // (`grid-window.ts:145-147`). 1 + 10 + 50 + 10: the body is the name
+        // 20, 2, the programme 18, 2, then 4 + the bar 4.
+        .grid-list__grid mat-card.grid-card--tile,
+        .grid-skeleton-card {
+            display: grid;
+            align-items: center;
+            gap: 12px;
+            box-sizing: border-box;
+            height: 71px;
+            padding: 10px 16px;
+            border: 0;
+            // Direct's line between two rows (`direct.html:53-54`); a page
+            // without it (the Favourites, `favoris.html`) sets it transparent,
+            // keeping the row's height.
+            border-top: 1px solid var(--grid-row-line, #2a2a36);
+            border-radius: 0;
+            background: transparent;
+        }
+
+        .grid-list__grid mat-card.grid-card--tile {
+            grid-template-columns: 48px minmax(0, 1fr) auto;
+            contain-intrinsic-size: auto 71px;
+
+            &:hover {
+                background: transparent;
+                transform: none;
+            }
+        }
+
+        .grid-skeleton-card {
+            grid-template-columns: 48px minmax(0, 1fr);
+        }
+
+        .grid-list__grid mat-card.grid-card--tile:first-child,
+        .grid-skeleton-card:first-child {
+            border-top-color: transparent;
+        }
+
+        // 3. The logo, or its initials: 48px, 12px corners, the picture
+        // contained (`grid-list-tiles.scss:128-134`).
+        .channel-tile-logo {
+            grid-area: 1 / 1;
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+        }
+
+        .channel-tile-initials {
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.05;
+            text-align: center;
+        }
+
+        // 4. The body: « FR » framed and the name, cut by « … »; the
+        // programme and its red dot; the bar under them, its fill kept.
+        .channel-tile-text {
+            grid-area: 1 / 2;
+            gap: 2px;
+        }
+
+        .channel-tile-name {
+            align-items: center;
+            line-height: 20px;
+        }
+
+        .channel-tile-prefix {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            box-sizing: border-box;
+            height: 20px;
+            padding: 0 6px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 6px;
+            background: rgba(0, 0, 0, 0.62);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            line-height: 1;
+        }
+
+        // The mock-up shows no number.
+        .channel-tile-number {
+            display: none;
+        }
+
+        .channel-tile-title {
+            font-weight: 600;
+        }
+
+        .channel-tile-now {
+            gap: 6px;
+            min-height: 0;
+            font-size: 13px;
+            line-height: 18px;
+            color: #a3a3b3;
+
+            // No programme: the name alone, in the middle of the row.
+            &:empty {
+                display: none;
+            }
+        }
+
+        .channel-tile-live-dot {
+            width: 6px;
+            height: 6px;
+            margin-left: 0;
+            background: #ff5a6a;
+        }
+
+        .channel-tile-bar {
+            height: 4px;
+            margin-top: 4px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        // 5. The end of the row, as the mock-up's `.ligne-fin`: the catch-up
+        // « ⟲ » (its `.replay`), 6px, then the round star, always shown.
+        .channel-tile-catchup {
+            position: static;
+            grid-area: 1 / 3;
+            justify-self: start;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            width: auto;
+            height: auto;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+            transform: none;
+            color: #6f6f7d;
+            font-size: 11px;
+            white-space: nowrap;
+
+            mat-icon {
+                width: 16px;
+                height: 16px;
+                font-size: 16px;
+                line-height: 16px;
+            }
+        }
+
+        .grid-card-fav {
+            position: relative;
+            inset: auto;
+            grid-area: 1 / 3;
+            justify-self: end;
+            width: 30px;
+            height: 30px;
+            border: 1px solid #2a2a36;
+            border-radius: 50%;
+            background: #16161f;
+            color: #f1f1f5;
+            opacity: 1;
+
+            .mat-icon {
+                width: 14px;
+                height: 14px;
+                font-size: 14px;
+                line-height: 14px;
+            }
+
+            // 30px drawn, 44px under the finger; 6px short on the left, so
+            // it never covers the catch-up beside it.
+            &::after {
+                content: '';
+                position: absolute;
+                inset: -7px -7px -7px -6px;
+            }
+
+            &.is-on {
+                border-color: rgba(245, 185, 65, 0.5);
+                color: #f5b941;
+            }
+        }
+
+        // The catch-up's 16px icon, then 6px.
+        .channel-tile-catchup + .grid-card-fav {
+            margin-left: 22px;
+        }
+
+        // 6. The « ⚠ » after the name, at the text's size (the mock-up's
+        // `.etat`, `direct.html:58-60`), no longer on the tile's corner.
+        .channel-tile-unavailable {
+            position: static;
+            flex: none;
+            display: inline-grid;
+            width: auto;
+            height: auto;
+            border-radius: 0;
+            background: transparent;
+            color: #f5b941;
+
+            mat-icon {
+                width: 15px;
+                height: 15px;
+                font-size: 15px;
+                line-height: 15px;
+            }
+        }
+
+        // 7. The skeleton, the row's shape: the logo's square, a line.
+        .grid-skeleton-thumb {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+        }
+    }
+}

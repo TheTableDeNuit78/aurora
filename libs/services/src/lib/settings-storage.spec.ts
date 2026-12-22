@@ -1,10 +1,14 @@
-import { type Settings, STORE_KEY } from '@iptvnator/shared/interfaces';
+import {
+    Language,
+    type Settings,
+    STORE_KEY,
+} from '@iptvnator/shared/interfaces';
 import { type DestroyableInjector, Injector } from '@angular/core';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { of } from 'rxjs';
 import { EpgPreferencesService } from './epg-preferences.service';
 import { EpgSourceSettingsService } from './epg-source-settings.service';
-import { writeSettings, writeTransferredTmdbKey } from './settings-storage';
+import { writeSettings } from './settings-storage';
 import { DEFAULT_SETTINGS } from './settings-store.defaults';
 import { SettingsStore } from './settings-store.service';
 
@@ -40,11 +44,7 @@ describe('Settings storage', () => {
     let abortUpgrade: jest.Mock;
 
     const storageMap = () => storage as unknown as StorageMap;
-    const transfer = (
-        key: string,
-        expected: string,
-        isCurrent: () => boolean
-    ) => writeTransferredTmdbKey(storageMap(), key, expected, isCurrent);
+    const write = () => writeSettings(storageMap(), DEFAULT_SETTINGS, true);
 
     async function loadStore() {
         injector = Injector.create({
@@ -113,11 +113,10 @@ describe('Settings storage', () => {
         else Reflect.deleteProperty(globalThis, 'indexedDB');
     });
 
-    it('refuses to transfer a key into memory-only storage', async () => {
+    it('refuses to write into memory-only storage', async () => {
         storage.backingEngine = 'memory';
-        await expect(transfer(apiKey, '', () => true)).rejects.toThrow(
-            'Could not save'
-        );
+        await expect(write()).rejects.toThrow('Could not save');
+        expect(openDatabase).not.toHaveBeenCalled();
     });
 
     it('reads the current key in the transaction that saves unrelated settings', async () => {
@@ -129,6 +128,7 @@ describe('Settings storage', () => {
         const writing = writeSettings(storageMap(), draft, true);
         open.onsuccess?.();
         read.onsuccess?.();
+        expect(begin).toHaveBeenCalledWith('settings', 'readwrite');
         expect(put).toHaveBeenCalledWith(
             { ...draft, tmdb: { enabled: true, apiKey: saved.tmdb.apiKey } },
             STORE_KEY.Settings
@@ -171,71 +171,48 @@ describe('Settings storage', () => {
         expect(store.tmdb?.()?.apiKey).toBe(apiKey);
     });
 
-    it.each([true, false])(
-        'reflects the latest persisted key when a transfer commits=%s',
-        async (commits) => {
+    it('hands the backup the TMDB key the base kept, not the stale one of this tab', async () => {
+        const originalBridge = window.electron;
+        const mirror: jest.Mock = jest.fn(() => Promise.resolve());
+        window.electron = {
+            ...originalBridge,
+            setEpgEnabled: jest.fn(() => Promise.resolve()),
+            firebaseBackupMirrorSettings: mirror,
+        } as typeof window.electron;
+        try {
             const store = await loadStore();
-            const competingKey = 'synthetic-competing-key';
-            if (!commits) {
-                read.result = {
-                    ...saved,
-                    tmdb: { ...saved.tmdb, apiKey: competingKey },
-                };
-                storedSettings = read.result;
-            }
+            expect(mirror).toHaveBeenCalledTimes(1);
+            read.result = { ...saved, tmdb: { ...saved.tmdb, apiKey } };
             const opened = waitForOpen();
-            const writing = store.saveTransferredTmdbKey(
-                apiKey,
-                saved.tmdb.apiKey.trim(),
-                () => true
-            );
+            const writing = store.updateSettings({ showCaptions: true });
             await opened;
             open.onsuccess?.();
             read.onsuccess?.();
+            expect(mirror).toHaveBeenCalledTimes(1);
             transaction.oncomplete?.();
-            await expect(writing).resolves.toBe(commits);
-            expect(put).toHaveBeenCalledTimes(commits ? 1 : 0);
-            expect(store.tmdb?.()?.apiKey).toBe(
-                commits ? apiKey : competingKey
-            );
+            await writing;
+            expect(mirror).toHaveBeenCalledTimes(2);
+            expect(store.tmdb?.()?.apiKey).toBe(apiKey);
+            expect(
+                mirror.mock.calls[mirror.mock.calls.length - 1][0]
+            ).toMatchObject({
+                showCaptions: true,
+                tmdb: { enabled: false, apiKey },
+            });
+        } finally {
+            window.electron = originalBridge;
         }
-    );
-
-    it('preserves unrelated settings', async () => {
-        const writing = transfer(apiKey, 'synthetic-old-key', () => true);
-        open.onsuccess?.();
-        read.onsuccess?.();
-        expect(begin).toHaveBeenCalledWith('settings', 'readwrite');
-        expect(put).toHaveBeenCalledWith(
-            { ...saved, tmdb: { enabled: false, apiKey } },
-            STORE_KEY.Settings
-        );
-        transaction.oncomplete?.();
-        await expect(writing).resolves.toBe(true);
     });
-
-    it.each([
-        ['synthetic-old-key', false],
-        ['stale-key', true],
-    ])(
-        'leaves the stored key untouched when comparison or session validation fails',
-        async (expectedKey, isCurrent) => {
-            const writing = transfer(apiKey, expectedKey, () => isCurrent);
-            open.onsuccess?.();
-            read.onsuccess?.();
-            transaction.oncomplete?.();
-            await expect(writing).resolves.toBe(false);
-            expect(put).not.toHaveBeenCalled();
-        }
-    );
 
     it('rejects an aborted write without changing the running settings', async () => {
         read.result = undefined;
-        const writing = transfer(apiKey, '', () => true);
+        const writing = write();
         open.onsuccess?.();
         read.onsuccess?.();
         expect(put).toHaveBeenCalledWith(
-            { tmdb: { enabled: false, apiKey } },
+            expect.objectContaining({
+                tmdb: expect.objectContaining({ apiKey: '' }),
+            }),
             STORE_KEY.Settings
         );
         transaction.onabort?.();
@@ -243,18 +220,41 @@ describe('Settings storage', () => {
     });
 
     it('does not create a replacement database when the settings store disappears', async () => {
-        const writing = transfer(apiKey, '', () => true);
+        const writing = write();
         open.onupgradeneeded?.();
         expect(abortUpgrade).toHaveBeenCalled();
         open.onerror?.();
         await expect(writing).rejects.toThrow('Could not save');
     });
+
     it('reports a missing settings object store without changing the running key', async () => {
         begin.mockImplementationOnce(() => {
             throw new Error('synthetic missing store');
         });
-        const writing = transfer(apiKey, '', () => true);
+        const writing = write();
         open.onsuccess?.();
         await expect(writing).rejects.toThrow('Could not save');
+    });
+
+    it('a failed IndexedDB save puts back the saved language', async () => {
+        storedSettings = { ...saved, language: Language.ENGLISH };
+        const consoleError = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        try {
+            const store = await loadStore();
+            expect(store.language()).toBe(Language.ENGLISH);
+            const opened = waitForOpen();
+            const writing = store.updateSettings({ language: Language.FRENCH });
+            await opened;
+            expect(store.language()).toBe(Language.FRENCH);
+            open.onerror?.();
+            await expect(writing).rejects.toThrow('Could not save');
+
+            expect(store.language()).toBe(Language.ENGLISH);
+            expect(store.storageFailure()).toBe('save');
+        } finally {
+            consoleError.mockRestore();
+        }
     });
 });

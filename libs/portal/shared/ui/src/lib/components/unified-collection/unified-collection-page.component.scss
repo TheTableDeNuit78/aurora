@@ -311,7 +311,7 @@ app-unified-grid-tab {
     transition: background 130ms ease;
 
     &:hover {
-        background: var(--app-favorites-hover, var(--app-hover-bg));
+        background: var(--app-favorites-hover);
         color: var(--app-favorites-ink, var(--mat-sys-on-surface));
     }
 
@@ -380,13 +380,14 @@ app-unified-grid-tab {
     }
 }
 
+// How high the star floats: 6px on the PC, the phone's 5px in its sheet.
 @keyframes fav-empty-float {
     0%,
     100% {
         transform: translateY(0);
     }
     50% {
-        transform: translateY(-6px);
+        transform: translateY(var(--fav-empty-float, -6px));
     }
 }
 
@@ -424,7 +425,7 @@ app-unified-grid-tab {
     padding: 18px 20px;
     border: 0;
     border-radius: 14px;
-    background: var(--app-favorites-card-bg, var(--app-hover-bg));
+    background: var(--app-favorites-card-bg);
     color: var(--app-favorites-ink, var(--mat-sys-on-surface));
     font: inherit;
     text-align: left;
@@ -435,7 +436,7 @@ app-unified-grid-tab {
 
     &:hover:not(:disabled) {
         transform: translateY(-3px);
-        background: var(--app-favorites-hover, var(--app-hover-bg));
+        background: var(--app-favorites-hover);
     }
 
     &:disabled {
@@ -483,6 +484,19 @@ app-unified-grid-tab {
     color: var(--app-favorites-dim, var(--mat-sys-on-surface-variant));
 }
 
+// The phone's own pieces (its sheet draws them); on the PC each card keeps
+// its two lines as they were.
+.fav-empty__see-movies,
+.fav-empty__start,
+.fav-empty__icon,
+.fav-empty__chevron {
+    display: none;
+}
+
+.fav-empty__gesture-body {
+    display: contents;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .fav-empty__halo {
         animation: none;
@@ -517,5 +531,14 @@ app-unified-grid-tab {
         font-weight: 500;
         letter-spacing: -0.01em;
         margin: 0;
+    }
+}
+
+// A phone held upright: the bar says « ‹ Favoris » or « ‹ Historique »
+// (T-ENTETE, 2nd step; Hugo, 7 Dec 2026 at 19:53, #2170), as `favoris.html`
+// and `historique.html` draw it: the page has no title of its own there.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .collection-header .collection-title {
+        display: none;
     }
 }

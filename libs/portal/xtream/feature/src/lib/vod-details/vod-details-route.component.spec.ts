@@ -13,7 +13,6 @@ import {
     OpenedSheetsService,
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
-    PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -144,6 +143,8 @@ describe('VodDetailsRouteComponent', () => {
                         selectedItem,
                         isLoadingDetails,
                         detailsError,
+                        detailsErrorStatus: signal(null),
+                        detailsErrorCode: signal(null),
                         isFavorite,
                         currentPlaylist,
                         vodStreams,
@@ -166,7 +167,6 @@ describe('VodDetailsRouteComponent', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        theme: signal('dark'),
                         language: signal('en'),
                         ageRatingCountry: signal('auto'),
                         player: signal(VideoPlayer.Html5Player),
@@ -201,13 +201,6 @@ describe('VodDetailsRouteComponent', () => {
                     },
                 },
                 {
-                    provide: PORTAL_PLAYER,
-                    useValue: {
-                        isEmbeddedPlayer: jest.fn().mockReturnValue(false),
-                        openResolvedPlayback: jest.fn(),
-                    },
-                },
-                {
                     provide: MatSnackBar,
                     useValue: {
                         open: jest.fn(),
@@ -235,6 +228,7 @@ describe('VodDetailsRouteComponent', () => {
         selectedItem.set({
             stream_id: 650020,
             info: { name: 'Movie', tmdb_id: 603 },
+            movie_data: { stream_id: 650020, name: 'FR - Movie (1999)' },
         } as unknown as XtreamVodDetails);
         fixture.detectChanges();
         const menu = fixture.debugElement.query(
@@ -246,6 +240,9 @@ describe('VodDetailsRouteComponent', () => {
                 playlistId: 'source-a',
                 mediaType: 'movie',
                 itemId: '650020',
+                // C204 d: the list's name (the card's), not TMDB's or the
+                // sheet's: the choice is kept for every copy of it.
+                title: 'FR - Movie (1999)',
             },
             title: 'Movie',
             tmdbId: 603,

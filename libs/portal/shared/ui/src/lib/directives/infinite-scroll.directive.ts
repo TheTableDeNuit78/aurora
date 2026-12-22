@@ -61,8 +61,6 @@ export class InfiniteScrollDirective {
      */
     readonly infiniteThresholdPx = input(NEAR_END_THRESHOLD_PX);
     readonly infiniteLoadMore = output<void>();
-    /** The render-height guard stopped auto-fill; owners may offer manual paging. */
-    readonly infiniteAutoFillStalled = output<void>();
 
     private isWithinNearEndThreshold = false;
     private autoFillStalls = 0;
@@ -229,10 +227,7 @@ export class InfiniteScrollDirective {
             this.autoFillStalls = 0;
         }
 
-        if (this.autoFillStalls >= MAX_AUTO_FILL_STALLS) {
-            this.infiniteAutoFillStalled.emit();
-            return;
-        }
+        if (this.autoFillStalls >= MAX_AUTO_FILL_STALLS) return;
 
         this.lastAutoFillScrollHeight = scrollHeight;
         // This load also answers a scroll that crossed the threshold meanwhile.

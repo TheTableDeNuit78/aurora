@@ -118,7 +118,7 @@
         );
         color: var(--app-cta-fg, #fff);
         font-size: 9.5px;
-        font-weight: 800;
+        font-weight: 700;
         letter-spacing: 0.04em;
         line-height: 1;
     }
@@ -302,44 +302,10 @@
         flex: none;
     }
 
-    // C241 b: the tile's round « ⚠ » and grey hourglass (`.channel-tile-muted`,
-    // grid-list-tiles.scss), in the row's own place by the star: kept empty,
-    // so the row never moves when a verdict comes.
-    .channel-row-mark {
-        display: grid;
-        flex: none;
-        place-items: center;
-        width: 18px;
-        height: 18px;
-    }
-
-    .channel-row-muted,
-    .channel-row-unchecked {
-        display: grid;
-        place-items: center;
-        width: 18px;
-        height: 18px;
-        border-radius: 999px;
-        background: rgba(0, 0, 0, 0.62);
-        color: #f4b740;
-
-        mat-icon,
-        .mat-icon {
-            width: 12px;
-            height: 12px;
-            font-size: 12px;
-            line-height: 12px;
-        }
-    }
-
-    .channel-row-unchecked {
-        color: var(--app-muted-color, #9494a4);
-    }
-
-    // Its logo faded, as the tile's (0.55).
-    .grid-list__grid
-        mat-card.grid-card--row.grid-card--muted
-        .channel-row-logo {
-        opacity: 0.55;
+    // 3R-SONDE-ATTENTE-VISIBLE: while its start waits, the logo's parts share
+    // one cell, as the tile's do: the spinner (grid-list-tiles.scss) sits over
+    // the logo, never under it in a second row its 40 px would hide.
+    mat-card.grid-card--row.grid-card--starting .channel-row-logo > * {
+        grid-area: 1 / 1;
     }
 }

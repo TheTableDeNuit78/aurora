@@ -1,10 +1,5 @@
-import type { ActivityLocalRequest } from '@iptvnator/shared/interfaces/activity-sync';
 import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import { signal } from '@angular/core';
-import type {
-    RuntimeCapabilitiesService,
-    PlaybackPositionRuntimeBridgeService,
-} from '@iptvnator/services';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import { activityEnabled } from './activity-consent';
 import {
@@ -62,12 +57,6 @@ describe('activity consent persistence', () => {
     });
     it('keeps a newer durable snapshot when an obsolete launch failure reaches the actual runtime callback', async () => {
         const { client, adapter } = createActivityRuntimeClient(
-            {
-                supportsActivityStorage: true,
-                isElectron: true,
-                supportsXtreamSqliteDataSource: false,
-            } as RuntimeCapabilitiesService,
-            {} as PlaybackPositionRuntimeBridgeService,
             { changed: () => undefined, status: () => undefined },
             signal(false)
         );
@@ -104,79 +93,6 @@ describe('activity consent persistence', () => {
         ]);
     });
 
-    it('selects the verified desktop IPC store and strict local writers', async () => {
-        const previous = window.electron;
-        const send = jest.fn(async (request: ActivityLocalRequest) =>
-            request.operation === 'read'
-                ? null
-                : request.operation === 'commit'
-                  ? { value: request.value }
-                  : []
-        );
-        Object.defineProperty(window, 'electron', {
-            configurable: true,
-            value: { activityLocalRequest: send },
-        });
-        const save = jest.fn(async () => undefined);
-        const clear = jest.fn(async () => undefined);
-        try {
-            const { client, adapter } = createActivityRuntimeClient(
-                {
-                    supportsActivityStorage: true,
-                    isElectron: true,
-                    supportsXtreamSqliteDataSource: true,
-                } as RuntimeCapabilitiesService,
-                {
-                    savePlaybackPositionOrThrow: save,
-                    clearPlaybackPositionOrThrow: clear,
-                } as unknown as PlaybackPositionRuntimeBridgeService,
-                { changed: () => undefined, status: () => undefined }
-            );
-            const address = {
-                instanceId: 'synthetic-nas',
-                scope: 'shared' as const,
-                sourceId: 'synthetic-source',
-                sourceIncarnation: 'synthetic-incarnation',
-                content: {
-                    provider: 'xtream' as const,
-                    kind: 'vod' as const,
-                    id: '42',
-                },
-            };
-            await expect(client.store.read(address)).resolves.toBeNull();
-            await expect(client.store.pending()).resolves.toEqual([]);
-            const raw = {
-                getAllPlaybackPositions: async () => [],
-                savePlaybackPosition: jest.fn(async () => undefined),
-                clearPlaybackPosition: jest.fn(async () => undefined),
-            } as unknown as IXtreamDataSource;
-            await adapter.invoke(
-                raw,
-                'savePlaybackPosition',
-                [address.sourceId, position],
-                true
-            );
-            await adapter.invoke(
-                raw,
-                'clearPlaybackPosition',
-                [address.sourceId, 42, 'vod'],
-                true
-            );
-            expect(save).toHaveBeenCalledWith(
-                address.sourceId,
-                expect.objectContaining({ positionSeconds: 10 })
-            );
-            expect(clear).toHaveBeenCalledWith(address.sourceId, 42, 'vod');
-            expect(raw.savePlaybackPosition).not.toHaveBeenCalled();
-            expect(raw.clearPlaybackPosition).not.toHaveBeenCalled();
-        } finally {
-            Object.defineProperty(window, 'electron', {
-                configurable: true,
-                value: previous,
-            });
-        }
-    });
-
     it.each([
         '{',
         '{}',
@@ -188,46 +104,29 @@ describe('activity consent persistence', () => {
                 'iptvnator-server:synthetic-nas:activity-contexts-v1',
                 saved
             );
-            const { client } = createActivityRuntimeClient(
-                {
-                    supportsActivityStorage: true,
-                    isElectron: false,
-                    supportsXtreamSqliteDataSource: false,
-                } as RuntimeCapabilitiesService,
-                {} as PlaybackPositionRuntimeBridgeService,
-                { changed: () => undefined, status: () => undefined }
-            );
+            const { client } = createActivityRuntimeClient({
+                changed: () => undefined,
+                status: () => undefined,
+            });
             expect(client.contexts.size).toBe(0);
             expect(client.options.consent()).toBe(original.generation);
         }
     );
 
-    it('does not create a store when consent or the runtime storage capability is missing', () => {
-        const create = (supportsActivityStorage: boolean) =>
-            createActivityRuntimeClient(
-                {
-                    supportsActivityStorage,
-                    isElectron: true,
-                    supportsXtreamSqliteDataSource: false,
-                } as RuntimeCapabilitiesService,
-                {} as PlaybackPositionRuntimeBridgeService,
-                { changed: () => undefined, status: () => undefined }
-            );
-        expect(() => create(false)).toThrow('Activity profile unavailable');
+    it('does not create a store when consent is missing', () => {
+        const create = () =>
+            createActivityRuntimeClient({
+                changed: () => undefined,
+                status: () => undefined,
+            });
         localStorage.removeItem(key);
-        expect(() => create(true)).toThrow('Activity profile unavailable');
+        expect(create).toThrow('Activity profile unavailable');
     });
 
     it('pauses the actual runtime client without bypassing shared reads', () => {
         const paused = signal(false);
         const makeClient = () =>
             createActivityRuntimeClient(
-                {
-                    supportsActivityStorage: true,
-                    isElectron: true,
-                    supportsXtreamSqliteDataSource: false,
-                } as RuntimeCapabilitiesService,
-                {} as PlaybackPositionRuntimeBridgeService,
                 { changed: () => undefined, status: () => undefined },
                 paused
             ).client;
@@ -250,15 +149,10 @@ describe('activity consent persistence', () => {
         };
         localStorage.setItem(contextKey, JSON.stringify([context]));
         const make = () =>
-            createActivityRuntimeClient(
-                {
-                    supportsActivityStorage: true,
-                    isElectron: true,
-                    supportsXtreamSqliteDataSource: false,
-                } as RuntimeCapabilitiesService,
-                {} as PlaybackPositionRuntimeBridgeService,
-                { changed: () => undefined, status: () => undefined }
-            );
+            createActivityRuntimeClient({
+                changed: () => undefined,
+                status: () => undefined,
+            });
         const created = make();
         let point = { ...position, positionSeconds: 65, durationSeconds: 100 };
         const raw = {
@@ -299,15 +193,10 @@ describe('activity consent persistence', () => {
     });
     it('recovers a failed external launch after reload before its first checkpoint', async () => {
         const make = () =>
-            createActivityRuntimeClient(
-                {
-                    supportsActivityStorage: true,
-                    isElectron: true,
-                    supportsXtreamSqliteDataSource: false,
-                } as RuntimeCapabilitiesService,
-                {} as PlaybackPositionRuntimeBridgeService,
-                { changed: () => undefined, status: () => undefined }
-            );
+            createActivityRuntimeClient({
+                changed: () => undefined,
+                status: () => undefined,
+            });
         const launch = {
             ...position,
             activitySessionId: 'synthetic-external-session',

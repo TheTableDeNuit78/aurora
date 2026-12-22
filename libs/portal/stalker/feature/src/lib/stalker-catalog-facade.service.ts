@@ -24,7 +24,7 @@ import {
     StalkerPortalCatalogFacade,
 } from '@iptvnator/portal/shared/util';
 import { createStalkerCatalogPositions } from './stalker-catalog-positions';
-import { createStalkerCatalogWatchFilter } from './stalker-catalog-watch-filter';
+import { createStalkerCatalogPositionsLoad } from './stalker-catalog-positions-load';
 import { StalkerWorkspaceRouteSession } from './stalker-workspace-route-session.service';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 
@@ -40,7 +40,7 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
     private readonly positions = createStalkerCatalogPositions(
         this.stalkerStore
     );
-    readonly hideWatched = createStalkerCatalogWatchFilter(
+    readonly positionsLoad = createStalkerCatalogPositionsLoad(
         this.stalkerStore,
         this.positions
     );
@@ -49,7 +49,10 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
     readonly routeReady = inject(StalkerWorkspaceRouteSession).isReady;
     readonly contentType = this.stalkerStore.selectedContentType;
     readonly selectedCategory = this.stalkerStore.getSelectedCategory;
-    readonly paginatedContent = this.hideWatched.items;
+    /** The portal's pages as loaded: a finished title stays in its list. */
+    readonly paginatedContent = computed(
+        () => this.stalkerStore.getPaginatedContent() ?? []
+    );
     readonly selectedItem = this.stalkerStore.selectedItem;
     /**
      * The store's loading flag covers every portal page; the grid skeleton
@@ -63,10 +66,9 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
     );
     readonly isAppending = computed(
         () =>
-            ((this.stalkerStore.isPaginatedContentLoading() ||
+            (this.stalkerStore.isPaginatedContentLoading() ||
                 this.stalkerStore.isContentRetrying()) &&
-                this.stalkerStore.page() > 0) ||
-            this.hideWatched.scanning()
+            this.stalkerStore.page() > 0
     );
     readonly hasMore = this.stalkerStore.hasMoreContent;
     readonly appendError = this.stalkerStore.hasContentAppendError;
@@ -152,8 +154,18 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
         this.stalkerStore.setSearchPhrase(query);
     }
 
+    /** The next portal page, unless one is on its way or none can come. */
     loadMore(): void {
-        this.hideWatched.loadMore();
+        const store = this.stalkerStore;
+        if (
+            store.isPaginatedContentLoading() ||
+            store.isContentRetrying() ||
+            store.selectedItem() ||
+            store.hasContentAppendError() ||
+            !store.hasMoreContent()
+        )
+            return;
+        store.nextPage();
     }
 
     retryAppend(): void {
@@ -220,7 +232,6 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
             this.stalkerStore.selectedContentType(),
             String(this.stalkerStore.selectedCategoryId() ?? ''),
             this.stalkerStore.searchPhrase(),
-            this.hideWatched.enabled(),
         ].join('|');
     }
 
@@ -245,14 +256,6 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
     /** Shares accepted inline-player ticks with the retained catalog snapshot. */
     applyPlaybackPosition(position: PlaybackPositionData): void {
         this.positions.applyPosition(position);
-    }
-
-    async createLinkToPlayVod(
-        cmd?: string,
-        title?: string,
-        thumbnail?: string
-    ): Promise<void> {
-        await this.stalkerStore.createLinkToPlayVod(cmd, title, thumbnail);
     }
 
     addToFavorites(item: Record<string, unknown>, onDone?: () => void): void {

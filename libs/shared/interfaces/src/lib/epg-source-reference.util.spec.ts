@@ -1,9 +1,12 @@
 import {
     classifyEpgSourceReference,
-    isLocalEpgSourceReference,
     isRemoteEpgSourceUrl,
     validateEpgSourceReferenceControl,
 } from './epg-source-reference.util';
+
+const isLocalEpgSourceReference = (
+    ...args: Parameters<typeof classifyEpgSourceReference>
+) => classifyEpgSourceReference(...args) === 'local';
 
 describe('classifyEpgSourceReference', () => {
     it.each([

@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { connect } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { parse } from 'yaml';
 
 const rootUrl = new URL('../../', import.meta.url);
 const root = fileURLToPath(rootUrl);
@@ -83,27 +82,10 @@ test('development and actual Electron binary use patched Node runtimes', () => {
     assertPatchedNode(versions.node);
 });
 
-test('Docker stages and CI select the repository Node version', () => {
-    const version = read('.nvmrc').trim();
-    assertPatchedNode(version);
-    const dockerfile = read('docker/Dockerfile');
-    assert.ok(dockerfile.includes(`ARG NODE_VERSION=${version}\n`));
-    const stages = dockerfile.match(/^FROM .+$/gm);
-    assert.equal(stages.length, 3);
-    assert.ok(
-        stages.every((stage) => stage.includes('node:${NODE_VERSION}-alpine'))
-    );
-    for (const name of readdirSync(`${root}.github/workflows`)) {
-        if (!/\.ya?ml$/.test(name)) continue;
-        const workflow = parse(read(`.github/workflows/${name}`));
-        for (const job of Object.values(workflow.jobs ?? {})) {
-            for (const step of job.steps ?? []) {
-                if (!step.uses?.startsWith('actions/setup-node@')) continue;
-                assert.equal(step.with?.['node-version-file'], '.nvmrc', name);
-                assert.equal(step.with?.['node-version'], undefined, name);
-            }
-        }
-    }
+// The self-hosted Docker image is gone (C315 a, 3 Dec 2026) and so are
+// IPTVnator's GitHub workflows (C571, 18 Dec 2026): .nvmrc alone pins Node.
+test('the repository pins a patched Node version', () => {
+    assertPatchedNode(read('.nvmrc').trim());
 });
 
 // CVE-2026-111181: the gzip decoder finishes a valid frame before processing

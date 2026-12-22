@@ -5,18 +5,14 @@ import type {
     ElectronDownloadItem,
 } from './libs/shared/interfaces/src/lib/electron-api.interface';
 
-declare module 'video.js' {
-    export interface VideoJsPlayer {
-        hlsQualitySelector(options?: Record<string, unknown>): void;
-    }
-}
-
 declare global {
     type ElectronDbOperationEvent = ElectronBridgeDbOperationEvent;
 
     interface Window {
         __IPTVNATOR_CONFIG__?: {
             BACKEND_URL?: string;
+            /** A page the PC's own server serves (the phone); not the dev server. */
+            SERVED_BY_PC?: boolean;
         };
         electron: ElectronBridgeApi;
         process: NodeJS.Process;

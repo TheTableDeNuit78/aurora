@@ -135,7 +135,8 @@ function readKeptSeeds(): DashboardKeptSeed[] {
  * already watched/favorited titles are dropped, and ONE batched
  * `matchTitles` call keeps only titles that exist in an imported library.
  *
- * Requires the TMDB opt-in and the Electron DB worker — hidden in the PWA.
+ * Requires the TMDB opt-in and the title matching: the Electron DB worker,
+ * or a phone's kept catalogs (3R-TEL-ACCUEIL-TMDB-F5).
  * A load is keyed by the seed set AND the watched/favorited exclusion set,
  * so watching something new re-seeds the rail and favoriting a recommended
  * title removes it on the next dashboard visit; failed loads (TMDB
@@ -162,9 +163,13 @@ export class DashboardRecommendationsService {
      */
     readonly items = computed(() => {
         const { candidates, matches } = this.loaded();
+        // An account being deleted, or gone, leaves at once: its titles are
+        // no card (3B-SUPPR-COMPTE-RAILS).
         const visible = buildRecommendationItems(
             candidates,
-            matches,
+            matches.filter((match) =>
+                this.data.isPresentSource(match.playlistId)
+            ),
             MAX_ITEMS
         );
         return visible.length < MIN_RECOMMENDATION_MATCHES ? [] : visible;

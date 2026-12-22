@@ -1,6 +1,4 @@
-import { statSync } from 'node:fs';
 import { connect } from 'node:net';
-import { join } from 'node:path';
 import express from 'express';
 import {
     getPortalData,
@@ -9,12 +7,6 @@ import {
     getSeriesInfo,
     resetAll,
 } from './data-store.js';
-import {
-    DROPPING_EPISODE_CUT_RATIO,
-    DROPPING_EPISODE_REFUSE_MS,
-    resetDroppingEpisodes,
-    streamDroppingEpisode,
-} from './dropping-episode.js';
 import { LONG_PROGRAMME_TITLE } from './scenarios.js';
 import {
     createXtreamMockApp,
@@ -60,37 +52,9 @@ jest.mock('@faker-js/faker', () => {
 
 jest.setTimeout(60_000);
 
-const DROPPING_EPISODE_URL = '/series/streamdrop/streamdrop/80000.mkv';
-const droppingFixtureSize = statSync(
-    join(process.cwd(), 'apps/xtream-mock-server/src/fixtures/episode.mkv')
-).size;
-const droppingCut = Math.floor(
-    droppingFixtureSize * DROPPING_EPISODE_CUT_RATIO
-);
-
-/** Bytes received before the body ended, and whether it ended cleanly. */
-async function readDroppingBody(
-    response: Response
-): Promise<{ bytes: number; complete: boolean }> {
-    const reader = response.body?.getReader();
-    let bytes = 0;
-    try {
-        for (;;) {
-            const chunk = await reader?.read();
-            if (!chunk || chunk.done) {
-                return { bytes, complete: true };
-            }
-            bytes += chunk.value.length;
-        }
-    } catch {
-        return { bytes, complete: false };
-    }
-}
-
 describe('Xtream mock server factory', () => {
     afterEach(() => {
         resetAll();
-        resetDroppingEpisodes();
         jest.restoreAllMocks();
     });
 
@@ -247,108 +211,6 @@ describe('Xtream mock server factory', () => {
         expect(
             ago(getPortalData('casse', 'casse').vodStreams.map((f) => f.added))
         ).not.toEqual([1, 2, 3, 4]);
-    });
-
-    // Idea 3: `jumelles` sends three « FR - FRANCE 2 » and two « FR - TF1 »
-    // over two categories; the first channel's own stream is down, its
-    // twins' loop a real clip; and only it.
-    it('sends the jumelles channels twice under one name, the first one down', async () => {
-        const channels = getPortalData('jumelles', 'jumelles').liveStreams;
-        expect(channels.map((channel) => channel.name)).toEqual([
-            'FR - FRANCE 2',
-            'FR - TF1',
-            'FR - FRANCE 2',
-            'FR - CANAL+ HD',
-            'FR - FRANCE 2',
-            'FR - CANAL+ 4K',
-            'FR - M6',
-            'FR - TF1',
-        ]);
-        expect(channels.map((channel) => channel.stream_id)).toEqual([
-            10000, 10001, 10002, 10003, 10004, 10005, 10006, 10007,
-        ]);
-        const categories = channels.map((channel) => channel.category_id);
-        expect(new Set(categories.slice(0, 4)).size).toBe(1);
-        expect(new Set(categories.slice(4)).size).toBe(1);
-        expect(categories[4]).not.toBe(categories[0]);
-        expect(getPortalData('pays', 'pays').liveStreams[0].name).toBe(
-            'FR - TF1 (FR)'
-        );
-
-        const running = await startLoopbackServer(
-            createXtreamMockApp({ host: '127.0.0.1', port: 0 })
-        );
-        const live = (account: string, id: number, ext = 'ts') =>
-            fetch(`${running.origin}/live/${account}/${account}/${id}.${ext}`);
-        try {
-            expect((await live('jumelles', 10000)).status).toBe(404);
-            expect((await live('jumelles', 10000, 'm3u8')).status).toBe(404);
-            for (const answer of [
-                await live('jumelles', 10002),
-                await live('enregistre', 10000),
-            ]) {
-                expect(answer.status).toBe(200);
-                expect(answer.headers.get('content-type')).toContain(
-                    'video/mp2t'
-                );
-                await answer.body?.cancel();
-            }
-        } finally {
-            await running.close();
-        }
-    });
-
-    // C235 b, C236 a: `versions` names one channel's versions as Hugo's
-    // provider does; France 2 FHD and Boomerang CH answer without a byte,
-    // their versions loop a real clip; and only them.
-    it('sends the versions channels, the silent ones without a byte', async () => {
-        const channels = getPortalData('versions', 'versions').liveStreams;
-        expect(channels.map((channel) => channel.name)).toEqual([
-            'FR - FRANCE 2 FHD ◉',
-            'CH - BOOMERANG HD',
-            'FR - TF1 HD',
-            'FR - FRANCE 2 HD',
-            'BE - BOOMERANG HD',
-            'FR - M6 HD',
-        ]);
-        expect(channels.map((channel) => channel.epg_channel_id)).toEqual([
-            'France2.fr',
-            'Boomerang.ch',
-            'TF1.fr',
-            'France2.fr',
-            'Boomerang.be',
-            'M6.fr',
-        ]);
-        expect(channels.map((channel) => channel.stream_id)).toEqual([
-            10000, 10001, 10002, 10003, 10004, 10005,
-        ]);
-
-        const running = await startLoopbackServer(
-            createXtreamMockApp({ host: '127.0.0.1', port: 0 })
-        );
-        const live = (account: string, id: number, ext = 'ts') =>
-            fetch(`${running.origin}/live/${account}/${account}/${id}.${ext}`);
-        try {
-            for (const id of [10000, 10001]) {
-                const silent = await live('versions', id);
-                expect(silent.status).toBe(200);
-                expect((await silent.arrayBuffer()).byteLength).toBe(0);
-            }
-            for (const id of [10003, 10004]) {
-                const answer = await live('versions', id);
-                expect(answer.status).toBe(200);
-                expect(answer.headers.get('content-type')).toContain(
-                    'video/mp2t'
-                );
-                await answer.body?.cancel();
-            }
-            // Another account's second channel is no silent version.
-            const other = await live('jumelles', 10001);
-            expect(other.status).toBe(200);
-            await other.body?.cancel();
-        } finally {
-            await running.close();
-        }
     });
 
     // "Show French content only" (Aurora, Hugo, 17 Nov 2026): `langues`
@@ -541,37 +403,6 @@ describe('Xtream mock server factory', () => {
         expect(getVodDetails('synthetic:account', 'secret', id)).not.toBe(
             getVodDetails('synthetic', 'account:secret', id)
         );
-    });
-
-    it('scoped reset rearms only the owning account stream and preserves concurrent refusals', async () => {
-        const app = createXtreamMockApp({ host: '127.0.0.1', port: 0 });
-        // Exercise identical episode IDs for different credential tuples.
-        app.get('/probe/:username/:password/:streamId', streamDroppingEpisode);
-        const running = await startLoopbackServer(app);
-        const a = `${running.origin}/probe/synthetic/one/80000.mkv`;
-        const b = `${running.origin}/probe/synthetic/two/80000.mkv`;
-        jest.spyOn(Date, 'now').mockReturnValue(123_000);
-        try {
-            const cuts = await Promise.all(
-                [a, b].map(async (url) => readDroppingBody(await fetch(url)))
-            );
-            expect(cuts.map((cut) => cut.complete)).toEqual([false, false]);
-            const [reset, retry] = await Promise.all([
-                fetch(
-                    `${running.origin}/reset?username=synthetic&password=one`,
-                    { method: 'POST' }
-                ),
-                fetch(b, { headers: { range: `bytes=${droppingCut}-` } }),
-            ]);
-            expect(reset.status).toBe(200);
-            expect(retry.status).toBe(403);
-            expect((await fetch(b)).status).toBe(403);
-            expect((await readDroppingBody(await fetch(a))).complete).toBe(
-                false
-            );
-        } finally {
-            await running.close();
-        }
     });
 
     it('serves the synthetic manifest-success/segment-failure and TS alternatives locally', async () => {
@@ -1015,71 +846,6 @@ describe('Xtream mock server factory', () => {
             expect(ordinarySeries.headers.get('location')).toBe(
                 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
             );
-        } finally {
-            await running.close();
-        }
-    });
-
-    it('drops stream-drop episodes a third of the way in, refuses the retry, then serves ranges again', async () => {
-        const running = await startLoopbackServer(
-            createXtreamMockApp({ host: '127.0.0.1', port: 0 })
-        );
-        try {
-            const first = await fetch(
-                `${running.origin}${DROPPING_EPISODE_URL}`,
-                {
-                    headers: { range: 'bytes=0-' },
-                }
-            );
-            expect(first.status).toBe(206);
-            expect(Number(first.headers.get('content-length'))).toBe(
-                droppingFixtureSize
-            );
-            expect(await readDroppingBody(first)).toEqual({
-                bytes: droppingCut,
-                complete: false,
-            });
-
-            // ffmpeg's own reconnect right after the drop.
-            const retry = await fetch(
-                `${running.origin}${DROPPING_EPISODE_URL}`,
-                {
-                    headers: { range: `bytes=${droppingCut}-` },
-                }
-            );
-            expect(retry.status).toBe(403);
-            await retry.body?.cancel();
-
-            const later = Date.now() + DROPPING_EPISODE_REFUSE_MS + 1;
-            jest.spyOn(Date, 'now').mockReturnValue(later);
-            const resumed = await fetch(
-                `${running.origin}${DROPPING_EPISODE_URL}`,
-                {
-                    headers: { range: `bytes=${droppingCut}-` },
-                }
-            );
-            expect(resumed.status).toBe(206);
-            expect(resumed.headers.get('content-range')).toBe(
-                `bytes ${droppingCut}-${droppingFixtureSize - 1}/${droppingFixtureSize}`
-            );
-            expect(await readDroppingBody(resumed)).toEqual({
-                bytes: droppingFixtureSize - droppingCut,
-                complete: true,
-            });
-
-            // A reset arms the drop again for the next test.
-            expect(
-                (await fetch(`${running.origin}/reset`, { method: 'POST' }))
-                    .status
-            ).toBe(200);
-            const afterReset = await fetch(
-                `${running.origin}${DROPPING_EPISODE_URL}`
-            );
-            expect(afterReset.status).toBe(200);
-            expect(await readDroppingBody(afterReset)).toEqual({
-                bytes: droppingCut,
-                complete: false,
-            });
         } finally {
             await running.close();
         }

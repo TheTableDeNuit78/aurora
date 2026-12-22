@@ -1,0 +1,56 @@
+<div role="status">
+    @if (failures().length > 0) {
+        <ul class="failures" data-test-id="epg-import-failures">
+            @for (item of failures(); track item.url) {
+                @let cause = errorText(item);
+                @let trust = trustLabel(item);
+                <li class="failure" data-test-id="epg-import-failure">
+                    <mat-icon class="failure__icon" svgIcon="error" />
+                    <div class="failure__text">
+                        <span class="failure__source" [title]="item.url">{{
+                            displayUrl(item.url)
+                        }}</span>
+                        <span
+                            class="failure__cause"
+                            data-test-id="epg-import-failure-cause"
+                            [title]="item.error ?? ''"
+                            >{{ cause.key | translate: cause.params }}</span
+                        >
+                    </div>
+                    <div class="failure__actions">
+                        @if (trust) {
+                            <button
+                                mat-flat-button
+                                class="failure__trust"
+                                type="button"
+                                data-test-id="epg-import-trust"
+                                (click)="confirmTrust(item)"
+                            >
+                                {{ trust | translate }}
+                            </button>
+                        }
+                        <button
+                            mat-flat-button
+                            class="failure__retry"
+                            type="button"
+                            data-test-id="epg-import-retry"
+                            (click)="retry(item.url)"
+                        >
+                            {{ 'EPG.RETRY' | translate }}
+                        </button>
+                        <button
+                            mat-icon-button
+                            class="failure__close"
+                            type="button"
+                            data-test-id="epg-import-dismiss"
+                            [attr.aria-label]="'CLOSE' | translate"
+                            (click)="dismiss(item.url)"
+                        >
+                            <mat-icon svgIcon="close" />
+                        </button>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</div>

@@ -4,8 +4,10 @@ import {
     closeElectronApp,
     expect,
     launchElectronApp,
+    showStalkerPortals,
     stalkerMockServer,
     test,
+    untilNewAccountOpens,
 } from './electron-test-fixtures';
 import { openAddPlaylist, openBarTab } from './workspace-bar.helpers';
 
@@ -88,43 +90,38 @@ async function openForm(page: Page, method: RegExp) {
     return dialog;
 }
 
-test('M3U URL without an optional title keeps its URL-derived name', async ({
+test('M3U URL without an optional title keeps its URL-derived name; an M3U error keeps input, pending submit is single-flight, Cancel retires late IPC; Stalker Cancel retires discovery, category Retry preserves the selection', async ({
     dataDir,
-}) => {
+}, testInfo) => {
+    test.setTimeout(120_000);
     const source = await faultSource();
     source.state.m3u = 'ok';
     const launched = await launchElectronApp(dataDir);
     const page = launched.mainWindow;
     try {
-        const dialog = await openForm(page, /M3U URL/);
-        await dialog
-            .getByRole('textbox', { name: /Playlist URL/ })
-            .fill(source.origin + '/list.m3u');
-        await dialog
-            .getByRole('button', { name: 'Add playlist', exact: true })
-            .click();
-        await expect(dialog).toBeHidden();
-        await openBarTab(page, 'Sources');
-        await expect(page.locator('app-source-row')).toHaveCount(1);
-        await expect(page.locator('app-source-row')).toContainText('list.m3u');
-    } finally {
-        await closeElectronApp(launched);
-        source.release();
-        await source.close();
-    }
-});
-
-test('M3U error keeps input, pending submit is single-flight, Cancel retires late IPC', async ({
-    dataDir,
-}, testInfo) => {
-    const source = await faultSource();
-    const launched = await launchElectronApp(dataDir);
-    const { mainWindow: page } = launched;
-    try {
         let dialog = await openForm(page, /M3U URL/);
         await dialog
             .getByRole('textbox', { name: /Playlist URL/ })
             .fill(source.origin + '/list.m3u');
+        await untilNewAccountOpens(page, () =>
+            dialog
+                .getByRole('button', { name: 'Add playlist', exact: true })
+                .click()
+        );
+        await expect(dialog).toBeHidden();
+        await openBarTab(page, 'Sources');
+        await expect(page.locator('app-source-row')).toHaveCount(1);
+        // Its name alone: the row also shows the address, which says it too.
+        await expect(
+            page.locator('app-source-row .source-row__name')
+        ).toHaveText('list.m3u');
+
+        // The list missing, then slow and cancelled, then there.
+        source.state.m3u = 'missing';
+        dialog = await openForm(page, /M3U URL/);
+        await dialog
+            .getByRole('textbox', { name: /Playlist URL/ })
+            .fill(source.origin + '/list.m3u?again');
         await dialog
             .getByRole('textbox', { name: 'Playlist title' })
             .fill('Preserved draft');
@@ -137,7 +134,7 @@ test('M3U error keeps input, pending submit is single-flight, Cancel retires lat
         ).toHaveValue('Preserved draft');
         await page.screenshot({
             animations: 'disabled',
-            path: testInfo.outputPath('m3u-error-light.png'),
+            path: testInfo.outputPath('m3u-error.png'),
         });
         source.state.m3u = 'pending';
         await dialog
@@ -166,35 +163,30 @@ test('M3U error keeps input, pending submit is single-flight, Cancel retires lat
         ).toHaveValue('');
         await dialog
             .getByRole('textbox', { name: /Playlist URL/ })
-            .fill(source.origin + '/list.m3u');
+            .fill(source.origin + '/list.m3u?again');
         await dialog
             .getByRole('textbox', { name: 'Playlist title' })
             .fill('Committed once');
-        await dialog
-            .getByRole('button', { name: 'Add playlist', exact: true })
-            .click();
+        await untilNewAccountOpens(page, () =>
+            dialog
+                .getByRole('button', { name: 'Add playlist', exact: true })
+                .click()
+        );
         await expect(dialog).toBeHidden();
         await openBarTab(page, 'Sources');
-        await expect(page.locator('app-source-row')).toHaveCount(1);
-        await expect(page.locator('app-source-row')).toContainText(
-            'Committed once'
+        // The first list and this one: the cancelled submit added nothing.
+        const rows = page.locator('app-source-row');
+        await expect(rows).toHaveCount(2);
+        await expect(rows.filter({ hasText: 'Committed once' })).toHaveCount(1);
+        await expect(rows.filter({ hasText: 'Preserved draft' })).toHaveCount(
+            0
         );
-    } finally {
-        await closeElectronApp(launched);
-        source.release();
-        await source.close();
-    }
-});
 
-test('Stalker Cancel retires discovery, category Retry preserves the selection', async ({
-    dataDir,
-}, testInfo) => {
-    const source = await faultSource();
-    const launched = await launchElectronApp(dataDir);
-    const { mainWindow: page } = launched;
-    try {
+        source.state.waiting = 0;
         source.state.holdDiscovery = true;
-        let dialog = await openForm(page, /Stalker portal/);
+        // « Stalker portals » first: off by default (C546 D).
+        await showStalkerPortals(page);
+        dialog = await openForm(page, /Stalker portal/);
         const fill = async (title: string) => {
             await dialog.locator('#title').fill(title);
             await dialog
@@ -221,26 +213,19 @@ test('Stalker Cancel retires discovery, category Retry preserves the selection',
         await page.locator('.category-item').nth(2).click();
         const error = page.locator('.catalog-load-error');
         await expect(error).toContainText('Could not load this category');
+        // The error can show before the router has written the category
+        // into the address (seen on 18 Dec 2026, the address still /vod):
+        // the selection to keep is the category's address, so wait for it.
+        await expect(page).toHaveURL(/\/vod\/[^/?#]+$/);
         const categoryUrl = page.url();
         await expect(page.getByText('No content in this category')).toHaveCount(
             0
         );
-        for (const theme of ['light', 'dark']) {
-            await page.evaluate((theme) => {
-                document.body.classList.toggle('dark-theme', theme === 'dark');
-                document.body.classList.toggle(
-                    'light-theme',
-                    theme === 'light'
-                );
-            }, theme);
-            await error
-                .getByRole('button', { name: 'Retry', exact: true })
-                .focus();
-            await page.screenshot({
-                animations: 'disabled',
-                path: testInfo.outputPath(`category-error-${theme}.png`),
-            });
-        }
+        await error.getByRole('button', { name: 'Retry', exact: true }).focus();
+        await page.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath('category-error.png'),
+        });
         source.state.failCategory = false;
         await error
             .getByRole('button', { name: 'Retry', exact: true })

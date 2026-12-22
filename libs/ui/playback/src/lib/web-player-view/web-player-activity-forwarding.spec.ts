@@ -2,10 +2,6 @@ import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import type { PlaybackActivityEvents } from '@iptvnator/services/activity-events';
 import type { WebPlayerViewComponent as WebPlayerViewInstance } from './web-player-view.component';
 let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 beforeAll(async () => {
     ({ WebPlayerViewComponent } = await import('./web-player-view.component'));
 });

@@ -3,12 +3,13 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { expect } from '@playwright/test';
+import { workerSourceSyncPort } from './e2e-mock-ports';
 import { workspaceRoot } from './electron-test-fixtures';
 
 /** A real, isolated NAS backend; never connects to a developer's source data. */
 export async function startSourceSyncServer(token = '') {
     const directory = mkdtempSync(join(tmpdir(), 'iptvnator-sync-server-'));
-    const port = process.env['SOURCE_SYNC_PORT'] ?? '3347';
+    const port = workerSourceSyncPort();
     const apiUrl = `http://127.0.0.1:${port}`;
     const child = spawn(
         process.execPath,

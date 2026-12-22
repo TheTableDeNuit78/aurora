@@ -6,28 +6,26 @@ import {
     fetchStalkerCategoryFixture,
 } from './portal-mock-fixtures';
 import { test, expect, type Page } from '@playwright/test';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { openServerDevice, type ServerDevice } from './source-sync-device';
 import { startSourceSyncServer } from './source-sync-test-server';
 import { titledName } from './accessible-names';
 import {
-    launchElectronApp,
-    closeElectronApp,
     openSources,
     addXtreamPortal,
     openSettings,
     openSettingsSection,
-    waitForXtreamWorkspaceReady,
     resetMockServers,
     clickCategoryByNameExact,
     defaultXtreamUsername,
     defaultXtreamPassword,
     addStalkerPortal,
     waitForStalkerCatalog,
+    setSwitch,
     startInEnglish,
 } from './electron-test-fixtures';
 import {
+    closeDesktopMini,
     routePlayableStreams,
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
@@ -43,14 +41,39 @@ test.skip(
 async function enable(page: Page) {
     await openSettings(page);
     await openSettingsSection(page, 'server');
-    await page
-        .getByTestId('activity-sync-enabled')
-        .getByRole('checkbox')
-        .check();
+    await setSwitch(
+        page.getByTestId('activity-sync-enabled').getByRole('switch'),
+        true
+    );
     await expect(page.getByTestId('activity-sync-state')).toContainText(
         'Activity is synchronized',
         { timeout: 30000 }
     );
+}
+// The film's second, relayed or not. Electron finds no sound track in the
+// WebM clip of `routePlayableStreams` (`video.audioTracks` empty at its
+// metadata) and hands the film to its sound relay
+// (`html-video-audio-relay.ts`, `takeOverSoundless`), started at the resume
+// point: its address carries that `?start=`, its element's time counts from
+// 0 (3R-SYNCHRO-REPRISE-ELECTRON-XTREAM-F1: the element alone read 10.06 s,
+// 10 s after a resume at 12 s; as in `aurora-player-resume-restart`).
+const filmSecond = (page: Page) =>
+    page
+        .locator('video')
+        .first()
+        .evaluate((video: HTMLVideoElement) => {
+            const start = /[?&]start=([\d.]+)/.exec(video.currentSrc)?.[1];
+            return (start ? Number(start) : 0) + video.currentTime;
+        });
+/**
+ * Leaves a film that was started, for the Settings. On a PC its picture,
+ * playing or paused, goes on in the mini (4b-1 a), and coming back to its
+ * page puts the player back in, over « Continue », « Watched » and the Stalker
+ * catalogue: closed here, as a hand done with the film does.
+ */
+async function leaveFilm(page: Page) {
+    await openSettings(page);
+    await closeDesktopMini(page);
 }
 const selectedTitles = new Map<string, string>();
 const selectedCategories = new Map<string, string>();
@@ -62,15 +85,11 @@ async function movie(
     selectItem = true
 ) {
     await openSources(page);
-    // S2-6: « Comptes » no longer lists the accounts as rows; one opens from
-    // the bar's switcher, as Hugo does (support/open-active-account.ts).
+    // S2-6: « Comptes » no longer lists the accounts as rows; since R3 an
+    // account is chosen by its card there, as Hugo does
+    // (support/open-active-account.ts).
     await enterAccount(page, { title: name, tab: 'movies' });
-    if (
-        provider === 'xtream' &&
-        (await page.evaluate(() => !!window.electron?.dbGetAppState))
-    )
-        await waitForXtreamWorkspaceReady(page);
-    else if (provider === 'stalker') await waitForStalkerCatalog(page);
+    if (provider === 'stalker') await waitForStalkerCatalog(page);
     else {
         await page.waitForURL(/\/workspace\/xtreams\/.+/);
         await expect(page.locator('.category-item').first()).toBeVisible();
@@ -125,7 +144,7 @@ async function series(
 }
 
 for (const provider of ['xtream', 'stalker'] as const)
-    test(`syncs ${provider} real playback and watched/reset from PWA to Electron and back @web @electron @persistence @${provider}`, async ({
+    test(`syncs ${provider} real playback and watched/reset between two devices of the server @web @persistence @${provider}`, async ({
         browser,
         request,
     }) => {
@@ -159,8 +178,7 @@ for (const provider of ['xtream', 'stalker'] as const)
         // A production PWA worker would bypass page.route's local media fixtures.
         const context = await browser.newContext({ serviceWorkers: 'block' });
         await context.addInitScript(startInEnglish);
-        const directory = mkdtempSync(join(tmpdir(), 'iptvnator-activity-'));
-        let desktop: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+        let second: ServerDevice | undefined;
         try {
             const page = await context.newPage();
             await page.route('**/assets/app-config.js', (route) =>
@@ -176,34 +194,18 @@ for (const provider of ['xtream', 'stalker'] as const)
             const { instanceId } = await (
                 await fetch(`${server.apiUrl}/v1/instance`)
             ).json();
-            writeFileSync(
-                join(directory, 'source-server.json'),
-                JSON.stringify({ apiUrl: server.apiUrl, instanceId })
-            );
-            desktop = await launchElectronApp(directory);
-            const native = desktop.mainWindow;
+            second = await openServerDevice(browser, server.apiUrl);
+            const native = second.page;
             const targetSeconds = provider === 'stalker' ? 2 : 12;
             page.on('pageerror', (error) =>
-                console.log('PWA error:', error.message)
+                console.log('First device error:', error.message)
             );
             native.on('pageerror', (error) =>
-                console.log('Electron error:', error.message)
+                console.log('Second device error:', error.message)
             );
             // The dialog closes on click; the app opens the new source only
             // once the backend has saved it (m3u-state effects, addPlaylist$).
             await page.waitForURL(/\/workspace\/(xtreams|stalker)\/[^/]+/);
-            const legacySourceId = new URL(page.url()).pathname.split('/')[3];
-            const legacySaved = await native.evaluate(
-                (id) =>
-                    window.electron!.dbSavePlaybackPosition!(id, {
-                        contentType: 'vod',
-                        contentXtreamId: 987654,
-                        positionSeconds: 71,
-                        durationSeconds: 100,
-                    }),
-                legacySourceId
-            );
-            expect(legacySaved).toMatchObject({ success: true });
 
             await enable(page);
             await enable(native);
@@ -242,7 +244,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                     { timeout: 20000 }
                 )
                 .toBeGreaterThanOrEqual(targetSeconds);
-            await openSettings(page);
+            await leaveFilm(page);
             await movie(native, 'Shared activity', path, provider);
             await expect(
                 native.locator('[data-testid="vod-primary-action"]')
@@ -256,17 +258,11 @@ for (const provider of ['xtream', 'stalker'] as const)
                         .click(),
                 0.75
             );
-            await expect
-                .poll(() =>
-                    native
-                        .locator('video')
-                        .first()
-                        .evaluate(
-                            (video: HTMLVideoElement) => video.currentTime
-                        )
-                )
-                .toBeGreaterThan(targetSeconds);
-            await openSettings(native);
+            // Seen playing for 0.75 s: resumed, the film is already past its
+            // synced second; started over at 0, it is not — read once, so
+            // the Stalker film, synced at 2 s, cannot reach it meanwhile.
+            expect(await filmSecond(native)).toBeGreaterThan(targetSeconds);
+            await leaveFilm(native);
             await movie(native, 'Shared activity', path, provider);
             const catalogCard =
                 provider === 'stalker'
@@ -351,13 +347,11 @@ for (const provider of ['xtream', 'stalker'] as const)
             await expect(
                 native.locator('[data-testid="vod-watched-toggle"]')
             ).toHaveAttribute('aria-pressed', 'false', { timeout: 15000 });
-            // A full renderer/main/worker restart must recover the IPC-backed projection.
-            await closeElectronApp(desktop);
-            desktop = undefined;
-            desktop = await launchElectronApp(directory);
-            await movie(desktop.mainWindow, 'Shared activity', path, provider);
+            // The app opened again there must recover its saved projection.
+            await second.reopen();
+            await movie(second.page, 'Shared activity', path, provider);
             await expect(
-                desktop.mainWindow.locator('[data-testid="vod-watched-toggle"]')
+                second.page.locator('[data-testid="vod-watched-toggle"]')
             ).toHaveAttribute('aria-pressed', 'false');
             // Completion propagates to an already-open detail, without navigating it.
             await startAndConfirmPlayback(
@@ -377,14 +371,18 @@ for (const provider of ['xtream', 'stalker'] as const)
                 .poll(async () => (await rows())[0]?.state.watched)
                 .toBe(true);
             await expect(
-                desktop.mainWindow.locator('[data-testid="vod-watched-toggle"]')
+                second.page.locator('[data-testid="vod-watched-toggle"]')
             ).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+            // Over, the film goes with its page: no mini on its last picture.
             await openSettings(page);
+            await expect(
+                page.locator('[data-testid="mini-close"]')
+            ).toHaveCount(0);
             await openSettingsSection(page, 'server');
-            await page
-                .getByTestId('activity-sync-enabled')
-                .getByRole('checkbox')
-                .uncheck();
+            await setSwitch(
+                page.getByTestId('activity-sync-enabled').getByRole('switch'),
+                false
+            );
             await expect(page.getByTestId('activity-sync-state')).toContainText(
                 'Activity stays on this device'
             );
@@ -401,8 +399,8 @@ for (const provider of ['xtream', 'stalker'] as const)
                 revision,
                 watched: true,
             });
-            expect(await rows()).toHaveLength(1); // The old local row was never uploaded.
-            // Episode adapters use the provider parent and coordinates, across both runtimes.
+            expect(await rows()).toHaveLength(1);
+            // Episode adapters use the provider parent and coordinates, on both devices.
             await enable(page);
             await series(page, provider, seriesFixture);
             await page
@@ -422,32 +420,18 @@ for (const provider of ['xtream', 'stalker'] as const)
                         ).length
                 )
                 .toBe(1);
-            await series(desktop.mainWindow, provider, seriesFixture);
+            await series(second.page, provider, seriesFixture);
             try {
                 await expect(
-                    desktop.mainWindow
+                    second.page
                         .locator('[data-testid="episode-watched-toggle"]')
                         .first()
                 ).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
             } catch (error) {
                 console.log('Episode NAS state', JSON.stringify(await rows()));
-                console.log(
-                    'Episode local projection',
-                    JSON.stringify(
-                        await desktop.mainWindow.evaluate(
-                            ({ instanceId, sourceId }) =>
-                                window.electron!.activityLocalRequest!({
-                                    operation: 'list',
-                                    instanceId,
-                                    sourceId,
-                                }),
-                            { instanceId, sourceId }
-                        )
-                    )
-                );
                 throw error;
             }
-            await desktop.mainWindow
+            await second.page
                 .locator('[data-testid="episode-watched-toggle"]')
                 .first()
                 .click();
@@ -468,10 +452,10 @@ for (const provider of ['xtream', 'stalker'] as const)
                 page.locator('[data-testid="episode-watched-toggle"]').first()
             ).toHaveAttribute('aria-pressed', 'false', { timeout: 15000 });
             if (provider === 'stalker') {
-                // Recover an interrupted disable on startup, using real SQLite IPC.
-                await openSettings(desktop.mainWindow);
-                await openSettingsSection(desktop.mainWindow, 'server');
-                await desktop.mainWindow.evaluate((id) => {
+                // Recover an interrupted disable on startup.
+                await openSettings(second.page);
+                await openSettingsSection(second.page, 'server');
+                await second.page.evaluate((id) => {
                     const key = `iptvnator-server:${id}:activity-consent-v1`;
                     const consent = JSON.parse(localStorage.getItem(key)!);
                     localStorage.setItem(
@@ -479,45 +463,30 @@ for (const provider of ['xtream', 'stalker'] as const)
                         JSON.stringify({ ...consent, enabled: 2 })
                     );
                 }, instanceId);
-                await closeElectronApp(desktop);
-                desktop = undefined;
-                desktop = await launchElectronApp(directory);
-                await openSettings(desktop.mainWindow);
-                await openSettingsSection(desktop.mainWindow, 'server');
+                await second.reopen();
+                await openSettings(second.page);
+                await openSettingsSection(second.page, 'server');
                 await expect(
-                    desktop.mainWindow.getByTestId('activity-sync-state')
+                    second.page.getByTestId('activity-sync-state')
                 ).toContainText('Activity stays on this device', {
                     timeout: 15000,
                 });
-                const positions = await desktop.mainWindow.evaluate(
-                    (id) => window.electron!.dbGetAllPlaybackPositions(id),
-                    sourceId
-                );
-                expect(
-                    positions.some(
-                        (item) =>
-                            item.contentType === 'vod' &&
-                            item.contentXtreamId !== 987654 &&
-                            item.positionSeconds === item.durationSeconds
-                    )
-                ).toBe(true);
-                expect(
-                    positions.filter((item) => item.contentType === 'episode')
-                ).toEqual([expect.objectContaining({ positionSeconds: 0 })]);
-                await closeElectronApp(desktop);
-                desktop = undefined;
-                desktop = await launchElectronApp(directory);
-                await series(desktop.mainWindow, provider, seriesFixture);
+                // What it had received stays, on its own from now on.
+                await movie(second.page, 'Shared activity', path, provider);
                 await expect(
-                    desktop.mainWindow
+                    second.page.locator('[data-testid="vod-watched-toggle"]')
+                ).toHaveAttribute('aria-pressed', 'true');
+                await second.reopen();
+                await series(second.page, provider, seriesFixture);
+                await expect(
+                    second.page
                         .locator('[data-testid="episode-watched-toggle"]')
                         .first()
                 ).toHaveAttribute('aria-pressed', 'false');
             }
         } finally {
-            if (desktop) await closeElectronApp(desktop);
+            await second?.close();
             await context.close();
             await server.close();
-            rmSync(directory, { recursive: true, force: true });
         }
     });

@@ -1,7 +1,7 @@
 import type { Playlist, SourceDefinition } from '@iptvnator/shared/interfaces';
 import { applySourceDefinition } from '@iptvnator/shared/interfaces/source-definition';
-import type { PlaylistDocumentStore } from '../playlist-storage-backend';
 import type { DataService } from '../data.service';
+import { memoryPlaylistStore } from './memory-playlist-store.test-helpers';
 import { materializeSource } from './source-materializer';
 import { SyncedPlaylistStore } from './synced-playlist-store';
 
@@ -25,7 +25,7 @@ const fingerprint = (source: SourceDefinition) =>
     ]);
 
 function setup(before: SourceDefinition, accepted: SourceDefinition) {
-    let row: Playlist = {
+    const row: Playlist = {
         ...applySourceDefinition(before),
         sourceSyncBase: before,
         sourceSyncRevision: '"1"',
@@ -34,22 +34,19 @@ function setup(before: SourceDefinition, accepted: SourceDefinition) {
         stalkerWatchdogTimeout: 120,
         favorites: ['device-only'],
     };
-    const local = {
-        dbGetAppPlaylist: async () => structuredClone(row),
-        dbUpsertAppPlaylist: async (next: Playlist) => {
-            row = structuredClone(next);
-            return { success: true };
-        },
-    } as unknown as PlaylistDocumentStore;
+    const rows = new Map([[before.id, row]]);
     const request = jest.fn(async () => ({
         status: 200,
         body: accepted,
         etag: '"2"',
     }));
-    const store = new SyncedPlaylistStore(local, request, (source, current) =>
-        materializeSource(source, current, {} as DataService)
+    const store = new SyncedPlaylistStore(
+        memoryPlaylistStore(rows),
+        request,
+        (source, current) =>
+            materializeSource(source, current, {} as DataService)
     );
-    return { store, request, read: () => row };
+    return { store, request, read: () => rows.get(before.id)! };
 }
 
 describe('accepted shared Stalker edits', () => {

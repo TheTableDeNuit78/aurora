@@ -29,6 +29,7 @@ import { EpgListRow } from '../epg-list-view.utils';
         '[attr.data-when]': 'row().when',
         '[class.sel]': 'selected()',
         '[class.playing]': 'isPlaying()',
+        '[class.watched]': 'watched()',
         '(click)': 'onRowClick()',
         '(keydown.enter)': 'onKeydown($event)',
         '(keydown.space)': 'onKeydown($event)',
@@ -37,6 +38,8 @@ import { EpgListRow } from '../epg-list-view.utils';
 export class EpgListViewRowComponent {
     readonly row = input.required<EpgListRow>();
     readonly selected = input(false);
+    /** The programme on the screen: the live one, or the one played back. */
+    readonly watched = input(false);
     readonly currentLocale = input('en');
     /** Current wall-clock ms from the list's 30s tick (drives minutes-left). */
     readonly nowMs = input(0);

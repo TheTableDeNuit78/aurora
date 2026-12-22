@@ -225,3 +225,110 @@
         }
     }
 }
+
+// ============================================================================
+// A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
+// ============================================================================
+// 3R-TEL-FICHE-SERIE-F5 (Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres
+// ecrans de telephone »): the series sheet's seasons as fiche-serie.html and
+// appareils.css draw them, whatever their number (`usesSeasonMenu`). Several:
+// the mock-up's pills (`.pastilles`), 34 px, 8 px apart, in a row that
+// scrolls sideways out to the screen's edges, its first pill on the page's
+// margin, without a bar; the chosen one violet, no line under it (the
+// component draws none here). One: a title (`.saison-titre`), 18 px bold, its
+// count 15 px semi-bold in the dimmest grey 6 px after it, a 2 px violet line
+// under both, 6 px below. A touch leaves `:hover` on: it changes nothing.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .season-tabs--text {
+        display: block;
+
+        .season-tabs__track {
+            display: flex;
+            flex-wrap: nowrap;
+            gap: 8px;
+            max-width: none;
+            margin: 0 calc(-1 * var(--detail-gutter, 16px));
+            padding: 0 var(--detail-gutter, 16px) 2px;
+            overflow-x: auto;
+            scrollbar-width: none;
+
+            &::-webkit-scrollbar {
+                display: none;
+            }
+        }
+
+        .season-tabs__pill {
+            &,
+            &:hover {
+                display: inline-flex;
+                flex: none;
+                align-items: center;
+                gap: 6px;
+                height: 34px;
+                padding: 0 14px;
+                border: 1px solid #2a2a36;
+                background: #16161f;
+                color: #a3a3b3;
+                font-size: 14px;
+                line-height: 1.35;
+            }
+        }
+
+        .season-tabs__pill--active {
+            &,
+            &:hover {
+                border-color: rgba(124, 92, 255, 0.55);
+                background: rgba(124, 92, 255, 0.2);
+                color: #f1f1f5;
+                font-weight: 650;
+            }
+        }
+
+        .season-tabs__count {
+            color: #6f6f7d;
+            opacity: 1;
+        }
+
+        .season-tabs__done {
+            margin-left: 0;
+        }
+
+        // One season: its title, on the margin, nothing to scroll.
+        .season-tabs__track:has(> .season-tabs__pill:only-child) {
+            margin: 0;
+            padding: 0;
+        }
+
+        .season-tabs__pill:only-child {
+            &,
+            &:hover {
+                position: relative;
+                height: auto;
+                padding: 0 0 6px;
+                border: 0;
+                border-radius: 0;
+                background: none;
+                color: #f1f1f5;
+                font-size: 18px;
+                font-weight: 700;
+                cursor: default;
+            }
+
+            &::after {
+                content: '';
+                position: absolute;
+                right: 0;
+                bottom: 0;
+                left: 0;
+                height: 2px;
+                border-radius: 2px;
+                background: #7c5cff;
+            }
+
+            .season-tabs__count {
+                font-size: 15px;
+                font-weight: 600;
+            }
+        }
+    }
+}

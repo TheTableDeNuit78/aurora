@@ -3,23 +3,20 @@ import type { PlaylistBackupManifestV1 } from '@iptvnator/shared/interfaces';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { openServerDevice, type ServerDevice } from './source-sync-device';
 import { startSourceSyncServer } from './source-sync-test-server';
 import {
-    launchElectronApp,
-    closeElectronApp,
     openSettings,
     openSettingsSection,
     openSources,
-    openSourceEditor,
-    saveSourceDialog,
     openGlobalRecent,
     clearCurrentUnifiedCollection,
     addXtreamPortal,
     addStalkerPortal,
-    waitForXtreamWorkspaceReady,
     waitForStalkerCatalog,
     contentCardByTitle,
     switchUnifiedCollectionContent,
+    setSwitch,
     startInEnglish,
 } from './electron-test-fixtures';
 import {
@@ -27,10 +24,7 @@ import {
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
 import { openBarTab } from './workspace-bar.helpers';
-import {
-    enterAccount,
-    enterAccountFirstSection,
-} from './support/open-active-account';
+import { enterAccount } from './support/open-active-account';
 const frontend = `http://localhost:${process.env['SOURCE_SYNC_WEB_PORT'] ?? '4327'}`;
 test.skip(
     process.env['IPTVNATOR_E2E_SOURCE_SYNC'] !== '1',
@@ -40,13 +34,16 @@ test.use({ actionTimeout: 20000, navigationTimeout: 30000 });
 async function enable(page: Page) {
     await openSettings(page);
     await openSettingsSection(page, 'server');
-    await page.getByTestId('history-sync-enable').getByRole('checkbox').check();
+    await setSwitch(
+        page.getByTestId('history-sync-enable').getByRole('switch'),
+        true
+    );
     await expect(
         page.getByTestId('history-sync-settings').getByRole('status')
     ).toHaveText('History synchronized', { timeout: 30000 });
 }
 for (const provider of ['xtream', 'stalker'] as const)
-    test(`syncs confirmed synthetic ${provider} viewing and rewatch order across PWA and Electron @history @web @electron @persistence`, async ({
+    test(`syncs confirmed synthetic ${provider} viewing and rewatch order between two devices of the server @history @web @persistence`, async ({
         browser,
     }) => {
         const server = await startSourceSyncServer();
@@ -55,7 +52,7 @@ for (const provider of ['xtream', 'stalker'] as const)
         const directory = mkdtempSync(
             join(tmpdir(), 'iptvnator-history-provider-')
         );
-        let desktop: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+        let second: ServerDevice | undefined;
         try {
             const page = await context.newPage();
             await page.route('**/assets/app-config.js', (route) =>
@@ -89,38 +86,20 @@ for (const provider of ['xtream', 'stalker'] as const)
                         headers: { 'X-IPTVnator-Instance-Id': instanceId },
                     })
                 ).json();
-            writeFileSync(
-                join(directory, 'source-server.json'),
-                JSON.stringify({ apiUrl: server.apiUrl, instanceId })
-            );
-            desktop = await launchElectronApp(directory);
-            const native = desktop.mainWindow;
+            second = await openServerDevice(browser, server.apiUrl);
+            const native = second.page;
             await routePlayableStreams(page);
             await routePlayableStreams(native);
-            // S2-6: « Comptes » no longer lists the accounts as rows; one
-            // opens from the bar's switcher, as Hugo does
-            // (support/open-active-account.ts) — natively, in its first
-            // section, where a click on its row led.
-            if (provider === 'xtream') {
-                await openSources(native);
-                await enterAccountFirstSection(
-                    native,
-                    'Synthetic shared history'
-                );
-                await waitForXtreamWorkspaceReady(native);
-            }
             await enable(page);
             await enable(native);
             await openSources(page);
+            // S2-6: « Comptes » no longer lists the accounts as rows; since R3
+            // one is chosen by its card there, as Hugo does
+            // (support/open-active-account.ts).
             await enterAccount(page, {
                 title: 'Synthetic shared history',
                 tab: 'movies',
             });
-            if (
-                provider === 'xtream' &&
-                (await page.evaluate(() => !!window.electron))
-            )
-                await waitForXtreamWorkspaceReady(page);
             if (provider === 'stalker') await waitForStalkerCatalog(page);
             await page.locator('.category-item').first().click();
             const card = page
@@ -153,27 +132,10 @@ for (const provider of ['xtream', 'stalker'] as const)
                 ).toBeEnabled();
                 expect((await read()).state.revision).toBe(first.revision);
             }
-            if (provider === 'xtream') {
-                await openSources(native);
-                const dialog = await openSourceEditor(
-                    native,
-                    'Synthetic shared history'
-                );
-                await dialog
-                    .getByTestId('xtream-load-movie')
-                    .getByRole('checkbox')
-                    .uncheck();
-                await saveSourceDialog(native, dialog);
-            }
             await openGlobalRecent(native);
             await expect(contentCardByTitle(native, title)).toBeVisible({
                 timeout: 30000,
             });
-            if (provider === 'xtream')
-                // After its hour, in its row of the history (T16).
-                await expect(contentCardByTitle(native, title)).toContainText(
-                    'Movies — Disabled'
-                );
             await contentCardByTitle(native, title).click();
             await startAndConfirmPlayback(
                 native,
@@ -370,7 +332,7 @@ for (const provider of ['xtream', 'stalker'] as const)
             expect(json).not.toContain('cmd');
             expect(json).not.toContain('marketing');
         } finally {
-            if (desktop) await closeElectronApp(desktop);
+            await second?.close();
             await context.close();
             await server.close();
             rmSync(directory, { recursive: true, force: true });

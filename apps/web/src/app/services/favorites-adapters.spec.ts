@@ -174,7 +174,7 @@ describe('favorite provider references and projections', () => {
             getFavorites: async () => [],
             getContentByXtreamId: async () => null,
         } as unknown as IXtreamDataSource;
-        const adapter = new FavoritesXtreamAdapter(client, () => true, true);
+        const adapter = new FavoritesXtreamAdapter(client, () => true);
         await adapter.invoke(raw, 'addFavorite', [
             {
                 id: 42,
@@ -282,7 +282,7 @@ describe('favorite provider references and projections', () => {
             entries: async () => [],
             set,
         } as unknown as FavoritesSyncClient;
-        const adapter = new FavoritesXtreamAdapter(client, () => true, false);
+        const adapter = new FavoritesXtreamAdapter(client, () => true);
         const replacement = {
             id: 42,
             providerId: 42,
@@ -404,7 +404,7 @@ describe('favorite provider references and projections', () => {
         expect(projected.favorites).toEqual([]);
         expect(source.favorites).toEqual(['one']);
     });
-    it('does not promote an incompatible native catalog row or nullable SQLite optionals', async () => {
+    it('does not promote an incompatible catalog row or its nullable optionals', async () => {
         const ref = {
             provider: 'xtream' as const,
             kind: 'movie' as const,
@@ -449,8 +449,7 @@ describe('favorite provider references and projections', () => {
         } as unknown as IXtreamDataSource;
         const projected = await new FavoritesXtreamAdapter(
             client,
-            () => true,
-            true
+            () => true
         ).project(raw, 'source');
         expect(projected[0]).toMatchObject({
             id: null,

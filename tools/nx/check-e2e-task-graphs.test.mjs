@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
     expectedPlaywrightTargets,
@@ -73,6 +76,46 @@ test('accepts a non-parallel e2e target whose servers Playwright starts', async 
     const graph = graphWithE2eTarget({ parallelism: false, dependsOn: [] });
 
     assert.deepEqual(await findInvalidTaskGraphs(graph), []);
+});
+
+/**
+ * 3O-E2E-WEB-SERVE-SANS-HMR-F4: the web E2E server is the dev server without
+ * hot reload. With it, a page load asked for the `@ng/component` modules of
+ * hot replacement and every `@defer` block loaded eagerly (NG0751), so the
+ * specs never met a real `@defer`. A command back on plain `web:serve` would
+ * bring both back without any spec noticing.
+ */
+test('the web E2E server is the dev server without hot reload', () => {
+    const root = path.join(
+        path.dirname(fileURLToPath(import.meta.url)),
+        '../..'
+    );
+    const project = JSON.parse(
+        readFileSync(path.join(root, 'apps/web/project.json'), 'utf8')
+    );
+    const e2e = project.targets.serve.configurations.e2e;
+    assert.deepEqual(
+        {
+            buildTarget: e2e.buildTarget,
+            hmr: e2e.hmr,
+            liveReload: e2e.liveReload,
+            watch: e2e.watch,
+        },
+        {
+            buildTarget: 'web:build:development',
+            hmr: false,
+            liveReload: false,
+            watch: false,
+        }
+    );
+
+    const config = readFileSync(
+        path.join(root, 'apps/web-e2e/playwright.config.ts'),
+        'utf8'
+    );
+    assert.match(config, /nx run web:serve:e2e\b/);
+    // `web:serve-static` (the static PWA run) stays; any other serve does not.
+    assert.doesNotMatch(config, /nx run web:serve(?!:e2e\b|-static\b)/);
 });
 
 test('validates both the local and the CI plugin inference', () => {

@@ -18,7 +18,8 @@ import { openDownloads } from './workspace-bar.helpers';
 // drops its background and blur over it and writes in white on a veil; once
 // less than 144px of the showcase is left in sight, the rows scroll under a
 // bar back to its 90 % page colour and 18px blur. Films opens on the same
-// showcase; Direct runs under the bar too (T12-D3), with the bar's colour;
+// showcase; Direct runs under the bar too (T12-D3), the bar at rest there
+// (nothing passes under it);
 // every other page starts under the bar, as before.
 // ---------------------------------------------------------------------------
 
@@ -78,26 +79,213 @@ const overShowcase = {
     tab: 'rgb(244, 244, 248)',
 };
 
-test.describe('Dashboard hero under the top bar', () => {
-    test('runs the showcase under a see-through bar until the rows take over', async ({
+const rail = 'dashboard-xtream-recently-added-rail';
+
+/**
+ * The Home rails' arrows (V, Hugo, 18 Nov 2026 at 14:04: « réduire au maximum,
+ * sans régression »). A rail no longer reads its track while the page renders
+ * — that forced a layout per rail, 4.67 of the Home's 29.4 ms — but on the
+ * ResizeObserver's first notice, after the browser's own layout. In a real
+ * Chromium, an overflowing rail must still arm « Scroll right » on its own,
+ * show it on hover, and arm « Scroll left » once scrolled.
+ */
+async function armsTheRailArrows(page: Page): Promise<void> {
+    const section = page.getByTestId(rail);
+    const track = page.getByTestId(`${rail}-track`);
+    await expect(track.getByTestId(`${rail}-card-link`).nth(5)).toBeVisible({
+        timeout: 30_000,
+    });
+
+    // The proof is not empty: the rail overflows, at its start.
+    const overflow = await track.evaluate((element) => ({
+        hidden: element.scrollWidth - element.clientWidth,
+        left: element.scrollLeft,
+    }));
+    expect(overflow.hidden).toBeGreaterThan(4);
+    expect(overflow.left).toBeLessThanOrEqual(4);
+
+    const right = section.locator('.rail__chev--right');
+    const left = section.locator('.rail__chev--left');
+    // Armed with no scroll and no hover, the left one not.
+    await expect(right).toHaveClass(/rail__chev--visible/);
+    await expect(left).not.toHaveClass(/rail__chev--visible/);
+
+    // Shown on hover, as before.
+    await section.hover();
+    await expect
+        .poll(() =>
+            right.evaluate((button) => getComputedStyle(button).opacity)
+        )
+        .toBe('1');
+    await page.screenshot({
+        path: test.info().outputPath('accueil-rangee-fleches.png'),
+    });
+
+    // A click scrolls the track; the left arrow is armed then.
+    await right.click();
+    await expect
+        .poll(() => track.evaluate((element) => element.scrollLeft))
+        .toBeGreaterThan(4);
+    await expect(left).toHaveClass(/rail__chev--visible/);
+}
+
+const rangee = rail;
+
+type Position = { top: number; left: number; max: number };
+
+/**
+ * Le Retour d'une fiche remet l'Accueil là où il était (Hugo, 18 nov. 2026 à 02:13 : « quand je clique sur une fiche
+ * de film et que je fais retour je retourne pas au j'y etais mais pas loin »). La page défile dans le conteneur de la
+ * coque (`.workspace-content`), qui reste d'un écran à l'autre ; une rangée défile aussi en largeur.
+ */
+async function returnsToItsPlace(page: Page): Promise<void> {
+    const position = (): Promise<Position> =>
+        page.evaluate((id) => {
+            const conteneur =
+                document.querySelector<HTMLElement>('.workspace-content');
+            const piste = document.querySelector<HTMLElement>(
+                `[data-test-id="${id}-track"]`
+            );
+            return {
+                top: Math.round(conteneur?.scrollTop ?? -1),
+                left: Math.round(piste?.scrollLeft ?? -1),
+                max: Math.round(
+                    (conteneur?.scrollHeight ?? 0) -
+                        (conteneur?.clientHeight ?? 0)
+                ),
+            };
+        }, rangee);
+    const piste = page.getByTestId(`${rangee}-track`);
+    await expect(piste.getByTestId(`${rangee}-card-link`).nth(5)).toBeVisible({
+        timeout: 30_000,
+    });
+
+    // Là où Hugo était : la page descendue jusqu'à la rangée, la rangée poussée vers la droite. La rangée revient
+    // seule à son début quand ses cartes arrivent : la pousser jusqu'à ce qu'elle y reste (deux relevés pareils).
+    let dernier = -1;
+    await expect
+        .poll(
+            async () => {
+                const vue = await page.evaluate((id) => {
+                    const conteneur =
+                        document.querySelector<HTMLElement>(
+                            '.workspace-content'
+                        );
+                    const rail = document.querySelector<HTMLElement>(
+                        `[data-test-id="${id}"]`
+                    );
+                    const piste = document.querySelector<HTMLElement>(
+                        `[data-test-id="${id}-track"]`
+                    );
+                    if (!conteneur || !rail || !piste)
+                        throw new Error('rangée introuvable');
+                    const haut =
+                        rail.getBoundingClientRect().top -
+                        conteneur.getBoundingClientRect().top -
+                        40;
+                    if (Math.abs(haut) > 2) conteneur.scrollTop += haut;
+                    if (piste.scrollLeft < 100) {
+                        piste.scrollLeft = Math.min(
+                            400,
+                            piste.scrollWidth - piste.clientWidth
+                        );
+                        return -1;
+                    }
+                    return Math.round(piste.scrollLeft);
+                }, rangee);
+                const stable = vue > 100 && vue === dernier;
+                dernier = vue;
+                return stable;
+            },
+            { timeout: 15_000, intervals: [500] }
+        )
+        .toBe(true);
+    const avant = await position();
+    console.log(`avant la fiche : ${JSON.stringify(avant)}`);
+    // La preuve n'est pas vide : la page et la rangée ont vraiment bougé.
+    expect(avant.top).toBeGreaterThan(100);
+    expect(avant.left).toBeGreaterThan(100);
+
+    // La carte la plus à gauche encore entière dans la rangée : celle que l'on voit.
+    const carte = await page.evaluate((id) => {
+        const piste = document.querySelector<HTMLElement>(
+            `[data-test-id="${id}-track"]`
+        );
+        const bord = piste?.getBoundingClientRect().left ?? 0;
+        const liens = [
+            ...document.querySelectorAll<HTMLElement>(
+                `[data-test-id="${id}-card-link"]`
+            ),
+        ];
+        return liens.findIndex(
+            (lien) => lien.getBoundingClientRect().left >= bord - 1
+        );
+    }, rangee);
+    expect(carte).toBeGreaterThan(0);
+    await piste.getByTestId(`${rangee}-card-link`).nth(carte).click();
+    await page.waitForURL(/\/workspace\/xtreams\/[^/]+\/vod\/[^/]+\/[^/]+$/);
+    await expect(page.locator('app-content-hero')).toBeVisible();
+    console.log(`sur la fiche : ${JSON.stringify(await position())}`);
+
+    await page.goBack();
+    await page.waitForURL(/\/workspace\/dashboard$/);
+    // Les rangées se rechargent après la page, et la place revient image par image : attendre qu'elle ne bouge plus,
+    // deux relevés pareils à 500 ms d'écart. Jamais le premier relevé seul : pris juste après le Retour, avant la 1re
+    // image de la remise, il disait « top 0 » deux fois de suite à quelques ms d'écart, et l'essai tombait sur une page
+    // pourtant remise à sa place 50 ms après le Retour (vu le 26 nov. 2026 à 03:15, depuis que la fiche s'ouvre finie).
+    let vu: Position | undefined;
+    await expect
+        .poll(
+            async () => {
+                const vue = await position();
+                const stable =
+                    vu !== undefined &&
+                    vue.top === vu.top &&
+                    vue.left === vu.left &&
+                    vue.max === vu.max;
+                vu = vue;
+                return stable;
+            },
+            { timeout: 10_000, intervals: [500] }
+        )
+        .toBe(true);
+    // Et elle y reste une fois la remise finie (elle tient 1 s après sa dernière correction) : la rangée qui revient
+    // seule à son début ne la défait pas.
+    // eslint-disable-next-line playwright/no-wait-for-timeout -- la remise tient 1 s, le relevé se prend après elle
+    await page.waitForTimeout(1_500);
+    const apres = await position();
+    console.log(`après le Retour : ${JSON.stringify(apres)}`);
+    expect(Math.abs(apres.top - avant.top)).toBeLessThanOrEqual(2);
+    expect(Math.abs(apres.left - avant.left)).toBeLessThanOrEqual(2);
+}
+
+test.describe('Dashboard: its rail arrows, its showcase under the top bar, its place on Back', () => {
+    test("@electron arms a rail's arrows from the observer's first notice, runs the showcase under a see-through bar until the rows take over, and comes back from a film's page to its place", async ({
         dataDir,
         request,
     }) => {
+        test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
 
         try {
+            // The rail's arrows first, on the Home screen just opened.
+            await page.setViewportSize({ width: 1600, height: 900 });
+            // Xtream "recently added" titles alone give the hero its slides.
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+            await goToDashboard(page);
+            await armsTheRailArrows(page);
+
             // 440px high: the page below the showcase is then long enough
             // to scroll it out from under the bar. The Home screen lost its
             // « Sources » row (Hugo, 17 Nov 2026 at 21:13): at 600px the
             // page then ran 209px, short of the 330 this needs (measured on
             // 8dec1ce6a, 23:01); the showcase stays 450px high either way.
             await page.setViewportSize({ width: 1280, height: 440 });
-            // Xtream "recently added" titles alone give the hero its slides.
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            await goToDashboard(page);
+            // Reaching the rail may have scrolled the page.
+            await scrollContent(page, 0);
             const hero = page.getByTestId('dashboard-hero');
             await expect(hero).toBeVisible({ timeout: 20_000 });
             await page.mouse.move(1, 1);
@@ -158,21 +346,25 @@ test.describe('Dashboard hero under the top bar', () => {
             expect(await settledBarLook(page)).toEqual(overShowcase);
 
             // Direct runs under the bar too, as the old app's did (T12-D3,
-            // 1fcea53ed, 18 Nov 2026): no showcase there, so the bar keeps its
-            // colour and its blur over the page.
+            // 1fcea53ed, 18 Nov 2026), but nothing passes under it there (its
+            // grid and column scroll in their own boxes): the bar rests, with
+            // no background of its own in Aurora (Hugo, 1 Dec 2026 at 14:13:
+            // « Direct il y a encore un bloc noir » ; C263 a).
             await openWorkspaceSection(page, 'Live TV');
             await page.waitForURL(/\/live/);
             const overLive = await settledBarLook(page);
             expect(overLive).toMatchObject({
-                overContent: true,
+                overContent: false,
                 overShowcase: false,
-                filter: 'blur(18px)',
+                filter: 'none',
                 veil: '0',
             });
-            expect(overLive.background).not.toBe('rgba(0, 0, 0, 0)');
+            expect(overLive.background).toBe('rgba(0, 0, 0, 0)');
 
-            // Another page starts below the bar, which keeps its own
-            // background there.
+            // Another page starts below the bar. Nothing scrolls under it
+            // there: in Aurora it has no background of its own, the window's
+            // halos run up to its top (C263 a, Hugo, 1 Dec 2026 at 03:33:
+            // « ça sont dans un bloc noir »).
             await openDownloads(page);
             await page.waitForURL(/\/downloads/);
             const elsewhere = await settledBarLook(page);
@@ -181,7 +373,7 @@ test.describe('Dashboard hero under the top bar', () => {
                 overShowcase: false,
                 veil: '0',
             });
-            expect(elsewhere.background).not.toBe('rgba(0, 0, 0, 0)');
+            expect(elsewhere.background).toBe('rgba(0, 0, 0, 0)');
             const contentTop = await page
                 .locator('.workspace-content')
                 .evaluate((content) => ({
@@ -190,6 +382,14 @@ test.describe('Dashboard hero under the top bar', () => {
                 }));
             expect(contentTop.top).toBeGreaterThanOrEqual(90);
             expect(contentTop.padding).not.toBe('90px');
+
+            // The app's own window (1280×720 outside, 1264×681 inside: see
+            // e2e-window-size.cjs), the Home screen opened anew. At 720px
+            // inside, the page only runs 89px (128 at 681): too short for a
+            // place worth coming back to.
+            await page.setViewportSize({ width: 1264, height: 681 });
+            await goToDashboard(page);
+            await returnsToItsPlace(page);
         } finally {
             await closeElectronApp(app);
         }

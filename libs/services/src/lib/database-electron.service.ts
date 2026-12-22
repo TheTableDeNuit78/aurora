@@ -7,8 +7,7 @@ import type {
  * Communicates with the main process database via IPC
  */
 
-import { inject, Injectable } from '@angular/core';
-import { PlaylistStorageBackend } from './playlist-storage-backend';
+import { Injectable } from '@angular/core';
 import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
 import type {
     ContentMetadataPatch,
@@ -149,7 +148,6 @@ export interface GlobalRecentlyAddedItem extends XtreamContent {
     providedIn: 'root',
 })
 export class DatabaseService {
-    private readonly playlistBackend = inject(PlaylistStorageBackend);
     private async clearDeferredCatalogHistory(
         playlistId?: string
     ): Promise<void> {
@@ -169,10 +167,6 @@ export class DatabaseService {
             globalThis.crypto?.randomUUID?.() ??
             `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`
         );
-    }
-
-    supportsDbOperationEvents(): boolean {
-        return typeof window.electron?.onDbOperationEvent === 'function';
     }
 
     supportsDbOperationCancellation(): boolean {
@@ -261,12 +255,6 @@ export class DatabaseService {
         options?: DbOperationOptions
     ): Promise<boolean> {
         try {
-            if (this.playlistBackend?.kind() === 'server') {
-                await this.playlistBackend
-                    .documentStore()!
-                    .dbDeletePlaylist(playlistId);
-                return true;
-            }
             await this.runWithOperationEvents(
                 'db-delete-playlist',
                 'delete-playlist',
@@ -354,12 +342,6 @@ export class DatabaseService {
 
     async deleteAllPlaylists(options?: DbOperationOptions): Promise<boolean> {
         try {
-            if (this.playlistBackend?.kind() === 'server') {
-                await this.playlistBackend
-                    .documentStore()!
-                    .dbDeleteAllPlaylists();
-                return true;
-            }
             const result = await this.runWithOperationEvents(
                 'db-delete-all-playlists',
                 'delete-all-playlists',
@@ -381,29 +363,6 @@ export class DatabaseService {
     }
 
     /**
-     * Update playlist basic info
-     */
-    async updateXtreamPlaylist(
-        playlist: Pick<XtreamPlaylist, 'id' | 'name'>
-    ): Promise<boolean> {
-        try {
-            if (this.playlistBackend?.kind() === 'server') {
-                return this.updateXtreamPlaylistDetails({
-                    id: playlist.id,
-                    title: playlist.name,
-                });
-            }
-            await window.electron.dbUpdatePlaylist(playlist.id, {
-                name: playlist.name,
-            });
-            return true;
-        } catch (error) {
-            console.error('Error updating playlist:', error);
-            return false;
-        }
-    }
-
-    /**
      * Update playlist details including credentials
      */
     async updateXtreamPlaylistDetails(playlist: {
@@ -417,19 +376,6 @@ export class DatabaseService {
         xtreamContentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[];
     }): Promise<boolean> {
         try {
-            if (this.playlistBackend?.kind() === 'server') {
-                const store = this.playlistBackend.documentStore()!;
-                const current = await store.dbGetAppPlaylist(playlist.id);
-                if (!current) throw new Error('Source no longer exists');
-                const { id, updateDate, ...updates } = playlist;
-                void id;
-                await store.dbUpsertAppPlaylist({
-                    ...current,
-                    ...updates,
-                    ...(updateDate === undefined ? {} : { updateDate }),
-                });
-                return true;
-            }
             const updates: XtreamDatabasePlaylistUpdate = {};
             if (playlist.title) updates.name = playlist.title;
             for (const key of ['username', 'password', 'serverUrl'] as const)
@@ -770,28 +716,6 @@ export class DatabaseService {
     }
 
     /**
-     * Get global favorites across all playlists
-     */
-    async getGlobalFavorites(): Promise<GlobalFavoriteItem[]> {
-        if (typeof window.electron?.dbGetGlobalFavorites !== 'function') {
-            return [];
-        }
-
-        try {
-            await materializePendingXtreamFavorites(
-                window.electron,
-                undefined,
-                'continue'
-            );
-            const items = await window.electron.dbGetGlobalFavorites();
-            return items || [];
-        } catch (error) {
-            console.error('Error getting global favorites:', error);
-            return [];
-        }
-    }
-
-    /**
      * Get global favorites across all playlists (all content types)
      */
     async getAllGlobalFavorites(): Promise<GlobalFavoriteItem[]> {
@@ -841,12 +765,6 @@ export class DatabaseService {
      * Create a new playlist
      */
     async createPlaylist(playlist: PlaylistMeta): Promise<void> {
-        if (this.playlistBackend?.kind() === 'server') {
-            const store = this.playlistBackend.documentStore()!;
-            if (!(await store.dbGetAppPlaylist(playlist._id)))
-                throw new Error('Source no longer exists');
-            return;
-        }
         await window.electron.dbCreatePlaylist({
             id: playlist._id,
             name: playlist.title,

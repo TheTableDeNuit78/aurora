@@ -4,6 +4,7 @@
 // grid below is laid out once and never moves.
 @use '../../../../../../../ui/styles/detail-view-actions' as detail-actions;
 @use '../../../../../../../ui/styles/focus-ring';
+@use '../../../../../../../ui/styles/tight-lines';
 
 :host {
     display: block;
@@ -23,7 +24,13 @@
     border-radius: 18px;
     background:
         linear-gradient(180deg, transparent 55%, rgb(14 14 18 / 55%)),
-        linear-gradient(105deg, #3a1550 0%, #1a1030 42%, #0e0e12 78%, #16101f 100%);
+        linear-gradient(
+            105deg,
+            #3a1550 0%,
+            #1a1030 42%,
+            #0e0e12 78%,
+            #16101f 100%
+        );
     color: #eeeef2;
     contain: layout paint;
 }
@@ -70,9 +77,9 @@
 
 .catalog-featured__title {
     margin: 0;
+    @include tight-lines.whole-tails(1.02);
     font-size: clamp(26px, 3.4vw, 44px);
     font-weight: 700;
-    line-height: 1.02;
     letter-spacing: -0.03em;
     // Two lines at most: a long provider title never pushes the button out.
     display: -webkit-box;

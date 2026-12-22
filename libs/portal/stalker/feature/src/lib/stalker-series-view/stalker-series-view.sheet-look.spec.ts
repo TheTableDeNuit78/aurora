@@ -15,7 +15,6 @@ describe('StalkerSeriesViewComponent, the old sheet', () => {
         serialSeasonsResource,
         vodSeriesSeasonsResource,
         isSerialSeasonsLoading,
-        isEmbeddedPlayer,
         createFixture,
     } = createStalkerSeriesViewHarness(() => jest.fn());
 
@@ -130,7 +129,6 @@ describe('StalkerSeriesViewComponent, the old sheet', () => {
     });
 
     it('drops its buttons while an episode plays inline', async () => {
-        isEmbeddedPlayer.mockReturnValue(true);
         (
             host().querySelector(
                 '[data-testid="series-quick-start"]'

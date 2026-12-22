@@ -6,36 +6,12 @@ import {
     buildLabelledTitleLikePatterns,
     getSearchWordPlans,
     getSqlSearchTokenGroups,
-    getCompoundSearchWords,
     isShortSearchTokenGroup,
+    normalizeSearchMatchText,
     scoreSearchTextMatch,
 } from './content-search.util';
 
 describe('content-search.util', () => {
-    describe('getCompoundSearchWords', () => {
-        it('extracts punctuation-joined words from the raw search term', () => {
-            expect(getCompoundSearchWords('A&E')).toEqual(['A&E']);
-            expect(getCompoundSearchWords('US A&E HD')).toEqual(['A&E']);
-            expect(getCompoundSearchWords('Spider-Man')).toEqual([
-                'Spider-Man',
-            ]);
-            expect(getCompoundSearchWords("L'Équipe")).toEqual(["L'Équipe"]);
-        });
-
-        it('trims edge punctuation before deciding whether a word is compound', () => {
-            expect(getCompoundSearchWords('(A&E)')).toEqual(['A&E']);
-            expect(getCompoundSearchWords('"A&E:"')).toEqual(['A&E']);
-        });
-
-        it('ignores plain words, standalone punctuation and too-short fragments', () => {
-            expect(getCompoundSearchWords('History')).toEqual([]);
-            expect(getCompoundSearchWords('Tom & Jerry')).toEqual([]);
-            expect(getCompoundSearchWords('a&')).toEqual([]);
-            expect(getCompoundSearchWords('')).toEqual([]);
-            expect(getCompoundSearchWords(undefined)).toEqual([]);
-        });
-    });
-
     describe('getSearchWordPlans', () => {
         it('keeps each word with its own token groups and compound flag', () => {
             expect(getSearchWordPlans('A&E HD')).toEqual([
@@ -183,6 +159,49 @@ describe('content-search.util', () => {
         it('keeps single short tokens anchored to the title start', () => {
             expect(scoreSearchTextMatch('TV Sport News', 'tv')).toBe(10);
             expect(scoreSearchTextMatch('Test TV', 'tv')).toBeNull();
+        });
+
+        // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026): the
+        // index found these titles, and the ranking, which kept their letters,
+        // threw them away — « coeur » showed « Coeur de pirate » only.
+        it('ranks a title found through a letter no accent comes off, typed either way', () => {
+            expect(scoreSearchTextMatch('Le Cœur des hommes', 'coeur')).toBe(
+                20
+            );
+            expect(scoreSearchTextMatch('Coeur de pirate', 'cœur')).toBe(20);
+            expect(scoreSearchTextMatch('Le Cœur des hommes', 'CŒUR')).toBe(20);
+            expect(
+                scoreSearchTextMatch(
+                    'UEFA | Białystok vs Lillestrøm',
+                    'bialystok'
+                )
+            ).toBe(20);
+            expect(
+                scoreSearchTextMatch(
+                    'UEFA | Białystok vs Lillestrøm',
+                    'lillestrom'
+                )
+            ).toBe(20);
+            expect(
+                scoreSearchTextMatch('Mia und der weiße Löwe', 'weisse')
+            ).toBe(20);
+            expect(scoreSearchTextMatch('PL - Łowcy skarbów', 'lowcy')).toBe(
+                20
+            );
+            expect(scoreSearchTextMatch('Kafalar Karışık', 'karisik')).toBe(20);
+            expect(scoreSearchTextMatch('ΟΔΥΣΣΕΑΣ', 'ΟΔΥΣ')).toBe(20);
+            expect(
+                scoreSearchTextMatch('Le Cœur des hommes', 'coeurs')
+            ).toBeNull();
+        });
+
+        it('reads a word with those letters folded, as the index does', () => {
+            expect(normalizeSearchMatchText('Le CŒUR — Białystok')).toBe(
+                'le coeur bialystok'
+            );
+            expect(normalizeSearchMatchText('Coeur de pirate')).toBe(
+                'coeur de pirate'
+            );
         });
     });
 

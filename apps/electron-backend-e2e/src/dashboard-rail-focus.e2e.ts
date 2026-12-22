@@ -96,8 +96,59 @@ function lastCardLinkFocused(page: Page): Promise<boolean> {
     }, hooks.cardLink);
 }
 
-test.describe('Dashboard rail focus', () => {
-    test('reveals a partly hidden card on keyboard and programmatic focus, and keeps mouse clicks on it', async ({
+/**
+ * The old Aurora's channel card (`.chaineCard`,
+ * `notes/ecrans-ancien/accueil.md`): `flex: 0 0 224px` with a 12px / 14px
+ * padding, under `* { box-sizing: border-box }` — 224px in all, padding
+ * included. Seen in the exe on 21 Nov 2026 at 18:35: 252px (224 + 2 × 14), the
+ * cards of « En direct » and « Chaînes favorites » 28px wider than the old
+ * ones.
+ */
+async function drawsCardsAsTheOldAuroraDid(cards: Locator): Promise<void> {
+    const box = await cards.first().evaluate((card) => {
+        const edges = () => {
+            const r = card.getBoundingClientRect();
+            const text = (
+                card.querySelector('.rail__channel-meta') as HTMLElement
+            ).getBoundingClientRect();
+            return { r, text };
+        };
+        const plain = edges();
+        const next = (
+            card.nextElementSibling as HTMLElement
+        ).getBoundingClientRect();
+        const logo = (
+            card.querySelector('.rail__channel-logo') as HTMLElement
+        ).getBoundingClientRect();
+        // A recently watched channel carries a ⋮ (30px, 4px from the
+        // right edge): the same card, with its actions.
+        card.classList.add('rail__card--has-actions');
+        const withActions = edges();
+        card.classList.remove('rail__card--has-actions');
+        return {
+            width: plain.r.width,
+            gap: next.left - plain.r.right,
+            logo: logo.width,
+            textLeft: plain.text.left - plain.r.left,
+            textRight: plain.r.right - plain.text.right,
+            textRightWithActions: withActions.r.right - withActions.text.right,
+        };
+    });
+
+    expect(box).toEqual({
+        width: 224,
+        gap: 18,
+        logo: 40,
+        // 14px of padding, the 40px logo, then 12px.
+        textLeft: 14 + 40 + 12,
+        // The padding alone; with the ⋮, its 4px + 30px and no more.
+        textRight: 14,
+        textRightWithActions: 4 + 30,
+    });
+}
+
+test.describe('Dashboard channel rail', () => {
+    test('@dashboard @electron draws a channel card 224px wide in all, reveals a partly hidden card on keyboard and programmatic focus, and keeps mouse clicks on it', async ({
         dataDir,
     }) => {
         const app = await launchElectronApp(dataDir);
@@ -128,6 +179,9 @@ test.describe('Dashboard rail focus', () => {
                 timeout: 20000,
             });
             const cardLinks = rail.locator(hooks.cardLink);
+
+            // At their own width, before the focus part changes it.
+            await drawsCardsAsTheOldAuroraDid(rail.locator(hooks.card));
 
             // Tab from the first card to the last card's link.
             await makeLastCardHalfVisible(rail);

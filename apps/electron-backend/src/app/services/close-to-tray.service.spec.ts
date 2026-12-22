@@ -10,10 +10,10 @@ import {
     CloseToTray,
     CloseToTrayIcon,
     closesToTray,
-    preparedQuit,
     readTrayLabels,
     TrayMenuItem,
 } from './close-to-tray.service';
+import { holdQuitUntilSettled } from './quit-hold';
 import { WindowCloseGuard } from './window-close-guard.service';
 
 jest.mock('electron', () => ({
@@ -209,31 +209,32 @@ describe('close to tray', () => {
         expect(createTray).toHaveBeenCalledTimes(1);
     });
 
-    it('lets one close through for an update install, and only one', () => {
+    it('never holds Windows back when the session ends', () => {
         const { closeToTray, win } = setup();
         closeToTray.attachToWindow(win as never);
-        closeToTray.allowNextClose();
-        closeToTray.revokeAllowedClose();
-        win.close();
-        expect(win.destroyed).toBe(false);
+        const preventDefault = jest.fn();
 
-        closeToTray.allowNextClose();
+        win.emit('query-session-end', { preventDefault });
+        win.emit('session-end', {});
         win.close();
+
+        expect(preventDefault).not.toHaveBeenCalled();
         expect(win.destroyed).toBe(true);
     });
 
-    it.each(['query-session-end', 'session-end'])(
-        'never holds Windows back at %s',
-        (event) => {
-            const { closeToTray, win } = setup();
-            closeToTray.attachToWindow(win as never);
+    // 3R-ICONE-FIN-SESSION-ANNULEE-CROIX-QUITTE-F5: Windows asks, the user
+    // cancels the shutdown, and Electron says nothing of it.
+    it('still hides after a shutdown Windows asked for was cancelled', () => {
+        const { closeToTray, win } = setup();
+        closeToTray.attachToWindow(win as never);
 
-            win.emit(event, {});
-            win.close();
+        win.emit('query-session-end', { preventDefault: jest.fn() });
+        win.close();
 
-            expect(win.destroyed).toBe(true);
-        }
-    );
+        expect(win.destroyed).toBe(false);
+        expect(win.hide).toHaveBeenCalledTimes(1);
+        expect(win.sent).toEqual([WINDOW_HIDDEN_TO_TRAY]);
+    });
 
     describe('with the unsaved-settings guard before it', () => {
         function guarded() {
@@ -281,24 +282,6 @@ describe('close to tray', () => {
             expect(win.hide).not.toHaveBeenCalled();
         });
 
-        it('lets an update install close past both, only once prepared', () => {
-            const { guard, closeToTray, win } = guarded();
-            // deferred-events.ts: the update service's prepareQuit pair.
-            const install = preparedQuit([guard, closeToTray, null]);
-
-            install.prepareQuit();
-            install.cancelPreparedQuit();
-            win.close();
-            expect(win.sent).toEqual([WINDOW_CLOSE_REQUESTED]);
-            expect(win.destroyed).toBe(false);
-            guard.cancelClose();
-
-            install.prepareQuit();
-            win.close();
-            expect(win.destroyed).toBe(true);
-            expect(win.hide).not.toHaveBeenCalled();
-        });
-
         it('hides the next close after the user stayed on a quit', () => {
             const { guard, win, electronApp } = guarded();
             electronApp.quit();
@@ -309,6 +292,159 @@ describe('close to tray', () => {
 
             expect(win.destroyed).toBe(false);
             expect(win.hide).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    // 3R-FERMETURE-INTERROMPUE-2E-SANS-ATTENTE-F5: « Quitter », held for the
+    // film's last second, then Aurora opened again before it ended.
+    describe('with a held quit dropped by Aurora opened again', () => {
+        /**
+         * Electron's quit: 'before-quit', then each window closes — one that
+         * refuses cancels it —, then 'will-quit', and the process ends unless
+         * that event was prevented.
+         */
+        function reopenedDuringAQuit() {
+            // `never`: the guard, the tray and the held quit each type
+            // their own listener.
+            type AppListener = (event: never) => void;
+            const listeners = new Map<string, AppListener[]>();
+            const windows = new Set<FakeWindow>();
+            const created: ((win: FakeWindow) => void)[] = [];
+            const state = { ended: false };
+            const emit = (name: string, event?: unknown) =>
+                (listeners.get(name) ?? []).forEach((listener) =>
+                    listener(event as never)
+                );
+            const electronApp = {
+                on: (name: string, listener: AppListener) =>
+                    listeners.set(name, [
+                        ...(listeners.get(name) ?? []),
+                        listener,
+                    ]),
+                quit: jest.fn(() => {
+                    emit('before-quit');
+                    for (const win of [...windows]) {
+                        win.close();
+                        if (!win.destroyed) return;
+                    }
+                    let prevented = false;
+                    emit('will-quit', {
+                        preventDefault: () => {
+                            prevented = true;
+                        },
+                    });
+                    state.ended = !prevented;
+                }),
+            };
+            const open = () => {
+                const win = new FakeWindow();
+                win.on('closed', () => windows.delete(win));
+                windows.add(win);
+                created.forEach((listener) => listener(win));
+                return win;
+            };
+            let lastSecond!: () => void;
+            const beforeQuit = jest.fn(
+                () => new Promise<void>((done) => (lastSecond = done))
+            );
+            const tearDown = jest.fn();
+            const tray: CloseToTrayIcon = {
+                setToolTip: jest.fn(),
+                setContextMenu: jest.fn(),
+                on: jest.fn(),
+            };
+
+            // main.ts order: the guard, the tray, then the held quit.
+            const guard = new WindowCloseGuard(electronApp);
+            guard.trackQuitLifecycle();
+            created.push((win) => guard.attachToWindow(win as never));
+            const closeToTray = new CloseToTray(electronApp, {
+                createTray: () => tray,
+                buildMenu: (items) => items,
+                labels: () => ({
+                    open: 'Ouvrir Aurora',
+                    quit: 'Quitter Aurora',
+                }),
+            });
+            closeToTray.trackQuitLifecycle();
+            created.push((win) => closeToTray.attachToWindow(win as never));
+            holdQuitUntilSettled(electronApp, {
+                beforeQuit,
+                tearDown,
+                onWindowCreated: (listener) => created.push(() => listener()),
+            });
+
+            const first = open();
+            electronApp.quit();
+            const reopened = open();
+            return {
+                electronApp,
+                guard,
+                first,
+                reopened,
+                state,
+                tearDown,
+                beforeQuit,
+                endWait: async () => {
+                    lastSecond();
+                    await new Promise<void>((done) => setImmediate(done));
+                },
+            };
+        }
+
+        it('keeps the reopened window, and its close button hides it', async () => {
+            const { first, reopened, state, tearDown, endWait } =
+                reopenedDuringAQuit();
+            expect(first.destroyed).toBe(true);
+
+            await endWait();
+            expect(reopened.destroyed).toBe(false);
+            expect(tearDown).not.toHaveBeenCalled();
+
+            reopened.close();
+
+            expect(reopened.destroyed).toBe(false);
+            expect(reopened.hide).toHaveBeenCalledTimes(1);
+            expect(reopened.sent).toEqual([WINDOW_HIDDEN_TO_TRAY]);
+            expect(state.ended).toBe(false);
+        });
+
+        it('still asks about unsaved settings, as a close and not a quit', async () => {
+            const { electronApp, guard, reopened, endWait } =
+                reopenedDuringAQuit();
+            await endWait();
+            guard.setGuardActive(true);
+
+            reopened.close();
+            expect(reopened.sent).toEqual([WINDOW_CLOSE_REQUESTED]);
+            guard.confirmClose();
+
+            expect(electronApp.quit).toHaveBeenCalledTimes(1);
+            expect(reopened.destroyed).toBe(false);
+            expect(reopened.hide).toHaveBeenCalledTimes(1);
+        });
+
+        it('waits again for the last second at its next quit', async () => {
+            const {
+                electronApp,
+                reopened,
+                state,
+                tearDown,
+                beforeQuit,
+                endWait,
+            } = reopenedDuringAQuit();
+            await endWait();
+
+            electronApp.quit();
+
+            expect(reopened.destroyed).toBe(true);
+            expect(beforeQuit).toHaveBeenCalledTimes(2);
+            expect(tearDown).not.toHaveBeenCalled();
+            expect(state.ended).toBe(false);
+
+            await endWait();
+            expect(tearDown).toHaveBeenCalledTimes(1);
+            expect(state.ended).toBe(true);
         });
     });
 

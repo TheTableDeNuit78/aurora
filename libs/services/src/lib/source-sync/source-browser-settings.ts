@@ -162,7 +162,9 @@ export async function connectBrowserSourceServer(
         throw new Error(
             [401, 403].includes(check.status)
                 ? 'SOURCE_SYNC.LOCKED'
-                : 'SOURCE_SYNC.CONNECTION_FAILED'
+                : check.status === 429
+                  ? 'SOURCE_SYNC.TOO_MANY_ATTEMPTS'
+                  : 'SOURCE_SYNC.CONNECTION_FAILED'
         );
     if (reuse && savedBrowserSourceToken(reuse) !== token)
         throw new Error('SOURCE_SYNC.SAVED_INSTANCE_CHANGED');

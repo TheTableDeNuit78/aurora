@@ -157,9 +157,6 @@ describe('PlaybackPositionRuntimeBridgeService', () => {
         const dbGetSeriesPlaybackPositions = jest.fn().mockResolvedValue([]);
         const dbGetRecentPlaybackPositions = jest.fn().mockResolvedValue([]);
         const dbGetAllPlaybackPositions = jest.fn().mockResolvedValue([]);
-        const dbClearAllPlaybackPositions = jest.fn().mockResolvedValue({
-            success: true,
-        });
         const dbClearPlaybackPosition = jest.fn().mockResolvedValue({
             success: true,
         });
@@ -170,7 +167,6 @@ describe('PlaybackPositionRuntimeBridgeService', () => {
             dbGetSeriesPlaybackPositions,
             dbGetRecentPlaybackPositions,
             dbGetAllPlaybackPositions,
-            dbClearAllPlaybackPositions,
             dbClearPlaybackPosition,
         } as unknown as typeof window.electron;
 
@@ -192,9 +188,6 @@ describe('PlaybackPositionRuntimeBridgeService', () => {
             service.getAllPlaybackPositions('playlist-1')
         ).resolves.toEqual([]);
         await expect(
-            service.clearAllPlaybackPositions('playlist-1')
-        ).resolves.toBeUndefined();
-        await expect(
             service.clearPlaybackPosition('playlist-1', 100, 'vod')
         ).resolves.toBeUndefined();
 
@@ -203,7 +196,6 @@ describe('PlaybackPositionRuntimeBridgeService', () => {
         expect(dbGetSeriesPlaybackPositions).not.toHaveBeenCalled();
         expect(dbGetRecentPlaybackPositions).not.toHaveBeenCalled();
         expect(dbGetAllPlaybackPositions).not.toHaveBeenCalled();
-        expect(dbClearAllPlaybackPositions).not.toHaveBeenCalled();
         expect(dbClearPlaybackPosition).not.toHaveBeenCalled();
     });
 
@@ -227,9 +219,6 @@ describe('PlaybackPositionRuntimeBridgeService', () => {
         const dbGetAllPlaybackPositions = jest
             .fn()
             .mockResolvedValue([position, episodePosition]);
-        const dbClearAllPlaybackPositions = jest.fn().mockResolvedValue({
-            success: true,
-        });
         const dbClearPlaybackPosition = jest.fn().mockResolvedValue({
             success: true,
         });
@@ -240,7 +229,6 @@ describe('PlaybackPositionRuntimeBridgeService', () => {
             dbGetSeriesPlaybackPositions,
             dbGetRecentPlaybackPositions,
             dbGetAllPlaybackPositions,
-            dbClearAllPlaybackPositions,
             dbClearPlaybackPosition,
         } as unknown as typeof window.electron;
         runtimeCapabilities.supportsPlaybackPositionStorage = true;
@@ -258,7 +246,6 @@ describe('PlaybackPositionRuntimeBridgeService', () => {
         await expect(
             service.getAllPlaybackPositions('playlist-1')
         ).resolves.toEqual([position, episodePosition]);
-        await service.clearAllPlaybackPositions('playlist-1');
         await service.clearPlaybackPosition('playlist-1', 100, 'vod');
 
         expect(dbSavePlaybackPosition).toHaveBeenCalledWith(
@@ -279,7 +266,6 @@ describe('PlaybackPositionRuntimeBridgeService', () => {
             5
         );
         expect(dbGetAllPlaybackPositions).toHaveBeenCalledWith('playlist-1');
-        expect(dbClearAllPlaybackPositions).toHaveBeenCalledWith('playlist-1');
         expect(dbClearPlaybackPosition).toHaveBeenCalledWith(
             'playlist-1',
             100,

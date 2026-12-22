@@ -1,0 +1,92 @@
+// The timeline of the fiches' player on a phone, adapted to the finger
+// (3R-TEL-LECTEUR-TEMPS-DEBOUT-F5; Hugo, 8 Dec 2026 at 01:42, #314; the
+// mock-up `notes/maquettes-appareils/maquettes/lecteur.html`). Loaded after
+// `player-timeline.component.scss`.
+//
+// Only inside the phone's two queries — the ones of
+// `player-controls-phone.scss` — and only under the inline player's phone
+// class (`.player-shell--phone`): the other players and the PC (neither
+// query) keep their timeline. `:host-context()` adds a class and
+// an attribute to each selector, so these rules outweigh the compact dock's
+// (`@container player-controls (max-width: 719px)`, which a phone held
+// upright always matches: it hides « fini à » and shrinks the knob).
+
+$phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
+$phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+
+@media #{$phone-upright}, #{$phone-turned} {
+    // The finger's strip, 44 px instead of the touch screen's 28
+    // (lecteur.html:125); the track stays centred in it. The spacer holds
+    // the bar's place until the stream can seek, so the row keeps its
+    // height when the bar arrives.
+    :host-context(.player-shell--phone) .player-controls__timeline-bar,
+    :host-context(.player-shell--phone) .player-controls__timeline-spacer {
+        height: 44px;
+    }
+
+    // The PC's 14 px knob, which the compact dock drew at 11
+    // (lecteur.html:128).
+    :host-context(.player-shell--phone) .player-controls__timeline-knob {
+        width: 14px;
+        height: 14px;
+        margin: -7px 0 0 -7px;
+    }
+}
+
+// Upright (lecteur.html:252-253): the bar alone on the first row, the whole
+// width; right below it, the position on the left, the time left then
+// « fini à » on the right. The template keeps its order (position, bar, time
+// left, « fini à »): the row wraps and the bar — or its spacer — goes first.
+@media #{$phone-upright} {
+    :host-context(.player-shell--phone) {
+        flex-wrap: wrap;
+        gap: 0 10px;
+    }
+
+    :host-context(.player-shell--phone) .player-controls__timeline-bar,
+    :host-context(.player-shell--phone) .player-controls__timeline-spacer {
+        order: -1;
+        flex-basis: 100%;
+    }
+
+    // Whichever ends the row — the time left, `--:--` or the LIVE badge —
+    // goes to the right; without a position, it stays there.
+    :host-context(.player-shell--phone) .player-controls__time--end,
+    :host-context(.player-shell--phone) .player-controls__live-badge {
+        margin-left: auto;
+    }
+
+    // « fini à » shown again, 10 px after the time left (lecteur.html:129),
+    // at its own 12 px: the compact dock sets every time to 13.
+    :host-context(.player-shell--phone) .player-controls__time--ends-at {
+        display: inline;
+        margin-left: 0;
+        font-size: 12px;
+    }
+
+    // The time left at 12 px too: the right-hand block of the mock-up
+    // (`.t-droite`, lecteur.html:129) holds both; the position keeps 13
+    // (lecteur.html:252).
+    :host-context(.player-shell--phone) .player-controls__time--end {
+        font-size: 12px;
+    }
+}
+
+// Turned: the PC's row as it is (lecteur.html:232). After the upright block:
+// a small phone matching both queries keeps the PC's row.
+@media #{$phone-turned} {
+    :host-context(.player-shell--phone) {
+        flex-wrap: nowrap;
+    }
+
+    :host-context(.player-shell--phone) .player-controls__timeline-bar,
+    :host-context(.player-shell--phone) .player-controls__timeline-spacer {
+        order: 0;
+        flex-basis: auto;
+    }
+
+    :host-context(.player-shell--phone) .player-controls__time--end,
+    :host-context(.player-shell--phone) .player-controls__live-badge {
+        margin-left: 0;
+    }
+}

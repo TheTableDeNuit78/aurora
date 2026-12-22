@@ -25,6 +25,19 @@
                 <span>{{ clearLabel }}</span>
             </button>
         }
+        @if (newTitlesLink(); as link) {
+            <!-- 3R-NOUVEAUTES-ECRAN (C371 2 b): the last update's titles. -->
+            <a
+                class="rail__see-all rail__new-titles"
+                [routerLink]="link"
+                [attr.data-test-id]="testId() ? testId() + '-new-titles' : null"
+            >
+                <span class="rail__see-all-label">{{
+                    'WORKSPACE.NEW_TITLES.TITLE' | translate
+                }}</span>
+                <mat-icon svgIcon="chevron_right" />
+            </a>
+        }
         @if (seeAllLink(); as link) {
             <a
                 class="rail__see-all"
@@ -93,9 +106,6 @@
                             <div class="rail__channel-row">
                                 <div
                                     class="rail__channel-logo"
-                                    [class.rail__channel-logo--muted]="
-                                        card.muted
-                                    "
                                     [class.rail__channel-logo--fallback]="
                                         !card.imageUrl ||
                                         failedImages()[card.id]
@@ -116,22 +126,6 @@
                                         <mat-icon [svgIcon]="card.icon" />
                                     }
                                 </div>
-                                @if (card.muted) {
-                                    <!-- R4: Direct's « ⚠ » (C103 A), the same
-                                         title, beside the logo so it stays
-                                         whole as the logo fades. -->
-                                    <span
-                                        class="rail__channel-muted"
-                                        data-test-id="dashboard-card-muted"
-                                        aria-hidden="true"
-                                        [attr.title]="
-                                            'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
-                                                | translate
-                                        "
-                                    >
-                                        <mat-icon svgIcon="warning" />
-                                    </span>
-                                }
                                 <div class="rail__channel-meta">
                                     <span class="rail__channel-name">{{
                                         cardTitle(card)
@@ -196,9 +190,11 @@
                         }
                     </div>
                 } @else {
+                    @let seen = marks.seen(card);
                     <div
                         #cardEl
                         class="rail__card"
+                        [class.rail__card--seen]="seen"
                         role="listitem"
                         [attr.data-card-id]="card.id"
                         [attr.title]="cardTitle(card)"
@@ -208,7 +204,12 @@
                     >
                         <a
                             class="rail__card-link"
-                            [routerLink]="card.link"
+                            [routerLink]="cardsPlay() ? null : card.link"
+                            [attr.role]="cardsPlay() ? 'button' : null"
+                            [attr.tabindex]="cardsPlay() ? 0 : null"
+                            (click)="playCard(card, $event)"
+                            (keydown.enter)="playCard(card, $event)"
+                            (keydown.space)="playCard(card, $event)"
                             [attr.data-test-id]="
                                 testId() ? testId() + '-card-link' : null
                             "
@@ -228,7 +229,7 @@
                                 "
                                 [style.aspect-ratio]="aspectRatio()"
                             >
-                                @if (imageFor(card); as src) {
+                                @if (pictures.of(card); as src) {
                                     @if (card.contentType === 'live') {
                                         <span
                                             class="rail__art-bg"
@@ -243,7 +244,7 @@
                                         [alt]="cardTitle(card)"
                                         loading="lazy"
                                         decoding="async"
-                                        (error)="markImageFailed(card, src)"
+                                        (error)="pictures.broke(src)"
                                     />
                                 } @else {
                                     <div class="rail__art-fallback">
@@ -264,7 +265,28 @@
                                         ></i>
                                     </span>
                                 }
-                                @if (card.posterBadge; as badge) {
+                                @if (seen) {
+                                    <!-- 4-8 (C121 3): Films' « VU », in
+                                     the corner « Nouveau » takes, before it
+                                     as there; its hint as Films' bubble;
+                                     its ✓ drawn as the star (R1). -->
+                                    <span
+                                        class="rail__art-badge rail__art-seen"
+                                        data-test-id="rail-card-seen"
+                                        [attr.title]="
+                                            'WORKSPACE.SEEN_BADGE.HINT'
+                                                | translate
+                                        "
+                                        ><span
+                                            class="mat-icon notranslate mat-icon-no-color"
+                                            aria-hidden="true"
+                                            [innerHTML]="seenIcon"
+                                        ></span
+                                        >{{
+                                            'XTREAM.WATCHED' | translate
+                                        }}</span
+                                    >
+                                } @else if (card.posterBadge; as badge) {
                                     <span
                                         class="rail__art-badge"
                                         data-test-id="rail-card-new"
@@ -321,7 +343,6 @@
                                     card.episodeBadge ||
                                     card.remainingLabel ||
                                     card.subtitle ||
-                                    card.expiryBadge ||
                                     reserveMetaLine()
                                 ) {
                                     <span class="rail__card-meta-row">
@@ -348,25 +369,51 @@
                                                 card.subtitle
                                             }}</span>
                                         }
-                                        @if (card.expiryBadge; as expiry) {
-                                            <span
-                                                class="rail__card-expiry"
-                                                [class.rail__card-expiry--expired]="
-                                                    expiry.kind === 'expired'
-                                                "
-                                                [attr.data-test-id]="
-                                                    testId()
-                                                        ? testId() +
-                                                          '-card-expiry'
-                                                        : null
-                                                "
-                                                >{{ expiry.label }}</span
-                                            >
-                                        }
                                     </span>
                                 }
                             </div>
                         </a>
+
+                        <!-- 4-7 (C121 2 c): the old star, bottom left of the
+                         poster as on Films' cards (C68 A), in a zone the
+                         poster's size beside the link, never inside it; a
+                         real button, so Tab reaches it too. -->
+                        @if (card.favorite) {
+                            @let starOn = marks.star(card);
+                            <span
+                                class="rail__fav-zone"
+                                [style.aspect-ratio]="aspectRatio()"
+                                ><button
+                                    type="button"
+                                    class="rail__fav"
+                                    [class.is-on]="starOn"
+                                    data-test-id="rail-card-fav"
+                                    [attr.aria-pressed]="starOn"
+                                    [attr.aria-label]="
+                                        (starOn
+                                            ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                                            : 'PORTALS.ADD_TO_FAVORITES'
+                                        ) | translate
+                                    "
+                                    [attr.title]="
+                                        (starOn
+                                            ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                                            : 'PORTALS.ADD_TO_FAVORITES'
+                                        ) | translate
+                                    "
+                                    (click)="onFavoriteClick(card, $event)"
+                                >
+                                    <span
+                                        class="mat-icon notranslate mat-icon-no-color"
+                                        aria-hidden="true"
+                                        [innerHTML]="
+                                            starOn
+                                                ? starIcons.on
+                                                : starIcons.off
+                                        "
+                                    ></span></button
+                            ></span>
+                        }
 
                         @if (card.actions && card.actions.length > 0) {
                             <button

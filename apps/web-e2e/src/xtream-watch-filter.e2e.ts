@@ -84,33 +84,20 @@ test('@web @pwa @xtream @persistence filters movies after manual marks and detai
             await closeDrawer.click();
             await expect(closeDrawer).toBeHidden();
         }
-        for (const theme of ['light', 'dark']) {
-            await page.evaluate((value) => {
-                document.body.classList.toggle('dark-theme', value === 'dark');
-                document.body.classList.toggle(
-                    'light-theme',
-                    value === 'light'
-                );
-            }, theme);
-            await expect(watchList).toBeInViewport();
-            expect(
-                await page.evaluate(
-                    () =>
-                        document.documentElement.scrollWidth <=
-                        window.innerWidth
-                )
-            ).toBe(true);
-            await expect(page.locator('.refine-action')).toHaveCount(0);
-            await expect(
-                page.locator('[data-test-id="catalog-sort-select"]')
-            ).toBeInViewport();
-            await page.screenshot({
-                animations: 'disabled',
-                path: test
-                    .info()
-                    .outputPath(`watch-filter-${width}-${theme}.png`),
-            });
-        }
+        await expect(watchList).toBeInViewport();
+        expect(
+            await page.evaluate(
+                () => document.documentElement.scrollWidth <= window.innerWidth
+            )
+        ).toBe(true);
+        await expect(page.locator('.refine-action')).toHaveCount(0);
+        await expect(
+            page.locator('[data-test-id="catalog-sort-select"]')
+        ).toBeInViewport();
+        await page.screenshot({
+            animations: 'disabled',
+            path: test.info().outputPath(`watch-filter-${width}-aurora.png`),
+        });
     }
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.reload();

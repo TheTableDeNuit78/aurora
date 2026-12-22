@@ -13,6 +13,7 @@ import {
 import {
     CONNECTION_KEY,
     DISABLED_KEY,
+    isSourceBackendRequest,
     prepareSourceConnection,
     sourceConnection,
     sourceProfileName,
@@ -155,15 +156,30 @@ describe('source server selection and authorization', () => {
         }
     });
 
-    it('uses an isolated recovery namespace when native connection reads fail', async () => {
-        window.electron = {
-            sourceSyncConnection: () => {
-                throw new Error('unreadable');
-            },
-        } as never;
+    // C572 A (Hugo, 18 Dec 2026 at 13:47): the desktop app reads its own base,
+    // whatever its storage or its page's address says.
+    it('never links the desktop app to a server', async () => {
+        const saved = { apiUrl: 'https://nas.test/api', instanceId: 'nas' };
+        localStorage.setItem(CONNECTION_KEY, JSON.stringify(saved));
         await prepareSourceConnection();
-        expect(sourceConnectionReadFailed()).toBe(true);
-        expect(sourceProfileName()).toBe('iptvnator-recovery');
+        expect(sourceConnection()).toEqual(saved);
+
+        window.electron = {} as typeof window.electron;
+        const probe = jest.fn();
+        globalThis.fetch = probe;
+        for (const raw of [JSON.stringify(saved), '{broken', null]) {
+            if (raw) localStorage.setItem(CONNECTION_KEY, raw);
+            else localStorage.removeItem(CONNECTION_KEY);
+            await prepareSourceConnection('https://nas.test/api');
+            expect(sourceConnection()).toBeNull();
+            expect(sourceConnectionReadFailed()).toBe(false);
+            expect(sourceProfileName()).toBe('iptvnator');
+            expect(
+                isSourceBackendRequest('https://nas.test/api/v1/sources')
+            ).toBe(false);
+            expect(localStorage.getItem(CONNECTION_KEY)).toBe(raw);
+        }
+        expect(probe).not.toHaveBeenCalled();
     });
 
     it('does not accept an identity proof started before a newer outage', async () => {
@@ -527,7 +543,7 @@ describe('browser server settings', () => {
         expect(localStorage.getItem(tokenKey(next))).toBe('other-token');
     });
 
-    it.each([401, 503])(
+    it.each([401, 429, 503])(
         'reports a protected connection check returning HTTP %s',
         async (status) => {
             fetchServer
@@ -547,7 +563,9 @@ describe('browser server settings', () => {
             ).rejects.toThrow(
                 status === 401
                     ? 'SOURCE_SYNC.LOCKED'
-                    : 'SOURCE_SYNC.CONNECTION_FAILED'
+                    : status === 429
+                      ? 'SOURCE_SYNC.TOO_MANY_ATTEMPTS'
+                      : 'SOURCE_SYNC.CONNECTION_FAILED'
             );
             expect(localStorage.getItem(CONNECTION_KEY)).toBeNull();
         }

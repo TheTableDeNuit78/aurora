@@ -119,7 +119,7 @@ test('checks svgIcon and the icon inputs, not classes or attributes', () => {
         '<div [class.icon]="true" [attr.data-icon]="\'not_a_name\'"></div>',
         '<mat-icon svgIcon="custom_logo"></mat-icon>',
         '<app-logo icon="https://example.test/logo.png" />',
-        "@if (show) { <mat-icon [svgIcon]=\"on ? 'lock' : 'unlockk'\" /> }",
+        "@if (show) { <mat-icon [svgIcon]=\"on ? 'delete' : 'unlockk'\" /> }",
         '@for (x of xs; track x) { <app-row [auxActionIcon]="\'delete\'" /> }',
         "<mat-icon [svgIcon]=\"fav() ? 'star' : 'star_border'\" />",
     ].join('\n');

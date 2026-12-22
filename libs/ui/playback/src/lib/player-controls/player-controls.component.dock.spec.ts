@@ -247,6 +247,24 @@ describe('PlayerControlsComponent dock', () => {
             expect(badge?.getAttribute('aria-label')).toBe('Live stream');
         });
 
+        // 3R-DIRECT-COMPTEUR-TEMPS: « 0:21 » on a live channel was the time
+        // watched since the click (no figure of what he watches).
+        it('shows no position on a live channel, only the LIVE badge', () => {
+            setState({ canSeek: false, isLive: true, positionSeconds: 21 });
+            fixture.detectChanges();
+            expect(query('.player-controls__time--current')).toBeNull();
+            expect(
+                query('.player-controls__live-badge')?.textContent?.trim()
+            ).toBe('LIVE');
+
+            // A stream of unknown length that is not live keeps its position.
+            setState({ canSeek: false, isLive: false, positionSeconds: 21 });
+            fixture.detectChanges();
+            expect(query('.player-controls__time--current')?.textContent).toBe(
+                '0:21'
+            );
+        });
+
         it('draws the progress fill and knob from the timeline progress', () => {
             setCapabilities({ seek: true });
             setState({
@@ -320,8 +338,8 @@ describe('PlayerControlsComponent dock', () => {
                 positionSeconds: 150,
             });
             fixture.componentRef.setInput('timelineSegments', [
-                { startSeconds: 100, endSeconds: 300, title: 'Chapter 2' },
-                { startSeconds: 0, endSeconds: 100, title: 'Chapter 1' },
+                { startSeconds: 100, endSeconds: 300, title: 'The news' },
+                { startSeconds: 0, endSeconds: 100, title: 'The film' },
             ]);
             fixture.detectChanges();
 
@@ -332,7 +350,7 @@ describe('PlayerControlsComponent dock', () => {
             );
             expect(
                 segments.map((s) => s.dataset['segmentTitle'] ?? null)
-            ).toEqual(['Chapter 1', 'Chapter 2', null]);
+            ).toEqual(['The film', 'The news', null]);
             // Positioned by time, so boundaries match the linear seek input.
             expect(segments.map((s) => s.style.left)).toEqual([
                 '0%',
@@ -564,7 +582,7 @@ describe('PlayerControlsComponent dock', () => {
                 canSeek: true,
                 canNextEpisode: true,
                 // Five minutes left of a 20-minute episode: still too early
-                // for its 48 s adaptive lead.
+                // for the 30 s lead.
                 durationSeconds: 1200,
                 positionSeconds: 1200 - 5 * 60,
             });
@@ -633,6 +651,32 @@ describe('PlayerControlsComponent dock', () => {
             expect(
                 query('[data-test-id="player-controls-up-next"]')
             ).toBeNull();
+        });
+
+        // 3R-CODE-MORT-CHAPITRES-LECTEUR-F4 (Hugo, 18 Dec 2026 at 02:09): only
+        // MPV named a file's chapters, gone since C318 c. The bar's segments
+        // are a catch-up's programmes: their titles never move the card.
+        it('keeps its 30 s lead whatever the bar segments are called', () => {
+            fixture.componentRef.setInput('timelineSegments', [
+                { startSeconds: 0, endSeconds: 1080, title: 'Episode' },
+                { startSeconds: 1080, endSeconds: 1200, title: 'Credits' },
+            ]);
+            setState({
+                canSeek: true,
+                canNextEpisode: true,
+                durationSeconds: 1200,
+                positionSeconds: 1200 - 31,
+            });
+            fixture.detectChanges();
+            expect(
+                query('[data-test-id="player-controls-up-next"]')
+            ).toBeNull();
+
+            nearTheEnd();
+            fixture.detectChanges();
+            expect(
+                query('[data-test-id="player-controls-up-next"]')
+            ).not.toBeNull();
         });
 
         it('stays closed for this episode once dismissed', () => {

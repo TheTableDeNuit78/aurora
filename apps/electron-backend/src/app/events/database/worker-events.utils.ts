@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron';
 import { getDatabase } from '../../database/connection';
 import { databaseWorkerClient } from '../../services/database-worker-client';
+import { holdUntilWritten } from '../../services/held-writes';
 import type {
     DbOperationEvent,
     DbWorkerOperation,
@@ -42,11 +43,16 @@ export function forwardWorkerEvent(
 export function handleWorkerRequest<TArgs extends unknown[]>(
     channel: DbWorkerOperation,
     buildPayload: (...args: TArgs) => unknown,
-    beforeRequest?: (event: Electron.IpcMainInvokeEvent, ...args: TArgs) => void,
+    beforeRequest?: (
+        event: Electron.IpcMainInvokeEvent,
+        ...args: TArgs
+    ) => void,
     /** Told once the worker answered (not when it threw). */
-    afterRequest?: () => void
+    afterRequest?: () => void,
+    /** Quitting waits for this write (`held-writes.ts`): a resume point. */
+    heldAtQuit = false
 ): void {
-    ipcMain.handle(channel, async (event, ...args: TArgs) => {
+    const run = async (event: Electron.IpcMainInvokeEvent, args: TArgs) => {
         try {
             await awaitSchemaReady();
             beforeRequest?.(event, ...args);
@@ -60,6 +66,10 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
             console.error(`Error handling ${channel}:`, error);
             throw error;
         }
+    };
+    ipcMain.handle(channel, (event, ...args: TArgs) => {
+        const answer = run(event, args);
+        return heldAtQuit ? holdUntilWritten(answer) : answer;
     });
 }
 

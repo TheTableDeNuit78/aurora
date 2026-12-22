@@ -21,7 +21,10 @@
 
     .sidebar-header {
         padding: 8px 12px;
-        background: var(--app-widget-header-bg, var(--mat-sys-surface-container-high));
+        background: var(
+            --app-widget-header-bg,
+            var(--mat-sys-surface-container-high)
+        );
         border-bottom: 1px solid var(--app-separator);
         app-region: drag;
         display: flex;
@@ -40,10 +43,6 @@
 
         button {
             app-region: no-drag;
-        }
-
-        .manage-categories-btn {
-            margin-left: auto;
         }
 
         .category-heading {

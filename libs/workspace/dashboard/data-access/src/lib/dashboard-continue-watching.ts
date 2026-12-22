@@ -81,6 +81,13 @@ export interface DashboardContinueWatching {
     continuationFor(
         item: PortalActivityItem
     ): DashboardSeriesContinuation | undefined;
+    /**
+     * The rule `items` keeps a title by, asked of any title: an unfinished
+     * movie, or a series not known to be finished. For the titles "Show
+     * French content only" keeps out of `items`, which « Vider » empties too
+     * (C426 A).
+     */
+    lists(item: PortalRecentItem): boolean;
 }
 
 /**
@@ -210,18 +217,16 @@ export function createDashboardContinueWatching(
         computation: (ready, previous) => previous?.value === true || ready,
     }).asReadonly();
 
-    const items = computed<PortalRecentItem[]>(() => {
-        if (!settled()) {
-            return [];
-        }
-        const known = continuations();
-        return deps.items().filter((item) => {
-            const continuation = known.get(dashboardRecentItemKey(item));
-            return continuation
-                ? continuation.kind !== 'finished'
-                : listedWithoutLookup(item);
-        });
-    });
+    const lists = (item: PortalRecentItem): boolean => {
+        const continuation = continuations().get(dashboardRecentItemKey(item));
+        return continuation
+            ? continuation.kind !== 'finished'
+            : listedWithoutLookup(item);
+    };
+
+    const items = computed<PortalRecentItem[]>(() =>
+        settled() ? deps.items().filter(lists) : []
+    );
 
     // Runs when the list of series to look up changes, and on each positions
     // reload: the deliberate moments a failed lookup is tried again.
@@ -248,5 +253,6 @@ export function createDashboardContinueWatching(
         items,
         continuationFor: (item) =>
             continuations().get(dashboardRecentItemKey(item)),
+        lists,
     };
 }

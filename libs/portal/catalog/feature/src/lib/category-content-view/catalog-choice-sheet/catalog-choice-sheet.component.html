@@ -1,0 +1,29 @@
+<section class="catalog-choice-sheet" data-test-id="catalog-choice-sheet">
+    <h2 class="catalog-choice-sheet__title" id="catalog-choice-sheet-title">
+        {{ sheet.titleKey | translate }}
+    </h2>
+    <div class="catalog-choice-sheet__list">
+        @for (option of sheet.options; track option.labelKey) {
+            @let chosen = option.value === sheet.chosen;
+            <button
+                type="button"
+                class="catalog-choice-sheet__row"
+                data-test-id="catalog-choice-row"
+                [class.is-chosen]="chosen"
+                [attr.aria-current]="chosen ? 'true' : null"
+                (click)="choose(option.value)"
+            >
+                <span class="catalog-choice-sheet__label">{{
+                    option.labelKey | translate
+                }}</span>
+                @if (chosen) {
+                    <mat-icon
+                        class="catalog-choice-sheet__check"
+                        aria-hidden="true"
+                        svgIcon="check"
+                    />
+                }
+            </button>
+        }
+    </div>
+</section>

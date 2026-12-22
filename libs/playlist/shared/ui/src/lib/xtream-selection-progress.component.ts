@@ -7,11 +7,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
-import {
-    DialogShellComponent,
-    ImportProgressComponent,
-    ImportProgressView,
-} from '@iptvnator/ui/components';
+import { DialogShellComponent } from '@iptvnator/ui/components';
 
 const phaseKeys = {
     'loading-categories': 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING',
@@ -27,26 +23,35 @@ const typeKeys = {
     series: 'PORTALS.SERIES',
 } as const;
 
-/** Keep the editor modal open and show the same scanning UI as ordinary imports. */
+interface XtreamSelectionProgressView {
+    /** The provider answers, or this device saves. */
+    remote: boolean;
+    source: string;
+    phase: string;
+    detail: string;
+    /** « Films : 25 / 100 », the type alone while its size is unknown. */
+    progress: string;
+    /** 0 to 100, `null` while nothing can be counted. */
+    percent: number | null;
+}
+
+/**
+ * Keeps the editor's dialog open while it fetches the types just ticked, in
+ * the look of Aurora's loading screen. It offers no stop: the save it follows
+ * cannot be cancelled.
+ */
 @Component({
     selector: 'app-xtream-selection-progress',
-    imports: [DialogShellComponent, ImportProgressComponent, TranslatePipe],
-    template: `
-        <app-dialog-shell
-            icon="sync"
-            [heading]="'WORKSPACE.SHELL.XTREAM_IMPORT_TITLE' | translate"
-            [showClose]="false"
-        >
-            <app-import-progress [view]="view()" [inline]="true" />
-        </app-dialog-shell>
-    `,
+    imports: [DialogShellComponent, TranslatePipe],
+    templateUrl: './xtream-selection-progress.component.html',
+    styleUrl: './xtream-selection-progress.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class XtreamSelectionProgressComponent {
     private readonly refresh = inject(XtreamSelectedCatalogRefreshService);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
-    readonly view = computed<ImportProgressView>(() => {
+    readonly view = computed<XtreamSelectionProgressView>(() => {
         this.languageTick();
         const state = this.refresh.progress();
         const remote =
@@ -55,8 +60,10 @@ export class XtreamSelectionProgressComponent {
         const format = new Intl.NumberFormat(
             this.translate.currentLang || this.translate.defaultLang || 'en'
         );
+        const current = state?.current ?? 0;
+        const total = state?.total ?? 0;
         return {
-            title: '',
+            remote,
             source: this.translate.instant(
                 remote
                     ? 'WORKSPACE.SHELL.XTREAM_IMPORT_REMOTE_BADGE'
@@ -70,9 +77,10 @@ export class XtreamSelectionProgressComponent {
                     ? 'WORKSPACE.SHELL.XTREAM_IMPORT_DETAIL_REMOTE'
                     : 'WORKSPACE.SHELL.XTREAM_IMPORT_DETAIL_LOCAL'
             ),
-            tone: remote ? 'remote' : 'local',
-            current: state?.current ?? 0,
-            total: state?.total ?? 0,
+            percent:
+                current > 0 && total > 0
+                    ? Math.min(100, Math.round((current / total) * 100))
+                    : null,
             progress:
                 state?.type && state.total > 0
                     ? this.translate.instant(

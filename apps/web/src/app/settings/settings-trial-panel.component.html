@@ -62,7 +62,7 @@
 
     <!-- « Essai : X » — Keep saves (the same button as the bar's Save),
          « Revenir à Y » discards. -->
-    <div class="settings-trial__box">
+    <div class="settings-trial__box" appMiniPlayerKeepClear>
         <div class="settings-trial__name">
             <span class="settings-trial__swatch" aria-hidden="true"></span>
             <span id="settings-trial-title" data-test-id="settings-trial-title"
@@ -73,14 +73,7 @@
             </span>
         </div>
         <p class="settings-trial__note" data-test-id="settings-trial-note">
-            @if (savedThemeKey(); as savedTheme) {
-                {{
-                    'SETTINGS.TRIAL_NOTE_THEME'
-                        | translate: { theme: (savedTheme | translate) }
-                }}
-            } @else {
-                {{ 'SETTINGS.TRIAL_NOTE_STAGED' | translate }}
-            }
+            {{ 'SETTINGS.TRIAL_NOTE_STAGED' | translate }}
         </p>
         <div class="settings-trial__buttons">
             <button

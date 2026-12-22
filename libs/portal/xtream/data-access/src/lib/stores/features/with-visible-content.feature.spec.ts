@@ -5,63 +5,75 @@ import { patchState, signalStore, withState } from '@ngrx/signals';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { withSelection } from './with-selection.feature';
 
-const TestPwaVisibleContentStore = signalStore(
-    withState({
-        vodCategories: [{ id: 30, category_id: '30' }],
-        vodStreams: [
-            { category_id: '', title: 'Uncategorized PWA item' },
-            { category_id: '99', title: 'Unknown-category PWA item' },
-        ],
-    }),
-    withState<
-        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-    >({
-        playbackPositions: new Map(),
-        seriesPositions: new Map(),
-        positionsPlaylistId: 'a',
-        positionsLoadState: 'ready',
-        currentPlaylist: { id: 'a' },
-    }),
-    withSelection()
-);
+const createTestPwaVisibleContentStore = () =>
+    signalStore(
+        withState({
+            vodCategories: [{ id: 30, category_id: '30' }],
+            vodStreams: [
+                { category_id: '', title: 'Uncategorized PWA item' },
+                { category_id: '99', title: 'Unknown-category PWA item' },
+            ],
+        }),
+        withState<
+            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+        >({
+            playbackPositions: new Map(),
+            seriesPositions: new Map(),
+            positionsPlaylistId: 'a',
+            positionsLoadState: 'ready',
+            currentPlaylist: { id: 'a' },
+        }),
+        withSelection()
+    );
+let TestPwaVisibleContentStore: ReturnType<
+    typeof createTestPwaVisibleContentStore
+>;
+beforeEach(() => {
+    TestPwaVisibleContentStore = createTestPwaVisibleContentStore();
+});
 
-const TestVisibleContentStore = signalStore(
-    { protectedState: false },
-    withState({
-        liveCategories: [
-            { id: 10, xtream_id: 1010, hidden: false },
-            { id: 20, xtream_id: 1020, hidden: true },
-        ],
-        liveStreams: [
-            { category_id: '10', title: 'Visible Night News' },
-            { category_id: '20', title: 'Hidden Night News' },
-        ],
-        vodCategories: [{ id: 30, xtream_id: 1030 }],
-        vodStreams: [
-            { category_id: '30', title: 'Visible Night Film' },
-            // Electron's visible-category read omits hidden categories.
-            { category_id: '40', title: 'Hidden Night Film' },
-        ],
-        serialCategories: [
-            { id: 50, xtream_id: 1050, hidden: false },
-            { id: 60, xtream_id: 1060, hidden: true },
-        ],
-        serialStreams: [
-            { category_id: '50', title: 'Visible Night Series' },
-            { category_id: '60', title: 'Hidden Night Series' },
-        ],
-    }),
-    withState<
-        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-    >({
-        playbackPositions: new Map(),
-        seriesPositions: new Map(),
-        positionsPlaylistId: 'a',
-        positionsLoadState: 'ready',
-        currentPlaylist: { id: 'a' },
-    }),
-    withSelection()
-);
+const createTestVisibleContentStore = () =>
+    signalStore(
+        { protectedState: false },
+        withState({
+            liveCategories: [
+                { id: 10, xtream_id: 1010, hidden: false },
+                { id: 20, xtream_id: 1020, hidden: true },
+            ],
+            liveStreams: [
+                { category_id: '10', title: 'Visible Night News' },
+                { category_id: '20', title: 'Hidden Night News' },
+            ],
+            vodCategories: [{ id: 30, xtream_id: 1030 }],
+            vodStreams: [
+                { category_id: '30', title: 'Visible Night Film' },
+                // Electron's visible-category read omits hidden categories.
+                { category_id: '40', title: 'Hidden Night Film' },
+            ],
+            serialCategories: [
+                { id: 50, xtream_id: 1050, hidden: false },
+                { id: 60, xtream_id: 1060, hidden: true },
+            ],
+            serialStreams: [
+                { category_id: '50', title: 'Visible Night Series' },
+                { category_id: '60', title: 'Hidden Night Series' },
+            ],
+        }),
+        withState<
+            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+        >({
+            playbackPositions: new Map(),
+            seriesPositions: new Map(),
+            positionsPlaylistId: 'a',
+            positionsLoadState: 'ready',
+            currentPlaylist: { id: 'a' },
+        }),
+        withSelection()
+    );
+let TestVisibleContentStore: ReturnType<typeof createTestVisibleContentStore>;
+beforeEach(() => {
+    TestVisibleContentStore = createTestVisibleContentStore();
+});
 
 describe('withSelection visible content', () => {
     let store: InstanceType<typeof TestVisibleContentStore>;

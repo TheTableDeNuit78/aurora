@@ -1,0 +1,11 @@
+@use '../../../../../../ui/styles/live-tiles-page' as live;
+
+:host {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+}
+
+@include live.page;

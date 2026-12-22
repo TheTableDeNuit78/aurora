@@ -1,7 +1,6 @@
 import {
     boundedOfflinePeople,
     offlinePeopleAsCast,
-    offlinePersonTrackKey,
 } from './download-offline-detail.presentation';
 
 describe('offline detail people presentation', () => {
@@ -31,7 +30,7 @@ describe('offline detail people presentation', () => {
         ]);
     });
 
-    it('deduplicates people and supplies unique stable composite track keys', () => {
+    it('deduplicates people', () => {
         const people = boundedOfflinePeople([
             { tmdbPersonId: 7, name: 'Ada Actor', role: 'Lead' },
             { tmdbPersonId: 7, name: 'Ada Actor', role: 'Duplicate' },
@@ -47,8 +46,5 @@ describe('offline detail people presentation', () => {
             { name: 'Casey Guest', role: 'Pilot' },
             { name: 'Casey Guest', role: 'Captain' },
         ]);
-        expect(new Set(people.map(offlinePersonTrackKey)).size).toBe(
-            people.length
-        );
     });
 });

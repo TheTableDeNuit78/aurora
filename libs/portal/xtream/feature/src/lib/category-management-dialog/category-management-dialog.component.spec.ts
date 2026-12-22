@@ -41,8 +41,11 @@ describe('CategoryManagementDialogComponent', () => {
     };
     // Off for the base behavior; the French-only cases turn it on.
     const settings = { showFrenchContentOnly: signal(false) };
+    // The phone's data source: the PC's lists, loaded with the dialog.
+    const pcLists = { read: jest.fn(), save: jest.fn() };
     const dataSource = {
         getAllCategories: jest.fn(),
+        pcCategoryLists: jest.fn(),
     };
     const dialogRef = { close: jest.fn() };
     const snackBar = { open: jest.fn() };
@@ -84,6 +87,10 @@ describe('CategoryManagementDialogComponent', () => {
     beforeEach(async () => {
         jest.clearAllMocks();
         dataSource.getAllCategories.mockResolvedValue(categories);
+        // A PWA fed by the provider alone, unless a case gives the PC's list.
+        dataSource.pcCategoryLists.mockResolvedValue(pcLists);
+        pcLists.read.mockResolvedValue(null);
+        pcLists.save.mockResolvedValue(true);
         db.updateCategoryVisibility.mockResolvedValue(true);
         db.getAppState.mockResolvedValue(null);
         db.setAppState.mockResolvedValue(true);
@@ -232,7 +239,9 @@ describe('CategoryManagementDialogComponent', () => {
             db.setAppState.mockResolvedValue(false);
             await component.save();
             expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
-            expect(snackBar.open).toHaveBeenCalled();
+            expect(saveFailure()).toBe(
+                'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED'
+            );
             expect(dialogRef.close).not.toHaveBeenCalled();
         });
 
@@ -264,7 +273,87 @@ describe('CategoryManagementDialogComponent', () => {
             );
             expect(all().disabled).toBe(true);
         });
+
+        // 4-3 (C119 4; the old « Tout », CatalogBrowser.tsx:566-572), said
+        // in the dialog (4-3-TOAST-SUR-ENREGISTRER-F1: a snack-bar sat on
+        // « Save » on a phone for seven seconds).
+        it('says in the dialog how many of another language « All » leaves hidden', () => {
+            // The region is there, empty, before it says anything.
+            expect(foreignNote()).toBe('');
+            const note: HTMLElement = fixture.nativeElement.querySelector(
+                '.category-foreign-note'
+            );
+            expect(note.getAttribute('role')).toBe('status');
+
+            component.selectAll();
+            // DE and PL unchecked; IT is shown by hand.
+            expect(foreignNote()).toBe(
+                'XTREAM.CATEGORY_MANAGEMENT.FOREIGN_LEFT_MANY'
+            );
+            expect(component.foreignNote.left()).toBe(2);
+            // Never a snack-bar over « Save ».
+            expect(snackBar.open).not.toHaveBeenCalled();
+
+            // Its number follows the boxes: DE checked by hand, one left.
+            component.toggleCategory(component.categories()[1]);
+            expect(foreignNote()).toBe(
+                'XTREAM.CATEGORY_MANAGEMENT.FOREIGN_LEFT_ONE'
+            );
+            // PL too: none left, the note goes — and stays gone.
+            component.toggleCategory(component.categories()[3]);
+            expect(foreignNote()).toBe('');
+            component.toggleCategory(component.categories()[3]);
+            expect(foreignNote()).toBe('');
+        });
+
+        it('speaks of the listed ones only, and of nothing when none is left', () => {
+            // « Kino » alone listed: one left.
+            component.search('Kino');
+            component.selectAll();
+            expect(foreignNote()).toBe(
+                'XTREAM.CATEGORY_MANAGEMENT.FOREIGN_LEFT_ONE'
+            );
+            // All of them checked by hand: nothing to say.
+            component.search('');
+            component.toggleCategory(component.categories()[1]);
+            component.toggleCategory(component.categories()[3]);
+            component.selectAll();
+            expect(foreignNote()).toBe('');
+            expect(snackBar.open).not.toHaveBeenCalled();
+        });
+
+        it('« None » and another search take the note away', () => {
+            expect(foreignNote()).toBe('');
+            component.selectAll();
+            expect(foreignNote()).not.toBe('');
+            component.deselectAll();
+            expect(foreignNote()).toBe('');
+
+            component.selectAll();
+            expect(foreignNote()).not.toBe('');
+            component.search('Kino');
+            expect(foreignNote()).toBe('');
+            // Back to the same list: the old note does not come back.
+            component.clearSearch();
+            expect(foreignNote()).toBe('');
+        });
     });
+
+    function foreignNote(): string {
+        fixture.detectChanges();
+        return (
+            fixture.nativeElement.querySelector('.category-foreign-note')
+                ?.textContent ?? ''
+        ).trim();
+    }
+
+    function saveFailure(): string {
+        fixture.detectChanges();
+        return (
+            fixture.nativeElement.querySelector('.category-save-failure')
+                ?.textContent ?? ''
+        ).trim();
+    }
 
     function selectedIds() {
         return component
@@ -542,18 +631,33 @@ describe('CategoryManagementDialogComponent', () => {
         ]);
     });
 
-    it('reports a failed visibility write and stays open', async () => {
+    // 4-3-TOAST-SUR-ENREGISTRER-F1: in the dialog, above « Save » — a
+    // snack-bar sat on it on a phone.
+    it('reports a failed visibility write in the dialog and stays open', async () => {
+        expect(saveFailure()).toBe('');
         db.updateCategoryVisibility.mockRejectedValueOnce(new Error('db'));
 
         await component.save();
 
-        expect(snackBar.open).toHaveBeenCalledWith(
-            'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED',
-            'CLOSE',
-            { duration: 3000 }
-        );
+        expect(saveFailure()).toBe('XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED');
+        expect(
+            fixture.nativeElement
+                .querySelector('.category-save-failure')
+                .getAttribute('role')
+        ).toBe('alert');
+        expect(snackBar.open).not.toHaveBeenCalled();
         expect(dialogRef.close).not.toHaveBeenCalled();
         expect(component.isSaving()).toBe(false);
+
+        // The next try takes it away as soon as it starts.
+        const seen: (string | null)[] = [];
+        db.updateCategoryVisibility.mockImplementationOnce(async () => {
+            seen.push(component.saveFailureKey());
+            return true;
+        });
+        await component.save();
+        expect(seen).toEqual([null]);
+        expect(dialogRef.close).toHaveBeenCalledWith(true);
     });
 
     it('labels the clear-search button', () => {
@@ -600,8 +704,165 @@ describe('CategoryManagementDialogComponent', () => {
             await component.save();
 
             expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+            expect(pcLists.save).not.toHaveBeenCalled();
             expect(dialogRef.close).toHaveBeenCalledWith(true);
         });
+    });
+
+    it('in Electron, never asks for a PC list: its own base is the PC', () => {
+        // Not even the PC lists' code is loaded.
+        expect(dataSource.pcCategoryLists).not.toHaveBeenCalled();
+        expect(dataSource.getAllCategories).toHaveBeenCalled();
+    });
+
+    // 3R-TEL-CATEGORIES-GERER-F5 (Hugo, 8 Dec 2026: « je ne peux pas coche
+    // ce que je veux dans les categories comme sur le pc » ; « impossible de
+    // cache ou montre une ou des categoris » ; 19:17, « B »): on a phone its
+    // PC feeds, the dialog is the PC's — its list, its boxes, its save.
+    describe('on a phone its PC feeds', () => {
+        // fr: 1 kept (French, or shown by hand on the PC), 0 another language.
+        const pcList = [
+            { xtreamId: 301, name: 'FR | Info', hidden: false, fr: 1 },
+            { xtreamId: 302, name: 'DE | Sport', hidden: false, fr: 0 },
+            { xtreamId: 303, name: 'IT | Cinema', hidden: false, fr: 1 },
+            { xtreamId: 304, name: 'FR | Kids', hidden: true, fr: 1 },
+            { xtreamId: 305, name: 'PL | Kino', hidden: true, fr: 0 },
+        ];
+
+        /** The phone asks its PC first: one more wait before the list. */
+        async function settle(): Promise<void> {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+
+        async function createPhoneDialog(frenchOnly: boolean): Promise<void> {
+            TestBed.resetTestingModule();
+            settings.showFrenchContentOnly.set(frenchOnly);
+            pcLists.read.mockResolvedValue(pcList);
+            // The Electron dialog of the outer `beforeEach` read its own.
+            dataSource.getAllCategories.mockClear();
+            await createDialog(false);
+            await settle();
+        }
+
+        const rows = () =>
+            component
+                .categories()
+                .map((c) => [
+                    c.id,
+                    c.xtream_id,
+                    c.hidden,
+                    c.foreign,
+                    c.selected,
+                ]);
+
+        it('lists the PC’s categories, hidden ones too, checked as on the PC', async () => {
+            await createPhoneDialog(true);
+
+            expect(pcLists.read).toHaveBeenCalledWith('mock-playlist', 'live');
+            expect(dataSource.getAllCategories).not.toHaveBeenCalled();
+            expect(rows()).toEqual([
+                [301, 301, false, false, true],
+                [302, 302, false, true, false],
+                // Shown by hand on the PC: checked, as there.
+                [303, 303, false, true, true],
+                [304, 304, true, false, false],
+                [305, 305, true, true, false],
+            ]);
+            expect(component.supportsVisibility()).toBe(true);
+            fixture.detectChanges();
+            expect(
+                fixture.nativeElement.querySelectorAll(
+                    '.category-item mat-checkbox'
+                )
+            ).toHaveLength(5);
+            expect(bulkButtons()).toHaveLength(2);
+        });
+
+        it('sends the PC what its own dialog would write, in the provider’s ids', async () => {
+            await createPhoneDialog(true);
+            component.toggleCategory(component.categories()[0]); // FR Info: off
+            component.toggleCategory(component.categories()[1]); // DE: by hand
+            component.toggleCategory(component.categories()[3]); // FR Kids: on
+
+            await component.save();
+
+            expect(pcLists.save).toHaveBeenCalledTimes(1);
+            expect(pcLists.save).toHaveBeenCalledWith('mock-playlist', 'live', {
+                // A foreign one left unchecked keeps its own state.
+                hide: [301, 305],
+                show: [302, 303, 304],
+                shownByHand: [302, 303],
+            });
+            expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+            expect(db.setAppState).not.toHaveBeenCalled();
+            expect(dialogRef.close).toHaveBeenCalledWith(true);
+        });
+
+        it('with « French only » off, every box is its own and the PC’s list by hand stays', async () => {
+            await createPhoneDialog(false);
+            expect(rows().map((row) => row[4])).toEqual([
+                true,
+                true,
+                true,
+                false,
+                false,
+            ]);
+            component.toggleCategory(component.categories()[1]); // DE: off
+
+            await component.save();
+
+            expect(pcLists.save).toHaveBeenCalledWith('mock-playlist', 'live', {
+                hide: [302, 304, 305],
+                show: [301, 303],
+            });
+        });
+
+        it.each([
+            ['the PC away or refusing', () => Promise.resolve(false)],
+            ['a throw', () => Promise.reject(new Error('network'))],
+        ])('%s: says it failed and stays open', async (_name, answer) => {
+            await createPhoneDialog(true);
+            pcLists.save.mockImplementation(answer);
+
+            await component.save();
+
+            expect(saveFailure()).toBe(
+                'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED'
+            );
+            expect(snackBar.open).not.toHaveBeenCalled();
+            expect(dialogRef.close).not.toHaveBeenCalled();
+            expect(component.isSaving()).toBe(false);
+        });
+
+        it('a PC list that cannot be read: the provider’s list, without boxes', async () => {
+            TestBed.resetTestingModule();
+            pcLists.read.mockRejectedValue(new Error('offline'));
+            await createDialog(false);
+            await settle();
+
+            expect(component.supportsVisibility()).toBe(false);
+            expect(dataSource.getAllCategories).toHaveBeenCalled();
+            expect(component.categories()).toHaveLength(4);
+        });
+
+        it.each([
+            ['live', 'live'],
+            ['vod', 'movies'],
+            ['series', 'series'],
+        ] as const)(
+            'asks the PC for its %s list',
+            async (contentType, type) => {
+                data.contentType = contentType;
+                await createPhoneDialog(true);
+                await component.save();
+                expect(pcLists.read).toHaveBeenLastCalledWith(
+                    'mock-playlist',
+                    type
+                );
+                expect(pcLists.save.mock.calls[0][1]).toBe(type);
+            }
+        );
     });
 
     it.each([

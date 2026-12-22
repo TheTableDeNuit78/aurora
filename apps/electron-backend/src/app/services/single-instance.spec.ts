@@ -41,16 +41,13 @@ function createWindow(
 }
 
 describe('allowsMultipleInstances', () => {
-    it.each(['1', 'true', 'YES', ' on '])(
-        'treats %p as an opt-in',
-        (value) => {
-            expect(
-                allowsMultipleInstances({
-                    [ALLOW_MULTIPLE_INSTANCES_ENV]: value,
-                })
-            ).toBe(true);
-        }
-    );
+    it.each(['1', 'true', 'YES', ' on '])('treats %p as an opt-in', (value) => {
+        expect(
+            allowsMultipleInstances({
+                [ALLOW_MULTIPLE_INSTANCES_ENV]: value,
+            })
+        ).toBe(true);
+    });
 
     it.each([undefined, '', '0', 'false', 'nope'])(
         'treats %p as opted out',
@@ -110,8 +107,8 @@ describe('acquireSingleInstanceLock', () => {
         expect(createMainWindow).not.toHaveBeenCalled();
     });
 
-    // macOS keeps the process alive after the last window closes, so a second
-    // launch must rebuild a window instead of quitting into nothing.
+    // A second launch must rebuild a window that is gone instead of quitting
+    // into nothing.
     it.each([
         ['no window exists', null],
         ['the window was destroyed', 'destroyed'],

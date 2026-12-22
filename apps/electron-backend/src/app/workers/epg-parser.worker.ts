@@ -105,6 +105,7 @@ async function fetchAndParseEpgStreaming(
 
     let decodedStream: Readable | undefined;
     let stats: ReturnType<StreamingEpgParser['finish']>;
+    let faults: number;
 
     try {
         decodedStream = await openEpgSourceStream(url, options);
@@ -154,6 +155,7 @@ async function fetchAndParseEpgStreaming(
                 });
             }
         );
+        faults = parser.faults;
         if (stats.totalChannels === 0) {
             throw new Error(
                 'EPG parse produced 0 channels — feed may be unreachable or unsupported'
@@ -167,13 +169,25 @@ async function fetchAndParseEpgStreaming(
     } finally {
         decodedStream?.destroy();
         epgDb.close();
+        await streamClosed(decodedStream);
     }
     epgLogger.log(
         loggerLabel,
-        `Parsing complete: ${stats.totalChannels} channels, ${stats.totalPrograms} programs`
+        `Parsing complete: ${stats.totalChannels} channels, ${stats.totalPrograms} programs, ${faults} XML faults passed over`
     );
     const response: WorkerResponse = { type: 'EPG_COMPLETE', url, stats };
     parentPort?.postMessage(response);
+}
+
+/**
+ * The main process stops this thread on its answer: a source still closing
+ * then would stay open in the app.
+ */
+function streamClosed(stream: Readable | undefined): Promise<void> {
+    return new Promise((resolve) => {
+        if (!stream || stream.closed) resolve();
+        else stream.once('close', () => resolve());
+    });
 }
 
 function toEpgFetchError(

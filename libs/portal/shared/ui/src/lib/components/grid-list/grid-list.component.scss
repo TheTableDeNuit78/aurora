@@ -52,12 +52,6 @@ mat-card {
             background: var(--mat-sys-surface-container-high);
         }
 
-        // C246 a: a muted title fades as on the old Aurora's cards
-        // (`grid-list-aurora.scss`) — on the phone's plain cards too.
-        &.grid-card--muted:not(.grid-card--logo) .card-thumbnail-container {
-            opacity: 0.72;
-        }
-
         .stream-icon {
             width: 100%;
             height: 100%;
@@ -199,29 +193,11 @@ mat-card {
     padding: clamp(12px, 2.8vw, 30px);
     box-sizing: border-box;
 
-    // Centred under a showcase, a filter's words fell below the window:
-    // at the top, on the line of its button.
-    &--refined {
-        align-items: baseline;
-    }
-
     // The page's own message (`emptyTemplate`) brings its own room.
     &--own {
         align-items: flex-start;
         min-height: 0;
         padding: 0;
-    }
-
-    app-playlist-error-view {
-        --error-empty-illustration-size: clamp(170px, 18vw, 250px);
-        --error-empty-max-width: min(480px, 100%);
-        --error-empty-title-size: clamp(1.45rem, 2vw, 1.9rem);
-        --error-empty-description-size: clamp(0.95rem, 1.15vw, 1.05rem);
-        --error-empty-title-weight: 600;
-        --error-empty-title-spacing: -0.014em;
-        --error-empty-copy-gap: 10px;
-        --error-empty-description-line-height: 1.44;
-        --error-empty-description-opacity: 0.9;
     }
 }
 
@@ -234,15 +210,6 @@ mat-card {
             min-height: 0;
             padding: 0;
         }
-
-        app-playlist-error-view {
-            --error-empty-illustration-size: 165px;
-            --error-empty-max-width: 310px;
-            --error-empty-title-size: 1.3rem;
-            --error-empty-description-size: 0.9rem;
-            --error-empty-title-weight: 600;
-            --error-empty-copy-gap: 8px;
-        }
     }
 }
 
@@ -252,6 +219,15 @@ mat-card {
 .grid-list__grid mat-card {
     content-visibility: auto;
     contain-intrinsic-size: auto 270px;
+}
+
+// ─── A header stuck over the grid ────────────────────────────────────────────
+// A page that keeps something stuck over the grid in the same scroller says
+// how tall it is (Films' sticky header, `category-showcase.scss`): a card
+// focused under it stops below it, never behind. 0 anywhere else.
+// 4-FILMS-TAB-EN-TETE-SAUTE-F4.
+.grid-list__grid > mat-card {
+    scroll-margin-top: var(--grid-list-card-scroll-margin, 0px);
 }
 
 // ─── Posters-only wall ───────────────────────────────────────────────────────
@@ -296,7 +272,6 @@ mat-card {
     @include controls.secondary-button;
 }
 
-.grid-filter-clear,
 .grid-list__tail button {
     app-region: no-drag;
 }
@@ -363,55 +338,6 @@ mat-card {
         flex-direction: column;
         justify-content: center;
     }
-
-    .grid-skeleton-epg {
-        box-sizing: border-box;
-        height: 48px;
-        padding: 0 12px 12px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-    }
-}
-
-.grid-epg {
-    min-height: 40px;
-    margin-top: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    color: var(--app-muted-color);
-}
-
-.grid-epg-title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.75rem;
-    line-height: 18px;
-}
-
-.grid-epg-timeline {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.7rem;
-    line-height: 14px;
-    font-variant-numeric: tabular-nums;
-}
-
-.grid-epg-progress-track {
-    flex: 1;
-    height: 4px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--app-on-surface) 12%, transparent);
-}
-
-.grid-epg-progress-fill {
-    height: 100%;
-    background: var(--app-selection-color);
 }
 
 // The old card's star (C68 A; `films.md` § 7 and `direct.md` § 4, the old

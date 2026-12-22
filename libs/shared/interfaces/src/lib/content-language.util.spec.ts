@@ -6,10 +6,14 @@ import {
     isCountryCode,
     isForeignLanguageTitle,
     titleLanguageLabel,
-    titleLanguageOrCategory,
     titleLanguageTags,
 } from './content-language.util';
 import { withoutForeignLanguageTitles } from './content-language-list.util';
+
+const titleLanguageOrCategory = (
+    title: string | null | undefined,
+    categoryName: string | null | undefined
+) => titleLanguageLabel(title).language ?? categoryLanguageCode(categoryName);
 
 // Choice C56 B (Hugo, 18 Nov 2026 at 01:07): his favorites and what he
 // started follow "Show French content only" too, hidden from view only.
@@ -317,7 +321,8 @@ describe('content language rule', () => {
             '24 | News',
             '4K | Synthetic movies',
             'Synthetic movies (KR)',
-            'VOD - Synthetic collection [MULTISUB]',
+            'VOD - Synthetic collection [FR] [MULTISUB]',
+            'SRS - Synthetic collection [VOSTFR]',
             'Breton | Synthetic channels',
             'Synthetic Jordan collection',
             '',
@@ -330,12 +335,23 @@ describe('content language rule', () => {
             'VOD | AR | Synthetic drama',
             'VOD - APPLE TV [DE]',
             'VOD - Synthetic collection [DE] [MULTISUB]',
+            // C386 A (Hugo, 7 Dec 2026 at 16:44): subtitles only, heard in
+            // their own language — « SRS - NETFLIX [MULTISUB] » on his provider.
+            'VOD - Synthetic collection [MULTISUB]',
+            'SRS - Synthetic collection [MULTISUBS]',
+            'VOD - Synthetic collection (MULTI-SUBS)',
+            'SRS - Synthetic collection [multi sub]',
             'EU | GERMANY SPORT',
             'Arabic | Sports',
             'Deutsch | Synthetic',
             'TUR | Synthetic series',
             'EXYU | Synthetic channels',
             'أفلام اصطناعية',
+            // Own forms Unicode does not give, without a tag (Hugo's provider,
+            // 7 Dec 2026: shown with « Français seul », their [PL] and [HU]
+            // twins hidden).
+            'SRS - POLSKIE Synthetic / PROGRAMY',
+            'SRS - HUNGARIA Synthetic',
         ])('hides %s', (name) => {
             expect(isForeignLanguageCategory(name)).toBe(true);
         });
@@ -395,6 +411,8 @@ describe('categoryLanguageCode', () => {
         expect(categoryLanguageCode('Films Allemagne')).toBe('DE');
         expect(categoryLanguageCode('DEUTSCHLAND FILME')).toBe('DE');
         expect(categoryLanguageCode('EX YU FILMS')).toBe('EXYU');
+        expect(categoryLanguageCode('SRS - POLSKIE SERIALE')).toBe('PL');
+        expect(categoryLanguageCode('SRS - HUNGARIA SOROZAT')).toBe('HU');
     });
 
     it("gives a name today's code, not an old one Unicode still names", () => {

@@ -1,8 +1,9 @@
-import { computed, inject } from '@angular/core';
+import { computed, DestroyRef, inject } from '@angular/core';
 import {
     patchState,
     signalStoreFeature,
     withComputed,
+    withHooks,
     withMethods,
     withState,
 } from '@ngrx/signals';
@@ -48,6 +49,15 @@ import {
     XtreamContentLoadStateByType,
 } from '../../xtream-state';
 import { readChannelNamesAhead } from '../../streaming-platforms.util';
+import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
+import { readWithOneRetry } from './xtream-read-with-one-retry';
+
+/** The log line of a failed `reloadCachedContent` read, per type. */
+const STREAM_RELOAD_ERRORS: Record<ContentType, string> = {
+    live: 'Error reloading live streams',
+    vod: 'Error reloading VOD streams',
+    series: 'Error reloading series',
+};
 
 const cancelledPlaylistInitializationLockKey = (playlistId: string): string =>
     `xtream-init-cancelled:${playlistId}`;
@@ -187,48 +197,6 @@ export function withContent() {
 
         withComputed((store) => ({
             /**
-             * Get categories by content type
-             */
-            getCategoriesByType: computed(() => {
-                return (type: ContentType) => {
-                    switch (type) {
-                        case 'live':
-                            return store.liveCategories();
-                        case 'vod':
-                            return store.vodCategories();
-                        case 'series':
-                            return store.serialCategories();
-                    }
-                };
-            }),
-
-            /**
-             * Get streams/content by type
-             */
-            getContentByType: computed(() => {
-                return (type: ContentType) => {
-                    switch (type) {
-                        case 'live':
-                            return store.liveStreams();
-                        case 'vod':
-                            return store.vodStreams();
-                        case 'series':
-                            return store.serialStreams();
-                    }
-                };
-            }),
-
-            /**
-             * Get import count
-             */
-            getImportCount: computed(() => store.importCount()),
-
-            /**
-             * Check if content is being imported
-             */
-            isContentImporting: computed(() => store.isImporting()),
-
-            /**
              * Current import phase label key source
              */
             currentImportPhase: computed(() => store.importPhase()),
@@ -281,6 +249,14 @@ export function withContent() {
             const importTypes: ContentType[] = ['live', 'vod', 'series'];
             let activeInitializationPromise: Promise<void> | null = null;
             let activeImportAbortController: AbortController | null = null;
+            // 3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1 (fenêtre 1, 14 Dec 2026): the
+            // types the last initialization had loaded before it failed, for
+            // its playlist. Its retry keeps them (their rows and their 'ready'
+            // state) and asks the provider for the others only.
+            let typesLoadedBeforeFailure: {
+                playlistId: string;
+                types: ReadonlySet<ContentType>;
+            } | null = null;
             // Types that actually contacted the provider (or saved remote
             // data) in the current initialization. Cancellation cleanup must
             // only clear these: a type served entirely from the local cache
@@ -497,7 +473,13 @@ export function withContent() {
                 const playlist = storeAny.currentPlaylist?.();
                 const playlistId = storeAny.playlistId?.();
 
-                if (!playlist || !playlistId) {
+                // An account being deleted fetches and imports nothing more:
+                // its catalog is about to go (3B-SUPPR-COMPTE-BLOQUE).
+                if (
+                    !playlist ||
+                    !playlistId ||
+                    sourceActivity.isLeaving(playlistId)
+                ) {
                     return null;
                 }
 
@@ -999,6 +981,32 @@ export function withContent() {
                     return;
                 }
 
+                // 3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1: the retry of a load that
+                // failed after the films keeps the films — still 'ready', on
+                // screen and not asked again — and loads the series only.
+                // Never for another account, nor a type no longer 'ready'
+                // (sent back to loading, or its cached read failed, since).
+                // Rows a reload withheld meanwhile are read again once the
+                // retry succeeds (`runDeferredReload`), as after any first load.
+                const failure = typesLoadedBeforeFailure;
+                typesLoadedBeforeFailure = null;
+                const keptTypes = new Set<ContentType>(
+                    failure?.playlistId === ctx.playlistId
+                        ? importTypes.filter(
+                              (type) =>
+                                  failure.types.has(type) &&
+                                  store.contentLoadStateByType()[type] ===
+                                      'ready'
+                          )
+                        : []
+                );
+                const startState = (
+                    type: ContentType
+                ): XtreamContentLoadState =>
+                    !isEnabled(type) || keptTypes.has(type)
+                        ? 'ready'
+                        : 'loading';
+
                 const importSessionId = databaseService.createOperationId(
                     'xtream-import-session'
                 );
@@ -1018,13 +1026,13 @@ export function withContent() {
                     activeImportSessionId: importSessionId,
                     activeImportOperationIds: [],
                     contentLoadStateByType: {
-                        live: isEnabled('live') ? 'loading' : 'ready',
-                        vod: isEnabled('vod') ? 'loading' : 'ready',
-                        series: isEnabled('series') ? 'loading' : 'ready',
+                        live: startState('live'),
+                        vod: startState('vod'),
+                        series: startState('series'),
                     },
                 });
 
-                const completedTypes = new Set<ContentType>();
+                const completedTypes = new Set<ContentType>(keptTypes);
 
                 try {
                     // Capture parked state before publishing any imported
@@ -1039,6 +1047,15 @@ export function withContent() {
                         isPendingRestoreBlocked:
                             initialRestoreSnapshot !== null,
                     });
+                    // A parked restore is replayed over a whole new import,
+                    // as before: nothing is kept.
+                    if (initialRestoreSnapshot) {
+                        for (const type of keptTypes) {
+                            completedTypes.delete(type);
+                            updateContentTypeLoadState(type, 'loading');
+                        }
+                        keptTypes.clear();
+                    }
 
                     // Legacy favorites become durable before any network request,
                     // even if the provider stays offline through this import.
@@ -1056,6 +1073,7 @@ export function withContent() {
                     await methods.fetchAllCategories({
                         sessionId: importSessionId,
                         signal: importController.signal,
+                        keptTypes,
                     });
                     throwIfImportCancelled(importSessionId);
                     await methods.fetchAllContent({
@@ -1169,6 +1187,12 @@ export function withContent() {
                                 state.contentInitBlockReason ?? 'cancelled',
                         }));
                     } else {
+                        if (completedTypes.size > 0) {
+                            typesLoadedBeforeFailure = {
+                                playlistId: ctx.playlistId,
+                                types: new Set(completedTypes),
+                            };
+                        }
                         const requestBlockReason =
                             error instanceof Error &&
                             'code' in error &&
@@ -1257,6 +1281,8 @@ export function withContent() {
                 async fetchAllCategories(options?: {
                     sessionId?: string;
                     signal?: AbortSignal;
+                    /** Loaded before a failure: their categories stay as they are. */
+                    keptTypes?: ReadonlySet<ContentType>;
                 }): Promise<void> {
                     const ctx = getCredentialsFromStore();
                     if (!ctx) return;
@@ -1265,20 +1291,23 @@ export function withContent() {
 
                     try {
                         const requests = importTypes.map((type) =>
-                            dataSource.getCategories(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                type,
-                                {
-                                    sessionId: options?.sessionId,
-                                    signal: options?.signal,
-                                    onPhaseChange: publishTypedImportPhase(
-                                        type,
-                                        options?.sessionId,
-                                        options?.signal
-                                    ),
-                                }
-                            )
+                            options?.keptTypes?.has(type)
+                                ? null
+                                : dataSource.getCategories(
+                                      ctx.playlistId,
+                                      ctx.credentials,
+                                      type,
+                                      {
+                                          sessionId: options?.sessionId,
+                                          signal: options?.signal,
+                                          onPhaseChange:
+                                              publishTypedImportPhase(
+                                                  type,
+                                                  options?.sessionId,
+                                                  options?.signal
+                                              ),
+                                      }
+                                  )
                         );
                         const [live, vod, series] = await Promise.all(
                             requests
@@ -1296,7 +1325,7 @@ export function withContent() {
                             // Cleanup waits for every category writer in this session.
                             await Promise.all(
                                 requests.map((request) =>
-                                    request.catch(() => undefined)
+                                    request?.catch(() => undefined)
                                 )
                             );
                             throw error;
@@ -1304,25 +1333,44 @@ export function withContent() {
                         throwIfImportCancelled(options?.sessionId);
 
                         // This span ends after synchronous store publication;
-                        // the renderer probe owns paint observation.
+                        // the renderer probe owns paint observation. A kept
+                        // type (null: not asked) keeps its categories.
                         measureRendererPerformancePhase(
                             RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_CATEGORIES,
                             () =>
                                 patchState(store, {
-                                    liveCategories: reloadAfterInitialization
-                                        ? []
-                                        : live,
-                                    vodCategories: reloadAfterInitialization
-                                        ? []
-                                        : vod,
+                                    ...(live
+                                        ? {
+                                              liveCategories:
+                                                  reloadAfterInitialization
+                                                      ? []
+                                                      : live,
+                                          }
+                                        : {}),
+                                    ...(vod
+                                        ? {
+                                              vodCategories:
+                                                  reloadAfterInitialization
+                                                      ? []
+                                                      : vod,
+                                          }
+                                        : {}),
                                     vodCategoriesPlaylistId: ctx.playlistId,
-                                    serialCategories: reloadAfterInitialization
-                                        ? []
-                                        : series,
+                                    ...(series
+                                        ? {
+                                              serialCategories:
+                                                  reloadAfterInitialization
+                                                      ? []
+                                                      : series,
+                                          }
+                                        : {}),
                                     isLoadingCategories: false,
                                 }),
                             () => ({
-                                items: live.length + vod.length + series.length,
+                                items:
+                                    (live?.length ?? 0) +
+                                    (vod?.length ?? 0) +
+                                    (series?.length ?? 0),
                             })
                         );
                     } catch (error) {
@@ -1347,6 +1395,11 @@ export function withContent() {
                     if (!ctx) return;
 
                     patchState(store, { isLoadingContent: true });
+
+                    // Types already done when it starts: kept from a load that
+                    // failed after them (3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1),
+                    // neither asked again nor published again.
+                    const alreadyLoaded = new Set(options?.completedTypes);
 
                     // Track combined progress across all content types
                     let totalItems = 0;
@@ -1434,6 +1487,7 @@ export function withContent() {
                         >();
                         if (await areAllCatalogsWarm(ctx.playlistId)) {
                             for (const type of importTypes.filter(isEnabled)) {
+                                if (alreadyLoaded.has(type)) continue;
                                 const read = readSavedContent(
                                     type,
                                     takeWarmContentRead(ctx.playlistId, type) ??
@@ -1458,9 +1512,11 @@ export function withContent() {
                         // below; a failed one loses nothing that is not
                         // already stored, so it is logged, not thrown.
                         const statusRewrites: Promise<void>[] = [];
+                        const freshTypes: ContentType[] = [];
                         for (const type of importTypes) {
                             throwIfImportCancelled(options?.importSessionId);
-                            if (!isEnabled(type)) continue;
+                            if (!isEnabled(type) || alreadyLoaded.has(type))
+                                continue;
                             setActiveImportProgress(type);
                             const savedContent = await savedReads.get(type);
                             const content = savedContent?.length
@@ -1483,6 +1539,7 @@ export function withContent() {
                                 );
                             } else {
                                 await rewrite;
+                                freshTypes.push(type);
                             }
                             options?.completedTypes?.add(type);
                             const phase =
@@ -1534,6 +1591,51 @@ export function withContent() {
                             updateContentTypeLoadState(type, 'ready');
                         }
                         await Promise.all(statusRewrites);
+                        // 3R-COMPTE-RAJOUTE-AFFICHAGE: a fresh import read its
+                        // categories before its titles; a type whose titles
+                        // name « Aussi en français » has them read again.
+                        for (const type of freshTypes) {
+                            const vod = type === 'vod';
+                            if (
+                                reloadAfterInitialization ||
+                                !lacksAlsoInFrenchCategory(
+                                    type,
+                                    vod
+                                        ? store.vodCategories()
+                                        : store.serialCategories(),
+                                    vod
+                                        ? store.vodStreams()
+                                        : store.serialStreams()
+                                )
+                            )
+                                continue;
+                            const categories = await dataSource
+                                .getCategories(
+                                    ctx.playlistId,
+                                    ctx.credentials,
+                                    type
+                                )
+                                .catch((error: unknown) => {
+                                    logger.warn(
+                                        'Could not read the categories again',
+                                        error
+                                    );
+                                    return null;
+                                });
+                            throwIfImportCancelled(options?.importSessionId);
+                            if (
+                                categories &&
+                                !reloadAfterInitialization &&
+                                getPortalStore().playlistId?.() ===
+                                    ctx.playlistId
+                            )
+                                patchState(
+                                    store,
+                                    vod
+                                        ? { vodCategories: categories }
+                                        : { serialCategories: categories }
+                                );
+                        }
                         patchState(store, { isLoadingContent: false });
                     } catch (error) {
                         if (!isDbAbortError(error)) {
@@ -1741,12 +1843,16 @@ export function withContent() {
                 },
 
                 /**
-                 * Reload categories from database (after visibility changes)
-                 */
-                /**
-                 * @param shouldPublish answered right before each state
-                 * patch; false drops the read (the caller moved on while it
-                 * was in flight).
+                 * Reload categories from database (visibility, "French only",
+                 * daily refresh). A failed read keeps the lists on screen (once
+                 * a type is ready, only another reload reads its categories),
+                 * never rejects the promise, and is tried once more after
+                 * RELOAD_RETRY_MS unless the account changed, is being
+                 * deleted or the caller moved on (3R-RELECTURE-RATEE-VIDE-CATEGORIES).
+                 * During the first load: returns, reloads once a load succeeds.
+                 * @param shouldPublishArg asked after a failed read, before the
+                 * second one and before the state patch; false drops the read
+                 * (the caller moved on while it was in flight).
                  */
                 async reloadCategories(
                     shouldPublishArg: () => boolean = () => true
@@ -1766,50 +1872,57 @@ export function withContent() {
                         shouldPublishArg
                     );
 
-                    try {
-                        const [live, vod, series] = await Promise.all([
-                            dataSource.getCategories(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                'live'
-                            ),
-                            dataSource.getCategories(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                'vod'
-                            ),
-                            dataSource.getCategories(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                'series'
-                            ),
-                        ]);
-
-                        if (!shouldPublish()) return;
-                        patchState(store, {
-                            liveCategories: live,
-                            vodCategories: vod,
-                            vodCategoriesPlaylistId: ctx.playlistId,
-                            serialCategories: series,
-                        });
-                    } catch (error) {
-                        // The lists on screen may no longer match the
-                        // database; they are rebuilt by the next category
-                        // load.
-                        logger.error('Error reloading categories', error);
-                        if (!shouldPublish()) return;
-                        patchState(store, {
-                            liveCategories: [],
-                            vodCategories: [],
-                            serialCategories: [],
-                        });
-                    }
+                    const lists = await readWithOneRetry(
+                        () =>
+                            Promise.all([
+                                dataSource.getCategories(
+                                    ctx.playlistId,
+                                    ctx.credentials,
+                                    'live'
+                                ),
+                                dataSource.getCategories(
+                                    ctx.playlistId,
+                                    ctx.credentials,
+                                    'vod'
+                                ),
+                                dataSource.getCategories(
+                                    ctx.playlistId,
+                                    ctx.credentials,
+                                    'series'
+                                ),
+                            ]),
+                        () =>
+                            shouldPublish() &&
+                            getCredentialsFromStore() !== null,
+                        (error) =>
+                            logger.error('Error reloading categories', error)
+                    );
+                    if (!lists || !shouldPublish()) return;
+                    const [live, vod, series] = lists;
+                    patchState(store, {
+                        liveCategories: live,
+                        vodCategories: vod,
+                        vodCategoriesPlaylistId: ctx.playlistId,
+                        serialCategories: series,
+                    });
                 },
 
                 /**
-                 * Re-reads the already imported streams from the data source
-                 * cache without touching the import bookkeeping. Used by the
-                 * reload deferred past the initial hydration.
+                 * Re-reads the already imported streams of each `ready` type
+                 * from the data source cache without touching the import
+                 * bookkeeping. Used by the reload deferred past the initial
+                 * hydration, the daily refresh, "French only", the Firebase
+                 * restore and the web catalog update. A failed read keeps the
+                 * type's rows on screen and its `ready` state, never rejects
+                 * the promise, and is tried once more after
+                 * RELOAD_RETRY_MS unless the account changed, is
+                 * being deleted, the type left `ready` or the caller moved on
+                 * (3R-RELECTURE-RATEE-VIDE-LISTES). An account being deleted
+                 * stops the whole reload; a type no longer `ready` is skipped.
+                 * @param shouldPublishArg asked after a failed read, before
+                 * the second one and after each read; false drops that read
+                 * and the types after it (the caller moved on while it was in
+                 * flight).
                  */
                 async reloadCachedContent(
                     shouldPublishArg: () => boolean = () => true
@@ -1829,73 +1942,53 @@ export function withContent() {
                         ctx.playlistId,
                         shouldPublishArg
                     );
-                    const loadStates = store.contentLoadStateByType();
-                    // Each type on its own: one failing read must neither
-                    // skip the remaining types nor keep its own stale rows. A
-                    // failed type is emptied and set back to `idle`, so the
-                    // next visit loads it again instead of showing a gap.
-                    const failed: ContentType[] = [];
-                    if (loadStates.live === 'ready') {
-                        try {
-                            const live = (await dataSource.getContent(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                'live'
-                            )) as XtreamLiveStream[];
-                            if (!shouldPublish()) return;
+                    // Each type on its own, in turn, read once more after a
+                    // failure (readWithOneRetry): a failing read neither skips
+                    // the remaining types nor empties its own; a type whose
+                    // two reads fail keeps its rows and stays `ready`. Its
+                    // state is read live: sent back to loading meanwhile (the
+                    // account reopened, retried or hydrated again), it is left
+                    // to that load.
+                    const isReady = (type: ContentType): boolean =>
+                        store.contentLoadStateByType()[type] === 'ready';
+                    for (const type of importTypes) {
+                        if (!isReady(type)) continue;
+                        const rows = await readWithOneRetry(
+                            () =>
+                                dataSource.getContent(
+                                    ctx.playlistId,
+                                    ctx.credentials,
+                                    toStreamType(type)
+                                ),
+                            () =>
+                                shouldPublish() &&
+                                getCredentialsFromStore() !== null &&
+                                isReady(type),
+                            (error) =>
+                                logger.error(STREAM_RELOAD_ERRORS[type], error)
+                        );
+                        // Moved on, or account leaving: drop this read, stop.
+                        if (
+                            !shouldPublish() ||
+                            getCredentialsFromStore() === null
+                        )
+                            return;
+                        if (!rows || !isReady(type)) continue;
+                        if (type === 'live') {
+                            const live = rows as XtreamLiveStream[];
                             patchState(store, { liveStreams: live });
                             readChannelNamesAhead(live);
-                        } catch (error) {
-                            logger.error('Error reloading live streams', error);
-                            if (!shouldPublish()) return;
-                            patchState(store, { liveStreams: [] });
-                            failed.push('live');
-                        }
-                    }
-                    if (loadStates.vod === 'ready') {
-                        try {
-                            const vod = (await dataSource.getContent(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                'movie'
-                            )) as XtreamVodStream[];
-                            if (!shouldPublish()) return;
+                        } else if (type === 'vod') {
                             patchState(store, {
-                                vodStreams: vod,
+                                vodStreams: rows as XtreamVodStream[],
                                 vodStreamsPlaylistId: ctx.playlistId,
                             });
-                        } catch (error) {
-                            logger.error('Error reloading VOD streams', error);
-                            if (!shouldPublish()) return;
-                            patchState(store, { vodStreams: [] });
-                            failed.push('vod');
-                        }
-                    }
-                    if (loadStates.series === 'ready') {
-                        try {
-                            const series = (await dataSource.getContent(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                'series'
-                            )) as XtreamSerieItem[];
-                            if (!shouldPublish()) return;
+                        } else {
                             patchState(store, {
-                                serialStreams: series,
+                                serialStreams: rows as XtreamSerieItem[],
                                 serialStreamsPlaylistId: ctx.playlistId,
                             });
-                        } catch (error) {
-                            logger.error('Error reloading series', error);
-                            if (!shouldPublish()) return;
-                            patchState(store, { serialStreams: [] });
-                            failed.push('series');
                         }
-                    }
-                    if (failed.length > 0 && shouldPublish()) {
-                        const next = { ...store.contentLoadStateByType() };
-                        for (const type of failed) {
-                            next[type] = 'idle';
-                        }
-                        patchState(store, { contentLoadStateByType: next });
                     }
                 },
 
@@ -1920,11 +2013,38 @@ export function withContent() {
                     cachedHydrationGeneration += 1;
                     activeCachedHydrationPromises.clear();
                     warmContentPrefetch = null;
+                    typesLoadedBeforeFailure = null;
                     patchState(store, initialContentState);
                 },
             };
 
             return methods;
-        })
+        }),
+
+        /**
+         * 3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1 (fenêtre 1, 14 Dec 2026): the
+         * network back (`online`, as the film sheet does:
+         * detail-failure-watch.ts), a load that failed — or a provider out of
+         * reach — asks again once by itself, wherever the user is: on Films
+         * while only Séries failed, or away from the account. Lived in the
+         * content gate, which saw it only from the section showing the error
+         * (3R-HORS-LIGNE-PENDANT-LE-CHARGEMENT-F1). Never for a verdict of the
+         * provider (expired, inactive, too large) nor a cancelled import.
+         */
+        withHooks((store) => ({
+            onInit() {
+                if (typeof window === 'undefined') return;
+                const askAgain = (): void => {
+                    if (!store.isContentBlocked()) return;
+                    const reason = store.contentInitBlockReason() ?? 'error';
+                    if (reason !== 'error' && reason !== 'unavailable') return;
+                    void store.retryContentInitialization();
+                };
+                window.addEventListener('online', askAgain);
+                inject(DestroyRef).onDestroy(() =>
+                    window.removeEventListener('online', askAgain)
+                );
+            },
+        }))
     );
 }

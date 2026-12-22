@@ -91,3 +91,22 @@
     font-size: 12px;
     line-height: 1.5;
 }
+
+// A phone held upright (the shell's `TOUCH_PHONE_MEDIA`; 3R-TEL-FICHE-FILM-F5):
+// the mocks' posters (`--l-affiche`), 112 px as on the home page's rows; a
+// touch leaves `:hover` on: the title keeps its ink.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .similar-card {
+        flex-basis: 112px;
+    }
+
+    .similar-card:hover .similar-card__title {
+        color: var(--app-heading-color, #e7ecf3);
+    }
+
+    .similar-card,
+    .similar-card__frame,
+    .similar-card__poster {
+        width: 112px;
+    }
+}

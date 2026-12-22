@@ -59,7 +59,6 @@ describe('UnifiedCollectionPageComponent', () => {
         recentData,
         dialogService,
         snackBar,
-        workspaceViewCommands,
         router,
         setRouteParams,
         setRouteQueryParams,
@@ -623,62 +622,6 @@ describe('UnifiedCollectionPageComponent', () => {
         expect(favoritesData.removeFavorite).not.toHaveBeenCalled();
     });
 
-    it('registers a workspace command when the current view has actionable items', async () => {
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        fixture.componentInstance.allItems.set([
-            {
-                uid: 'm3u::playlist-1::one',
-                name: 'Favorite One',
-                contentType: 'live',
-                sourceType: 'm3u',
-                playlistId: 'playlist-1',
-                playlistName: 'Playlist One',
-                streamUrl: 'https://example.com/one.m3u8',
-            },
-        ]);
-        TestBed.flushEffects();
-
-        expect(workspaceViewCommands.registerCommand).toHaveBeenCalledWith(
-            expect.objectContaining({
-                id: 'unified-collection-clear-current-favorites',
-                group: 'view',
-                icon: 'delete_sweep',
-                labelKey: 'WORKSPACE.SHELL.CLEAR_FAVORITES_TYPE',
-                descriptionKey:
-                    'WORKSPACE.SHELL.COMMANDS.CLEAR_CURRENT_VIEW_DESCRIPTION',
-            })
-        );
-    });
-
-    it('unregisters the workspace command when the current view becomes empty', async () => {
-        const unregister = jest.fn();
-        workspaceViewCommands.registerCommand.mockReturnValue(unregister);
-
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        fixture.componentInstance.allItems.set([
-            {
-                uid: 'm3u::playlist-1::one',
-                name: 'Favorite One',
-                contentType: 'live',
-                sourceType: 'm3u',
-                playlistId: 'playlist-1',
-                playlistName: 'Playlist One',
-                streamUrl: 'https://example.com/one.m3u8',
-            },
-        ]);
-        TestBed.flushEffects();
-
-        fixture.componentInstance.allItems.set([]);
-        TestBed.flushEffects();
-        fixture.detectChanges();
-
-        expect(unregister).toHaveBeenCalled();
-    });
-
     it('reloads favorites when bulk clear persistence fails', async () => {
         const liveItems = [
             {
@@ -792,8 +735,9 @@ describe('UnifiedCollectionPageComponent', () => {
                 ?.textContent
         ).toContain('2001');
         expect(
-            hostFixture.componentInstance.pageComponent?.selectedDetailSeriesResume()
-                ?.episodeNumber
+            hostFixture.componentInstance.pageComponent?.[
+                'detailState'
+            ].seriesResume()?.episodeNumber
         ).toBe(1);
         hostFixture.destroy();
     });
@@ -812,7 +756,7 @@ describe('UnifiedCollectionPageComponent', () => {
                 seasonNumber: 2,
                 episodeNumber: 1,
             };
-            fixture.componentInstance.selectedDetailSeriesResume.set(
+            fixture.componentInstance['detailState'].seriesResume.set(
                 seriesResume
             );
             fixture.componentInstance.selectedDetailItem.set({

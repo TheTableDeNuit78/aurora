@@ -57,7 +57,7 @@ const regionNamesByLanguage = new Map<string, RegionNames | null>();
 
 function regionNamesIn(language: string): RegionNames | null {
     if (!regionNamesByLanguage.has(language)) {
-        let names: RegionNames | null = null;
+        let names: RegionNames | null;
         try {
             names = DisplayNamesCtor
                 ? new DisplayNamesCtor([language], {

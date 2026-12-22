@@ -12,17 +12,6 @@ import { CastCrewRowComponent } from '@iptvnator/ui/components';
 import { MockPipe } from 'ng-mocks';
 import type { M3uVodDetailComponent as M3uVodDetailComponentType } from './m3u-vod-detail.component';
 
-// The component's import chain reaches video.js through the ui/playback
-// barrel (PortalInlinePlayerComponent → WebPlayerView → VjsPlayer); the CJS
-// bundle breaks under the ESM jest environment, so it is mocked before the
-// dynamic import below evaluates the chain.
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
-}));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
-
 @Component({
     selector: 'app-portal-detail-shell',
     standalone: true,
@@ -42,6 +31,7 @@ class StubPortalDetailShellComponent {
     readonly backLabel = input<string>();
     readonly backAvailable = input(true);
     readonly playbackActive = input(false);
+    readonly underBar = input(true);
     readonly backClicked = output<void>();
     readonly closePlayerRequested = output<void>();
 }
@@ -55,11 +45,9 @@ class StubPortalInlinePlayerComponent {
     readonly playbackSessionKey = input.required<string>();
     readonly playback = input<ResolvedPortalPlayback | null>(null);
     readonly volume = input(1);
-    readonly playerOverride = input<unknown>(null);
     readonly overview = input<string | null>(null);
     readonly year = input<string | null>(null);
     readonly closed = output<void>();
-    readonly externalFallbackRequested = output<unknown>();
 }
 
 const channel = (overrides: Partial<Channel> = {}): Channel =>
@@ -109,19 +97,12 @@ describe('M3uVodDetailComponent', () => {
     const create = async (inputs: {
         channel: Channel;
         playback?: ResolvedPortalPlayback | null;
-        inlinePlayerAvailable?: boolean;
         volume?: number;
     }) => {
         fixture = TestBed.createComponent(M3uVodDetailComponent);
         fixture.componentRef.setInput('channel', inputs.channel);
         fixture.componentRef.setInput('playback', inputs.playback ?? null);
         fixture.componentRef.setInput('playbackSessionKey', 'live:p1:ch1');
-        if (inputs.inlinePlayerAvailable !== undefined) {
-            fixture.componentRef.setInput(
-                'inlinePlayerAvailable',
-                inputs.inlinePlayerAvailable
-            );
-        }
         if (inputs.volume !== undefined) {
             fixture.componentRef.setInput('volume', inputs.volume);
         }
@@ -236,14 +217,6 @@ describe('M3uVodDetailComponent', () => {
         });
 
         expect(inlinePlayerStub()?.volume()).toBe(0.35);
-    });
-
-    it('forwards the resolved engine so the player never mounts a wrong one', async () => {
-        await create({ channel: channel(), playback: playback() });
-        fixture.componentRef.setInput('playerOverride', 'html5');
-        fixture.detectChanges();
-
-        expect(inlinePlayerStub()?.playerOverride()).toBe('html5');
     });
 
     it('keeps the playback payload identical when TMDB metadata lands', async () => {
@@ -379,6 +352,16 @@ describe('M3uVodDetailComponent', () => {
         expect(component.playbackActive()).toBe(true);
     });
 
+    // C263 a: beside its player's list, the M3U sheet is not the page — it
+    // never runs under the top bar.
+    it('keeps the sheet below the top bar', async () => {
+        await create({ channel: channel() });
+        const shell = fixture.debugElement.query(
+            By.directive(StubPortalDetailShellComponent)
+        ).componentInstance as StubPortalDetailShellComponent;
+        expect(shell.underBar()).toBe(false);
+    });
+
     it('keys the hero by id and name, like the TMDB lookup', async () => {
         await create({ channel: channel() });
         const shell = fixture.debugElement.query(
@@ -460,19 +443,5 @@ describe('M3uVodDetailComponent', () => {
 
         expect(fixture.componentInstance.playbackActive()).toBe(true);
         expect(enrichMovie).toHaveBeenCalledTimes(2);
-    });
-
-    it('never mounts an inline player for external MPV/VLC users', async () => {
-        await create({
-            channel: channel(),
-            playback: playback(),
-            inlinePlayerAvailable: false,
-        });
-
-        expect(fixture.componentInstance.playbackActive()).toBe(false);
-        expect(fixture.componentInstance.canPlayInline()).toBe(false);
-        expect(
-            fixture.nativeElement.querySelector('app-portal-inline-player')
-        ).toBeNull();
     });
 });

@@ -460,6 +460,60 @@ describe('WorkspaceContextPanelComponent', () => {
         expect(getCategoryLabels(fixture)[0]).toBe('|EU| FR SOCCER PPV');
     });
 
+    it('sends to the bottom of Direct’s grouped column a country made of events only (4-10, C122 3)', () => {
+        // Hugo, 24 Nov 2026 (C122 3, « 3 oui »): the countries that have only
+        // events go to the end of Direct's column. 13 categories (more than
+        // 12): two without a label, FR ×5, DE ×4, AF ×2 — AF's channels are
+        // « AF EVENT 1 » to « 12 », one run of 12 numbers over its two
+        // categories, so each goes down in « Tout » (C155 b2) and the group
+        // made of them alone leaves the top (A to Z) for the bottom.
+        fixture.componentRef.setInput('section', 'live');
+        fixture.componentRef.setInput('showcase', true);
+        xtreamSelectedTypeContentState.set('ready');
+        const categories = [
+            { id: 1, name: 'Sports' },
+            { id: 2, name: 'Movies' },
+            ...['Info', 'Sport', 'Cinema', 'Jeunesse', 'Musique'].map(
+                (name, i) => ({ id: 10 + i, name: `FR - ${name}` })
+            ),
+            ...['Nachrichten', 'Sport', 'Kino', 'Kinder'].map((name, i) => ({
+                id: 20 + i,
+                name: `DE - ${name}`,
+            })),
+            { id: 30, name: 'AF - Events' },
+            { id: 31, name: 'AF - PPV' },
+        ];
+        xtreamCategories.set(categories);
+        xtreamLiveStreams.set([
+            ...categories
+                .filter((category) => category.id < 30)
+                .map((category) => ({
+                    title: `${category.name} HD`,
+                    category_id: category.id,
+                })),
+            ...Array.from({ length: 12 }, (_, i) => ({
+                title: `AF EVENT ${i + 1}`,
+                category_id: i < 6 ? 30 : 31,
+            })),
+        ]);
+        fixture.detectChanges();
+
+        const groups = (): (string | undefined)[] =>
+            Array.from(
+                (fixture.nativeElement as HTMLElement).querySelectorAll(
+                    '.category-group__name'
+                ),
+                (element) => element.textContent?.trim()
+            );
+        // A to Z would put AF first: it closes the column.
+        expect(groups()).toEqual(['DE', 'FR', 'AF']);
+
+        // Films keeps A to Z: no channel there goes down.
+        fixture.componentRef.setInput('section', 'vod');
+        fixture.detectChanges();
+        expect(groups()).toEqual(['AF', 'DE', 'FR']);
+    });
+
     it.each([
         // Alpha's row is already fully visible: clicking it only stops
         // any in-flight scroll at the current position (scrollTop 500).
@@ -1081,9 +1135,46 @@ describe('WorkspaceContextPanelComponent', () => {
         categoryButtons[1]?.click();
 
         expect(stalkerStore.setSelectedCategory).toHaveBeenCalledWith('7');
-        expect(stalkerStore.setPage).toHaveBeenCalledWith(0);
+        // The store's setSelectedCategory restarts a new category at page 0.
+        expect(stalkerStore.setPage).not.toHaveBeenCalled();
         expect(stalkerStore.clearSelectedItem).not.toHaveBeenCalled();
         expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the loaded pages when the Stalker category on screen is clicked again', () => {
+        // Regression (3R-E2E-ACCESSIBILITY-FOLLOWUP-INSTABLE-F1): the VOD
+        // root opens on "All categories" ('*'). Clicking it again reset the
+        // page to 0, so once the grid had appended its 2nd page the portal
+        // was asked for page 1 again and the whole grid was torn down and
+        // rebuilt — a focused card vanished under the user's Enter.
+        fixture.componentRef.setInput('context', {
+            provider: 'stalker',
+            playlistId: 'stalker-1',
+        });
+        fixture.componentRef.setInput('section', 'vod');
+        stalkerStore.getCategoryResource.set([
+            { category_id: '*', category_name: 'All movies' },
+            { category_id: '7', category_name: 'Action' },
+        ]);
+        stalkerStore.selectedCategoryId.set('*');
+        fixture.detectChanges();
+
+        const categoryButtons = Array.from(
+            fixture.nativeElement.querySelectorAll('.category-item')
+        ) as HTMLButtonElement[];
+
+        categoryButtons[0]?.click();
+
+        expect(stalkerStore.setPage).not.toHaveBeenCalled();
+        expect(stalkerStore.setSelectedCategory).toHaveBeenCalledWith('*');
+        // An open detail still closes back to the section's grid.
+        expect(stalkerStore.clearSelectedItem).toHaveBeenCalled();
+        expect(router.navigate).toHaveBeenCalledWith([
+            '/workspace',
+            'stalker',
+            'stalker-1',
+            'vod',
+        ]);
     });
 
     it('still closes the open Stalker detail when switching VOD categories', () => {

@@ -1,12 +1,16 @@
 import type { ElectronBridgeAppMenuAction } from '@iptvnator/shared/interfaces';
 import { APP_MENU_ACTION } from '@iptvnator/shared/interfaces';
 
-/** Capture menu clicks before Angular boots; only the latest pending command matters. */
+/**
+ * Capture menu clicks before Angular boots; only the latest pending command
+ * matters. « settings » is the only command since IPTVnator's « check for
+ * updates » left with its updater (C531 A).
+ */
 export function createAppMenuListener(ipc: Pick<Electron.IpcRenderer, 'on'>) {
     let pending: ElectronBridgeAppMenuAction | null = null;
     let listener: ((action: ElectronBridgeAppMenuAction) => void) | null = null;
     ipc.on(APP_MENU_ACTION, (_event, action: unknown) => {
-        if (action !== 'settings' && action !== 'check-for-updates') return;
+        if (action !== 'settings') return;
         if (listener) listener(action);
         else pending = action;
     });

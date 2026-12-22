@@ -5,6 +5,7 @@ import {
     normalizeTitle,
     releaseTagYear,
 } from '@iptvnator/shared/interfaces';
+import { withoutPartMark } from './tmdb-title-parts';
 import { TmdbSearchResult } from './tmdb.types';
 
 // Re-exported for existing consumers of the tmdb barrel
@@ -50,10 +51,16 @@ const SUBTITLE_TAGS = /(^|[\s([{])(?:vstfr|vosfr|subfr)(?=$|[\s)\]}])/gi;
  */
 const COPY_QUALITY_TAGS =
     /(^|[\s)\]}])(?:HQ|LQ)(?=\s*(?:[([{]\s*(?:19|20)\d{2}\s*[)\]}])?\s*$)/g;
+/*
+ * 3B-P1P2-RECHERCHE: the part mark after the release year (« FR - L'Odyssée du
+ * loup (2019) p1 », « … p2 »): 8 cards of the real catalogue sent it to TMDB
+ * and found nothing, 6 found without it (3 Dec 2026). Left out right after the
+ * direction marks, as `providerTitlePart` reads it, so the name a card wears
+ * keeps the mark exactly when the search drops it (`tmdb-title-parts.ts`).
+ */
 
 function searchableProviderTitle(raw: string): string {
-    return raw
-        .replace(DIRECTION_MARKS, '')
+    return withoutPartMark(raw.replace(DIRECTION_MARKS, ''))
         .replace(SUBTITLE_TAGS, '$1')
         .replace(COPY_QUALITY_TAGS, '$1')
         .replace(/\s+/g, ' ')
@@ -337,7 +344,7 @@ function resultTitles(result: TmdbSearchResult, mediaType: TmdbMediaType) {
         : [result.name, result.original_name];
 }
 
-function resultYear(
+export function resultYear(
     result: TmdbSearchResult,
     mediaType: TmdbMediaType
 ): number | null {
@@ -372,7 +379,7 @@ const YEAR_TIER_EXACT = 0;
 const YEAR_TIER_ADJACENT = 1;
 const YEAR_TIER_EARLIER_SERIES = 2;
 
-function yearEvidenceTier(
+export function yearEvidenceTier(
     year: number | null,
     wantedYear: number,
     mediaType: TmdbMediaType
@@ -415,7 +422,7 @@ export function tmdbPosterFile(
  * the provider's poster when it is TMDB's own file: one image belongs to one
  * film. Anything else stays ambiguous, null rather than a wrong title.
  */
-function partedByPoster(
+export function partedByPoster(
     tied: readonly TmdbSearchResult[],
     posterFile: string | null | undefined
 ): TmdbSearchResult | null {

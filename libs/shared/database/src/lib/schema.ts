@@ -335,29 +335,6 @@ export const playbackPositions = sqliteTable(
 // Type exports for TypeScript
 export type Playlist = typeof playlists.$inferSelect;
 export type NewPlaylist = typeof playlists.$inferInsert;
-export type AppState = typeof appState.$inferSelect;
-export type NewAppState = typeof appState.$inferInsert;
-
-export type Category = typeof categories.$inferSelect;
-export type NewCategory = typeof categories.$inferInsert;
-
-export type Content = typeof content.$inferSelect;
-export type NewContent = typeof content.$inferInsert;
-
-export type RecentlyViewed = typeof recentlyViewed.$inferSelect;
-export type NewRecentlyViewed = typeof recentlyViewed.$inferInsert;
-
-export type Favorite = typeof favorites.$inferSelect;
-export type NewFavorite = typeof favorites.$inferInsert;
-
-export type EpgChannel = typeof epgChannels.$inferSelect;
-export type NewEpgChannel = typeof epgChannels.$inferInsert;
-
-export type EpgProgramDb = typeof epgPrograms.$inferSelect;
-export type NewEpgProgramDb = typeof epgPrograms.$inferInsert;
-
-export type PlaybackPosition = typeof playbackPositions.$inferSelect;
-export type NewPlaybackPosition = typeof playbackPositions.$inferInsert;
 
 export * from './download-tables';
 
@@ -413,9 +390,6 @@ export const recordings = sqliteTable(
     })
 );
 
-export type Recording = typeof recordings.$inferSelect;
-export type NewRecording = typeof recordings.$inferInsert;
-
 // TMDB metadata cache table.
 // Two row kinds share the table, discriminated by the lookup_key prefix:
 // - 'id:<tmdbId>'                 → full TMDB details payload (JSON)
@@ -442,6 +416,3 @@ export const tmdbMetadata = sqliteTable(
         ),
     })
 );
-
-export type TmdbMetadata = typeof tmdbMetadata.$inferSelect;
-export type NewTmdbMetadata = typeof tmdbMetadata.$inferInsert;

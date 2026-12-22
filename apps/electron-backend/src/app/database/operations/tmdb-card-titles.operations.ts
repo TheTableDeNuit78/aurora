@@ -6,15 +6,32 @@ import {
     type TmdbCardPosterAnswer,
     type TmdbCardTitleCandidate,
     type TmdbCardTitleVerdict,
+    withoutDirectionMarks,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
-import { frenchContentSql } from '../content-language-filter';
+import {
+    frenchContentSql,
+    heardFrenchTitles,
+} from '../content-language-filter';
 import { selectContentFields } from './content-fields';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 import {
+    hasWordJoiner,
+    normalizeGluedSearchText,
     normalizeSearchMatchText,
     scoreNormalizedSearchText,
 } from './content-search.util';
+import {
+    matchesWithoutOriginal,
+    searchedNameRows,
+    withItsOriginalSql,
+    writeCardOriginals,
+} from './tmdb-card-originals.operations';
+import {
+    isRecentTitle,
+    RECENT_UNNAMED_TTL_MS,
+    recentTitleSql,
+} from './tmdb-card-titles-recent';
 
 /**
  * C144 a (Hugo, 25 Nov 2026 at 16:01 and 16:22): TMDB's name of each film and
@@ -39,11 +56,24 @@ const MISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
  * learnt the provider's release tag and poster are asked once again at once,
  * not 7 days later; a newer miss keeps its 7 days. Moved on to each matcher
  * change since: S2-17-hq, S2-17-ligature, S2-17-sigle (29 Nov 2026, the last
- * committed at 04:22 UTC; 214 + 10 + ≈ 15 misses of the real catalogue).
+ * committed at 04:22 UTC; 214 + 10 + ≈ 15 misses of the real catalogue), then
+ * 3B-TITRES-TMDB (3 Dec 2026, every poster and the English search: 268 + 871
+ * of the 1 988 misses of the real catalogue, measured that morning), then
+ * 3B-P1P2-RECHERCHE (4 Dec 2026, its code done at 04:28 UTC: the part mark
+ * after the year, « (2019) p1 », left out of the search — 8 misses of the real
+ * catalogue, 6 found without it, measured on 3 Dec), then
+ * 3B-TITRES-TMDB-SOUS-TITRE (7 Dec 2026, its code done at 08:44 UTC: the head
+ * before « : » or a spaced dash (« - », « – », « — »), proven by the
+ * provider's TMDB poster — the 33 misses of the real catalogue the 5th
+ * window measured on 29 Nov 2026), then 3R-AUSSI-EN-FRANCAIS-TITRE-TMDB (20
+ * Dec 2026, its code done at 02:40 UTC: a title of another language asked in
+ * its own, then by its poster — 337 of the 373 misses among the 729 names
+ * of Hugo's profile heard in French). That one also corrects wrong namesakes
+ * matched without a name (`searchedAgain`).
  * Never later than the build of the first exe that carries the change: a miss
  * that exe wrote before this instant would be asked again and again until it.
  */
-export const CARD_TITLE_MISSES_STALE_BEFORE = '2026-11-29T04:25:00.000Z';
+export const CARD_TITLE_MISSES_STALE_BEFORE = '2026-12-20T02:40:00.000Z';
 /**
  * S2-17: a provider poster taken from TMDB itself parts namesakes, over http
  * or https (`tmdbPosterFile` then reads the file out of it).
@@ -54,6 +84,21 @@ export const FRENCH_NAME_SEARCH_LIMIT = 200;
 
 function mediaTypeOf(type: 'movie' | 'series'): 'movie' | 'tv' {
     return type === 'movie' ? 'movie' : 'tv';
+}
+
+/**
+ * 3B-TITRES-TMDB-INVISIBLE: the names read, without their direction marks —
+ * the base keeps those written before; one made only of them is no name.
+ */
+function namesWithoutMarks(
+    rows: readonly { title: string; name: string }[]
+): Array<[string, string]> {
+    const names: Array<[string, string]> = [];
+    for (const row of rows) {
+        const name = withoutDirectionMarks(row.name);
+        if (name) names.push([row.title, name]);
+    }
+    return names;
 }
 
 /** Every name to wear, as [provider's name, TMDB's]; a film's wins a series'. */
@@ -70,7 +115,7 @@ export async function getTmdbCardTitles(
           AND payload IS NOT NULL
         ORDER BY media_type DESC
     `)) as { title: string; name: string }[];
-    return rows.map((row) => [row.title, row.name]);
+    return namesWithoutMarks(rows);
 }
 
 /**
@@ -80,7 +125,12 @@ export async function getTmdbCardTitles(
  * Séries read it (titles heard in French included). One row per name and type.
  * A match is asked again after 30 days, a miss after 7, as the sheet's — and a
  * miss older than the last matcher change at once. S2-17: with the provider's
- * poster when one of its rows has TMDB's own.
+ * poster when one of its rows has TMDB's own. C419 B: a match of this year or
+ * the last still without a name after 3 days, by its number
+ * (`tmdb-card-titles-recent.ts`). 3R-AUSSI-EN-FRANCAIS-TITRE-TMDB: a title
+ * heard in French and matched without a name before the last matcher change
+ * is searched again, once: 17 of those 213 were another film, which their
+ * number would only have confirmed.
  */
 export async function getTmdbCardTitleCandidates(
     db: AppDatabase,
@@ -89,10 +139,12 @@ export async function getTmdbCardTitleCandidates(
     now = Date.now()
 ): Promise<TmdbCardTitleCandidate[]> {
     const matchCutoff = new Date(now - MATCH_TTL_MS).toISOString();
+    const recentCutoff = new Date(now - RECENT_UNNAMED_TTL_MS).toISOString();
     const missCutoff = [
         new Date(now - MISS_TTL_MS).toISOString(),
         CARD_TITLE_MISSES_STALE_BEFORE,
     ].sort()[1];
+    const heard = heardFrenchTitles();
     const rows = (await db.all(sql`
         SELECT c.title AS title, c.type AS type
         FROM content AS c
@@ -107,20 +159,53 @@ export async function getTmdbCardTitleCandidates(
               WHERE t.media_type = CASE c.type WHEN 'movie' THEN 'movie' ELSE 'tv' END
                 AND t.lookup_key = ${CARD_TITLE_LOOKUP_PREFIX} || c.title
                 AND t.language = ${language}
-                AND t.fetched_at > CASE WHEN t.tmdb_id IS NULL
-                    THEN ${missCutoff} ELSE ${matchCutoff} END
+                AND t.fetched_at > CASE
+                    WHEN t.tmdb_id IS NULL THEN ${missCutoff}
+                    WHEN t.payload IS NULL
+                        AND ${recentTitleSql(sql`c.title`, now)}
+                        THEN ${recentCutoff}
+                    ELSE ${matchCutoff} END
+                ${notSearchedAgainSql(sql`c.title`, heard)}
+                ${withItsOriginalSql(sql`c.title`)}
           )
         GROUP BY c.title, c.type
         ORDER BY MAX(c.added) DESC
         LIMIT ${Math.max(0, Math.floor(limit))}
     `)) as { title: string; type: TmdbCardTitleCandidate['type'] }[];
     const posters = await providerPostersOf(db, rows);
+    const heardInFrench = new Set(heard);
+    const known = await matchesWithoutOriginal(
+        db,
+        language,
+        rows,
+        (title, match) =>
+            match.fetchedAt <= matchCutoff ||
+            (match.payload === null &&
+                match.fetchedAt <= CARD_TITLE_MISSES_STALE_BEFORE &&
+                heardInFrench.has(title)),
+        (title) => isRecentTitle(title, now)
+    );
     return rows.map(({ title, type }) => {
         const providerPoster = posters.get(`${type}|${title}`);
-        return providerPoster
-            ? { title, type, providerPoster }
-            : { title, type };
+        const tmdbId = known.get(`${type}|${title}`);
+        return {
+            title,
+            type,
+            ...(providerPoster ? { providerPoster } : {}),
+            ...(tmdbId === undefined ? {} : { tmdbId }),
+        };
     });
+}
+
+/**
+ * The candidates' test of a fresh verdict (`t`): none is for a title heard in
+ * French that was matched without a name before the last matcher change.
+ */
+function notSearchedAgainSql(title: SQL, heard: readonly string[]): SQL {
+    if (heard.length === 0) return sql``;
+    return sql`AND NOT (t.tmdb_id IS NOT NULL AND t.payload IS NULL
+                    AND t.fetched_at <= ${CARD_TITLE_MISSES_STALE_BEFORE}
+                    AND ${title} IN (SELECT value FROM json_each(${JSON.stringify(heard)})))`;
 }
 
 /**
@@ -133,7 +218,7 @@ export async function getTmdbCardTitleCandidates(
  * The unary « + » keeps SQLite off the type index, which holds nearly every
  * row, so that it walks the title index instead.
  */
-async function providerPostersOf(
+export async function providerPostersOf(
     db: AppDatabase,
     rows: ReadonlyArray<{ title: string }>
 ): Promise<Map<string, string>> {
@@ -187,8 +272,14 @@ export async function setTmdbCardTitles(
         fetchedAt,
     });
     const values = [
+        // 3B-TITRES-TMDB-INVISIBLE: the name without its direction marks;
+        // one made only of them is none. The poster is written as given.
         ...kept.map((verdict) =>
-            row(verdict, CARD_TITLE_LOOKUP_PREFIX, verdict.name)
+            row(
+                verdict,
+                CARD_TITLE_LOOKUP_PREFIX,
+                withoutDirectionMarks(verdict.name ?? '')
+            )
         ),
         ...kept
             .filter((verdict) => verdict.poster !== undefined)
@@ -213,6 +304,7 @@ export async function setTmdbCardTitles(
                 },
             });
     }
+    await writeCardOriginals(db, language, kept, fetchedAt);
     await readFrenchNamesAgain(db);
     return { success: true, saved: kept.length };
 }
@@ -284,6 +376,8 @@ export async function getTmdbCardPosters(
 interface FrenchName {
     readonly title: string;
     readonly folded: string;
+    /** Its glued form (`normalizeGluedSearchText`), when it differs. */
+    readonly glued: string | null;
 }
 
 /**
@@ -333,12 +427,31 @@ export async function providerTitlesNamedLike(
     // a name without the longest one is passed over before being split into
     // words — the same names found, 13-24 ms down to 1-3.6 for 18 615 names
     // (the bench of 25 Nov 2026 at 19:47, both ways in turn, 3 passes).
-    const longest = searchText
-        .split(' ')
-        .reduce((kept, word) => (word.length > kept.length ? word : kept), '');
+    const longestOf = (text: string) =>
+        text
+            .split(' ')
+            .reduce(
+                (kept, word) => (word.length > kept.length ? word : kept),
+                ''
+            );
+    const longest = longestOf(searchText);
+    // 3R-RECHERCHE-SANS-ACCENTS-F5: a name missed as written is compared
+    // glued too (« lhomme » → « L'Homme… »), like the provider's names.
+    const gluedSearch = normalizeGluedSearchText(searchTerm);
+    const gluedLongest = longestOf(gluedSearch);
     for (const name of await frenchNames) {
-        if (!name.folded.includes(longest)) continue;
-        const score = scoreNormalizedSearchText(name.folded, searchText);
+        let score = name.folded.includes(longest)
+            ? scoreNormalizedSearchText(name.folded, searchText)
+            : null;
+        if (
+            score === null &&
+            (name.glued !== null || gluedSearch !== searchText)
+        ) {
+            const glued = name.glued ?? name.folded;
+            score = glued.includes(gluedLongest)
+                ? scoreNormalizedSearchText(glued, gluedSearch)
+                : null;
+        }
         if (score === null) continue;
         const known = found.get(name.title);
         if (known === undefined || score < known) found.set(name.title, score);
@@ -351,18 +464,16 @@ export async function providerTitlesNamedLike(
     );
 }
 
+/** C320 b: with the matches' original titles (`tmdb-card-originals.operations.ts`). */
 async function readFrenchNames(db: AppDatabase): Promise<FrenchName[]> {
-    const rows = (await db.all(sql`
-        SELECT substr(lookup_key, ${CARD_TITLE_LOOKUP_PREFIX.length + 1}) AS title,
-               payload AS name
-        FROM tmdb_metadata
-        WHERE lookup_key LIKE ${`${CARD_TITLE_LOOKUP_PREFIX}%`}
-          AND payload IS NOT NULL
-    `)) as { title: string; name: string }[];
-    return rows.map((row) => ({
-        title: row.title,
-        folded: normalizeSearchMatchText(row.name),
-    }));
+    const rows = await searchedNameRows(db);
+    return namesWithoutMarks(rows).map(([title, name]) => {
+        const folded = normalizeSearchMatchText(name);
+        const glued = hasWordJoiner(name)
+            ? normalizeGluedSearchText(name)
+            : folded;
+        return { title, folded, glued: glued === folded ? null : glued };
+    });
 }
 
 /**

@@ -5,12 +5,10 @@ import {
     input,
     output,
 } from '@angular/core';
-import { type PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import { EpgProgramActivationEvent } from '@iptvnator/ui/epg';
 import {
     EpgProgram,
     ResolvedPortalPlayback,
-    VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import {
     DEFAULT_FAVORITES_CHANNEL_SORT_MODE,
@@ -100,7 +98,8 @@ export class StubWebPlayerViewComponent {
     readonly streamUrl = input.required<string>();
     readonly title = input('');
     readonly playback = input<ResolvedPortalPlayback | null>(null);
-    readonly playerOverride = input<VideoPlayer | null>(null);
     readonly timelineSegments = input<unknown>(null);
-    readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
+    // A tripwire: the real view lost this output (3R-LECTEURS-HTML5-SEUL-F5,
+    // U1, with its PlaybackFallbackRequest type) — emitting it must start
+    // nothing.
 }

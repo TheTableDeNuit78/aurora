@@ -50,7 +50,9 @@ export async function installXtreamUpdateWindow(
             const visible = (element: Element | null): boolean =>
                 element instanceof HTMLElement &&
                 element.getClientRects().length > 0;
-            const updated = `${title} is up to date.`;
+            // « <title> is up to date. », or « <title> is up to date: 3 new
+            // movies… » when the update brought titles (C322 A).
+            const updated = `${title} is up to date`;
             const state: State = {
                 active: false,
                 invalidReason: null,

@@ -73,9 +73,10 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
                 await setNetwork(page, false);
                 await row.click();
                 await expect(banner).toBeVisible({ timeout: 60_000 });
-                await expect(banner).toContainText(
-                    'Impossible de charger le flux'
-                );
+                // 4-27: the cause goes first. No request of the app's own
+                // answers for the channel behind it since 18 Dec 2026
+                // (3R-ENLEVER-NE-REPONDENT-PAS-F4): nothing denies the cut.
+                await expect(banner).toContainText('Pas de connexion Internet');
                 // No server answered: no HTTP code, so not « Serveur occupé ».
                 await expect(banner).not.toContainText('HTTP');
                 await page.mouse.move(8, 890);
@@ -98,7 +99,7 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
                 });
             });
 
-            await test.step('cut while it plays: a network error, then it plays again once the network is back (9b)', async () => {
+            await test.step('cut while it plays: no error, it restarts on its own and plays again once the network is back (H26-5-1b)', async () => {
                 // Chromium's offline mode leaves an open stream alone; a real
                 // cut breaks it: the provider drops it (POST /cut-live).
                 await expect
@@ -107,26 +108,31 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
                 await setNetwork(page, false);
                 const cut = await request.post(`${xtreamMockServer}/cut-live`);
                 expect(await cut.json()).toEqual({ cut: 1 });
-                await expect(banner).toBeVisible({ timeout: 60_000 });
-                // Before 9b: « n'a pas pu décoder ce flux », MPV and VLC only.
-                await expect(banner).toContainText(
-                    'Impossible de charger le flux'
-                );
-                await expect(banner).not.toContainText('décoder');
-                await expect(
-                    banner.getByTestId('playback-retry')
-                ).toBeVisible();
+                // Since H26-5-1b (ef43e7134, 27 Nov 2026), a channel that has
+                // played and is cut restarts on its own, up to
+                // LIVE_MAX_NETWORK_ATTEMPTS tries
+                // (`mpegts-live-recovery.ts:66-110`), instead of « Impossible
+                // de charger le flux » (before 9b: « n'a pas pu décoder »).
+                // The picture stops while the network is gone…
+                await expect
+                    .poll(() => advances(page), { timeout: 30_000 })
+                    .toBe(false);
+                // …and no error comes while it tries again.
+                for (let second = 0; second < 10; second += 1) {
+                    await expect(banner).toBeHidden();
+                    await page.waitForTimeout(1_000);
+                }
                 await page.mouse.move(8, 890);
                 await page.screenshot({
                     path: testInfo.outputPath('reseau-coupe-en-lecture.png'),
                 });
 
                 await setNetwork(page, true);
-                // Nobody presses « Réessayer »: the network back is enough.
-                await expect(banner).toBeHidden({ timeout: 30_000 });
+                // Nobody presses anything: the network back is enough.
                 await expect
                     .poll(() => advances(page), { timeout: 30_000 })
                     .toBe(true);
+                await expect(banner).toBeHidden();
                 await page.mouse.move(8, 890);
                 await page.screenshot({
                     path: testInfo.outputPath('reseau-revenu-en-lecture.png'),

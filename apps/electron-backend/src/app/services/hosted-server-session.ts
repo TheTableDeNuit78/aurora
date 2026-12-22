@@ -1,7 +1,4 @@
-import {
-    HOSTED_SERVER_PORT,
-    type SourceServerConnection,
-} from '@iptvnator/shared/interfaces';
+import { HOSTED_SERVER_PORT } from '@iptvnator/shared/interfaces';
 
 export const HOSTED_SERVER_LOCAL_URL = `http://127.0.0.1:${HOSTED_SERVER_PORT}`;
 
@@ -16,14 +13,6 @@ export function getHostedServerInstanceId(): string {
     return session?.instanceId ?? '';
 }
 
-export function getHostedServerAccessCode(
-    connection?: SourceServerConnection
-): string {
-    if (
-        connection &&
-        (connection.apiUrl !== HOSTED_SERVER_LOCAL_URL + '/api' ||
-            connection.instanceId !== session?.instanceId)
-    )
-        return '';
+export function getHostedServerAccessCode(): string {
     return session?.code ?? '';
 }

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HeroTrailerBackdropComponent } from '../detail-ui/hero-trailer-backdrop.component';
+import { MiniPlayerObstacles } from '../mini-player-keep-clear/mini-player-keep-clear.directive';
 import { ContentHeroComponent } from './content-hero.component';
 
 describe('ContentHeroComponent', () => {
@@ -413,6 +414,15 @@ describe('ContentHeroComponent cinematic layout', () => {
             Node.DOCUMENT_POSITION_FOLLOWING
         );
     });
+
+    it('keeps the PC mini-player clear of its buttons, one by one (« ⋯ » was under it)', () => {
+        fixture.componentRef.setInput('title', 'Black Harbor');
+        fixture.detectChanges();
+        expect(TestBed.inject(MiniPlayerObstacles).rows()).toEqual([
+            host().querySelector('.action-buttons'),
+        ]);
+    });
+
     it('lays the loading skeleton out like the loaded hero: stage height, one row of chips and actions', () => {
         fixture.componentRef.setInput('isLoading', true);
         fixture.detectChanges();
