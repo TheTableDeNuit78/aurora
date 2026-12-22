@@ -169,17 +169,14 @@ function createFakePage(
     session: FakeCdpSession,
     evaluate = browser.page.evaluate
 ) {
-    // and, getAttribute, filter and locator: the add dialog by the app's
-    // doors, « M3U URL » already ticked (openAddPlaylist), since the command
-    // palette left the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+    // focus, filter, locator and the keyboard: the palette's « Add new
+    // source » (openAddPlaylist) since R3 took "+" out of the bar.
     const control = {
-        and: () => control,
         click: async () => undefined,
         fill: async () => undefined,
         filter: () => control,
         first: () => control,
         focus: async () => undefined,
-        getAttribute: async () => 'true',
         getByRole: () => control,
         isDisabled: async () => false,
         isVisible: async () => true,
@@ -194,8 +191,6 @@ function createFakePage(
         getByRole: () => control,
         keyboard: { press: async () => undefined },
         locator: () => control,
-        // No loading screen over the page to leave (openAuroraOnceReady).
-        waitForFunction: async () => undefined,
     };
 }
 

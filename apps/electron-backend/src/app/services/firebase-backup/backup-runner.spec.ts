@@ -226,14 +226,11 @@ describe('FirebaseBackupRunner', () => {
         const from = fake.requests.length;
         const patchesBefore = patches();
         let patchesAtApply = -1;
-        let turns = 0;
         const engine = make({
             apply: (items) => {
                 patchesAtApply = patches();
                 return base.apply(items);
             },
-            // Never twice the same date: the read-back's, then the send's.
-            now: () => Date.now() + turns++,
         });
 
         await engine.start();
@@ -251,11 +248,8 @@ describe('FirebaseBackupRunner', () => {
         expect(lastGet).toBeLessThan(firstPatch);
         expect(JSON.stringify(fake.snapshot())).toContain('1234');
         await idle(engine);
-        const { lastError, lastReadBackAt, lastSuccessAt } = engine.status();
-        expect(lastError).toBeNull();
-        // The read-back keeps its own date: the send moved the other only.
-        expect(lastReadBackAt).toEqual(expect.any(Number));
-        expect(lastReadBackAt).toBeLessThan(Number(lastSuccessAt));
+        expect(engine.status().lastError).toBeNull();
+        expect(engine.status().lastSuccessAt).not.toBeNull();
     });
 
     it('starts one engine when started twice', async () => {
@@ -325,7 +319,6 @@ describe('FirebaseBackupRunner', () => {
         await engine.start();
         expect(engine.status().state).toBe('restoring');
         expect(engine.status().lastError).toBe('offline');
-        expect(engine.status().lastReadBackAt).toBeUndefined();
         await pause(60);
         expect(patches()).toBe(0);
         expect(base.marks.size).toBe(1);
@@ -374,13 +367,10 @@ describe('FirebaseBackupRunner', () => {
         expect(fake.requests.length).toBe(after);
         expect(base.marks.size).toBe(1);
 
-        // Signed in again, the service starts a new engine: what waited leaves.
         config = { ...config, session };
-        engine.stop();
-        const next = make();
-        await next.start();
+        await engine.signedIn();
         await waitFor(() => base.marks.size === 0);
-        expect(next.status().state).toBe('ready');
+        expect(engine.status().state).toBe('ready');
     });
 
     it('asks for the backup password when the key does not open the backup', async () => {
@@ -755,19 +745,13 @@ describe('FirebaseBackupRunner', () => {
             for (const kind of UNDER_AN_ACCOUNT)
                 expect(NOT_UNDER_AN_ACCOUNT).not.toContain(kind);
             expect(apply).toHaveBeenCalledTimes(applies + 1);
-            // The 2nd argument: the clock's offset (3R-FIREBASE-HORLOGE).
-            expect(apply).toHaveBeenCalledWith(
-                [
-                    expect.objectContaining({
-                        kind: 'position',
-                        key: k(ACCOUNT_B, 'vod', '202'),
-                        value: expect.objectContaining({
-                            position_seconds: 777,
-                        }),
-                    }),
-                ],
-                expect.any(Number)
-            );
+            expect(apply).toHaveBeenCalledWith([
+                expect.objectContaining({
+                    kind: 'position',
+                    key: k(ACCOUNT_B, 'vod', '202'),
+                    value: expect.objectContaining({ position_seconds: 777 }),
+                }),
+            ]);
             expect(checked).toEqual([[], NOT_UNDER_AN_ACCOUNT]);
             expect(engine.status().state).toBe('ready');
             expect(engine.status().lastError).toBeNull();
@@ -950,10 +934,9 @@ describe('FirebaseBackupRunner', () => {
             engine.catalogImported();
             await waitFor(() => checked.length === 2);
 
-            expect(apply).toHaveBeenLastCalledWith(
-                [expect.objectContaining({ key: k(ACCOUNT_B, 'vod', '202') })],
-                expect.any(Number)
-            );
+            expect(apply).toHaveBeenLastCalledWith([
+                expect.objectContaining({ key: k(ACCOUNT_B, 'vod', '202') }),
+            ]);
         });
 
         it('a signal during the start read-back is looked at once it ended', async () => {
@@ -969,10 +952,9 @@ describe('FirebaseBackupRunner', () => {
             await pause(50);
 
             expect(checked).toEqual([[], NOT_UNDER_AN_ACCOUNT]);
-            expect(apply).toHaveBeenLastCalledWith(
-                [expect.objectContaining({ key: k(ACCOUNT_B, 'vod', '202') })],
-                expect.any(Number)
-            );
+            expect(apply).toHaveBeenLastCalledWith([
+                expect.objectContaining({ key: k(ACCOUNT_B, 'vod', '202') }),
+            ]);
         });
 
         it('an account read while items still waited for its catalog is read once more, then no more', async () => {
@@ -1117,7 +1099,7 @@ describe('FirebaseBackupRunner', () => {
             let openGate: () => void = () => undefined;
             let positionRead = false;
             /** The PC's own row, as `applyBackupItems` writes it. */
-            let pc: unknown;
+            let pc: unknown = null;
             apply = jest.fn((items: readonly RemoteBackupItem[]) => {
                 for (const item of items) {
                     if (item.kind !== 'position' || item.key !== KEY) continue;
@@ -1152,6 +1134,7 @@ describe('FirebaseBackupRunner', () => {
             });
             // Firebase has the position at t1 (1001)...
             base.put('position', KEY, position(1111));
+            pc = position(1111);
             engine.changed();
             await waitFor(() => base.marks.size === 0);
             // ...the PC at t2 (1002), its mark waiting.

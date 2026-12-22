@@ -2,8 +2,6 @@ import {
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
     HOSTED_MIRROR_HEADER,
-} from '@iptvnator/shared/interfaces';
-import {
     auroraHomeHiddenMarksOf,
     auroraHomeHiddenPass,
     auroraHomeHiddenWrite,
@@ -12,7 +10,7 @@ import {
     type AuroraHomeHiddenMarks,
     type AuroraHomeHiddenMemory,
     type AuroraHomeHiddenState,
-} from '@iptvnator/shared/interfaces/aurora-sync';
+} from '@iptvnator/shared/interfaces';
 
 /**
  * C277 b1 (Hugo, 1 Dec 2026 18:31): « Retirer de ton accueil » of the PC's
@@ -190,8 +188,8 @@ export interface HomeHiddenLane {
  * accueil et le voir disparaitre sur pc c'est un long alors que pour
  * historique c'est rapide »): « Retirer » — the phone's, and the PC's own
  * seen by the watcher — runs its pass alone and at once, instead of after
- * the accounts and the views of a whole mirror pass, and after the end of
- * the pass in flight. One pass at a time: the mirror pass
+ * the accounts, the views and the ⚠ titles of a whole mirror pass, and
+ * after the end of the pass in flight. One pass at a time: the mirror pass
  * joins it too, so two passes never share the memory.
  */
 export function createHomeHiddenLane(

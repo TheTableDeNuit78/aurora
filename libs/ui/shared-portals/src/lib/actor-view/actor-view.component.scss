@@ -60,7 +60,7 @@
     --surface-bg: #0e0e12;
     --actor-soft: #b6b6c4;
     --actor-faint: #8b8b94;
-    --actor-chosen-bg: var(--app-chosen-bg);
+    --actor-chosen-bg: linear-gradient(120deg, #6a5cff, #9d5cff);
     --actor-chosen-ink: #fff;
     --actor-iptv: #957bff;
     --actor-iptv-line: rgba(149, 123, 255, 0.55);
@@ -122,16 +122,6 @@
     // sheets and the home page. The page does not run under the top bar: its
     // track starts at the pane's top.
     @include scrollbar.page();
-
-    // Placed by the phone's sheet only; nothing on the PC.
-    &__bar-mark {
-        height: 1px;
-        left: 0;
-        pointer-events: none;
-        position: absolute;
-        top: 0;
-        width: 1px;
-    }
 
     &__loading {
         align-items: center;

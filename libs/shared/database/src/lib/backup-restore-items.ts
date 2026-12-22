@@ -5,23 +5,11 @@ import { applyBackupSetting, backupSettingsBefore } from './backup-kind-setting'
 import type { BackupSettingsBefore } from './backup-kind-setting';
 import { afterBackupApply, backupKindModule } from './backup-kinds';
 import {
-    markBackupSettingsAgain,
-    mergeBackupSetting,
-} from './backup-setting-merge';
-import {
     BACKUP_ACCOUNT_COLUMNS,
     BACKUP_OUTBOX_TABLE,
     backupKeyParts,
 } from './backup-outbox';
 import type { BackupKind } from './backup-outbox';
-import {
-    FAVORITE_COLUMNS,
-    POSITION_COLUMNS,
-    normalized,
-    q,
-    sameColumns,
-    type Bindable,
-} from './backup-restore-columns';
 
 /**
  * 3R-FIREBASE: the backup read back at start-up, applied to the base.
@@ -32,9 +20,8 @@ import {
  * restore never overwrites an item that is newer on the PC.
  *
  * For each remote item (a value or a `deleted` trace, with its `at`):
- * - a mark of the outbox for the same item, changed at or after `at` (its
- *   date read by Firebase's clock, `localClockOffsetMs`): the PC keeps its
- *   own (its change has not left yet, and it is newer);
+ * - a mark of the outbox for the same item, changed at or after `at`: the
+ *   PC keeps its own (its change has not left yet, and it is newer);
  * - else the remote one is written, only when it differs from the row;
  * - the children of an account deleted remotely come back only when they
  *   changed after that deletion;
@@ -77,6 +64,72 @@ export interface BackupRestoreResult {
 
 type Outcome = keyof BackupRestoreResult;
 
+const FAVORITE_COLUMNS: readonly string[] = [
+    'type',
+    'xtream_id',
+    'title',
+    'poster_url',
+    'backdrop_url',
+    'tmdb_id',
+    'release_year',
+    'original_title',
+    'identity_conflict',
+    'added_at',
+    'position',
+];
+
+const POSITION_COLUMNS: readonly string[] = [
+    'content_type',
+    'content_xtream_id',
+    'series_xtream_id',
+    'season_number',
+    'episode_number',
+    'position_seconds',
+    'duration_seconds',
+    'updated_at',
+];
+
+/** NOT NULL columns with a default: a missing field takes the default. */
+const DEFAULTS: Readonly<Record<string, number>> = {
+    identity_conflict: 0,
+    position_seconds: 0,
+};
+
+/** What Firebase can hand back, made fit for SQLite (no Buffer here: the web compiles this lib). */
+type Bindable = string | number | null;
+
+function bindable(value: unknown): Bindable {
+    if (value === undefined || value === null) return null;
+    if (typeof value === 'boolean') return value ? 1 : 0;
+    if (typeof value === 'string' || typeof value === 'number') return value;
+    return JSON.stringify(value);
+}
+
+function normalized(
+    value: BackupItemValue,
+    columns: readonly string[]
+): Record<string, Bindable> {
+    const out: Record<string, Bindable> = {};
+    for (const column of columns) {
+        const given = bindable(value[column]);
+        out[column] =
+            given === null && column in DEFAULTS ? DEFAULTS[column] : given;
+    }
+    return out;
+}
+
+function sameColumns(
+    local: BackupItemValue,
+    remote: Record<string, Bindable>,
+    columns: readonly string[]
+): boolean {
+    for (const column of columns) {
+        if ((local[column] ?? null) !== remote[column]) return false;
+    }
+    return true;
+}
+
+const q = (column: string): string => `"${column}"`;
 const markId = (kind: string, key: string): string => `${kind}:${key}`;
 const MAX_SEQ_SQL = `SELECT COALESCE(MAX(seq), 0) AS seq FROM ${BACKUP_OUTBOX_TABLE}`;
 
@@ -84,13 +137,7 @@ export function applyBackupItems(
     sqliteDb: Database.Database,
     items: readonly RemoteBackupItem[],
     /** Each kind written at least once, after the transaction committed. */
-    onAppliedKinds?: (kinds: ReadonlySet<string>) => void,
-    /**
-     * 3R-FIREBASE-HORLOGE (C409 B): what to add to a date of this PC's clock
-     * (a mark's `changed_at`) to read it as Firebase's, as the sender stamps
-     * it (`backup-clock.ts`); 0 when not measured.
-     */
-    localClockOffsetMs = 0
+    onAppliedKinds?: (kinds: ReadonlySet<string>) => void
 ): BackupRestoreResult {
     const result: BackupRestoreResult = {
         applied: 0,
@@ -122,8 +169,6 @@ export function applyBackupItems(
     for (const item of items) if (item.kind !== 'account') ordered.push(item);
 
     let localMarks = new Map<string, number>();
-    /** Merged lists this PC holds more of: they leave again (3R-FIREBASE-VIDER-ACCUEIL-F5). */
-    let resend: string[] = [];
     /** T3: what this PC had before this read-back wrote anything. */
     let settingsBefore: BackupSettingsBefore = { app: false, names: new Set() };
 
@@ -361,19 +406,8 @@ export function applyBackupItems(
             if (deletedAt !== undefined && item.at <= deletedAt)
                 return 'ignored';
         }
-        // 3R-FIREBASE-VIDER-ACCUEIL-F5: a merged list merges whatever its
-        // date — a change of this PC not sent yet stays in it, and leaves.
-        if (item.kind === 'setting') {
-            const merged = mergeBackupSetting(sqliteDb, item);
-            if (merged !== null) {
-                if (merged.resend) resend.push(item.key);
-                return merged.outcome;
-            }
-        }
         const localAt = localMarks.get(markId(item.kind, item.key));
-        // Both dates by Firebase's clock: the remote one as stamped.
-        if (localAt !== undefined && localAt + localClockOffsetMs >= item.at)
-            return 'kept';
+        if (localAt !== undefined && localAt >= item.at) return 'kept';
         if (item.kind === 'setting')
             return applyBackupSetting(sqliteDb, item, settingsBefore);
         if (module !== undefined) return module.apply(sqliteDb, item);
@@ -408,7 +442,6 @@ export function applyBackupItems(
     const all = sqliteDb.transaction((): ReadonlySet<string> => {
         const before = (stmt(MAX_SEQ_SQL).get() as { seq: number }).seq;
         localMarks = new Map<string, number>();
-        resend = [];
         settingsBefore = backupSettingsBefore(sqliteDb);
         const marks = stmt(
             `SELECT kind, item_key, changed_at FROM ${BACKUP_OUTBOX_TABLE}`
@@ -430,7 +463,6 @@ export function applyBackupItems(
         const kinds = afterBackupApply(sqliteDb, applied);
         // The marks the triggers posted while restoring.
         stmt(`DELETE FROM ${BACKUP_OUTBOX_TABLE} WHERE seq > ?`).run(before);
-        markBackupSettingsAgain(sqliteDb, resend);
         return kinds;
     });
     const appliedKinds = all();

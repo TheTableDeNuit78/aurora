@@ -117,6 +117,28 @@ export class WindowCloseGuard {
     }
 
     /**
+     * Atomically replaces pending closes with one close bypass. Used for
+     * the self-updater's `quitAndInstall()`: on macOS it closes the windows
+     * *before* `before-quit` fires, so an intercepted close would downgrade
+     * the install into a plain window close and abandon the update. The user
+     * explicitly asked to install, so that close must win. Called inside
+     * install IPC immediately before quitAndInstall, never by the renderer.
+     */
+    allowNextClose(): void {
+        this.pendingIntent = null;
+        this.bypassClose = true;
+    }
+
+    /**
+     * Revokes an unused {@link allowNextClose} when the quit it prepared
+     * never started (`quitAndInstall()` failed synchronously). Left armed,
+     * the stale bypass would let the next genuine close skip the guard.
+     */
+    revokeAllowedClose(): void {
+        this.bypassClose = false;
+    }
+
+    /**
      * Renderer verdict: safe to leave (settings saved or discarded). Replays
      * the intercepted intent with the guard bypassed for exactly one close.
      */

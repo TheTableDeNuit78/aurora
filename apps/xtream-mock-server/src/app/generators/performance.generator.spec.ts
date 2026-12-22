@@ -59,14 +59,7 @@ type DispatchResult = {
     jsonCalls: number;
     statusCode: number;
 };
-/**
- * The performance portal, built inside the test that reads it (code run in a
- * beforeAll is attributed to no test).
- */
-function buildInitialPortal(): PortalData {
-    dataStore.resetAll();
-    return dataStore.getPortalData(USERNAME, PASSWORD);
-}
+let initialPortal!: PortalData;
 function setFakerAccess(enabled: boolean): void {
     const fakerModule = jest.requireMock('@faker-js/faker') as {
         setFakerAccessForTesting(value: boolean): void;
@@ -141,10 +134,12 @@ function expectOneThousandItemsPerCategory(
 }
 
 describe('performance Xtream fixture', () => {
-    afterEach(() => {
+    beforeAll(() => {
         dataStore.resetAll();
+        initialPortal = dataStore.getPortalData(USERNAME, PASSWORD);
     });
     afterAll(() => {
+        dataStore.resetAll();
         setFakerAccess(false);
     });
     it('selects the committed performance scenario', () => {
@@ -164,7 +159,6 @@ describe('performance Xtream fixture', () => {
     });
 
     it('contains exactly 100 categories and 100,000 catalog items', () => {
-        const initialPortal = buildInitialPortal();
         expect([
             initialPortal.liveCategories.length,
             initialPortal.vodCategories.length,
@@ -179,7 +173,6 @@ describe('performance Xtream fixture', () => {
     });
 
     it('uses unique item IDs and valid category references', () => {
-        const initialPortal = buildInitialPortal();
         const itemIds = [
             ...initialPortal.liveStreams.map((item) => item.stream_id),
             ...initialPortal.vodStreams.map((item) => item.stream_id),
@@ -213,7 +206,6 @@ describe('performance Xtream fixture', () => {
     });
 
     it('rebuilds a distinct portal to the identical byte count and SHA-256', () => {
-        const initialPortal = buildInitialPortal();
         const source = readFileSync(
             `${__dirname}/performance.generator.ts`,
             'utf8'
@@ -301,7 +293,6 @@ describe('performance Xtream fixture', () => {
     });
 
     it('uses numeric fixed-epoch semantics for catalog timestamps', () => {
-        const initialPortal = buildInitialPortal();
         const firstSeries = initialPortal.seriesItems[0];
 
         expect(initialPortal.liveStreams[0].added).toBe('1767225600');

@@ -1,7 +1,7 @@
 import type { WritableSignal } from '@angular/core';
 import type { MatSnackBar } from '@angular/material/snack-bar';
 import type { TranslateService } from '@ngx-translate/core';
-import type { Logger } from '@iptvnator/portal/shared/util';
+import type { Logger, PortalPlayer } from '@iptvnator/portal/shared/util';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 
 /** The detail page as the owner of its inline player: it tracks its own request ids. */
@@ -14,10 +14,15 @@ interface StalkerCatalogVodPlaybackHost {
     playbackOwnerKey(): string;
     playbackSessionKey(): string;
     readonly inlinePlayback: WritableSignal<ResolvedPortalPlayback | null>;
+    closeInlinePlayer(): void;
 }
 
 interface StalkerCatalogVodPlaybackDeps {
     readonly resolvePlayback: () => Promise<ResolvedPortalPlayback>;
+    readonly portalPlayer: Pick<
+        PortalPlayer,
+        'isEmbeddedPlayer' | 'openResolvedPlayback'
+    >;
     /** Clears the inline position writer for the playback about to mount. */
     readonly resetPositionWriter: () => void;
     readonly logger: Pick<Logger, 'error'>;
@@ -27,16 +32,18 @@ interface StalkerCatalogVodPlaybackDeps {
 
 /**
  * Play/Resume of the movie on the routed catalog detail: resolves the
- * stream and mounts it in the inline player, unless the page moved on or a
- * newer start took over while the portal answered.
+ * stream and hands it to the inline or the configured player, unless the
+ * page moved on or a newer start took over while the portal answered.
  */
 export async function startStalkerCatalogVodPlayback(
     host: StalkerCatalogVodPlaybackHost,
     deps: StalkerCatalogVodPlaybackDeps
 ): Promise<void> {
     const requestId = ++host.playbackRequestId;
+    const sessionKey = host.playbackSessionKey();
     const ownerKey = host.playbackOwnerKey();
-    if (!host.playbackSessionKey()) return;
+    const usesEmbeddedPlayer = deps.portalPlayer.isEmbeddedPlayer();
+    if (usesEmbeddedPlayer && !sessionKey) return;
 
     const startId = host.pendingStart.begin(ownerKey);
     try {
@@ -49,7 +56,13 @@ export async function startStalkerCatalogVodPlayback(
         }
 
         deps.resetPositionWriter();
-        host.inlinePlayback.set(playback);
+        if (usesEmbeddedPlayer) {
+            host.inlinePlayback.set(playback);
+            return;
+        }
+
+        host.closeInlinePlayer();
+        void deps.portalPlayer.openResolvedPlayback(playback, true);
     } catch (error) {
         if (
             requestId !== host.playbackRequestId ||

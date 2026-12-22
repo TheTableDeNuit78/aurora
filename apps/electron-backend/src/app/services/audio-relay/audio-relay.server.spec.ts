@@ -159,32 +159,6 @@ describe('AudioRelayServer', () => {
         }
     );
 
-    it.each([
-        ['?audio=1', '0:a:1?'],
-        ['?start=40&audio=0', '0:a:0?'],
-        // Not a track: the relay keeps its own choice, every one.
-        ['?audio=32', '0:a?'],
-        ['?audio=-1', '0:a?'],
-        ['?audio=a', '0:a?'],
-    ])(
-        'C416 A: the phone asks for one sound track — %s maps %s',
-        async (query, map) => {
-            const { server, processes } = setup({ everyAudioTrack: true });
-            current = server;
-            const opened = await server.open(SOURCE, 1);
-            const pending = openStream(`${opened?.url}${query}`);
-            await waitFor(() => processes.length === 1);
-            const args = processes[0].args;
-            const maps = args.filter((_arg, at) => args[at - 1] === '-map');
-            expect(maps).toEqual(['0:v:0?', map]);
-            processes[0].stdout.end('x');
-            processes[0].emit('close', 0);
-            await (
-                await pending
-            ).body;
-        }
-    );
-
     it('answers 502 when ffmpeg stops before its first byte, so the element raises an error', async () => {
         const { server, processes } = setup();
         current = server;
@@ -441,10 +415,6 @@ describe('AudioRelayServer.inspect', () => {
         // What the DLNA TV's MPEG-TS length is made of (`audio-relay-ts.ts`).
         expect(details.bitRateKbps).toBe(4012);
         expect(details.video).toBe('hevc');
-        // C416 A: and its sound tracks, for the phone's menu « Langue ».
-        expect(details.audioTracks).toEqual([
-            { index: 0, language: 'fre', title: '' },
-        ]);
 
         const live = server.inspectDetails(SOURCE);
         await waitFor(() => processes.length === 2);
@@ -461,7 +431,6 @@ describe('AudioRelayServer.inspect', () => {
             durationSeconds: null,
             bitRateKbps: null,
             video: 'h264',
-            audioTracks: [{ index: 0, language: 'fra', title: '' }],
         });
     });
 
@@ -1204,7 +1173,6 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
             durationSeconds: null,
             bitRateKbps: null,
             video: 'h264',
-            audioTracks: [{ index: 0, language: '', title: '' }],
         });
     });
 
@@ -1222,7 +1190,6 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
             bitRateKbps: null,
             video: 'h264',
             subtitles: [FRE, SDH],
-            audioTracks: [{ index: 0, language: '', title: '' }],
         });
 
         const refused = relay.inspectDetails(SOURCE);
@@ -1233,7 +1200,5 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
         const unread = await refused;
         expect(unread.verdict).toBe('unknown');
         expect(unread).not.toHaveProperty('subtitles');
-        // C416 A: nothing read, nothing to name — the phone asks again.
-        expect(unread).not.toHaveProperty('audioTracks');
     });
 });

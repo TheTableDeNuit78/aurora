@@ -5,6 +5,7 @@ import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
+    PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import {
     XtreamStore,
@@ -19,7 +20,6 @@ import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
 import type {
     ExternalPlayerSession,
-    ResolvedPortalPlayback,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
@@ -48,8 +48,17 @@ function seriesView(seriesId: number): XtreamSerieDetailsView {
     } as unknown as XtreamSerieDetailsView;
 }
 
+const opened = {
+    id: 'mpv-1',
+    player: 'mpv',
+    status: 'opened',
+} as ExternalPlayerSession;
+
 /** The series on screen; the component feeds it from the store. */
 const selectedItem = signal<XtreamSerieDetailsView | null>(null);
+const isEmbeddedPlayer = jest.fn();
+const openResolvedPlayback = jest.fn();
+const openExternalPlayback = jest.fn();
 const savePlaybackPosition = jest.fn();
 /** « Compte plein »: `true` — this app reads from the account, no question. */
 const beforeStart = jest.fn();
@@ -65,6 +74,9 @@ beforeEach(() => {
     tvCast.available = false;
     beforeStart.mockReturnValue(true);
     selectedItem.set(seriesView(103));
+    isEmbeddedPlayer.mockReturnValue(false);
+    openResolvedPlayback.mockResolvedValue(undefined);
+    openExternalPlayback.mockResolvedValue(undefined);
     savePlaybackPosition.mockResolvedValue(undefined);
 });
 
@@ -99,6 +111,14 @@ function createPage(
                 useValue: { savePlaybackPosition },
             },
             {
+                provide: PORTAL_PLAYER,
+                useValue: {
+                    isEmbeddedPlayer,
+                    openResolvedPlayback,
+                    openExternalPlayback,
+                },
+            },
+            {
                 provide: PORTAL_EXTERNAL_PLAYBACK,
                 useValue: { activeSession, closeSession },
             },
@@ -121,61 +141,73 @@ function createPage(
     return service;
 }
 
-describe('episode playback headers', () => {
-    it('carries the playlist headers into the app player and the next episode', async () => {
-        const service = createPage({
-            id: 'xtream-1',
-            userAgent: 'SyntheticPlayer/1.0',
-            referrer: 'https://portal.example/player',
-            origin: 'https://portal.example',
-        });
-        const headers = {
-            userAgent: 'SyntheticPlayer/1.0',
-            referer: 'https://portal.example/player',
-            origin: 'https://portal.example',
-        };
+/** Lets the launch chain and the launch bookkeeping run their microtasks. */
+const flush = () => new Promise((resolve) => setTimeout(resolve));
 
-        await service.playEpisode(episode(1001));
-        expect(service.inlinePlayback()).toEqual(
-            expect.objectContaining(headers)
-        );
-        service.playNextEpisode();
-        expect(service.inlinePlayback()).toEqual(
-            expect.objectContaining({
-                ...headers,
-                contentInfo: expect.objectContaining({
-                    contentXtreamId: 1002,
-                }),
-            })
-        );
-    });
+/** Launches a test may have left open; see the `afterEach`. */
+const heldLaunches: Array<() => void> = [];
+
+/** Keeps the next launch through `open` unsettled until the returned function is called. */
+function holdLaunch(
+    open: jest.Mock
+): (session?: ExternalPlayerSession) => void {
+    let settle!: (session?: ExternalPlayerSession) => void;
+    open.mockReturnValueOnce(
+        new Promise<ExternalPlayerSession | void>(
+            (resolve) => (settle = resolve)
+        )
+    );
+    heldLaunches.push(() => settle());
+    return settle;
+}
+
+// The launch chain is module state: a launch a failed test left open would
+// keep the owner pending and hold up every later test's launch.
+afterEach(async () => {
+    heldLaunches.splice(0).forEach((release) => release());
+    await flush();
 });
 
-// 3R-LECTEURS-HTML5-SEUL-F5: the page neither opens MPV or VLC nor closes a
-// session opened elsewhere — only « Sur la télé » (EN PAUSE) makes room.
-describe('episode start beside an MPV or VLC session', () => {
-    it('leaves an MPV session of this series opened elsewhere alone', async () => {
-        activeSession.set({
-            id: 'mpv-1',
-            player: 'mpv',
-            status: 'playing',
-            streamUrl: 'http://xtream.example/series/1001.mp4',
-            contentInfo: {
-                playlistId: 'xtream-1',
-                contentXtreamId: 1001,
-                contentType: 'episode',
-                seriesXtreamId: 103,
-            },
-        } as ExternalPlayerSession);
-        const service = createPage();
+describe('episode playback headers', () => {
+    it.each(['inline', 'mpv', 'vlc'] as const)(
+        'carries the playlist headers into %s playback and the next episode',
+        async (target) => {
+            const service = createPage({
+                id: 'xtream-1',
+                userAgent: 'SyntheticPlayer/1.0',
+                referrer: 'https://portal.example/player',
+                origin: 'https://portal.example',
+            });
+            isEmbeddedPlayer.mockReturnValue(target === 'inline');
+            const player = target === 'inline' ? undefined : target;
+            const headers = {
+                userAgent: 'SyntheticPlayer/1.0',
+                referer: 'https://portal.example/player',
+                origin: 'https://portal.example',
+            };
 
-        await service.playEpisode(episode(1002));
-
-        expect(service.inlinePlayback()?.contentInfo).toEqual(
-            expect.objectContaining({ contentXtreamId: 1002 })
-        );
-        expect(closeSession).not.toHaveBeenCalled();
-    });
+            await service.playEpisode(episode(1001), player);
+            if (target === 'inline') {
+                expect(service.inlinePlayback()).toEqual(
+                    expect.objectContaining(headers)
+                );
+                service.playNextEpisode();
+                expect(service.inlinePlayback()).toEqual(
+                    expect.objectContaining({
+                        ...headers,
+                        contentInfo: expect.objectContaining({
+                            contentXtreamId: 1002,
+                        }),
+                    })
+                );
+            } else {
+                expect(openExternalPlayback).toHaveBeenCalledWith(
+                    expect.objectContaining(headers),
+                    target
+                );
+            }
+        }
+    );
 });
 
 // « Compte plein » (C97, Hugo, 20 Nov 2026 at 20:49: « les 3 taches sont des
@@ -190,6 +222,8 @@ describe('episode start on a full account', () => {
         return (go: boolean) => answer(go);
     }
 
+    beforeEach(() => isEmbeddedPlayer.mockReturnValue(true));
+
     it('asks before the history or the player change; Annuler keeps both', async () => {
         const answer = sheet();
         const service = createPage();
@@ -197,8 +231,7 @@ describe('episode start on a full account', () => {
         const started = service.playEpisode(episode(1001));
         expect(beforeStart).toHaveBeenCalledWith(
             { id: 'xtream-1' },
-            'http://xtream.example/series/1001.mp4',
-            { still: expect.any(Function) }
+            'http://xtream.example/series/1001.mp4'
         );
         expect(service.inlinePlayback()).toBeNull();
         expect(defer).not.toHaveBeenCalled();
@@ -223,128 +256,17 @@ describe('episode start on a full account', () => {
         expect(beforeStart).toHaveBeenCalledTimes(1);
     });
 
-    it('plays nothing when the answer comes after the page moved on to another series', async () => {
+    it('keeps the newer episode when an older answer comes late', async () => {
         const answer = sheet();
         const service = createPage();
-        const started = service.playEpisode(episode(1001));
-        selectedItem.set(seriesView(104));
-        service.resetForNewSeries();
+        const first = service.playEpisode(episode(1001));
+        // The next one goes at once (this app reads from the account now).
+        service.playEpisode(episode(1002));
         answer(true);
-        await started;
-        expect(service.inlinePlayback()).toBeNull();
-        expect(
-            TestBed.inject(PlaybackHistoryGate).defer
-        ).not.toHaveBeenCalled();
-    });
-
-    it('plays nothing when the answer comes after the page is gone', async () => {
-        const answer = sheet();
-        const service = createPage();
-        const defer = TestBed.inject(PlaybackHistoryGate).defer;
-        const started = service.playEpisode(episode(1001));
-        // Leaving the page destroys its services: their visit is over.
-        TestBed.resetTestingModule();
-        answer(true);
-        await started;
-        expect(service.inlinePlayback()).toBeNull();
-        expect(defer).not.toHaveBeenCalled();
-    });
-
-    // 3R-EPISODE-ROND-DEMARRAGE-F4 (C507 B): the row of the episode whose
-    // start waits spins — on the sheet, then on its first picture.
-    describe('the row that spins while the episode starts', () => {
-        it('spins while the sheet asks; « Annuler » stops it', async () => {
-            const answer = sheet();
-            const service = createPage();
-            const started = service.playEpisode(episode(1001));
-            expect(service.startingEpisodeId()).toBe(1001);
-            answer(false);
-            await started;
-            expect(service.startingEpisodeId()).toBeNull();
-            expect(service.inlinePlayback()).toBeNull();
-        });
-
-        it('spins on after « Lancer quand même » until the first picture of that very playback', async () => {
-            const answer = sheet();
-            const service = createPage();
-            const started = service.playEpisode(episode(1001));
-            answer(true);
-            await started;
-            const playback = service.inlinePlayback();
-            expect(playback?.contentInfo).toEqual(
-                expect.objectContaining({ contentXtreamId: 1001 })
-            );
-            expect(service.startingEpisodeId()).toBe(1001);
-
-            // Another playback's picture (an older one, late) ends nothing.
-            service.handleInlinePlaybackStarted({
-                ...(playback as ResolvedPortalPlayback),
-            });
-            expect(service.startingEpisodeId()).toBe(1001);
-            service.handleInlinePlaybackStarted(
-                playback as ResolvedPortalPlayback
-            );
-            expect(service.startingEpisodeId()).toBeNull();
-        });
-
-        it('stops when the player fails before its first picture', async () => {
-            const answer = sheet();
-            const service = createPage();
-            const started = service.playEpisode(episode(1001));
-            answer(true);
-            await started;
-            expect(service.startingEpisodeId()).toBe(1001);
-            service.handleInlinePlaybackFailed();
-            expect(service.startingEpisodeId()).toBeNull();
-        });
-
-        it('never spins for a start that asks nothing: it plays in the same tick', () => {
-            const service = createPage();
-            service.playEpisode(episode(1001));
-            expect(service.inlinePlayback()?.contentInfo).toEqual(
-                expect.objectContaining({ contentXtreamId: 1001 })
-            );
-            expect(service.startingEpisodeId()).toBeNull();
-        });
-
-        it('gives way to a newer start and keeps it, an older answer brings the older one back nowhere', async () => {
-            const answer = sheet();
-            const service = createPage();
-            const first = service.playEpisode(episode(1001));
-            expect(service.startingEpisodeId()).toBe(1001);
-            service.playEpisode(episode(1002));
-            expect(service.startingEpisodeId()).toBeNull();
-            answer(true);
-            await first;
-            expect(service.startingEpisodeId()).toBeNull();
-            expect(service.inlinePlayback()?.contentInfo).toEqual(
-                expect.objectContaining({ contentXtreamId: 1002 })
-            );
-        });
-
-        it('stops when the page moves on to another series', async () => {
-            const answer = sheet();
-            const service = createPage();
-            const started = service.playEpisode(episode(1001));
-            selectedItem.set(seriesView(104));
-            service.resetForNewSeries();
-            expect(service.startingEpisodeId()).toBeNull();
-            answer(true);
-            await started;
-            expect(service.startingEpisodeId()).toBeNull();
-            expect(service.inlinePlayback()).toBeNull();
-        });
-
-        it('stops when the player closes', async () => {
-            const answer = sheet();
-            const service = createPage();
-            const started = service.playEpisode(episode(1001));
-            answer(true);
-            await started;
-            expect(service.startingEpisodeId()).toBe(1001);
-            service.closeInlinePlayer();
-            expect(service.startingEpisodeId()).toBeNull();
-        });
+        await first;
+        expect(service.inlinePlayback()?.contentInfo).toEqual(
+            expect.objectContaining({ contentXtreamId: 1002 })
+        );
     });
 });
 
@@ -387,6 +309,7 @@ describe('episode sent to the TV', () => {
 
     it('sends the episode, then the next ones, and the PC player gives its place', async () => {
         tvTakes();
+        isEmbeddedPlayer.mockReturnValue(true);
         const service = createPage();
         await service.playEpisode(episode(1001));
         expect(service.inlinePlayback()).not.toBeNull();
@@ -409,6 +332,7 @@ describe('episode sent to the TV', () => {
 
     it('writes where the PC player is, to the second, before the episode leaves for the TV', async () => {
         tvTakes();
+        isEmbeddedPlayer.mockReturnValue(true);
         const service = createPage();
         await service.playEpisode(episode(1001));
         // The 1st update is written; the last one waits for the throttle.
@@ -435,6 +359,7 @@ describe('episode sent to the TV', () => {
     it('no TV answering leaves the PC player playing and the history as it was', async () => {
         tvCast.available = true;
         tvCast.sendToTv.mockResolvedValue(false);
+        isEmbeddedPlayer.mockReturnValue(true);
         const service = createPage();
         await service.playEpisode(episode(1001));
         await expect(
@@ -461,8 +386,7 @@ describe('episode sent to the TV', () => {
         ).resolves.toBe(false);
         expect(beforeStart).toHaveBeenCalledWith(
             { id: 'xtream-1' },
-            'http://xtream.example/series/1002.mp4',
-            { still: expect.any(Function) }
+            'http://xtream.example/series/1002.mp4'
         );
         expect(tvCast.sendToTv).not.toHaveBeenCalled();
     });
@@ -524,6 +448,7 @@ describe('SerialDetailsPlaybackService autoplay setting', () => {
 
     it('starts the next episode at the end only while autoplay is on', async () => {
         const service = createPage();
+        isEmbeddedPlayer.mockReturnValue(true);
         const settings = TestBed.inject(SettingsStore);
 
         await service.playEpisode(episode(1001));
@@ -545,6 +470,7 @@ describe('SerialDetailsPlaybackService autoplay setting', () => {
     // la série ou le film, ça doit bien enregistrer la dernière position »).
     it('writes where the episode ended when no next one starts', async () => {
         const service = createPage();
+        isEmbeddedPlayer.mockReturnValue(true);
         patchState(unprotected(TestBed.inject(SettingsStore)), {
             seriesAutoplay: false,
         });
@@ -567,18 +493,6 @@ describe('SerialDetailsPlaybackService autoplay setting', () => {
                 contentType: 'episode',
                 positionSeconds: 1499,
                 durationSeconds: 1500,
-            })
-        );
-
-        // 3R-RECOMMENCER-PAS-A-ZERO-F1 (Hugo, 22 Dec 2026 at 09:31: « Et me
-        // dit recommencer à X heures alors que il doit recommencer à 0 »):
-        // played again, a watched episode starts at 0, not at its end.
-        service.closeInlinePlayer();
-        await service.playEpisode(episode(1001));
-        expect(service.inlinePlayback()).toEqual(
-            expect.objectContaining({
-                startTime: 0,
-                knownDurationSeconds: 1500,
             })
         );
     });
@@ -604,5 +518,130 @@ describe('SerialDetailsPlaybackService page token', () => {
 
         expect(page.launchOwner()).toBe('xtream-1:103');
         expect(page.pageToken()).not.toBe(token);
+    });
+});
+
+describe('SerialDetailsPlaybackService start during a forced launch', () => {
+    it('queues a regular start until the forced launch settled', async () => {
+        isEmbeddedPlayer.mockReturnValue(true);
+        const page = createPage();
+        const settleLaunch = holdLaunch(openExternalPlayback);
+        const forced = page.playEpisode(episode(1001), 'mpv');
+        expect(page.forcedLaunchPending()).toBe(true);
+
+        // Play pressed while MPV still opens: the inline player must not
+        // start beside it.
+        page.playEpisode(episode(1002));
+        await flush();
+        expect(page.inlinePlayback()).toBeNull();
+
+        settleLaunch(opened);
+        await forced;
+        await flush();
+        expect(page.forcedLaunchPending()).toBe(false);
+        expect(page.inlinePlayback()?.contentInfo?.contentXtreamId).toBe(1002);
+    });
+
+    it('sends a forced start down the launch chain, not into the queue', async () => {
+        isEmbeddedPlayer.mockReturnValue(true);
+        const page = createPage();
+        const settleLaunch = holdLaunch(openExternalPlayback);
+        const first = page.playEpisode(episode(1001), 'mpv');
+        const second = page.playEpisode(episode(1002), 'vlc');
+        await flush();
+        expect(openExternalPlayback).toHaveBeenCalledTimes(1);
+
+        settleLaunch(opened);
+        await first;
+        await second;
+        await flush();
+        // A queued choice replays as a regular start: it would lose its
+        // player and open inline.
+        expect(openExternalPlayback).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                contentInfo: expect.objectContaining({ contentXtreamId: 1002 }),
+            }),
+            'vlc'
+        );
+        expect(page.inlinePlayback()).toBeNull();
+    });
+});
+
+describe('SerialDetailsPlaybackService launch position', () => {
+    it('records the launch position once a forced launch settles on the same visit', async () => {
+        const page = createPage();
+        openExternalPlayback.mockResolvedValue(opened);
+
+        await page.playEpisode(episode(1002), 'mpv');
+        await flush();
+
+        expect(savePlaybackPosition).toHaveBeenCalledWith(
+            'xtream-1',
+            expect.objectContaining({
+                contentXtreamId: 1002,
+                contentType: 'episode',
+                seriesXtreamId: 103,
+                positionSeconds: 0,
+            })
+        );
+        expect(page.episodePlaybackPositions().get(1002)?.positionSeconds).toBe(
+            0
+        );
+    });
+
+    it('skips the launch position once the page moved on to another series', async () => {
+        const page = createPage();
+        // The configured external player launches outside the forced
+        // chain: nothing but the page token notices the move.
+        const settleLaunch = holdLaunch(openResolvedPlayback);
+        const launch = page.playEpisode(episode(1002));
+
+        selectedItem.set(seriesView(104));
+        page.resetForNewSeries();
+        settleLaunch(opened);
+        await launch;
+        await flush();
+
+        expect(savePlaybackPosition).not.toHaveBeenCalled();
+        expect(page.episodePlaybackPositions().has(1002)).toBe(false);
+    });
+
+    it('skips the launch position of a visit the viewer left and came back to', async () => {
+        const page = createPage();
+        const settleLaunch = holdLaunch(openExternalPlayback);
+        const launch = page.playEpisode(episode(1002), 'mpv');
+        await flush();
+
+        // Another series and back: the chain still launches for its owner,
+        // only the visit differs.
+        selectedItem.set(seriesView(104));
+        page.resetForNewSeries();
+        selectedItem.set(seriesView(103));
+        page.resetForNewSeries();
+        settleLaunch(opened);
+        await expect(launch).resolves.toBe(opened);
+        await flush();
+
+        expect(savePlaybackPosition).not.toHaveBeenCalled();
+        expect(page.episodePlaybackPositions().has(1002)).toBe(false);
+    });
+
+    it('leaves the episode unmarked when the page moved on while the position saved', async () => {
+        const page = createPage();
+        openExternalPlayback.mockResolvedValue(opened);
+        let settleSave: () => void = () => undefined;
+        savePlaybackPosition.mockImplementation(
+            () => new Promise<void>((resolve) => (settleSave = resolve))
+        );
+
+        await page.playEpisode(episode(1002), 'mpv');
+        await flush();
+        expect(savePlaybackPosition).toHaveBeenCalledTimes(1);
+
+        page.resetForNewSeries();
+        settleSave();
+        await flush();
+
+        expect(page.episodePlaybackPositions().has(1002)).toBe(false);
     });
 });

@@ -2,24 +2,33 @@ import { CommonModule } from '@angular/common';
 import {
     Component,
     input,
+    signal,
     computed,
+    effect,
     inject,
     ViewEncapsulation,
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
-import { StreamFormat } from '@iptvnator/shared/interfaces';
+import {
+    StreamFormat,
+    VideoPlayer,
+    reportsPlaybackFailures,
+} from '@iptvnator/shared/interfaces';
+import { SettingsPlayerOption } from './settings.models';
 import { trackLanguageOptions } from './settings-track-languages';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import { merge } from 'rxjs';
 import { SettingChangedDirective } from './setting-changed.directive';
-import { touchPhone } from '@iptvnator/workspace/shell/util';
 
 @Component({
     selector: 'app-settings-playback-section',
@@ -27,8 +36,10 @@ import { touchPhone } from '@iptvnator/workspace/shell/util';
     imports: [
         SettingChangedDirective,
         CommonModule,
+        MatButtonModule,
         MatFormFieldModule,
         MatIconModule,
+        MatInputModule,
         MatSelectModule,
         MatSlideToggleModule,
         ReactiveFormsModule,
@@ -40,16 +51,43 @@ import { touchPhone } from '@iptvnator/workspace/shell/util';
     styles: [':host { display: contents; }'],
 })
 export class SettingsPlaybackSectionComponent {
-    readonly form = input.required<FormGroup>();
-    /** A phone held upright: the fullscreen list opens under the finger. */
-    readonly phone = touchPhone();
+    readonly mpvPlayerArgumentsPlaceholder = [
+        '--ontop',
+        '--autofit=640x360',
+        '--geometry=+80+80',
+    ].join('\n');
+    readonly vlcPlayerArgumentsPlaceholder = [
+        '--video-on-top',
+        '--width=640',
+        '--height=360',
+    ].join('\n');
 
+    readonly form = input.required<FormGroup>();
+
+    readonly players = input.required<SettingsPlayerOption[]>();
     readonly streamFormatEnum = input.required<typeof StreamFormat>();
+    readonly isDesktop = input(false);
+    readonly supportsManagedExternalPlayers = input(false);
+    readonly supportsExternalPlayerPathSettings = input(false);
     /**
      * Cross-playlist movie matching is Electron-only, so the auto-failover
      * toggle would control nothing in the PWA.
      */
     readonly supportsVodMultiSource = input(false);
+    readonly externalAvailability = signal<{
+        mpv: boolean | null;
+        vlc: boolean | null;
+    }>({
+        mpv: null,
+        vlc: null,
+    });
+    readonly checkingExternalPlayers = signal(false);
+    readonly canCheckExternalPlayers = computed(
+        () =>
+            this.supportsExternalPlayerPathSettings() &&
+            !!window.electron?.getExternalPlayerAvailability
+    );
+    private availabilityRequest = 0;
 
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
@@ -67,13 +105,84 @@ export class SettingsPlaybackSectionComponent {
 
     constructor() {
         markSectionForCheckOnFormEvents(this.form);
+        effect((onCleanup) => {
+            const form = this.form();
+            if (!this.canCheckExternalPlayers()) return;
+            void this.refreshExternalAvailability();
+            let timer: ReturnType<typeof setTimeout>;
+            const subscription = merge(
+                form.controls.mpvPlayerPath.valueChanges,
+                form.controls.vlcPlayerPath.valueChanges
+            ).subscribe(() => {
+                this.availabilityRequest++;
+                this.externalAvailability.set({ mpv: null, vlc: null });
+                this.checkingExternalPlayers.set(true);
+                clearTimeout(timer);
+                timer = setTimeout(
+                    () => void this.refreshExternalAvailability(),
+                    300
+                );
+            });
+            onCleanup(() => {
+                clearTimeout(timer);
+                subscription.unsubscribe();
+                this.availabilityRequest++;
+            });
+        });
+    }
+
+    async refreshExternalAvailability(): Promise<void> {
+        const probe = window.electron?.getExternalPlayerAvailability;
+        if (!this.canCheckExternalPlayers() || !probe) return;
+        const request = ++this.availabilityRequest;
+        this.checkingExternalPlayers.set(true);
+        const value = this.form().getRawValue();
+        try {
+            const result = await probe({
+                mpv: value.mpvPlayerPath ?? '',
+                vlc: value.vlcPlayerPath ?? '',
+            });
+            if (request === this.availabilityRequest)
+                this.externalAvailability.set(result);
+        } catch {
+            if (request === this.availabilityRequest)
+                this.externalAvailability.set({ mpv: null, vlc: null });
+        } finally {
+            if (request === this.availabilityRequest)
+                this.checkingExternalPlayers.set(false);
+        }
+    }
+
+    externalPlayerStatusKey(): string {
+        if (this.checkingExternalPlayers())
+            return 'SETTINGS.EXTERNAL_PLAYER_CHECKING';
+        const player: VideoPlayer = this.form().value.player;
+        const available =
+            player === VideoPlayer.MPV || player === VideoPlayer.VLC
+                ? this.externalAvailability()[player]
+                : null;
+        if (available === true) return 'SETTINGS.EXTERNAL_PLAYER_FOUND';
+        return available === false
+            ? 'SETTINGS.EXTERNAL_PLAYER_INSTALL_HINT'
+            : 'SETTINGS.EXTERNAL_PLAYER_UNKNOWN';
+    }
+
+    externalPlayerUnavailable(player: VideoPlayer): boolean {
+        return (
+            (player === VideoPlayer.MPV || player === VideoPlayer.VLC) &&
+            this.externalAvailability()[player] === false
+        );
+    }
+
+    isWebPlayerSelected(): boolean {
+        return reportsPlaybackFailures(this.form().value.player);
     }
 
     /**
      * The fullscreen channel panel lives inside the fullscreen element the
      * shared controls own (the player view host). The legacy vendor chrome
-     * fullscreens the engine's own element, so the toggle would control
-     * nothing there.
+     * fullscreens the engine's own element and external MPV/VLC own their
+     * own window, so in both cases the toggle would control nothing.
      */
     supportsFullscreenChannelPanel(): boolean {
         return this.usesSharedControls();
@@ -84,7 +193,15 @@ export class SettingsPlaybackSectionComponent {
         return this.usesSharedControls();
     }
 
+    isExternalPlayerSelected(): boolean {
+        const player = this.form().value.player;
+        return player === VideoPlayer.MPV || player === VideoPlayer.VLC;
+    }
+
     private usesSharedControls(): boolean {
-        return this.form().value.webPlayerSharedControls !== false;
+        return (
+            this.isWebPlayerSelected() &&
+            this.form().value.webPlayerSharedControls !== false
+        );
     }
 }

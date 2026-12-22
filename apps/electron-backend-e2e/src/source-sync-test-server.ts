@@ -3,17 +3,12 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { expect } from '@playwright/test';
-import type {
-    SourceDefinition,
-    SourceInventory,
-} from '@iptvnator/shared/interfaces';
-import { workerSourceSyncPort } from './e2e-mock-ports';
 import { workspaceRoot } from './electron-test-fixtures';
 
 /** A real, isolated NAS backend; never connects to a developer's source data. */
 export async function startSourceSyncServer(token = '') {
     const directory = mkdtempSync(join(tmpdir(), 'iptvnator-sync-server-'));
-    const port = workerSourceSyncPort();
+    const port = process.env['SOURCE_SYNC_PORT'] ?? '3347';
     const apiUrl = `http://127.0.0.1:${port}`;
     const child = spawn(
         process.execPath,
@@ -84,21 +79,6 @@ export async function startSourceSyncServer(token = '') {
     let closing: Promise<void> | undefined;
     return {
         apiUrl,
-        /** The dialog closes before the source reaches the server: wait for it. */
-        firstSource: async (): Promise<SourceDefinition> => {
-            let entries: SourceInventory['entries'] = [];
-            await expect
-                .poll(
-                    async () => {
-                        const response = await fetch(`${apiUrl}/v1/sources`);
-                        ({ entries } = await response.json());
-                        return entries.length;
-                    },
-                    { timeout: 20000 }
-                )
-                .toBeGreaterThan(0);
-            return entries[0].source;
-        },
         close: () =>
             (closing ??= (async () => {
                 if (child.exitCode === null && child.signalCode === null)

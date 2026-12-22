@@ -134,81 +134,69 @@ async function fetchSeasonOneEpisodeIds(
 }
 
 /**
- * The film second a playing element shows, 0 before it has a frame. A film
- * the PC relays (its sound, or no sound the element can play — 3R-FILM-
- * SANS-SON-UN-DEPART: here the mock's file, which ffmpeg reads, is not the
- * silent clip the page gets) restarts at each jump at `?start=<second>`,
- * where the element counts from 0 again (audio-relay-args.ts).
- */
-function playedFilmSecond(media: HTMLMediaElement): number {
-    if (media.paused || media.readyState < 2) return 0;
-    const start = /[?&]start=([\d.]+)/.exec(media.currentSrc)?.[1];
-    return Number(start ?? 0) + media.currentTime;
-}
-
-/**
  * Hugo's gesture (19 Nov 2026 at 14:29, TESTS.md, the first Home case):
  * watch a moment, skip far ahead, close at once. Runs `start`, lets the new
- * media element play under a second, then skips as he does — → on the
- * player, 5 s each, until `target` —, never by writing the element's clock:
- * a relayed film's stream cannot seek (3R-E2E-FILM-SAUTE-FERME: the clip
- * written to 15 s fell back to 0, and 0 was saved). Returns where it was
- * when it skipped, so the test can prove it stayed under the two seconds
- * after which the app records a title anyway, and the stream it played
- * then. `waitForNewPlace: false` comes back right after the keys, before
- * the new place has played (3R-SAUT-RELAIS-FERME-AUSSITOT).
+ * media element play under a second, then seeks it to `target` seconds.
+ * Returns where it was when it skipped, so the test can prove it stayed
+ * under the two seconds after which the app records a title anyway.
  */
 async function startThenSkipAhead(
     page: Page,
     start: () => Promise<void>,
-    { target = 15, waitForNewPlace = true } = {}
-): Promise<{ watched: number; src: string }> {
+    target = 15
+): Promise<number> {
     await page.evaluate(() =>
         document
             .querySelectorAll('video, audio')
             .forEach((media) => media.setAttribute('data-e2e-previous', ''))
     );
     await start();
-    const media = page.locator('video:not([data-e2e-previous])').first();
-    // Over the player before it has played the moment: → right after it.
-    await media.hover({ timeout: 45_000 });
-    await expect
-        .poll(() => media.evaluate(playedFilmSecond), {
-            timeout: 45_000,
-            intervals: [20],
-        })
-        .toBeGreaterThanOrEqual(0.8);
-    const before = await media.evaluate(playedFilmSecond);
-    const src = await media.evaluate(
-        (element: HTMLMediaElement) => element.currentSrc
-    );
-    for (let second = before; second < target; second += 5) {
-        await page.keyboard.press('ArrowRight');
-    }
-    if (!waitForNewPlace) return { watched: before, src };
-    // Back once the new place has played a frame — a `timeupdate` there, the
-    // one the app hears it by —, as the eye sees it before the viewer closes.
-    await media.evaluate(
-        (element: HTMLMediaElement, seconds) =>
-            new Promise<void>((resolve, reject) => {
-                const heard = () => {
-                    const start = /[?&]start=([\d.]+)/.exec(
-                        element.currentSrc
-                    )?.[1];
-                    if (Number(start ?? 0) + element.currentTime < seconds)
+    return page.evaluate(
+        (seekTo) =>
+            new Promise<number>((resolve, reject) => {
+                const deadline = Date.now() + 45_000;
+                const tick = () => {
+                    const media = [
+                        ...document.querySelectorAll<HTMLMediaElement>(
+                            'video:not([data-e2e-previous]), audio:not([data-e2e-previous])'
+                        ),
+                    ].find(
+                        (candidate) =>
+                            !candidate.paused &&
+                            candidate.readyState >= 2 &&
+                            candidate.currentTime >= 0.8
+                    );
+                    if (media) {
+                        const before = media.currentTime;
+                        // Back once the new place has played a frame, as the
+                        // eye sees it before the viewer closes.
+                        media.addEventListener(
+                            'seeked',
+                            () =>
+                                media.addEventListener(
+                                    'timeupdate',
+                                    () => resolve(before),
+                                    { once: true }
+                                ),
+                            { once: true }
+                        );
+                        media.currentTime = seekTo;
+                        setTimeout(
+                            () => reject(new Error('the skip never played')),
+                            10_000
+                        );
                         return;
-                    element.removeEventListener('timeupdate', heard);
-                    resolve();
+                    }
+                    if (Date.now() > deadline) {
+                        reject(new Error('no new media element played'));
+                        return;
+                    }
+                    setTimeout(tick, 20);
                 };
-                element.addEventListener('timeupdate', heard);
-                setTimeout(
-                    () => reject(new Error('the skip never played')),
-                    15_000
-                );
+                tick();
             }),
         target
     );
-    return { watched: before, src };
 }
 
 async function savedPositionSeconds(
@@ -235,133 +223,235 @@ async function closePlayer(page: Page): Promise<void> {
 }
 
 async function playFirstEpisode(page: Page): Promise<void> {
+    const seasonCard = page.locator('.season-card').first();
     const episodeCard = page
         .locator('.episode-card, .episode-list-item')
         .first();
-    await expect(episodeCard).toBeVisible({ timeout: 20_000 });
+    await expect
+        .poll(
+            async () =>
+                (await seasonCard.count()) + (await episodeCard.count()),
+            { timeout: 20_000 }
+        )
+        .toBeGreaterThan(0);
+    if ((await seasonCard.count()) > 0) {
+        await seasonCard.click();
+    }
     await episodeCard.click();
 }
 
 test.describe('Dashboard Continue Watching', () => {
-    // Once played twice, `detail` then `resume`, each from its own start: the
-    // same account, series, episode and saved rows, so one start serves both.
-    test('@dashboard @xtream @electron keeps series identity on detail, then on resume, when an unrelated episode ID collides', async ({
+    for (const action of ['detail', 'resume'] as const) {
+        test(`@dashboard @xtream @electron keeps series identity on ${action} when an unrelated episode ID collides`, async ({
+            dataDir,
+            request,
+        }) => {
+            test.setTimeout(180_000);
+            await resetMockServers(request, ['xtream']);
+            const fixture = await fetchXtreamSeriesFixture(request, {
+                username: defaultXtreamUsername,
+                password: defaultXtreamPassword,
+            });
+            const app = await launchElectronApp(dataDir);
+            const page = app.mainWindow;
+            await routePlayableStreams(page);
+            try {
+                await addXtreamPortal(page, { name: 'Series Identity Source' });
+                await waitForXtreamWorkspaceReady(page);
+                await page
+                    .getByRole('link', { name: 'Series', exact: true })
+                    .click();
+                await clickCategoryByNameExact(page, fixture.categoryName);
+                const title = await clickFirstGridListCard(page);
+                await page.waitForURL(
+                    /\/workspace\/xtreams\/[^/]+\/series\/[^/]+\/[^/]+$/
+                );
+                const [, playlistId, seriesId] =
+                    new URL(page.url()).pathname.match(
+                        /\/workspace\/xtreams\/([^/]+)\/series\/[^/]+\/([^/]+)$/
+                    ) ?? [];
+                expect(playlistId).toBeTruthy();
+                expect(Number(seriesId)).toBeGreaterThan(0);
+                await startAndConfirmPlayback(page, () =>
+                    playFirstEpisode(page)
+                );
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            async (id) =>
+                                (
+                                    await window.electron.dbGetAllPlaybackPositions(
+                                        id
+                                    )
+                                ).some((row) => row.contentType === 'episode'),
+                            playlistId
+                        )
+                    )
+                    .toBe(true);
+                const played = await page.evaluate(
+                    async (id) =>
+                        (
+                            await window.electron.dbGetAllPlaybackPositions(id)
+                        ).find((row) => row.contentType === 'episode'),
+                    playlistId
+                );
+                if (!played) throw new Error('Expected a saved episode');
+                expect(played.seriesXtreamId).toBe(Number(seriesId));
+                expect(played.contentXtreamId).not.toBe(Number(seriesId));
+                await page.getByTestId('workspace-header-back').click();
+                await expect(page.locator('app-web-player-view')).toHaveCount(
+                    0
+                );
+
+                const foreignSeries = fixture.items.find(
+                    (item) => Number(item.series_id) !== Number(seriesId)
+                );
+                if (!foreignSeries) throw new Error('Expected another series');
+                // Real persisted rows: the foreign episode is newer, or wins
+                // the same-second tie by episode order on the broken lookup.
+                await page.evaluate(
+                    async ({ id, own, foreignId, seriesId }) => {
+                        await window.electron.dbSavePlaybackPosition(id, {
+                            ...own,
+                            positionSeconds: 5,
+                            durationSeconds: 1200,
+                        });
+                        await window.electron.dbSavePlaybackPosition(id, {
+                            contentType: 'episode',
+                            contentXtreamId: seriesId,
+                            seriesXtreamId: foreignId,
+                            seasonNumber: 9,
+                            episodeNumber: 9,
+                            positionSeconds: 240,
+                            durationSeconds: 1200,
+                        });
+                    },
+                    {
+                        id: playlistId,
+                        own: played,
+                        foreignId: Number(foreignSeries.series_id),
+                        seriesId: Number(seriesId),
+                    }
+                );
+
+                await goToDashboard(page);
+                const card = railCard(page, title);
+                await expect(card).toHaveCount(1, { timeout: 20_000 });
+                if (action === 'detail') {
+                    await card.click();
+                } else {
+                    await card
+                        .locator(`[data-test-id="${RAIL}-card-actions"]`)
+                        .click();
+                    await page
+                        .getByRole('menuitem', { name: /resume episode/i })
+                        .click();
+                }
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            () =>
+                                window.history.state?.openCollectionDetailItem
+                                    ?.item?.xtreamId
+                        )
+                    )
+                    .toBe(Number(seriesId));
+                if (action === 'detail') {
+                    await expect(
+                        page.locator('app-serial-details')
+                    ).toBeVisible();
+                    await expect(
+                        page.locator('app-web-player-view')
+                    ).toHaveCount(0);
+                } else {
+                    await expect(
+                        page.locator('.player-shell__episode-meta')
+                    ).toContainText('S01E01', { timeout: 30_000 });
+                }
+            } finally {
+                await closeElectronApp(app);
+            }
+        });
+    }
+
+    test('@dashboard @persistence @electron leaves finished movies off Continue Watching and keeps them in the history', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(180_000);
+        test.setTimeout(120_000);
         await resetMockServers(request, ['xtream']);
-        const fixture = await fetchXtreamSeriesFixture(request, {
+        const vodFixture = await fetchXtreamVodFixture(request, {
             username: defaultXtreamUsername,
             password: defaultXtreamPassword,
         });
         const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        await routePlayableStreams(page);
+        await routePlayableStreams(app.mainWindow);
+
         try {
-            await addXtreamPortal(page, { name: 'Series Identity Source' });
-            await waitForXtreamWorkspaceReady(page);
-            await page
-                .getByRole('link', { name: 'Series', exact: true })
+            await addXtreamPortal(app.mainWindow, {
+                name: 'Continue Watching Source',
+            });
+            await waitForXtreamWorkspaceReady(app.mainWindow);
+            await app.mainWindow
+                .getByRole('link', { name: 'Movies', exact: true })
                 .click();
-            await clickCategoryByNameExact(page, fixture.categoryName);
-            const title = await clickFirstGridListCard(page);
-            await page.waitForURL(
-                /\/workspace\/xtreams\/[^/]+\/series\/[^/]+\/[^/]+$/
+            await clickCategoryByNameExact(
+                app.mainWindow,
+                vodFixture.categoryName
             );
-            const [, playlistId, seriesId] =
-                new URL(page.url()).pathname.match(
-                    /\/workspace\/xtreams\/([^/]+)\/series\/[^/]+\/([^/]+)$/
-                ) ?? [];
-            expect(playlistId).toBeTruthy();
-            expect(Number(seriesId)).toBeGreaterThan(0);
-            await startAndConfirmPlayback(page, () => playFirstEpisode(page));
+            const finished = await playMovieAt(app.mainWindow, 0);
+            const halfway = await playMovieAt(app.mainWindow, 1);
+            expect(halfway.title).not.toBe(finished.title);
+
+            // Stopped while the end credits rolled: 61 s of 59 min left.
+            await saveMoviePosition(app.mainWindow, finished, 3491, 3552);
+            await saveMoviePosition(app.mainWindow, halfway, 2700, 5400);
+
+            await goToDashboard(app.mainWindow);
+            await expect(railCard(app.mainWindow, halfway.title)).toHaveCount(
+                1,
+                { timeout: 20_000 }
+            );
+            await expect(railCard(app.mainWindow, finished.title)).toHaveCount(
+                0
+            );
+
+            await railCard(app.mainWindow, halfway.title)
+                .locator(`[data-test-id="${RAIL}-card-actions"]`)
+                .click();
+            await app.mainWindow
+                .getByRole('menuitem', { name: /mark as watched/i })
+                .click();
+
+            // Nothing unfinished is left, so the rail itself goes away.
+            await expect(
+                app.mainWindow.locator(`[data-test-id="${RAIL}"]`)
+            ).toHaveCount(0, { timeout: 20_000 });
             await expect
                 .poll(() =>
-                    page.evaluate(
-                        async (id) =>
+                    app.mainWindow.evaluate(
+                        async ({ playlistId, vodId }) =>
                             (
                                 await window.electron.dbGetAllPlaybackPositions(
-                                    id
+                                    playlistId
                                 )
-                            ).some((row) => row.contentType === 'episode'),
-                        playlistId
+                            ).find(
+                                (row) =>
+                                    row.contentType === 'vod' &&
+                                    row.contentXtreamId === vodId
+                            ),
+                        halfway
                     )
                 )
-                .toBe(true);
-            const played = await page.evaluate(
-                async (id) =>
-                    (await window.electron.dbGetAllPlaybackPositions(id)).find(
-                        (row) => row.contentType === 'episode'
-                    ),
-                playlistId
-            );
-            if (!played) throw new Error('Expected a saved episode');
-            expect(played.seriesXtreamId).toBe(Number(seriesId));
-            expect(played.contentXtreamId).not.toBe(Number(seriesId));
-            await page.getByTestId('workspace-header-back').click();
-            await expect(page.locator('app-web-player-view')).toHaveCount(0);
+                .toMatchObject({
+                    positionSeconds: 5400,
+                    durationSeconds: 5400,
+                });
 
-            const foreignSeries = fixture.items.find(
-                (item) => Number(item.series_id) !== Number(seriesId)
-            );
-            if (!foreignSeries) throw new Error('Expected another series');
-            // Real persisted rows: the foreign episode is newer, or wins
-            // the same-second tie by episode order on the broken lookup.
-            await page.evaluate(
-                async ({ id, own, foreignId, seriesId }) => {
-                    await window.electron.dbSavePlaybackPosition(id, {
-                        ...own,
-                        positionSeconds: 5,
-                        durationSeconds: 1200,
-                    });
-                    await window.electron.dbSavePlaybackPosition(id, {
-                        contentType: 'episode',
-                        contentXtreamId: seriesId,
-                        seriesXtreamId: foreignId,
-                        seasonNumber: 9,
-                        episodeNumber: 9,
-                        positionSeconds: 240,
-                        durationSeconds: 1200,
-                    });
-                },
-                {
-                    id: playlistId,
-                    own: played,
-                    foreignId: Number(foreignSeries.series_id),
-                    seriesId: Number(seriesId),
-                }
-            );
-
-            const openedSeriesId = () =>
-                page.evaluate(
-                    () =>
-                        window.history.state?.openCollectionDetailItem?.item
-                            ?.xtreamId ?? null
-                );
-
-            // Detail: the card's own click opens the series, not playing.
-            await goToDashboard(page);
-            const card = railCard(page, title);
-            await expect(card).toHaveCount(1, { timeout: 20_000 });
-            await card.click();
-            await expect.poll(openedSeriesId).toBe(Number(seriesId));
-            await expect(page.locator('app-serial-details')).toBeVisible();
-            await expect(page.locator('app-web-player-view')).toHaveCount(0);
-
-            // Resume: back on Home (whose page no longer holds the series
-            // the detail opened), the ⋮'s « Resume episode » plays it.
-            await goToDashboard(page);
-            await expect(card).toHaveCount(1, { timeout: 20_000 });
-            await expect.poll(openedSeriesId).not.toBe(Number(seriesId));
-            await card.locator(`[data-test-id="${RAIL}-card-actions"]`).click();
-            await page
-                .getByRole('menuitem', { name: /resume episode/i })
-                .click();
-            await expect.poll(openedSeriesId).toBe(Number(seriesId));
-            await expect(
-                page.locator('.player-shell__episode-meta')
-            ).toContainText('S01E01', { timeout: 30_000 });
+            // The page lists only movies here, so it shows no content toggle.
+            await openGlobalRecent(app.mainWindow);
+            await expectVisibleContentCardTitle(app.mainWindow, finished.title);
+            await expectVisibleContentCardTitle(app.mainWindow, halfway.title);
         } finally {
             await closeElectronApp(app);
         }
@@ -461,13 +551,13 @@ test.describe('Dashboard Continue Watching', () => {
             // Its own toast: the one of « En direct » it replaced may still be
             // closing (its animation).
             await page
-                .locator('lib-dashboard-cleared-toast')
+                .locator('app-dashboard-cleared-toast')
                 .filter({ hasText: '2 titles in progress' })
                 .getByTestId('dashboard-cleared-toast-undo')
                 .click();
             await expect(resumeCards).toHaveCount(2, { timeout: 20_000 });
             await expect(
-                page.locator('lib-dashboard-cleared-toast')
+                page.locator('app-dashboard-cleared-toast')
             ).toHaveCount(0);
             // A new document (the View › Reload of Electron), not the old one.
             await reloadFromMainProcess(app);
@@ -487,7 +577,7 @@ test.describe('Dashboard Continue Watching', () => {
             );
             // Its toast closed, « Annuler » is gone: hidden for good. The one of
             // « En direct » it replaced leaves first (its closing animation).
-            const toasts = page.locator('lib-dashboard-cleared-toast');
+            const toasts = page.locator('app-dashboard-cleared-toast');
             await expect(toasts).toHaveCount(1);
             await expect(toasts).toContainText('2 titles in progress');
             await page.getByTestId('dashboard-cleared-toast-close').click();
@@ -561,10 +651,135 @@ test.describe('Dashboard Continue Watching', () => {
         }
     });
 
+    test('@dashboard @xtream @electron keeps a series on Continue Watching with the episode after the one watched last', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(180_000);
+        await resetMockServers(request, ['xtream']);
+        const seriesFixture = await fetchXtreamSeriesFixture(request, {
+            username: defaultXtreamUsername,
+            password: defaultXtreamPassword,
+        });
+        const app = await launchElectronApp(dataDir);
+        await routePlayableStreams(app.mainWindow);
+        const page = app.mainWindow;
+
+        try {
+            await addXtreamPortal(page, { name: 'Continue Watching Series' });
+            await waitForXtreamWorkspaceReady(page);
+            await page
+                .getByRole('link', { name: 'Series', exact: true })
+                .click();
+            await clickCategoryByNameExact(page, seriesFixture.categoryName);
+            const seriesTitle = await clickFirstGridListCard(page);
+            const playlistId = new URL(page.url()).pathname.match(
+                /\/workspace\/xtreams\/([^/]+)\//
+            )?.[1];
+            expect(playlistId).toBeTruthy();
+            await startAndConfirmPlayback(page, () => playFirstEpisode(page));
+
+            const episodeRow = () =>
+                page.evaluate(
+                    async (id) =>
+                        (
+                            await window.electron.dbGetAllPlaybackPositions(id)
+                        ).find((row) => row.contentType === 'episode') ?? null,
+                    playlistId as string
+                );
+            await expect.poll(episodeRow).not.toBeNull();
+            const played = await episodeRow();
+            if (!played) {
+                throw new Error('expected the played episode to be saved');
+            }
+            expect(played).toMatchObject({ seasonNumber: 1, episodeNumber: 1 });
+
+            const backButton = page.getByTestId('workspace-header-back');
+            await expect(backButton).toBeVisible({ timeout: 20_000 });
+            await backButton.click();
+            await expect(page.locator('app-web-player-view')).toHaveCount(0, {
+                timeout: 20_000,
+            });
+            // Stopped during the end credits.
+            await page.evaluate(
+                ({ id, row }) =>
+                    window.electron.dbSavePlaybackPosition(id, {
+                        contentXtreamId: row.contentXtreamId,
+                        contentType: 'episode',
+                        seriesXtreamId: row.seriesXtreamId,
+                        seasonNumber: row.seasonNumber,
+                        episodeNumber: row.episodeNumber,
+                        positionSeconds: 3491,
+                        durationSeconds: 3552,
+                    }),
+                { id: playlistId as string, row: played }
+            );
+
+            await goToDashboard(page);
+            const card = railCard(page, seriesTitle);
+            await expect(card).toHaveCount(1, { timeout: 20_000 });
+            await expect(card).toContainText('S1·E2');
+
+            await card.locator(`[data-test-id="${RAIL}-card-actions"]`).click();
+            await page
+                .getByRole('menuitem', { name: /resume episode/i })
+                .click();
+            await expect(
+                page.locator('.player-shell__episode-meta')
+            ).toContainText('S01E02', { timeout: 30_000 });
+
+            // Skipping ahead: episode 3 is finished after episode 2 was
+            // left. The series goes on after the episode watched last, not
+            // back to the one left behind.
+            await backButton.click();
+            await expect(page.locator('app-web-player-view')).toHaveCount(0, {
+                timeout: 20_000,
+            });
+            const seasonOne = await fetchSeasonOneEpisodeIds(
+                request,
+                Number(played.seriesXtreamId)
+            );
+            expect(seasonOne.length).toBeGreaterThanOrEqual(4);
+            expect(seasonOne[0]).toBe(played.contentXtreamId);
+            await page.evaluate(
+                ({ id, row, episodeId }) =>
+                    window.electron.dbSavePlaybackPosition(id, {
+                        contentXtreamId: episodeId,
+                        contentType: 'episode',
+                        seriesXtreamId: row.seriesXtreamId,
+                        seasonNumber: 1,
+                        episodeNumber: 3,
+                        positionSeconds: 3491,
+                        durationSeconds: 3552,
+                    }),
+                {
+                    id: playlistId as string,
+                    row: played,
+                    episodeId: seasonOne[2],
+                }
+            );
+
+            // Back from the player returned to the dashboard, which read the
+            // positions before episode 3 was saved: open it anew.
+            await openSources(page);
+            await goToDashboard(page);
+            await expect(card).toContainText('S1·E4', { timeout: 20_000 });
+            await card.locator(`[data-test-id="${RAIL}-card-actions"]`).click();
+            await page
+                .getByRole('menuitem', { name: /resume episode/i })
+                .click();
+            await expect(
+                page.locator('.player-shell__episode-meta')
+            ).toContainText('S01E04', { timeout: 30_000 });
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     // Hugo, 19 Nov 2026 at 14:29 and 14:40: a film and an episode watched
     // about two seconds, skipped far ahead and closed — the episode's detail
     // page showed where he stopped, Home's « Reprendre » did not show it.
-    test('@dashboard @xtream @electron lists a film and an episode skipped ahead and closed at once, then keeps the series with the episode after the one watched last', async ({
+    test('@dashboard @xtream @electron lists a film and an episode skipped ahead and closed at once', async ({
         dataDir,
         request,
     }) => {
@@ -604,13 +819,13 @@ test.describe('Dashboard Continue Watching', () => {
             ).trim();
             expect(movieTitle.length).toBeGreaterThan(0);
             await movieCard.click();
-            const movie = await startThenSkipAhead(page, async () => {
+            const movieWatched = await startThenSkipAhead(page, async () => {
                 const playButton = page.locator('button.play-btn').first();
                 await expect(playButton).toBeVisible({ timeout: 20_000 });
                 await playButton.click();
             });
             // Under the two seconds that record a title without the skip.
-            expect(movie.watched).toBeLessThan(1.5);
+            expect(movieWatched).toBeLessThan(1.5);
             // Closed at once: closing writes where the skip landed.
             await closePlayer(page);
             await expect
@@ -622,10 +837,10 @@ test.describe('Dashboard Continue Watching', () => {
                 .click();
             await clickCategoryByNameExact(page, seriesFixture.categoryName);
             const seriesTitle = await clickFirstGridListCard(page);
-            const episode = await startThenSkipAhead(page, () =>
+            const episodeWatched = await startThenSkipAhead(page, () =>
                 playFirstEpisode(page)
             );
-            expect(episode.watched).toBeLessThan(1.5);
+            expect(episodeWatched).toBeLessThan(1.5);
             await closePlayer(page);
             await expect
                 .poll(() => savedPositionSeconds(page, playlistId, 'episode'))
@@ -638,222 +853,6 @@ test.describe('Dashboard Continue Watching', () => {
             const seriesCard = railCard(page, seriesTitle);
             await expect(seriesCard).toHaveCount(1, { timeout: 20_000 });
             await expect(seriesCard).toContainText('S1·E1');
-
-            // The episode after the one watched last (once its own test,
-            // « keeps a series on Continue Watching with the episode after
-            // the one watched last »): the same account, series and first
-            // episode, already played and saved above.
-            const episodeRow = () =>
-                page.evaluate(
-                    async (id) =>
-                        (
-                            await window.electron.dbGetAllPlaybackPositions(id)
-                        ).find((row) => row.contentType === 'episode') ?? null,
-                    playlistId
-                );
-            await expect.poll(episodeRow).not.toBeNull();
-            const played = await episodeRow();
-            if (!played) {
-                throw new Error('expected the played episode to be saved');
-            }
-            expect(played).toMatchObject({ seasonNumber: 1, episodeNumber: 1 });
-            // Stopped during the end credits.
-            await page.evaluate(
-                ({ id, row }) =>
-                    window.electron.dbSavePlaybackPosition(id, {
-                        contentXtreamId: row.contentXtreamId,
-                        contentType: 'episode',
-                        seriesXtreamId: row.seriesXtreamId,
-                        seasonNumber: row.seasonNumber,
-                        episodeNumber: row.episodeNumber,
-                        positionSeconds: 3491,
-                        durationSeconds: 3552,
-                    }),
-                { id: playlistId, row: played }
-            );
-
-            // Home read the positions before that save: open it anew.
-            await openSources(page);
-            await goToDashboard(page);
-            await expect(seriesCard).toHaveCount(1, { timeout: 20_000 });
-            await expect(seriesCard).toContainText('S1·E2');
-
-            await seriesCard
-                .locator(`[data-test-id="${RAIL}-card-actions"]`)
-                .click();
-            await page
-                .getByRole('menuitem', { name: /resume episode/i })
-                .click();
-            await expect(
-                page.locator('.player-shell__episode-meta')
-            ).toContainText('S01E02', { timeout: 30_000 });
-
-            // Skipping ahead: episode 3 is finished after episode 2 was
-            // left. The series goes on after the episode watched last, not
-            // back to the one left behind.
-            const backButton = page.getByTestId('workspace-header-back');
-            await expect(backButton).toBeVisible({ timeout: 20_000 });
-            await backButton.click();
-            await expect(page.locator('app-web-player-view')).toHaveCount(0, {
-                timeout: 20_000,
-            });
-            const seasonOne = await fetchSeasonOneEpisodeIds(
-                request,
-                Number(played.seriesXtreamId)
-            );
-            expect(seasonOne.length).toBeGreaterThanOrEqual(4);
-            expect(seasonOne[0]).toBe(played.contentXtreamId);
-            await page.evaluate(
-                ({ id, row, episodeId }) =>
-                    window.electron.dbSavePlaybackPosition(id, {
-                        contentXtreamId: episodeId,
-                        contentType: 'episode',
-                        seriesXtreamId: row.seriesXtreamId,
-                        seasonNumber: 1,
-                        episodeNumber: 3,
-                        positionSeconds: 3491,
-                        durationSeconds: 3552,
-                    }),
-                {
-                    id: playlistId,
-                    row: played,
-                    episodeId: seasonOne[2],
-                }
-            );
-
-            // Back from the player returned to the dashboard, which read the
-            // positions before episode 3 was saved: open it anew.
-            await openSources(page);
-            await goToDashboard(page);
-            await expect(seriesCard).toContainText('S1·E4', {
-                timeout: 20_000,
-            });
-            await seriesCard
-                .locator(`[data-test-id="${RAIL}-card-actions"]`)
-                .click();
-            await page
-                .getByRole('menuitem', { name: /resume episode/i })
-                .click();
-            await expect(
-                page.locator('.player-shell__episode-meta')
-            ).toContainText('S01E04', { timeout: 30_000 });
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    // 3R-SAUT-RELAIS-FERME-AUSSITOT (the 4th window, 9 Dec 2026 at 00:23):
-    // a relayed film — Hugo's AC-3 films all are — skipped by several → and
-    // closed before the new place plays. Its stream restarts 400 ms after the
-    // last key (AudioRelayStream.jump), the element at 0 meanwhile: the app,
-    // which heard the time by `timeupdate` only, kept the first key's place.
-    test('@dashboard @xtream @persistence @electron keeps a relayed film skipped ahead and closed before the new place plays, then leaves finished movies off Continue Watching and keeps them in the history', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(120_000);
-        await resetMockServers(request, ['xtream']);
-        const vodFixture = await fetchXtreamVodFixture(request, {
-            username: defaultXtreamUsername,
-            password: defaultXtreamPassword,
-        });
-        const app = await launchElectronApp(dataDir);
-        await routePlayableStreams(app.mainWindow);
-        const page = app.mainWindow;
-
-        try {
-            await addXtreamPortal(page, { name: 'Relayed Skip Source' });
-            await waitForXtreamWorkspaceReady(page);
-            const playlistId = new URL(page.url()).pathname.match(
-                /\/workspace\/xtreams\/([^/]+)/
-            )?.[1] as string;
-            expect(playlistId).toBeTruthy();
-
-            await page
-                .getByRole('link', { name: 'Movies', exact: true })
-                .click();
-            await clickCategoryByNameExact(page, vodFixture.categoryName);
-            const movieCard = page
-                .locator('.category-content-layout mat-card')
-                .first();
-            await expect(movieCard).toBeVisible({ timeout: 20_000 });
-            await movieCard.click();
-            const movie = await startThenSkipAhead(
-                page,
-                async () => {
-                    const playButton = page.locator('button.play-btn').first();
-                    await expect(playButton).toBeVisible({ timeout: 20_000 });
-                    await playButton.click();
-                },
-                { waitForNewPlace: false }
-            );
-            // The PC relays it: the case at stake.
-            expect(movie.src).toMatch(/\/audio-relay\//);
-            expect(movie.watched).toBeLessThan(1.5);
-            await closePlayer(page);
-            await expect
-                .poll(() => savedPositionSeconds(page, playlistId, 'vod'))
-                .toBeGreaterThanOrEqual(14);
-
-            // Finished movies leave Continue Watching and stay in the history
-            // (once its own test, « leaves finished movies off Continue
-            // Watching and keeps them in the history »: the same account and
-            // category). Back to the grid, as playMovieAt leaves it.
-            await page.getByTestId('workspace-header-back').click();
-            await expect(page.locator('.category-content-layout')).toBeVisible({
-                timeout: 20_000,
-            });
-            const finished = await playMovieAt(page, 0);
-            const halfway = await playMovieAt(page, 1);
-            expect(halfway.title).not.toBe(finished.title);
-
-            // Stopped while the end credits rolled: 61 s of 59 min left.
-            await saveMoviePosition(page, finished, 3491, 3552);
-            await saveMoviePosition(page, halfway, 2700, 5400);
-
-            await goToDashboard(page);
-            await expect(railCard(page, halfway.title)).toHaveCount(1, {
-                timeout: 20_000,
-            });
-            await expect(railCard(page, finished.title)).toHaveCount(0);
-
-            await railCard(page, halfway.title)
-                .locator(`[data-test-id="${RAIL}-card-actions"]`)
-                .click();
-            await page
-                .getByRole('menuitem', { name: /mark as watched/i })
-                .click();
-
-            // Nothing unfinished is left, so the rail itself goes away.
-            await expect(page.locator(`[data-test-id="${RAIL}"]`)).toHaveCount(
-                0,
-                { timeout: 20_000 }
-            );
-            await expect
-                .poll(() =>
-                    page.evaluate(
-                        async ({ playlistId, vodId }) =>
-                            (
-                                await window.electron.dbGetAllPlaybackPositions(
-                                    playlistId
-                                )
-                            ).find(
-                                (row) =>
-                                    row.contentType === 'vod' &&
-                                    row.contentXtreamId === vodId
-                            ),
-                        halfway
-                    )
-                )
-                .toMatchObject({
-                    positionSeconds: 5400,
-                    durationSeconds: 5400,
-                });
-
-            // The page lists only movies here, so it shows no content toggle.
-            await openGlobalRecent(page);
-            await expectVisibleContentCardTitle(page, finished.title);
-            await expectVisibleContentCardTitle(page, halfway.title);
         } finally {
             await closeElectronApp(app);
         }

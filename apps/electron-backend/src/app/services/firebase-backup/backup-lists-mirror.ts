@@ -1,11 +1,11 @@
 /**
- * 3R-FIREBASE-TOUT-PETIT: the titles taken off the window's Home page, kept in
- * the base (`backup-lists.ts` of the database lib) where the backup's outbox
- * marks them — whether a backup is configured or not, so one connected later
- * finds them there. Never throws: a list not kept never stops the window.
+ * 3R-FIREBASE-TOUT-PETIT: the window's ⚠ titles and the titles taken off its
+ * Home page, kept in the base (`backup-lists.ts` of the database lib) where
+ * the backup's outbox marks them — whether a backup is configured or not, so
+ * one connected later finds them there. Never throws: a list not kept never
+ * stops the window.
  */
 import {
-    forgetRetiredBackupLists,
     keepBackupLists,
     readBackupLists,
     type BackupLists,
@@ -33,8 +33,6 @@ export async function keepListsForBackup(
 /**
  * The lists kept in the base, for a window that has none of its own (a new
  * PC); `{}` when there are none or the base cannot be read. Never throws.
- * Asked at each launch and after each read-back of the backup: what an Aurora
- * of before kept there leaves then.
  */
 export async function readKeptLists(
     deps: BackupSettingsMirrorDeps
@@ -42,13 +40,7 @@ export async function readKeptLists(
     try {
         const sqlite = sqliteOfDrizzle(await deps.database());
         if (sqlite === null) return {};
-        const lists = readBackupLists(sqlite);
-        try {
-            forgetRetiredBackupLists(sqlite);
-        } catch (error) {
-            deps.log('the retired lists were not forgotten', error);
-        }
-        return lists;
+        return readBackupLists(sqlite);
     } catch (error) {
         deps.log('the kept lists could not be read', error);
         return {};

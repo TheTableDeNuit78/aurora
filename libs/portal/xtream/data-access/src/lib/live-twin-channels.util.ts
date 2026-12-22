@@ -1,7 +1,7 @@
 import {
     channelNameWithoutFrames,
     classifyTitleLanguage,
-    foldSearchCase,
+    foldSearchText,
 } from '@iptvnator/shared/interfaces';
 import { isLiveSectionTitle } from './live-section-titles.util';
 
@@ -17,14 +17,13 @@ import { isLiveSectionTitle } from './live-section-titles.util';
  * The key is the name itself, case-folded, spaces closed up: the only sure
  * sign of one channel. Not `duplicateTitleKey`, which drops the year, the
  * quality and the language: it would join « CANAL+ HD » and « CANAL+ 4K »,
- * two channels. Accents stay (`foldSearchCase` keeps them, not the filters'
- * `foldSearchText`), as the provider writes a channel's backup the same way,
- * and « FR - TF1 » stays apart from « FR TF1 ». The name is read without its
+ * two channels. Accents stay (`foldSearchText` keeps them), as the provider
+ * writes a channel's backup the same way. The name is read without its
  * frames, as the tile writes it (idea 7): « CAFR - LCN HD ◉ » and « CAFR - LCN
  * HD » are one channel — 8 such pairs on Hugo's account.
  */
 export function liveTwinKey(name: string | null | undefined): string {
-    return foldSearchCase(channelNameWithoutFrames(String(name ?? '')))
+    return foldSearchText(channelNameWithoutFrames(String(name ?? '')))
         .replace(/\s+/gu, ' ')
         .trim();
 }
@@ -107,11 +106,7 @@ export interface LiveVersionName {
 // « |4K| TF1 HDR/UHD/4K »: a quality written before the name, in bars.
 const LEADING_QUALITY = /^\|\s*(?:4k|8k|uhd|fhd|hd|sd|hdr|hevc)\s*\|\s*/u;
 // « FR - », « |FR| », « CAFR: », « LUX| »: letters only, so « TF1 - » is none.
-// The separator class starts with the bar: Tailwind reads this file (its
-// content globs take every .ts of libs/) and took the class that started with
-// the dash and the colon for an arbitrary property, written « -: | » into the
-// built CSS (« Expected identifier but found "-" », 3R-BUILD-CSS-TIRET-779).
-const COUNTRY = /^\|?\s*(\p{L}{2,4})\s*\|?\s*[|:-]\s*/u;
+const COUNTRY = /^\|?\s*(\p{L}{2,4})\s*\|?\s*[-:|]\s*/u;
 // What the end of a name says of the picture, not of the channel; « +1 »
 // (another hour) is a channel of its own and stays.
 const QUALITY =
@@ -179,7 +174,7 @@ const guideOf = (row: LiveVersionRow) =>
         .toLowerCase();
 
 /** Pushes `row` on the list `map` keeps for `key`. */
-function file<K, T>(map: Map<K, T[]>, key: K, row: T): void {
+function file<T>(map: Map<string, T[]>, key: string, row: T): void {
     const rows = map.get(key);
     if (rows) rows.push(row);
     else map.set(key, [row]);
@@ -306,7 +301,7 @@ export function liveVersionsOf<T extends LiveVersionRow>(
  * C236 a (Hugo, 30 Nov 2026 at 18:12): the version of the same channel, in
  * the same country, that plays — the first in the list's order —, then (C330
  * b) France's on its guide for a French-speaking country's channel; or null.
- * `works` says which rows play (their picture came of late).
+ * `works` says which rows play (not muted, and answered of late).
  */
 export function liveWorkingVersion<T extends LiveVersionRow>(
     channel: T,
@@ -315,6 +310,30 @@ export function liveWorkingVersion<T extends LiveVersionRow>(
 ): T | null {
     const { sameCountry, frenchOnGuide } = liveVersionsOf(channel, index);
     return sameCountry.find(works) ?? frenchOnGuide.find(works) ?? null;
+}
+
+/**
+ * C236 a: the muted channels that keep their ⚠ — the others have a version
+ * in their own country that plays, which a click starts in their place.
+ * `muted` holds stream ids as text, as the tiles read them; only they are
+ * looked at, so it can run at each verdict. Nothing left out: the same set
+ * back.
+ */
+export function liveMutedStillShown<T extends LiveVersionRow>(
+    muted: ReadonlySet<string> | null,
+    index: LiveVersionIndex<T>,
+    works: (row: T) => boolean
+): ReadonlySet<string> | null {
+    if (!muted || muted.size === 0) return muted;
+    let shown: Set<string> | null = null;
+    for (const id of muted) {
+        const row = index.byId.get(id);
+        if (row && liveWorkingVersion(row, index, works)) {
+            shown ??= new Set(muted);
+            shown.delete(id);
+        }
+    }
+    return shown ?? muted;
 }
 
 /**

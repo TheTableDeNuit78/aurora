@@ -2,7 +2,6 @@ import { mkdirSync } from 'fs';
 import { join } from 'path';
 import type { Page } from '@playwright/test';
 import {
-    activeAccountTitle,
     addXtreamPortal,
     clickCategoryByNameExact,
     clickGridListCardByTitle,
@@ -22,7 +21,7 @@ import {
     getXtreamTitle,
     pickDistinctTitles,
 } from './portal-mock-fixtures';
-import { openBarTab, openDownloads } from './workspace-bar.helpers';
+import { openDownloads } from './workspace-bar.helpers';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
@@ -52,19 +51,6 @@ async function speakFrench(page: Page): Promise<void> {
     await page.getByTestId('fr').click();
     await saveSettings(page);
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-}
-
-/** « Comptes », in French: another account's card makes it the active one. */
-async function chooseAccountInFrench(page: Page, name: string): Promise<void> {
-    await openBarTab(page, 'Comptes');
-    await page
-        .getByTestId('account-card')
-        .filter({ hasText: name })
-        .first()
-        .click();
-    await expect.poll(() => activeAccountTitle(page)).toBe(name);
-    await page.getByTestId('bar-tab-movies').click();
-    await expect(page).toHaveURL(/\/vod/);
 }
 
 /** Films › the first category › its first film, Black Harbor. */
@@ -103,30 +89,17 @@ async function vodDownloads(page: Page) {
 }
 
 test.describe('Aurora: a film’s sheet speaks as the old one', () => {
-    test('« Reprendre » says where and how to start over; « vu » and « Télécharger » answer in a toast; a detail the provider did not send is the old dim line, and « Réessayer » fetches one it sends late', async ({
+    test('« Reprendre » says where and how to start over; « vu » and « Télécharger » answer in a toast', async ({
         dataDir,
         request,
     }) => {
         test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
-        const lateLogin = { username: 'tardif', password: 'tardif' };
-        const emptyLogin = { username: 'emptyvod', password: 'emptyvod' };
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             await addXtreamPortal(page, {
-                ...lateLogin,
-                name: 'Xtream Late Detail',
-            });
-            await waitForXtreamWorkspaceReady(page);
-            await addXtreamPortal(page, {
-                ...emptyLogin,
-                name: 'Xtream Empty Metadata',
-            });
-            await waitForXtreamWorkspaceReady(page);
-            await addXtreamPortal(page, {
-                name: 'Xtream Black Harbor',
                 username: 'marketing',
                 password: 'marketing',
             });
@@ -175,6 +148,18 @@ test.describe('Aurora: a film’s sheet speaks as the old one', () => {
                 'Reprend à 1 h 02 — le lecteur propose aussi de repartir du début'
             );
 
+            // MPV, outside the app: the restart stays in « ⋯ ».
+            await openSettings(page);
+            await openSettingsSection(page, 'playback');
+            await page.getByTestId('select-video-player').click();
+            await page.getByTestId('mpv').click();
+            await saveSettings(page);
+            await openBlackHarbor(page);
+            await expectResumeBubble(
+                page,
+                'Reprend à 1 h 02 — pour repartir du début : « ⋯ », puis « Recommencer »'
+            );
+
             // « vu », then « non vu », the film named.
             const watched = page.locator('[data-testid="vod-watched-toggle"]');
             await watched.click();
@@ -197,15 +182,35 @@ test.describe('Aurora: a film’s sheet speaks as the old one', () => {
                     '[data-testid="vod-download-progress"], [data-testid="vod-download-done"]'
                 )
             ).toBeVisible();
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // A detail the provider did not send is the old dim line, with no
-            // chip.
-            const vodFixture = await fetchXtreamVodFixture(request, emptyLogin);
-            const [movieTitle] = pickDistinctTitles(
-                vodFixture.items,
-                getXtreamTitle
-            );
-            await chooseAccountInFrench(page, 'Xtream Empty Metadata');
+    test('a detail the provider did not send is the old dim line, with no chip', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(180_000);
+        await resetMockServers(request, ['xtream']);
+        const credentials = { username: 'emptyvod', password: 'emptyvod' };
+        const vodFixture = await fetchXtreamVodFixture(request, credentials);
+        const [movieTitle] = pickDistinctTitles(
+            vodFixture.items,
+            getXtreamTitle
+        );
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await addXtreamPortal(page, {
+                ...credentials,
+                name: 'Xtream Empty Metadata',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            await speakFrench(page);
+            await page.getByTestId('bar-tab-movies').click();
+            await expect(page).toHaveURL(/\/vod/);
             await clickCategoryByNameExact(page, vodFixture.categoryName);
             await clickGridListCardByTitle(page, movieTitle);
             await page.waitForURL(
@@ -297,22 +302,45 @@ test.describe('Aurora: a film’s sheet speaks as the old one', () => {
             await expect(
                 page.locator('[data-testid="vod-primary-action"]')
             ).toContainText('Lire');
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // C139 a (Hugo, 25 Nov 2026 at 15:52): `tardif` answers a film's
-            // first get_vod_info without a sheet, the next with its detail —
-            // « Réessayer » asks again past the answer kept for the session
-            // (S1-3), the line leaves and the sheet fills in place.
-            const lateFixture = await fetchXtreamVodFixture(request, lateLogin);
-            const [lateTitle] = pickDistinctTitles(
-                lateFixture.items,
-                getXtreamTitle
-            );
-            const film = lateFixture.items.find(
-                (item) => getXtreamTitle(item) === lateTitle
-            );
-            await chooseAccountInFrench(page, 'Xtream Late Detail');
-            await clickCategoryByNameExact(page, lateFixture.categoryName);
-            await clickGridListCardByTitle(page, lateTitle);
+    // C139 a (Hugo, 25 Nov 2026 at 15:52): `tardif` answers a film's first
+    // get_vod_info without a sheet, the next with its detail — « Réessayer »
+    // asks again past the answer kept for the session (S1-3), the line
+    // leaves and the sheet fills in place.
+    test('« Réessayer » fetches a detail the provider sends late', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(180_000);
+        await resetMockServers(request, ['xtream']);
+        const credentials = { username: 'tardif', password: 'tardif' };
+        const vodFixture = await fetchXtreamVodFixture(request, credentials);
+        const [movieTitle] = pickDistinctTitles(
+            vodFixture.items,
+            getXtreamTitle
+        );
+        const film = vodFixture.items.find(
+            (item) => getXtreamTitle(item) === movieTitle
+        );
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await addXtreamPortal(page, {
+                ...credentials,
+                name: 'Xtream Late Detail',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            await speakFrench(page);
+            await page.getByTestId('bar-tab-movies').click();
+            await expect(page).toHaveURL(/\/vod/);
+            await clickCategoryByNameExact(page, vodFixture.categoryName);
+            await clickGridListCardByTitle(page, movieTitle);
+            const note = page.locator('[data-testid="xtream-vod-fallback"]');
             await expect(note).toBeVisible({ timeout: 20_000 });
 
             await note
@@ -331,7 +359,7 @@ test.describe('Aurora: a film’s sheet speaks as the old one', () => {
                 description.slice(0, 40)
             );
             await expect(page.locator('app-content-hero')).toContainText(
-                lateTitle
+                movieTitle
             );
             await expect(
                 page.locator('[data-testid="vod-primary-action"]')

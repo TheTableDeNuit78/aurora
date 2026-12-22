@@ -6,7 +6,7 @@ type SelectionRecord = { readonly [key: string]: unknown };
 /**
  * C204 d: the selected item's name as its list wrote it — the key its TMDB
  * choice is kept under for every copy (`TmdbMatchIdentity.title`), the same
- * the sheet's « Mauvaise fiche ? » gives: a film's
+ * the sheet's « Corriger la correspondance TMDB… » gives: a film's
  * `xtreamVodListTitle`, a series' `info.name`. Null for another item.
  */
 export function selectedXtreamListTitle(

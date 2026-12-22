@@ -18,8 +18,7 @@ import type { ControlsMenuSelection } from './controls-menu-selection';
 import type { ControlsSettings } from './controls-settings';
 import type { SettingsGroup } from './controls-settings-groups';
 import type { ControlsSubtitleSettings } from './controls-subtitle-settings';
-import { pictureFormatLabelKey } from './picture-format';
-import type { PlayerController, PlayerTrack } from './player-controls.model';
+import type { PlayerController } from './player-controls.model';
 import {
     SettingsRadioDirective,
     SettingsRadioGroupDirective,
@@ -88,7 +87,6 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     readonly subtitleColorPresets = SUBTITLE_COLOR_PRESETS;
     readonly subtitleDelayStep = SUBTITLE_DELAY_STEP_SECONDS;
     readonly subtitleDelayLabel = subtitleDelayLabel;
-    readonly aspectLabelKey = pictureFormatLabelKey;
 
     /** The control that opened the panel, and whether the keyboard did. */
     private readonly opener = document.activeElement;
@@ -182,30 +180,6 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
             return;
         }
         this.selection().filmSubtitles();
-    }
-
-    /**
-     * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the film's subtitles the PC read for the
-     * phone, listed at once; none once relayed (its own tracks then).
-     */
-    filmSubtitleLines(): PlayerTrack[] {
-        const state = this.state();
-        return state.filmSubtitles === 'none'
-            ? []
-            : (state.filmSubtitleLines ?? []);
-    }
-
-    /** A line chosen, its relay opening: « Off » is not the one checked. */
-    filmSubtitleChosen(): boolean {
-        return this.filmSubtitleLines().some((line) => line.selected);
-    }
-
-    /** One of them: the film moves to the relay with it shown. */
-    chooseFilmSubtitle(index: number): void {
-        if (this.state().filmSubtitles === 'loading') {
-            return;
-        }
-        this.selection().filmSubtitle(index);
     }
 
     private scrollGroupIntoView(group: SettingsGroup): void {

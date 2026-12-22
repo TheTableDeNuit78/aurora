@@ -100,6 +100,8 @@ describe('SourceStatusService', () => {
             expect(create(true).statusOf(m3u)).toEqual({
                 reachability: 'bad',
                 failingSince: 100,
+                checkedAt: 900,
+                reason: 'network',
             });
         });
 
@@ -137,6 +139,23 @@ describe('SourceStatusService', () => {
             expect(service.statusOf(m3u)?.reachability).toBe('bad');
         });
 
+        it("keeps a failed check's cause across a restart", () => {
+            history.set(
+                new Map([
+                    [
+                        'm',
+                        {
+                            state: 'bad',
+                            checkedAt: 50,
+                            failingSince: 10,
+                            reason: 'auth',
+                        },
+                    ],
+                ])
+            );
+            expect(create(true).statusOf(m3u)?.reason).toBe('auth');
+        });
+
         it('shows the kept result before and while the source is checked', () => {
             history.set(
                 new Map([
@@ -144,18 +163,22 @@ describe('SourceStatusService', () => {
                 ])
             );
             const service = create(true);
-            const kept = { reachability: 'bad', failingSince: 10 };
-            expect(service.statusOf(m3u)).toEqual(kept);
+            expect(service.statusOf(m3u)).toEqual({
+                reachability: 'bad',
+                failingSince: 10,
+                checkedAt: 50,
+                pending: false,
+            });
             snapshots.set('m', {
                 state: 'checking',
                 reason: 'unknown',
                 confirmedInactive: false,
                 checkedAt: 0,
             });
-            expect(service.statusOf(m3u)).toEqual(kept);
+            expect(service.statusOf(m3u)?.pending).toBe(true);
         });
 
-        it('reports a check that says nothing about the source as unknown', () => {
+        it('says why an inconclusive check is inconclusive', () => {
             snapshots.set('m', {
                 state: 'unavailable',
                 reason: 'paused',
@@ -164,6 +187,8 @@ describe('SourceStatusService', () => {
             });
             expect(create(true).statusOf(m3u)).toEqual({
                 reachability: 'unknown',
+                reason: 'paused',
+                checkedAt: 700,
             });
         });
 
@@ -245,6 +270,7 @@ describe('SourceStatusService', () => {
             expect(portal.checkPortalStatus).not.toHaveBeenCalled();
             expect(service.statusOf(xtream)).toEqual({
                 reachability: 'bad',
+                reason: 'disabled',
             });
         });
 

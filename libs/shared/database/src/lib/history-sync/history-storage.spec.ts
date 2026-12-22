@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 
 import { build } from 'esbuild';
 import {
-    runtimeCoveragePlugins,
+    runtimeCoveragePlugin,
     withRuntimeCoverage,
 } from '@iptvnator/shared/testing/runtime-coverage';
 
@@ -18,50 +18,62 @@ describe('opt-in history persistence in real SQLite', () => {
         '0.23.0',
         '0.24.0',
     ])('preserves %s user data and survives reopen/rollback', async (version) =>
-        withRuntimeCoverage(async ({ directory, coverageFile }) => {
+        withRuntimeCoverage(async (coverageFile) => {
             const electron = createRequire(__filename)('electron') as string;
-            const entry = resolve(
+            let entry = resolve(
                 __dirname,
                 '../testing/history-sync-storage.ts'
             );
-            const bundled = join(directory, 'history-storage.cjs');
-            await build({
-                entryPoints: [entry],
-                outfile: bundled,
-                bundle: true,
-                platform: 'node',
-                format: 'cjs',
-                tsconfig: resolve('tsconfig.base.json'),
-                external: ['better-sqlite3'],
-                plugins: runtimeCoveragePlugins(
-                    /history-sqlite[.]ts$|history-storage[.]ts$|history-sync-storage[.]ts$/,
-                    coverageFile
-                ),
-                define: {
-                    __dirname: JSON.stringify(dirname(entry)),
-                },
-                footer: coverageFile
-                    ? {
-                          js: "process.on('exit', () => require('node:fs').writeFileSync(process.env.IPTVNATOR_TEST_COVERAGE_FILE, JSON.stringify(globalThis.__coverage__ ?? {})));",
-                      }
-                    : undefined,
-            });
-            const result = execFileSync(electron, [bundled, version], {
-                cwd: process.cwd(),
-                encoding: 'utf8',
-                timeout: 30_000,
-                env: {
-                    ...process.env,
-                    ELECTRON_RUN_AS_NODE: '1',
-                    ...(coverageFile
-                        ? { IPTVNATOR_TEST_COVERAGE_FILE: coverageFile }
-                        : {}),
-                    TSX_TSCONFIG_PATH: resolve(
-                        process.cwd(),
-                        'tsconfig.base.json'
-                    ),
-                },
-            });
+            let imports = ['--import', 'tsx'];
+            if (coverageFile) {
+                const originalDirectory = dirname(entry);
+                const bundled = join(
+                    dirname(coverageFile),
+                    'history-storage.cjs'
+                );
+                await build({
+                    entryPoints: [entry],
+                    outfile: bundled,
+                    bundle: true,
+                    platform: 'node',
+                    format: 'cjs',
+                    tsconfig: resolve('tsconfig.base.json'),
+                    external: ['better-sqlite3'],
+                    plugins: [
+                        runtimeCoveragePlugin(
+                            /history-sqlite[.]ts$|history-storage[.]ts$|history-sync-storage[.]ts$/
+                        ),
+                    ],
+                    define: {
+                        __dirname: JSON.stringify(originalDirectory),
+                    },
+                    footer: {
+                        js: "process.on('exit', () => require('node:fs').writeFileSync(process.env.IPTVNATOR_TEST_COVERAGE_FILE, JSON.stringify(globalThis.__coverage__ ?? {})));",
+                    },
+                });
+                entry = bundled;
+                imports = [];
+            }
+            const result = execFileSync(
+                electron,
+                [...imports, entry, version],
+                {
+                    cwd: process.cwd(),
+                    encoding: 'utf8',
+                    timeout: 30_000,
+                    env: {
+                        ...process.env,
+                        ELECTRON_RUN_AS_NODE: '1',
+                        ...(coverageFile
+                            ? { IPTVNATOR_TEST_COVERAGE_FILE: coverageFile }
+                            : {}),
+                        TSX_TSCONFIG_PATH: resolve(
+                            process.cwd(),
+                            'tsconfig.base.json'
+                        ),
+                    },
+                }
+            );
             expect(result).toBe('history storage verified');
         })
     );

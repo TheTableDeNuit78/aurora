@@ -12,17 +12,13 @@ import {
     playlistReducer,
     selectAllPlaylistsMeta,
 } from '@iptvnator/m3u-state';
-import {
-    DatabaseService,
-    LazySnackBar,
-    XtreamPendingRestoreService,
-} from '@iptvnator/services';
-import {
-    XTREAM_DAILY_UPDATE_MS,
-    type XtreamAccountUpdate,
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util/tokens';
+import type {
+    XtreamAccountUpdate,
     XtreamDailyRefreshService,
 } from '@iptvnator/services/xtream-daily-refresh';
 import type {
+    ExternalPlayerSession,
     PlaylistMeta,
     XtreamCatalogSyncResult,
 } from '@iptvnator/shared/interfaces';
@@ -33,7 +29,6 @@ import {
     XTREAM_UPDATE_CHECK_MS,
     XTREAM_UPDATE_IDLE_SETTLE_MS,
 } from './xtream-daily-update-runtime';
-import type { XtreamNewTitlesToastData } from './xtream-new-titles-toast.component';
 
 /*
  * 3R-NOUVEAUTES-6H-VERIF (Hugo, 3 Dec 2026 at 19:25: « pas envie de la
@@ -103,18 +98,8 @@ function toastRef() {
         ref: {
             onAction: () => action.asObservable(),
             afterDismissed: () => dismissed.asObservable(),
-            dismiss: () => dismissed.next(),
         },
     };
-}
-
-/** The new titles' toast as the runtime opens it (C369 2 B): its words. */
-function newTitlesData(bar: { openFromComponent: jest.Mock }, index = 0) {
-    return (
-        bar.openFromComponent.mock.calls[index][1] as {
-            data: XtreamNewTitlesToastData;
-        }
-    ).data;
 }
 
 describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
@@ -123,11 +108,20 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
     const original = host.electron;
     /** Loaded as the runtime loads it: in its own chunk, never statically. */
     let playingToken: unknown;
+    /*
+     * The library `services` is lazy-loaded by the app (`main.ts`): never
+     * imported statically (`@nx/enforce-module-boundaries`). Its period,
+     * its service and the tokens it is built with, as its own spec builds
+     * it, come by `import()`.
+     */
+    let XTREAM_DAILY_UPDATE_MS: number;
+    let refreshService: typeof XtreamDailyRefreshService;
+    let snackBarToken: unknown;
+    let databaseToken: unknown;
+    let pendingRestoreToken: unknown;
     /** What this app's players, the TV and the phone read. */
     let playing: { playingNow: WritableSignal<readonly string[]> };
-    let snackBar: { open: jest.Mock; resolve: jest.Mock };
-    /** Material, as the new titles' toast meets it. */
-    let bar: { _openedSnackBarRef: unknown; openFromComponent: jest.Mock };
+    let snackBar: { open: jest.Mock };
     let router: { navigateByUrl: jest.Mock };
     let toast: ReturnType<typeof toastRef>;
     let warn: jest.SpyInstance;
@@ -152,8 +146,13 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
     beforeAll(async () => {
         ({ PlayingAnywhereService: playingToken } =
             await import('@iptvnator/ui/playback/playing-streams'));
-        // Loaded once here: the runtime's own import() then resolves at once.
-        await import('./xtream-new-titles-toast.component');
+        ({ XTREAM_DAILY_UPDATE_MS, XtreamDailyRefreshService: refreshService } =
+            await import('@iptvnator/services/xtream-daily-refresh'));
+        ({
+            DatabaseService: databaseToken,
+            LazySnackBar: snackBarToken,
+            XtreamPendingRestoreService: pendingRestoreToken,
+        } = await import('@iptvnator/services'));
     });
 
     beforeEach(() => {
@@ -162,14 +161,7 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
         host.electron = { xtreamUpdateCatalog: jest.fn() };
         warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
         toast = toastRef();
-        bar = {
-            _openedSnackBarRef: null,
-            openFromComponent: jest.fn(() => toast.ref),
-        };
-        snackBar = {
-            open: jest.fn().mockResolvedValue(null),
-            resolve: jest.fn().mockResolvedValue(bar),
-        };
+        snackBar = { open: jest.fn().mockResolvedValue(toast.ref) };
         router = { navigateByUrl: jest.fn().mockResolvedValue(true) };
         playing = { playingNow: signal<readonly string[]>([]) };
         TestBed.configureTestingModule({
@@ -178,7 +170,7 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
                 provideStore({ playlistState: playlistReducer }),
                 // As the service's own spec builds it.
                 {
-                    provide: DatabaseService,
+                    provide: databaseToken,
                     useValue: {
                         getXtreamImportStatus: jest
                             .fn()
@@ -189,10 +181,10 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
                     },
                 },
                 {
-                    provide: XtreamPendingRestoreService,
+                    provide: pendingRestoreToken,
                     useValue: { getOrThrow: jest.fn().mockReturnValue(null) },
                 },
-                { provide: LazySnackBar, useValue: snackBar },
+                { provide: snackBarToken, useValue: snackBar },
                 { provide: Router, useValue: router },
                 {
                     provide: TranslateService,
@@ -208,6 +200,14 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
                     },
                 },
                 { provide: playingToken, useValue: playing },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: {
+                        activeSession: signal<ExternalPlayerSession | null>(
+                            null
+                        ),
+                    },
+                },
             ],
         });
         TestBed.inject(Store).dispatch(
@@ -219,7 +219,7 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
         updatedAt = [];
         // The real service, its real `isDue`: only the download is a fake.
         updateAccount = jest
-            .spyOn(TestBed.inject(XtreamDailyRefreshService), 'updateAccount')
+            .spyOn(TestBed.inject(refreshService), 'updateAccount')
             .mockImplementation(async () => {
                 const movies = found[updatedAt.length] ?? 0;
                 updatedAt.push(Date.now());
@@ -245,7 +245,7 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
         expect(t0).toBe(START);
         // The store follows the day written: the next passes read it.
         expect(await listedDay()).toBe(t0);
-        expect(bar.openFromComponent).not.toHaveBeenCalled();
+        expect(snackBar.open).not.toHaveBeenCalled();
 
         // 2. A pass every 30 min, up to 1 ms before the 6 h: never due.
         while (
@@ -269,12 +269,12 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
 
         // 4. Its 3 new films, said once — nothing plays: no wait —, and
         // « Voir » opens the dashboard.
-        expect(bar.openFromComponent).toHaveBeenCalledTimes(1);
-        const { text, viewLabel } = newTitlesData(bar);
-        expect(text()).toContain(`${NEW}.MOVIES_MANY|3`);
-        // Films only: their text alone.
-        expect(text()).toBe(`${NEW}.MOVIES_MANY|3`);
-        expect(viewLabel).toBe(`${NEW}.VIEW`);
+        expect(snackBar.open).toHaveBeenCalledTimes(1);
+        const [text, view] = snackBar.open.mock.calls[0];
+        expect(text).toContain(`${NEW}.MOVIES_MANY|3`);
+        // Films only: their text alone (runtime :205-207).
+        expect(text).toBe(`${NEW}.MOVIES_MANY|3`);
+        expect(view).toBe(`${NEW}.VIEW`);
         expect(router.navigateByUrl).not.toHaveBeenCalled();
         toast.action.next();
         expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
@@ -294,8 +294,7 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
         await pass(5 * HOUR + 59 * MINUTE);
         expect(updateAccount).toHaveBeenCalledTimes(3);
         // The third found nothing new: nothing more said; nothing failed.
-        expect(bar.openFromComponent).toHaveBeenCalledTimes(1);
-        expect(snackBar.open).not.toHaveBeenCalled();
+        expect(snackBar.open).toHaveBeenCalledTimes(1);
         expect(warn).not.toHaveBeenCalled();
         // ~40 passes, each handing back to a real timer between two fake
         // ones: a cold run on a loaded machine went over the 5 s default.
@@ -313,7 +312,7 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
         tick();
         await pass(90 * MINUTE);
         expect(updateAccount).toHaveBeenCalledTimes(1);
-        expect(bar.openFromComponent).not.toHaveBeenCalled();
+        expect(snackBar.open).not.toHaveBeenCalled();
 
         playing.playingNow.set([]);
         tick();
@@ -322,7 +321,9 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
         await pass(1);
         expect(updateAccount).toHaveBeenCalledTimes(2);
         expect(updatedAt[1]).toBe(START + 7 * HOUR + MINUTE);
-        expect(bar.openFromComponent).toHaveBeenCalledTimes(1);
-        expect(newTitlesData(bar).text()).toContain(`${NEW}.MOVIES_MANY|3`);
+        expect(snackBar.open).toHaveBeenCalledTimes(1);
+        expect(snackBar.open.mock.calls[0][0]).toContain(
+            `${NEW}.MOVIES_MANY|3`
+        );
     });
 });

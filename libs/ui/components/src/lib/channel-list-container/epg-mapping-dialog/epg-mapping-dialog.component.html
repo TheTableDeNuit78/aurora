@@ -1,14 +1,22 @@
 <app-dialog-shell
     icon="settings_remote"
     [heading]="'EPG_MAPPING_DIALOG.TITLE' | translate"
-    [subtitle]="data.channelName"
+    [subtitle]="
+        'EPG_MAPPING_DIALOG.SUBTITLE'
+            | translate: { channelName: data.channelName }
+    "
 >
-    <p class="epg-mapping-current">
-        <span>{{ 'EPG_MAPPING_DIALOG.CURRENT_MAPPING' | translate }}</span>
-        <strong>{{
-            currentMapping() || ('EPG_MAPPING_DIALOG.NO_MAPPING' | translate)
-        }}</strong>
-    </p>
+    <div class="epg-mapping-current">
+        <span class="epg-mapping-current__label">
+            {{ 'EPG_MAPPING_DIALOG.CURRENT_MAPPING' | translate }}:
+        </span>
+        <span class="epg-mapping-current__value">
+            {{
+                currentMapping() ||
+                    ('EPG_MAPPING_DIALOG.NO_MAPPING' | translate)
+            }}
+        </span>
+    </div>
 
     <mat-form-field class="epg-mapping-search" appearance="outline">
         <mat-label>{{
@@ -16,96 +24,78 @@
         }}</mat-label>
         <input
             matInput
-            autocomplete="off"
             [ngModel]="searchTerm()"
             (ngModelChange)="onSearchInput($event)"
+            [placeholder]="'EPG_MAPPING_DIALOG.SEARCH_PLACEHOLDER' | translate"
         />
-    </mat-form-field>
-
-    <!-- As tall whatever it holds: the box never grows under the mouse. -->
-    <div class="epg-mapping-results" [attr.aria-busy]="loading()">
-        @if (searchFailed()) {
-            <div class="epg-mapping-error" role="status">
-                <span>{{ 'PORTALS.SEARCH_VIEW.ERROR_TITLE' | translate }}</span>
-                <button
-                    mat-flat-button
-                    type="button"
-                    class="app-dialog__secondary app-dialog__secondary--sm"
-                    (click)="retrySearch()"
-                >
-                    {{ 'RETRY' | translate }}
-                </button>
-            </div>
-        } @else if (hasSearchTerm()) {
-            @for (channel of results(); track channel.id) {
-                <button
-                    type="button"
-                    class="epg-mapping-result"
-                    [class.epg-mapping-result--selected]="
-                        selectedId() === channel.id
-                    "
-                    [attr.aria-pressed]="selectedId() === channel.id"
-                    (click)="selectChannel(channel.id)"
-                >
-                    <span class="epg-mapping-result__info">
-                        <span class="epg-mapping-result__name">{{
-                            channel.displayName
-                        }}</span>
-                        <span class="epg-mapping-result__id">{{
-                            channel.id
-                        }}</span>
-                    </span>
-                    <!-- The row is the button, and says it is pressed: the
-                         word is only its look. -->
-                    <span class="epg-mapping-result__choose" aria-hidden="true">
-                        {{
-                            (selectedId() === channel.id
-                                ? 'EPG_MAPPING_DIALOG.CHOSEN'
-                                : 'EPG_MAPPING_DIALOG.CHOOSE'
-                            ) | translate
-                        }}
-                    </span>
-                </button>
-            } @empty {
-                <p class="epg-mapping-empty" role="status">
-                    {{
-                        (loading()
-                            ? 'EPG_MAPPING_DIALOG.LOADING'
-                            : 'EPG_MAPPING_DIALOG.NO_RESULTS'
-                        ) | translate
-                    }}
-                </p>
-            }
-        } @else {
-            <p class="epg-mapping-empty">
+        <mat-icon matPrefix svgIcon="search" />
+        @if (loading()) {
+            <mat-spinner matSuffix diameter="20" />
+        }
+        @if (!hasSearchTerm()) {
+            <mat-hint>
                 {{
                     'EPG_MAPPING_DIALOG.SEARCH_HINT'
                         | translate: { min: searchMinChars }
                 }}
-            </p>
+            </mat-hint>
         }
-    </div>
+    </mat-form-field>
 
-    <!-- Going back to the automatic guide is a third action tied to the
-         current value, so it sits at the footer's start, away from the
-         decision pair. -->
+    @if (searchFailed()) {
+        <div class="epg-mapping-empty" role="status">
+            <span>{{ 'PORTALS.SEARCH_VIEW.ERROR_TITLE' | translate }}</span>
+            <button
+                mat-flat-button
+                class="app-dialog__secondary"
+                (click)="retrySearch()"
+            >
+                {{ 'RETRY' | translate }}
+            </button>
+        </div>
+    } @else if (hasSearchTerm()) {
+        <div class="epg-mapping-results">
+            @for (channel of results(); track channel.id) {
+                <button
+                    class="epg-mapping-result"
+                    [class.epg-mapping-result--selected]="
+                        selectedId() === channel.id
+                    "
+                    (click)="selectChannel(channel.id)"
+                >
+                    <span class="epg-mapping-result__name">{{
+                        channel.displayName
+                    }}</span>
+                    <span class="epg-mapping-result__id">{{ channel.id }}</span>
+                </button>
+            } @empty {
+                <div class="epg-mapping-empty">
+                    <mat-icon svgIcon="search_off" />
+                    <span>{{
+                        'EPG_MAPPING_DIALOG.NO_RESULTS' | translate
+                    }}</span>
+                </div>
+            }
+        </div>
+    }
+    <!-- Removing the mapping is a third action tied to the current value,
+         so it sits at the footer's start, away from the decision pair. -->
     <div appDialogFooterStart>
         @if (currentMapping()) {
-            <button mat-button type="button" (click)="removeMapping()">
+            <button
+                mat-button
+                class="app-destructive-button"
+                (click)="removeMapping()"
+            >
                 {{ 'EPG_MAPPING_DIALOG.REMOVE' | translate }}
             </button>
         }
     </div>
     <div appDialogFooter>
-        <button mat-button type="button" (click)="close()">
+        <button mat-button (click)="close()">
             {{ 'EPG_MAPPING_DIALOG.CLOSE' | translate }}
         </button>
-        <button
-            mat-flat-button
-            type="button"
-            [disabled]="!selectedId()"
-            (click)="save()"
-        >
+        <button mat-flat-button [disabled]="!selectedId()" (click)="save()">
             {{ 'EPG_MAPPING_DIALOG.SAVE' | translate }}
         </button>
     </div>

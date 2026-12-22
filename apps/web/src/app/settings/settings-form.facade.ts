@@ -8,7 +8,7 @@ import {
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormArray, FormBuilder, FormControl, FormGroup } from '@angular/forms';
+import { FormArray, FormBuilder } from '@angular/forms';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     announceContentLanguageChange,
@@ -17,21 +17,15 @@ import {
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 import {
-    type BarScreenKey,
     CoverSize,
     DEFAULT_APP_LANGUAGE,
+    DEFAULT_THEME,
     EpgViewMode,
-    normalizeBarOrder,
-    normalizeXtreamUpdatePeriod,
-    type XtreamUpdatePeriod,
+    Theme,
 } from '@iptvnator/shared/interfaces';
-import { FrenchOnlySwitchService } from './french-only-switch';
-import {
-    FrenchOnlyPhoneSwitch,
-    type PhoneSwitchShown,
-} from './french-only-switch-phone';
 import { SettingsSnackbarService } from './settings-snackbar.service';
 import { SettingsStore } from '../services/settings-store.service';
+import { SettingsService } from '../services/settings.service';
 import { AppDateLocaleService } from '../app-date-locales';
 import {
     diffSettingsValues,
@@ -46,25 +40,11 @@ import {
     SettingsForm,
 } from './settings-form.utils';
 
-/**
- * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d) beside
- * `createSettingsForm`'s controls: staged, discarded, counted and saved like
- * them (`save`). Outside that form's type, which the page and its sections
- * share: read by its name.
- */
-function withXtreamUpdatePeriod(form: SettingsForm): SettingsForm {
-    (form as FormGroup).addControl(
-        'xtreamUpdatePeriod',
-        new FormControl<XtreamUpdatePeriod>('1h', { nonNullable: true }),
-        { emitEvent: false }
-    );
-    return form;
-}
-
 type SettingsFormPatch = Parameters<SettingsForm['patchValue']>[0];
 
 /** The Appearance settings a trial stages (T20 R3), as last saved. */
 export interface SettingsLook {
+    theme: Theme;
     coverSize: CoverSize;
     showCoverTitles: boolean;
 }
@@ -73,6 +53,7 @@ function lookOf(
     snapshot: ReturnType<SettingsForm['getRawValue']>
 ): SettingsLook {
     return {
+        theme: snapshot.theme ?? DEFAULT_THEME,
         coverSize: snapshot.coverSize ?? 'medium',
         showCoverTitles: snapshot.showCoverTitles !== false,
     };
@@ -94,14 +75,11 @@ export class SettingsFormFacade {
     private readonly destroyRef = inject(DestroyRef);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly formBuilder = inject(FormBuilder);
-    private readonly frenchSwitch = inject(FrenchOnlySwitchService);
-    private readonly phoneSwitch = inject(FrenchOnlyPhoneSwitch);
     private readonly launchValues = inject(SettingsLaunchValuesService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly settingsService = inject(SettingsService);
     private readonly settingsSnackbar = inject(SettingsSnackbarService);
     private readonly settingsStore = inject(SettingsStore);
-    /** What the last save's French-only switch showed (C414 A). */
-    private shownBySwitch: number[] = [];
 
     /** XMLTV sources: the source list, its actions and the Xtream preference. */
     readonly supportsEpg =
@@ -118,12 +96,10 @@ export class SettingsFormFacade {
         this.runtime.supportsProviderEpg;
 
     /** Settings form object */
-    readonly form = withXtreamUpdatePeriod(
-        createSettingsForm(
-            this.formBuilder,
-            this.supportsEpg,
-            this.supportsEpgDisplay
-        )
+    readonly form = createSettingsForm(
+        this.formBuilder,
+        this.supportsEpg,
+        this.supportsEpgDisplay
     );
 
     /**
@@ -150,16 +126,10 @@ export class SettingsFormFacade {
 
     private savedSnapshot = this.form.getRawValue();
     private saveRevision = 0;
-    /**
-     * Something is left to save though no value differs: a save under way or
-     * failed (the store may hold its values), or a source removed with its
-     * address (its guide may be in the library, the save cleans it).
-     */
-    private saveOwed = false;
 
     /**
      * The look as last saved — what Discard brings back, so what the
-     * Appearance trial names (« Revenir à Moyenne »). Read from the snapshot
+     * Appearance trial names (« Revenir à Aurora »). Read from the snapshot
      * `changedPaths` compares, never from the store.
      */
     readonly savedLook = signal<SettingsLook>(lookOf(this.savedSnapshot));
@@ -175,10 +145,7 @@ export class SettingsFormFacade {
     constructor() {
         this.form.valueChanges
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => {
-                this.refreshChangedPaths();
-                this.settleWhenPutBack();
-            });
+            .subscribe(() => this.refreshChangedPaths());
         effect(() => {
             const key = this.settingsStore.savedTmdbApiKey();
             if (key !== undefined) untracked(() => this.syncSavedTmdbKey(key));
@@ -213,7 +180,6 @@ export class SettingsFormFacade {
             ageRatingCountry: normalizeAgeRatingCountry(
                 currentSettings.ageRatingCountry
             ),
-            barOrder: normalizeBarOrder(currentSettings.barOrder),
         });
         this.syncDashboardControlsEnabledState(
             currentSettings.showDashboard ?? true
@@ -241,6 +207,15 @@ export class SettingsFormFacade {
             );
     }
 
+    selectTheme(theme: Theme): void {
+        if (this.form.value.theme === theme) {
+            return;
+        }
+
+        this.patchAndMarkDirty({ theme }, 'theme');
+        this.settingsService.changeTheme(theme);
+    }
+
     /**
      * Staged like every other control — the write happens on Save. These two
      * used to persist eagerly, which made Discard a lie: `hydrateFromStore()`
@@ -253,22 +228,6 @@ export class SettingsFormFacade {
         }
 
         this.patchAndMarkDirty({ coverSize }, 'coverSize');
-    }
-
-    /**
-     * The top bar's order (idea 4, 4-20), staged like the others: the bar
-     * follows at Save, Discard puts the saved one back.
-     */
-    selectBarOrder(order: readonly BarScreenKey[]): void {
-        const barOrder = normalizeBarOrder(order);
-        if (
-            JSON.stringify(barOrder) ===
-            JSON.stringify(normalizeBarOrder(this.form.value.barOrder))
-        ) {
-            return;
-        }
-
-        this.patchAndMarkDirty({ barOrder }, 'barOrder');
     }
 
     selectEpgViewMode(epgViewMode: EpgViewMode): void {
@@ -299,10 +258,9 @@ export class SettingsFormFacade {
      * @param index index of the item to remove
      */
     removeEpgSource(index: number): void {
-        if (this.epgUrl.at(index)?.value) this.saveOwed = true;
+        this.epgUrl.removeAt(index);
         this.epgUrl.markAsDirty();
         this.form.markAsDirty();
-        this.epgUrl.removeAt(index);
     }
 
     /**
@@ -313,19 +271,11 @@ export class SettingsFormFacade {
      */
     async save(onSaved: () => void): Promise<void> {
         const saveRevision = ++this.saveRevision;
-        this.saveOwed = true;
-        // A save that threw after its switch never confirms it later.
-        this.shownBySwitch = [];
         const submittedSnapshot = this.form.getRawValue();
-        const settings = {
-            ...createSettingsFromFormValue(
-                this.form,
-                this.settingsStore.getSettings()
-            ),
-            xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
-                this.form.get('xtreamUpdatePeriod')?.value
-            ),
-        };
+        const settings = createSettingsFromFormValue(
+            this.form,
+            this.settingsStore.getSettings()
+        );
         const frenchOnlyChanged =
             (settings.showFrenchContentOnly !== false) !==
             (this.settingsStore.getSettings().showFrenchContentOnly !== false);
@@ -359,24 +309,13 @@ export class SettingsFormFacade {
             }
             if (saveRevision !== this.saveRevision) return;
             // The database worker filters from now on: lists read before are
-            // read again (Hugo, 17 Nov 2026: « Français seul »). First, the
-            // hidden categories the option now keeps show again (C414 A).
-            if (frenchOnlyChanged) {
-                const shown = await this.frenchSwitch.show(
-                    settings.showFrenchContentOnly !== false
-                );
-                if (saveRevision === this.saveRevision) {
-                    this.shownBySwitch = shown;
-                }
-                announceContentLanguageChange();
-                if (saveRevision !== this.saveRevision) return;
+            // read again (Hugo, 17 Nov 2026: « Français seul »).
+            if (frenchOnlyChanged) announceContentLanguageChange();
+
+            if (this.runtime.supportsExternalPlayerPathSettings) {
+                window.electron.setMpvPlayerPath(settings.mpvPlayerPath);
+                window.electron.setVlcPlayerPath(settings.vlcPlayerPath);
             }
-        } else if (frenchOnlyChanged) {
-            // A phone its PC feeds (3R-FR-SEUL-TELEPHONE-F5): the PC shows
-            // them, which takes seconds; the save never waits for it.
-            void this.phoneSwitch
-                .show(settings.showFrenchContentOnly !== false)
-                .then((shown) => this.confirmPhoneSwitch(shown));
         }
         if (cleanupError) throw cleanupError;
         this.takeSavedSnapshot(submittedSnapshot);
@@ -384,45 +323,6 @@ export class SettingsFormFacade {
         if (savedTmdbKey !== undefined) this.syncSavedTmdbKey(savedTmdbKey);
         onSaved();
         this.refreshRestartPending();
-    }
-
-    /**
-     * The save's confirmation, when its French-only switch showed hidden
-     * categories (C414 A): how many, with « Annuler ». Once; false when
-     * there was none, and the usual confirmation follows.
-     */
-    confirmLanguageSwitch(): boolean {
-        const shown = this.shownBySwitch;
-        this.shownBySwitch = [];
-        if (shown.length === 0) return false;
-        this.settingsSnackbar.languageSwitchShown(
-            shown.length,
-            () => void this.undoLanguageSwitch(shown)
-        );
-        return true;
-    }
-
-    /** « Annuler »: hides them again, then the lists are read again. */
-    private async undoLanguageSwitch(ids: readonly number[]): Promise<void> {
-        if (await this.frenchSwitch.hideAgain(ids)) {
-            announceContentLanguageChange();
-        } else {
-            this.settingsSnackbar.languageSwitchUndoFailed();
-        }
-    }
-
-    /** The phone's switch, once its PC answered: what it showed, or why not. */
-    private confirmPhoneSwitch(shown: PhoneSwitchShown): void {
-        if (shown.count > 0) {
-            this.settingsSnackbar.languageSwitchShown(shown.count, () => {
-                void shown.hideAgain().then((hidden) => {
-                    if (!hidden)
-                        this.settingsSnackbar.languageSwitchUndoFailed();
-                });
-            });
-        } else if (shown.pcAway) {
-            this.settingsSnackbar.languageSwitchPcAway();
-        }
     }
 
     /** Later: the reminder stays away until one of those settings changes. */
@@ -434,15 +334,20 @@ export class SettingsFormFacade {
         this.restartPendingControls.set([]);
     }
 
-    /** A key saved in another tab: the open form takes it, unless it is being edited. */
-    private syncSavedTmdbKey(apiKey: string): void {
+    applyTransferredTmdbKey(): void {
+        const apiKey = this.settingsStore.getSettings().tmdb?.apiKey ?? '';
+        this.syncSavedTmdbKey(apiKey, true);
+        this.settingsSnackbar.tmdbKeySaved();
+    }
+
+    private syncSavedTmdbKey(apiKey: string, replaceDraft = false): void {
         const control = this.form.controls.tmdb.controls.apiKey;
         const hasDraft = control.value !== this.savedSnapshot.tmdb.apiKey;
         this.savedSnapshot = {
             ...this.savedSnapshot,
             tmdb: { ...this.savedSnapshot.tmdb, apiKey },
         };
-        if (!hasDraft) control.setValue(apiKey);
+        if (replaceDraft || !hasDraft) control.setValue(apiKey);
         else this.refreshChangedPaths();
     }
 
@@ -456,9 +361,16 @@ export class SettingsFormFacade {
         // The switch re-renders every date with the new locale; its data is
         // a lazy chunk that must be registered first, and a newer choice
         // must win over an older one whose data arrives later.
-        return this.dateLocales.use(
+        const languageApplied = this.dateLocales.use(
             this.savedSnapshot.language ?? DEFAULT_APP_LANGUAGE
         );
+        // Theme selections preview immediately; an older save must not undo one.
+        if (this.form.value.theme === this.savedSnapshot.theme) {
+            this.settingsService.changeTheme(
+                this.savedSnapshot.theme ?? DEFAULT_THEME
+            );
+        }
+        return languageApplied;
     }
 
     /**
@@ -489,7 +401,6 @@ export class SettingsFormFacade {
 
     private takeSavedSnapshot(snapshot = this.form.getRawValue()): void {
         this.savedSnapshot = snapshot;
-        this.saveOwed = false;
         this.savedLook.set(lookOf(snapshot));
         this.refreshChangedPaths();
     }
@@ -502,28 +413,11 @@ export class SettingsFormFacade {
         );
     }
 
-    /**
-     * Every value back as saved: nothing is left to save, so the save bar and
-     * the question asked on leaving go. An edit marks the form before it
-     * changes a value, else its mark would come back after this.
-     */
-    private settleWhenPutBack(): void {
-        if (
-            this.form.dirty &&
-            !this.saveOwed &&
-            this.changedPaths().length === 0
-        ) {
-            this.form.markAsPristine();
-        }
-    }
-
     private snapshotOfDefaults(): ReturnType<SettingsForm['getRawValue']> {
-        const defaults = withXtreamUpdatePeriod(
-            createSettingsForm(
-                this.formBuilder,
-                this.supportsEpg,
-                this.supportsEpgDisplay
-            )
+        const defaults = createSettingsForm(
+            this.formBuilder,
+            this.supportsEpg,
+            this.supportsEpgDisplay
         );
         defaults.patchValue({
             ...DEFAULT_SETTINGS,
@@ -538,9 +432,9 @@ export class SettingsFormFacade {
         value: SettingsFormPatch,
         controlName: string
     ): void {
+        this.form.patchValue(value);
         this.form.get(controlName)?.markAsDirty();
         this.form.markAsDirty();
-        this.form.patchValue(value);
     }
 
     private syncDashboardControlsEnabledState(showDashboard: boolean): void {

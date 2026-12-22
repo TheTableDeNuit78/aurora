@@ -5,7 +5,6 @@ import {
     saysOnlyItsVersion,
     withoutFrenchName,
 } from './french-audio-versions';
-import { cleanTrackTitle } from './web-video-track-title';
 
 const NATIVE_AUDIO_TRACK_EVENTS = [
     'addtrack',
@@ -187,53 +186,42 @@ export function languageName(tag: string, locale: string): string {
         : '';
 }
 
-/** The languages releases name their tracks in (« Inglés », « Englisch »). */
-const TITLE_LOCALES = ['en', 'fr', 'es', 'de', 'it', 'pt'] as const;
-
-/**
- * Every name a title may give its track's language, for `cleanTrackTitle`
- * to take out: its code (« fre », « fr »), its name in the interface's
- * words, in its own and in the usual languages of releases (« French »,
- * « Inglés »). None without a language.
- */
-export function trackLanguageNames(
+/** Whether a label only names the track's language (« English », « fre »). */
+export function namesTrackLanguage(
+    label: string,
     raw: string,
     tag: string,
     locale: string
-): string[] {
-    if (!tag) return [];
+): boolean {
+    const lower = label.toLowerCase();
     const base = tag.split('-')[0] ?? '';
-    const names = new Set([raw.trim(), tag, base]);
-    for (const words of new Set([locale, base, ...TITLE_LOCALES])) {
-        const nameOf = namerFor(words);
-        for (const code of [tag, base]) {
-            const name = nameOf?.(code);
-            if (name) {
-                names.add(name);
-            }
-        }
+    if (
+        lower === raw.trim().toLowerCase() ||
+        lower === tag.toLowerCase() ||
+        lower === base
+    ) {
+        return true;
     }
-    return [...names];
+    return [locale, 'en', base].some(
+        (names) => namerFor(names)?.(tag)?.toLowerCase() === lower
+    );
 }
 
 /** What naming an audio track reads: its title and its language tag. */
 export type AudioTrackFacts = Pick<NativeAudioTrackLike, 'label' | 'language'>;
 
-/**
- * The track's own title, without its format nor its language's names
- * (« English - AAC LC 2.0 @ 128 kb/s » → « »); `''` for a handler's name.
- */
+/** The track's own title, when it says more than its language. */
 function ownLabel(
     track: AudioTrackFacts,
     raw: string,
     tag: string,
     locale: string
 ): string {
-    const label = cleanTrackTitle(
-        track.label ?? '',
-        trackLanguageNames(raw, tag, locale)
-    );
-    return GENERIC_LABEL.test(label) ? '' : label;
+    const label = (track.label ?? '').trim();
+    if (!label || GENERIC_LABEL.test(label)) {
+        return '';
+    }
+    return tag && namesTrackLanguage(label, raw, tag, locale) ? '' : label;
 }
 
 /** What naming one track reads, once per menu. */

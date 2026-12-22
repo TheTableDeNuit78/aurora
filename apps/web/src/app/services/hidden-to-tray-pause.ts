@@ -23,7 +23,8 @@ export function pauseMediaElements(root: ParentNode = document): number {
  * Aurora's close button hides the window in the notification area (Windows,
  * main-process `close-to-tray.service.ts`). What was playing pauses with it:
  * a film left running behind a hidden window kept its sound and the
- * provider's connection (Hugo, D243 in the old Aurora).
+ * provider's connection (Hugo, D243 in the old Aurora). Embedded MPV pauses
+ * in its own session controller; external MPV/VLC have their own windows.
  * Call from an injection context, like `startAppMenuActions`.
  */
 export function startHiddenToTrayPause(): void {

@@ -129,7 +129,7 @@ describe('download response inactivity watchdog', () => {
     });
 
     it.each([undefined, new Error('Paused or canceled')])(
-        'clears the timer and listeners when a response is destroyed (%p)',
+        'clears the timer and listeners when a response is destroyed (%s)',
         async (error) => {
             const readable = new PassThrough();
             readable.on('error', () => undefined);

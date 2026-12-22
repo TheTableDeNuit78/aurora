@@ -23,12 +23,9 @@
  *
  * Like the real database: an object without children does not exist (an
  * emptied branch disappears), `null` erases, a multi-path PATCH is written
- * whole or not at all, a path is at most 768 bytes counted as Google's
- * emulator counts it — `users/<uid>` and every key below included, never a
- * key alone (`fake-firebase-limits.ts`) —, a string is at most 10 MiB (the
- * same file), `{".sv":"timestamp"}` becomes
- * the server's time, and an object whose keys all look like array indexes
- * comes back as a JSON array with `null` holes.
+ * whole or not at all, a key is at most 768 bytes, `{".sv":"timestamp"}`
+ * becomes the server's time, and an object whose keys all look like array
+ * indexes comes back as a JSON array with `null` holes.
  */
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
@@ -40,19 +37,6 @@ import {
 } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import type { FirebaseProjectConfig } from '../firebase-rest-client';
-import { fakeUpdateRoute, WEAK_PASSWORD_REPLY } from './fake-firebase-update';
-import type {
-    FakeAccount as Account,
-    FakeReply as Reply,
-} from './fake-firebase-update';
-import {
-    INVALID_DATA,
-    lengthRefusal,
-    sizeRefusal,
-    type Stored,
-    type StoredNode,
-    type Write,
-} from './fake-firebase-limits';
 
 export interface FakeFirebaseRequest {
     readonly method: string;
@@ -85,17 +69,32 @@ export interface FakeFirebaseOptions {
     readonly tokenLifetimeSeconds?: number;
 }
 
+type Stored = string | number | boolean | StoredNode;
+interface StoredNode {
+    [key: string]: Stored;
+}
+type Reply = readonly [status: number, body: unknown];
+type Write = readonly [path: readonly string[], value: Stored | null];
+
+interface Account {
+    readonly uid: string;
+    readonly email: string;
+    readonly password: string;
+}
+
 const API_KEY = 'fake-api-key';
 const IDENTITY_PATH = '/identitytoolkit/v1';
 const TOKEN_PATH = '/securetoken/v1';
 const JSON_SUFFIX = '.json';
+const MAX_KEY_BYTES = 768;
 const FORBIDDEN = new Set(['.', '$', '#', '[', ']', '/']);
 const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const INVALID_DATA: Reply = [
+    400,
+    { error: "Invalid data; couldn't parse JSON object, array, or value." },
+];
 const DENIED: Reply = [401, { error: 'Permission denied' }];
-const ROUTES =
-    'token accounts:signUp accounts:signInWithPassword accounts:update'.split(
-        ' '
-    );
+const ROUTES = 'token accounts:signUp accounts:signInWithPassword'.split(' ');
 
 /** Thrown inside the fake when a body is not what Firebase takes. */
 class InvalidData extends Error {}
@@ -149,10 +148,11 @@ export async function startFakeFirebase(
         const known = accounts.get(email);
         if (endpoint === 'accounts:signUp') {
             if (known) return authFailure('EMAIL_EXISTS');
-            if (password.length < 6) return authFailure(WEAK_PASSWORD_REPLY);
-            // 28 characters, as Firebase Auth gives: a path's 768 bytes
-            // count them (3R-FIREBASE-FAUX-UN-OCTET-F2).
-            const uid = `u${randomBytes(14).toString('hex').slice(1)}`;
+            if (password.length < 6)
+                return authFailure(
+                    'WEAK_PASSWORD : Password should be at least 6 characters'
+                );
+            const uid = `u${randomBytes(14).toString('hex')}`;
             const account: Account = { uid, email, password };
             accounts.set(email, account);
             return [200, newSession(account)];
@@ -161,16 +161,6 @@ export async function startFakeFirebase(
             return authFailure('INVALID_LOGIN_CREDENTIALS');
         return [200, newSession(known)];
     };
-
-    // 3R-FIREBASE-CHANGER-MDP: `accounts:update` (`fake-firebase-update.ts`).
-    const updateRoute = fakeUpdateRoute({
-        accounts,
-        refreshTokens,
-        idTokens,
-        expired,
-        newSession,
-        authFailure,
-    });
 
     const tokenRoute = (fields: Record<string, unknown>): Reply => {
         if (fields.grant_type !== 'refresh_token')
@@ -199,7 +189,6 @@ export async function startFakeFirebase(
                 'API key not valid. Please pass a valid API key.'
             );
         const fields = formFields(text);
-        if (endpoint === 'accounts:update') return updateRoute(fields);
         return endpoint === 'token'
             ? tokenRoute(fields)
             : accountRoute(endpoint, fields);
@@ -233,9 +222,6 @@ export async function startFakeFirebase(
         } catch {
             return INVALID_DATA;
         }
-        const tooLong =
-            lengthRefusal(method, path, writes) ?? sizeRefusal(method, writes);
-        if (tooLong !== null) return tooLong;
         // All or nothing: one refused place and nothing is written.
         if (!writes.every(([target]) => may(target))) return DENIED;
         for (const [target, value] of writes) root = put(root, target, value);
@@ -306,14 +292,8 @@ export async function startFakeFirebase(
         requests: log,
         snapshot: () => JSON.parse(JSON.stringify(root)) as unknown,
         seed: (path, value) => {
-            const stored = normalize(value);
-            // Counted as a PUT there would be.
-            if (
-                !path.every(isKey) ||
-                lengthRefusal('PUT', path, [[path, stored]]) !== null
-            )
-                throw new Error('invalid path');
-            root = put(root, path, stored);
+            if (!path.every(isKey)) throw new Error('invalid path');
+            root = put(root, path, normalize(value));
         },
         setOffline: (on) => {
             offline = on;
@@ -396,7 +376,8 @@ function parsePath(raw: string): string[] | null {
 
 /** What the database takes as a key — written apart from the client's. */
 function isKey(key: string): boolean {
-    if (key === '') return false;
+    if (key === '' || Buffer.byteLength(key, 'utf8') > MAX_KEY_BYTES)
+        return false;
     for (const char of key) {
         const code = char.codePointAt(0) ?? 0;
         if (code < 32 || code === 127 || FORBIDDEN.has(char)) return false;

@@ -61,7 +61,7 @@ const savedEpisodeSeconds = (page: Page, playlistId: string) =>
     );
 
 test.describe('Aurora: « Recommencer depuis le début » after a resume (C143 a)', () => {
-    test('a film resumed at 0:15 offers to start over, and starts over at 0; an episode watched to 0:15, played again, does too', async ({
+    test('a film resumed at 0:15 offers to start over, and starts over at 0', async ({
         dataDir,
         request,
     }) => {
@@ -137,17 +137,30 @@ test.describe('Aurora: « Recommencer depuis le début » after a resume (C143 a
                 .poll(() => currentTime(page), { timeout: 5_000 })
                 .toBeLessThan(5);
             await expect(bandeau).toHaveCount(0);
-            await closeSheetPlayer(page);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // The same bandeau on an episode, of another account: watched to
-            // 0:15 and closed with Escape, then played again from its row, it
-            // resumes there (the episode's saved place,
-            // `serial-details-playback.service.ts:323-331`) and offers to
-            // start over.
+    // The same bandeau on an episode: watched to 0:15 and closed with Escape,
+    // then played again from its row, it resumes there (the episode's saved
+    // place, `serial-details-playback.service.ts:323-331`) and offers to
+    // start over.
+    test('an episode watched to 0:15, played again, offers to start over', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(240_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        await routePlayableStreams(page);
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
             await addXtreamPortal(page, { name: 'Resume Source' });
             await waitForXtreamWorkspaceReady(page);
-            const seriesPlaylistId = xtreamPlaylistIdFromUrl(page.url());
-            if (!seriesPlaylistId)
+            const playlistId = xtreamPlaylistIdFromUrl(page.url());
+            if (!playlistId)
                 throw new Error('Xtream playlist route is missing');
             // HTML5 is the one inline player (C316 b, C318 c). The test clip
             // has no sound track, so the PC's player hands it to the sound
@@ -155,16 +168,15 @@ test.describe('Aurora: « Recommencer depuis le début » after a resume (C143 a
             // below are the player's own key (→, 5 s) and the place read is
             // the title's second (`place`). A write to the element's
             // `currentTime` stalled at 8.9 s (3R-HTML5-SAUT-EPISODE-SANS-SON).
-            await choosePlayer(page);
+            await choosePlayer(page, 'html5');
             await page.getByTestId('bar-tab-series').click();
-            // This account's own series: the film's account was open before.
-            await page.waitForURL((url) =>
-                url.href.includes(`/xtreams/${seriesPlaylistId}/series`)
-            );
             await page
                 .locator('app-workspace-context-panel .category-item:visible')
                 .first()
                 .click();
+            const card = page
+                .locator('.category-content-layout mat-card')
+                .first();
             await expect(card).toBeVisible({ timeout: 20_000 });
             await card.click();
             const firstEpisode = page.locator('.episode-item').first();
@@ -188,11 +200,11 @@ test.describe('Aurora: « Recommencer depuis le début » after a resume (C143 a
                 .toBeGreaterThanOrEqual(15);
             await closeSheetPlayer(page);
             await expect
-                .poll(() => savedEpisodeSeconds(page, seriesPlaylistId), {
+                .poll(() => savedEpisodeSeconds(page, playlistId), {
                     timeout: 15_000,
                 })
                 .toBeGreaterThanOrEqual(14);
-            const saved = await savedEpisodeSeconds(page, seriesPlaylistId);
+            const saved = await savedEpisodeSeconds(page, playlistId);
 
             // Played again from its row, the sheet still open: it resumes,
             // and says so.
@@ -204,6 +216,7 @@ test.describe('Aurora: « Recommencer depuis le début » after a resume (C143 a
             await expect
                 .poll(() => place(page), { timeout: 5_000 })
                 .toBeGreaterThanOrEqual(14);
+            const bandeau = page.getByTestId('player-resume-offer');
             await expect(bandeau).toBeVisible({ timeout: 10_000 });
             // The second kept on closing, give or take the one it rounds.
             await expect(bandeau).toContainText(

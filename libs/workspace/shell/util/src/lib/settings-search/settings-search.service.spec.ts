@@ -2,8 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { FINGER_PHONE_MEDIA, TOUCH_PHONE_MEDIA } from '../touch-phone';
+import {
+    RuntimeCapabilitiesService,
+    ServerStorageStatusService,
+} from '@iptvnator/services';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { SETTINGS_SECTION_DEFINITIONS } from './settings-search-sections';
 import { SettingsSearchService } from './settings-search.service';
@@ -14,36 +16,33 @@ const TRANSLATIONS: Record<string, string> = {
     'SETTINGS.VIDEO_PLAYER_LABEL': 'Video player',
     'SETTINGS.VIDEO_PLAYER_DESCRIPTION': 'Engine used for playback',
     'SETTINGS.EPG_VIEW_MODE': 'Programme guide layout',
+    'SETTINGS.REMOTE_CONTROL': 'Remote control',
     'SETTINGS.NAV_GENERAL': 'General',
     'SETTINGS.CARD_APPEARANCE': 'Appearance',
     'SETTINGS.NAV_PLAYBACK': 'Playback',
 };
 
-type RuntimeStub = Pick<
-    RuntimeCapabilitiesService,
-    | 'isElectron'
-    | 'supportsEpgImport'
-    | 'supportsEpgDataManagement'
-    | 'supportsEpg'
-    | 'supportsProviderEpg'
-    | 'supportsStartupWindowMode'
-    | 'supportsPortalConnectivityGuard'
->;
+interface RuntimeStub {
+    isElectron: boolean;
+    supportsEpgImport: boolean;
+    supportsEpgDataManagement: boolean;
+    supportsEpg: boolean;
+    supportsProviderEpg: boolean;
+    supportsRemoteControl: boolean;
+    supportsStartupWindowMode: boolean;
+    supportsPortalConnectivityGuard: boolean;
+    supportsManagedExternalPlayers: boolean;
+    supportsExternalPlayerPathSettings: boolean;
+}
 
-function setup(
-    runtime: Partial<RuntimeStub> = {},
-    translations: Record<string, string> = {}
-) {
-    const router = {
-        navigate: jest
-            .fn<
-                ReturnType<Router['navigate']>,
-                Parameters<Router['navigate']>
-            >()
-            .mockResolvedValue(true),
-    } satisfies Pick<Router, 'navigate'>;
+function setup(runtime: Partial<RuntimeStub> = {}, serverStorage = false) {
+    const router = { navigate: jest.fn().mockResolvedValue(true) };
     TestBed.configureTestingModule({
         providers: [
+            {
+                provide: ServerStorageStatusService,
+                useValue: { isActive: () => serverStorage },
+            },
             {
                 provide: RuntimeCapabilitiesService,
                 useValue: {
@@ -52,25 +51,24 @@ function setup(
                     supportsEpgDataManagement: false,
                     supportsEpg: false,
                     supportsProviderEpg: false,
+                    supportsRemoteControl: false,
                     supportsStartupWindowMode: false,
                     supportsPortalConnectivityGuard: false,
+                    supportsManagedExternalPlayers: false,
+                    supportsExternalPlayerPathSettings: false,
                     ...runtime,
-                } satisfies RuntimeStub,
+                },
             },
             {
                 provide: VodSourceDiscoveryService,
-                useValue: { isAvailable: false } satisfies Pick<
-                    VodSourceDiscoveryService,
-                    'isAvailable'
-                >,
+                useValue: { isAvailable: false },
             },
             { provide: Router, useValue: router },
             {
                 provide: TranslateService,
                 useValue: {
-                    instant: (key: string) =>
-                        translations[key] ?? TRANSLATIONS[key] ?? key,
-                } satisfies Pick<TranslateService, 'instant'>,
+                    instant: (key: string) => TRANSLATIONS[key] ?? key,
+                },
             },
         ],
     });
@@ -81,8 +79,11 @@ const DESKTOP: Partial<RuntimeStub> = {
     isElectron: true,
     supportsEpgImport: true,
     supportsEpgDataManagement: true,
+    supportsRemoteControl: true,
     supportsStartupWindowMode: true,
     supportsPortalConnectivityGuard: true,
+    supportsManagedExternalPlayers: true,
+    supportsExternalPlayerPathSettings: true,
 };
 
 describe('SettingsSearchService', () => {
@@ -108,7 +109,7 @@ describe('SettingsSearchService', () => {
         expect(keys).not.toContain('SETTINGS.SUPPORT_TITLE');
     });
 
-    it('offers no About page (Hugo, 17 Nov 2026 at 02:42)', () => {
+    it('offers no About page, and finds the TMDB credit on the TMDB page (Hugo, 17 Nov 2026 at 02:42)', () => {
         expect(
             SETTINGS_SECTION_DEFINITIONS.map((section) => section.id)
         ).not.toContain('about');
@@ -119,246 +120,10 @@ describe('SettingsSearchService', () => {
         expect(ids).not.toContain('version');
         expect(ids).not.toContain('app-update');
         expect(ids).not.toContain('app-update-channel');
-    });
-
-    // Only what changes something where it is shown (Hugo, 7 Dec 2026 at
-    // 21:36, #2188: « les trucs utiles pour letel pour les reglages » ;
-    // choice C395 c): « Nouveautés » in the app on the PC alone; on a phone
-    // held upright, no Backup and « Serveur » named « Connexion au PC ».
-    describe('what is useful where it is shown (C395 c)', () => {
-        const FRENCH: Record<string, string> = {
-            'SETTINGS.REMOVE_ALL': 'Supprimer tous les comptes',
-            'SETTINGS.IMPORT_EXPORT_DATA': 'Importer ou exporter',
-            'SETTINGS.XTREAM_UPDATE_PERIOD_LABEL': 'Nouveautés',
-        };
-        const hadMatchMedia = Object.prototype.hasOwnProperty.call(
-            globalThis,
-            'matchMedia'
-        );
-        const originalMatchMedia = globalThis.matchMedia;
-        const listeners = new Set<() => void>();
-        let phone = false;
-
-        /**
-         * The device answers the phone's query, and turns when asked; its
-         * finger alone touches it, unless it has a stylus that hovers.
-         */
-        function fakeDevice(upright: boolean, stylus = false): void {
-            phone = upright;
-            Object.defineProperty(globalThis, 'matchMedia', {
-                configurable: true,
-                writable: true,
-                value: (query: string) =>
-                    ({
-                        get matches() {
-                            return (
-                                phone &&
-                                (query === TOUCH_PHONE_MEDIA ||
-                                    (query === FINGER_PHONE_MEDIA && !stylus))
-                            );
-                        },
-                        addEventListener: (
-                            type: string,
-                            listener: () => void
-                        ) => type === 'change' && listeners.add(listener),
-                        removeEventListener: (
-                            type: string,
-                            listener: () => void
-                        ) => type === 'change' && listeners.delete(listener),
-                    }) satisfies Pick<MediaQueryList, 'matches'> & {
-                        addEventListener: (
-                            type: string,
-                            listener: () => void
-                        ) => unknown;
-                        removeEventListener: (
-                            type: string,
-                            listener: () => void
-                        ) => unknown;
-                    },
-            });
-        }
-
-        function turn(upright: boolean): void {
-            phone = upright;
-            listeners.forEach((listener) => listener());
-        }
-
-        const ids = (results: { entry: { id: string } }[]) =>
-            results.map(({ entry }) => entry.id);
-
-        afterEach(() => {
-            listeners.clear();
-            phone = false;
-            if (hadMatchMedia) {
-                Object.defineProperty(globalThis, 'matchMedia', {
-                    configurable: true,
-                    writable: true,
-                    value: originalMatchMedia,
-                });
-            } else {
-                delete (globalThis as Partial<typeof globalThis>).matchMedia;
-            }
-        });
-
-        it('offers « Nouveautés » in the app on the PC only', () => {
-            const desktop = setup(DESKTOP, FRENCH).service;
-            expect(desktop.capabilities().desktop).toBe(true);
-            expect(ids(desktop.search('nouveautés'))).toContain(
-                'xtream-update-period'
-            );
-
-            TestBed.resetTestingModule();
-            const browser = setup({}, FRENCH).service;
-            expect(browser.capabilities().desktop).toBe(false);
-            expect(ids(browser.search('nouveautés'))).not.toContain(
-                'xtream-update-period'
-            );
-            expect(ids(browser.search('update'))).not.toContain(
-                'xtream-update-period'
-            );
-        });
-
-        it('offers no Backup row on a phone held upright, and names « Serveur » « Connexion au PC »', () => {
-            fakeDevice(true);
-            const { service } = setup({}, FRENCH);
-
-            expect(service.capabilities()['pc-layout']).toBe(false);
-            expect(service.visibleSections().map(({ id }) => id)).toEqual(
-                expect.arrayContaining(['general', 'server'])
-            );
-            expect(service.visibleSections().map(({ id }) => id)).not.toContain(
-                'backup'
-            );
-            for (const words of ['supprimer', 'remove', 'export', 'backup']) {
-                expect(ids(service.search(words))).not.toContain(
-                    'remove-all-playlists'
-                );
-                expect(ids(service.search(words))).not.toContain(
-                    'import-export-data'
-                );
-            }
-            const server = service
-                .search('server')
-                .find(({ entry }) => entry.id === 'source-server');
-            expect(server?.sectionLabel).toBe('SETTINGS.NAV_SERVER_PHONE');
-            expect(server?.label).toBe('SETTINGS.NAV_SERVER_PHONE');
-        });
-
-        it('finds « Connexion au PC » by « serveur » on a phone, whatever its texts say', () => {
-            fakeDevice(true);
-            const { service } = setup(
-                {},
-                {
-                    'SETTINGS.NAV_SERVER_PHONE': 'Connexion au PC',
-                    'SOURCE_SYNC.DESCRIPTION': 'Tes comptes, gardés sur ton PC',
-                }
-            );
-
-            expect(ids(service.search('serveur'))).toEqual(['source-server']);
-        });
-
-        it('keeps Backup and « Serveur » off the phone: on the PC, even narrow', () => {
-            fakeDevice(false);
-            const { service } = setup({}, FRENCH);
-
-            expect(service.capabilities()['pc-layout']).toBe(true);
-            expect(service.visibleSections().map(({ id }) => id)).toContain(
-                'backup'
-            );
-            expect(ids(service.search('supprimer'))).toContain(
-                'remove-all-playlists'
-            );
-            expect(ids(service.search('export'))).toContain(
-                'import-export-data'
-            );
-            const server = service
-                .search('server')
-                .find(({ entry }) => entry.id === 'source-server');
-            expect(server?.sectionLabel).toBe('SOURCE_SYNC.TITLE');
-            expect(server?.label).toBe('SOURCE_SYNC.TITLE');
-        });
-
-        // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse.
-        it('says a row in the finger’s words on a phone, in the mouse’s on the PC', () => {
-            const words = {
-                'SETTINGS.HIDDEN_TITLES_DESCRIPTION': 'Clic droit',
-                'SETTINGS.HIDDEN_TITLES_DESCRIPTION_PHONE': 'Doigt appuyé',
-                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION': 'La souris',
-                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE':
-                    'Touche le bord',
-            };
-            const said = (service: SettingsSearchService, query: string) =>
-                service
-                    .search(query)
-                    .map(({ entry, description }) => [entry.id, description]);
-
-            fakeDevice(true);
-            const { service } = setup({}, words);
-            expect(said(service, 'doigt')).toEqual([
-                ['hidden-titles', 'Doigt appuyé'],
-            ]);
-            expect(said(service, 'touche')).toEqual([
-                ['fullscreen-channel-panel', 'Touche le bord'],
-            ]);
-            expect(said(service, 'clic')).toEqual([]);
-            expect(said(service, 'souris')).toEqual([]);
-
-            turn(false);
-            expect(said(service, 'clic')).toEqual([
-                ['hidden-titles', 'Clic droit'],
-            ]);
-            expect(said(service, 'souris')).toEqual([
-                ['fullscreen-channel-panel', 'La souris'],
-            ]);
-            expect(said(service, 'doigt')).toEqual([]);
-        });
-
-        it('offers the titles under the covers only where a pointer hovers', () => {
-            const offered = () =>
-                ids(setup().service.search('caption')).includes('cover-titles');
-
-            fakeDevice(true);
-            expect(offered()).toBe(false);
-
-            TestBed.resetTestingModule();
-            fakeDevice(true, true);
-            expect(offered()).toBe(true);
-
-            TestBed.resetTestingModule();
-            fakeDevice(false);
-            expect(offered()).toBe(true);
-        });
-
-        it('is the PC without matchMedia', () => {
-            delete (globalThis as Partial<typeof globalThis>).matchMedia;
-            const { service } = setup({}, FRENCH);
-
-            expect(service.capabilities()['pc-layout']).toBe(true);
-            expect(service.capabilities()['hover-pointer']).toBe(true);
-            expect(ids(service.search('supprimer'))).toContain(
-                'remove-all-playlists'
-            );
-        });
-
-        it('follows the phone when it turns', () => {
-            fakeDevice(true);
-            const { service } = setup({}, FRENCH);
-            expect(ids(service.search('supprimer'))).not.toContain(
-                'remove-all-playlists'
-            );
-
-            turn(false);
-            expect(service.capabilities()['pc-layout']).toBe(true);
-            expect(ids(service.search('supprimer'))).toContain(
-                'remove-all-playlists'
-            );
-
-            turn(true);
-            expect(service.capabilities()['pc-layout']).toBe(false);
-            expect(ids(service.search('supprimer'))).not.toContain(
-                'remove-all-playlists'
-            );
-        });
+        expect(
+            SETTINGS_SEARCH_ENTRIES.find((entry) => entry.id === 'tmdb-credits')
+                ?.section
+        ).toBe('tmdb');
     });
 
     // Hugo, 17 Nov 2026 at 03:51: « Français seul, coché d'office ».
@@ -400,23 +165,6 @@ describe('SettingsSearchService', () => {
         }
     });
 
-    // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde HTML5
-    // seul, par défaut, et supprime les autres »): the player choice and
-    // every MPV/VLC row left Settings → Playback, even on the desktop.
-    it('finds no playback row for « mpv », « vlc » or « video player »', () => {
-        const { service } = setup(DESKTOP);
-        const playbackIds = (query: string) =>
-            service
-                .search(query)
-                .filter(({ entry }) => entry.section === 'playback')
-                .map(({ entry }) => entry.id);
-
-        expect(playbackIds('mpv')).toEqual([]);
-        expect(playbackIds('vlc')).toEqual([]);
-        expect(playbackIds('video player')).toEqual([]);
-        expect(playbackIds('controls')).toContain('web-player-shared-controls');
-    });
-
     it('hides sections and rows the runtime cannot render', () => {
         const { service } = setup();
 
@@ -424,9 +172,10 @@ describe('SettingsSearchService', () => {
         const entries = service.visibleEntries().map(({ id }) => id);
 
         expect(sections).not.toContain('epg');
+        expect(sections).not.toContain('remote-control');
         expect(entries).not.toContain('epg-view-mode');
         expect(entries).not.toContain('recording-folder');
-        expect(entries).not.toContain('startup-window-mode');
+        expect(entries).not.toContain('mpv-player-path');
         expect(entries).toContain('cover-size');
         expect(service.search('guide')).toEqual([]);
     });
@@ -452,12 +201,12 @@ describe('SettingsSearchService', () => {
         const entries = service.visibleEntries().map(({ id }) => id);
 
         expect(entries).toContain('epg-view-mode');
-        expect(entries).toContain('startup-window-mode');
+        expect(entries).toContain('remote-control-port');
+        expect(entries).toContain('mpv-player-path');
         expect(entries).not.toContain('vod-auto-failover');
-        // The PC shares its library, it never joins another server (C572 A).
-        expect(entries).toContain('hosted-server');
-        expect(entries).not.toContain('source-server');
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 2);
+        // Connecting a server is available before any connection exists.
+        expect(entries).toContain('source-server');
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 1);
     });
 
     // C318 c (Hugo: the HTML5 player is the only built-in player): the
@@ -479,27 +228,8 @@ describe('SettingsSearchService', () => {
         }
     });
 
-    it('finds the PC’s own server under « server », never an address to join (C572 A)', () => {
-        const { service } = setup(DESKTOP);
-
-        const found = service.search('server').map(({ entry }) => entry);
-
-        expect(found.filter(({ section }) => section === 'server')).toEqual([
-            expect.objectContaining({ id: 'hosted-server' }),
-        ]);
-        expect(service.search('qr')[0]?.entry.id).toBe('hosted-server');
-    });
-
-    it('keeps the PC’s own server off the phone’s page', () => {
-        const { service } = setup();
-
-        expect(service.visibleEntries().map(({ id }) => id)).not.toContain(
-            'hosted-server'
-        );
-    });
-
-    it('offers the server section and its row on the phone’s page', () => {
-        const { service } = setup();
+    it('offers the server section and rows with server storage', () => {
+        const { service } = setup({}, true);
 
         expect(service.visibleSections().map(({ id }) => id)).toContain(
             'server'
@@ -528,8 +258,8 @@ describe('SettingsSearchService', () => {
         expect(
             service.search('caption').map(({ entry }) => entry.id)
         ).toContain('cover-titles');
-        expect(service.search('epg').length).toBeGreaterThan(3);
-        expect(service.search('epg', 2)).toHaveLength(2);
+        expect(service.search('mpv').length).toBeGreaterThan(3);
+        expect(service.search('mpv', 2)).toHaveLength(2);
         expect(service.search('   ')).toEqual([]);
     });
 
@@ -549,14 +279,14 @@ describe('SettingsSearchService', () => {
     });
 
     // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
-    // supprimer »): the recordings left Aurora. The page search reads
-    // `visibleEntries` and `search` of this service, so neither leads to a
-    // recording row.
+    // supprimer »): the recordings left Aurora. The command palette builds
+    // its settings rows from `visibleEntries` and `search` of this service
+    // (`buildSettingsPaletteCommands`), so neither leads to a recording row.
     it('offers no recording row on the desktop, whatever the words', () => {
         const { service } = setup(DESKTOP);
         // Every desktop row is offered: the check below covers them all.
         expect(service.visibleEntries().map(({ id }) => id)).toContain(
-            'startup-window-mode'
+            'mpv-player-path'
         );
 
         const recordingRow = (entry: {
@@ -606,15 +336,14 @@ describe('SettingsSearchService', () => {
     it('keeps settings page order for equal scores', () => {
         const { service } = setup(DESKTOP);
 
-        const ids = service.search('up next').map(({ entry }) => entry.id);
+        const ids = service.search('vlc').map(({ entry }) => entry.id);
         const pageOrder = SETTINGS_SEARCH_ENTRIES.map(({ id }) => id).filter(
             (id) => ids.includes(id)
         );
 
         expect(ids.slice().sort()).toEqual(pageOrder.slice().sort());
-        expect(ids.indexOf('player-up-next-rail')).toBeGreaterThan(-1);
-        expect(ids.indexOf('player-up-next-rail')).toBeLessThan(
-            ids.indexOf('player-up-next-card')
+        expect(ids.indexOf('vlc-player-path')).toBeLessThan(
+            ids.indexOf('vlc-reuse-instance')
         );
     });
 

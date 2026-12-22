@@ -148,15 +148,10 @@ async function photographier(page: Page, nom: string): Promise<void> {
         // l'affiche des Comptes (T19) : le temps qui reste, le trait de la frise et la latence du serveur.
         mask: [
             page.locator(
-                '.channel-tile-bar, [data-test-id="account-big"], .timeline__mark, [data-test-id="account-server"] .box__value'
+                '.channel-tile-bar, .grid-epg-progress-track, [data-test-id="account-big"], .timeline__mark, [data-test-id="account-server"] .box__value'
             ),
         ],
-        // 3O-CAPTURES-TOLERANCE-COULEUR-F5 (14 déc. 2026) : le seuil de couleur par pixel de Playwright (0,2 par défaut)
-        // laissait passer une barre d'une couleur voisine, et la part de 2 ‰ un onglet retiré de la barre (901 pixels).
-        // Mesuré sur 3 passages du même code : au seuil 0,005, 6 pixels au plus diffèrent (0 au-dessus) ; 0,005 ignore
-        // l'arrondi d'un niveau de couleur et compte tout écart de 2 niveaux et plus ; 0,0001 = 144 pixels, 24 fois le bruit.
-        threshold: 0.005,
-        maxDiffPixelRatio: 0.0001,
+        maxDiffPixelRatio: 0.002,
         timeout: 20_000,
     });
     const defauts = await defautsAxe(page);
@@ -167,21 +162,12 @@ async function photographier(page: Page, nom: string): Promise<void> {
     expect.soft(defauts.resume).toMatchSnapshot(`${nom}-axe.txt`);
 }
 
-/**
- * Toutes les requêtes de l'écran finies — ses listes, ses affiches, ses polices — avant la photo : une affiche qui arrive
- * après change la photo, et aucun élément seul ne dit « tout est là » (les écrans du compte n'attendent que `main`).
- */
-async function auRepos(page: Page): Promise<void> {
-    // eslint-disable-next-line playwright/no-networkidle -- toutes les requêtes de l'écran, pas un élément (voir plus haut)
-    await page.waitForLoadState('networkidle');
-}
-
 async function ouvrir(page: Page, ecran: Ecran, base: string): Promise<void> {
     await page.goto(ecran.chemin(base));
     await expect(page.locator(ecran.pret).first()).toBeVisible({
         timeout: 20_000,
     });
-    await auRepos(page);
+    await page.waitForLoadState('networkidle');
 }
 
 test.use({
@@ -230,7 +216,7 @@ test('@captures chaque écran d’Aurora reste tel qu’on l’a validé', async
                 .locator('.category-content-layout mat-card')
                 .first();
             await expect(carte).toBeVisible({ timeout: 20_000 });
-            await auRepos(page);
+            await page.waitForLoadState('networkidle');
             await photographier(page, `${nom.replace('fiche-', '')}-categorie`);
             await carte.click();
             await expect(
@@ -238,7 +224,7 @@ test('@captures chaque écran d’Aurora reste tel qu’on l’a validé', async
             ).toBeVisible({
                 timeout: 20_000,
             });
-            await auRepos(page);
+            await page.waitForLoadState('networkidle');
             await photographier(page, nom);
         });
     }

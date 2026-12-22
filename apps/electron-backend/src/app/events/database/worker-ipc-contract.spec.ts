@@ -46,6 +46,10 @@ jest.mock('../../services/database-worker-client', () => ({
     },
 }));
 
+jest.mock('../../services/source-server-config', () => ({
+    readSourceServerConfig: () => ({ instanceId: 'activity-test-instance' }),
+}));
+
 jest.mock('../../database/connection', () => ({
     getDatabase: (...args: unknown[]) => mockGetDatabase(...args),
 }));
@@ -153,46 +157,6 @@ describe('database worker IPC contract', () => {
             expect(heard.mock.invocationCallOrder[0]).toBeGreaterThan(
                 mockWorkerRequest.mock.invocationCallOrder[0]
             );
-        } finally {
-            leave();
-        }
-    });
-
-    it("3R-TEL-CATEGORIES-GERER-F5: a category hidden or shown on the PC tells the phone's copy at once, once the worker is done", async () => {
-        const { onCatalogChanged } =
-            await import('../../services/catalog-imported-signal');
-        const heard = jest.fn();
-        const leave = onCatalogChanged(heard);
-        try {
-            mockWorkerRequest.mockResolvedValueOnce({ success: true });
-            await expect(
-                getHandler('DB_UPDATE_CATEGORY_VISIBILITY')(
-                    createIpcEvent(),
-                    [11, 12],
-                    true,
-                    true
-                )
-            ).resolves.toEqual({ success: true });
-            expect(getLastWorkerRequestCall()).toEqual([
-                'DB_UPDATE_CATEGORY_VISIBILITY',
-                { categoryIds: [11, 12], hidden: true, explicit: true },
-            ]);
-            expect(heard).toHaveBeenCalledTimes(1);
-            expect(heard.mock.invocationCallOrder[0]).toBeGreaterThan(
-                mockWorkerRequest.mock.invocationCallOrder[
-                    mockWorkerRequest.mock.invocationCallOrder.length - 1
-                ]
-            );
-            // A worker that fails wrote nothing: nothing is told.
-            mockWorkerRequest.mockRejectedValueOnce(new Error('locked'));
-            await expect(
-                getHandler('DB_UPDATE_CATEGORY_VISIBILITY')(
-                    createIpcEvent(),
-                    [11],
-                    false
-                )
-            ).rejects.toThrow('locked');
-            expect(heard).toHaveBeenCalledTimes(1);
         } finally {
             leave();
         }

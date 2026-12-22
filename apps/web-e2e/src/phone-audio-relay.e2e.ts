@@ -1,39 +1,99 @@
-import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { fulfillBytes, makeSoundClip } from './phone-relay.fixture';
 import {
-    AURORA_STORAGE_BACKEND_URL,
-    newAuroraServerPage,
-} from './aurora-storage-backend.helpers';
+    STORAGE_BACKEND_URL,
+    newServerPage,
+} from './server-storage-pwa.helpers';
 import { enterAccount } from './sources-pwa.helpers';
-import {
-    MOCK_SERVER,
-    routeEpisodeClip,
-} from './xtream-series-playback.fixture';
+import { MOCK_SERVER, routeEpisodeClip } from './xtream-series-playback.fixture';
 
 /**
  * C329 a (Hugo, 3 Dec 2026 at 19:25: « sur mobile certain serie je n'ai pas
  * le son […] alors que sur pc j'ai le son »; 19:56: « A »). The phone's page
- * — served by the PC, as `newAuroraServerPage` stands for it, joined by its code —
+ * — served by the PC, as `newServerPage` stands for it, joined by its code —
  * plays an episode its provider announces in AC-3, a sound its browser drops:
  * it asks the server for the PC's relay before loading anything, then plays
  * the relay's stream, with its sound. The PC's side (the server's route, its
  * link to the PC, the relay and ffmpeg) has its own specs and the PC relay's
  * e2e: the hosted server only listens on 4334, Hugo's own, never a test's.
  */
-const RELAY = `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/audio-relay`;
+const RELAY = `${STORAGE_BACKEND_URL}/v1/aurora/audio-relay`;
 const TOKEN = 'PhoneRelayToken0123456789';
 const PORTAL = { id: 'phone-audio-relay', title: 'Phone sound portal' };
 const ACCOUNT = { username: 'user1', password: 'pass1' };
 const CODE = 'phone-relay-code';
 
+/** 30 s of tiny VP8 with an Opus sine: a sound this Chromium decodes, as the relay's AAC is for the phone. */
+function makeSoundClip(): Buffer {
+    const ffmpeg = require('ffmpeg-static') as string;
+    const dir = mkdtempSync(join(tmpdir(), 'aurora-phone-relay-'));
+    const file = join(dir, 'relay.webm');
+    try {
+        execFileSync(
+            ffmpeg,
+            [
+                '-hide_banner',
+                '-loglevel',
+                'error',
+                '-f',
+                'lavfi',
+                '-i',
+                'testsrc=size=64x36:rate=5',
+                '-f',
+                'lavfi',
+                '-i',
+                'sine=frequency=440:sample_rate=48000',
+                '-t',
+                '30',
+                '-c:v',
+                'libvpx',
+                '-b:v',
+                '50k',
+                '-c:a',
+                'libopus',
+                '-b:a',
+                '32k',
+                file,
+            ],
+            { windowsHide: true, stdio: 'ignore' }
+        );
+        return readFileSync(file);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+/** Serves `bytes` with byte ranges, as Chromium's media pipeline asks. */
+async function fulfillBytes(route: Route, bytes: Buffer): Promise<void> {
+    const range = /^bytes=(\d*)-(\d*)$/.exec(
+        route.request().headers()['range'] ?? ''
+    );
+    const last = bytes.length - 1;
+    const start = range?.[1] ? Number(range[1]) : 0;
+    const end = range?.[2] ? Math.min(Number(range[2]), last) : last;
+    await route.fulfill({
+        status: range ? 206 : 200,
+        headers: {
+            'accept-ranges': 'bytes',
+            'content-length': String(end - start + 1),
+            'content-type': 'video/webm',
+            ...(range
+                ? { 'content-range': `bytes ${start}-${end}/${bytes.length}` }
+                : {}),
+        },
+        body: bytes.subarray(start, end + 1),
+    });
+}
+
 /** The PC's Xtream account, on the server the phone joins. */
 async function seedPortal(request: APIRequestContext): Promise<void> {
-    await request.delete(
-        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
-    );
+    await request.delete(`${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`);
     const created = await request.put(
-        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`,
+        `${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`,
         {
             data: {
                 _id: PORTAL.id,
@@ -53,7 +113,7 @@ async function seedPortal(request: APIRequestContext): Promise<void> {
 async function announceAc3(page: Page): Promise<void> {
     await page.route(
         (url) =>
-            url.origin === AURORA_STORAGE_BACKEND_URL &&
+            url.origin === STORAGE_BACKEND_URL &&
             url.searchParams.get('action') === 'get_series_info',
         async (route) => {
             const response = await route.fetch();
@@ -119,12 +179,7 @@ async function joinAndPlayFirstEpisode(
         .first();
     await expect(seriesCard).toBeVisible({ timeout: 15_000 });
     await seriesCard.click();
-    return playEpisode(page, 0);
-}
-
-/** The `rank`-th episode of the open series' sheet, in the relay's player. */
-async function playEpisode(page: Page, rank: number): Promise<Locator> {
-    const episode = page.locator('.episode-item').nth(rank);
+    const episode = page.locator('.episode-item').first();
     await expect(episode).toBeVisible({ timeout: 15_000 });
     await episode.click();
     // C316 b: a phone never set plays in the HTML5 player, the relay's.
@@ -138,22 +193,23 @@ const playedSeconds = (video: Locator) =>
     video.evaluate((v: HTMLVideoElement) => v.currentTime);
 
 test.describe('phone sound through the PC relay @self-hosted', () => {
+    test.describe.configure({ mode: 'serial' });
     test.skip(
         ({ browserName }) => browserName !== 'chromium',
         'One shared server database'
     );
 
-    test('an episode announced in AC-3 plays from the relay, with its sound, and the provider is read by the PC alone; without the PC relay, it plays as it is', async ({
+    test('an episode announced in AC-3 plays from the relay, with its sound, and the provider is read by the PC alone', async ({
         browser,
         request,
     }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(90_000);
         const clip = makeSoundClip();
         const { instanceId } = await (
-            await request.get(`${AURORA_STORAGE_BACKEND_URL}/v1/instance`)
+            await request.get(`${STORAGE_BACKEND_URL}/v1/instance`)
         ).json();
         await seedPortal(request);
-        const page = await newAuroraServerPage(browser);
+        const page = await newServerPage(browser);
         try {
             const opened: Array<{
                 headers: Record<string, string>;
@@ -210,7 +266,8 @@ test.describe('phone sound through the PC relay @self-hosted', () => {
             );
             await expect
                 .poll(
-                    () => video.evaluate((v: HTMLVideoElement) => v.currentSrc),
+                    () =>
+                        video.evaluate((v: HTMLVideoElement) => v.currentSrc),
                     { timeout: 15_000 }
                 )
                 .toBe(`${RELAY}/stream/${TOKEN}?start=0`);
@@ -232,43 +289,43 @@ test.describe('phone sound through the PC relay @self-hosted', () => {
             // One connection to the provider, the PC's: the phone never read it.
             expect(providerReads).toEqual([]);
 
-            // The episode left goes on in the mini (4b-1: this browser has a
-            // mouse), through the same relay; closed there, the PC stops its
-            // ffmpeg.
-            const sheet = page.url();
+            // Leaving the episode lets the PC stop its ffmpeg.
             await page.goBack();
-            const close = page.locator('[data-testid="mini-close"]');
-            await expect(close).toBeVisible();
-            const before = await playedSeconds(video);
-            await expect
-                .poll(() => playedSeconds(video), { timeout: 10_000 })
-                .toBeGreaterThan(before);
-            expect(closed).toEqual([]);
-            await close.click();
-            await expect(close).toHaveCount(0);
             await expect
                 .poll(() => closed, { timeout: 10_000 })
                 .toEqual(['DELETE']);
+        } finally {
+            await page.context().close();
+            await request.delete(
+                `${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+            );
+        }
+    });
 
-            // Without the PC relay, the announced episode plays as it is: the
-            // sheet opened again (the app starts over) and its 2nd episode,
-            // the 1st one having played.
+    test('without the PC relay, the announced episode plays as it is', async ({
+        browser,
+        request,
+    }) => {
+        test.setTimeout(90_000);
+        await seedPortal(request);
+        const page = await newServerPage(browser);
+        try {
             const asked: string[] = [];
             page.on('request', (sent) => {
                 if (sent.url() === RELAY && sent.method() === 'POST')
                     asked.push(sent.url());
             });
+            await announceAc3(page);
             await routeEpisodeClip(page);
+
             // This server is not the PC's: no relay answers.
-            await page.unroute(RELAY);
-            await page.goto(sheet);
-            const asItIs = await playEpisode(page, 1);
+            const video = await joinAndPlayFirstEpisode(page, request);
 
             await expect.poll(() => asked.length, { timeout: 20_000 }).toBe(1);
             await expect
                 .poll(
                     () =>
-                        asItIs.evaluate((v: HTMLVideoElement) => v.currentSrc),
+                        video.evaluate((v: HTMLVideoElement) => v.currentSrc),
                     { timeout: 15_000 }
                 )
                 .toMatch(
@@ -277,12 +334,12 @@ test.describe('phone sound through the PC relay @self-hosted', () => {
                     )
                 );
             await expect
-                .poll(() => playedSeconds(asItIs), { timeout: 20_000 })
+                .poll(() => playedSeconds(video), { timeout: 20_000 })
                 .toBeGreaterThan(1);
         } finally {
             await page.context().close();
             await request.delete(
-                `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+                `${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
             );
         }
     });

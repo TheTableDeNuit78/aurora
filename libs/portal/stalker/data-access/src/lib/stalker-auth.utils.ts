@@ -60,6 +60,6 @@ export function assertNotAborted(signal: AbortSignal | undefined): void {
 export function assertNotAuthFailure(response: unknown): void {
     const failureBody = extractStalkerAuthFailureBody(response);
     if (failureBody) {
-        throw new StalkerPortalError('auth-failed', failureBody);
+        throw new StalkerPortalError('auth-failed', failureBody, failureBody);
     }
 }

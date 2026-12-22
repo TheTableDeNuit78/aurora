@@ -12,12 +12,6 @@ import { DB_WORKER_SQL_STATEMENTS_MESSAGE_TYPE } from './database-worker-sql-sta
  * flag alone (the import benchmarks) or without flags it reports nothing,
  * and the worker flushes the count before any response it posts.
  */
-// The first `import()` of the worker or of its real connection transforms
-// that module graph (ts-jest) inside a test: on a cold transform cache beside
-// other suites - every fresh task copy - that alone took over the default
-// 5 s (3R-JEST-WORKER-IMPORT-5S-INSTABLE-F2). A real hang still fails.
-jest.setTimeout(30_000);
-
 const ENV_NAMES = [
     'IPTVNATOR_PERF_CAPTURE',
     'IPTVNATOR_PERF_COUNT_SQL',
@@ -63,10 +57,6 @@ describe('database worker SQL statement count wiring', () => {
             dataDirectory = null;
         }
         jest.restoreAllMocks();
-        // A doMock outlives resetModules: the fake connection of the flush
-        // case must not stand in for the real one in the next case
-        // (shuffled order, 3O-MELANGE-15-SUITES-DEPENDENT-ORDRE-F2).
-        jest.dontMock('./database.worker-connection');
         jest.resetModules();
     });
 

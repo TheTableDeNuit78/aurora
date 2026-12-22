@@ -3,17 +3,11 @@ import { TmdbIdResolver } from './tmdb-id-resolver';
 import { TmdbMemoryCache } from './tmdb-memory-cache';
 import { TmdbMetadataClient } from './tmdb-metadata-client';
 import { buildDetailsLookupKey } from './tmdb-matcher';
-import { withTextlessBackdrop } from './tmdb-textless-backdrop';
-
-const pickSecondTextlessBackdrop = (backdrops?: unknown) =>
-    withTextlessBackdrop({ images: { backdrops } } as Parameters<
-        typeof withTextlessBackdrop
-    >[0]).textless_backdrop_path_2;
-
-const pickTextlessBackdrop = (backdrops?: unknown) =>
-    withTextlessBackdrop({ images: { backdrops } } as Parameters<
-        typeof withTextlessBackdrop
-    >[0]).textless_backdrop_path;
+import {
+    pickSecondTextlessBackdrop,
+    pickTextlessBackdrop,
+    withTextlessBackdrop,
+} from './tmdb-textless-backdrop';
 
 afterEach(() => jest.restoreAllMocks());
 

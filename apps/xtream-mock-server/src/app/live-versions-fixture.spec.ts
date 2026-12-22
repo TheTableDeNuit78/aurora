@@ -184,45 +184,4 @@ describe('Xtream mock live versions fixtures', () => {
             await running.close();
         }
     });
-
-    // 3R-JUMELLES-MORTES-WARN: `mortes` sends one channel twice under one
-    // name, both without a byte; the others loop a real clip.
-    it('sends the mortes channel twice under one name, both without a byte', async () => {
-        const channels = getPortalData('mortes', 'mortes').liveStreams;
-        expect(
-            channels.map((channel) => [channel.name, channel.stream_id])
-        ).toEqual([
-            ['FR - BEIN SPORTS 1 HD', 10000],
-            ['FR - BEIN SPORTS 1 HD', 10001],
-            ['FR - TF1 HD', 10002],
-            ['FR - FRANCE 2 HD', 10003],
-            ['FR - FRANCE 3 HD', 10004],
-            ['FR - M6 HD', 10005],
-        ]);
-
-        const running = await startLoopbackServer(
-            createXtreamMockApp({ host: '127.0.0.1', port: 0 })
-        );
-        const live = (id: number, ext = 'ts') =>
-            fetch(`${running.origin}/live/mortes/mortes/${id}.${ext}`);
-        try {
-            for (const id of [10000, 10001]) {
-                for (const ext of ['ts', 'm3u8']) {
-                    const silent = await live(id, ext);
-                    expect(silent.status).toBe(200);
-                    expect((await silent.arrayBuffer()).byteLength).toBe(0);
-                }
-            }
-            for (const id of [10002, 10005]) {
-                const answer = await live(id);
-                expect(answer.status).toBe(200);
-                expect(answer.headers.get('content-type')).toContain(
-                    'video/mp2t'
-                );
-                await answer.body?.cancel();
-            }
-        } finally {
-            await running.close();
-        }
-    });
 });

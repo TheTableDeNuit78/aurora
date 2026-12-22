@@ -5,7 +5,7 @@ import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject } from 'rxjs';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
-import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { SHEET_PREFETCH_DWELL_MS } from '@iptvnator/ui/components';
 import { ContentCardComponent } from './content-card.component';
@@ -160,69 +160,6 @@ describe('ContentCardComponent', () => {
                 .query(By.css('.poster'))
                 .nativeElement.getAttribute('src')
         ).toBe('fixed.jpg');
-    });
-
-    // Hugo, 20 Dec 2026 at 16:19: a foreign film in the favourites, shown
-    // under its French copy, kept an empty poster: its site is dead, TMDB
-    // has the same file.
-    describe('a poster its site no longer serves', () => {
-        const FILE = 'umOllMBRB1zMFMJFRnTlQorApSM.jpg';
-        const OWN = `http://dead.test/images/movies/${FILE}`;
-        const poster = () =>
-            fixture.debugElement
-                .query(By.css('.poster'))
-                ?.nativeElement.getAttribute('src');
-        const breakPoster = async () => {
-            fixture.debugElement
-                .query(By.css('.poster'))
-                .nativeElement.dispatchEvent(new Event('error'));
-            fixture.detectChanges();
-            // The titles asked of TMDB once this render is over.
-            await Promise.resolve();
-            await Promise.resolve();
-            fixture.detectChanges();
-        };
-
-        beforeEach(() => {
-            TestBed.inject(TmdbCardPostersService).install({
-                enabled: () => true,
-                lookUp: async (titles, heard) =>
-                    heard(titles.map((title) => [title, '/named.jpg'])),
-            });
-            fixture.componentRef.setInput('posterUrl', OWN);
-        });
-
-        it.each(['movie', 'series'])(
-            'draws a %s from TMDB: the same file, then the one of its name, then its icon',
-            async (type) => {
-                fixture.componentRef.setInput('type', type);
-                fixture.detectChanges();
-                expect(poster()).toBe(OWN);
-
-                await breakPoster();
-                expect(poster()).toBe(
-                    `https://image.tmdb.org/t/p/w500/${FILE}`
-                );
-                await breakPoster();
-                expect(poster()).toBe(
-                    'https://image.tmdb.org/t/p/w500/named.jpg'
-                );
-                await breakPoster();
-                expect(poster()).toBeUndefined();
-                expect(
-                    fixture.debugElement.query(By.css('.poster-placeholder'))
-                ).not.toBeNull();
-            }
-        );
-
-        it('asks TMDB nothing for a channel: its logo, then its icon', async () => {
-            fixture.componentRef.setInput('type', 'live');
-            fixture.detectChanges();
-
-            await breakPoster();
-
-            expect(poster()).toBeUndefined();
-        });
     });
 
     it('renders the info row while titles are enabled', () => {

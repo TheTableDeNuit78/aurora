@@ -23,7 +23,7 @@
             "dependsOn": [
                 "electron-backend:build-worker",
                 {
-                    "projects": ["web"],
+                    "projects": ["web", "remote-control-web"],
                     "target": "build"
                 }
             ],
@@ -40,7 +40,8 @@
                     }
                 ],
                 "tsConfig": "apps/electron-backend/tsconfig.app.json",
-                "webpackConfig": "apps/electron-backend/webpack.config.cjs"
+                "webpackConfig": "apps/electron-backend/webpack.config.cjs",
+                "assets": ["apps/electron-backend/src/assets"]
             },
             "configurations": {
                 "production": {
@@ -72,7 +73,7 @@
             "dependsOn": [
                 "electron-backend:build-worker-performance",
                 {
-                    "projects": ["web"],
+                    "projects": ["web", "remote-control-web"],
                     "target": "build-performance"
                 }
             ],
@@ -86,6 +87,10 @@
                 "electron-backend:build-worker",
                 {
                     "projects": ["web"],
+                    "target": "build-e2e"
+                },
+                {
+                    "projects": ["remote-control-web"],
                     "target": "build-e2e"
                 }
             ],
@@ -102,7 +107,8 @@
                     }
                 ],
                 "tsConfig": "apps/electron-backend/tsconfig.app.json",
-                "webpackConfig": "apps/electron-backend/webpack.config.cjs"
+                "webpackConfig": "apps/electron-backend/webpack.config.cjs",
+                "assets": ["apps/electron-backend/src/assets"]
             }
         },
         "serve": {
@@ -125,7 +131,7 @@
                 "electron-backend:build",
                 "electron-backend:generate-builder-metadata",
                 "web-backend:build",
-                "web:hosted-from-build"
+                "web:build-hosted"
             ],
             "executor": "nx-electron:package",
             "options": {
@@ -148,7 +154,7 @@
                 "electron-backend:build",
                 "electron-backend:generate-builder-metadata",
                 "web-backend:build",
-                "web:hosted-from-build"
+                "web:build-hosted"
             ],
             "executor": "nx-electron:make",
             "options": {
@@ -194,8 +200,6 @@
                 "^production",
                 "{workspaceRoot}/tools/testing/electron/**/*",
                 "{workspaceRoot}/jest.preset.js",
-                "{workspaceRoot}/docs/architecture/**/*",
-                "{workspaceRoot}/tools/i18n/identical-en-baseline.json",
                 {
                     "externalDependencies": ["jest", "@nx/jest", "ts-jest"]
                 }

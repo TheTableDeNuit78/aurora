@@ -1,336 +1,217 @@
-// 3R-DEMARRAGE-ET-SECOURS-TROP-DE-VIDE-F5 (C588 B, C589 B):
-// the mock-ups `maquettes-demarrage-1219/demarrage.html`, drawn at 1264 × 681;
-// their sizes follow the window, so no window leaves an empty half.
+@use '../../../../libs/ui/styles/app-controls' as controls;
+
 :host {
     display: contents;
 }
 section {
-    --startup-gutter: clamp(24px, 4.2vw, 100px);
-    --startup-current: var(
-        --app-selection-text-color,
-        var(--app-selection-color)
-    );
-    --startup-ink: var(--app-on-surface);
     app-region: drag;
     position: relative;
-    height: 100%;
-    overflow: hidden;
-    background: var(--app-shell-gradient, none), var(--app-shell-bg);
-    color: var(--app-heading-color);
-    font-size: 14.5px;
-    line-height: 1.5;
-}
-
-// The Accueil in grey: its bar, its showcase, rows of cards past the window's
-// foot.
-.startup-top {
+    isolation: isolate;
+    overflow: clip;
+    min-height: 100%;
     display: flex;
-    align-items: center;
-    gap: 34px;
-    height: 72px;
-    padding: 0 var(--startup-gutter);
-}
-.startup-brand {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 12px;
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-}
-.startup-brand img {
-    width: 28px;
-    height: 28px;
-}
-// One line: a name that does not fit goes to the next, which is hidden.
-.startup-tabs {
-    height: 34px;
-    overflow: hidden;
-    color: var(--app-muted-color);
-    line-height: 34px;
-}
-.startup-tabs b {
-    display: inline-block;
-    box-sizing: border-box;
-    height: 34px;
-    padding: 0 14px;
-    border: 1px solid
-        color-mix(in srgb, var(--startup-current) 45%, transparent);
-    border-radius: 99px;
-    background: color-mix(in srgb, var(--startup-current) 18%, transparent);
-    color: var(--app-heading-color);
-    font-weight: 600;
-    line-height: 32px;
-}
-.startup-tabs b:empty,
-.startup-hero {
-    display: none;
-}
-.startup-home .startup-hero {
-    display: block;
-    position: relative;
-    height: 44vh;
-    margin: 12px var(--startup-gutter) 0;
-    border-radius: 18px;
-}
-.startup-hero,
-.startup-outline i {
-    background: color-mix(in srgb, var(--startup-ink) 5%, transparent);
-}
-.startup-outline i {
-    display: block;
-    width: 190px;
-    height: 18px;
-    margin: 28px 0 14px var(--startup-gutter);
-    border-radius: 6px;
-}
-.startup-outline div:not([class]) {
-    display: flex;
-    gap: 16px;
-    padding-left: var(--startup-gutter);
-}
-.startup-outline div:not([class]) i {
-    flex: none;
-    width: max(150px, 16.5vw);
-    height: auto;
-    aspect-ratio: 16 / 9;
-    margin: 0;
-    border-radius: 12px;
-}
-// The showcase's title, its two lines and its button.
-.startup-outline .startup-hero i {
-    position: absolute;
-    bottom: 116px;
-    left: 36px;
-    width: min(330px, 60%);
-    height: 34px;
-    margin: 0;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--startup-ink) 8%, transparent);
-}
-.startup-outline .startup-hero i:nth-child(2) {
-    bottom: 89px;
-    width: min(430px, 80%);
-    height: 13px;
-}
-.startup-outline .startup-hero i:nth-child(3) {
-    bottom: 67px;
-    width: min(360px, 70%);
-    height: 13px;
-}
-.startup-outline .startup-hero i:last-child {
-    bottom: 16px;
-    width: 120px;
-}
-
-// One light passes over the whole drawing, moved by the compositor alone: a
-// shimmer in each block would repaint them while the app starts. Upright: a
-// leaning one is cut short by its sides, a line on a phone's tall screen.
-.startup-outline::after {
-    content: '';
-    position: absolute;
-    inset: 0 40% 0 0;
-    background: linear-gradient(
-        90deg,
-        transparent,
-        color-mix(in srgb, var(--startup-ink) 5%, transparent),
-        transparent
-    );
-    transform: translateX(-100%);
-    animation: startup-pass 1.8s linear infinite;
-}
-@keyframes startup-pass {
-    to {
-        transform: translateX(167%);
-    }
-}
-// The accounts could not be read: the drawing stands still, under a veil.
-section[role='alert'] .startup-outline::after {
-    right: 0;
-    background: rgb(8 8 12 / 72%);
-    transform: none;
-    animation: none;
-}
-
-// What the launch waits for, at the bottom; or the way out, in the middle.
-.startup-box {
-    position: absolute;
-    bottom: 34px;
-    left: 50%;
-    display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px 26px;
+    gap: 12px;
+    padding: 48px 24px;
     box-sizing: border-box;
-    width: max-content;
-    max-width: calc(100% - 48px);
-    padding: 16px 24px;
-    border: 1px solid var(--app-line-strong, var(--app-separator));
-    border-radius: 18px;
-    background: color-mix(in srgb, var(--app-widget-bg) 97%, transparent);
-    box-shadow: 0 24px 70px rgb(0 0 0 / 55%);
-    transform: translateX(-50%);
+    background: var(--app-content-bg);
+    color: var(--app-heading-color);
+    text-align: center;
+}
+.startup-watermark {
+    position: absolute;
+    right: -14%;
+    bottom: -34%;
+    width: clamp(420px, 76vw, 960px);
+    height: auto;
+    opacity: 0.07;
+    transform: rotate(-14deg);
+    mask-image: linear-gradient(135deg, transparent 15%, #000 78%);
+    pointer-events: none;
+    z-index: 0;
+}
+section > :not(svg) {
+    position: relative;
+    z-index: 1;
 }
 h1 {
     margin: 0;
-    font-size: 16px;
-    font-weight: 700;
-    line-height: 1.5;
-}
-.startup-steps {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 4px 26px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-// A step being read turns in the accent; once there, a tick in the success
-// colour (the loading screen's two states).
-.startup-steps li {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    font-size: 14px;
-    font-weight: 600;
-}
-.startup-steps li::before {
-    content: '';
-    flex: none;
-    box-sizing: border-box;
-    width: 15px;
-    height: 15px;
-    border: 2px solid color-mix(in srgb, var(--startup-ink) 14%, transparent);
-    border-top-color: var(--startup-current);
-    border-radius: 50%;
-    animation: startup-turn 0.9s linear infinite;
-}
-.startup-steps .startup-done {
-    color: var(--app-muted-color);
+    font-size: 18px;
     font-weight: 500;
 }
-.startup-steps .startup-done::before {
-    width: 6px;
-    height: 11px;
-    margin: 0 5px 3px 4px;
-    border: solid var(--app-success-color, #38d18a);
-    border-width: 0 2px 2px 0;
-    border-radius: 0;
-    transform: rotate(45deg);
-    animation: none;
-}
-@keyframes startup-turn {
-    to {
-        transform: rotate(1turn);
-    }
-}
-
-// A long wait on a phone: the words and the button on lines of their own.
-.startup-steps ~ p {
-    flex-basis: 100%;
-    margin: 4px 0 0;
-    text-align: center;
-    text-wrap: balance;
-}
-// Two lines at the width of the steps: its length never widens the box.
-.startup-steps ~ .startup-why {
-    contain: inline-size;
-}
-
-.startup-failed {
-    top: 50%;
-    bottom: auto;
-    flex-direction: column;
-    flex-wrap: nowrap;
-    gap: 0;
-    width: 520px;
-    padding: 34px 36px 30px;
-    text-align: center;
-    text-wrap: balance;
-    transform: translate(-50%, -50%);
-}
-svg {
-    width: 42px;
-    height: 42px;
-    margin-bottom: 20px;
-    fill: none;
-    stroke: var(--app-expiry-warn-text, #f2b34a);
-    stroke-width: 1.9;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-.startup-failed h1 {
-    font-size: 27px;
-    line-height: 1.08;
-    letter-spacing: -0.03em;
-}
 p {
-    margin: 12px 0 0;
-    color: var(--app-muted-color);
-    font-size: 15.5px;
+    margin: 0;
+    max-width: 420px;
+    color: var(--app-body-color);
+    line-height: 1.5;
 }
-.startup-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 10px;
-    margin-top: 24px;
-}
-// The minimal native fallback matches the Material buttons
-// (app-startup-recovery.component.scss) without carrying their selectors on
-// the initial launch path. The global focus-visible rule supplies the same
-// keyboard ring as other native controls.
-.startup-button {
+button {
+    margin-top: 8px;
     app-region: no-drag;
-    height: 44px;
-    padding: 0 22px;
+}
+// The minimal native fallback matches the kit without carrying all of its
+// Material and disabled-state selectors on the initial launch path. The global
+// focus-visible rule supplies the same keyboard ring as other native controls.
+.startup-button {
+    height: 40px;
+    padding: 0 16px;
     border: 0;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--startup-ink) 9%, transparent);
-    color: var(--app-heading-color);
+    border-radius: controls.$radius;
+    background: var(--app-selection-color);
+    color: var(--app-selection-on-color);
     font: inherit;
+    font-size: 13.5px;
     font-weight: 600;
     cursor: pointer;
 }
-.startup-primary {
-    background: linear-gradient(120deg, #6a5cff, #8153f5 55%, #a54fd0);
-    box-shadow: 0 10px 30px rgb(106 92 255 / 28%);
-    color: #fff;
+.startup-secondary {
+    background: color-mix(in srgb, var(--app-on-surface) 10%, transparent);
+    color: var(--app-heading-color);
+}
+.startup-secondary:hover {
+    background: color-mix(in srgb, var(--app-on-surface) 16%, transparent);
 }
 
-// A phone held upright (`TOUCH_PHONE_MEDIA`): its screens are in the bar at
-// its foot, so the top keeps the name alone.
-@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
-    .startup-tabs {
-        display: none;
-    }
-    .startup-box {
-        bottom: calc(34px + env(safe-area-inset-bottom));
-    }
-    .startup-failed {
-        bottom: auto;
-        padding: 28px 20px 24px;
+/*
+         * The same drawing as an indeterminate <mat-spinner diameter="32">
+         * (two clipped half circles plus a gap patch, Material's durations,
+         * curves and keyframes, a 10% stroke on a 25.2 viewBox around an
+         * r=11 circle, 1.25x slower under reduced motion), as static markup:
+         * the component would load the progress-spinner chunk before the
+         * app's first screen and set every attribute after insertion.
+         */
+.startup-spinner {
+    --startup-spinner-multiplier: 1;
+    position: relative;
+    width: 32px;
+    height: 32px;
+    overflow: hidden;
+    line-height: 0;
+    direction: ltr;
+}
+@media (prefers-reduced-motion: reduce) {
+    .startup-spinner {
+        --startup-spinner-multiplier: 1.25;
     }
 }
-// Slower, never stopped: the launch is still going (spinner guidance).
-@media (prefers-reduced-motion: reduce) {
-    .startup-steps li::before {
-        animation-duration: 6s;
-    }
-    section[role='status'] .startup-outline::after {
-        display: none;
-    }
+.startup-spinner__container,
+.startup-spinner__layer,
+.startup-spinner svg {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+}
+.startup-spinner__container {
+    animation: startup-spinner-container-rotate
+        calc(1568.2352941176ms * var(--startup-spinner-multiplier)) linear
+        infinite;
+}
+.startup-spinner__layer {
+    animation: startup-spinner-layer-rotate
+        calc(5332ms * var(--startup-spinner-multiplier))
+        cubic-bezier(0.4, 0, 0.2, 1) infinite both;
+}
+.startup-spinner__clipper {
+    display: inline-flex;
+    position: relative;
+    width: 50%;
+    height: 100%;
+    overflow: hidden;
+}
+.startup-spinner__clipper svg {
+    width: 200%;
+}
+.startup-spinner__clipper--left svg {
+    animation: startup-spinner-left-spin
+        calc(1333ms * var(--startup-spinner-multiplier))
+        cubic-bezier(0.4, 0, 0.2, 1) infinite both;
+}
+.startup-spinner__clipper--right svg {
+    left: -100%;
+    animation: startup-spinner-right-spin
+        calc(1333ms * var(--startup-spinner-multiplier))
+        cubic-bezier(0.4, 0, 0.2, 1) infinite both;
+}
+.startup-spinner__gap {
+    position: absolute;
+    top: 0;
+    left: 47.5%;
+    box-sizing: border-box;
+    width: 5%;
+    height: 100%;
+    overflow: hidden;
+}
+.startup-spinner__gap svg {
+    left: -900%;
+    width: 2000%;
+    transform: rotate(180deg);
+}
+.startup-spinner svg {
+    fill: transparent;
+}
+.startup-spinner circle {
+    stroke: var(--mat-sys-primary);
+    stroke-width: 10%;
+    stroke-dasharray: 69.11503837897544px;
+    stroke-dashoffset: 34.55751918948772px;
 }
 @media (forced-colors: active) {
-    .startup-steps li::before {
-        forced-color-adjust: none;
-        border-color: Canvas;
-        border-top-color: CanvasText;
+    .startup-spinner circle {
+        stroke: CanvasText;
     }
-    .startup-steps .startup-done::before {
-        border-color: CanvasText;
+}
+@keyframes startup-spinner-container-rotate {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@keyframes startup-spinner-layer-rotate {
+    12.5% {
+        transform: rotate(135deg);
+    }
+    25% {
+        transform: rotate(270deg);
+    }
+    37.5% {
+        transform: rotate(405deg);
+    }
+    50% {
+        transform: rotate(540deg);
+    }
+    62.5% {
+        transform: rotate(675deg);
+    }
+    75% {
+        transform: rotate(810deg);
+    }
+    87.5% {
+        transform: rotate(945deg);
+    }
+    100% {
+        transform: rotate(1080deg);
+    }
+}
+@keyframes startup-spinner-left-spin {
+    from {
+        transform: rotate(265deg);
+    }
+    50% {
+        transform: rotate(130deg);
+    }
+    to {
+        transform: rotate(265deg);
+    }
+}
+@keyframes startup-spinner-right-spin {
+    from {
+        transform: rotate(-265deg);
+    }
+    50% {
+        transform: rotate(-130deg);
+    }
+    to {
+        transform: rotate(-265deg);
     }
 }

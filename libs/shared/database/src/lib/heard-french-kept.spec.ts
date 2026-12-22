@@ -35,8 +35,7 @@ function runOnSqlite<T>(body: string): T {
         const read = (id) => store.readHeardFrench(db, id);
         const count = (id) => db.prepare('SELECT COUNT(*) AS n FROM heard_french WHERE playlist_id = ?').get(id).n;
         const keptCount = () => db.prepare('SELECT COUNT(*) AS n FROM heard_french_kept').get().n;
-        const shownRow = (id) => db.prepare('SELECT value FROM app_state WHERE key = ?').get('aurora:heard-french:' + id)?.value ?? null;
-        const shownKeys = (id) => Object.keys(JSON.parse(shownRow(id) ?? '{}'));
+        const shownKeys = (id) => Object.keys(JSON.parse(db.prepare('SELECT value FROM app_state WHERE key = ?').get('aurora:heard-french:' + id)?.value ?? '{}'));
         const marks = (prefix) => db.prepare("SELECT COUNT(*) AS n FROM backup_outbox WHERE kind = 'heard' AND op = 'put' AND item_key LIKE ?").get(prefix + '%').n;
         const out = {};
         ${body}
@@ -67,26 +66,20 @@ const OTHER = { f: false, v: 'other', n: 'EN - Alien (1979)', t: 20 };
 const UNKNOWN = { f: false, v: 'unknown', n: 'EN - Breaking Bad', t: 0 };
 
 const SAME_PROVIDER_BODY = `
-    account.run('s', 's', 'http://Mon.Fournisseur.example/', 'hugo');
+    account.run('s', 's', 'http://333.TvDragon.com/', 'hugo');
     account.run('o', 'autre', 'http://autre.example', 'hugo');
     store.writeHeardFrench(db, 's', [['movie:1', ${JSON.stringify(FRENCH)}], ['movie:2', ${JSON.stringify(OTHER)}], ['series:3', ${JSON.stringify(UNKNOWN)}]]);
     store.writeHeardFrench(db, 'o', [['movie:1', { ...${JSON.stringify(FRENCH)}, t: 5 }]]);
-    const copiesOf = (id) => db.prepare('SELECT value FROM app_state WHERE key = ?').get('aurora:heard-french-copies:' + id)?.value ?? null;
-    for (const id of ['s', 'o']) store.writeHeardFrenchCopies(db, id, { 'movie:1': { n: 'FR - Heat (1995)', c: [[9, 'Heat']] } });
-    out.copiesBeforeDelete = [copiesOf('s') !== null, copiesOf('o') !== null];
     const before = read('s');
-    out.shownBeforeDelete = shownKeys('s');
     db.prepare("DELETE FROM playlists WHERE id = 's'").run();
-    out.afterDelete = { heard: count('s'), kept: keptCount(), shownRow: shownRow('s') };
-    out.otherShownAfterDelete = shownKeys('o');
-    out.copiesAfterDelete = [copiesOf('s') !== null, copiesOf('o') !== null];
+    out.afterDelete = { heard: count('s'), kept: keptCount() };
     // Another provider: the same server with another user, then another server
-    account.run('u', 'user', 'https://mon.fournisseur.example', 'marie');
+    account.run('u', 'user', 'https://333.tvdragon.com', 'marie');
     account.run('x', 'x', 'http://x.example', 'hugo');
     out.othersTook = count('u') + count('x');
     // The same provider, written another way, added again with a new id
     db.prepare("DELETE FROM backup_outbox").run();
-    account.run('n', 'mon.fournisseur.example', ' https://mon.fournisseur.example ', ' hugo ');
+    account.run('n', '333.tvdragon.com', ' https://333.tvdragon.com ', ' hugo ');
     out.taken = read('n');
     out.sameAsBefore = JSON.stringify(read('n')) === JSON.stringify(before);
     out.keptAfterTake = keptCount();
@@ -102,18 +95,13 @@ const SAME_PROVIDER_BODY = `
 const NEWEST_BODY = `
     account.run('s', 's', 'http://srv.example', 'hugo');
     store.writeHeardFrench(db, 's', [['movie:1', { ...${JSON.stringify(FRENCH)}, t: 100 }], ['movie:2', { ...${JSON.stringify(OTHER)}, t: 100 }]]);
-    out.shownBeforeAll = shownKeys('s');
     // Every account at once (« tout supprimer »), as deleteAllPlaylists does
     db.prepare('DELETE FROM playlists').run();
     out.keptAfterAll = keptCount();
-    out.shownAfterAll = shownRow('s');
     // An account with no server or no user name keeps nothing
     db.prepare("INSERT INTO playlists (id, name, type, url) VALUES ('m', 'm3u', 'm3u-url', 'http://list.example/a.m3u')").run();
-    store.writeHeardFrench(db, 'm', [['movie:9', ${JSON.stringify(FRENCH)}]]);
-    out.m3uShownBefore = shownKeys('m');
     db.prepare("DELETE FROM playlists WHERE id = 'm'").run();
     out.keptAfterM3u = keptCount();
-    out.m3uShownAfter = shownRow('m');
     // Edited to the kept provider: it takes them back; its own newer reading wins
     account.run('e', 'e', 'http://other.example', 'hugo');
     store.writeHeardFrench(db, 'e', [['movie:1', { ...${JSON.stringify(OTHER)}, n: 'FR - Heat (1995)', t: 200 }], ['movie:2', { ...${JSON.stringify(FRENCH)}, n: 'EN - Alien (1979)', t: 50 }]]);
@@ -128,18 +116,7 @@ const NEWEST_BODY = `
 describe('heard-french kept by provider (C335 c)', () => {
     it('an account deleted then added again, same provider: every title read comes back, and is sent under the new account', () => {
         const out = runOnSqlite<Out>(SAME_PROVIDER_BODY);
-        // 3R-HEARD-FRENCH-COMPTE-SUPPRIME: its row of the titles shown goes
-        // with it; the other account's row stays
-        expect(out['shownBeforeDelete']).toEqual(['movie:1']);
-        expect(out['afterDelete']).toEqual({
-            heard: 0,
-            kept: 3,
-            shownRow: null,
-        });
-        expect(out['otherShownAfterDelete']).toEqual(['movie:1']);
-        // The French copies of its titles go the same way
-        expect(out['copiesBeforeDelete']).toEqual([true, true]);
-        expect(out['copiesAfterDelete']).toEqual([false, true]);
+        expect(out['afterDelete']).toEqual({ heard: 0, kept: 3 });
         expect(out['othersTook']).toBe(0);
         expect(out['taken']).toEqual({
             'movie:1': FRENCH,
@@ -162,12 +139,6 @@ describe('heard-french kept by provider (C335 c)', () => {
         const out = runOnSqlite<Out>(NEWEST_BODY);
         expect(out['keptAfterAll']).toBe(2);
         expect(out['keptAfterM3u']).toBe(2);
-        // 3R-HEARD-FRENCH-COMPTE-SUPPRIME: the rows of the titles shown go
-        // with their accounts, on « delete all » and without a provider too
-        expect(out['shownBeforeAll']).toEqual(['movie:1']);
-        expect(out['shownAfterAll']).toBeNull();
-        expect(out['m3uShownBefore']).toEqual(['movie:9']);
-        expect(out['m3uShownAfter']).toBeNull();
         expect(out['edited']).toEqual({
             'movie:1': { ...OTHER, n: 'FR - Heat (1995)', t: 200 },
             'movie:2': { ...OTHER, t: 100 },

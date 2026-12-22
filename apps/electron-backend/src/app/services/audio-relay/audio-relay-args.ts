@@ -32,7 +32,6 @@
  */
 
 import type { AudioRelaySubtitleTrack } from '@iptvnator/shared/interfaces';
-import { isInsecureTlsAllowed } from '../../util/secure-https';
 import { subtitleOutputArgs } from './audio-relay-subtitles';
 
 export interface AudioRelaySource {
@@ -41,18 +40,6 @@ export interface AudioRelaySource {
     readonly userAgent?: string | null;
     readonly referer?: string | null;
     readonly origin?: string | null;
-    /**
-     * C367 C: the PC's player saw its picture never decode — the MP4
-     * relay converts it ({@link CONVERTED_VIDEO_ARGS}). The TV's runs never
-     * read it.
-     */
-    readonly convertVideo?: boolean;
-    /**
-     * 3R-DBZ-NAL-3-OCTETS: an H.264 picture whose NAL units are prefixed
-     * with 3-byte lengths — copied, its picture re-wrapped
-     * ({@link REWRAPPED_VIDEO_ARGS}). Ignored when `convertVideo`.
-     */
-    readonly rewrapVideo?: boolean;
 }
 
 /** A header value ffmpeg writes on one line: no CR, no LF, trimmed. */
@@ -67,26 +54,9 @@ export function normalizeRelayStart(seconds: unknown): number {
     return Math.round(value * 1000) / 1000;
 }
 
-/**
- * The certificate of an https source: checked, as ffmpeg does by itself since
- * 9.1 (the 6.1.1 took any), unless `IPTVNATOR_ALLOW_INSECURE_TLS` says
- * otherwise, as for the playlists. Never before an http address: ffmpeg then
- * stops on « Option tls_verify not found » without reading the film (read on
- * 20 Dec 2026, `notes/fenetre-5-travail/ffmpeg-source/tls-http.txt`).
- */
-function certificateArgs(source: AudioRelaySource): string[] {
-    return /^https:/i.test(source.url) && isInsecureTlsAllowed()
-        ? ['-tls_verify', '0']
-        : [];
-}
-
-/**
- * What ffmpeg needs to open the source, before `-i`: the playlist's
- * User-Agent, Referer and Origin, as the panel wants them, and
- * {@link certificateArgs}.
- */
-function sourceInputArgs(source: AudioRelaySource): string[] {
-    const args = certificateArgs(source);
+/** The playlist's User-Agent, Referer and Origin, as the panel wants them. */
+function sourceHeaderArgs(source: AudioRelaySource): string[] {
+    const args: string[] = [];
     const userAgent = headerValue(source.userAgent);
     if (userAgent) args.push('-user_agent', userAgent);
     const headers = [
@@ -110,7 +80,7 @@ export function buildAudioRelayProbeArgs(source: AudioRelaySource): string[] {
     return [
         '-hide_banner',
         '-nostdin',
-        ...sourceInputArgs(source),
+        ...sourceHeaderArgs(source),
         '-probesize',
         '1000000',
         '-analyzeduration',
@@ -127,96 +97,21 @@ export function buildAudioRelayProbeArgs(source: AudioRelaySource): string[] {
 export const AUDIO_RELAY_FRAGMENT_MICROSECONDS = 250000;
 
 /**
- * C367 C — the picture converted, for a film whose picture the player saw
- * never decode: Dragon Ball Z, episode 1, an H.264 Baseline picture
- * Chromium's D3D11 decoder takes and never gives back, without an error
- * (Hugo, 3 Dec 2026 at 14:18: « Si tu peux aussi convertir aussi l'image
- * comme il le fait »; 7 Dec at 02:41: « si on peut être rapide, c'est bien
- * aussi »). The fastest x264 there is, in a profile every decoder plays:
- * - `ultrafast`: the least work per frame — the lightest load, the first
- *   fragment soonest; its larger stream costs nothing over the loopback.
- * - `zerolatency`: each frame leaves the encoder at once (no frame threads
- *   holding a dozen frames back, no lookahead).
- * - `cabac=1`: ultrafast alone writes CAVLC, and x264 then signals
- *   Constrained Baseline — the very profile that froze; CABAC makes it
- *   Main. `deblock=0,0`: the loop filter ultrafast drops, kept for a
- *   picture without blocks.
- * - `main`, `yuv420p`: never High 10 nor 4:2:2 from such a source, which
- *   Chromium does not decode. `-crf 20`: close to the source.
- */
-const CONVERTED_VIDEO_ARGS: readonly string[] = [
-    '-c:v',
-    'libx264',
-    '-preset',
-    'ultrafast',
-    '-tune',
-    'zerolatency',
-    '-x264-params',
-    'cabac=1:deblock=0,0',
-    '-profile:v',
-    'main',
-    '-pix_fmt',
-    'yuv420p',
-    '-crf',
-    '20',
-];
-
-/**
- * 3R-DBZ-NAL-3-OCTETS — the picture copied, its NAL units re-wrapped.
- * Dragon Ball Z, episodes 1 and 8, carry H.264 whose NAL units are prefixed
- * with 3-byte lengths (`nal_length_size=3` in the provider's scan; episodes
- * 2 to 7: 2), which ISO 14496-15 does not allow (1, 2 or 4) and Chromium
- * never decodes. Read by the <video> of Aurora's exe (the 1, 7 Dec 2026 at
- * 19:18, `notes/fenetre-1-7dec/corrections-1655/dbz/extraits-lus-1917`),
- * 15 s of episode 1 from 42 s, as the relay writes them: copied, no frame in
- * 8 s; re-wrapped, the first frame at 102 ms; converted, at 101 ms.
- * `h264_mp4toannexb` turns the units into start codes, and the MP4 muxer
- * writes them back with 4-byte lengths: the source's picture, untouched,
- * without x264's work.
- */
-const REWRAPPED_VIDEO_ARGS: readonly string[] = [
-    '-c:v',
-    'copy',
-    '-bsf:v',
-    'h264_mp4toannexb',
-];
-
-/** The picture's arguments: converted, re-wrapped, or copied as it is. */
-function videoArgs(video: 'copy' | 'rewrap' | 'convert'): readonly string[] {
-    if (video === 'convert') return CONVERTED_VIDEO_ARGS;
-    return video === 'rewrap' ? REWRAPPED_VIDEO_ARGS : ['-c:v', 'copy'];
-}
-
-/**
- * The sounds a relay gives: `true` every one (C288), `false` the first, a
- * number that one only — the N of `-map 0:a:N` (C416 A: the phone, whose
- * browser plays the first track of a stream and lists none, asks for one).
- */
-export type AudioRelaySounds = boolean | number;
-
-/** `-map`'s sound: one track, every one, or the first. */
-function soundMap(sounds: AudioRelaySounds): string {
-    if (typeof sounds === 'number') return `0:a:${sounds}?`;
-    return sounds ? '0:a?' : '0:a:0?';
-}
-
-/**
  * Everything up to the output: the source read from `start`, its picture
- * copied — re-wrapped, `rewrapVideo`, or converted, `convertVideo` —, its
- * sounds ({@link AudioRelaySounds}) in AAC stereo.
+ * copied, its first sound — or every sound, `everyAudioTrack` — in AAC
+ * stereo.
  */
 function relayInputArgs(
     source: AudioRelaySource,
     start: number,
-    sounds: AudioRelaySounds = false,
-    video: 'copy' | 'rewrap' | 'convert' = 'copy'
+    everyAudioTrack = false
 ): string[] {
     const args = [
         '-hide_banner',
         '-loglevel',
         'error',
         '-nostdin',
-        ...sourceInputArgs(source),
+        ...sourceHeaderArgs(source),
     ];
 
     // A dropped connection resumes where it stopped instead of ending the
@@ -241,8 +136,9 @@ function relayInputArgs(
         '-map',
         '0:v:0?',
         '-map',
-        soundMap(sounds),
-        ...videoArgs(video),
+        everyAudioTrack ? '0:a?' : '0:a:0?',
+        '-c:v',
+        'copy',
         '-c:a',
         'aac',
         '-ac',
@@ -257,34 +153,25 @@ function relayInputArgs(
 }
 
 /**
- * The relay as fragmented MP4. `sounds` true (C288, Hugo, 2 Dec. 2026
+ * The relay as fragmented MP4. `everyAudioTrack` (C288, Hugo, 2 Dec. 2026
  * at 21:43: « tout les pistes sont convertit non quelle soit 1er ou 10eme »):
  * every sound track in AAC, for the PC's player, whose `<video>` lists them
  * (`audioTracks`) and switches between them without a pause — measured in
  * Electron 43.8.7, `notes/fenetre-1-2dec/c288/`. The TV's runs (MPEG-TS,
- * HLS) keep the first only. A number: that track only (C416 A, the phone).
+ * HLS) keep the first only.
  *
  * `subtitleTracks` (C291 b): after the MP4, untouched, one WebVTT output
  * per text subtitle track, on `pipe:3`, `pipe:4`… (`audio-relay-subtitles`).
- *
- * `source.convertVideo` (C367 C): the picture converted, not copied;
- * `source.rewrapVideo` (3R-DBZ-NAL-3-OCTETS): copied, re-wrapped.
  */
 export function buildAudioRelayArgs(
     source: AudioRelaySource,
-    startSeconds = 0,
-    sounds: AudioRelaySounds = false,
+    startSeconds: number,
+    everyAudioTrack = false,
     subtitleTracks: readonly AudioRelaySubtitleTrack[] = []
 ): string[] {
     const start = normalizeRelayStart(startSeconds);
-    const video =
-        source.convertVideo === true
-            ? 'convert'
-            : source.rewrapVideo === true
-              ? 'rewrap'
-              : 'copy';
     return [
-        ...relayInputArgs(source, start, sounds, video),
+        ...relayInputArgs(source, start, everyAudioTrack),
         // A fragment at each keyframe AND at least every 0.25 s of film.
         '-frag_duration',
         String(AUDIO_RELAY_FRAGMENT_MICROSECONDS),

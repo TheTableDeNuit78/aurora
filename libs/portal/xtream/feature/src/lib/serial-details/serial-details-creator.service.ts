@@ -426,6 +426,9 @@ export class SerialDetailsCreatorService {
             .map((person) => person.name);
     });
 
+    /** The first name the row's title writes; `null`: no row. */
+    readonly shownName = computed(() => this.shownNames()[0] ?? null);
+
     /**
      * « Du même créateur — A », or « Des mêmes créateurs — A et B » when both
      * have cards: translated by the template, so it follows the language.

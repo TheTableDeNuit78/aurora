@@ -60,6 +60,7 @@
             [showProgramInfoButton]="true"
             [showDetailsContextMenu]="hasChannelContextMenu(ch)"
             (clicked)="onChannelClick(ch)"
+            (activated)="onChannelActivate(ch)"
             (keyboardActivated)="onPlaybackRequested(ch)"
             (favoriteToggled)="onFavoriteToggled(ch)"
             (contextMenuRequested)="onChannelContextMenu(ch, $event)"

@@ -17,11 +17,12 @@ class StubWebPlayerViewComponent {
     readonly upNext = input<unknown>(null);
     readonly playback = input<unknown>(null);
     readonly volume = input(1);
+    readonly playerOverride = input<unknown>(null);
     readonly startTime = input(0);
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
-    readonly providerSilent = input(false);
     readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+    readonly externalFallbackRequested = output<unknown>();
     readonly alternativeSourceRequested = output<string>();
     readonly playbackFailed = output<unknown>();
     readonly playbackEnded = output<void>();
@@ -56,6 +57,8 @@ describe('PortalInlinePlayerComponent — what the pause screen recalls', () => 
                 {
                     provide: SettingsStore,
                     useValue: {
+                        player: signal('html5'),
+                        playerAmbientMode: signal(false),
                         playerUpNextRail: signal(true),
                         playerUpNextCard: signal(true),
                         stripCountryPrefix: signal(false),
@@ -150,49 +153,6 @@ describe('PortalInlinePlayerComponent — what the pause screen recalls', () => 
         expect(component.playerMediaTitle()?.pause).toEqual({
             year: null,
             overview: null,
-        });
-    });
-
-    // 3R-LECTEUR-TITRE-SERIE: a sheet that shows another name than the
-    // provider's hands both — the heading and the pause say the one shown,
-    // the episode without the provider's (its episodes repeat it).
-    it("says the sheet's name, the episode without the provider's", async () => {
-        await setup();
-        fixture.componentRef.setInput('playback', {
-            streamUrl: 'https://example.com/episode.mp4',
-            title: 'NF - Lost in Space - S01E02 - Diamonds',
-            contentInfo: {
-                playlistId: 'playlist-1',
-                contentXtreamId: 12,
-                contentType: 'episode',
-            },
-        });
-        fixture.componentRef.setInput('seriesTitle', "Perdus dans l'espace");
-        fixture.componentRef.setInput(
-            'seriesProviderName',
-            'NF - Lost in Space'
-        );
-        fixture.componentRef.setInput('episodeMetadata', {
-            label: 'S01E02',
-            seasonNumber: 1,
-            episodeNumber: 2,
-            title: 'NF - Lost in Space - S01E02 - Diamonds',
-        });
-        fixture.detectChanges();
-
-        expect(component.heading()).toEqual({
-            title: "Perdus dans l'espace",
-            episodeText: 'S01E02 - Diamonds',
-        });
-        expect(component.playerMediaTitle()).toEqual({
-            primary: "Perdus dans l'espace",
-            secondary: 'S01E02',
-            pause: {
-                season: 1,
-                episode: 2,
-                episodeTitle: 'Diamonds',
-                overview: null,
-            },
         });
     });
 

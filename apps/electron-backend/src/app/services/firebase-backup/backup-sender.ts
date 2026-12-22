@@ -12,9 +12,7 @@
  *   when it is sent, and a mark changed meanwhile (a bigger `seq`) stays,
  *   to leave with its newer value (`clearBackupMark` compares the `seq`).
  * - Never an account in clear at Google: its value is sealed
- *   (`backup-crypto.ts`) at its place — a big one deflated, and in parts
- *   under Firebase's 10 MiB a string (3R-FIREBASE-M3U-TROP-GROSSE-F4): an
- *   M3U list never stops the send —, and its id — which may be an address
+ *   (`backup-crypto.ts`) at its place, and its id — which may be an address
  *   holding a provider user name and password — is hashed in every path and
  *   travels sealed inside the account.
  * - Each place holds `{ v, at, by }`: the value, when it changed (the base's
@@ -37,8 +35,7 @@
 import { createHash } from 'node:crypto';
 import { backupKindModule } from '@iptvnator/shared/database';
 import type { BackupCoreKind, BackupMark } from '@iptvnator/shared/database';
-import { sealAsync } from './backup-crypto';
-import type { BackupKeyVerdict } from './backup-key';
+import { seal } from './backup-crypto';
 import {
     FirebaseBackupError,
     firebaseKey,
@@ -51,22 +48,8 @@ import {
 export const BACKUP_MAX_PATHS = 500;
 /** About this much JSON in one PATCH (one bigger item still goes alone). */
 export const BACKUP_MAX_BYTES = 256 * 1024;
-/**
- * The Realtime Database refuses a path past 768 UTF-8 bytes — the whole path,
- * `users/<uid>` and the keys inside the value included, not each key alone:
- * Google's emulator refuses a key of 766 bytes under `users/<uid>`
- * (3R-FIREBASE-CLE-768-F4). Counted here as Firebase's SDKs count it, a « / »
- * before each key: never less than either of the server's two counts
- * (testing/fake-firebase.ts `lengthRefusal`, 3R-FIREBASE-FAUX-UN-OCTET-F2), so
- * a place that fits here is never refused.
- */
-const MAX_PATH_BYTES = 768;
-/** `/users/<uid>`, with a uid at the 128 characters Firebase allows at most. */
-const USER_ROOT_BYTES = '/users/'.length + 128;
-/** Kept for the keys inside a place (`/v/<column>`). */
-const VALUE_ROOM_BYTES = 128;
-/** What a place under `users/<uid>` (`<branch>/…`) may take, at most. */
-const PLACE_BYTES = MAX_PATH_BYTES - USER_ROOT_BYTES - VALUE_ROOM_BYTES;
+/** The Realtime Database refuses a longer key (UTF-8 bytes). */
+const MAX_KEY_BYTES = 768;
 /** `firebaseKey` escapes `%` itself and only writes `%XX` (upper-case hex) or `%uXXXX`. */
 const HASH_PREFIX = '%h';
 /** `BACKUP_KEY_SEPARATOR` of `backup-outbox.ts`: keep both equal. */
@@ -91,52 +74,20 @@ export function isSealedKind(kind: string): boolean {
     return kind === 'account' || backupKindModule(kind)?.shape === 'sealed';
 }
 
-/**
- * Whether a send holding this kind reads the key's check in Firebase first,
- * whatever its last read said (`BackupKeyGuard`): a sealed item, and,
- * 3R-FIREBASE-MDP-CHANGE-ENVOYE-F5, every change Hugo makes by hand (a
- * favorite, a category, a setting…) — after the password changed on another
- * PC, it never leaves as if nothing had changed. Only what playback writes
- * by itself (a position every 15 s, the title seen) trusts a read under
- * `BACKUP_KEY_FRESH_MS`: no read of Firebase per send while he watches.
- */
-export function readsKeyFirst(kind: string): boolean {
-    if (isSealedKind(kind)) return true;
-    return kind !== 'position' && kind !== 'recent';
-}
-
-/** `'unreadable'`: the key is no longer the backup's (`checkKey`). */
-export type BackupSendErrorCode = FirebaseErrorCode | 'local' | 'unreadable';
+export type BackupSendErrorCode = FirebaseErrorCode | 'local';
 
 export interface BackupSendResult {
     /** Marks whose value (or deletion) reached the backup. */
     readonly sent: number;
-    /**
-     * Puts whose row is gone (a cascade), and marks older than what Firebase
-     * holds (`heard`): removed, nothing sent.
-     */
+    /** Puts whose row is gone (a cascade): removed, nothing sent. */
     readonly skipped: number;
     /** Marks still waiting: an error, or changes made during the send. */
     readonly left: boolean;
     /** `'local'`: this PC failed (the base, the sealing); nothing removed. */
     readonly error: BackupSendErrorCode | null;
-    /**
-     * 3R-FIREBASE-ANNULER-ENVOI-F5: stopped by « Annuler » (or the engine
-     * stopped) before its end — never a success; what was written stays
-     * written, the rest waits in the base (`left`).
-     */
-    readonly cancelled?: true;
 }
 
 type Awaitable<T> = T | Promise<T>;
-
-/** What the listening heard of Firebase (3R-FIREBASE-ENVOI-SANS-ECRASER). */
-export interface BackupHeardDates {
-    /** Every stream caught up, a few seconds at most; at once if none. */
-    caughtUp(): Promise<void>;
-    /** The newest date heard at `<branch>/<path>` (`backupPath`). */
-    newestAt(path: string): number | undefined;
-}
 
 export interface BackupSenderDeps {
     readonly client: Pick<FirebaseRestClient, 'update'>;
@@ -147,12 +98,6 @@ export interface BackupSenderDeps {
     readonly key: Buffer;
     /** This PC, written as `by` beside each value. */
     readonly deviceId: string;
-    /**
-     * 3R-FIREBASE-HORLOGE (C409 B): the gap of this PC's clock to
-     * Firebase's (`backup-clock.ts`), added to each mark's date — the `at`
-     * written, and the one compared with a date heard. Absent: 0.
-     */
-    readonly clockOffsetMs?: number;
     /** `readBackupMarks`: the oldest first, `limit` at most. */
     readonly readMarks: (limit: number) => Awaitable<readonly BackupMark[]>;
     /** `readBackupItem`: the item's current value; `null` when gone. */
@@ -163,38 +108,6 @@ export interface BackupSenderDeps {
     readonly clearMark: (mark: BackupMark) => Awaitable<boolean>;
     /** Any error that is not Firebase's, for the app's log. */
     readonly onLocalError?: (error: unknown) => void;
-    /**
-     * 3R-FIREBASE-ENVOI-SANS-ECRASER: the listening (`BackupListening`).
-     * Waited for first: what another PC changed while this one was away is
-     * heard, and applied (its older marks go). Then a mark older than the
-     * date heard at its place — another PC changed the item after this one —
-     * is removed, never sent: the newer value stays in Firebase. Absent:
-     * sent as before.
-     */
-    readonly heard?: BackupHeardDates;
-    /**
-     * 3R-FIREBASE-ANCIENNE-CLE-ECRIT: asked before each round that writes
-     * or removes anything, `sealed` when it holds a sealed item
-     * (`BackupKeyGuard.check`). Not `right` (the password changed on
-     * another PC): the send stops with `'unreadable'`, nothing written nor
-     * removed. Absent: never asked.
-     */
-    readonly checkKey?: (
-        session: FirebaseSession,
-        sealed: boolean
-    ) => Promise<BackupKeyVerdict>;
-    /**
-     * 3R-FIREBASE-MDP-CHANGE-ENVOYE-F5: « Envoyer maintenant » — the key read
-     * in Firebase first (`checkKey(session, true)`), even with nothing to
-     * send: a password changed on another PC is said, never « Envoyé ».
-     */
-    readonly checkFirst?: boolean;
-    /**
-     * 3R-FIREBASE-ANNULER-ENVOI-F5: asked before each step that reaches
-     * Firebase; `true`: nothing more is written (a request already sent
-     * ends on its own), the result is `cancelled`.
-     */
-    readonly stopped?: () => boolean;
     /** 1 to `BACKUP_MAX_PATHS`. */
     readonly maxPaths?: number;
     /** 1 to `BACKUP_MAX_BYTES`. */
@@ -202,10 +115,7 @@ export interface BackupSenderDeps {
 }
 
 export interface BackupStamp {
-    /**
-     * When it changed, ms since 1970: by the base's clock, read as
-     * Firebase's (`clockOffsetMs`, 3R-FIREBASE-HORLOGE).
-     */
+    /** When it changed, ms since 1970, by the base's clock. */
     readonly at: number;
     /** The PC that changed it. */
     readonly by: string;
@@ -222,13 +132,8 @@ interface Entry {
     readonly bytes: number;
 }
 
-/**
- * These ask Hugo to sign in again; any other error is tried again later. A
- * key no longer the backup's (`'unreadable'`) too: only his new password,
- * at a new sign-in, ends it — never a loop of retries.
- */
+/** These ask Hugo to sign in again; any other error is tried again later. */
 const SIGN_IN_CODES: readonly BackupSendErrorCode[] = [
-    'unreadable',
     'denied',
     'signed-out',
     'not-configured',
@@ -251,18 +156,12 @@ export function hashedSegment(raw: string): string {
     return HASH_PREFIX + createHash('sha256').update(raw, 'utf8').digest('hex');
 }
 
-/** A place's length as Firebase's SDKs count it: a « / » and each segment's bytes. */
-function placeBytes(segments: readonly string[]): number {
-    return segments.reduce(
-        (bytes, segment) => bytes + 1 + Buffer.byteLength(segment, 'utf8'),
-        0
-    );
-}
-
-/** `firebaseKey`, or the hash when the escaped key alone overfills a place. */
+/** `firebaseKey`, or the hash when the escaped key exceeds 768 bytes. */
 export function backupPathSegment(raw: string): string {
     const key = firebaseKey(raw);
-    return placeBytes([key]) <= PLACE_BYTES ? key : hashedSegment(raw);
+    return Buffer.byteLength(key, 'utf8') <= MAX_KEY_BYTES
+        ? key
+        : hashedSegment(raw);
 }
 
 /** An account id, always hashed: it may be an address with a password. */
@@ -286,29 +185,20 @@ export function backupPath(
     const parts = mark.key.split(KEY_SEPARATOR);
     if (parts.length !== 3) return null;
     const [account, type, id] = parts;
-    const head = [branch, accountSegment(account)];
-    const typeKey = backupPathSegment(type);
-    const idKey = backupPathSegment(id);
-    // The whole place within its room, the fewest segments hashed (the id
-    // first): read back from the value's own fields (`backup-restore.ts`).
-    const tails = [
-        [typeKey, idKey],
-        [typeKey, hashedSegment(id)],
-        [hashedSegment(type), idKey],
-        [hashedSegment(type), hashedSegment(id)],
-    ];
-    const tail =
-        tails.find((t) => placeBytes([...head, ...t]) <= PLACE_BYTES) ??
-        tails[3];
-    return [...head, ...tail].join('/');
+    return [
+        branch,
+        accountSegment(account),
+        backupPathSegment(type),
+        backupPathSegment(id),
+    ].join('/');
 }
 
 /**
  * Sends every mark there is, by rounds of `maxPaths` marks: their values
- * read and sealed first (an error there removes nothing), the key checked
- * (`checkKey`), the puts whose row is gone removed, then one PATCH per
- * batch, each mark removed once its batch is written. Stops at the first
- * error, or once a round reads the end of the queue.
+ * read and sealed first (an error there removes nothing), the puts whose
+ * row is gone removed, then one PATCH per batch, each mark removed once its
+ * batch is written. Stops at the first error, or once a round reads the end
+ * of the queue.
  */
 export async function sendBackupMarks(
     deps: BackupSenderDeps
@@ -316,65 +206,31 @@ export async function sendBackupMarks(
     const maxPaths = bounded(deps.maxPaths, BACKUP_MAX_PATHS);
     const maxBytes = bounded(deps.maxBytes, BACKUP_MAX_BYTES);
     let session = deps.session;
-    const keep = (next: FirebaseSession): void => {
-        if (next === session) return;
-        session = next;
-        deps.onSession?.(next);
-    };
     let sent = 0;
     let skipped = 0;
     // Marks whose key cannot be read, the oldest: read again each round.
     let stuck = 0;
-    // « Envoyer maintenant »: the key read once first, even for nothing.
-    let checkFirst = deps.checkFirst === true;
-    // 3R-FIREBASE-ANNULER-ENVOI-F5: « Annuler », or the engine stopped.
-    const stopped = (): boolean => deps.stopped?.() === true;
-    const halted = (): BackupSendResult => ({
-        sent,
-        skipped,
-        left: true,
-        error: null,
-        cancelled: true,
-    });
     try {
-        if (stopped()) return halted();
-        await deps.heard?.caughtUp();
         for (;;) {
-            if (stopped()) return halted();
             const limit = maxPaths + stuck;
             const marks = await deps.readMarks(limit);
             const { entries, gone, unreadable } = await prepare(marks, deps);
-            if (
-                deps.checkKey !== undefined &&
-                (checkFirst || entries.length + gone.length > 0)
-            ) {
-                const readNow =
-                    checkFirst ||
-                    entries.some((entry) => readsKeyFirst(entry.mark.kind));
-                checkFirst = false;
-                const verdict = await deps.checkKey(session, readNow);
-                keep(verdict.session);
-                // Said even once « Annuler » was asked: the password to retype.
-                if (verdict.right !== true)
-                    return { sent, skipped, left: true, error: 'unreadable' };
-            }
-            if (stopped()) return halted();
             for (const mark of gone) {
                 await deps.clearMark(mark);
                 skipped++;
             }
             for (const batch of batches(entries, maxPaths, maxBytes)) {
-                if (stopped()) return halted();
                 const changes: Record<string, BackupPlace> = {};
                 for (const entry of batch) changes[entry.path] = entry.value;
-                keep(
-                    await deps.client.update(
-                        session,
-                        ['users', session.uid],
-                        changes
-                    )
+                const next = await deps.client.update(
+                    session,
+                    ['users', session.uid],
+                    changes
                 );
-                // Written: its marks go, even if « Annuler » came meanwhile.
+                if (next !== session) {
+                    session = next;
+                    deps.onSession?.(next);
+                }
                 for (const entry of batch) await deps.clearMark(entry.mark);
                 sent += batch.length;
             }
@@ -405,12 +261,6 @@ async function prepare(
             unreadable++;
             continue;
         }
-        const there = deps.heard?.newestAt(path);
-        if (there !== undefined && there > stampedAt(mark, deps)) {
-            // Newer in Firebase: removed like a gone row, nothing written.
-            gone.push(mark);
-            continue;
-        }
         const value = await placeValue(mark, path, deps);
         if (value === null) {
             gone.push(mark);
@@ -425,27 +275,20 @@ async function prepare(
     return { entries, gone, unreadable };
 }
 
-/** The mark's date by Firebase's clock (`clockOffsetMs`). */
-function stampedAt(mark: BackupMark, deps: BackupSenderDeps): number {
-    return mark.changedAt + (deps.clockOffsetMs ?? 0);
-}
-
 /** What the mark's place receives; `null` for a put whose row is gone. */
 async function placeValue(
     mark: BackupMark,
     path: string,
     deps: BackupSenderDeps
 ): Promise<BackupPlace | null> {
-    const stamp: BackupStamp = { at: stampedAt(mark, deps), by: deps.deviceId };
+    const stamp: BackupStamp = { at: mark.changedAt, by: deps.deviceId };
     if (mark.op === 'delete') return { deleted: true, ...stamp };
     const item = await deps.readItem(mark);
     if (item === null) return null;
     if (!isSealedKind(mark.kind)) return { v: item, ...stamp };
     // The id last: the mark's key is the account's id (a sealed module's own
-    // key), whatever the row says. A big M3U list deflates off the main
-    // thread (3R-FIREBASE-M3U-TROP-GROSSE-F4).
-    const v = await sealAsync({ ...item, id: mark.key }, deps.key, path);
-    return { v, ...stamp };
+    // key), whatever the row says.
+    return { v: seal({ ...item, id: mark.key }, deps.key, path), ...stamp };
 }
 
 /** In order, at most `maxPaths` and about `maxBytes` each. */

@@ -4,7 +4,10 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import {
+    RuntimeCapabilitiesService,
+    ServerStorageStatusService,
+} from '@iptvnator/services';
 import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
 
 /*
@@ -62,6 +65,10 @@ function searchService(
     TestBed.configureTestingModule({
         providers: [
             {
+                provide: ServerStorageStatusService,
+                useValue: { isActive: () => false },
+            },
+            {
                 provide: RuntimeCapabilitiesService,
                 useValue: {
                     isElectron,
@@ -69,42 +76,21 @@ function searchService(
                     supportsEpgDataManagement: isElectron,
                     supportsEpg: isElectron,
                     supportsProviderEpg: isElectron,
+                    supportsRemoteControl: isElectron,
                     supportsStartupWindowMode: isElectron,
                     supportsPortalConnectivityGuard: isElectron,
-                } satisfies Pick<
-                    RuntimeCapabilitiesService,
-                    | 'isElectron'
-                    | 'supportsEpgImport'
-                    | 'supportsEpgDataManagement'
-                    | 'supportsEpg'
-                    | 'supportsProviderEpg'
-                    | 'supportsStartupWindowMode'
-                    | 'supportsPortalConnectivityGuard'
-                >,
+                    supportsManagedExternalPlayers: isElectron,
+                    supportsExternalPlayerPathSettings: isElectron,
+                },
             },
             {
                 provide: VodSourceDiscoveryService,
-                useValue: { isAvailable: false } satisfies Pick<
-                    VodSourceDiscoveryService,
-                    'isAvailable'
-                >,
+                useValue: { isAvailable: false },
             },
-            {
-                provide: Router,
-                useValue: {
-                    navigate: jest
-                        .fn<
-                            ReturnType<Router['navigate']>,
-                            Parameters<Router['navigate']>
-                        >()
-                        .mockResolvedValue(true),
-                } satisfies Pick<Router, 'navigate'>,
-            },
+            { provide: Router, useValue: { navigate: jest.fn() } },
             {
                 provide: TranslateService,
-                useValue: {
-                    instant: (key: string) => text[key] ?? key,
-                } satisfies Pick<TranslateService, 'instant'>,
+                useValue: { instant: (key: string) => text[key] ?? key },
             },
         ],
     });

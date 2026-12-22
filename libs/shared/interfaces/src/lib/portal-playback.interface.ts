@@ -16,6 +16,7 @@ export interface ResolvedPortalPlayback {
     thumbnail?: string | null;
     isLive?: boolean;
     startTime?: number;
+    launchId?: string;
     contentInfo?: PlayerContentInfo;
     headers?: Record<string, string>;
     userAgent?: string;
@@ -28,17 +29,4 @@ export interface ResolvedPortalPlayback {
      * the sound relay before the file loads (C329 a).
      */
     audioCodec?: string;
-    /**
-     * 3R-DBZ-NAL-3-OCTETS: the byte length of the NAL unit sizes of an
-     * H.264 picture, as the provider's scan gives it (`nal_length_size`);
-     * 3, which Chromium never decodes, sends the film to the relay before
-     * the file loads, its picture re-wrapped.
-     */
-    videoNalLengthSize?: number;
-    /**
-     * The film's or episode's length measured at a viewing before — the
-     * saved position's: the sound relay takes it when neither the element
-     * nor its probe gives one (3R-REPRISE-BANDEAU-ABSENT).
-     */
-    knownDurationSeconds?: number;
 }

@@ -1,55 +1,121 @@
 # Player-Controls Contract
 
-This document is the canonical reference for the player-controls contract and
-the shared default controls. HTML5 is the only player: Video.js, ArtPlayer,
-Embedded MPV and the external MPV and VLC left the app (C318 c, 3 Dec 2026), as
-the radio and its audio player had (17 Nov 2026).
+This document is the canonical reference for IPTVnator's additive,
+engine-agnostic player-controls contract and shared default controls.
+The embedded MPV player, its native view and its doc left the app (C318 c,
+3 Dec 2026: HTML5 is the only engine); paragraphs below that still describe
+Embedded MPV are history.
 
 ## Current status
 
-The shared controls have one runtime consumer, the built-in HTML5 player, and
-include:
+The Settings player selector probes external MPV/VLC using the same launch
+context as playback. A missing executable labels its option without disabling
+selection or changing the saved player. The selected external player's path
+editor sits directly below the selector; unused external-player configuration
+stays hidden. Its status announces checking, found, missing or unknown, with
+a manual recheck button. PATH and standard install locations are checked
+without spawning a process. Discovery uses asynchronous filesystem I/O with a
+1.5-second total budget and at most two outstanding filesystem operations,
+reserving at least one worker from the configured libuv pool for other work.
+With a single worker, detection returns unknown without filesystem I/O.
+An inaccessible UNC path, other inconclusive I/O error or timed-out shell PATH lookup returns unknown
+and leaves the option selectable. Flatpak host availability and older bridges remain
+unknown. Reopening the selector, editing either executable path or pressing
+the recheck button refreshes the check; unrelated form edits do not. Path edits
+immediately invalidate the previous result, and stale responses are ignored.
+
+The shared-controls preference checkbox is visible only when HTML5, Video.js
+or ArtPlayer is selected in Settings → Playback.
+
+The shared-controls foundation supports four runtime consumers and includes:
 
 - the `PlayerController` contract, default state, and capability presets;
 - the standalone `app-player-controls` presentation component and its
   transient-state collaborators;
-- a generic `WebVideoControlsAdapter`, fed by the source bridge of
-  `web-video-support/`;
-- standard element picture-in-picture through that adapter;
-- a persisted, default-on preference (opt-out) resolved through an immutable
-  per-host rollout token; and
+- a generic `WebVideoControlsAdapter` plus small host helpers;
+- standard element picture-in-picture through that adapter for the guarded web
+  consumers;
+- a persisted, default-on web-player preference (opt-out) resolved through an
+  immutable per-host rollout token;
+- the component-scoped `EmbeddedMpvControlsAdapter`;
+- an `EmbeddedMpvPlayerComponent` host integration for the frame-copy engine;
+- a preference-guarded `HtmlVideoPlayerComponent` integration backed by
+  `WebVideoControlsAdapter` and a player-local engine bridge;
+- a preference-guarded `VjsPlayerComponent` integration backed by a
+  component-scoped `WebVideoControlsAdapter` and Video.js bridge;
+- a preference-guarded `ArtPlayerComponent` integration backed by a
+  component-scoped `WebVideoControlsAdapter`, neutral web-video source bridge,
+  and player-local source/video sessions; and
 - focused unit/component tests.
 
-When `WEB_PLAYER_SHARED_CONTROLS` is enabled, `HtmlVideoPlayerComponent` mounts
-the presentation component over its real player shell and disables the
-native video controls. Its source bridge supplies HLS/Shaka/native tracks,
+When Embedded MPV reports `engine: 'frame-copy'`, the component mounts
+`app-player-controls` over the DOM canvas and routes state and commands through
+`EmbeddedMpvControlsAdapter`. When it reports the native-view engine, the
+component keeps the existing compositor-safe controls dock. Exactly one of
+those control systems is active at a time.
+
+When `WEB_PLAYER_SHARED_CONTROLS` is enabled, the built-in HTML5 player mounts
+the same presentation component over its real player shell and disables the
+native video controls. Its neutral source bridge supplies HLS/Shaka/native tracks,
 corrected MPEG-TS VOD duration, and authoritative live/VOD metadata to the
 generic web adapter. When the host token resolves to false, the native controls
 and legacy series navigation remain unchanged and the adapter is not attached.
 
+Video.js consumes the same token and shared presentation atomically. Its bridge
+binds the adapter to the current Video.js Tech `<video>` and rebinds after
+`playerreset`, while focused collaborators expose Video.js audio/text tracks
+and manage raw MPEG-TS playback. A transparent layer routes shared surface
+gestures around the Tech, whose touch handler cancels the tap's native click
+even when vendor controls are disabled. When the host token resolves to false,
+Video.js keeps its existing skin and legacy series navigation.
+
+ArtPlayer is the fourth consumer. Its source session owns HLS, MPEG-TS, native
+source selection, and delayed `customType` callbacks, while the neutral
+web-video source bridge exposes HLS/Shaka/native tracks, caption preference, and
+MPEG-TS VOD duration to the adapter. Its video session owns native media and
+ArtPlayer event listeners. Shared mode uses authoritative live/VOD metadata,
+reapplies the app volume directly to the media element after ArtPlayer restores
+its own stored volume, disables vendor chrome/hotkeys, and places a transparent
+event-capture layer over ArtPlayer so shared controls exclusively own surface
+clicks and double-clicks. Playback diagnostics gate shared interaction and exit
+only the shared controls' resolved fullscreen owner (the host-supplied
+`fullscreenTarget`, else the ArtPlayer shell). Source replacement and teardown
+remove exact listeners and engines, and destroyed sessions ignore stale delayed
+`customType` callbacks. When the host token resolves to false, the existing
+ArtPlayer skin, source behavior, and legacy series navigation remain unchanged.
+
+With shared controls enabled, HTML5, Video.js, and ArtPlayer expose standard
+element picture-in-picture through the adapter's attached `<video>`. Shared
+ArtPlayer keeps its vendor `pip` option disabled so the shared button is the
+only PiP button. Preference-off native/vendor controls keep their own UI;
+exact-owner PiP teardown also applies in that mode.
+Embedded MPV advertises no PiP capability and its command is a no-op.
+
 `Settings.webPlayerSharedControls` is default-ON: an absent stored value means
 the user never chose and gets the shared controls; only an explicit boolean
-`false` (the Settings > Playback checkbox) opts back into the browser's own
-controls. Every normalization site (`SettingsStore` load/update/read and the
+`false` (the Settings > Playback checkbox) opts back into the legacy vendor
+chrome. Every normalization site (`SettingsStore` load/update/read and the
 settings form) coerces with `!== false` for exactly this reason — a stored
 settings object from before the default flip has no key at all, and `=== true`
 would silently strand those users on the old default. `WebPlayerViewComponent`
 snapshots the preference into `WEB_PLAYER_SHARED_CONTROLS` when a new player
-host is created, so the controls switch atomically without an
+host is created, so HTML5, Video.js, and ArtPlayer switch atomically without an
 application restart. The parent `/workspace` route awaits the initial
 `SettingsStore` load, including for cold-start direct links to workspace
 children, before any player host can take this snapshot. Existing sessions
 never change controls mode in place.
 
-The player records nothing (C125, 24 Nov 2026): no capability, state, command,
-button or status line in the shared controls names a recording.
+The shared-controls architecture remains engine-selective: frame-copy can use
+normal DOM layering, while the native platform view cannot. The player
+records nothing (C125, 24 Nov 2026): no capability, state, command, button or
+status line in the shared controls names a recording.
 
 ## Diagnostics And Recovery Ownership Boundary
 
 The diagnostic panel publishes a bubbling `iptvnator:playback-issue` DOM event
 after rendering each issue, with only its bounded `code` in the detail. It contains
 no stream URL or provider credentials; the TV
-shell uses format/decode codes for its offer of another app without treating
+shell uses format/decode codes for its external-player offer without treating
 network failures as unsupported media.
 Delayed native media errors retain the media element, source and load-attempt
 identity. Removal, replacement, a changed source or another `loadstart` discards
@@ -84,6 +150,18 @@ fullscreen (the host-supplied `fullscreenTarget`, else its own shell) so the
 recovery actions remain reachable. Clearing the diagnostic restores those paths; it
 does not make the controls contract an owner of the recovery lifecycle.
 
+Video.js HLS has a separate nonterminal waiting notice. After 15 seconds of
+unpaused waiting with insufficient buffered data, it explains the delay and
+offers Retry through the host's current playback binding. VHS keeps its own
+automatic retries; the notice neither emits a terminal diagnostic nor pauses
+the engine. Playback progress, pause, error, end, source replacement and teardown
+clear it. A current binding can request another retry after a later wait;
+callbacks from retired bindings cannot retry a newer source, including before
+the replacement renders after playback inputs change. Both the native
+Video.js controls and shared-controls mode keep this action available. The
+`data-vjs-player` intake wrapper contains the notice so native Video.js
+fullscreen includes it as well.
+
 ## Why this exists
 
 Historically each playback engine owned both media integration and controls UI.
@@ -96,7 +174,8 @@ The shared contract separates:
 - **state and capabilities** — the engine-neutral snapshot the UI reads; and
 - **commands** — the small imperative surface an engine adapter implements.
 
-Rendering remains the engine's responsibility.
+Rendering and compositing remain engine responsibilities. In particular, the
+contract does not make a native video surface behave like DOM content.
 
 ## Landed architecture
 
@@ -115,23 +194,29 @@ Rendering remains the engine's responsibility.
 │ commands:     PlayerControlsCommands                                │
 └───────────────────────────────┬──────────────────────────────────────┘
                                 │
-                   an adapter implements this boundary
+                   adapters implement this boundary
                                 │
-                                ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│ WebVideoControlsAdapter                                              │
-│ Generic, component-scoped                                            │
-└───────────────────────────────┬──────────────────────────────────────┘
-                                │
-                                ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│ HtmlVideoPlayerComponent (per-host preference snapshot)              │
-│ true: shared controls · false: the native video controls             │
-└──────────────────────────────────────────────────────────────────────┘
+             ┌──────────────────┴──────────────────┐
+             ▼                                     ▼
+┌──────────────────────────────┐     ┌──────────────────────────────┐
+│ WebVideoControlsAdapter      │     │ EmbeddedMpvControlsAdapter   │
+│ Generic, component-scoped    │     │ Component-scoped             │
+└──────────────┬───────────────┘     └──────────────┬───────────────┘
+               │                                    │
+               ▼                                    ▼
+┌──────────────────────────────┐     ┌──────────────────────────────┐
+│ Per-host preference snapshot │     │ EmbeddedMpvPlayerComponent   │
+│ HTML5 + Video.js + ArtPlayer │     │ frame-copy: shared controls  │
+│ true: shared controls        │     │ native-view: legacy dock     │
+│ false: existing controls     │     └──────────────────────────────┘
+└──────────────────────────────┘
 ```
 
-The host selects its native or shared controls before rendering, and never
-attaches the web adapter while the preference-off path is active.
+The embedded host selects controls from the reported engine before rendering
+them. It never mounts the shared overlay and legacy dock together.
+The HTML5, Video.js, and ArtPlayer hosts likewise select their existing or
+shared controls before rendering and never attach the web adapter while the
+preference-off path is active.
 
 ## The contract
 
@@ -143,6 +228,8 @@ interface PlayerController {
     readonly capabilities: Signal<PlayerControlsCapabilities>;
     readonly state: Signal<PlayerControlsState>;
     readonly commands: PlayerControlsCommands;
+    /** Optional; see "Stream info popover". */
+    readonly streamStats?: PlayerStreamStatsSource;
 }
 ```
 
@@ -151,7 +238,7 @@ interface PlayerController {
 `PlayerControlsCapabilities` contains booleans for `seek`, `volume`,
 `audioTracks`, `subtitles`, `externalSubtitles`, `subtitleDelay`,
 `subtitleStyle`, `qualityLevels`, `playbackSpeed`, `aspectRatio`,
-`pictureInPicture`, `fullscreen`, and `seriesNavigation`.
+`pictureInPicture`, `fullscreen`, `seriesNavigation`, and `streamStats`.
 
 The default is all-false. An adapter enables only features that its engine and
 current runtime support. Capability flags primarily control whether optional UI
@@ -172,14 +259,16 @@ is rendered; state such as `canSeek`, `canPreviousEpisode`, and
 - previous/next episode availability.
 
 Adapters translate engine types into this model. The controls component must not
-import hls.js, mpegts.js, Shaka or Electron IPC types.
+import Video.js, hls.js, ArtPlayer, libmpv, Electron IPC, or native-view types.
 
 ### Commands
 
 `PlayerControlsCommands` is an imperative, fire-and-forget surface:
 
 - `togglePlay`
-- `seekTo` / `seekBy` — `seekBy` is a relative command
+- `seekTo` / `seekBy` — `seekBy` is a relative command; Embedded MPV forwards
+  the delta to mpv itself instead of adding it to the snapshot position (that
+  engine and its doc left the app: C318 c)
 - `setVolume`
 - `setAudioTrack` / `setSubtitleTrack`
 - `addExternalSubtitleFile` / `setSubtitleDelay` / `setSubtitleStyle`
@@ -198,33 +287,38 @@ uses `ControlsFullscreen`, which operates on one DOM element through
 `fullscreenTarget` input when the host supplies one, else the `playerSurface`.
 There is no fullscreen delegate or native-fullscreen IPC path.
 `ControlsFullscreen.sync()` reconciles state when that element attaches or
-changes, including when it is already fullscreen.
+changes, including when it is already fullscreen. The Embedded MPV host's
+existing `fullscreenchange` listener still triggers bounds sync so frame-copy
+render size follows the fullscreen DOM surface.
 
 The owner matters because `WebPlayerViewComponent` remounts the engine
 component for every playback application (`@for ... track application.token`:
 next episode, channel zap, alternative source, retry) and the Fullscreen API
 exits the moment its element leaves the document. A shell-owned fullscreen
 therefore ended with every switch. `WebPlayerViewComponent` now passes its own
-host element (`fullscreenSurface`) as `fullscreenTarget` to the HTML5
-player; that element spans all applications of one mount,
+host element (`fullscreenSurface`) as `fullscreenTarget` to HTML5, Video.js,
+ArtPlayer, and Embedded MPV; that element spans all applications of one mount,
 so a fullscreen entered on episode 1 is still active when episode 2's engine
 mounts, and the fresh controls adopt it through `sync()` on attach. The
 `playerSurface` (pointer/click/cursor ownership) stays the engine shell. The
-native-controls opt-out keeps engine-owned fullscreen and still loses it on a
+vendor-chrome opt-out keeps engine-owned fullscreen and still loses it on a
 switch — see "Known differences".
 
-One dependency this uncovered: `WebPlayerViewComponent.channel` is a
-signal. In Electron the source is handed to the engine inside
+One dependency this uncovered: `WebPlayerViewComponent.channel` and
+`vjsOptions` are signals. In Electron the source is handed to the engine inside
 the stream-header IPC promise, after the pass that mounted the application,
-and the view sits under OnPush hosts (`PortalInlinePlayerComponent`); as a plain
-field it was only rendered when something else dirtied the subtree — which
+and the view sits under OnPush hosts (`PortalInlinePlayerComponent`); as plain
+fields they were only rendered when something else dirtied the subtree — which
 used to be the stage resize caused by the fullscreen exit on every switch. A
 remounted engine inside a still-active fullscreen has no such trigger.
 
 ## Shared default controls
 
-`PlayerControlsComponent` is a standalone presentation component. The HTML5
-host mounts it over `.html-video-player-shell`.
+`PlayerControlsComponent` is a standalone presentation component. The
+frame-copy Embedded MPV host mounts it over its DOM canvas, and the guarded
+HTML5, Video.js, and ArtPlayer hosts mount it over
+`.html-video-player-shell`, `.vjs-player-shell`, and `.art-player-shell`,
+respectively.
 
 It owns only transient presentation behavior:
 
@@ -259,30 +353,25 @@ It owns only transient presentation behavior:
 The controls render as a **dock** (`.player-controls__bar`) with no surface
 of its own: a timeline row above a three-column control row, sitting
 directly on the video over the bottom scrim. The palette is a fixed set of
-`--pc-*` custom properties on `:host`, the old Aurora player's dark theme
-(`styles.css`, `.phOsd` to `.phTune`) and the validated mock-up's
-(`mini.html`): one violet, `--pc-accent` `#957bff`, for whatever is on,
-changed or chosen; the `#eeeef2` / `#9494a4` / `#6a6a78` text ramp; one
-glass for every menu and card, `--pc-glass-bg` `rgba(20,20,28,.96)` with a
-`#3a3a47` border and no blur behind it; and one red: `--pc-live` `#d32f2f`
-fills the LIVE badge (white label 5.0:1). The recorder's `--pc-danger` red
-left with its button and status line (C125). The seek bar's unplayed track is
-the opaque `--pc-timeline-track` `#24242e` and its segment separators are
-`--pc-timeline-separator` white, so their contrast does not depend on the
-frame (see Timeline segments). They are literal on purpose: the overlay is
-theme-independent (see the UI guidelines' player theme boundary), where the
-app's tokens change with the theme. `player-controls.look.spec.ts` holds the
-old player's values.
-Watch progress reads `--pc-progress`, the prism `#6a5cff` → `#ff6cab` of the
-app's own watched bars, declared by the `progress-token` mixin of
-`_player-palette.scss`; the Up Next rail, the mini-players and the
+`--pc-*` custom properties on `:host` — accent blue `#4f8eff` for the
+primary action and progress, cyan `#5cd6ff` for "something is on", violet
+`#b599ff` for "a value was changed", the `#e7ecf3` / `#9aa3b2` /
+`#6b7384` text ramp, and one red: `--pc-live` `#d32f2f` fills the LIVE
+badge (white label 5.0:1). The recorder's `--pc-danger` red left with its
+button and status line (C125). The seek bar's unplayed track is the opaque `--pc-timeline-track`
+`#313437` and its segment separators are `--pc-timeline-separator` white,
+so their contrast does not depend on the frame (see Timeline segments).
+They are literal on purpose: the overlay is
+theme-independent (see the UI guidelines' player theme boundary), and the
+app's `--app-selection-color` is a different blue that would fight the video.
+Watch progress reads `--pc-progress`, the accent blue declared by the
+`progress-token` mixin of `_player-palette.scss`; the Up Next rail and the
 fullscreen episode panel include the same mixin, so one episode's bar has
-one look in every player surface (UI guidelines, "Watch progress colour").
-It is an image: only a `background` can read it, never a `color-mix()`.
+one colour in every player surface (UI guidelines, "Watch progress colour").
 
-- **Timeline row**: current time (the app's face, tabular digits) · drawn
-  track (`.player-controls__timeline-track` with one segment and the prism's
-  fill, a white knob with a soft shadow) · remaining time as `−7:03`
+- **Timeline row**: current time (`--pc-font-mono`, tabular) · drawn track
+  (`.player-controls__timeline-track` with one segment and an accent fill,
+  a white knob ringed in translucent blue) · remaining time as `−7:03`
   (`formatRemainingTime`; the LIVE badge replaces it on live streams and
   `--:--` stands in while no duration is known).
   The badge text is the translated `LIVE_BADGE`, and both it and the
@@ -303,20 +392,20 @@ It is an image: only a `background` can read it, never a `color-mix()`.
   button, with the slider **inline** (72px) in the wide mode and behind
   the hover/tap popover in the compact mode — inline, the button is a
   plain mute toggle for every pointer type (`buttonClick(event,
-{ inlineSlider: true })`). Center: previous episode · −10s · **play** ·
+  { inlineSlider: true })`). Center: previous episode · −10s · **play** ·
   +10s · next episode. Right: the value chips, the `tune` button,
   picture-in-picture and fullscreen, end-aligned.
 - **Play button** (`.player-controls__play`, `data-test-id
-="player-controls-play"`): the old player's 54px white round
-  (`#f4f4f6`) with a `#0e0e12` glyph (17.5:1), not a Material icon button;
-  hover whitens it and scales it by 1.06. Neither ring nor glow; only on a
-  phone held upright, where it stands in the middle of the picture without
-  the dock's scrim, does it carry a shadow. The open `tune` button is the
-  mock-up's active round, `#6a5cff` → `#9d5cff` under a white glyph
-  (3.9:1 or more).
-- **Icon buttons** are white, 40px with a 9px radius (32px compact) through
+  ="player-controls-play"`): a 52px filled accent circle with a white glyph,
+  not a Material icon button. Fills under a white glyph (play, active
+  `tune`) use `--pc-accent-blue-strong` `#3474e8` (4.4:1) rather than the
+  `#4f8eff` accent (3.2:1), and hover darkens to `#2a66d6` (5.3:1) without
+  scaling — `player-theme.e2e.ts` rasterizes the hovered and focused
+  states, and on a 1x Windows display the antialiased or resampled glyph
+  measured below 3:1 against the lighter fills.
+- **Icon buttons** are 40px with a 12px radius (32px / 9px compact) through
   Material's `--mat-icon-button-*` tokens; their hover is a flat
-  `rgba(255,255,255,.15)` layer. Keyboard focus draws a 2px `--pc-text`
+  `rgba(255,255,255,.1)` layer. Keyboard focus draws a 2px `--pc-text`
   outline (`:focus-visible`), and Material's focus state layer is switched
   off: its colour comes from the app theme, and the light theme's dark layer
   left no visible focus on video. The settings panel's icon buttons use the
@@ -324,10 +413,10 @@ It is an image: only a `background` can read it, never a `color-mix()`.
 
 ### Timeline segments
 
-The track is drawn as a row of segments, each with its own fill — violet,
-not the prism, which would start again at every boundary — so
-a catch-up recording's programmes read directly off the bar. Each segment
-is placed absolutely at its time position (`left` = start percent, `width` = share minus the 2px gap every segment but the
+The track is drawn as a row of segments, each with its own accent fill, so
+a film's chapters or a catch-up recording's programmes read directly off
+the bar. Each segment is placed absolutely at its time position (`left` =
+start percent, `width` = share minus the 2px gap every segment but the
 last keeps), so a drawn boundary sits exactly where the linear seek input
 and the label change segment; a segment shorter than the gap
 collapses instead of pushing its neighbours. The optional `timelineSegments` input
@@ -338,16 +427,16 @@ the previous end and fills every gap with an untitled segment so the row
 always covers `[0, duration]`. Without segments — live playback, VOD and
 series — the row is one untitled segment, which is the plain bar.
 `ControlsTimeline` owns the normalized list and the per-segment fill for the
-current scrub or playback value; the label becomes `News · 12:40`
+current scrub or playback value; the label becomes `Chapter 2 · 12:40`
 over a titled segment.
 
 Boundaries hold 3:1 over any frame. Segments only round the bar's two
 ends, and every gap (2px, `TIMELINE_SEGMENT_GAP_PX`) is filled by a
 separator (`separatorLeft`, never left of the track's start, where a
 boundary in the bar's first pixels would put it) in
-`--pc-timeline-separator` white: 15.4:1 on
-the opaque `--pc-timeline-track`, 3.2:1 on the violet `--pc-accent` fill,
-which keeps 4.8:1 on the track (the prism of an uncut bar, 3.4:1 or more). The former translucent track with see-through
+`--pc-timeline-separator` white: 12.5:1 on
+the opaque `--pc-timeline-track`, 3.2:1 on the `--pc-progress` fill, which
+keeps 4.0:1 on the track. The former translucent track with see-through
 gaps measured 1.3–1.6:1 at its boundaries, and its fill fell to 1.1:1 over
 a bright frame (`player-controls.palette.spec.ts` pins the ratios).
 
@@ -365,8 +454,24 @@ the player (`.player-controls-host`) — past the bar's ends when needed, as
 the bar is narrower than the player. A `ResizeObserver` on the bar and the
 player re-places it when only the size changes (a paused player whose
 slider the keyboard holds, in a narrowed window). `xtream-catchup-timeline-label.e2e.ts`
-tabs to the bar with a 120-character programme title, in English at 1280px
-and in French at 800px.
+tabs to the bar with a 120-character programme title at 1280 and 800px, in
+both themes and in de and ru.
+
+**Chapter producer.** Embedded MPV reports the file's own chapters: the
+addons and the frame-copy helper observe mpv `chapter-list` and publish it
+as `EmbeddedMpvSession.chapters` (`{ timeSeconds, title? }`, validated in
+main by `normalizeEmbeddedMpvChapters`). `buildChapterTimelineSegments`
+(`chapter-timeline-segments.ts`) runs each chapter from its start to the
+next one's, the last to the duration, orders them and drops repeated or
+out-of-range starts; an untitled chapter becomes an untitled segment, and
+no chapters or no finite duration yields `null`.
+`EmbeddedMpvPlayerComponent.controlsTimelineSegments`
+(`embeddedMpvTimelineSegments`) passes the host's segments when it
+supplies any and the chapter segments otherwise, so catch-up programmes
+always win; `sameTimelineSegments` keeps a re-polled, unchanged list from
+counting as a change. The Linux native-view `mpv --wid` backend reads no
+chapters, and the web engines report none (streamed HLS/DASH carries no
+chapter track), so their VOD and series stay one plain bar.
 
 **Catch-up producer.** Archive playback of a live channel passes the EPG
 programmes overlapping its archive window.
@@ -387,12 +492,14 @@ archive playback, so it has no producer.
 
 Plumbing mirrors `mediaTitle`: each live host derives
 `catchupTimelineSegments` → `WebPlayerViewComponent.timelineSegments` → the
-HTML5 host → `app-player-controls`. The hosts are the Xtream live
+four engine hosts → `app-player-controls`. The hosts are the Xtream live
 layout (`controlledEpgPrograms` + `activeCatchupProgram`), the unified live
 tab for Favorites and Recent (`createUnifiedLiveEpgView`, both Xtream and
 M3U), and the M3U playlist player (`epgPrograms` + `activeEpgProgram` while
 `activePlaybackUrl` is set). `PortalInlinePlayerComponent` hosts no catch-up
-and passes nothing.
+and passes nothing. Like the Up next card, the segments reach Embedded MPV
+under the frame-copy engine only, the one that mounts `app-player-controls`;
+the native-view legacy dock keeps its plain slider.
 
 ### Up next card
 
@@ -400,19 +507,23 @@ Near the end of a series episode the dock shows an **"Up next" card**
 (`app-player-up-next-card`, `data-test-id="player-controls-up-next"`) in the
 bottom-right corner above the controls: the next episode's still (or its
 `S01E03` label as a tile), a 3px `--pc-progress` line when it was partly
-watched, "Up next · in 30 s" and `S01E03 · The name`: the episode's own
-name, without the series' nor the provider's prefix. The host supplies the item
+watched, "Up next · in 7 min" and the title. The host supplies the item
 through the optional `upNext` input (`PlayerUpNextItem { label, title,
 thumbnailUrl, progressPercent, showCountdown? }`); `ControlsUpNext` decides when it shows —
 `seriesNavigation` capability, a finite duration, not live, not `ended`,
 controls shown, settings panel closed, not dismissed — and when: in the
-last `UP_NEXT_LEAD_SECONDS` (30 s), whatever the episode's length and
-whatever the bar's segments are called. On a phone (a touch screen that cannot
-hover, `touch-phone.ts`, in portrait as in landscape) the card is a one-line "Next episode · 30 s" pill with its close button,
-without still or title, in the same corner; it never collapses. In the fiches'
-player it stands above the phone's taller dock and the time its bar shows above
-a finger, as « Tu reprends à … » does (`_phone-above-dock.scss`). The countdown shows
-whole seconds. It appears only when series autoplay is enabled and the next episode is in the current season.
+last `UP_NEXT_LEAD_SECONDS` (30 s), whatever the episode's length. When
+`timelineSegments` carry a closing-credits chapter in the last third
+(`creditsStartSeconds`: "Credits", "Outro", "Ending", an anime `ED`, and a
+few localized names), the card appears when it starts instead, at most
+5 min before the end. Embedded MPV under the frame-copy engine supplies
+file chapters (see the chapter producer above); every other engine, and a
+file without a credits chapter, uses the 30 s lead. On a phone (a touch
+screen that cannot hover, `touch-phone.ts`, in portrait as in landscape)
+the card is a one-line "Next episode · 30 s" pill with its close button,
+without still or title, in the same corner; it never collapses. The countdown shows
+whole minutes and switches to seconds in the last minute. It appears only when
+series autoplay is enabled and the next episode is in the current season.
 A still that fails to load falls back to the label tile. A click emits
 `nextEpisodeRequested` directly — not through the
 transport's `canNextEpisode` guard, which is season-local — so the card
@@ -435,7 +546,7 @@ producer below then passes `null`.
 
 Plumbing mirrors `mediaTitle`: `PortalInlinePlayerComponent.playerUpNext`
 derives the item after the playing one from its `upNextEpisodes` input
-(episodes only, and only while `playerUpNextCard` is not `false`) → `WebPlayerViewComponent.upNext` → the HTML5 host →
+(episodes only, and only while `playerUpNextCard` is not `false`) → `WebPlayerViewComponent.upNext` → the four engine hosts →
 `app-player-controls`. Movie and live hosts pass nothing.
 
 ### Settings panel
@@ -443,8 +554,8 @@ derives the item after the playing one from its `upNextEpisodes` input
 Every track, quality, speed and aspect choice lives behind one **`tune`**
 button (`data-test-id="player-controls-settings-button"`) in a single
 surface, `app-player-settings-panel` (`player-settings-panel.component.*`),
-instead of five popovers. `ControlsMenuState` knows two menus — `volume` and
-`settings` — and `settingsFocus`, the group the panel was opened
+instead of five popovers. `ControlsMenuState` knows three menus — `volume`,
+`settings`, `stats` — and `settingsFocus`, the group the panel was opened
 for. `ControlsSettings` derives, from capabilities and state, which groups
 exist (`getSettingsGroupAvailability`: audio needs more than one track,
 subtitles a track or `externalSubtitles`, quality more than one level,
@@ -467,11 +578,10 @@ the panel the moment the last group disappears.
   file loader is reachable). While the panel is open the dock, title and
   corner shift left by the panel's width (`--panel-open` modifiers,
   `right: 370px`), the chips and the picture-in-picture button
-  fold away, `tune` takes the mock-up's active round (a violet gradient),
-  and fullscreen stays.
-- **Compact dock, and wide docks below 960px**: no chips; `tune` carries one
-  **state dot** (5px, violet on a dark ring) when subtitles are on or the
-  audio track, speed, aspect or quality differ from their default, and the panel
+  fold away, `tune` fills in the accent color, and fullscreen stays.
+- **Compact dock, and wide docks below 960px**: no chips; `tune` carries **state dots** (5px, cyan when
+  subtitles are on or a non-default audio track is selected, violet when
+  speed, aspect or manual quality differ from their default) and the panel
   opens as a **bottom sheet** (`--sheet` modifier: grip, two-column rows,
   24px segmented items) that replaces the dock while open. Picture-in-
   picture stays in the compact dock — the mock shows only `tune` +
@@ -481,10 +591,10 @@ the panel the moment the last group disappears.
   zero height. Wide panels retain the body as their sole scroll owner.
 - **Inside**: every choice is a `radio` in a `radiogroup`
   (`SettingsRadioGroupDirective` / `SettingsRadioDirective`). List groups
-  (audio, subtitles, quality) are rows with a check mark; segmented groups
-  (speed, aspect, subtitle size) are pills, the chosen one filled. In both,
-  the chosen option is violet and bold, a default (`1×`, the first aspect
-  preset) included. Each group is one Tab stop — the checked option as the engine
+  (audio, subtitles, quality) are rows with a check mark and a cyan
+  selection; segmented groups (speed, aspect, subtitle size) have a violet
+  selection, and a selected default (`1×`, the first aspect preset) stays
+  neutral. Each group is one Tab stop — the checked option as the engine
   reports it, else the first — and arrows, Home and End move focus with a
   CDK `FocusKeyManager` (wrapping; the horizontal arrows follow `direction`)
   and check the option they reach, as a native radio group does: the
@@ -495,7 +605,7 @@ the panel the moment the last group disappears.
   Shift+Tab, Tab can arrive before change detection updates the bindings. The dialog is named by its `h2` title (`aria-labelledby`), each
   radio group by its `h3` group heading or `h4` subheading, and the delay
   buttons form a labelled `group`. Headings read `--pc-text-secondary` on
-  `--pc-glass-bg` (`rgba(20,20,28,.96)`), 4.5:1 or more even over a
+  `--pc-glass-bg-dense` (`rgba(12,16,23,.86)`), 4.5:1 or more even over a
   white frame. They wrap with `overflow-wrap: anywhere` and `hyphens: auto`,
   so one long word (German "Wiedergabegeschwindigkeit") breaks inside the
   sheet's 84px heading column. Hyphenation needs a `lang` on `<html>`.
@@ -517,16 +627,86 @@ the panel the moment the last group disappears.
   `ControlsMenuSelection` no longer closes anything — so alternatives can be
   compared against the running video; Escape, the close button, the `tune`
   button, a click on the video surface or an outside pointerdown close it.
-- **Colors**: one violet (`--pc-accent`) for whatever is on, changed or
-  chosen, in the dock as in the panel; everything else is neutral.
+- **Colors** follow the color-as-state rule of the dock: cyan means "on",
+  violet means "changed", and neutral rows/items read as the default.
+
+### Stream info popover
+
+An `info` button in the **top-right corner** of the overlay opens a popover with
+live technical data about the stream: resolution with its derived aspect ratio,
+measured and declared frame rates, aggregate stream bitrate, video codec/bitrate,
+audio codec/bitrate, audio channel
+layout, audio sample rate, container, buffered-ahead seconds, and dropped
+frames. Rows whose value is unknown are omitted; a popover with no rows at all
+shows a short "no data yet" line.
+
+The button renders only when `capabilities.streamStats` is true, which an
+adapter sets from what its engine can actually report — engines that report
+nothing never show the affordance.
+
+Stats are **pulled, not pushed**:
+
+```ts
+interface PlayerStreamStatsSource {
+    sample(): PlayerStreamStats | null;
+    reset?(): void; // reset rolling measurements when opening the panel
+}
+```
+
+`PlayerControlsState` deliberately does not carry them. Bitrate, buffer and
+frame counters move every second, and folding them into the state signal would
+re-run every derived control signal on every tick even while nobody is looking.
+`ControlsStreamStats` owns a 1s sampling loop that runs **only while the popover
+is open** (an effect keyed on `menus.statsOpen()`, so every close path — toggle,
+Escape, capability loss, teardown — stops it), and it drops its snapshot on
+close so a reopen never shows the previous stream's numbers. On open it also
+calls the source's optional `reset()` before sampling, so a closed interval
+(including time paused) cannot contaminate the next frame-rate measurement.
+
+Formatting lives in `stream-stats-format.utils.ts` as pure functions:
+`buildStreamStatsRows()` returns `{ labelKey, value }` pairs and the template
+only translates and prints them. Aspect ratios snap to a named ratio (16:9,
+2.35:1, …) within 1%, fall back to a greatest-common-divisor reduction while
+both terms stay small, and to a decimal ratio otherwise.
+
+Per engine:
+
+- **Web engines** (`WebVideoStreamStatsSampler`): resolution, buffered-ahead,
+  dropped/total frames and the _measured_ frame rate (presented-frame delta
+  between two samples, so it reflects what the machine actually renders) come
+  from the `<video>` element, so they work on every source kind. The engine adds
+  bitrate, codecs, channel layout, sample rate and container through the
+  optional `getEngineStats` hook — `WebVideoSourceStats` reads the active HLS
+  level plus its audio rendition or the active Shaka variant, and
+  `VjsQualityLevels.getActiveLevelStats()` reads the VHS `selectedIndex`
+  rendition. Presented frames are `totalVideoFrames - droppedVideoFrames`; the
+  untouched total remains the denominator for the drop percentage. FPS uses a
+  monotonic wall clock, reports zero on a stall, and is unknown before the
+  second sample or while paused/initially loading. Once frames have arrived,
+  readiness falling to `HAVE_METADATA` during starvation retains the measurement
+  window so the stall still reports zero. The manifest rate is a separate
+  `nominalFps` row and never fills in for measured FPS. Aggregate HLS/VHS and
+  Shaka rendition bandwidth goes into `streamBitrateBps`; video/audio rates
+  remain unknown unless separately reported. HLS fragment `realBitrate` is not
+  used because alternate audio may be absent from that measurement; Shaka's
+  playback-rate-scaled `getStats().streamBandwidth` is not a source bitrate.
+  A native `<video src>` source contributes nothing extra.
+- **Embedded MPV**: the numbers ride along on the session snapshot
+  (`EmbeddedMpvSession.stats`), so `sample()` is a pure read of the current
+  snapshot. A new file clears the old dimensions, and unavailable MPV properties
+  clear their previous values; zero dimensions are unknown. This reaches the
+  user under the **frame-copy engine only** — that
+  is the one engine that mounts `app-player-controls`; the native-view dock has
+  no info affordance, though its backends plumb the properties for parity.
+  Both engines left the app with their doc (C318 c).
 
 ### Scrims
 
 `.player-controls__top-scrim` is a single pointer-transparent gradient at the
 top of the player (`max(28%, 112px)` tall), and
-`.player-controls__bottom-scrim` backs the dock alone: the room it takes
-(`--player-captions-lift`) plus a 40px fade, from `rgba(0,0,0,.82)` at the edge
-to transparent, so the subtitle line above the dock stays clear. The top one renders whenever there is top chrome to back — the
+`.player-controls__bottom-scrim` its mirror behind the dock (55% tall, from
+`rgba(4,7,11,.92)` at the edge through `.55` to transparent). Both read as
+one system. The top one renders whenever there is top chrome to back — the
 fullscreen media title or the corner buttons — the bottom one with the dock;
 both fade with the controls without sliding (a moving scrim edge is visible
 against video in a way a moving control is not). The dock itself has no
@@ -537,14 +717,8 @@ One element, not a background per consumer: the title and the corner overlap,
 and two gradients would darken the overlap twice. The title therefore carries
 no background of its own, and a windowed player with no title still gets a
 scrim for its corner buttons — which is the only reason a white-on-video icon
-is readable over bright footage. `aurora-live-previous-channel.e2e.ts` guards
-that with the same ≥3:1 contrast-on-white assertion the theme suite uses for
-the bottom bar.
-
-With no top chrome of the controls' own — a film in a window — the PC has no top
-scrim. The phone keeps one (`--phone-row`, shown by
-`player-controls-phone.scss` alone): its hosts draw their own row up there, ‹,
-the title and the lock, over the controls.
+is readable over bright footage. `stream-info.e2e.ts` guards that with the
+same ≥3:1 contrast-on-white assertion the theme suite uses for the bottom bar.
 
 ### Fullscreen media title
 
@@ -589,10 +763,10 @@ body that stays mounted between openings react to the panel coming up (the
 episode list centres its playing row on it). Without a provider — a movie in
 a VOD detail page — nothing renders. The
 host resolves the user preference itself: `Settings.fullscreenChannelPanel`
-(default on, Settings → Playback, offered while the shared controls are on —
-the native controls fullscreen the `<video>` itself, outside which the panel
-cannot render, so the toggle is hidden there) makes the host return `null`,
-which removes
+(default on, Settings → Playback, offered for the web players while the
+shared controls are on and for Embedded MPV — the legacy vendor chrome
+fullscreens the engine's own element, outside which the panel cannot render,
+so the toggle is hidden there) makes the host return `null`, which removes
 every affordance. The M3U host also returns `null` while its VOD detail hosts
 the player (`showMovieDetail`): a movie is not something to zap away from,
 and the nested `WebPlayerViewComponent` would otherwise inherit the
@@ -609,17 +783,21 @@ groups view's rail to a fixed 148px — no resize handle, and the sidebar's
 persisted `m3u-groups-nav-width` (up to 320px) is neither read nor written,
 since inside a 400px panel it would leave the channel pane unusable — and with
 `resetActiveChannelOnDestroy` false, because the container's destroy hook
-otherwise clears the active channel and stops playback; recognized movies are
-filtered out of the list it is handed — a movie, with TMDB enrichment and
-`m3uVodDetails` on, renders through the VOD detail shell, so selecting it destroys
+otherwise clears the active channel and stops playback; radio stations and
+recognized movies are filtered out of the list it is handed — radio renders
+through `app-audio-player` and a movie, with TMDB enrichment and
+`m3uVodDetails` on, through the VOD detail shell, so selecting either destroys
 the `app-web-player-view` that owns fullscreen and drops the user out of it;
 one private `opensMovieDetail` predicate backs both `showMovieDetail` and the
 filter, and every panel view resolves against that one list, favorites and
-recent included.
+recent included. With external MPV/VLC configured, the panel offers only
+DASH rows: DASH forces the inline Shaka player, but selecting a non-DASH
+channel would replace the fullscreen owner with the external-player UI.
 While the live `app-web-player-view` owns fullscreen — itself under shared
-controls, or through the `<video>` under the native-controls opt-out, so
+controls, or through the nested surface a legacy player fullscreens under the
+vendor-chrome opt-out (`.video-js`, ArtPlayer's container, the `<video>`), so
 the check accepts any fullscreen element inside that host — numeric
-selection and PageUp/PageDown apply that same
+selection and PageUp/PageDown (including remote commands) apply that same
 eligibility predicate. Numbers retain their original playlist positions and an ineligible
 number is ignored; adjacent selection skips ineligible rows. Windowed playback
 keeps the complete catalog. Already-handled events and menu/dialog overlay targets keep their keys,
@@ -666,16 +844,25 @@ while `activeItem` stays paired with that detail so `playbackSessionKey` and
 the archive metadata derived from it keep describing the stream the
 player is still showing, and both swap together once the new detail is in.
 Because of that split, "the row is on screen" means highlight AND resolved
-item: `activateItem`'s fast path (an auto-open reporting itself handled)
-requires both, or it would answer for the retained stream in place of the one
-still resolving; a second activation of the row still resolving instead folds its
-auto-open intent into that request (`pendingActivation`), without a second
-round-trip.
+item: `activateItem`'s fast path (a double-click's second click launching
+the external player, an auto-open reporting itself handled) requires both,
+or it would launch the retained stream in place of the one still resolving;
+a second activation of the row still resolving instead folds its
+start-playback/auto-open intent into that request (`pendingActivation`), so
+the detail launches when it lands without a second round-trip.
 If replacement resolution fails while a video is retained, its player,
 catch-up override and session remain intact and the row highlight returns to
 that item).
 
-Behavior: every affordance exists only while the stage is fullscreen. Nothing is
+Behavior: every affordance exists only while the stage is fullscreen and the
+view's `enabled` input holds — `WebPlayerViewComponent` withholds the panel
+while the rendered engine is native-view Embedded MPV, which paints a platform
+view above the page where no DOM layer can show (frame-copy and the web
+players qualify; the gate fails closed until the MPV component reports its
+engine on first entry; a confirmed frame-copy capability survives an unknown
+probe during an MPV application remount, preserving the open panel and its
+search/scroll state. A confirmed native/unsupported result revokes it, and
+switching to a web engine clears the remembered MPV capability). Nothing is
 drawn over the video while the panel is closed and the pointer rests. Mouse
 movement over the stage (the fullscreen element) reveals a slim, pointer-
 transparent hint tab on the left edge — a CSS chevron, no icon glyph or text
@@ -730,16 +917,20 @@ carries the host's `panelTitle` ("Search in <playlist or category>") so the
 title costs no row of its own, and the close button; the host list starts
 directly below. The list stays mounted between openings of one fullscreen
 session (scroll position and search survive) and is unmounted when fullscreen
-ends. The panel wears the app's dialogs (`--app-dialog-bg`, `-edge`,
-`-radius` and `-shadow`): an opaque card inset 16px from the player's top,
-bottom and left edges (8px in a player narrower than 560px), whose list reads
-the same over any picture and leaves the compositor no blur to redo on each
-video frame. Its search field is the one of the app's channel lists
-(`list-search` in `libs/ui/styles/_catalog-toolbar.scss`), its close button a
-32px square. It must not carry a theme class: `dark-theme` there declares the
-default dark palette again over Aurora's, the stamped host list included
-(`fullscreen-panel-look.spec.ts` holds it). Only the focus ring is the
-player's (`focus-ring-token` of `_player-palette.scss`).
+ends. The panel carries the `dark-theme` context class, so app and Material
+tokens inside it resolve to the dark palette whatever the app theme is — and
+because the app's global `.dark-theme { background: … !important }` rule
+(`apps/web/src/styles.scss`) claims the background of every element wearing
+that class, the panel's glass fill is declared on the compound
+`.fullscreen-channel-panel.dark-theme` selector with `!important`; without
+that the panel painted no background at all. The panel wears the same surface
+as the controls' settings panel — a card inset 16px from the player's top,
+bottom and left edges (8px in a player narrower than 560px), 20px corners,
+the `--pc-glass-bg` fill, hairline `--pc-glass-border`, the same blur and
+shadow, and a 32px square close button — with the values written literally,
+because the panel is a sibling of the controls host, outside the scope that
+declares the `--pc-*` palette. Its episode list marks the playing row with the
+settings panel's selected-option cyan tint.
 Keyboard: `C` is ignored while any editable element has focus and while the
 player sits inside an `inert` region; the search field is an ordinary input,
 so the controls' Space/K/F/M shortcuts stay out of it. That is also why `C` is
@@ -790,15 +981,10 @@ be.
 - Body: `app-fullscreen-episode-panel` stamps `SeasonTabsComponent` (the
   detail page's tabs: segmented tabs up to four seasons, a menu beyond, watched
   check marks, the "Back to playing episode" chip) over the selected season's
-  rows, which are the narrow rows of the series sheet
-  (`season-container/episode-item.component.scss`) on the same
-  `--app-series-episode-*` tokens: a 112px 16:9 still or, without one, the
-  episode's number ("03"), with the round watched check and a `--pc-progress`
-  bar on it; "E03"; "Now playing" over the title of the row that plays; the
-  episode's own name (`inlineEpisodeOwnName()`: the title without the series'
-  name, the sheet's or the provider's, nor the code it repeats), else
-  "Episode 3"; a 2-line clamped overview and the runtime when known. The row
-  that plays wears the sheet's 3px line and 7 % tint. Rows are
+  rows: a 16:9 still or, without one, a large numeral tile so the no-TMDB
+  case still looks designed; the `S01E03` label, runtime, watched check or
+  "Now playing" marker; the title (label as fallback); a 3-line clamped
+  overview when there is one; a `--pc-progress` bar on the thumbnail. Rows are
   buttons inside `<li>`s of a `<ul>`, so their button role survives for
   assistive technology. A loading season shows a spinner row, a loaded empty
   one the season-empty copy, and an unanswered one a "could not be loaded"
@@ -825,7 +1011,9 @@ be.
 - Gates: `Settings.fullscreenChannelPanel` (one setting for channels and
   episodes; its label reads "Channel and episode list in fullscreen"),
   `contentInfo.contentType === 'episode'` and non-live playback (a movie
-  never gets the panel), and at least one season.
+  never gets the panel), and at least one season. Native-view Embedded MPV is
+  withheld by the view's `enabled` input as for channels; external MPV/VLC
+  never mount the inline player, so they are excluded by construction.
 
 ### Keyboard ownership
 
@@ -841,7 +1029,9 @@ including Escape: `inert` strips pointer and Tab access but document-level
 listeners still fire, so the optional `hostElement` handler on
 `ControlsShortcutHandlers` lets the shortcuts opt out while a modal surface
 above the player (e.g. the workspace's phone context drawer) owns the
-keyboard. The player controls also yield every shortcut while
+keyboard. `EmbeddedMpvShortcutHandlers` (the native-view legacy dock) and
+the radio audio player's document-level volume/mute keys apply the same
+rule. Shared and native-view player controls also yield every shortcut while
 an ancestor carries `data-player-shortcuts-suspended`, used by the programme
 guide while the player is docked.
 
@@ -923,10 +1113,15 @@ Setting `showControls` to false also detaches playback-surface pointer, click,
 and double-click handling. A hidden shared-controls instance therefore cannot
 reveal, pause, or fullscreen the player underneath another UI layer.
 
-The HTML5 host applies the same ownership rule while a
+The frame-copy Embedded MPV host also disables shared playback shortcuts while
+a modal/backdrop overlay is active, so transport, seek, volume, and fullscreen
+actions cannot leak through it. Escape keeps the shared component's generic
+popover-dismissal behavior.
+
+The HTML5, Video.js, and ArtPlayer hosts apply the same ownership rule while a
 playback diagnostic is visible: `WebPlayerViewComponent` passes
-`interactionEnabled = visiblePlaybackDiagnostic() === null`, and the
-component binds that value to `showControls` and
+`interactionEnabled = visiblePlaybackDiagnostic() === null`, and all three
+components bind that value to `showControls` and
 `shortcutsEnabled`. If the shared controls' fullscreen owner (the supplied
 `fullscreenTarget`, else the player shell) is in DOM fullscreen, the host
 exits fullscreen before hiding the controls so the diagnostic banner and its
@@ -937,25 +1132,74 @@ restores both interaction paths.
 ### Vendor-chrome (preference-off) keyboard shortcuts
 
 With `webPlayerSharedControls` off, `app-player-controls` never renders, so no
-`ControlsShortcuts` instance existed and the playback keys silently did
-nothing. The HTML5 host therefore attaches `LegacyPlayerShortcuts`
+`ControlsShortcuts` instance existed and the playback keys advertised in the
+in-app help silently did nothing. The vendor-chrome HTML5, Video.js, and
+ArtPlayer hosts therefore attach `LegacyPlayerShortcuts`
 (`legacy-player-shortcuts.ts`) — a thin wrapper over the same
-`ControlsShortcuts` arbitration and ignore rules — and
-`html-video-legacy-shortcuts.ts` forwards the commands to the native video
-element. Play goes through the component's session so playback diagnostics
-stay owned there, and F fullscreens the video element itself, matching what
-the native controls' own fullscreen button does.
+`ControlsShortcuts` arbitration and ignore rules — and forward the commands
+straight to the engine:
 
-Seek is gated on authoritative `isLive` plus a finite, positive duration; volume
+- **HTML5** (`html-video-legacy-shortcuts.ts`) acts on the native video
+  element. Play goes through the component's session so playback diagnostics
+  stay owned there, and F fullscreens the video element itself, matching what
+  the native controls' own fullscreen button does.
+- **Video.js** (`vjs-legacy-shortcuts.ts`) goes through the player API so the
+  vendor control bar stays in sync; F uses the player's
+  `requestFullscreen`/`exitFullscreen`. The legacy configuration still never
+  enables `userActions.hotkeys`. The chrome also releases the focus a pointer
+  interaction leaves on a control (`vjs-pointer-focus-release.ts`, the vendor
+  counterpart of `ControlsSurface.releasePointerFocus`, sharing
+  `pointer-focus-release.ts`'s `blurFocusedControl`): Chromium focuses a
+  clicked control-bar `<button>` or slider, and a focused Video.js component
+  captures the keyboard entirely — `Component.handleKeyDown` stops the
+  propagation of every key and `ClickableComponent` turns Space and Enter into
+  a click — so after a click on the fullscreen button Space left fullscreen
+  instead of pausing and the document-level shortcuts never saw a key. The
+  release is driven mainly by the focus landing, not the click: choosing a
+  menu item moves focus to the menu button a tick after the click
+  (`MenuItem.handleTapClick`) and that selection click never bubbles to the
+  shell, so a click handler alone would be both too early and unreached. A
+  `focusin` on an eligible control (a `<button>`, `role="button"` clickable, or
+  slider; never a `role="menuitem*"`) is released when it is attributable to a
+  recent `pointerdown` inside the shell not yet ended by a document `keydown`,
+  so keyboard `Tab` focus is preserved. A `click` runs the same release,
+  because clicking a control that was already focused (Tab, then a mouse click
+  on it) moves no focus and fires no `focusin`; a keyboard-activation click
+  carries no `pointerdown`, so attribution keeps that focus. The release is
+  scoped to the `.vjs-control-bar`, the persistent chrome that hands keys back
+  to the document; the player's other focusable surfaces manage their own
+  focus and keep it — in particular the caption-settings dialog
+  (`.vjs-text-track-settings`, a modal sibling of the control bar under
+  `.video-js`) traps focus for its Escape/Tab handling, so its Reset button is
+  left alone. Menu buttons live in the control bar and are not exempt: a
+  Video.js popup is navigated through its focused item, not its button, so
+  releasing the button never disturbs an open menu — opening focuses the item,
+  and the button focus a pointer moves through (the transient press on open,
+  item selection, and toggling an open menu shut) is released, which is what
+  lets Space work again after a menu is dismissed by clicking its button a
+  second time. ArtPlayer needs no
+  counterpart (its controls are non-focusable divs), nor do the native HTML5
+  controls (a click focuses the `<video>`, which the shortcuts do not treat as
+  interactive).
+- **ArtPlayer** (`art-player-legacy-shortcuts.ts`) uses the vendor setters its
+  own hotkeys used (`toggle`, `forward`/`backward`, `volume`, `muted`,
+  `fullscreen`), so ArtPlayer's notices and UI stay in sync. The legacy chrome
+  now passes `hotkey: false` — ArtPlayer's focus-scoped hotkeys ignore
+  `defaultPrevented` and would double-handle every key — and the wiring
+  restores the one behavior lost with it: Escape exits `fullscreenWeb`.
+
+Shared legacy rules: seek is gated on authoritative `isLive` plus a finite,
+positive duration (ArtPlayer gates on `art.duration`, the same value its seek
+setter clamps against, so an unknown duration never jumps to zero); volume
 steps by ±5% and syncs muted state the way `applyVideoVolume` does (raising
 out of mute unmutes, reaching zero mutes); M mirrors `ControlsVolume`'s mute
 memory through `LegacyMuteMemory` — muting remembers the audible volume, and
 unmuting while the volume sits at zero restores it (same 0.5 fallback), so M
 can never leave the player silently "unmuted"; `isAvailable` is the host's
 `interactionEnabled`, so a visible playback diagnostic disables the keys; and
-Escape defaults to a no-op without consuming the key, because the browser owns
-its own overlays. The instance attaches in the component's legacy
-branch and detaches on destroy; the arbitration registry is shared with
+Escape defaults to a no-op without consuming the key, because the vendor
+chrome owns its own overlays. Instances attach in the component's legacy
+branch and detach on destroy; the arbitration registry is shared with
 shared-controls instances, so exactly one owner handles each key.
 
 ### Timeline scrubbing
@@ -982,14 +1226,11 @@ the last second (`wasTouchInteraction`). Three behaviors diverge from mouse:
 - **Viewport taps toggle the overlay, never playback.** A tap while the
   controls are hidden only reveals them; a tap while they are visible hides
   them (through the same `canHide` policy that guards auto-hide, so a paused
-  player or open menu stays visible). Click-to-pause is mouse-only — the first
-  tap on a hidden overlay must never pause the video. It acts on the click
-  itself, with no delay; a double-click, however slow, first puts playback back
-  as it was before its first click, then toggles fullscreen. Only a finished
-  film waits 500 ms for a second click: its toggle restarts it from the start,
-  which a second toggle cannot undo. The synthetic
-  `pointerenter`/`pointermove` a tap fires is ignored for reveal, or the tap's
-  own click could never observe the hidden state.
+  player or open menu stays visible). The mouse click-to-pause with its 250ms
+  double-click deferral is mouse-only — the first tap on a hidden overlay must
+  never pause the video. The synthetic `pointerenter`/`pointermove` a tap
+  fires is ignored for reveal, or the tap's own click could never observe the
+  hidden state.
 - **The volume popover opens on tap, not hover.** With a mouse, hovering the
   volume button opens the slider popover and clicking toggles mute. On touch
   the hover-open path is suppressed and the first tap on the volume button
@@ -1017,8 +1258,8 @@ its popover. Without `ResizeObserver` (unit tests) the mode stays `wide`.
 A second threshold, `ROOMY_LAYOUT_MIN_WIDTH` (960px, `ControlsLayout.roomy`),
 gates the wide dock's extras: the subtitle/speed chips and the settings
 panel beside the video. Between 720px and 960px the dock stays wide (full
-button sizes, inline volume) but folds the chips into `tune` with its
-state dot and opens settings as the bottom sheet, because the widest action row
+button sizes, inline volume) but folds the chips into `tune` with state
+dots and opens settings as the bottom sheet, because the widest action row
 (volume, series transport, two chips, tune/record/PiP/fullscreen) and the
 dock beside a 370px panel do not fit there. The control row's side columns
 are `minmax(min-content, 1fr)`, so if the actions still need more than half
@@ -1052,12 +1293,13 @@ in the PWA and does not import a concrete web engine.
 ### Caption preference in both modes
 
 The `Settings.showCaptions` preference is **not** part of the rollout gate. It
-is engine state, not controls UI, so the HTML5 player applies it
-whether or not its host snapshot enables `WEB_PLAYER_SHARED_CONTROLS`. Shared
-controls route it through their controls bridge; the preference-off path uses
-the same `WebVideoSourceTracks` without an adapter. It applies the preference
-when a source binds and re-applies it as the engine adds or switches text
-tracks, which a one-shot check at playback start could not do (#1155).
+is engine state, not controls UI, so HTML5, Video.js, and ArtPlayer apply it
+whether or not their host snapshot enables `WEB_PLAYER_SHARED_CONTROLS`. Shared
+controls route it through their controls bridge; the preference-off paths use
+the same helpers without an adapter — `WebVideoSourceTracks` for HTML5 and
+ArtPlayer, `VjsLegacyTracks` for Video.js. Both apply the preference when a
+source binds and re-apply it as the engine adds or switches text tracks, which
+a one-shot check at playback start could not do (#1155).
 
 The two modes differ in **how long** the preference stays enforced, because
 they differ in who owns the caption UI:
@@ -1065,7 +1307,7 @@ they differ in who owns the caption UI:
 - **Shared controls: authoritative.** The preference holds for the whole
   session; user intent arrives through `setSubtitleTrack`, which records an
   explicit override (including `-1` for off) that wins until the source changes.
-- **Native controls: source-default.** The browser still renders its own caption
+- **Vendor chrome: source-default.** The engine still renders its own caption
   menu, so the preference only seeds each new source and is released once the
   media element reports `playing`. Enforcing it for the whole session would
   make that menu inert.
@@ -1073,11 +1315,12 @@ they differ in who owns the caption UI:
 The mode is selected by passing a `playbackStarted` probe to the track helpers;
 shared controls omit it. All three helpers take it — HLS, native text tracks,
 and Shaka. For DASH the seed happens inside `ShakaVideoSession.start()` once the
-manifest is loaded, so the helper only has to stop re-suppressing afterwards.
-`WebVideoSourceTracks` owns the probe (a `playing` listener on the media element,
-reset on every `setSource`). In source-default mode the HLS helper also
+manifest is loaded, so the helper only has to stop re-suppressing afterwards. `WebVideoSourceTracks` owns the probe for HTML5 and
+ArtPlayer (a `playing` listener on the media element, reset on every
+`setSource`); `VjsLegacyTracks` owns it for Video.js (the player's own `playing`
+event, reset on every `clear`). In source-default mode the HLS helper also
 _deselects_ the track (`subtitleTrack = -1`) instead of hiding it: hls.js
-applies `subtitleDisplay` to whatever the native menu picks, so suppressing
+applies `subtitleDisplay` to whatever the vendor menu picks, so suppressing
 display would silently override the user, and a `-1` assignment additionally
 clears hls.js' own default-track selection so it cannot reselect one later.
 
@@ -1088,9 +1331,11 @@ layouts, and the portal detail inline player — gets it without wiring.
 ### Standard element picture-in-picture
 
 Picture-in-picture is part of the default-on shared web-controls
-rollout. It is available through standard element PiP when the host snapshot
-enables `WEB_PLAYER_SHARED_CONTROLS`; the preference-off native controls keep
-their own PiP action.
+rollout. It is available through standard element PiP for HTML5, Video.js, and
+ArtPlayer only when their host snapshot enables `WEB_PLAYER_SHARED_CONTROLS`.
+The preference-off HTML5 native controls, Video.js skin, and ArtPlayer vendor
+controls keep their own PiP actions. Shared ArtPlayer explicitly keeps vendor
+`pip: false`, leaving the shared action as the single PiP owner.
 
 The contract exposes:
 
@@ -1121,15 +1366,18 @@ exits PiP only when the old video is the document's exact owner; a stale
 successful entry receives the same exact-owner cleanup and never exits an
 unrelated PiP element.
 
-Source changes on the retained `<video>`, along with ordinary same-element
+Video.js Tech reset and ArtPlayer video rebuild paths detach the old binding,
+perform exact-owner cleanup, and bind the replacement video. HTML5 source
+changes on a retained video target, along with ordinary same-element
 source/media events, preserve active PiP.
 
-Teardown safety is independent of the controls preference: with the native
-controls, the HTML5 host releases its video before destruction. The shared
+Teardown safety is independent of the controls preference. Legacy HTML5 and
+ArtPlayer hosts release their video before destruction; Video.js also releases
+its previous Tech video when a reset replaces it. The shared
 `web-video-picture-in-picture-lifecycle.ts` helper checks the video's exact
 `ownerDocument.pictureInPictureElement` before exiting, contains API failures,
 and leaves a one-shot listener on the retired video for an in-flight
-native entry that completes after teardown. The listener captures only
+native/vendor entry that completes after teardown. The listener captures only
 the retired video, with no timer or document listener; a WeakSet makes repeated
 release idempotent without retaining video elements. Legacy Safari/WebKit
 presentation-mode PiP is returned to `inline` on that exact video. Its
@@ -1140,8 +1388,8 @@ transfers PiP to a replacement video or closes another video's PiP.
 
 Standard element PiP displays the browser/OS video surface, not Angular shared
 control chrome. Subtitle rendering in that surface is browser-dependent.
-AirPlay, Cast, Document Picture-in-Picture and a PiP keyboard shortcut are out
-of scope.
+AirPlay, Cast, Document Picture-in-Picture, a PiP keyboard shortcut, and an
+Embedded MPV popup or native mini-window are out of scope.
 
 ### Quality (bitrate/level) selection
 
@@ -1169,7 +1417,7 @@ suffix only when two levels would otherwise collide on the same label.
 
 Engine mechanics:
 
-- **hls.js** (through the source bridge): levels are
+- **hls.js** (HTML5 and ArtPlayer via the neutral source bridge): levels are
   `hls.levels` with list-index ids; a manual switch assigns `hls.nextLevel`
   (switches at the next fragment instead of flushing the buffer), `-1` restores
   auto, and the selected level is read from the public `manualLevel`. The HLS
@@ -1187,6 +1435,19 @@ Engine mechanics:
   state is keyed to the exact player instance, so a session restart (which
   creates a fresh player with ABR on) can never render a stale manual
   selection.
+- **Video.js**: `VjsQualityLevels` projects the videojs-contrib-quality-levels
+  list (registered by the component's plugin import). VHS has no manual-level
+  setter, so a manual selection enables exactly one level and auto re-enables
+  all. Manual intent is tracked explicitly by the picked level object — VHS
+  also flips `enabled` off for renditions it temporarily excludes after
+  delivery errors, so counting enabled levels would misreport a manual
+  selection. A picked level that leaves the list, a source change, and
+  `clear()` all revert to auto. A missing or throwing plugin degrades to no
+  capability.
+- **Embedded MPV and external players**: `qualityLevels` stays false —
+  single-program transport streams have no rendition list to offer and no HLS
+  level API is surfaced there. `EmbeddedMpvControlsAdapter.setQualityLevel` is
+  a no-op.
 
 Native media events refresh the adapter automatically. An engine host must call
 the public `refresh()` hook after engine-specific getters change
@@ -1207,9 +1468,9 @@ temporarily mislabeled as live. An attached element with no resource maps to
 `idle`, paused preload/warm-up remains playable, and only actively playing media
 with insufficient data maps to `loading`.
 
-`WebVideoSourceControlsBridge` is the player's source bridge;
-`html-video-player-controls.bridge.ts` only re-exports it under its former
-name. The bridge attaches the adapter to the host video element
+`WebVideoSourceControlsBridge` is the neutral source bridge shared by the HTML5
+and ArtPlayer integrations. The HTML5-local bridge/helper filenames remain
+compatibility aliases. The bridge attaches the adapter to the host video element
 and delegates HLS and native-text-track behavior to focused collaborators. HLS
 track IDs remain the list indices accepted by hls.js. Native caption/subtitle
 IDs remain stable for the lifetime of a source through a `WeakMap`, even when
@@ -1219,41 +1480,102 @@ state, and leaves exactly one engine source bound.
 
 Live/VOD classification comes from `WebPlayerViewComponent.resolvedIsLive`:
 explicit `ResolvedPortalPlayback.isLive` wins, otherwise content metadata means
-VOD and its absence means live. The same computed value configures the source
-bridge and mpegts.js; media duration
+VOD and its absence means live. The same computed value configures Video.js,
+the HTML5 and ArtPlayer bridges, ArtPlayer itself, and mpegts.js; media duration
 is never used to infer the classification. Changing authoritative metadata
 restarts an active source when its engine must be recreated with a different
 live/VOD mode.
 
 Raw MPEG-TS VOD can expose `video.duration === Infinity`. For that source only,
-the source bridge uses the first finite positive
+the neutral bridge used by HTML5 and ArtPlayer uses the first finite positive
 value from `video.duration`, the last valid seekable end, or the last valid
 buffered end. Without a known duration it keeps the source classified as VOD
 while seeking remains unavailable.
+
+`VjsPlayerControlsBridge` attaches the component-scoped adapter to the current
+Video.js Tech `<video>`. Video.js can replace that element during `reset()`, so
+the component reacquires it after `playerreset`, rebinds native media events,
+and attaches the bridge to the replacement before activating the new source.
+Audio and subtitle helpers assign source-lifetime IDs through `WeakMap`s, so
+track reordering or list refreshes do not change the IDs exposed to shared
+controls.
+
+Video.js subtitle selection preserves an explicit shared-controls override,
+including the `-1` off selection. Without an override, disabling the global
+caption preference suppresses the currently showing track and restores that
+same track when the preference returns, if it still belongs to the active
+source. Source changes reset both stable-ID maps and per-source subtitle state.
+The bridge reads duration through `player.duration()` because Video.js may
+correct or project a value that differs from the current Tech element.
+
+For reset-driven source changes, raw MPEG-TS activation is deferred until
+`playerreset`. Video.js can otherwise defer `reset()` behind a pending
+`play()`, so a dedicated coordinator pauses first and calls `reset()` only
+after `player.paused()` is true. Multiple reset-required changes coalesce, and
+every `playerreset` rebinds the current Tech before applying only the latest
+desired source. The coordinator snapshots actual Video.js volume, suppresses
+the reset-generated volume=1 event, restores the snapshot, and tracks whether a
+pre-ready reset already applied the source. An authoritative live/VOD metadata
+change restarts active raw MPEG-TS with the corrected mode. For MPEG-TS VOD,
+the session projects the last finite seekable or buffered end through
+`player.duration()`.
+
+`web-video-controls.host.ts` still contains small generic
+attachment/projection helpers. Video.js uses its dedicated bridge directly.
+HTML5 and ArtPlayer share the neutral source bridge and HLS/native-track
+collaborators under `web-video-support/`.
 
 The rollout symbols and setting are:
 
 | Symbol / setting                     |          Default | Current effect                                                           |
 | ------------------------------------ | ---------------: | ------------------------------------------------------------------------ |
-| `Settings.webPlayerSharedControls`   |           `true` | Persisted preference; the checkbox opts back out to the native controls. |
+| `Settings.webPlayerSharedControls`   |           `true` | Persisted preference; the checkbox is the opt-out back to vendor chrome. |
 | `WEB_PLAYER_SHARED_CONTROLS_ENABLED` |           `true` | Default-on fallback for direct component use and focused tests.          |
-| `WEB_PLAYER_SHARED_CONTROLS`         | session snapshot | Component-scoped immutable value consumed by the HTML5 player.           |
+| `WEB_PLAYER_SHARED_CONTROLS`         | session snapshot | Component-scoped immutable value consumed by the three web engines.      |
+
+With the token enabled, Video.js also disables native controls, Video.js
+single-click and double-click actions, Video.js hotkeys, and spatial navigation.
+This leaves surface clicks, double-click fullscreen, and playback shortcuts
+owned exclusively by `app-player-controls`. With the token disabled, existing
+Video.js options, plugins, skin, audio-track menu, and series navigation remain
+unchanged.
+
+With the token enabled, ArtPlayer disables optional vendor chrome, hotkeys, and
+gestures. A transparent capture layer above ArtPlayer's video surface blocks
+its always-installed click and double-click handlers while still bubbling
+events to the shared controls surface. The shared path reapplies the app volume
+directly to `player.video` after ArtPlayer restores `artplayer_settings.volume`,
+so vendor storage cannot override the app-wide preference. With the token
+disabled, the existing ArtPlayer options, HLS audio settings, skin, source
+semantics, stored volume behavior, and series navigation remain unchanged.
 
 ### Known differences vs. vendor chrome (deliberate, opt-out retains them)
 
-Flipping the default to shared controls drops two behaviors of the browser's
-native controls by design. They stay available through the Settings > Playback
-opt-out:
+Flipping the default to shared controls drops a handful of vendor-chrome
+features by design. They stay available through the Settings > Playback
+opt-out and are candidates for later shared-controls work, not silent
+regressions:
 
-- **The native caption menu** behaves as before in the opt-out path; shared mode
+- **Video.js spatial navigation** (arrow-key/remote focus traversal of the
+  Video.js control bar, wired in `vjs-player-setup.ts` /
+  `vjs-player.types.ts`) is disabled in shared mode and has no shared-controls
+  equivalent. Keyboard playback shortcuts (space, arrows, F, M) are owned by
+  `ControlsShortcuts` instead; the shared bar is Tab-traversable.
+- **ArtPlayer extras** not reproduced by the shared bar: screenshot capture,
+  AirPlay, web fullscreen (`fullscreenWeb`, fill-the-page without OS
+  fullscreen), the mini progress line shown while controls are hidden, and
+  ArtPlayer's own mobile gesture/lock/auto-orientation handling (shared
+  controls bring their own touch semantics above).
+- **Vendor caption menus** behave as before in the opt-out path; shared mode
   is authoritative for the session as documented under "Caption preference in
   both modes".
-- **Fullscreen across a source switch.** The native controls put the `<video>`
-  itself into fullscreen, and that element is remounted for the next episode,
-  channel, or alternative source, so the browser exits fullscreen on every
-  switch. Shared controls fullscreen the host-owned `fullscreenTarget` instead
-  and keep fullscreen across switches; re-requesting fullscreen for a remounted
-  element is not possible for the autoplay hand-off, which has no user
+- **Fullscreen across a source switch.** Vendor chrome puts its own engine
+  element into fullscreen (`.video-js`, ArtPlayer's container, the native
+  `<video>`), and that element is remounted for the next episode, channel, or
+  alternative source, so the browser exits fullscreen on every switch. Shared
+  controls fullscreen the host-owned `fullscreenTarget` instead and keep
+  fullscreen across switches; re-requesting fullscreen for a remounted vendor
+  engine is not possible for the autoplay hand-off, which has no user
   activation.
 
 ## Advanced subtitle support
@@ -1261,7 +1583,7 @@ opt-out:
 The subtitles group of the settings panel carries three capability-gated
 extensions beyond track selection (#1408): loading an external subtitle
 file, adjusting the subtitle timing offset, and styling subtitle text (size
-and color). Each is honest per engine — an engine that cannot support a control
++ color). Each is honest per engine — an engine that cannot support a control
 simply never advertises the capability, and the UI is not rendered.
 
 Contract surface:
@@ -1289,12 +1611,14 @@ correct one specific stream.
 The canonical `PlayerSubtitleStyle` shape and the clamp/normalize rules
 (delay limit, size bounds, color validation) live in
 `@iptvnator/shared/interfaces` (`subtitle-style.util.ts`). The renderer
-applies them to user input and to every value read back from storage, from a
-single source of truth.
+applies them to user input and the Electron main process re-applies the exact
+same implementation to untrusted IPC payloads — deliberate defense-in-depth
+with a single source of truth, so widening a limit on one side cannot
+silently re-clamp on the other.
 
 Per-engine implementations:
 
-- **Shared-controls mode (source bridge).** The
+- **HTML5 + ArtPlayer (shared-controls mode, neutral source bridge).** The
   picker is a renderer-side DOM file input (`.srt`/`.vtt` only; works in the
   PWA and Electron alike, and no filesystem path ever enters the app). File
   bytes are decoded encoding-aware (`decodeExternalSubtitleBytes`: UTF-16
@@ -1318,8 +1642,8 @@ Per-engine implementations:
   external selection deselects the engine BEFORE setting track modes, since
   hls.js reacts to `subtitleTrack = -1` by disabling every subtitle-kind
   `TextTrack` on the element. A pick captures the source generation and is
-  discarded if the stream changed while the dialog was open. The delay
-  capability is
+  discarded if the stream changed while the dialog was open (mirroring the
+  Embedded MPV runner's session recheck). The delay capability is
   runtime-gated on an external track being the SELECTED one — only owned cues
   can be re-timed exactly, and with an engine track active the row would be
   enabled yet visually inert. Negatively shifted cues keep their real
@@ -1328,21 +1652,95 @@ Per-engine implementations:
   Style applies through a scoped `::cue` rule (`WebVideoSubtitleStyle`),
   which covers embedded, hls.js-managed, and external native cues. ASS
   rendering would need libass and is out of scope for the web engines.
-- **Not wired (capabilities stay false):** the preference-off native controls,
-  by design.
+- **Embedded MPV frame-copy.** The helper protocol gained `sub-add`,
+  `sub-delay`, `sub-scale`, and `sub-color` commands. The picker is a
+  main-process open dialog (`.srt/.ass/.ssa/.vtt/.sub` — mpv renders ASS
+  natively), and the renderer only ever forwards the returned path over the
+  dedicated IPC (`EMBEDDED_MPV_ADD_SUBTITLE` etc.); delay applies to every
+  subtitle track. mpv does not report these values back through the session
+  snapshot, so `EmbeddedMpvSubtitleSettings` keeps the authoritative
+  renderer-side values: the delay resets per session, and a non-default
+  persisted style is re-applied to each new session. `sub-color` affects
+  mpv's text-subtitle rendering; ASS files keep their embedded styling.
+  Runtime coverage: the packaged Linux frame-copy smoke
+  (`apps/electron-backend-e2e/src/embedded-mpv-frame-copy-packaged.e2e.ts`)
+  drives `addEmbeddedMpvSubtitle` with a fixture file against the real
+  packaged helper and asserts the track appears in the session snapshot,
+  plus round-trips the delay/style IPC. The native file dialog itself
+  (`selectEmbeddedMpvSubtitleFile`) cannot be automated and is verified
+  manually.
+- **Not wired (capabilities stay false):** Video.js shared mode (its emulated
+  text-track display needs a separate remote-track + CSS integration — a
+  follow-up), the vendor-chrome (preference-off) web players by design, the
+  Embedded MPV native-view legacy dock, the Linux out-of-process native path
+  (which exports no subtitle commands), and external MPV/VLC, which own their
+  own UI.
 
-## One engine, no platform surface
+## Embedded MPV rendering constraints
 
-The embedded MPV player left the app with both its renderers, the frame-copy
-canvas and the native view (C318 c): HTML5 is the only engine, its controls are
-ordinary DOM above the `<video>`, and no overlay makes room for a platform
-surface any more.
+The shared contract does not replace either Embedded MPV renderer. The host
+uses the renderer's reported engine to choose the compatible controls UI.
+
+The web-player preference does not affect Embedded MPV. Frame-copy always uses
+the shared DOM controls, while native-view keeps its compositor-safe legacy
+dock.
+
+`EmbeddedMpvControlsAdapter` reports `pictureInPicture: false`,
+`pictureInPictureActive: false`, and `canPictureInPicture: false`;
+`togglePictureInPicture()` is a no-op. Neither renderer opens an MPV
+popup/mini-window.
+
+### Frame-copy engine
+
+The experimental frame-copy engine uploads helper-produced frames to
+`<canvas data-embedded-mpv-frame>`. The canvas is ordinary DOM, so controls,
+dialogs, and other DOM layers can stack above it normally. This path is the
+first runtime consumer of `app-player-controls`, backed by a component-scoped
+`EmbeddedMpvControlsAdapter`.
+
+The shared controls receive the whole player root as their DOM surface. Turning
+`showControls` off detaches surface interaction and playback-shortcut
+ownership; Escape remains available for generic popover dismissal.
+Backdrop-bearing overlays disable playback shortcuts. Fullscreen uses the DOM
+Fullscreen API on the host-supplied `fullscreenTarget` (the
+`app-web-player-view` element, which survives the per-application remount),
+falling back to the player root; the component's own `isFullscreen`,
+`canFullscreen`, and toggle follow the same owner and re-read it on mount, so
+a player remounted inside an active fullscreen starts fullscreen. The Embedded
+MPV component continues bounds sync so the helper renders at the current
+viewport size.
+
+Session snapshots arrive independently from command promise settlement, so
+command replies are reconciled by snapshot freshness: a same-session broadcast
+that arrived while IPC was pending wins over an older or same-timestamp reply,
+and a command cannot roll the session back to its stale baseline.
+
+### Native-view engine
+
+The native MPV surface paints outside Chromium's DOM stacking model. It keeps
+the compositor-safe fixed controls dock below the viewport. Modal overlays hide
+the native surface with `HIDDEN_BOUNDS`; control menus render as horizontal
+panels inside the fixed-height dock strip, so they stay interactive without
+any bounds change.
+
+The transparent BrowserWindow / `NSWindowBelow` tunnel-and-backdrop approach is
+not the shipped architecture. The shared-controls integration does not add
+transparency changes, backdrop holes, native fullscreen IPC, native-view
+attachment APIs, or bounds-tick machinery.
+
+The embedded MPV renderer, bounds and platform details left the app with the
+player and its doc (C318 c).
 
 ## Follow-up integrations
 
-One design seam remains, **background playback**: a persistent player/session
-host above route-scoped views. The contract is lifecycle-agnostic; this
-integration does not add that host or change current teardown behavior.
+The remaining design seams are:
+
+1. **Native-view UI** — retain the compositor-safe dock unless the native
+   engine's compositing architecture changes independently. A native-view
+   migration is not part of the frame-copy rollout.
+2. **Background playback** — introduce a persistent player/session host above
+   route-scoped views. The contract is lifecycle-agnostic; this integration
+   does not add that host or change current teardown behavior.
 
 ## File map
 
@@ -1356,6 +1754,7 @@ libs/ui/playback/src/lib/player-controls/
 ├── player-controls.component.html
 ├── player-controls.component.scss
 ├── _player-palette.scss
+├── player-palette.ts
 ├── controls-feedback.ts
 ├── controls-format.utils.ts
 ├── controls-layout.ts
@@ -1379,7 +1778,11 @@ libs/ui/playback/src/lib/player-controls/
 ├── controls-menu-state.ts
 ├── controls-shortcuts.ts
 ├── controls-chrome-interactions.ts
+├── controls-stream-stats.ts
+├── player-stream-stats.model.ts
 ├── positive-number.util.ts
+├── stream-stats-format.utils.ts
+├── web-video-stream-stats.ts
 ├── legacy-player-shortcuts.ts
 ├── controls-surface.ts
 ├── controls-view-model.ts
@@ -1387,6 +1790,7 @@ libs/ui/playback/src/lib/player-controls/
 ├── controls-volume.ts
 ├── web-player-controls.flag.ts
 ├── web-video-controls.adapter.ts
+├── web-video-controls.host.ts
 ├── web-video-controls.media-helpers.ts
 ├── web-video-picture-in-picture.controller.ts
 └── index.ts
@@ -1410,7 +1814,21 @@ libs/ui/playback/src/lib/fullscreen-channel-panel/
 The M3U body (`app-m3u-fullscreen-channel-list`) lives beside the M3U player
 in `libs/playlist/m3u/feature-player/src/lib/video-player/fullscreen-channel-list/`.
 
-The source support lives in:
+The Embedded MPV integration lives in:
+
+```text
+libs/ui/playback/src/lib/embedded-mpv-player/
+├── embedded-mpv-controls.adapter.ts
+├── embedded-mpv-stream-stats.ts
+├── embedded-mpv-player.component.ts
+├── embedded-mpv-player.component.html
+└── embedded-mpv-session-controller.ts
+```
+
+The adapter is component-scoped through
+`EmbeddedMpvPlayerComponent`.
+
+The neutral web-video source support shared by HTML5 and ArtPlayer lives in:
 
 ```text
 libs/ui/playback/src/lib/web-video-support/
@@ -1418,14 +1836,15 @@ libs/ui/playback/src/lib/web-video-support/
 ├── web-video-hls-controls.ts
 ├── web-video-native-text-tracks.ts
 ├── web-video-shaka-controls.ts
+├── web-video-source-stats.ts
 ├── web-video-source-tracks.ts
 └── web-video-source-controls.bridge.ts
 ```
 
 `WebVideoSourceTracks` owns source-local HLS/Shaka/native track projection,
 caption preference and explicit subtitle-off state, and exact track-list
-listener cleanup. It has no controls dependency, so the preference-off player
-uses it directly. `WebVideoSourceControlsBridge` wraps it for shared controls
+listener cleanup. It has no controls dependency, so the preference-off players
+use it directly. `WebVideoSourceControlsBridge` wraps it for shared controls
 and adds adapter attach/detach, adapter refresh, and MPEG-TS VOD duration
 correction.
 
@@ -1435,31 +1854,91 @@ The guarded HTML5 integration lives in:
 libs/ui/playback/src/lib/html-video-player/
 ├── html-video-element-session.ts
 ├── html-video-player-controls.bridge.ts
+├── html-video-player-hls-controls.ts
+├── html-video-player-native-text-tracks.ts
 ├── html-video-player.component.ts
 └── html-video-player.component.html
 ```
 
 `HtmlVideoPlayerComponent` provides a component-scoped
-`WebVideoControlsAdapter`. Its bridge filename re-exports the source support so
-existing imports and focused specs remain stable.
+`WebVideoControlsAdapter`. Its bridge/helper filenames re-export the neutral
+web-video support so existing imports and focused specs remain stable.
 `HtmlVideoElementSession` separately owns native video-event attachment,
 persisted volume, and start-time/time/ended propagation. Captions are not its
 concern in either mode: the component binds `WebVideoSourceTracks` alongside
 its controls bridge and feeds both the same active source.
 
-Focused specs cover the player's preference-off compatibility path,
-shared-controls rendering and diagnostic interaction gating, source
+The guarded Video.js integration lives in:
+
+```text
+libs/ui/playback/src/lib/vjs-player/
+├── vjs-audio-tracks.ts
+├── vjs-legacy-tracks.ts
+├── vjs-mpegts-session.ts
+├── vjs-quality-levels.ts
+├── vjs-player-controls.bridge.ts
+├── vjs-player-reset-coordinator.ts
+├── vjs-player-setup.ts
+├── vjs-player.component.ts
+├── vjs-player.component.html
+├── vjs-text-tracks.ts
+└── vjs-video-element-session.ts
+```
+
+`VjsPlayerComponent` provides a component-scoped `WebVideoControlsAdapter`.
+Its bridge and track helpers own current-Tech attachment, source-lifetime track
+identity, caption preference/override projection, and exact listener cleanup.
+`VjsMpegTsSession` owns raw MPEG-TS attachment and VOD duration correction,
+`VjsPlayerResetCoordinator` owns pause/coalesced-reset ordering and volume
+preservation, while `VjsVideoElementSession` owns native Tech-element
+playback/ended events.
+
+The guarded ArtPlayer integration lives in:
+
+```text
+libs/ui/playback/src/lib/art-player/
+├── art-player-audio-tracks.ts
+├── art-player-setup.ts
+├── art-player-source-session.ts
+├── art-player-video-session.ts
+├── art-player.component.ts
+├── art-player.component.html
+└── art-player.component.scss
+```
+
+`ArtPlayerComponent` provides a component-scoped `WebVideoControlsAdapter`.
+`ArtPlayerSourceSession` owns HLS/DASH(Shaka)/MPEG-TS/native engines, the neutral source
+bridge, exact engine/listener cleanup, and a destroyed-session guard for
+ArtPlayer's delayed `customType` dispatch. `ArtPlayerVideoSession` owns native
+media errors, readiness, volume persistence, ended/time updates, and exact
+event cleanup. The setup helper preserves the legacy option set when the host
+token resolves to false and disables vendor interaction owners when it resolves
+to true; the component's transparent capture layer blocks ArtPlayer's core
+surface handlers.
+
+Focused specs cover each web engine's preference-off compatibility path,
+shared-controls rendering and diagnostic interaction gating, source/element
 replacement, track-list lifecycle and stable IDs, caption preference and
 explicit-off behavior, MPEG-TS live/VOD handling and duration projection,
-volume preservation, and collaborator teardown. Persistent/background player
-ownership has not landed.
+volume preservation/authority, stale ArtPlayer `customType` callbacks, and
+collaborator teardown. Persistent/background player ownership has not landed.
 
 ## Radio and display sleep
 
 ### Radio audio player
 
-The radio left the app on 17 Nov 2026, and `AudioPlayerComponent` with it: an
-M3U entry marked `radio="true"` is listed nowhere.
+M3U `radio="true"` entries use `AudioPlayerComponent` under
+`libs/ui/playback/src/lib/audio-player/`. The player always renders inline and
+uses HTML5 `<audio>` regardless of the configured video player. Radio bypasses
+`shouldShowInlinePlayer`'s external-player gate and hides the EPG ribbon and panel
+toggle. The station artwork, blurred logo background and glass controls form the
+radio layout; title/group scrolling is CSS-only. It supports play/pause, mute,
+and volume, including the volume keys in 5% steps. Volume shares the video
+players' `volume` localStorage key. The template, SCSS and TypeScript component
+live together; routing/integration stays in the M3U player template.
+When focus is inside a dialog or alertdialog, its reading region owns the
+arrows and M key. Radio leaves those events unconsumed and does not change or
+persist background volume; keyboard volume control resumes after dismissal.
 
 ### Display sleep during playback
 
@@ -1479,4 +1958,6 @@ destruction; Angular navigation does not itself clear it. The PWA uses Screen
 Wake Lock. Browser auto-release clears its sentinel; the next media, visibility
 or PiP synchronization can request another lock. If state changes during a
 pending request, rejection triggers one queued re-evaluation rather than losing
-that update. An `<audio>` element never blocks display sleep.
+that update. Radio `<audio>` deliberately never blocks display sleep.
+Embedded MPV owns a separate blocker in `EmbeddedMpvNativeService`, and external
+MPV/VLC inhibit their own screensaver.

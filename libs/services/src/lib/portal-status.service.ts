@@ -64,17 +64,17 @@ export class PortalStatusService {
     });
 
     /**
-     * Process-lifetime cache shared across all consumers (the source rows'
-     * status, the home page's expiry, the connection test). Same credentials
-     * and normalized User-Agent share a cache entry, so opening the home page
-     * and then the Sources page within 30 s skips redundant IPC + HTTPS
-     * round-trips.
+     * Process-lifetime cache shared across all consumers (playlist switcher,
+     * recent playlists item, etc.). Same credentials and normalized User-Agent
+     * share a cache
+     * entry, so opening the homepage and then the switcher within 30 s
+     * skips redundant IPC + HTTPS round-trips.
      */
     private readonly cache = new Map<string, PortalStatusCacheEntry>();
 
     /**
-     * Dedup in-flight requests so two near-simultaneous callers (a source
-     * row and the home page's expiry) share a single network round-trip
+     * Dedup in-flight requests so two near-simultaneous callers (homepage
+     * playlist-item + switcher menu open) share a single network round-trip
      * instead of racing each other.
      */
     private readonly inFlight = new Map<string, Promise<PortalStatusDetails>>();
@@ -276,6 +276,12 @@ export class PortalStatusService {
         });
     }
 
+    /** Clear the entire cache. Useful for log-out or debug flows. */
+    clearStatusCache(): void {
+        this.cache.clear();
+        this.inFlight.clear();
+    }
+
     private buildCacheKey(
         serverUrl: string,
         username: string,
@@ -351,5 +357,37 @@ export class PortalStatusService {
         }
 
         return { status: 'unavailable', expiresAtSeconds: null };
+    }
+
+    /**
+     * Gets a CSS class name based on the portal status
+     *
+     * @param status The portal status
+     * @returns A CSS class name
+     */
+    getStatusClass(status: PortalStatus | null): string {
+        return status ? `status-${status}` : '';
+    }
+
+    /**
+     * Gets an icon name based on the portal status
+     *
+     * @param status The portal status
+     * @returns A material icon name
+     */
+    getStatusIcon(status: PortalStatus | null): string {
+        switch (status) {
+            case 'active':
+                return 'check_circle';
+            case 'inactive':
+                return 'cancel';
+            case 'expired':
+                return 'warning';
+            case 'checking':
+                return 'sync';
+            case 'unavailable':
+            default:
+                return 'error';
+        }
     }
 }

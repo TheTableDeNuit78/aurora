@@ -14,13 +14,10 @@ import {
     createMpegTsPlaybackEvidence,
 } from './mpegts-playback-evidence.util';
 
-let METADATA: ReturnType<typeof createPlaybackSourceMetadata>;
-beforeEach(() => {
-    METADATA = createPlaybackSourceMetadata({
-        url: 'https://example.test/live.ts',
-        mimeType: 'video/mp2t',
-        player: InlinePlaybackPlayer.Html5,
-    });
+const METADATA = createPlaybackSourceMetadata({
+    url: 'https://example.test/live.ts',
+    mimeType: 'video/mp2t',
+    player: InlinePlaybackPlayer.Html5,
 });
 
 describe('mpegts.js playback evidence', () => {

@@ -17,166 +17,161 @@ const bulkVodStreams = Array.from({ length: BULK_CATEGORY_SIZE }, (_, i) => ({
     added: String(1000 - i),
 }));
 
-const createTestSelectionStore = () =>
-    signalStore(
-        withState({
-            contentLoadStateByType: {
-                live: 'ready',
-                vod: 'ready',
-                series: 'ready',
+const TestSelectionStore = signalStore(
+    withState({
+        contentLoadStateByType: {
+            live: 'ready',
+            vod: 'ready',
+            series: 'ready',
+        },
+        liveCategories: [
+            {
+                id: 50,
+                category_id: '50',
+                category_name: 'News',
+                type: 'live',
             },
-            liveCategories: [
-                {
-                    id: 50,
-                    category_id: '50',
-                    category_name: 'News',
-                    type: 'live',
-                },
-                {
-                    id: 60,
-                    category_id: '60',
-                    category_name: 'Sports',
-                    type: 'live',
-                },
-            ],
-            liveStreams: [
-                {
-                    xtream_id: 201,
-                    category_id: '50',
-                    title: 'World News',
-                },
-                {
-                    xtream_id: 202,
-                    category_id: '60',
-                    title: 'World Sports',
-                },
-                {
-                    xtream_id: 203,
-                    category_id: '60',
-                    title: 'Match Day',
-                },
-            ],
-            vodCategories: [
-                {
-                    id: 10,
-                    category_id: '10',
-                    category_name: 'Movies',
-                    type: 'vod',
-                },
-                {
-                    id: 20,
-                    category_id: '20',
-                    category_name: 'Documentaries',
-                    type: 'vod',
-                },
-                {
-                    id: 90,
-                    category_id: '90',
-                    category_name: 'Bulk',
-                    type: 'vod',
-                },
-            ],
-            vodStreams: [
-                {
-                    xtream_id: 1,
-                    category_id: '10',
-                    title: 'First',
-                    added: '4',
-                },
-                {
-                    xtream_id: 2,
-                    category_id: '10',
-                    title: 'Second',
-                    added: '3',
-                },
-                {
-                    xtream_id: 3,
-                    category_id: '10',
-                    title: 'Third',
-                    added: '2',
-                },
-                {
-                    xtream_id: 4,
-                    category_id: '10',
-                    title: 'Fourth',
-                    added: '1',
-                },
-                {
-                    xtream_id: 5,
-                    category_id: '20',
-                    title: 'First Contact',
-                    added: '5',
-                },
-                {
-                    xtream_id: 6,
-                    category_id: '20',
-                    title: 'Cosmos',
-                    added: '6',
-                },
-                {
-                    xtream_id: 7,
-                    category_id: '20',
-                    title: 'İnşaat Belgeseli',
-                    added: '7',
-                },
-                ...bulkVodStreams,
-            ],
-            serialCategories: [
-                {
-                    id: 30,
-                    category_id: '30',
-                    category_name: 'Sci-Fi',
-                    type: 'series',
-                },
-                {
-                    id: 40,
-                    category_id: '40',
-                    category_name: 'Drama',
-                    type: 'series',
-                },
-            ],
-            serialStreams: [
-                {
-                    xtream_id: 101,
-                    category_id: '30',
-                    title: 'Stargate SG-1',
-                    last_modified: '10',
-                },
-                {
-                    xtream_id: 102,
-                    category_id: '30',
-                    title: 'The Expanse',
-                    last_modified: '9',
-                },
-                {
-                    xtream_id: 103,
-                    category_id: '40',
-                    title: 'Stargate Atlantis',
-                    last_modified: '8',
-                },
-                {
-                    xtream_id: 104,
-                    category_id: '40',
-                    title: 'The Wire',
-                    last_modified: '7',
-                },
-            ],
-        }),
-        withState<
-            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-        >({
-            playbackPositions: new Map(),
-            seriesPositions: new Map(),
-            positionsPlaylistId: 'a',
-            positionsLoadState: 'ready',
-            currentPlaylist: { id: 'a' },
-        }),
-        withSelection()
-    );
-let TestSelectionStore: ReturnType<typeof createTestSelectionStore>;
-beforeEach(() => {
-    TestSelectionStore = createTestSelectionStore();
-});
+            {
+                id: 60,
+                category_id: '60',
+                category_name: 'Sports',
+                type: 'live',
+            },
+        ],
+        liveStreams: [
+            {
+                xtream_id: 201,
+                category_id: '50',
+                title: 'World News',
+            },
+            {
+                xtream_id: 202,
+                category_id: '60',
+                title: 'World Sports',
+            },
+            {
+                xtream_id: 203,
+                category_id: '60',
+                title: 'Match Day',
+            },
+        ],
+        vodCategories: [
+            {
+                id: 10,
+                category_id: '10',
+                category_name: 'Movies',
+                type: 'vod',
+            },
+            {
+                id: 20,
+                category_id: '20',
+                category_name: 'Documentaries',
+                type: 'vod',
+            },
+            {
+                id: 90,
+                category_id: '90',
+                category_name: 'Bulk',
+                type: 'vod',
+            },
+        ],
+        vodStreams: [
+            {
+                xtream_id: 1,
+                category_id: '10',
+                title: 'First',
+                added: '4',
+            },
+            {
+                xtream_id: 2,
+                category_id: '10',
+                title: 'Second',
+                added: '3',
+            },
+            {
+                xtream_id: 3,
+                category_id: '10',
+                title: 'Third',
+                added: '2',
+            },
+            {
+                xtream_id: 4,
+                category_id: '10',
+                title: 'Fourth',
+                added: '1',
+            },
+            {
+                xtream_id: 5,
+                category_id: '20',
+                title: 'First Contact',
+                added: '5',
+            },
+            {
+                xtream_id: 6,
+                category_id: '20',
+                title: 'Cosmos',
+                added: '6',
+            },
+            {
+                xtream_id: 7,
+                category_id: '20',
+                title: 'İnşaat Belgeseli',
+                added: '7',
+            },
+            ...bulkVodStreams,
+        ],
+        serialCategories: [
+            {
+                id: 30,
+                category_id: '30',
+                category_name: 'Sci-Fi',
+                type: 'series',
+            },
+            {
+                id: 40,
+                category_id: '40',
+                category_name: 'Drama',
+                type: 'series',
+            },
+        ],
+        serialStreams: [
+            {
+                xtream_id: 101,
+                category_id: '30',
+                title: 'Stargate SG-1',
+                last_modified: '10',
+            },
+            {
+                xtream_id: 102,
+                category_id: '30',
+                title: 'The Expanse',
+                last_modified: '9',
+            },
+            {
+                xtream_id: 103,
+                category_id: '40',
+                title: 'Stargate Atlantis',
+                last_modified: '8',
+            },
+            {
+                xtream_id: 104,
+                category_id: '40',
+                title: 'The Wire',
+                last_modified: '7',
+            },
+        ],
+    }),
+    withState<
+        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+    >({
+        playbackPositions: new Map(),
+        seriesPositions: new Map(),
+        positionsPlaylistId: 'a',
+        positionsLoadState: 'ready',
+        currentPlaylist: { id: 'a' },
+    }),
+    withSelection()
+);
 
 describe('withSelection', () => {
     let store: InstanceType<typeof TestSelectionStore>;

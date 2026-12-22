@@ -12,32 +12,31 @@
  * given back; only the key, sealed by Windows, is kept.
  */
 import { randomUUID } from 'node:crypto';
-import type { BackupMark } from '@iptvnator/shared/database';
+import type {
+    BackupMark,
+    BackupRestoreResult,
+    RemoteBackupItem,
+} from '@iptvnator/shared/database';
 import type {
     FirebaseBackupAnswer,
     FirebaseBackupSignIn,
     FirebaseBackupState,
     FirebaseBackupStatus,
 } from '@iptvnator/shared/interfaces';
-import type { BackupConfig, BackupConfigWrite } from './backup-config';
+import type {
+    BackupConfig,
+    BackupConfigWrite,
+    BackupSettings,
+} from './backup-config';
+import { BackupCryptoError } from './backup-crypto';
 import type { BackupKeyParams } from './backup-crypto';
 import { obtainBackupKey } from './backup-key';
 import { BACKUP_FLUSH_LIMIT_MS, FirebaseBackupRunner } from './backup-runner';
 import type { BackupRunnerDeps } from './backup-runner';
-import type { BackupRunnerTunables } from './backup-runner-types';
-import {
-    BACKUP_RESTORE_ANSWER_LIMIT_MS,
-    codeOf,
-    idleStateOf,
-    notReadyCodeOf,
-    sendErrorOf,
-    settlesWithin,
-    trimmed,
-} from './backup-service-state';
-import type { BackupKnown as Known } from './backup-service-state';
 import type { BackupRemotePlaces } from './backup-verify';
 import { BackupWatch } from './backup-watch';
 import type { BackupWatchDeps } from './backup-watch';
+import { FirebaseBackupError } from './firebase-rest-client';
 import type {
     FirebaseProjectConfig,
     FirebaseRestClient,
@@ -54,11 +53,7 @@ export interface BackupBase {
     localAccountIds(): readonly string[];
     /** A `sealed` kind's keys on this PC (`readBackupKeys`). */
     localKeys?(kind: string): readonly string[];
-    /**
-     * The engine's (`localClockOffsetMs`: `applyBackupItems`'s,
-     * 3R-FIREBASE-HORLOGE).
-     */
-    apply: BackupRunnerDeps['apply'];
+    apply(items: readonly RemoteBackupItem[]): BackupRestoreResult;
     /**
      * The check after each read-back (`backup-verify.ts`), the branches not
      * read this time left out, then the date of the others: marks added.
@@ -79,8 +74,7 @@ export interface BackupConfigPort {
 export type BackupServiceClient = Pick<
     FirebaseRestClient,
     'signIn' | 'signUp' | 'read' | 'update'
-> &
-    Partial<Pick<FirebaseRestClient, 'changePassword'>>;
+>;
 
 export interface FirebaseBackupServiceDeps {
     readonly store: BackupConfigPort;
@@ -103,17 +97,19 @@ export interface FirebaseBackupServiceDeps {
      * engine while it runs (`backup-network.ts`; stopped with it).
      */
     readonly isOnline?: () => boolean;
-    /**
-     * 3R-FIREBASE-HORLOGE: the engines read this PC's dates as Firebase's
-     * (`BackupRunnerDeps.clockFromFirebase`); on unless `false` (the essays
-     * that count each request).
-     */
-    readonly clockFromFirebase?: boolean;
-    /**
-     * Given to each engine (tests: short times; the app: its stream client,
-     * 3R-FIREBASE-ECOUTE-DIRECT).
-     */
-    readonly runner?: BackupRunnerTunables;
+    /** Given to each engine (tests: short times). */
+    readonly runner?: Partial<
+        Pick<
+            BackupRunnerDeps,
+            | 'now'
+            | 'setTimer'
+            | 'clearTimer'
+            | 'intervalMs'
+            | 'retryFirstMs'
+            | 'retryMaxMs'
+            | 'flushLimitMs'
+        >
+    >;
     /** Given to each watch (tests: short times). */
     readonly watch?: Partial<
         Pick<
@@ -123,11 +119,13 @@ export interface FirebaseBackupServiceDeps {
     >;
     /** The most the app's close waits for the last send. */
     readonly quitLimitMs?: number;
-    /**
-     * The most « Restaurer » waits for its read-back
-     * (`BACKUP_RESTORE_ANSWER_LIMIT_MS`; tests: short).
-     */
-    readonly restoreLimitMs?: number;
+}
+
+/** What is known of the backup without its secrets. */
+interface Known {
+    readonly settings: BackupSettings | null;
+    readonly signedIn: boolean;
+    readonly hasKey: boolean;
 }
 
 interface Remembered {
@@ -136,27 +134,30 @@ interface Remembered {
     readonly email: string;
 }
 
+function trimmed(value: unknown): string {
+    return typeof value === 'string' ? value.trim() : '';
+}
+
+/** The error's code for the page; never its message (it may hold a token). */
+function codeOf(error: unknown): string {
+    if (error instanceof FirebaseBackupError) return error.code;
+    if (error instanceof BackupCryptoError) return error.code;
+    return 'local';
+}
+
 export class FirebaseBackupService {
-    protected readonly deps: FirebaseBackupServiceDeps;
-    protected known: Known = { settings: null, signedIn: false, hasKey: false };
+    private readonly deps: FirebaseBackupServiceDeps;
+    private known: Known = { settings: null, signedIn: false, hasKey: false };
     private knownRead = false;
     private remembered: Remembered | null = null;
-    protected runner: FirebaseBackupRunner | null = null;
+    private runner: FirebaseBackupRunner | null = null;
     private watch: BackupWatch | null = null;
     private starting: Promise<void> | null = null;
-    /** When the engine's start (base, first read-back) began; `null`: overdue. */
-    private launchedAt: number | null = null;
-    /** The last start could not open the base: no engine until the next. */
-    private baseFailed = false;
     /** Bumped at each stop: an engine made for an older one is dropped. */
     private generation = 0;
-    /**
-     * The sign-in, the « Restaurer » or the password change under way, one
-     * at a time.
-     */
-    protected busy: 'connect' | 'restore' | 'password' | null = null;
-    protected stopped = false;
-    protected lastError: string | null = null;
+    private busy = false;
+    private stopped = false;
+    private lastError: string | null = null;
     private lastSuccessAt: number | null = null;
 
     constructor(deps: FirebaseBackupServiceDeps) {
@@ -176,8 +177,6 @@ export class FirebaseBackupService {
             this.publish();
             return Promise.resolve();
         }
-        this.baseFailed = false;
-        this.launchedAt = Date.now();
         const starting = this.launch().finally(() => {
             if (this.starting === starting) this.starting = null;
         });
@@ -196,7 +195,6 @@ export class FirebaseBackupService {
                 known.settings !== null && known.signedIn && known.hasKey,
             state: runner?.state ?? this.idleState(),
             lastSuccessAt: runner?.lastSuccessAt ?? this.lastSuccessAt,
-            lastReadBackAt: runner?.lastReadBackAt,
             lastError: runner === null ? this.lastError : runner.lastError,
             apiKey: shown?.apiKey ?? null,
             databaseUrl: shown?.databaseUrl ?? null,
@@ -206,8 +204,7 @@ export class FirebaseBackupService {
 
     /** Signs in (or makes the account), draws the key, then a new engine. */
     async connect(input: FirebaseBackupSignIn): Promise<FirebaseBackupAnswer> {
-        if (this.busy !== null || this.stopped)
-            return this.answer(this.busyCode());
+        if (this.busy || this.stopped) return this.answer('busy');
         const apiKey = trimmed(input?.apiKey);
         const databaseUrl = trimmed(input?.databaseUrl);
         const email = trimmed(input?.email);
@@ -215,7 +212,7 @@ export class FirebaseBackupService {
             typeof input?.password === 'string' ? input.password : '';
         if (!apiKey || !databaseUrl || !email || !password)
             return this.answer('missing-fields');
-        this.busy = 'connect';
+        this.busy = true;
         try {
             const client = this.deps.createClient({ apiKey, databaseUrl });
             const signed =
@@ -233,12 +230,8 @@ export class FirebaseBackupService {
                 this.deps.store.read().settings?.deviceId ??
                 (this.deps.newDeviceId ?? randomUUID)();
             // The old engine stops before the file changes: none of its
-            // late sessions may land in the new configuration. Its state
-            // is not pushed: it is the old file's (« Mot de passe à
-            // retaper » over a sign-in that worked,
-            // 3R-FIREBASE-CONNEXION-SANS-RELANCE); the answer, then the
-            // new engine, say the new one.
-            this.stopEngine(false);
+            // late sessions may land in the new configuration.
+            this.stopEngine();
             const written = this.deps.store.write({
                 settings: { apiKey, databaseUrl, email, deviceId },
                 session,
@@ -265,15 +258,15 @@ export class FirebaseBackupService {
                 );
             return this.answer(codeOf(error));
         } finally {
-            this.busy = null;
+            this.busy = false;
         }
     }
 
     /** The engine stopped, the session and the key forgotten; the queue stays. */
     async disconnect(): Promise<FirebaseBackupAnswer> {
-        if (this.busy !== null) return this.answer(this.busyCode());
+        if (this.busy) return this.answer('busy');
         const settings = this.known.settings ?? this.deps.store.read().settings;
-        this.stopEngine(false);
+        this.stopEngine();
         if (settings !== null)
             this.remembered = {
                 apiKey: settings.apiKey,
@@ -284,71 +277,39 @@ export class FirebaseBackupService {
         this.lastError = null;
         this.lastSuccessAt = null;
         this.refreshKnown();
-        // Pushed once the file is gone: never the old file's state.
-        this.publish();
         return this.answer(cleared ? null : 'local');
     }
 
-    /**
-     * « Restaurer depuis Firebase »: a new engine, whose start reads Firebase
-     * back first; its answer within the limit, the read-back going on after
-     * (3R-FIREBASE-RESTAURER-OCCUPE: never an endless « occupé »).
-     */
+    /** « Restaurer depuis Firebase »: a new engine, whose start reads Firebase back first. */
     async restore(): Promise<FirebaseBackupAnswer> {
-        if (this.stopped) return this.answer('busy');
-        // A read-back under way (a 2nd click, the start's): said, one job.
-        if (this.busy === 'restore' || this.readingBack())
-            return this.answer('restoring');
-        if (this.busy !== null) return this.answer('busy');
+        if (this.busy || this.stopped) return this.answer('busy');
         this.refreshKnown();
         if (!this.ready()) return this.answer(this.notReadyCode());
-        this.busy = 'restore';
+        this.busy = true;
         try {
             this.stopEngine();
-            if (!(await settlesWithin(this.start(), this.restoreLimit()))) {
-                // Overdue: the next « Restaurer » starts it over.
-                this.launchedAt = null;
-                return this.answer('restoring');
-            }
+            await this.start();
             const status = this.status();
             if (status.state === 'ready' || status.state === 'sending')
                 return this.answer(null);
             return this.answer(status.lastError ?? this.notReadyCode());
         } finally {
-            this.busy = null;
+            this.busy = false;
         }
     }
 
-    /**
-     * « Envoyer maintenant »: the queue sent at once, bounded, the key read
-     * in Firebase first (3R-FIREBASE-MDP-CHANGE-ENVOYE-F5: a password
-     * changed on another PC is « Mot de passe à retaper », never « Envoyé »);
-     * `'cancelled'` on « Annuler » (`cancelSend`).
-     */
+    /** « Envoyer maintenant »: the queue sent at once, bounded. */
     async sendNow(): Promise<FirebaseBackupAnswer> {
         const runner = this.runner;
-        if (runner === null || this.busy !== null)
-            return this.answer(
-                sendErrorOf(this.lastError ?? this.notReadyCode())
-            );
-        const result = await runner.sends.send();
-        if (result === 'cancelled') return this.answer('cancelled');
-        if (result !== null) return this.answer(sendErrorOf(result.error));
+        if (runner === null || this.busy)
+            return this.answer(this.lastError ?? this.notReadyCode());
+        const result = await runner.flushNow();
+        if (result !== null) return this.answer(result.error);
         const status = runner.status();
         // The wait passed while a send goes on: it ends on its own
         // (3R-FIREBASE-ENVOI-BLOQUE — never « démarre encore » then).
         if (status.state === 'sending') return this.answer('sending');
-        return this.answer(sendErrorOf(status.lastError ?? 'not-ready'));
-    }
-
-    /**
-     * « Annuler » while a send goes on (3R-FIREBASE-ANNULER-ENVOI-F5):
-     * nothing more is written, the state is what it was before; the marks
-     * left wait for the next send. `not-sending`: nothing was under way.
-     */
-    cancelSend(): FirebaseBackupAnswer {
-        const stopped = this.runner?.sends.cancelSend() === true;
-        return this.answer(stopped ? null : 'not-sending');
+        return this.answer(status.lastError ?? 'not-ready');
     }
 
     /**
@@ -362,6 +323,11 @@ export class FirebaseBackupService {
         if (runner === null) return null;
         this.watch?.stop();
         const limit = this.deps.quitLimitMs ?? BACKUP_FLUSH_LIMIT_MS;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const bound = new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, limit);
+            (timer as { unref?: () => void }).unref?.();
+        });
         const sent = (after ?? Promise.resolve())
             .then(
                 () => undefined,
@@ -373,18 +339,15 @@ export class FirebaseBackupService {
                 (error: unknown) =>
                     this.deps.log?.('the last send failed', error)
             );
-        // The limit counts from now, as before: `settlesWithin` starts it here.
-        return settlesWithin(sent, limit).then(() => this.stop());
+        return Promise.race([sent, bound]).then(() => {
+            if (timer !== null) clearTimeout(timer);
+            this.stop();
+        });
     }
 
     /** An engine runs (configured and started). */
     isRunning(): boolean {
         return this.runner !== null;
-    }
-
-    /** Stopped for good (`stop()`, the quit's last send included). */
-    isStopped(): boolean {
-        return this.stopped;
     }
 
     /**
@@ -411,36 +374,21 @@ export class FirebaseBackupService {
         return known.settings !== null && known.signedIn && known.hasKey;
     }
 
-    /** No engine yet: what is missing, else the read-back to come. */
     private idleState(): FirebaseBackupState {
-        return idleStateOf(this.known, this.stopped || this.baseFailed);
+        const known = this.known;
+        if (known.settings === null) return 'off';
+        if (!known.signedIn) return 'needs-sign-in';
+        if (!known.hasKey) return 'needs-backup-key';
+        return 'off';
     }
 
     private notReadyCode(): string {
-        return notReadyCodeOf(this.known);
+        const state = this.idleState();
+        if (this.known.settings === null) return 'not-configured';
+        return state === 'off' ? 'not-ready' : state;
     }
 
-    /**
-     * `restoring` while a « Restaurer » runs (even once the service stopped);
-     * `busy` for anything else: a sign-in, a password change, or the service
-     * stopped. For the card.
-     */
-    protected busyCode(): string {
-        return this.busy === 'restore' ? 'restoring' : 'busy';
-    }
-
-    /** The engine's start (base, first read-back) under way, not overdue. */
-    private readingBack(): boolean {
-        const at = this.launchedAt;
-        if (this.starting === null || at === null) return false;
-        return Date.now() - at < this.restoreLimit();
-    }
-
-    private restoreLimit(): number {
-        return this.deps.restoreLimitMs ?? BACKUP_RESTORE_ANSWER_LIMIT_MS;
-    }
-
-    protected refreshKnown(): void {
+    private refreshKnown(): void {
         const config = this.deps.store.read();
         this.knownRead = true;
         this.known = {
@@ -457,7 +405,6 @@ export class FirebaseBackupService {
             base = await this.deps.base();
         } catch (error) {
             this.deps.log?.('the backup could not open the base', error);
-            this.baseFailed = true;
             this.lastError = 'local';
             this.publish();
             return;
@@ -493,11 +440,10 @@ export class FirebaseBackupService {
             clearMark: (mark) => base.clearMark(mark),
             localAccountIds: () => base.localAccountIds(),
             localKeys: (kind) => base.localKeys?.(kind) ?? [],
-            apply: (items, offsetMs) => base.apply(items, offsetMs),
+            apply: (items) => base.apply(items),
             verify: (places, skipped) => base.verify?.(places, skipped) ?? 0,
             readBackSkip: (now) => base.readBackSkip?.(now) ?? [],
             isOnline: this.deps.isOnline,
-            clockFromFirebase: this.deps.clockFromFirebase ?? true,
             log: this.deps.log,
             onStatus: () => {
                 if (runner === this.runner) this.publish();
@@ -507,8 +453,7 @@ export class FirebaseBackupService {
         return runner;
     }
 
-    /** `publish`: `false` when the caller pushes once the file changed. */
-    protected stopEngine(publish = true): void {
+    private stopEngine(): void {
         this.generation++;
         this.starting = null;
         const runner = this.runner;
@@ -522,10 +467,10 @@ export class FirebaseBackupService {
             this.lastError = last.lastError;
             runner.stop();
         }
-        if (publish) this.publish();
+        this.publish();
     }
 
-    protected answer(error: string | null): FirebaseBackupAnswer {
+    private answer(error: string | null): FirebaseBackupAnswer {
         return { ok: error === null, error, status: this.status() };
     }
 

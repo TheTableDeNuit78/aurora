@@ -1,9 +1,5 @@
 import { TmdbApiError } from './tmdb-api-client';
-import {
-    cardTitleOfMatch,
-    resolveCardTitle,
-    resolveCardTitleById,
-} from './tmdb-card-title';
+import { resolveCardTitle, resolveCardTitleById } from './tmdb-card-title';
 import type {
     TmdbMovieDetails,
     TmdbSearchResult,
@@ -210,65 +206,5 @@ describe('the original title of a card (C320 b)', () => {
             FIGURES
         );
         expect(verdict.original).toBe('Hidden Figures');
-    });
-});
-
-// C419 A (3R-RECHERCHE-NOM-FR-FICHE-F5): a sheet's TMDB page names the cards
-// of its match as the page asked by number would — no poster, nothing asked.
-describe('a card judged from a TMDB page already read (C419 A)', () => {
-    it('wears the French name TMDB gave after the match (« Venimeuses »)', () => {
-        expect(
-            cardTitleOfMatch(
-                1376400,
-                'Venimeuses',
-                'FR - Crawlers (2026)',
-                'Crawlers'
-            )
-        ).toStrictEqual({ tmdbId: 1376400, title: 'Venimeuses' });
-    });
-
-    it('keeps the original to search by, and no name the provider already gives', () => {
-        expect(
-            cardTitleOfMatch(
-                381284,
-                "Les Figures de l'ombre",
-                FIGURES,
-                'Hidden Figures'
-            )
-        ).toStrictEqual({
-            tmdbId: 381284,
-            title: null,
-            original: 'Hidden Figures',
-        });
-    });
-
-    it('judges as the page asked by number, without its poster', async () => {
-        const api = summaries(
-            {
-                title: 'Venimeuses',
-                original_title: 'Crawlers',
-                poster_path: '/crawlers.jpg',
-            },
-            {}
-        );
-        const byNumber = await resolveCardTitleById(
-            api,
-            'key',
-            'fr-FR',
-            'movie',
-            1376400,
-            'FR - Crawlers (2026)'
-        );
-        expect(byNumber.poster).toBe('/crawlers.jpg');
-        const judged = { ...byNumber };
-        delete judged.poster;
-        expect(
-            cardTitleOfMatch(
-                1376400,
-                'Venimeuses',
-                'FR - Crawlers (2026)',
-                'Crawlers'
-            )
-        ).toStrictEqual(judged);
     });
 });

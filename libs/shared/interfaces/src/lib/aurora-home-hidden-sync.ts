@@ -20,11 +20,14 @@ import { normalizeStalkerDate } from './stalker-item.normalizer';
  * hides less (C346 a, `aurora-home-hidden-version`): every side keeps the
  * greatest value, so nothing here reads it as a date.
  */
-// The list's key and its event live in `aurora-sync-keys`, which the main
-// entry exports: the launch reads them there. This module is in the entry
-// `aurora-sync`, off the startup path (3R-OCTETS-DEMARRAGE-DEPASSE).
+export const AURORA_HOME_HIDDEN_STORAGE_KEY =
+    'aurora:dashboard-hidden-from-home';
 /** The most marks a device keeps (the Home page's), the latest ones. */
 export const AURORA_HOME_HIDDEN_CAP = 2000;
+/** Sent on `window` once a device's marks changed: its Home reads them again. */
+export const AURORA_HOME_HIDDEN_EVENT = 'aurora-home-hidden-changed';
+export const AURORA_HOME_HIDDEN_KINDS = ['live', 'movie', 'series'] as const;
+export type AuroraHomeHiddenKind = (typeof AURORA_HOME_HIDDEN_KINDS)[number];
 
 /** The first item of a shared mark: never a source of the marks of before. */
 const SHARED = 'shared';

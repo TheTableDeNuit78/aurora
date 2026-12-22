@@ -2,9 +2,8 @@ import type {
     HostedServerCommand,
     HostedServerStatus,
 } from './hosted-server.interface';
-// Settings only: Aurora has no updater, so its menu checks for none (Hugo
-// #434, 16 Nov 2026 at 23:35: « Et sup les maj auto aussi »).
-export type ElectronBridgeAppMenuAction = 'settings';
+export type ElectronBridgeAppMenuAction = 'settings' | 'check-for-updates';
+import type { AppUpdateChannel } from './app-update-channel.util';
 import type { SourceProbeContext, SourceHealthResult } from './source-health';
 import type { PortalRequestFailureEnvelope } from './portal-request-failure.util';
 import type { XtreamConnectionFailure } from './xtream-connection-test';
@@ -12,8 +11,7 @@ import type {
     XtreamCatalogStateCondition,
     XtreamCatalogStateResult,
 } from './xtream-content-selection';
-import type { FirebaseBackupPasswordBridge } from './firebase-backup-password.interface';
-import type { FirebaseBackupFileBridge } from './firebase-backup-file.interface';
+import type { ZoomLevelAction } from './zoom-level.util';
 import type {
     KeptXtreamDetailAnswer,
     XtreamDetailAnswerWrite,
@@ -27,6 +25,10 @@ import { ContentMetadataPatch } from './content-metadata.interface';
 import { DownloadMetadataSnapshot } from './download-metadata.interface';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
+import {
+    ExternalPlayerErrorCode,
+    ExternalPlayerSession,
+} from './external-player-session.interface';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
 import { PlaybackPositionData } from './playback-position.interface';
 import { AutoUpdatePlaylistsResult } from './playlist-auto-update.interface';
@@ -41,6 +43,7 @@ import {
     PlaylistRefreshPayload,
 } from './playlist-refresh.interface';
 import { Playlist } from './playlist.interface';
+import { PlayerContentInfo } from './portal-playback.interface';
 import { PortalDebugEvent } from './portal-debug.interface';
 import { CatalogTitleMatch } from './catalog-title-match.interface';
 import {
@@ -53,7 +56,6 @@ import {
     VodSourcePin,
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
-import type { SoundTracksOfTitle } from './sound-tracks.util';
 import {
     CastControl,
     CastDeviceInfo,
@@ -80,6 +82,9 @@ export const ELECTRON_BRIDGE_CONTENT_TYPES = {
     Series: 'series',
     Vod: 'vod',
 } as const;
+
+export type ElectronBridgeContentType =
+    (typeof ELECTRON_BRIDGE_CONTENT_TYPES)[keyof typeof ELECTRON_BRIDGE_CONTENT_TYPES];
 
 export type ElectronBridgePortalContentType =
     | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Live
@@ -131,6 +136,26 @@ export const ELECTRON_BRIDGE_DB_OPERATION_STATUSES = {
 export type ElectronBridgeDbOperationStatus =
     (typeof ELECTRON_BRIDGE_DB_OPERATION_STATUSES)[keyof typeof ELECTRON_BRIDGE_DB_OPERATION_STATUSES];
 
+export const ELECTRON_BRIDGE_REMOTE_CONTROL_COMMAND_TYPES = {
+    ChannelSelectNumber: 'channel-select-number',
+    VolumeDown: 'volume-down',
+    VolumeToggleMute: 'volume-toggle-mute',
+    VolumeUp: 'volume-up',
+} as const;
+
+export type ElectronBridgeRemoteControlCommandType =
+    (typeof ELECTRON_BRIDGE_REMOTE_CONTROL_COMMAND_TYPES)[keyof typeof ELECTRON_BRIDGE_REMOTE_CONTROL_COMMAND_TYPES];
+
+export const ELECTRON_BRIDGE_REMOTE_PORTALS = {
+    M3u: 'm3u',
+    Stalker: 'stalker',
+    Unknown: 'unknown',
+    Xtream: 'xtream',
+} as const;
+
+export type ElectronBridgeRemotePortal =
+    (typeof ELECTRON_BRIDGE_REMOTE_PORTALS)[keyof typeof ELECTRON_BRIDGE_REMOTE_PORTALS];
+
 export const ELECTRON_BRIDGE_DOWNLOAD_STATUSES = {
     Canceled: 'canceled',
     Completed: 'completed',
@@ -162,6 +187,20 @@ export type ElectronBridgeEpisodeIdentityScope =
 
 export type ElectronDownloadFileAvailability =
     'available' | 'missing' | 'not-applicable';
+
+export const ELECTRON_BRIDGE_APP_UPDATE_STATUSES = {
+    Unsupported: 'unsupported',
+    Idle: 'idle',
+    Checking: 'checking',
+    Available: 'available',
+    NotAvailable: 'not-available',
+    Downloading: 'downloading',
+    Downloaded: 'downloaded',
+    Error: 'error',
+} as const;
+
+export type ElectronBridgeAppUpdateStatusValue =
+    (typeof ELECTRON_BRIDGE_APP_UPDATE_STATUSES)[keyof typeof ELECTRON_BRIDGE_APP_UPDATE_STATUSES];
 
 export const ELECTRON_BRIDGE_GLOBAL_RECENTLY_ADDED_KINDS = {
     All: 'all',
@@ -203,12 +242,6 @@ export interface XtreamCatalogSyncResult extends ElectronBridgeResult {
     categoriesAdded: number;
     categoriesRenamed: number;
     categoriesRemoved: number;
-    /**
-     * 3R-NOUVEAUTES-ECRAN: the films' or series' titles `added` wrote, each
-     * once, the provider's newest first — the « Nouveautés » page shows them.
-     * Absent for channels, a first import, or an older main process.
-     */
-    addedIds?: number[];
     /**
      * History rows of removed titles, kept in the native journal before their
      * rows went (R5-historique): the renderer then parks what stays missing.
@@ -263,19 +296,12 @@ export interface ElectronBridgeWindowState {
     isFullScreen: boolean;
 }
 
-/** Windows' notification of titles he was waiting for (4-15-B). */
-export interface WaitedArrivalNotice {
-    /** « Arrivé : Dune », or how many arrived. */
-    readonly title: string;
-    /** What he was waiting for, and that a click shows it. */
-    readonly body: string;
-}
-
 /**
- * The window event behind a Back request: `app-command` (`browser-backward`:
- * mouse Back buttons and the keyboard Browser Back key).
+ * The window event behind a Back request: `app-command` (`browser-backward`,
+ * Windows and Linux: mouse Back buttons and the keyboard Browser Back key)
+ * or `swipe` (macOS trackpad swipe).
  */
-export type ElectronBridgeBackGestureSource = 'app-command';
+export type ElectronBridgeBackGestureSource = 'app-command' | 'swipe';
 
 /**
  * Portal credentials for an auth-gated stream, passed alongside the scoped
@@ -290,14 +316,77 @@ export interface ElectronBridgeStreamCredentials {
 
 /**
  * A playlist file the operating system asked the app to open — a command line
- * argument or a file association double-click. The main process resolves the
- * path to an absolute one before handing it over.
+ * argument, a file association double-click, or macOS' `open-file` event. The
+ * main process resolves the path to an absolute one before handing it over.
  */
 export interface ElectronBridgePlaylistOpenRequest {
     fileName: string;
     filePath: string;
     /** Pass back to `acknowledgePlaylistOpenRequest` once received. */
     requestId: string;
+}
+
+export interface ElectronBridgeAppUpdateRelease {
+    version: string;
+    releaseDate?: string;
+    releaseName?: string | null;
+    releaseNotes?: string | null;
+}
+
+export interface ElectronBridgeAppUpdateProgress {
+    bytesPerSecond?: number;
+    percent: number;
+    total?: number;
+    transferred?: number;
+}
+
+export interface ElectronBridgeAppUpdateStatus {
+    status: ElectronBridgeAppUpdateStatusValue;
+    currentVersion: string;
+    latestVersion?: string;
+    release?: ElectronBridgeAppUpdateRelease;
+    progress?: ElectronBridgeAppUpdateProgress;
+    error?: string;
+    supportedSelfUpdate: boolean;
+    /** Release page for the configured channel; opened for manual installs. */
+    manualDownloadUrl: string;
+    /** Channel the updater checks (`Settings.updateChannel`, mirrored). */
+    channel: AppUpdateChannel;
+    /**
+     * Channel the current verdict — `latestVersion`, `release`, a download
+     * in flight or finished — was produced on. Absent until the first
+     * check. Differs from `channel` after a channel change saved while a
+     * download was running or done: the download is kept, the new channel
+     * has not been checked yet.
+     */
+    verdictChannel?: AppUpdateChannel;
+    /** Channel the running build came from, read off its version string. */
+    installedChannel: AppUpdateChannel;
+}
+
+export type ElectronBridgeAppUpdateReleaseNotesDirection = 'previous' | 'next';
+
+export interface ElectronBridgeAppUpdateReleaseNotesRequest {
+    version?: string;
+    direction?: ElectronBridgeAppUpdateReleaseNotesDirection;
+    fallbackToLatest?: boolean;
+}
+
+export interface ElectronBridgeAppUpdateReleaseNotes {
+    version: string;
+    tagName: string;
+    releaseName?: string | null;
+    publishedAt?: string | null;
+    bodyMarkdown: string;
+    htmlUrl: string;
+    hasPrevious: boolean;
+    hasNext: boolean;
+}
+
+export interface ElectronBridgeAiSettings {
+    aiProvider: string;
+    aiModelName: string;
+    aiApiKey: string;
 }
 
 export interface ElectronBridgeStalkerRequestPayload {
@@ -370,12 +459,6 @@ export interface ElectronBridgeXtreamProbeResult {
     error?: string;
     /** A 2xx ranged GET whose body ended before a byte (C72 A, « muet »). */
     emptyBody?: boolean;
-    /**
-     * Only with status 0: the server let no connection in — refused, or no
-     * route or name led to it (3R-PC-REPRENDRE-CONTENEUR-F5). A timeout is
-     * never this.
-     */
-    unreachable?: true;
 }
 
 export interface ElectronBridgeEpgFetchResult extends ElectronBridgeResult {
@@ -616,6 +699,33 @@ export interface ElectronBridgeRecentItemsBatchItem {
     playlistId: string;
 }
 
+export interface ElectronBridgeRemoteControlCommand {
+    type: ElectronBridgeRemoteControlCommandType;
+    number?: number;
+}
+
+export interface ElectronBridgeRemoteControlStatus {
+    portal: ElectronBridgeRemotePortal;
+    isLiveView: boolean;
+    channelName?: string;
+    channelNumber?: number;
+    epgTitle?: string;
+    epgStart?: string;
+    epgEnd?: string;
+    supportsVolume?: boolean;
+    volume?: number;
+    muted?: boolean;
+}
+
+/** Payload of the main process `player-error` event. */
+export interface ElectronBridgePlayerError {
+    player: 'MPV' | 'VLC';
+    /** Null when no code describes the output; see `error`. */
+    code: ExternalPlayerErrorCode | null;
+    /** Raw player output, for logs and the unknown-error message. */
+    error: string;
+}
+
 export interface ElectronBridgePlaybackPositionInput extends Omit<
     PlaybackPositionData,
     'playlistId' | 'updatedAt'
@@ -629,15 +739,6 @@ export interface ElectronBridgeDownloadHeaders {
     origin?: string;
 }
 
-/**
- * 4-14: a subtitle the provider sends apart from a film, written beside it
- * once the film is complete (the PC checks it again: http(s), 16 at most).
- */
-export interface ElectronBridgeDownloadSubtitle {
-    language: string | null;
-    url: string;
-}
-
 export interface ElectronBridgeDownloadStartPayload {
     playlistId: string;
     xtreamId: number;
@@ -647,7 +748,6 @@ export interface ElectronBridgeDownloadStartPayload {
     url: string;
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
-    subtitles?: readonly ElectronBridgeDownloadSubtitle[];
     downloadFolder: string;
     headers?: ElectronBridgeDownloadHeaders;
     seriesXtreamId?: number;
@@ -670,22 +770,6 @@ export interface ElectronBridgeDownloadRedownloadResult extends ElectronBridgeEr
     recovered?: boolean;
 }
 
-/**
- * 4-22 (C553 A): where a waiting download goes — in front of every other (it
- * starts now), or just before or after another waiting one.
- */
-export type ElectronDownloadMovePlacement =
-    | { readonly position: 'first' }
-    | { readonly position: 'before' | 'after'; readonly targetId: number };
-
-export interface ElectronDownloadMoveResult extends ElectronBridgeErrorResult {
-    /**
-     * Put first, it waits for the running download, whose server cannot
-     * resume where it stopped: cutting it would start it over.
-     */
-    startsAfterActive?: boolean;
-}
-
 /** One « Tester le débit » read: bytes in seconds, and the bytes of each half second. */
 export type ElectronDownloadSpeedTestResult =
     | {
@@ -694,8 +778,6 @@ export type ElectronDownloadSpeedTestResult =
           seconds: number;
           samples: number[];
           server: string;
-          /** The stream read: the provider still counts it a while after. */
-          url?: string;
       }
     | { ok: false; reason: 'nothing-to-test' | 'failed' };
 
@@ -801,8 +883,6 @@ export interface ElectronDownloadItem {
     bytesDownloaded?: number;
     totalBytes?: number;
     errorMessage?: string;
-    /** 4-22: its place in the queue; null for a row older than the order. */
-    queuePosition?: number | null;
     createdAt?: string;
     updatedAt?: string;
 }
@@ -823,8 +903,6 @@ export interface FirebaseBackupStatus {
     state: FirebaseBackupState;
     /** The last send or read-back that worked, ms since 1970. */
     lastSuccessAt: number | null;
-    /** The engine's last read-back that worked (never a send); absent before one. */
-    lastReadBackAt?: number;
     lastError: string | null;
     apiKey: string | null;
     databaseUrl: string | null;
@@ -847,67 +925,73 @@ export interface FirebaseBackupAnswer {
     status: FirebaseBackupStatus;
 }
 
-export interface ElectronBridgeApi
-    extends FirebaseBackupPasswordBridge, FirebaseBackupFileBridge {
+export interface ElectronBridgeApi {
     onAppMenuAction: (
         callback: (action: ElectronBridgeAppMenuAction) => void
     ) => () => void;
+    historyLocalRequest?: (
+        request: import('./history-sync/history.contract').HistoryLocalRequest
+    ) => Promise<unknown>;
+    favoritesLocalRequest?: (
+        request: import('./favorites-sync/favorites-sync.contract').FavoriteLocalRequest
+    ) => Promise<unknown>;
+    activityLocalRequest?: (
+        request: import('./activity-sync/activity-sync.wire').ActivityLocalRequest
+    ) => Promise<unknown>;
+    sourceSyncConnection?: () =>
+        import('./source-sync.interface').SourceServerConnection | null;
+    sourceSyncSavedConnection?: () =>
+        import('./source-sync.interface').SavedSourceServerConnection | null;
+    sourceSyncRequest?: (
+        request: import('./source-sync.interface').SourceServerRequest
+    ) => Promise<import('./source-sync.interface').SourceServerResponse>;
     firebaseBackupStatus?: () => Promise<FirebaseBackupStatus>;
     firebaseBackupConnect?: (
         input: FirebaseBackupSignIn
     ) => Promise<FirebaseBackupAnswer>;
     firebaseBackupDisconnect?: () => Promise<FirebaseBackupAnswer>;
+    firebaseBackupRestore?: () => Promise<FirebaseBackupAnswer>;
     firebaseBackupSendNow?: () => Promise<FirebaseBackupAnswer>;
-    /** 3R-FIREBASE-ANNULER-ENVOI-F5: stops the send under way. */
-    firebaseBackupCancelSend?: () => Promise<FirebaseBackupAnswer>;
     onFirebaseBackupStatus?: (
         callback: (status: FirebaseBackupStatus) => void
     ) => () => void;
-    /**
-     * 3R-FIREBASE-TOUT-PETIT: the saved settings, mirrored for the backup. At
-     * the window's start (C426 B), the shared ones it must take back.
-     */
+    /** 3R-FIREBASE-TOUT-PETIT: the saved settings, mirrored for the backup. */
     firebaseBackupMirrorSettings?: (
-        settings: Partial<Settings>,
-        atStart?: boolean
-    ) => Promise<Partial<Settings> | void>;
+        settings: Partial<Settings>
+    ) => Promise<void>;
     /** The settings read back from the backup on a new PC. */
     onFirebaseBackupSettingsRestored?: (
         callback: (settings: Partial<Settings>) => void
     ) => () => void;
-    /** The kinds the backup just wrote (another PC's change, a read-back). */
-    onFirebaseBackupApplied?: (
-        callback: (kinds: string[]) => void
-    ) => () => void;
     /** The settings kept in the base (read back on a new PC); `{}` without any. */
     firebaseBackupReadSettings?: () => Promise<Partial<Settings>>;
-    /** The window's lists (each its key's text), kept for the backup. */
-    firebaseBackupKeepLists?: (
-        lists: import('./aurora-list-keys').AuroraBackupLists
-    ) => Promise<void>;
+    /**
+     * The ⚠ titles (each `aurora-muted-titles-…` key → its text) and the
+     * titles taken off the Home page (its key's text), kept for the backup.
+     */
+    firebaseBackupKeepLists?: (lists: {
+        muted?: Record<string, string>;
+        homeHidden?: string;
+    }) => Promise<void>;
     /** The lists kept in the base (read back on a new PC); `{}` without any. */
-    firebaseBackupReadLists?: () => Promise<
-        import('./aurora-list-keys').AuroraBackupLists
+    firebaseBackupReadLists?: () => Promise<{
+        muted?: Record<string, string>;
+        homeHidden?: string;
+    }>;
+    sourceSyncConfigure?: (
+        url: string,
+        token: string,
+        restart: boolean,
+        savedInstanceId?: string
+    ) => Promise<
+        import('./source-sync.interface').SourceServerConnection & {
+            tokenPersisted: boolean;
+        }
     >;
     hostedServerControl?: (
         command: HostedServerCommand
     ) => Promise<HostedServerStatus>;
     hostedServerAccessCode?: () => Promise<string>;
-    /**
-     * 3R-TEL-ACTEUR-TMDB-F5: the PC page's TMDB key (null: none, or TMDB
-     * off), kept in memory by the main process for its server's phone.
-     */
-    hostedServerTmdbKey?: (key: string | null) => Promise<void>;
-    /**
-     * C407 D: the PC page's own stops (its players', its probes'), kept in
-     * memory by the main process for its server's phone; and what its
-     * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2:
-     * left out when they read nothing).
-     */
-    hostedServerPcStops?: (
-        stops: import('./aurora-playing').AuroraElsewhereStop[],
-        playing?: string[]
-    ) => Promise<void>;
     /** T3 (C245 b): accounts the phone added or changed on the PC's server. */
     onHostedMirrorIncoming?: (
         callback: (
@@ -922,6 +1006,10 @@ export interface ElectronBridgeApi
             data: import('./hosted-server.interface').HostedMirrorWatchedChanged
         ) => void
     ) => () => void;
+    sourceSyncDisconnect?: () => Promise<void>;
+    sourceSyncForget?: () => Promise<void>;
+    sourceSyncLocalSources?: () => Promise<Playlist[]>;
+    onSourceSyncResume?: (callback: () => void) => () => void;
     /** The background listening changed which films and series show as French (C142 a). */
     onHeardFrenchChanged?: (callback: () => void) => () => void;
     /** A film or series import just ended: the cards' French names soon (C144 a). */
@@ -932,38 +1020,58 @@ export interface ElectronBridgeApi
     onPlaylistRefreshEvent?: (
         callback: (data: PlaylistRefreshEvent) => void
     ) => () => void;
-    // No app version either: Aurora shows none (Hugo, 17 Nov 2026 at 03:51:
-    // « La version de l'app, je m'en fous, tu supprimes » ;
-    // 3R-CODE-MORT-VERSION-APP-F1).
+    getAppVersion: () => Promise<string>;
     platform: string;
-    // No app updates: Aurora has no updater (Hugo, 16 Nov 2026 at 23:35:
-    // « Et sup les maj auto aussi » ; 3R-CODE-MORT-MAJ-DEBRANCHEES-F1).
-    /** Toggles OS-level window fullscreen (F11). Reports the requested state. */
+    /*
+     * App updates: optional, and absent from Aurora's preload — Aurora has no
+     * automatic updates (Hugo, 16 Nov 2026 at 23:35: « Et sup les maj auto
+     * aussi »). Every caller checks for them first and then shows no update
+     * UI, as in the browser build.
+     */
+    getAppUpdateStatus?: () => Promise<ElectronBridgeAppUpdateStatus>;
+    checkForAppUpdate?: () => Promise<ElectronBridgeAppUpdateStatus>;
+    downloadAppUpdate?: () => Promise<ElectronBridgeAppUpdateStatus>;
+    installAppUpdate?: () => Promise<ElectronBridgeAppUpdateStatus>;
+    getAppUpdateReleaseNotes?: (
+        request?: ElectronBridgeAppUpdateReleaseNotesRequest
+    ) => Promise<ElectronBridgeAppUpdateReleaseNotes>;
+    onAppUpdateStatusChange?: (
+        callback: (status: ElectronBridgeAppUpdateStatus) => void
+    ) => () => void;
+    minimizeWindow: () => Promise<void>;
+    toggleMaximizeWindow: () => Promise<ElectronBridgeWindowState>;
+    /**
+     * Toggles OS-level window fullscreen (F11). Reports the requested state;
+     * the `onWindowStateChange` push stays authoritative once the window
+     * manager has acted.
+     */
     toggleFullScreenWindow: () => Promise<ElectronBridgeWindowState>;
+    closeWindow: () => Promise<void>;
     /** Opens the fixed native application menu for frameless desktop windows. */
     showApplicationMenu?: () => Promise<void>;
     /**
      * Colours Windows' own title bar like the app's theme (choice C50 A):
      * its light or dark mode, or `system` for the System theme. Kept by the
-     * main process for the next start.
+     * main process for the next start; ignored on macOS and Linux.
      */
     setNativeThemeMode?: (mode: 'light' | 'dark' | 'system') => Promise<void>;
     /**
-     * 4b-1 b — « Ouvrir Aurora » of the mini out of the app: the calling
-     * window restored if it was reduced, shown, and brought to the front.
+     * Zoom shortcuts (Cmd/Ctrl and +/−/0). Synchronous and preload-local:
+     * steps the FRAME-BOUND temporary zoom level through `webFrame` (never a
+     * main-process `webContents.setZoomLevel`, whose per-URL entry the app's
+     * `file://` path routing resets — issue #1109) by `stepZoomLevel`'s
+     * rules — one `ZOOM_LEVEL_STEP` inside `ZOOM_LEVEL_MIN..ZOOM_LEVEL_MAX`,
+     * a stored level already outside them never moved against the request —
+     * and returns the level now applied, which is therefore not itself
+     * guaranteed to be within the limits. Persistence needs nothing from the
+     * caller: the main process reads the live level back on close, quit and
+     * reload.
      */
-    focusAppWindow?: () => Promise<void>;
-    /**
-     * 4-24 c — whether a base marked damaged is being checked, and rebuilt
-     * if it must, while every database call waits for it.
-     */
-    databaseCheckRunning?: () => Promise<boolean>;
-    /**
-     * 4b-1 b — the pin of the mini out of the app: its little window kept
-     * over the other windows (`true`) or let go behind them. Resolves with
-     * the state the little window is in (`false` when there is none).
-     */
-    setMiniFloatOnTop?: (onTop: boolean) => Promise<boolean>;
+    adjustZoomLevel: (action: ZoomLevelAction) => number;
+    getWindowState: () => Promise<ElectronBridgeWindowState>;
+    onWindowStateChange: (
+        callback: (state: ElectronBridgeWindowState) => void
+    ) => () => void;
     /**
      * Platform Back gestures the window receives, forwarded from the main
      * process. Subscribe-only: the renderer runs the workspace Back (or
@@ -999,19 +1107,6 @@ export interface ElectronBridgeApi
      * it does not stop — so the window comes back to the same moment.
      */
     onWindowHiddenToTray?: (callback: () => void) => () => void;
-    /**
-     * Aurora (idea 15, 4-15-B): Windows' notification for titles he was
-     * waiting for. The main process shows it only when the window is not in
-     * front of him — hidden in the notification area, minimised, or another
-     * app focused; in front, the arrivals' toast says it alone (the old
-     * Aurora's D1141). Never under the Electron E2E. Resolves whether it was
-     * shown; a newer one replaces it.
-     */
-    showWaitedArrivalNotice?: (notice: WaitedArrivalNotice) => Promise<boolean>;
-    /** Takes the notification away: its toast was answered in the app. */
-    closeWaitedArrivalNotice?: () => Promise<void>;
-    /** The notification was clicked; the window is in front again. */
-    onWaitedArrivalNoticeClicked?: (callback: () => void) => () => void;
     /**
      * While active, the main process holds a
      * `powerSaveBlocker('prevent-display-sleep')` so the screen stays awake
@@ -1065,6 +1160,30 @@ export interface ElectronBridgeApi
         credentials?: ElectronBridgeStreamCredentials | null,
         origin?: string | null
     ) => Promise<boolean>;
+    openInMpv: (
+        url: string,
+        title: string,
+        thumbnail: string,
+        userAgent: string | undefined,
+        referer?: string,
+        origin?: string,
+        contentInfo?: PlayerContentInfo,
+        startTime?: number,
+        headers?: Record<string, string>,
+        launchId?: string
+    ) => Promise<ExternalPlayerSession>;
+    openInVlc: (
+        url: string,
+        title: string,
+        thumbnail: string,
+        userAgent: string | undefined,
+        referer?: string,
+        origin?: string,
+        contentInfo?: PlayerContentInfo,
+        startTime?: number,
+        headers?: Record<string, string>,
+        launchId?: string
+    ) => Promise<ExternalPlayerSession>;
     autoUpdatePlaylists: (
         playlists: Playlist[],
         options?: ElectronBridgeTrustOptions
@@ -1134,6 +1253,13 @@ export interface ElectronBridgeApi
     ) => Promise<ElectronBridgeEpgSearchResult[]>;
 
     updateSettings: (settings: Partial<Settings>) => Promise<void>;
+    getAiSettings: () => Promise<ElectronBridgeAiSettings>;
+    setMpvPlayerPath: (mpvPlayerPath: string) => Promise<void>;
+    getExternalPlayerAvailability?: (paths?: {
+        mpv?: string;
+        vlc?: string;
+    }) => Promise<{ mpv: boolean | null; vlc: boolean | null }>;
+    setVlcPlayerPath: (vlcPlayerPath: string) => Promise<void>;
     /**
      * The portal's JSON, the `{ stalkerAuthFailure }` marker, or a
      * `PortalRequestFailureEnvelope` (cancelled request, HTTP 401/403).
@@ -1146,13 +1272,6 @@ export interface ElectronBridgeApi
      * the next request contacts it for real instead of being fast-failed.
      */
     resetHostConnectivityGuard: (url: string) => Promise<ElectronBridgeResult>;
-    /**
-     * Forgets the connection failures recorded for every host: the PC's
-     * network came back, and what was recorded while it was down said nothing
-     * about the portals (3R-PC-BANDEAU-HORS-LIGNE-F5). Optional: the bridge's
-     * stubs may leave it out.
-     */
-    resetAllHostConnectivityGuards?: () => Promise<ElectronBridgeResult>;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;
@@ -1176,8 +1295,14 @@ export interface ElectronBridgeApi
         method?: 'GET' | 'HEAD',
         /** Playback headers the owning playlist requires, when it has any. */
         headers?: StreamProbeHeaders,
-        options?: StreamProbeOptions
+        /** `probeId`: a probe its caller may cut (`cancelStreamProbe`). */
+        options?: StreamProbeOptions & { probeId?: string }
     ) => Promise<ElectronBridgeXtreamProbeResult>;
+    /**
+     * 3R-T1, add (4): cuts the probe `probeId` in flight — it answers 0, no
+     * verdict. Optional: a bridge without it never cuts.
+     */
+    cancelStreamProbe?: (probeId: string) => Promise<void>;
     /** Streams a film or episode back with its sound re-encoded to AAC. */
     openAudioRelay?: (
         payload: AudioRelayOpenPayload
@@ -1349,6 +1474,12 @@ export interface ElectronBridgeApi
      * over IPC for it before the first card.
      */
     xtreamDailyUpdateStartMs?: number;
+    /**
+     * When the app's one channel checker starts asking his accounts' channels
+     * of his country wherever he is, in ms; -1 = not in this run (3R-T1). A
+     * value read by the preload: no IPC before the first card.
+     */
+    liveCheckEverywhereMs?: number;
     dbClearXtreamImportCache: (
         playlistId: string,
         type: ElectronBridgePortalContentType
@@ -1382,6 +1513,7 @@ export interface ElectronBridgeApi
     dbGetFavorites: (
         playlistId: string
     ) => Promise<ElectronBridgeXtreamFavorite[]>;
+    dbGetGlobalFavorites: () => Promise<ElectronBridgeGlobalFavoriteItem[]>;
     dbGetAllGlobalFavorites: () => Promise<ElectronBridgeGlobalFavoriteItem[]>;
     dbReorderGlobalFavorites: (
         updates: ElectronBridgeFavoriteReorderUpdate[]
@@ -1446,24 +1578,6 @@ export interface ElectronBridgeApi
     dbKeepXtreamDetailAnswer?: (
         entry: XtreamDetailAnswerWrite
     ) => Promise<ElectronBridgeResult>;
-    /**
-     * Every title heard in French, all accounts, as the provider names it;
-     * none while « Show French content only » is off
-     */
-    dbGetHeardFrenchTitles?: () => Promise<string[]>;
-    /**
-     * The sound tracks a player lists of the film or episode it plays; `true`
-     * when the titles « Show French content only » shows changed
-     */
-    dbNoteSoundTracks?: (heard: SoundTracksOfTitle) => Promise<boolean>;
-    /**
-     * Reads the sound tracks of a few titles kept for their French, from
-     * their own files; the last address opened, which the provider counts a
-     * few minutes more, or null when none was
-     */
-    readSoundTracks?: () => Promise<string | null>;
-    /** Something plays: the account's place is given back at once */
-    stopReadingSoundTracks?: () => Promise<void>;
     /** C144 a: every card name in French, as [provider's name, TMDB's] */
     dbGetTmdbCardTitles?: (
         language: string
@@ -1490,16 +1604,6 @@ export interface ElectronBridgeApi
     dbGetTmdbCardTitlesUnnamed?: (
         language: string,
         type: TmdbCardTitleCandidate['type']
-    ) => Promise<string[]>;
-    /**
-     * C419 A: the provider's names whose match is this TMDB number and that
-     * wear no name, read when a sheet brings a French name its own card does
-     * not wear; an older main has no such call
-     */
-    dbGetTmdbCardTitlesOfMatch?: (
-        language: string,
-        type: TmdbCardTitleCandidate['type'],
-        tmdbId: number
     ) => Promise<string[]>;
     /**
      * C204 d: the provider's TMDB poster of each shown title asked, of one
@@ -1533,11 +1637,6 @@ export interface ElectronBridgeApi
         excludePlaylistId?: string | null;
         /** A stream id inside the excluded playlist to keep anyway (a pin). */
         keepContentId?: number | null;
-        /**
-         * The film open in the excluded playlist: the copies « N'afficher que
-         * le français » hides beside it there are its sources too (C614 A).
-         */
-        currentContentId?: number | null;
     }) => Promise<VodSourceCandidateRow[]>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
@@ -1563,6 +1662,19 @@ export interface ElectronBridgeApi
         pins: VodSourcePin[]
     ) => Promise<ElectronBridgeResult>;
     dbClearVodSourcePin: (matchKeys: string[]) => Promise<ElectronBridgeResult>;
+    onChannelChange?: (
+        callback: (data: { direction: 'up' | 'down' }) => void
+    ) => () => void;
+    onRemoteControlCommand?: (
+        callback: (data: ElectronBridgeRemoteControlCommand) => void
+    ) => () => void;
+    updateRemoteControlStatus?: (
+        status: ElectronBridgeRemoteControlStatus
+    ) => void;
+    onPlayerError?: (
+        callback: (data: ElectronBridgePlayerError) => void
+    ) => void;
+    getLocalIpAddresses: () => Promise<string[]>;
     onEpgProgress?: (
         callback: (data: ElectronBridgeEpgProgress) => void
     ) => void;
@@ -1599,6 +1711,9 @@ export interface ElectronBridgeApi
         playlistId: string,
         items: ElectronBridgePlaybackPositionInput[]
     ) => Promise<ElectronBridgeResult>;
+    dbClearAllPlaybackPositions: (
+        playlistId: string
+    ) => Promise<ElectronBridgeResult>;
     dbClearPlaybackPosition: (
         playlistId: string,
         contentXtreamId: number,
@@ -1618,6 +1733,13 @@ export interface ElectronBridgeApi
     onPlaybackPositionUpdate: (
         callback: (data: PlaybackPositionData) => void
     ) => () => void;
+    onExternalPlayerSessionUpdate?: (
+        callback: (data: ExternalPlayerSession) => void
+    ) => () => void;
+    closeExternalPlayerSession: (
+        sessionId: string,
+        exact?: boolean
+    ) => Promise<ExternalPlayerSession | null>;
     downloadsStart: (
         data: ElectronBridgeDownloadStartPayload
     ) => Promise<ElectronBridgeDownloadStartResult>;
@@ -1635,17 +1757,6 @@ export interface ElectronBridgeApi
         downloadId: number
     ) => Promise<ElectronBridgeDownloadRedownloadResult>;
     downloadsRemove: (downloadId: number) => Promise<DownloadRecoveryResult>;
-    /**
-     * 4-22, monter ou descendre un téléchargement (C553 A): a waiting one
-     * moved in the queue; put first, a paused one resumes and the running
-     * one steps aside when it can resume. Optional, like the one below:
-     * outside the all-or-nothing `supportsDownloads` list.
-     */
-    downloadsMove?: (
-        downloadId: number,
-        placement: ElectronDownloadMovePlacement,
-        downloadFolder: string
-    ) => Promise<ElectronDownloadMoveResult>;
     /**
      * « Retirer du disque » (C66 3 B): deletes the chosen finished files, then
      * their rows. Optional, like `downloadsSpeedTest`: outside the
@@ -1670,36 +1781,16 @@ export interface ElectronBridgeApi
         downloadId: number
     ) => Promise<ElectronDownloadFileSheetResult>;
     downloadsGetList: (playlistId?: string) => Promise<ElectronDownloadItem[]>;
-    /** `orCatalogue`: a film of the account when it downloaded none (4-19). */
     downloadsSpeedTest?: (
-        playlistId?: string,
-        orCatalogue?: boolean
+        playlistId?: string
     ) => Promise<ElectronDownloadSpeedTestResult>;
-    /** Cuts the test under way: it answers with what it read so far. */
-    downloadsCancelSpeedTest?: () => Promise<void>;
     downloadsGet: (downloadId: number) => Promise<ElectronDownloadItem | null>;
     downloadsUpdateMetadata: (
         downloadId: number,
         metadataSnapshot: DownloadMetadataSnapshot
     ) => Promise<ElectronBridgeErrorResult>;
     downloadsGetDefaultFolder: () => Promise<string>;
-    /**
-     * `true` only for a folder that exists and answers within 1 s, named by a
-     * drive-letter path under Windows (`X:\…` or `X:/…`, a mapped network drive
-     * too, never `\\host\share`) or an absolute path elsewhere outside `/net`,
-     * `/Network`, even below `/System/Volumes/Data` (any case, links too);
-     * anything else `false`; older preloads lack it (this PC's folder stays).
-     */
-    downloadsFolderExists?: (folder: string) => Promise<boolean>;
-    /**
-     * Opens the native folder dialog on `defaultPath` when it is a folder on
-     * this PC (the `downloadsFolderExists` rules), else on the system
-     * Downloads folder; resolves the folder picked, which the main then
-     * authorizes (`defaultPath` only once picked there), or `null` when
-     * cancelled;
-     * rejects when the main cannot save that choice.
-     */
-    downloadsSelectFolder: (defaultPath?: string) => Promise<string | null>;
+    downloadsSelectFolder: () => Promise<string | null>;
     downloadsRevealFile: (
         filePath: string
     ) => Promise<ElectronBridgeErrorResult>;

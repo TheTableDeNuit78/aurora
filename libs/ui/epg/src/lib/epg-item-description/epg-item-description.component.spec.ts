@@ -74,10 +74,10 @@ describe('EpgItemDescriptionComponent', () => {
             'TV Show 1'
         );
 
-        const tagsElement = fixture.debugElement.query(
-            By.css('.epg-dialog__tags')
+        const metaElement = fixture.debugElement.query(
+            By.css('.epg-dialog__meta')
         );
-        expect(tagsElement.nativeElement.textContent).toContain('Fun');
+        expect(metaElement.nativeElement.textContent).toContain('Fun');
 
         const descElement = fixture.debugElement.query(
             By.css('.epg-dialog__desc')
@@ -85,78 +85,6 @@ describe('EpgItemDescriptionComponent', () => {
         expect(descElement.nativeElement.textContent.trim()).toContain(
             'Highly interesting show about pets'
         );
-    });
-
-    // C531 A (A3, 19 Dec 2026): the Guide TV's sheet, without IPTVnator's
-    // 132px band (a grey TV when the channel had no logo).
-    it('says « channel · day · hours · length » on one line, then the title, the pills and the words', () => {
-        const view = fixture.debugElement.injector.get(ChangeDetectorRef);
-        const root: HTMLElement = fixture.nativeElement;
-        const words = (selector: string) =>
-            Array.from(root.querySelectorAll(selector), (element) =>
-                (element.textContent ?? '').replace(/\s+/g, ' ').trim()
-            );
-        component.channelName = 'Nova Info';
-        component.channelLogo = 'https://example.test/nova.png';
-        Object.assign(component.dialogData, {
-            episodeNum: 'S01E02',
-            rating: '12',
-        });
-        view.markForCheck();
-        fixture.detectChanges();
-
-        expect(
-            Array.from(
-                root.querySelector('.epg-dialog__body')?.children ?? [],
-                (child) => child.classList[0]
-            )
-        ).toEqual([
-            'epg-dialog__meta',
-            'epg-dialog__title',
-            'epg-dialog__tags',
-            'epg-dialog__desc',
-            'epg-dialog__actions',
-        ]);
-        const line = words('.epg-dialog__meta > span');
-        expect(line).toHaveLength(4);
-        expect(line[0]).toBe('Nova Info');
-        expect(line[2]).toMatch(/^\d\d:\d\d – \d\d:\d\d$/);
-        expect(line[3]).toBe('1h');
-        expect(words('.epg-dialog__tag')).toEqual([
-            'Fun',
-            'EPG.PROGRAM_DIALOG.EPISODE S01E02',
-            'EPG.PROGRAM_DIALOG.PARENTAL_RATING_SYSTEM 12',
-        ]);
-    });
-
-    it('puts the logo before the channel it repeats, and nothing in its place when it fails', () => {
-        const view = fixture.debugElement.injector.get(ChangeDetectorRef);
-        const root: HTMLElement = fixture.nativeElement;
-        component.channelName = 'Nova Info';
-        component.channelLogo = 'https://example.test/nova.png';
-        view.markForCheck();
-        fixture.detectChanges();
-        const logo = root.querySelector<HTMLImageElement>('.epg-dialog__logo');
-        expect(logo?.getAttribute('alt')).toBe('');
-        expect(logo?.nextElementSibling?.textContent).toBe('Nova Info');
-
-        logo?.dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-        expect(root.querySelector('.epg-dialog__logo')).toBeNull();
-        expect(
-            root.querySelector('.epg-dialog__meta')?.firstElementChild
-                ?.textContent
-        ).toBe('Nova Info');
-        expect(root.querySelector('.epg-dialog__meta mat-icon')).toBeNull();
-    });
-
-    it('leaves no empty row of pills for a programme without category, episode nor rating', () => {
-        Object.assign(component.dialogData, { category: null });
-        fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
-        fixture.detectChanges();
-        expect(
-            fixture.nativeElement.querySelector('.epg-dialog__tags')
-        ).toBeNull();
     });
 
     it('offers archive URL copying only with explicit capability and explains credentials', () => {

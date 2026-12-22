@@ -4,9 +4,12 @@ import type { PlayerTrack } from './player-controls.model';
 import {
     languageName,
     languageTag,
-    trackLanguageNames,
+    namesTrackLanguage,
 } from '../web-video-support/web-video-native-audio-tracks';
-import { ownSubtitleTitle } from '../web-video-support/web-video-track-title';
+
+/** A placeholder, not a name: « Subtitle 3 », « Track 2 », a handler. */
+const GENERIC_SUBTITLE_LABEL =
+    /handler?$|^(?:subtitles?|sous-titres?|captions?|text|texte|track|piste)(?: ?(?:track|piste))? ?\d*$/i;
 
 export interface SubtitleTrackNaming {
     /** The interface language (`<html lang>`), for the language names. */
@@ -21,9 +24,7 @@ export interface SubtitleTrackNaming {
  * interface's words (« Français », never « fr » nor « Subtitle 2 »), one
  * without a language either gets the translated « Sous-titre N », and
  * namesakes are numbered (« Français », « Français 2 ») as the audio menu
- * does — each line can be told apart, and remembered by its name. A real
- * title follows the language, without its names nor its format
- * (« English CC » → « Anglais · CC », 3R-NOMS-PISTES-REDITE-F5).
+ * does — each line can be told apart, and remembered by its name.
  */
 export function nameSubtitleTracks(
     tracks: readonly PlayerTrack[],
@@ -47,19 +48,18 @@ function baseName(
     position: number,
     { locale, fallback }: SubtitleTrackNaming
 ): string {
+    const label = track.label.trim();
     const raw = (track.language ?? '').trim();
     const tag = languageTag(raw);
-    const own = ownSubtitleTitle(
-        track.label,
-        trackLanguageNames(raw, tag, locale)
-    );
-    const name = tag ? languageName(tag, locale) : '';
-    if (own) {
-        return name ? `${name} · ${own}` : own;
+    const placeholder =
+        !label ||
+        GENERIC_SUBTITLE_LABEL.test(label) ||
+        (tag !== '' && namesTrackLanguage(label, raw, tag, locale));
+    if (!placeholder) {
+        return label;
     }
-    return (
-        name || (tag ? raw : '') || fallback?.(position) || track.label.trim()
-    );
+    const name = tag ? languageName(tag, locale) : '';
+    return name || (tag ? raw : '') || fallback?.(position) || label;
 }
 
 /** The app keeps `<html lang>` on its interface language. */

@@ -57,7 +57,7 @@ it('an account deleted then added again shows its titles heard in French at once
         const told = await listening.withHeardFrenchTakenBack(db, Promise.resolve('created'));
         const afterStep = await titles('new');
         const again = listening.noteHeardFrenchTakenBack(db);
-        const [account] = (await listening.getFrenchAudioCandidates(db)).filter((a) => a.playlistId === 'new');
+        const [account] = (await listening.getFrenchAudioCandidates(db, NOW)).filter((a) => a.playlistId === 'new');
         // The step never fails the write: a base it cannot read, then a write that fails.
         const noBase = await listening.withHeardFrenchTakenBack({}, 'kept');
         let failed = null;

@@ -14,30 +14,32 @@ import {
     openSettingsSection,
     test,
     workspaceRoot,
-    CHANNEL_STAR,
 } from './electron-test-fixtures';
 import {
+    applyTheme,
     expectTextContrast,
-    expectDarkSurface,
+    expectThemeSurface,
     expectOverlayContrastOnWhite,
 } from './theme-contrast';
 
 // HTML5 is the only player left in the app (C318 c + C316 b, Hugo, 3 Dec
 // 2026): the embedded MPV engines ('native', 'frame-copy') this suite also
 // drove are gone, with their controls.
-test('@playback @theme @electron html5 keeps controls readable in Aurora, in a window and fullscreen', async ({
+test('@playback @theme @electron html5 keeps controls readable across live theme and fullscreen changes', async ({
     dataDir,
 }) => {
     const app = await launchElectronApp(dataDir);
     try {
-        // The app opens in Aurora, its only theme (C99 A): the controls
-        // are checked there; the light palette is no longer put on the
-        // page (3R-THEME-CLAIR-BOUCLES-E2E-F2).
+        // The app opens in Aurora, its only theme (C99 A): the live
+        // light and dark palettes below are put on the page by
+        // applyTheme, as no setting chooses them any more.
         await openSettings(app.mainWindow);
         await openSettingsSection(app.mainWindow, 'playback');
-        // HTML5 is the only player (3R-LECTEURS-HTML5-SEUL-F5): the page
-        // opens with nothing to save. Before C99 the Light theme clicked
-        // first made the form dirty.
+        await app.mainWindow.getByTestId('select-video-player').click();
+        await app.mainWindow.getByTestId('html5').click();
+        // HTML5 is the default player (settings-store.defaults.ts,
+        // C316 b): choosing it changes nothing, so nothing to save.
+        // Before C99 the Light theme clicked first made the form dirty.
         await expect(app.mainWindow.getByTestId('save-settings')).toHaveCount(
             0
         );
@@ -53,7 +55,7 @@ test('@playback @theme @electron html5 keeps controls readable in Aurora, in a w
         await importM3uPlaylistFromNativeDialog(app, playlist);
         await channelItemByTitle(app.mainWindow, 'Theme fixture')
             .first()
-            .locator(CHANNEL_STAR)
+            .locator('.favorite-button')
             .first()
             .click();
         await channelItemByTitle(app.mainWindow, 'Theme fixture')
@@ -95,33 +97,40 @@ test('@playback @theme @electron html5 keeps controls readable in Aurora, in a w
                     })
                     .click();
             }
-            await play.hover();
-            await expectOverlayContrastOnWhite(controls, play);
-            // Leave pointer hover, then Tab back into the control to
-            // exercise a real keyboard focus-visible state.
-            await play.press('Tab');
-            await app.mainWindow.keyboard.press('Shift+Tab');
-            await expect(play).toBeFocused();
-            await expectOverlayContrastOnWhite(controls, play);
-            if (!fullscreen) {
-                const timeline = app.mainWindow.locator('app-epg-timeline');
-                await expectDarkSurface(timeline);
-                await expectTextContrast(timeline.locator('.epg-empty__title'));
-                await expectTextContrast(timeline.locator('.epg-empty__sub'));
+            for (const theme of ['light', 'dark', 'light'] as const) {
+                await applyTheme(app.mainWindow, theme);
+                await play.hover();
+                await expectOverlayContrastOnWhite(controls, play);
+                // Leave pointer hover, then Tab back into the control to
+                // exercise a real keyboard focus-visible state.
+                await play.press('Tab');
+                await app.mainWindow.keyboard.press('Shift+Tab');
+                await expect(play).toBeFocused();
+                await expectOverlayContrastOnWhite(controls, play);
+                if (!fullscreen) {
+                    const timeline = app.mainWindow.locator('app-epg-timeline');
+                    await expectThemeSurface(timeline, theme);
+                    await expectTextContrast(
+                        timeline.locator('.epg-empty__title')
+                    );
+                    await expectTextContrast(
+                        timeline.locator('.epg-empty__sub')
+                    );
+                }
+                const controlBox = await controls.boundingBox();
+                const playBox = await play.boundingBox();
+                expect(playBox!.x).toBeGreaterThanOrEqual(controlBox!.x);
+                expect(playBox!.y + playBox!.height).toBeLessThanOrEqual(
+                    controlBox!.y + controlBox!.height + 1
+                );
+                await app.mainWindow.screenshot({
+                    path: test
+                        .info()
+                        .outputPath(
+                            `html5-${theme}-${fullscreen ? 'fullscreen' : 'window'}.png`
+                        ),
+                });
             }
-            const controlBox = await controls.boundingBox();
-            const playBox = await play.boundingBox();
-            expect(playBox!.x).toBeGreaterThanOrEqual(controlBox!.x);
-            expect(playBox!.y + playBox!.height).toBeLessThanOrEqual(
-                controlBox!.y + controlBox!.height + 1
-            );
-            await app.mainWindow.screenshot({
-                path: test
-                    .info()
-                    .outputPath(
-                        `html5-aurora-${fullscreen ? 'fullscreen' : 'window'}.png`
-                    ),
-            });
         }
         await controls
             .getByRole('button', { name: 'Exit fullscreen', exact: true })
@@ -131,12 +140,15 @@ test('@playback @theme @electron html5 keeps controls readable in Aurora, in a w
             await channelItemByTitle(app.mainWindow, 'Theme fixture')
                 .first()
                 .click();
-            const timeline = app.mainWindow.locator('app-epg-timeline');
-            await expect(timeline).toBeVisible();
-            await expectDarkSurface(timeline);
-            await expectTextContrast(
-                timeline.locator('.epg-timeline__heading b')
-            );
+            for (const theme of ['light', 'dark'] as const) {
+                await applyTheme(app.mainWindow, theme);
+                const timeline = app.mainWindow.locator('app-epg-timeline');
+                await expect(timeline).toBeVisible();
+                await expectThemeSurface(timeline, theme);
+                await expectTextContrast(
+                    timeline.locator('.epg-timeline__heading b')
+                );
+            }
         }
     } finally {
         await closeElectronApp(app);

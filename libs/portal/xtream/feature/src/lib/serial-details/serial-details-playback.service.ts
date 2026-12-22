@@ -13,10 +13,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
+    PORTAL_PLAYER,
     clearPlayOnArrival,
     createInlinePlaybackPositionWriter,
+    createLogger,
     getSeriesQuickStartAction,
-    portalStartSeconds,
     readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
@@ -25,6 +26,8 @@ import {
     SettingsStore,
 } from '@iptvnator/services';
 import {
+    ExternalPlayerName,
+    ExternalPlayerSession,
     PlaybackPositionData,
     ResolvedPortalPlayback,
     XtreamSerieDetails,
@@ -38,6 +41,7 @@ import {
     getSeriesEpisodeMetadata,
     getSeriesPlaybackNavigation,
     inlineSeriesEpisodeState,
+    type PlaybackFallbackRequest,
     type SeriesPlaybackEpisodeState,
 } from '@iptvnator/ui/playback';
 import { AccountPlaceGate } from '../account-full/account-place-gate';
@@ -46,6 +50,12 @@ import {
     xtreamPlayedDetail,
 } from '../xtream-recent-history';
 import { XTREAM_SERIES_RESUME_TARGET } from './serial-details-resume-target.token';
+import {
+    externalEpisodeSessionIds,
+    isEpisodeLaunchPending,
+    openEpisodeExternally,
+    queueEpisodeChoice,
+} from './serial-details-external-launch';
 import { SerialDetailsPlaybackPositionState } from './serial-details-playback-position-state';
 import {
     SerialDetailsSeasonWatchService,
@@ -68,8 +78,7 @@ let pageInstances = 0;
 /**
  * Component-provided service that owns the episode playback concern of the
  * serial details view: inline playback state, per-episode playback
- * positions, and playback orchestration — every episode plays in the app's
- * own player (3R-LECTEURS-HTML5-SEUL-F5: no MPV or VLC any more).
+ * positions, external-player session tracking, and playback orchestration.
  */
 @Injectable()
 export class SerialDetailsPlaybackService {
@@ -85,11 +94,7 @@ export class SerialDetailsPlaybackService {
     private readonly playbackPositionBridge = inject(
         PlaybackPositionRuntimeBridgeService
     );
-    /**
-     * An MPV/VLC session of this series opened elsewhere, which « Sur la
-     * télé » (EN PAUSE, `SerialDetailsTvCastService`) closes before the TV
-     * takes the account — this page never opens one.
-     */
+    readonly portalPlayer = inject(PORTAL_PLAYER);
     readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly recordRecentItem = injectXtreamRecentHistory();
     private readonly resumeTarget = inject(XTREAM_SERIES_RESUME_TARGET);
@@ -105,6 +110,7 @@ export class SerialDetailsPlaybackService {
     );
     private seriesOpened = 0;
     private readonly seasonWatch = inject(SerialDetailsSeasonWatchService);
+    private readonly logger = createLogger('SerialDetailsPlayback');
     private readonly savePosition = (
         playlistId: string,
         position: PlaybackPositionData
@@ -141,19 +147,9 @@ export class SerialDetailsPlaybackService {
     });
     readonly inlinePlaybackSessionEpisodeState =
         signal<SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null>(null);
-    /**
-     * 3R-EPISODE-ROND-DEMARRAGE-F4 (C507 B): the episode whose start waits —
-     * on « Compte plein »'s answer, then on its first picture — spinning on
-     * its row, as a channel does in Direct (3R-CASE-ROND-SONDE). A start that
-     * asks nothing (this app already reads from the account) shows none, as
-     * a zap in Direct: its player takes it in the same tick.
-     */
-    readonly startingEpisodeId = signal<number | null>(null);
-    /** The start that owns the mark: a newer one, « Annuler » or leaving drop it. */
-    private startingFor: object | null = null;
-    /** Its playback, once « Compte plein » let it through: its first picture ends the mark. */
-    private startingPlayback: ResolvedPortalPlayback | null = null;
     readonly episodePlaybackPositions = this.playbackPositionState.positions;
+    readonly openingEpisodeId = signal<number | null>(null);
+    readonly activeEpisodeId = signal<number | null>(null);
     readonly seasonWatchBatchRunning = this.seasonWatch.batchRunning;
 
     readonly quickStartAction = computed(() => {
@@ -193,9 +189,17 @@ export class SerialDetailsPlaybackService {
                     void this.loadSeriesPlaybackPositions(id, seriesId);
             })
         );
-        // A start still waiting on « Compte plein » must not outlive the
-        // page: its visit token changes, the sheet's answer is dropped.
+        // A launch still closing its predecessor must not outlive the page.
         inject(DestroyRef).onDestroy(() => this.bindings.set(null));
+        effect(() => {
+            const ids = externalEpisodeSessionIds(
+                this.externalPlayback.activeSession(),
+                this.selectedItem()?.series_id,
+                this.currentPlaylistId()
+            );
+            this.openingEpisodeId.set(ids.opening);
+            this.activeEpisodeId.set(ids.active);
+        });
 
         effect(() => {
             const target = this.resumeTarget();
@@ -265,32 +269,29 @@ export class SerialDetailsPlaybackService {
         this.pageGeneration += 1;
         this.closeInlinePlayer();
         this.playbackPositionState.reset();
+        this.openingEpisodeId.set(null);
+        this.activeEpisodeId.set(null);
     }
 
     /**
-     * `fromStart` starts at 0 despite the saved position (the episode menu's
-     * "Play from beginning"), as a watched episode does
-     * (`portalStartSeconds`); only its offset is dropped, its measured length
-     * still goes to the inline player, whose sound relay falls back on it
-     * (3R-REPRISE-BANDEAU-ABSENT).
+     * `player` forces MPV/VLC (the "…" menu); history and the launch position
+     * are recorded either way. `fromStart` ignores the saved position (the
+     * episode menu's "Play from beginning").
      */
     playEpisode(
         episode: XtreamSerieEpisode,
+        player?: ExternalPlayerName,
         fromStart = false
-    ): Promise<void> | void {
-        return this.startEpisode(episode, fromStart, null);
-    }
-
-    /**
-     * `answered`: the mark of the start « Compte plein » just let through
-     * (its own call again, from the sheet's answer) — it keeps its row's
-     * spinner until the first picture; any other start drops the mark.
-     */
-    private startEpisode(
-        episode: XtreamSerieEpisode,
-        fromStart: boolean,
-        answered: object | null
-    ): Promise<void> | void {
+    ): Promise<ExternalPlayerSession | void> | void {
+        // A forced launch still settling owns the next start: the latest
+        // choice made meanwhile replaces its player once it settled.
+        const owner = this.launchOwner();
+        if (!player && owner && this.forcedLaunchPending()) {
+            queueEpisodeChoice(this, owner, episode, (queued) =>
+                this.playEpisode(queued, undefined, fromStart)
+            );
+            return;
+        }
         const playlist = this.xtreamStore.currentPlaylist();
         const selectedItem = this.selectedItem();
         if (!playlist || !selectedItem) {
@@ -302,29 +303,10 @@ export class SerialDetailsPlaybackService {
         // the account asks before the history or the player change, so
         // « Annuler » leaves both as they were; the next episode, while this
         // app reads from the account, starts in the same tick as before.
-        const mark = {};
         const asking = this.place.ask(playlist, streamUrl, () =>
-            this.startEpisode(episode, fromStart, mark)
+            this.playEpisode(episode, player, fromStart)
         );
-        if (asking) {
-            this.dropStarting();
-            this.startingFor = mark;
-            this.startingEpisodeId.set(Number(episode.id));
-            // « Annuler », a newer start or another visit: nothing started,
-            // so its mark goes — a newer start's own stays.
-            return asking.then(
-                () => {
-                    if (this.startingFor === mark && !this.startingPlayback)
-                        this.dropStarting();
-                },
-                (error: unknown) => {
-                    if (this.startingFor === mark) this.dropStarting();
-                    throw error;
-                }
-            );
-        }
-        const keepsMark = answered !== null && answered === this.startingFor;
-        if (!keepsMark) this.dropStarting();
+        if (asking) return asking;
         this.recordView(streamUrl, selectedItem);
         const position = this.episodePlaybackPositions().get(
             Number(episode.id)
@@ -334,28 +316,9 @@ export class SerialDetailsPlaybackService {
             selectedItem,
             episode,
             streamUrl,
-            startTime: fromStart ? 0 : portalStartSeconds(position),
-            knownDurationSeconds: position?.durationSeconds,
+            startTime: fromStart ? 0 : position?.positionSeconds,
         });
-        this.startPlayback(playback, episodeState);
-        if (keepsMark) this.startingPlayback = playback;
-    }
-
-    /** Its first picture: the start shown on its row ends (3R-EPISODE-ROND-DEMARRAGE-F4). */
-    handleInlinePlaybackStarted(playback: ResolvedPortalPlayback): void {
-        if (playback === this.startingPlayback) this.dropStarting();
-    }
-
-    /** A failure before the first picture: nothing more starts, the mark goes. */
-    handleInlinePlaybackFailed(): void {
-        if (this.startingPlayback === this.inlinePlayback())
-            this.dropStarting();
-    }
-
-    private dropStarting(): void {
-        this.startingFor = null;
-        this.startingPlayback = null;
-        this.startingEpisodeId.set(null);
+        return this.startPlayback(playback, episodeState, player);
     }
 
     /**
@@ -413,7 +376,6 @@ export class SerialDetailsPlaybackService {
     closeInlinePlayer(): void {
         // Where the viewer left off, even within the throttle's 15s.
         this.positionWriter.flush();
-        this.dropStarting();
         this.inlinePlayback.set(null);
         this.inlinePlaybackSessionEpisodeState.set(null);
         this.positionWriter.reset();
@@ -424,6 +386,21 @@ export class SerialDetailsPlaybackService {
         duration: number;
     }): void {
         this.positionWriter.handleTimeUpdate(event);
+    }
+
+    handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {
+        const launch = this.portalPlayer.openExternalPlayback(
+            request.playback,
+            request.player
+        );
+        request.trackLaunch(launch);
+        const token = this.pageToken();
+        void this.playbackPositionState.recordExternalLaunch(
+            request.playback,
+            launch,
+            this.savePosition,
+            () => this.pageToken() === token
+        );
     }
 
     handlePlaybackToggleRequested(
@@ -455,15 +432,20 @@ export class SerialDetailsPlaybackService {
         return this.bindings()?.selectedItem() ?? null;
     }
 
+    /** A forced MPV/VLC launch of this series that has not settled yet. */
+    readonly forcedLaunchPending = computed(() =>
+        isEpisodeLaunchPending(this.launchOwner())
+    );
+
     /** Distinguishes this page instance from one that replaced it. */
     private readonly pageInstance = ++pageInstances;
     /** Bumped for every series the page shows: a return to the same series is a new visit. */
     private pageGeneration = 0;
 
     /**
-     * Identifies the series AND the visit: « Compte plein »'s answer starts
-     * an episode only while the page still shows what it showed when the
-     * start asked, not after leaving and coming back.
+     * Identifies the series AND the visit: a launch's bookkeeping applies
+     * only while the page still shows what it showed when the launch
+     * started, not after leaving and coming back.
      */
     pageToken(): string {
         return `${this.launchOwner()}#${this.pageInstance}.${this.pageGeneration}`;
@@ -477,12 +459,36 @@ export class SerialDetailsPlaybackService {
 
     private startPlayback(
         playback: ResolvedPortalPlayback,
-        episodeState: SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null
-    ): void {
+        episodeState: SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null,
+        player?: ExternalPlayerName
+    ): Promise<ExternalPlayerSession | void> | void {
         // The episode being replaced keeps where it was left.
         this.positionWriter.flush();
         this.positionWriter.reset();
-        this.inlinePlaybackSessionEpisodeState.set(episodeState);
-        this.inlinePlayback.set(playback);
+        if (!player && this.portalPlayer.isEmbeddedPlayer()) {
+            this.inlinePlaybackSessionEpisodeState.set(episodeState);
+            this.inlinePlayback.set(playback);
+            return;
+        }
+
+        this.closeInlinePlayer();
+        const launch = player
+            ? openEpisodeExternally(this, playback, player)
+            : this.portalPlayer.openResolvedPlayback(playback, true);
+        // The bookkeeping never rejects; a forced launch's failure is the
+        // menu's to report, which awaits the launch it asked for.
+        const token = this.pageToken();
+        const stillShown = () => this.pageToken() === token;
+        const settled = launch.catch((error) => {
+            this.logger.warn('External launch failed', error);
+            return undefined;
+        });
+        void this.playbackPositionState.recordExternalLaunch(
+            playback,
+            settled.then((session) => (stillShown() ? session : undefined)),
+            this.savePosition,
+            stillShown
+        );
+        return launch;
     }
 }

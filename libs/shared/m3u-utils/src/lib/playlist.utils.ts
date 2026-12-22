@@ -1,4 +1,5 @@
 import {
+    Channel,
     createRandomId,
     isRemoteEpgSourceUrl,
     ParsedPlaylist,
@@ -317,7 +318,7 @@ function extractEpgGuideCodes(url: string): {
     country?: string;
     language?: string;
 } {
-    let path: string;
+    let path = '';
 
     try {
         path = new URL(url).pathname;
@@ -413,4 +414,24 @@ export const getExtensionFromUrl = (url: string): string | undefined => {
     if (dotIndex < 1) return undefined;
     const ext = lastSegment.slice(dotIndex + 1).trim();
     return ext || undefined;
+};
+
+export const getStreamExtensionFromUrl = (url: string): string | undefined => {
+    return getExtensionFromUrlQuery(url) ?? getExtensionFromUrl(url);
+};
+
+const getExtensionFromUrlQuery = (url: string): string | undefined => {
+    try {
+        const parsedUrl = new URL(url, 'http://iptvnator.local');
+        return normalizeExtensionToken(parsedUrl.searchParams.get('extension'));
+    } catch {
+        return undefined;
+    }
+};
+
+const normalizeExtensionToken = (
+    value: string | null | undefined
+): string | undefined => {
+    const extension = value?.trim().replace(/^\.+/, '').toLowerCase();
+    return extension || undefined;
 };

@@ -76,11 +76,6 @@ export interface DashboardHeroSecondImageView {
      * as it keeps still without its slow zoom.
      */
     readonly canRotate: Signal<boolean>;
-    /**
-     * A phone held upright (`touchPhone()`): its card shows one image, so no
-     * second one is fetched for nothing.
-     */
-    readonly phone?: Signal<boolean>;
     /** Each slide's second image (`dashboardHeroSecondImages`). */
     readonly presenter: {
         readonly secondImages: Signal<ReadonlyMap<string, string>>;
@@ -140,7 +135,6 @@ export function injectDashboardHeroSecondImage(
     // The startup intro is still over the page: nothing is on screen yet.
     const introPlaying = inject(StartupIntroStateService).playing;
     const images = () => hero.presenter.secondImages();
-    const shows = () => hero.canRotate() && !hero.phone?.();
     const ready = signal<ReadonlySet<string>>(new Set());
     const decoding = new Set<string>();
     // Each slide's turns on screen, counted. Between two turns its fade holds
@@ -179,14 +173,17 @@ export function injectDashboardHeroSecondImage(
         const id = activeId();
         turns();
         const url =
-            id && shows() && !introPlaying() ? images().get(id) : undefined;
+            id && hero.canRotate() && !introPlaying()
+                ? images().get(id)
+                : undefined;
         if (url) {
             untracked(() => whenIdle(() => prepare(url)));
         }
     });
 
     return {
-        urlOf: (slideId) => (shows() ? (images().get(slideId) ?? null) : null),
+        urlOf: (slideId) =>
+            hero.canRotate() ? (images().get(slideId) ?? null) : null,
         isReady: (url) => ready().has(url),
         isAgain: (slideId) => (turns().get(slideId) ?? 0) % 2 === 0,
         markFailed: (url) => {

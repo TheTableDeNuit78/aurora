@@ -1,7 +1,6 @@
 import { HttpErrorResponse, type HttpClient } from '@angular/common/http';
 import {
     AURORA_CATALOG_TYPES,
-    PC_CATALOG_FRENCH,
     parseAuroraCatalog,
     type AuroraCatalog,
     type AuroraCatalogType,
@@ -9,21 +8,8 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { firstValueFrom, timeout } from 'rxjs';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
-import {
-    isLeftOutPcRow,
-    listsPcRow,
-    noteHeardFrenchRows,
-    pcCatalogFrenchOnly,
-    pcCatalogFrenchOnlyUnder,
-    pcRowUnderBox,
-    type PcCatalogOwner,
-} from './pc-catalog-language';
-import { markPcCatalogRows } from './pc-catalog-rows';
 import { normalizePwaCatalogContent } from './pwa-content-metadata';
-import type {
-    XtreamContentItem,
-    XtreamPcCategory,
-} from './xtream-data-source.interface';
+import type { XtreamContentItem } from './xtream-data-source.interface';
 
 /**
  * 3R-TEL-CATALOGUE, the phone's side: the catalogs the PC sent, kept in this
@@ -62,17 +48,6 @@ export function pwaCatalogKey(
     type: AuroraCatalogType
 ): string {
     return `${account}:${type}`;
-}
-
-let keptGeneration = 0;
-
-/**
- * 3R-TEL-ACCUEIL-TMDB-F5: counts the catalogs this page wrote or removed in
- * the device's IndexedDB — what was read from it before may be stale once it
- * moved. Never reset: a reader compares two of its values.
- */
-export function pwaCatalogGeneration(): number {
-    return keptGeneration;
 }
 
 export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
@@ -119,10 +94,7 @@ export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
                     PWA_CATALOG_OBJECT_STORE,
                     'readwrite'
                 );
-                transaction.oncomplete = () => {
-                    keptGeneration++;
-                    resolve(true);
-                };
+                transaction.oncomplete = () => resolve(true);
                 transaction.onerror = () => resolve(false);
                 transaction.onabort = () => resolve(false);
                 try {
@@ -156,10 +128,7 @@ export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
                     PWA_CATALOG_OBJECT_STORE,
                     'readwrite'
                 );
-                transaction.oncomplete = () => {
-                    keptGeneration++;
-                    resolve();
-                };
+                transaction.oncomplete = () => resolve();
                 transaction.onerror = () => resolve();
                 transaction.onabort = () => resolve();
                 try {
@@ -294,18 +263,6 @@ export async function fetchAuroraCatalog(
 export interface PwaCatalogLists {
     readonly categories: XtreamCategory[];
     readonly items: XtreamContentItem[];
-    /**
-     * The titles out of `items` beside their French copy, for the favorites
-     * and the history that name one; absent without any.
-     */
-    readonly leftOut?: XtreamContentItem[];
-    /**
-     * 3R-TEL-CATEGORIES-GERER-F5: the PC's whole list, hidden ones too, for
-     * the phone's « Gérer les catégories »; only from a PC's own rows.
-     */
-    readonly pcCategories?: readonly XtreamPcCategory[];
-    /** The catalog's version, to ask the PC whether it changed. */
-    readonly version?: string;
 }
 
 type CatalogRow = Readonly<Record<string, unknown>>;
@@ -315,78 +272,19 @@ function isCatalogRow(value: unknown): value is CatalogRow {
 }
 
 /**
- * A category Hugo hid: the PC sends a true boolean, never SQLite's `1`
- * (drizzle's boolean mode; `phone-catalog.sqlite.spec.ts`).
- */
-const isHiddenRow = (row: CatalogRow) => row['hidden'] === true;
-
-/** The PC's row as the phone's dialog lists it; « Aussi en français » is none. */
-function toPcCategory(row: CatalogRow): XtreamPcCategory | null {
-    const name = row['name'];
-    const xtreamId = Number(row['xtream_id']);
-    const fr = row['fr'];
-    if (
-        typeof name !== 'string' ||
-        row['xtream_id'] == null ||
-        !Number.isFinite(xtreamId) ||
-        fr === PC_CATALOG_FRENCH.alsoInFrench
-    )
-        return null;
-    return {
-        xtreamId,
-        name,
-        hidden: isHiddenRow(row),
-        ...(typeof fr === 'number' ? { fr } : {}),
-    };
-}
-
-/**
  * The PC's rows (`id` and `category_id` are its database's own ids) become
  * what the phone held before, from the provider: categories keyed by the
  * provider's id, each row's `category_id` turned into its category's provider
  * id, the provider's id fields, then the same normalization as a list from
  * the provider (`normalizePwaCatalogContent`). Rows already in the provider's
  * shape pass as they are. Anything that is not a row is left out.
- *
- * A catalog whose rows the PC marked (`fr`) is listed under this device's
- * « French only » (`pc-catalog-language.ts`): `owner` and `playlistId` let it
- * list them again when the box changes; without them, as if ticked. `box`,
- * when given, is the box itself, with no watch (the phone's title matcher).
- *
- * A category Hugo hid comes too (3R-TEL-CATEGORIES-GERER-F5), for the
- * phone's dialog only: it is never listed, nor its titles — before, they
- * reached « Tout » under no category.
  */
-export function toPwaCatalogLists(
-    catalog: AuroraCatalog,
-    owner?: PcCatalogOwner,
-    playlistId?: string,
-    box?: boolean
-): PwaCatalogLists {
-    const frenchOnly =
-        box === undefined
-            ? pcCatalogFrenchOnly(catalog, owner, playlistId)
-            : pcCatalogFrenchOnlyUnder(catalog, box);
-    noteHeardFrenchRows(catalog, frenchOnly, playlistId);
+export function toPwaCatalogLists(catalog: AuroraCatalog): PwaCatalogLists {
     const categories: XtreamCategory[] = [];
     const providerIds = new Map<string, string>();
-    const pcCategories: XtreamPcCategory[] = [];
-    const hiddenIds = new Set<string>();
     let databaseShape = false;
     for (const row of catalog.categories) {
         if (!isCatalogRow(row)) continue;
-        const pcCategory = toPcCategory(row);
-        // A row of the PC's base, listed or not: its list goes to the dialog
-        // even when every category is hidden — else none could be shown again.
-        if (pcCategory) {
-            pcCategories.push(pcCategory);
-            databaseShape = true;
-        }
-        if (isHiddenRow(row)) {
-            if (row['id'] != null) hiddenIds.add(String(row['id']));
-            continue;
-        }
-        if (!listsPcRow(row, frenchOnly, true)) continue;
         const name = row['name'];
         const xtreamId = row['xtream_id'];
         if (typeof name === 'string' && xtreamId != null) {
@@ -414,55 +312,16 @@ export function toPwaCatalogLists(
     }
 
     const rows: XtreamCachedContentItem[] = [];
-    const leftOutRows: XtreamCachedContentItem[] = [];
     for (const row of catalog.items) {
-        if (!isCatalogRow(row) || hiddenIds.has(String(row['category_id'])))
-            continue;
-        const listed = listsPcRow(row, frenchOnly);
-        if (!listed && !isLeftOutPcRow(row, frenchOnly)) continue;
-        (listed ? rows : leftOutRows).push(
-            toProviderRow(
-                pcRowUnderBox(row, frenchOnly, catalog.type),
-                catalog.type,
-                databaseShape ? providerIds : null
-            )
+        if (!isCatalogRow(row)) continue;
+        rows.push(
+            toProviderRow(row, catalog.type, databaseShape ? providerIds : null)
         );
     }
-    const items = normalizePwaCatalogContent(rows, catalog.type);
-    // Filtered already (« French only », by the PC's rule under this
-    // device's box), with what the phone cannot know: a category shown again
-    // by hand (C40 B). Marked, the phone's own pass leaves them
-    // (3R-TEL-LANGUE-CONTENU-F5).
-    markPcCatalogRows(categories);
-    markPcCatalogRows(items);
-    const lists: PwaCatalogLists = {
+    return {
         categories,
-        items,
-        ...(leftOutRows.length > 0
-            ? { leftOut: normalizePwaCatalogContent(leftOutRows, catalog.type) }
-            : {}),
-        ...(databaseShape ? { pcCategories } : {}),
-        version: catalog.version,
+        items: normalizePwaCatalogContent(rows, catalog.type),
     };
-    listsByCategories.set(categories, lists);
-    return lists;
-}
-
-/**
- * 3R-TEL-CATEGORIES-GERER-F5: what each list of categories was made from,
- * kept with that list — the session holds it while it shows it, and a list
- * it replaced or forgot takes its own with it, never another's.
- */
-const listsByCategories = new WeakMap<
-    readonly XtreamCategory[],
-    PwaCatalogLists
->();
-
-/** The PC's catalog a session's categories were listed from, if they were. */
-export function pwaCatalogListsOf(
-    categories: readonly XtreamCategory[] | undefined
-): PwaCatalogLists | undefined {
-    return categories && listsByCategories.get(categories);
 }
 
 function toProviderRow(

@@ -1,10 +1,4 @@
-import {
-    existsSync,
-    mkdtempSync,
-    readFileSync,
-    rmSync,
-    writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type {
@@ -15,27 +9,20 @@ import type {
 import {
     HEARD_FRENCH_CHANGED_EVENT,
     type FirebaseBackupAnswer,
-    type FirebaseBackupFileConnection,
     type FirebaseBackupStatus,
 } from '@iptvnator/shared/interfaces';
 import {
     FIREBASE_BACKUP_APP_SETTINGS,
-    FIREBASE_BACKUP_CANCEL_SEND,
-    FIREBASE_BACKUP_CHANGE_PASSWORD,
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
-    FIREBASE_BACKUP_EXPORT_CONNECTION,
-    FIREBASE_BACKUP_IMPORT_CONNECTION,
     FIREBASE_BACKUP_READ_SETTINGS,
+    FIREBASE_BACKUP_RESTORE,
     FIREBASE_BACKUP_SEND_NOW,
     FIREBASE_BACKUP_SETTINGS_RESTORED,
     FIREBASE_BACKUP_STATUS,
     FIREBASE_BACKUP_STATUS_CHANGED,
 } from '@iptvnator/shared/interfaces/ipc-commands';
-import type {
-    FirebaseProjectConfig,
-    FirebaseSession,
-} from '../services/firebase-backup/firebase-rest-client';
+import type { FirebaseProjectConfig } from '../services/firebase-backup/firebase-rest-client';
 import {
     startFakeFirebase,
     type FakeFirebase,
@@ -57,8 +44,6 @@ let mockFakeUrls: Partial<FirebaseProjectConfig> = {};
 let mockBaseOpened = 0;
 /** `true`: Electron is missing (the startup's tests run in plain node). */
 let mockOutsideElectron = false;
-/** The app's events listened to (`app.on`), the last listener of each. */
-const mockAppListeners = new Map<string, () => void>();
 
 jest.mock('electron', () => {
     const head = Buffer.from('sealed:');
@@ -80,14 +65,7 @@ jest.mock('electron', () => {
             return flip(data.subarray(head.length)).toString('utf8');
         },
     };
-    const app = {
-        on: (event: string, listener: () => void) =>
-            mockAppListeners.set(event, listener),
-    };
     return {
-        get app() {
-            return mockOutsideElectron ? undefined : app;
-        },
         get ipcMain() {
             return mockOutsideElectron ? undefined : ipcMain;
         },
@@ -113,14 +91,8 @@ jest.mock('@iptvnator/shared/database/path-utils', () => ({
     getIptvnatorDataRoot: () => mockDataRoot,
 }));
 
-/** While set, the app's base is not open yet (a slow start). */
-let mockDatabaseGate: Promise<void> | null = null;
-
 jest.mock('../database/connection', () => ({
-    getDatabase: jest.fn(async () => {
-        if (mockDatabaseGate !== null) await mockDatabaseGate;
-        return {};
-    }),
+    getDatabase: jest.fn(async () => ({})),
 }));
 
 /** What the base was given to tell the windows of settings read back. */
@@ -144,15 +116,6 @@ jest.mock('../services/firebase-backup/backup-base', () => ({
 /** The base's worker, as the main process asks it. */
 const mockWorkerRequest = jest.fn();
 
-/** C426 B: what the base would hand back at the window's start. */
-const mockAtStart = jest.fn(async (..._args: unknown[]) => ({
-    showFrenchContentOnly: false,
-}));
-jest.mock('../services/firebase-backup/backup-settings-mirror', () => ({
-    ...jest.requireActual('../services/firebase-backup/backup-settings-mirror'),
-    keepAppSettingsAtStart: (...args: unknown[]) => mockAtStart(...args),
-}));
-
 jest.mock('../services/database-worker-client', () => ({
     databaseWorkerClient: {
         request: (...args: unknown[]) => mockWorkerRequest(...args),
@@ -170,44 +133,6 @@ jest.mock('../services/firebase-backup/firebase-rest-client', () => {
         }
     }
     return { ...actual, FirebaseRestClient: TowardsTheFake };
-});
-
-/**
- * The listening's streams (3R-FIREBASE-ECOUTE-DIRECT): the fake Firebase
- * serves none (it answers JSON, the stream retries, and its GETs would
- * count as reads), so they open nowhere; the branch of each is kept, to see
- * that the app listens once ready. Each says at once what Firebase's first
- * event says, an empty branch: the sends wait for it
- * (3R-FIREBASE-ENVOI-SANS-ECRASER), never more.
- */
-const mockStreamBranches: string[] = [];
-jest.mock('../services/firebase-backup/firebase-stream-client', () => {
-    const actual = jest.requireActual<
-        typeof import('../services/firebase-backup/firebase-stream-client')
-    >('../services/firebase-backup/firebase-stream-client');
-    class NoStream extends actual.FirebaseStreamClient {
-        open(
-            _session: FirebaseSession,
-            path: readonly string[],
-            handlers: { onEvent: (event: string, data: string) => void }
-        ) {
-            mockStreamBranches.push(path[path.length - 1]);
-            let closed = false;
-            setTimeout(() => {
-                if (!closed)
-                    handlers.onEvent(
-                        'put',
-                        JSON.stringify({ path: '/', data: null })
-                    );
-            }, 0);
-            return {
-                close: (): void => {
-                    closed = true;
-                },
-            };
-        }
-    }
-    return { ...actual, FirebaseStreamClient: NoStream };
 });
 
 const NONE: BackupRestoreResult = {
@@ -332,7 +257,6 @@ describe('firebase-backup.events', () => {
         mockDataRoot = mkdtempSync(join(tmpdir(), 'aurora-firebase-events-'));
         mockBase = new MemoryQueue();
         mockBaseOpened = 0;
-        mockDatabaseGate = null;
         mockHandlers.clear();
         mockHandleCalls.length = 0;
         mockSent.length = 0;
@@ -346,7 +270,7 @@ describe('firebase-backup.events', () => {
         rmSync(mockDataRoot, { recursive: true, force: true });
     });
 
-    it('registers its ten commands once, even when asked twice', () => {
+    it('registers its seven commands once, even when asked twice', () => {
         events.registerFirebaseBackupEvents();
         expect(mockHandleCalls.sort()).toEqual(
             [
@@ -355,97 +279,11 @@ describe('firebase-backup.events', () => {
                 FIREBASE_BACKUP_READ_SETTINGS,
                 FIREBASE_BACKUP_CONNECT,
                 FIREBASE_BACKUP_DISCONNECT,
+                FIREBASE_BACKUP_RESTORE,
                 FIREBASE_BACKUP_SEND_NOW,
-                // 3R-FIREBASE-ANNULER-ENVOI-F5: « Annuler », its own command.
-                FIREBASE_BACKUP_CANCEL_SEND,
                 FIREBASE_BACKUP_STATUS,
-                // 3R-FIREBASE-CHANGER-MDP: « Changer le mot de passe ».
-                FIREBASE_BACKUP_CHANGE_PASSWORD,
-                // 3R-SAUVEGARDE-FICHIER-FIREBASE: the connection in the file.
-                FIREBASE_BACKUP_EXPORT_CONNECTION,
-                FIREBASE_BACKUP_IMPORT_CONNECTION,
             ].sort()
         );
-    });
-
-    // C426 B: only at the window's start does the settings command answer
-    // what the window must take.
-    it('the settings command answers what to take only at the window start', async () => {
-        mockAtStart.mockClear();
-        const settings = { theme: 'dark' };
-        await expect(
-            invoke(FIREBASE_BACKUP_APP_SETTINGS, settings)
-        ).resolves.toBeUndefined();
-        await expect(
-            invoke(FIREBASE_BACKUP_APP_SETTINGS, settings, 'yes')
-        ).resolves.toBeUndefined();
-        expect(mockAtStart).not.toHaveBeenCalled();
-        await expect(
-            invoke(FIREBASE_BACKUP_APP_SETTINGS, settings, true)
-        ).resolves.toEqual({ showFrenchContentOnly: false });
-        expect(mockAtStart).toHaveBeenCalledTimes(1);
-        expect(mockAtStart.mock.calls[0][1]).toBe(settings);
-    });
-
-    // 3R-FIREBASE-ANNULER-ENVOI-F5 (Hugo, 8 Dec 2026: « impossible
-    // d'annuler pendant l'envoie »): « Annuler » reaches the service on its
-    // own command, and never starts a send.
-    it('« Annuler » is wired: nothing to stop says so, and no send starts', async () => {
-        const answer = await invoke<FirebaseBackupAnswer>(
-            FIREBASE_BACKUP_CANCEL_SEND
-        );
-        expect(answer).toMatchObject({ ok: false, error: 'not-sending' });
-    });
-
-    it('« Changer le mot de passe » is wired: the demand reaches the service as it is', async () => {
-        const answer = await invoke<FirebaseBackupAnswer>(
-            FIREBASE_BACKUP_CHANGE_PASSWORD,
-            {}
-        );
-        expect(answer).toMatchObject({ ok: false, error: 'missing-fields' });
-        const same = await invoke<FirebaseBackupAnswer>(
-            FIREBASE_BACKUP_CHANGE_PASSWORD,
-            {
-                oldPassword: PASSWORD,
-                newPassword: PASSWORD,
-            }
-        );
-        expect(same).toMatchObject({ ok: false, error: 'same-password' });
-        const weak = await invoke<FirebaseBackupAnswer>(
-            FIREBASE_BACKUP_CHANGE_PASSWORD,
-            {
-                oldPassword: PASSWORD,
-                newPassword: 'abc',
-            }
-        );
-        expect(weak).toMatchObject({ ok: false, error: 'weak-password' });
-    });
-
-    it('« Changer le mot de passe » on a connected backup: a refused demand asks nothing of Firebase accounts', async () => {
-        await signIn(true);
-        await waitForState('ready');
-        // Only the account requests: a real change always signs in first;
-        // the sending in the background may still talk to the database.
-        const identity = (): number =>
-            fake.requests.filter((r) => r.path.startsWith('/identitytoolkit/'))
-                .length;
-        const before = identity();
-        expect(
-            await invoke<FirebaseBackupAnswer>(
-                FIREBASE_BACKUP_CHANGE_PASSWORD,
-                {}
-            )
-        ).toMatchObject({ ok: false, error: 'missing-fields' });
-        expect(
-            await invoke<FirebaseBackupAnswer>(
-                FIREBASE_BACKUP_CHANGE_PASSWORD,
-                {
-                    oldPassword: PASSWORD,
-                    newPassword: PASSWORD,
-                }
-            )
-        ).toMatchObject({ ok: false, error: 'same-password' });
-        expect(identity()).toBe(before);
     });
 
     it('without a backup: not configured, no base opened, no request at the start', async () => {
@@ -505,18 +343,8 @@ describe('firebase-backup.events', () => {
         mockBase = Object.assign(new MemoryQueue(), {
             localAccountIds: (): string[] => ids,
         });
-        mockStreamBranches.length = 0;
         await signIn(true);
         await waitForState('ready');
-        // Ready, the app listens (3R-FIREBASE-ECOUTE-DIRECT); its streams
-        // read nothing here: only the read-backs count below.
-        const listening = Date.now() + 3000;
-        while (
-            mockStreamBranches.indexOf('accounts') < 0 &&
-            Date.now() < listening
-        )
-            await new Promise((resolve) => setTimeout(resolve, 5));
-        expect(mockStreamBranches).toContain('accounts');
         const reads = (branch: string): number =>
             fake.requests.filter(
                 (r) => r.method === 'GET' && r.path.endsWith(`/${branch}.json`)
@@ -615,147 +443,18 @@ describe('firebase-backup.events', () => {
         expect(mockBase.marks.size).toBe(0);
     });
 
-    // 3R-FIREBASE-RESTAURER-COMMANDE-RETIREE (Hugo, 8 Dec 2026 at 08:24:
-    // « Pour moi fallait la supprimer »): the page lost its « Restaurer »
-    // button (C376 C); the command behind it goes too — every start reads
-    // Firebase back, and the other PCs are heard live.
-    it('has no « restore » command any more: nothing answers it', () => {
-        events.registerFirebaseBackupEvents();
-        expect(mockHandleCalls).not.toContain('FIREBASE_BACKUP:RESTORE');
-        expect(
-            mockHandleCalls.filter((channel) => /RESTORE$/.test(channel))
-        ).toEqual([]);
-    });
-
-    describe('the connection in the backup file (3R-SAUVEGARDE-FICHIER-FIREBASE)', () => {
-        const exported = () =>
-            invoke<FirebaseBackupFileConnection | null>(
-                FIREBASE_BACKUP_EXPORT_CONNECTION
-            );
-        const imported = (connection: unknown) =>
-            invoke<string>(FIREBASE_BACKUP_IMPORT_CONNECTION, connection);
-        const stored = (): Record<string, unknown> =>
-            JSON.parse(readFileSync(file(), 'utf8'));
-
-        /** Another PC: its own data folder, this app started on it. */
-        const newPc = (): string => {
-            const before = mockDataRoot;
-            events.stopFirebaseBackup();
-            mockDataRoot = mkdtempSync(join(tmpdir(), 'aurora-firebase-pc2-'));
-            mockHandlers.clear();
-            events = load();
-            events.registerFirebaseBackupEvents();
-            return before;
-        };
-
-        it('connects a new PC with nothing typed, on the same key, never the other PC id', async () => {
-            expect(await exported()).toBeNull();
-            await signIn(true);
-            await waitForState('ready');
-            const connection = await exported();
-            expect(connection).toMatchObject({
-                apiKey: fake.config.apiKey,
-                databaseUrl: fake.config.databaseUrl,
-                email: 'hugo@example.test',
-            });
-            expect(Buffer.from(connection?.key ?? '', 'base64')).toHaveLength(
-                32
-            );
-            expect(JSON.stringify(connection)).not.toContain(PASSWORD);
-            const firstId = stored()['deviceId'];
-            // As in the file: through JSON.
-            const inFile: FirebaseBackupFileConnection = JSON.parse(
-                JSON.stringify(connection)
-            );
-
-            const pc1 = newPc();
-            try {
-                expect(
-                    (await invoke<FirebaseBackupStatus>(FIREBASE_BACKUP_STATUS))
-                        .configured
-                ).toBe(false);
-                expect(await imported(inFile)).toBe('restored');
-                const status = await waitForState('ready');
-                expect(status).toMatchObject({
-                    configured: true,
-                    email: 'hugo@example.test',
-                    lastError: null,
-                });
-                expect((await exported())?.key).toBe(inFile.key);
-                expect(stored()['deviceId']).toEqual(expect.any(String));
-                expect(stored()['deviceId']).not.toBe(firstId);
-                // Sealed on this PC as a sign-in seals them.
-                const onDisk = readFileSync(file(), 'utf8');
-                expect(onDisk).not.toContain(inFile.session.refreshToken);
-                expect(onDisk).not.toContain(inFile.key);
-                mockBase.put(POSITION_KEY, 6161);
-                expect(
-                    await invoke<FirebaseBackupAnswer>(FIREBASE_BACKUP_SEND_NOW)
-                ).toMatchObject({ ok: true, error: null });
-                expect(JSON.stringify(fake.snapshot())).toContain('6161');
-            } finally {
-                rmSync(pc1, { recursive: true, force: true });
-            }
-        });
-
-        it('a PC connected keeps its own; a broken connection writes nothing', async () => {
-            await signIn(true);
-            await waitForState('ready');
-            const connection = await exported();
-            const before = readFileSync(file(), 'utf8');
-            const other = { ...connection, email: 'autre@example.test' };
-            expect(await imported(other)).toBe('kept');
-            expect(readFileSync(file(), 'utf8')).toBe(before);
-
-            const pc1 = newPc();
-            try {
-                const broken: unknown[] = [
-                    null,
-                    'text',
-                    [],
-                    { ...connection, key: 'abc' },
-                    { ...connection, key: Buffer.alloc(16).toString('base64') },
-                    { ...connection, apiKey: '' },
-                    { ...connection, session: undefined },
-                    {
-                        ...connection,
-                        session: { ...connection?.session, expiresAt: '1' },
-                    },
-                    {
-                        ...connection,
-                        session: { ...connection?.session, refreshToken: '' },
-                    },
-                ];
-                for (const value of broken)
-                    expect(await imported(value)).toBe('invalid');
-                expect(existsSync(file())).toBe(false);
-                expect(
-                    (await invoke<FirebaseBackupStatus>(FIREBASE_BACKUP_STATUS))
-                        .configured
-                ).toBe(false);
-            } finally {
-                rmSync(pc1, { recursive: true, force: true });
-            }
-        });
-
-        it('one waiting for its password takes the same backup only', async () => {
-            await signIn(true);
-            await waitForState('ready');
-            const connection = await exported();
-            // This PC knows the backup but lost its session and its key.
-            const waiting = { ...stored() };
-            delete waiting['session'];
-            delete waiting['key'];
-            writeFileSync(file(), JSON.stringify(waiting));
-            const id = waiting['deviceId'];
-            expect(
-                await imported({ ...connection, email: 'autre@example.test' })
-            ).toBe('kept');
-            expect(stored()).toEqual(waiting);
-            expect(await imported(connection)).toBe('restored');
-            expect(stored()['deviceId']).toBe(id);
-            expect((await waitForState('ready')).configured).toBe(true);
-        });
+    it('« Restaurer » reads Firebase back with a new engine, then sends again', async () => {
+        await signIn(true);
+        await waitForState('ready');
+        const reads = (): number =>
+            fake.requests.filter((request) => request.method === 'GET').length;
+        const before = reads();
+        const answer = await invoke<FirebaseBackupAnswer>(
+            FIREBASE_BACKUP_RESTORE
+        );
+        expect(answer).toMatchObject({ ok: true, error: null });
+        expect(reads()).toBeGreaterThan(before);
+        expect(answer.status.state).toMatch(/^(ready|sending)$/);
     });
 
     it('« Se déconnecter »: the engine stops, the file goes, the queue stays, the fields come back filled', async () => {
@@ -811,53 +510,6 @@ describe('firebase-backup.events', () => {
         expect(status.state).toBe('off');
     });
 
-    // 3R-FIREBASE-PAS-CONNECTE-COINCE (Hugo, 7 Dec 2026: « ça reste pas
-    // connecté jusqu'à ce que je relance l'application »): Aurora opened
-    // again while it closed keeps this process, its quit unfinished.
-    it('a window opened after the quit stopped the backup: it runs again, once the last send is over', async () => {
-        await signIn(true);
-        await waitForState('ready');
-        const openWindow = mockAppListeners.get('browser-window-created');
-        expect(openWindow).toBeDefined();
-        let releaseLocal: () => void = () => undefined;
-        const slowLocal = new Promise<void>((resolve) => {
-            releaseLocal = resolve;
-        });
-        const waiting = events.withFirebaseBackupBeforeQuit(slowLocal);
-        // The window comes during the last send: nothing starts before it ends.
-        openWindow?.();
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        mockBase.put(POSITION_KEY, 4321);
-        releaseLocal();
-        await waiting;
-        expect(JSON.stringify(fake.snapshot())).toContain('4321');
-        const started = await waitForState('ready');
-        expect(started.configured).toBe(true);
-        // The new engine sends what is written after.
-        mockBase.put(POSITION_KEY, 5555);
-        await invoke<FirebaseBackupAnswer>(FIREBASE_BACKUP_SEND_NOW);
-        expect(JSON.stringify(fake.snapshot())).toContain('5555');
-    });
-
-    it('a window opened once the teardown began, or with no quit: the backup is not started again', async () => {
-        await signIn(true);
-        await waitForState('ready');
-        const openWindow = mockAppListeners.get('browser-window-created');
-        // The first window of a start: the running backup is kept as it is.
-        openWindow?.();
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        expect(mockBaseOpened).toBe(1);
-        await events.withFirebaseBackupBeforeQuit(null);
-        events.stopFirebaseBackup();
-        openWindow?.();
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        const status = await invoke<FirebaseBackupStatus>(
-            FIREBASE_BACKUP_STATUS
-        );
-        expect(status.state).toBe('off');
-        expect(mockBaseOpened).toBe(1);
-    });
-
     it('outside Electron: nothing registers, nothing starts, nothing throws', async () => {
         mockOutsideElectron = true;
         try {
@@ -873,95 +525,5 @@ describe('firebase-backup.events', () => {
         } finally {
             mockOutsideElectron = false;
         }
-    });
-
-    /** The statuses pushed to the window so far, in order. */
-    const pushedStatuses = (): FirebaseBackupStatus[] =>
-        mockSent
-            .filter((sent) => sent.channel === FIREBASE_BACKUP_STATUS_CHANGED)
-            .map((sent) => sent.status as FirebaseBackupStatus);
-
-    /** The app started again: the same settings file, a new service. */
-    const restartApp = (): void => {
-        events.stopFirebaseBackup();
-        events = load();
-        events.registerFirebaseBackupEvents();
-    };
-
-    // 3R-FIREBASE-PAS-CONNECTE-AU-DEMARRAGE (Hugo, 6 Dec 2026, his two PCs):
-    // « Pas connecté » over « Connecté : <e-mail> » just after the start.
-    it('the start with a backup set, the base slow to open: never « off », then « ready » pushed', async () => {
-        await signIn(true);
-        await waitForState('ready');
-        let openDatabase: () => void = () => undefined;
-        mockDatabaseGate = new Promise<void>((resolve) => {
-            openDatabase = resolve;
-        });
-        restartApp();
-        mockSent.length = 0;
-        // The page opened before the start, then during it.
-        const early = await invoke<FirebaseBackupStatus>(
-            FIREBASE_BACKUP_STATUS
-        );
-        events.startFirebaseBackup();
-        const starting = await invoke<FirebaseBackupStatus>(
-            FIREBASE_BACKUP_STATUS
-        );
-        for (const status of [early, starting]) {
-            expect(status.state).not.toBe('off');
-            expect(status.configured).toBe(true);
-        }
-        openDatabase();
-        await waitForState('ready');
-        const pushed = pushedStatuses().map((status) => status.state);
-        expect(pushed).toContain('ready');
-        expect(pushed).not.toContain('off');
-    });
-
-    // 3R-FIREBASE-CONNEXION-SANS-RELANCE (Hugo, 6 Dec 2026 about 23:22, his
-    // capture): signed in over « Mot de passe à retaper (clé de
-    // chiffrement) », the card stayed there until a restart.
-    it('« Se connecter » over « Mot de passe à retaper »: the card ends on « À jour », without a restart', async () => {
-        await signIn(true);
-        await waitForState('ready');
-        events.stopFirebaseBackup();
-        // This PC lost its key: « Mot de passe à retaper ».
-        const stored = JSON.parse(readFileSync(file(), 'utf8')) as Record<
-            string,
-            unknown
-        >;
-        delete stored['key'];
-        writeFileSync(file(), JSON.stringify(stored));
-        restartApp();
-        events.startFirebaseBackup();
-        const before = await invoke<FirebaseBackupStatus>(
-            FIREBASE_BACKUP_STATUS
-        );
-        expect(before.state).toBe('needs-backup-key');
-        mockSent.length = 0;
-        const answer = await signIn(false);
-        const pushedBeforeAnswer = pushedStatuses().length;
-        expect(answer.ok).toBe(true);
-        expect(['restoring', 'ready', 'sending']).toContain(
-            answer.status.state
-        );
-        await waitForState('ready');
-        const pushed = pushedStatuses();
-        expect(pushed.map((s) => s.state)).toContain('ready');
-        // The card, as the window gets them: the pushes before the answer,
-        // the answer, then the pushes after.
-        const shown = [
-            ...pushed.slice(0, pushedBeforeAnswer),
-            answer.status,
-            ...pushed.slice(pushedBeforeAnswer),
-        ];
-        for (const status of shown) {
-            expect(status.state).not.toBe('needs-backup-key');
-            expect(status.state).not.toBe('off');
-        }
-        expect(shown[shown.length - 1]).toMatchObject({
-            configured: true,
-            state: 'ready',
-        });
     });
 });

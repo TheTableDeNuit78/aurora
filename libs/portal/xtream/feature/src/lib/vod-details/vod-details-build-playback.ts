@@ -1,7 +1,4 @@
-import {
-    providerVodMetadataOf,
-    readVideoNalLengthSize,
-} from '@iptvnator/portal/shared/data-access';
+import { providerVodMetadataOf } from '@iptvnator/portal/shared/data-access';
 import {
     resolveXtreamVodPlaybackSource,
     type XtreamPlaylistData,
@@ -13,7 +10,6 @@ import type {
     XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
 import { resolveXtreamVodPlaybackPresentation } from './vod-details-playback-presentation';
-import { knownDurationOf } from '../xtream-known-duration';
 
 /** What the route copy's playback is built from. */
 export interface VodPlaybackParts {
@@ -24,18 +20,12 @@ export interface VodPlaybackParts {
     readonly routeVodId: number | undefined;
     /** The ROUTE copy's row when resuming, else null. */
     readonly position: PlaybackPositionData | null;
-    /**
-     * The ROUTE copy's saved length, even without resuming (Play, Restart):
-     * the relay's last resort (3R-REPRISE-BANDEAU-ABSENT).
-     */
-    readonly savedLengthSeconds?: number;
 }
 
 /**
  * The playback the route copy resolves to, with the saved resume point when
- * `position` is given, and the length measured at a viewing before (the
- * resume row's, else `savedLengthSeconds`), else the provider's.
- * Null when the item carries no playable source or no playlist is current.
+ * `position` is given. Null when the item carries no playable source or no
+ * playlist is current.
  */
 export function buildXtreamVodPlayback(
     parts: VodPlaybackParts
@@ -61,27 +51,15 @@ export function buildXtreamVodPlayback(
     };
     // C329 a: the sound the provider's scan names.
     const audioCodec = providerVodMetadataOf(vodItem).audioCodec;
-    // 3R-DBZ-NAL-3-OCTETS: the picture's NAL length size the scan states.
-    const info: unknown = vodItem.info;
-    const videoNalLengthSize =
-        info && typeof info === 'object' && !Array.isArray(info)
-            ? readVideoNalLengthSize((info as { video?: unknown }).video)
-            : undefined;
-    // 3R-REPRISE-BANDEAU-ABSENT: the length measured at a viewing before
-    // (the resume row's, else the route row's: Play, Restart).
-    const knownDurationSeconds =
-        position?.durationSeconds ?? parts.savedLengthSeconds;
     return {
         streamUrl,
         title: presentation.title,
         thumbnail: presentation.posterUrl,
         ...(position ? { startTime: position.positionSeconds } : {}),
-        ...knownDurationOf(knownDurationSeconds, info),
         contentInfo,
         userAgent: playlist.userAgent,
         referer: playlist.referrer,
         origin: playlist.origin,
         ...(audioCodec ? { audioCodec } : {}),
-        ...(videoNalLengthSize ? { videoNalLengthSize } : {}),
     };
 }

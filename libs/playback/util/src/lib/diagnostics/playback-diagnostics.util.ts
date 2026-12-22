@@ -1,7 +1,6 @@
 import type {
     HlsPlaybackEvidence,
     MpegTsPlaybackEvidence,
-    NativePlaybackContext,
     NativePlaybackErrorInput,
     PlaybackDiagnostic,
     PlaybackDiagnosticCode,
@@ -33,34 +32,43 @@ export {
 const SOURCE_NOT_SUPPORTED_CODE = 4;
 const DECODE_ERROR_CODE = 3;
 const NETWORK_ERROR_CODE = 2;
+const NATIVE_ERROR_TYPE_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
 
 export function classifyNativePlaybackIssue(
     error: NativePlaybackErrorInput | null | undefined,
-    metadata: PlaybackSourceMetadata,
-    context: NativePlaybackContext = {}
+    metadata: PlaybackSourceMetadata
 ): PlaybackDiagnostic {
     const nativeErrorCode = error?.code;
     const nativeErrorMessage = error?.message || undefined;
+    const httpStatus = getNativeHttpStatus(error?.status);
+    const nativeErrorType = getNativeErrorType(error?.metadata?.errorType);
     const lowerNativeErrorMessage = nativeErrorMessage?.toLowerCase() ?? '';
+
+    if (httpStatus !== undefined) {
+        return createPlaybackDiagnostic({
+            code: DiagnosticCode.NetworkError,
+            source: DiagnosticSource.Native,
+            metadata,
+            nativeErrorCode,
+            nativeErrorMessage,
+            httpStatus,
+            nativeErrorType,
+        });
+    }
 
     if (nativeErrorCode === NETWORK_ERROR_CODE) {
         // Native MediaError details are often opaque for browser security
         // failures. Only classify browser access when the runtime exposes a
         // concrete CORS/mixed-content/CSP-style message.
-        const browserAccess = isBrowserAccessFailure(lowerNativeErrorMessage);
         return createPlaybackDiagnostic({
-            code: browserAccess
+            code: isBrowserAccessFailure(lowerNativeErrorMessage)
                 ? DiagnosticCode.BrowserAccessError
                 : DiagnosticCode.NetworkError,
             source: DiagnosticSource.Native,
             metadata,
             nativeErrorCode,
             nativeErrorMessage,
-            // 3R-SAUT-BLOQUE-SANS-MESSAGE-F4: a jump in a film this app read,
-            // its provider answering 403 or 502, or cutting each connection
-            // (Chromium gives up after 31 s): it stopped coming, as for a 4.
-            sourceReadBefore:
-                !browserAccess && context.sourceReadBefore === true,
+            nativeErrorType,
         });
     }
 
@@ -71,29 +79,20 @@ export function classifyNativePlaybackIssue(
             metadata,
             nativeErrorCode,
             nativeErrorMessage,
+            nativeErrorType,
         });
     }
 
-    // 3R-DIAG-CONTENEUR-PAR-EXTENSION-F5: Chromium says « not supported » (4)
-    // for a server refusing the connection as for a container it cannot read
-    // (measured in Aurora's Electron 43 on 10 Dec 2026: a refused .mkv and an
-    // unreadable one both give 4 — `notes/fenetre-4-travail/nuit-10dec/
-    // lecteur-mkv/mesure-chromium`). A source this app already read is a
-    // container the browser reads: what failed is fetching it again.
     if (nativeErrorCode === SOURCE_NOT_SUPPORTED_CODE) {
-        const readBefore = context.sourceReadBefore === true;
         return createPlaybackDiagnostic({
-            code: readBefore
-                ? DiagnosticCode.NetworkError
-                : isLikelyContainerIssue(metadata)
-                  ? DiagnosticCode.UnsupportedContainer
-                  : DiagnosticCode.UnknownPlaybackError,
+            code: isLikelyContainerIssue(metadata)
+                ? DiagnosticCode.UnsupportedContainer
+                : DiagnosticCode.UnknownPlaybackError,
             source: DiagnosticSource.Native,
             metadata,
             nativeErrorCode,
             nativeErrorMessage,
-            sourceReadBefore: readBefore,
-            sourceAnsweredEmpty: context.sourceAnsweredEmpty === true,
+            nativeErrorType,
         });
     }
 
@@ -103,30 +102,8 @@ export function classifyNativePlaybackIssue(
         metadata,
         nativeErrorCode,
         nativeErrorMessage,
+        nativeErrorType,
     });
-}
-
-/**
- * 3R-SAUT-BLOQUE-SANS-MESSAGE-F4: a film that played, stuck without a byte
- * for `stalledSeconds` while it wanted to play — after a jump, or once what it
- * held ran out. A provider that refuses or cuts each connection leaves
- * Chromium retrying without ever an error (measured in Aurora's Electron 43
- * on 10 Dec 2026: `notes/fenetre-4-travail/nuit-10dec/lecteur-mkv/
- * mesure-chromium`): the source this app already read stopped coming.
- */
-export function classifyNativePlaybackStall(
-    metadata: PlaybackSourceMetadata,
-    stalledSeconds: number
-): PlaybackDiagnostic {
-    return {
-        ...createPlaybackDiagnostic({
-            code: DiagnosticCode.NetworkError,
-            source: DiagnosticSource.Native,
-            metadata,
-            sourceReadBefore: true,
-        }),
-        stalledSeconds,
-    };
 }
 
 export function classifyHlsPlaybackIssue(
@@ -193,11 +170,10 @@ export function createPlaybackDiagnostic(options: {
     readonly nativeErrorCode?: number;
     readonly nativeErrorMessage?: string;
     readonly httpStatus?: number;
+    readonly nativeErrorType?: string;
     readonly hls?: HlsPlaybackEvidence;
     readonly mpegTs?: MpegTsPlaybackEvidence;
     readonly shaka?: ShakaPlaybackEvidence;
-    readonly sourceReadBefore?: boolean;
-    readonly sourceAnsweredEmpty?: boolean;
 }): PlaybackDiagnostic {
     const {
         code,
@@ -208,11 +184,10 @@ export function createPlaybackDiagnostic(options: {
         nativeErrorCode,
         nativeErrorMessage,
         httpStatus,
+        nativeErrorType,
         hls,
         mpegTs,
         shaka,
-        sourceReadBefore,
-        sourceAnsweredEmpty,
     } = options;
 
     return {
@@ -232,11 +207,10 @@ export function createPlaybackDiagnostic(options: {
         nativeErrorCode,
         nativeErrorMessage,
         httpStatus,
+        nativeErrorType,
         hls,
         mpegTs,
         shaka,
-        ...(sourceReadBefore ? { sourceReadBefore: true as const } : {}),
-        ...(sourceAnsweredEmpty ? { sourceAnsweredEmpty: true as const } : {}),
     };
 }
 
@@ -264,6 +238,22 @@ function getMpegTsPlaybackDiagnosticCode(
         default:
             return DiagnosticCode.UnknownPlaybackError;
     }
+}
+
+function getNativeHttpStatus(status: unknown): number | undefined {
+    return typeof status === 'number' &&
+        Number.isInteger(status) &&
+        status >= 400 &&
+        status <= 599
+        ? status
+        : undefined;
+}
+
+function getNativeErrorType(errorType: unknown): string | undefined {
+    return typeof errorType === 'string' &&
+        NATIVE_ERROR_TYPE_PATTERN.test(errorType)
+        ? errorType
+        : undefined;
 }
 
 function hasCodecs(metadata: PlaybackSourceMetadata): boolean {

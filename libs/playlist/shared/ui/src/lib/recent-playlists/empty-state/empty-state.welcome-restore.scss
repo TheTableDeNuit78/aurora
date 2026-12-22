@@ -61,43 +61,10 @@
 // shorter than what it holds: in a low window (681 px), the screen grows
 // and the page scrolls, so its backup line stays inside it
 // (3B-SAUVEGARDE-1ER-ECRAN), never past its bottom.
-// #2162 (Hugo, 7 Dec 2026 at 17:19: « il prend pas toute la fenetre »): it
-// takes the whole room its page gives, across and down, and sits in its
-// middle — on Comptes it shrank to its own 1200 px at the left edge, and on
-// both pages it hung at the top of a tall window. Taller than the room, it
-// still grows to what it holds (min-height) and runs down from the top, the
-// page scrolling as before; `safe` keeps the top in view should that change.
-:host(.empty-state-host--welcome) {
-    display: flex;
-    flex-direction: column;
-}
-
 .empty-state.welcome-dashboard,
 .empty-state.welcome-sources {
-    flex: 1 0 auto;
-    width: 100%;
     align-items: stretch;
-    justify-content: safe center;
+    justify-content: flex-start;
     text-align: left;
     min-height: min-content;
-}
-
-// T-TEL-PREMIER-LANCEMENT: on a phone held upright (the shell's
-// `TOUCH_PHONE_MEDIA`, written out). The PC keeps all it has above.
-@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
-    // Taller than the screen there, the welcome scrolls in its own box:
-    // the Accueil's empty page, as high as its frame, clips what overflows it
-    // (`workspace-dashboard-rails.component.scss`, `overflow: hidden`), so the
-    // checks, the French box and the lock stay in reach above the bottom bar.
-    :host(.empty-state-host--welcome) {
-        min-height: 0;
-        overflow-y: auto;
-    }
-
-    // No « Tu as une sauvegarde ? »: its link leads to Settings → Backup,
-    // which the phone does not have (that section is hidden there and its
-    // address falls back to « Général »).
-    .welcome-restore {
-        display: none;
-    }
 }

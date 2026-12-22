@@ -15,9 +15,7 @@ export const HISTORY_TODAY_KEY = 'WORKSPACE.HISTORY.TODAY';
 export const HISTORY_YESTERDAY_KEY = 'WORKSPACE.HISTORY.YESTERDAY';
 
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
-const dayYearFormats = new Map<string, Intl.DateTimeFormat>();
 const timeFormats = new Map<string, Intl.DateTimeFormat>();
-const timeYearFormats = new Map<string, Intl.DateTimeFormat>();
 
 /**
  * Formatters are kept, one per language: building one per row costs about
@@ -47,57 +45,19 @@ function dayKey(date: Date): string {
     return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
 }
 
-/**
- * A date of another year says its year, one of this year does not (Hugo,
- * 8 Dec 2026 at 02:31: « ajoute l'année seulement quand ce n'est pas l'année
- * en cours »): « samedi 28 novembre » would otherwise name two days a year
- * apart alike.
- */
-function otherYear(date: Date, now: Date): boolean {
-    return date.getFullYear() !== now.getFullYear();
-}
-
-/**
- * « 5 nov., 19:26 » — « 14 déc. 2025, 20:41 » in another year: when the row
- * was opened, never how long it was watched.
- */
+/** « 5 nov., 19:26 »: when the row was opened, never how long it was watched. */
 export function historyRowTime(
     viewedAt: string | undefined,
-    language: string,
-    now: Date = new Date()
+    language: string
 ): string {
     const date = readDate(viewedAt);
     if (!date) return '';
-    return otherYear(date, now)
-        ? kept(timeYearFormats, language, {
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-          }).format(date)
-        : kept(timeFormats, language, {
-              day: 'numeric',
-              month: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
-          }).format(date);
-}
-
-/** « mardi 17 novembre » — « dimanche 14 décembre 2025 » in another year. */
-function dayTitle(date: Date, language: string, now: Date): string {
-    return otherYear(date, now)
-        ? kept(dayYearFormats, language, {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-          }).format(date)
-        : kept(dayFormats, language, {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-          }).format(date);
+    return kept(timeFormats, language, {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+    }).format(date);
 }
 
 /**
@@ -139,7 +99,11 @@ export function groupHistoryByDay(
                   : null,
         title:
             date && key !== today && key !== yesterday
-                ? dayTitle(date, language, now)
+                ? kept(dayFormats, language, {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                  }).format(date)
                 : null,
         items: rows,
     }));

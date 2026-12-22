@@ -8,7 +8,6 @@ import {
     normalizeXtreamCategories,
     type XtreamCategoryInput,
 } from './category.operations';
-import { contentPatchWriter, type ContentPatch } from './content-patch-writer';
 import { toXtreamContentValue } from './content.operations';
 import {
     reconcileCompletedFavoriteCatalog,
@@ -24,9 +23,8 @@ import {
     importXtreamCatalogFirst,
     isNeverImportedStatus,
 } from './xtream-catalog-first-import';
-import { emptyResult, newestAddedIds } from './xtream-catalog-sync-result';
+import { emptyResult } from './xtream-catalog-sync-result';
 import { forgetXtreamDetailAnswersFor } from './xtream-detail-answers.operations';
-import { hasCatalogTitles } from './titles-of-his';
 import { keepHistoryRecovery } from './xtream-history-recovery';
 import {
     normalizeXtreamContentValues,
@@ -79,6 +77,8 @@ type KeptRow = {
     tvArchiveDuration: number | null;
     directSource: string | null;
 };
+
+type ContentPatch = Partial<typeof schema.content.$inferInsert>;
 
 // Moved out for the file's length (3B-COMPTE-NEUF-PREPARE), still given here.
 export { emptyResult };
@@ -232,12 +232,8 @@ export async function syncXtreamCatalog(
         )
         .all() as KeptRow[];
     // 3B-COMPTE-NEUF-PREPARE: a catalog no import ever filled — an account
-    // restored by its backup, added by the phone, or taken back from a copy
-    // with the titles of his favorites alone — is written whole, here.
-    if (
-        isNeverImportedStatus(status) &&
-        (kept.length === 0 || !(await hasCatalogTitles(db, playlistId, type)))
-    ) {
+    // restored by its backup, added by the phone — is written whole, here.
+    if (kept.length === 0 && isNeverImportedStatus(status)) {
         const written = await importXtreamCatalogFirst(
             db,
             playlistId,
@@ -396,19 +392,21 @@ export async function syncXtreamCatalog(
     result.removed = removed.length;
     if (historyKept > 0) result.historyKept = historyKept;
 
-    // 3. The rows changed: the provider's columns only, one prepared
-    // statement per set of columns (3R-ACTUALISER-PREPARE-PAR-LIGNE-REGRESSION-F1).
+    // 3. The rows changed: the provider's columns only.
     const renamedTitles: number[] = [];
     const patches = pairs.flatMap(({ row, value }) => {
         const patch = xtreamProviderPatch(row, value, type);
         if (patch?.title !== undefined) renamedTitles.push(row.xtreamId);
         return patch ? [{ id: row.id, patch }] : [];
     });
-    const writePatch = contentPatchWriter(db);
     for (const chunk of chunkValues(patches, CONTENT_ROWS_PER_TRANSACTION)) {
         await checkpointOperation(control);
-        db.transaction(() => {
-            for (const { id, patch } of chunk) writePatch(id, patch);
+        db.transaction((tx) => {
+            for (const { id, patch } of chunk)
+                tx.update(schema.content)
+                    .set(patch)
+                    .where(eq(schema.content.id, id))
+                    .run();
         });
     }
     result.updated = patches.length;
@@ -416,9 +414,6 @@ export async function syncXtreamCatalog(
     // 4. The new rows, as an import writes them.
     if (added.length > 0) await writeXtreamContentValues(db, added, control);
     result.added = added.length;
-    // The « Nouveautés » page reads them (3R-NOUVEAUTES-ECRAN); a channel never.
-    if (type !== 'live' && added.length > 0)
-        result.addedIds = newestAddedIds(added);
 
     // 5. The categories gone, now empty of the rows that moved away.
     const goneCategories = keptCategories

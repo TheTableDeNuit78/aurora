@@ -8,13 +8,6 @@ import {
     hasValidBackupEntryData,
     hasValidBackupSettings,
 } from './playlist-backup-validation';
-import {
-    backupSettingsPayload,
-    firebaseConnectionForBackup,
-    mirrorRestoredSettings,
-    restorableSettings,
-    restoreFirebaseConnection,
-} from './playlist-backup-settings';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PlaylistsService } from './playlists.service';
@@ -51,7 +44,6 @@ import {
     XtreamPendingRestoreState,
     createRandomId,
     XtreamBackupHiddenCategory,
-    type FirebaseBackupFileRestore,
 } from '@iptvnator/shared/interfaces';
 
 export interface PlaylistBackupExportPayload {
@@ -66,12 +58,6 @@ export interface PlaylistBackupImportSummary {
     skipped: number;
     failed: number;
     errors: string[];
-    /**
-     * 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1 (C549 A): what Electron did with the
-     * file's Firebase connection; absent when the file had none (or there is
-     * no Electron). The card of a PC not connected yet says why it still is.
-     */
-    firebase?: FirebaseBackupFileRestore;
 }
 
 export class PlaylistBackupError extends Error {
@@ -143,9 +129,6 @@ export class PlaylistBackupService {
                     : entry;
             })
         );
-        // 3R-SAUVEGARDE-FICHIER-FIREBASE: the Firebase connection, when
-        // Electron has one.
-        const firebase = await firebaseConnectionForBackup();
         const now = new Date();
         const exportedAt = now.toISOString();
         const manifest: PlaylistBackupManifestV1 = {
@@ -154,7 +137,6 @@ export class PlaylistBackupService {
             exportedAt,
             includeSecrets: true,
             ...(settings ? { settings } : {}),
-            ...(firebase ? { firebase } : {}),
             playlists: playlistEntries,
         };
 
@@ -300,11 +282,6 @@ export class PlaylistBackupService {
                 );
             }
         }
-
-        // 3R-SAUVEGARDE-FICHIER-FIREBASE: last, once the accounts are here —
-        // the backup's start reads Firebase back into them.
-        const firebase = await restoreFirebaseConnection(manifest.firebase);
-        if (firebase !== undefined) summary.firebase = firebase;
 
         return summary;
     }
@@ -638,11 +615,15 @@ export class PlaylistBackupService {
     }
 
     private buildSettingsPayload(): PlaylistBackupSettings | undefined {
-        const settings = this.settingsStore.getSettings();
-        return backupSettingsPayload(
-            settings,
-            this.normalizeSettingsUrls(settings.epgUrl ?? [])
+        const epgUrls = this.normalizeSettingsUrls(
+            this.settingsStore.getSettings().epgUrl ?? []
         );
+
+        if (epgUrls.length === 0) {
+            return undefined;
+        }
+
+        return { epgUrls };
     }
 
     private parseManifest(json: string): PlaylistBackupManifestV1 {
@@ -1095,21 +1076,14 @@ export class PlaylistBackupService {
         }
 
         const existingSettings = this.settingsStore.getSettings();
-        // Every other setting, checked before the one write.
-        const restored = await restorableSettings(
-            settings.values,
-            existingSettings
-        );
         const mergedEpgUrls = this.mergeUrls(
             settings.epgUrls,
             existingSettings.epgUrl ?? []
         );
 
         await this.settingsStore.updateSettings({
-            ...restored,
             epgUrl: mergedEpgUrls,
         });
-        await mirrorRestoredSettings(restored, this.settingsStore);
     }
 
     private async restoreXtreamEntry(

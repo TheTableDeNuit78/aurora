@@ -1,5 +1,4 @@
 import type { BackupItemKey, BackupKind } from '@iptvnator/shared/database';
-import { categoryHeldByTwin } from './backup-category-twins';
 import { backupPath } from './backup-sender';
 
 /**
@@ -23,12 +22,6 @@ import { backupPath } from './backup-sender';
  *   come back to life in Firebase, against another device's deletion.
  * - Accounts are compared opened (each seal has its own random iv): their
  *   place holds the account `restoreBackup` opened, without its id.
- * - A category with no place of its own that a twin — another account of
- *   its provider — holds alike gets no mark (3R-CATEGORIES-FR-CACHEES, C406
- *   B): the read-back gave it from that twin, and sent again from here it
- *   was a choice of this PC dated now, the newest of the provider once the
- *   twin's account was deleted (45 hidden on the account Hugo added again,
- *   7 Dec 2026 at 20:16).
  */
 
 /** A place read back from Firebase; an account's `v` is opened, without `id`. */
@@ -122,19 +115,12 @@ export function sameBackupValue(
  */
 export function backupItemsToResend(input: BackupVerifyInput): BackupItemKey[] {
     const out: BackupItemKey[] = [];
-    const heldByTwin = categoryHeldByTwin(input.places);
     for (const item of input.keys) {
         const path = backupPath(item);
         if (path === null) continue;
         const place = input.places.get(path);
         if (place === undefined) {
-            const local = input.readItem(item);
-            if (
-                local !== null &&
-                !heldByTwin(path, (value) =>
-                    sameBackupValue(item.kind, local, value)
-                )
-            )
+            if (input.readItem(item) !== null)
                 out.push({ kind: item.kind, key: item.key });
             continue;
         }

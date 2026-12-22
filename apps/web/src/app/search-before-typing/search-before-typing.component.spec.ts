@@ -20,11 +20,6 @@ import {
     CATALOG_LIST_SEARCH,
     RECENT_SEARCHES_STORAGE_KEY,
 } from '@iptvnator/portal/shared/util';
-import {
-    WAITED_SEARCHES_STORAGE_KEY,
-    WaitedSearchesService,
-} from '@iptvnator/portal/shared/data-access';
-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { SearchBeforeTypingComponent } from './search-before-typing.component';
 import type { TonightChannel } from './tonight-on-favorites.model';
 import {
@@ -95,12 +90,7 @@ describe('SearchBeforeTypingComponent', () => {
         'xtreams'
     );
     const downloads = signal<unknown[]>([]);
-    const runtime = {
-        supportsDownloads: true,
-        supportsXtreamSqliteDataSource: false,
-    };
-    /** The account's search, for « Tu attends » (idea 15). */
-    const dataSource = { searchContent: jest.fn() };
+    const runtime = { supportsDownloads: true };
     const positions = new Map<number, PlaybackPositionData>();
     const favouriteChannels = signal<DashboardFavoriteItem[]>([]);
     /** The bar's loupe, lent by the shell. */
@@ -165,8 +155,6 @@ describe('SearchBeforeTypingComponent', () => {
         activeProvider.set('xtreams');
         downloads.set([]);
         runtime.supportsDownloads = true;
-        runtime.supportsXtreamSqliteDataSource = false;
-        dataSource.searchContent.mockResolvedValue([]);
         positions.clear();
         favouriteChannels.set([]);
         tonightGuides.load.mockResolvedValue([]);
@@ -196,7 +184,6 @@ describe('SearchBeforeTypingComponent', () => {
                     provide: AccountCategoryNamesService,
                     useValue: { names: categoryNames },
                 },
-                { provide: XTREAM_DATA_SOURCE, useValue: dataSource },
             ],
         });
         const translate = TestBed.inject(TranslateService);
@@ -224,14 +211,6 @@ describe('SearchBeforeTypingComponent', () => {
                         TONIGHT_IN_HOURS_MINUTES:
                             'dans {{hours}} h {{minutes}}',
                     },
-                    WAIT: {
-                        TITLE: 'Tu attends',
-                        TERM: '« {{term}} »',
-                        SINCE: 'depuis le {{day}}',
-                        ARRIVED_BADGE: 'Arrivé',
-                        STOP: 'Ne plus attendre',
-                        STOP_LABEL: 'Ne plus attendre « {{term}} »',
-                    },
                 },
             },
         });
@@ -249,28 +228,27 @@ describe('SearchBeforeTypingComponent', () => {
             'FR - ONDE 7 HEVC',
             'https://logo.example.test/onde7.png'
         );
-        let guides: TonightChannel[];
+        const guides: TonightChannel[] = [
+            {
+                id: tonightChannelId(rivage),
+                name: rivage.title,
+                logo: null,
+                programmes: [
+                    { title: 'Le Bal des Lucioles', startMs: at(23, 15) },
+                    { title: 'Trois Lunes', startMs: at(21, 5) },
+                ],
+            },
+            {
+                id: tonightChannelId(onde),
+                name: onde.title,
+                logo: 'https://logo.example.test/onde7.png',
+                programmes: [
+                    { title: 'Les Cartographes', startMs: at(22, 40) },
+                ],
+            },
+        ];
 
         beforeEach(() => {
-            guides = [
-                {
-                    id: tonightChannelId(rivage),
-                    name: rivage.title,
-                    logo: null,
-                    programmes: [
-                        { title: 'Le Bal des Lucioles', startMs: at(23, 15) },
-                        { title: 'Trois Lunes', startMs: at(21, 5) },
-                    ],
-                },
-                {
-                    id: tonightChannelId(onde),
-                    name: onde.title,
-                    logo: 'https://logo.example.test/onde7.png',
-                    programmes: [
-                        { title: 'Les Cartographes', startMs: at(22, 40) },
-                    ],
-                },
-            ];
             jest.useFakeTimers({ now: at(19, 5) });
             favouriteChannels.set([rivage, onde]);
             tonightGuides.load.mockResolvedValue(guides);
@@ -453,114 +431,6 @@ describe('SearchBeforeTypingComponent', () => {
         expect(relaunched).toEqual([]);
     });
 
-    describe('« Tu attends » (4-15, idea 15)', () => {
-        function waits(): void {
-            localStorage.setItem(
-                WAITED_SEARCHES_STORAGE_KEY,
-                JSON.stringify([
-                    {
-                        term: 'dune',
-                        playlistId: 'acc-1',
-                        types: ['movie'],
-                        excludeHidden: false,
-                        since: at(9),
-                        arrived: { at: at(10), title: 'Dune 2', count: 1 },
-                        seen: false,
-                    },
-                    {
-                        term: 'orbite',
-                        playlistId: 'acc-1',
-                        types: ['movie', 'series'],
-                        excludeHidden: true,
-                        since: at(8),
-                    },
-                    {
-                        term: 'autre',
-                        playlistId: 'acc-2',
-                        types: ['movie'],
-                        excludeHidden: false,
-                        since: at(7),
-                    },
-                ])
-            );
-        }
-
-        it('lists the account’s waited searches with their day, « Arrivé » and the title for one that arrived', () => {
-            waits();
-            const host = render();
-
-            expect(texts(host, '#search-waited-title')).toEqual(['Tu attends']);
-            expect(texts(host, '[data-test-id="search-waited-open"]')).toEqual([
-                'Arrivé Dune 2',
-                '« orbite » depuis le 20 nov.',
-            ]);
-            expect(
-                host
-                    .querySelector('[data-test-id="search-waited-remove"]')
-                    ?.getAttribute('aria-label')
-            ).toBe('Ne plus attendre « dune »');
-        });
-
-        it('a line searches its term again — an arrival then seen —, its × stops waiting', () => {
-            waits();
-            const host = render();
-            const relaunched: string[] = [];
-            fixture.componentInstance.relaunch.subscribe((term) =>
-                relaunched.push(term)
-            );
-            const waited = TestBed.inject(WaitedSearchesService);
-
-            host.querySelector<HTMLButtonElement>(
-                '[data-test-id="search-waited-open"]'
-            )?.click();
-            expect(relaunched).toEqual(['dune']);
-            expect(waited.find('acc-1', 'dune')?.seen).toBe(true);
-
-            host.querySelectorAll<HTMLButtonElement>(
-                '[data-test-id="search-waited-remove"]'
-            )[1]?.click();
-            fixture.detectChanges();
-            expect(texts(host, '[data-test-id="search-waited-row"]')).toEqual([
-                'Arrivé Dune 2',
-            ]);
-            expect(waited.find('acc-1', 'orbite')).toBeUndefined();
-            expect(waited.find('acc-2', 'autre')).toBeDefined();
-        });
-
-        it('nothing waited on this account: no « Tu attends »', () => {
-            const host = render();
-            expect(
-                host.querySelector('[data-test-id="search-waited"]')
-            ).toBeNull();
-        });
-
-        it('on the PC, the search opened runs the account’s waited searches again, as they were made', async () => {
-            runtime.supportsXtreamSqliteDataSource = true;
-            waits();
-            dataSource.searchContent.mockResolvedValue([
-                { title: 'Orbite', type: 'movie' },
-            ]);
-            const host = render();
-            await settle();
-            fixture.detectChanges();
-
-            expect(dataSource.searchContent.mock.calls).toEqual([
-                ['acc-1', 'orbite', ['movie', 'series'], true],
-            ]);
-            expect(texts(host, '[data-test-id="search-waited-open"]')).toEqual([
-                'Arrivé Dune 2',
-                'Arrivé Orbite',
-            ]);
-        });
-
-        it('off the PC, nothing runs', async () => {
-            waits();
-            render();
-            await settle();
-            expect(dataSource.searchContent).not.toHaveBeenCalled();
-        });
-    });
-
     it('lists what was begun, three at most, with its track and the time left, and no count beside the title', () => {
         continueWatching.set([
             recentItem(1, 'Sous la Glace', 'movie'),
@@ -655,13 +525,10 @@ describe('SearchBeforeTypingComponent', () => {
                     )?.textContent ?? null
             )
         ).toEqual(['FR', 'FR', 'DE']);
-        // Read at once: the Search never waits for the home page's rows,
-        // which it never reads (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1).
         expect(countriesApart).toHaveBeenCalledWith(
             'acc-1',
             expect.any(String),
-            'series',
-            true
+            'series'
         );
     });
 

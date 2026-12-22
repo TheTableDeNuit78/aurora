@@ -7,10 +7,10 @@ import type {
     WebVideoTimeline,
 } from '../player-controls/web-video-controls.adapter';
 import { pickExternalSubtitleFile } from './web-video-external-subtitles';
+import { WebVideoSourceStats } from './web-video-source-stats';
 import { WebVideoSubtitleStyle } from './web-video-subtitle-style';
 import {
     type WebVideoControlsSource,
-    type WebVideoFilmAudio,
     type WebVideoFilmSubtitleDelay,
     WebVideoSourceTracks,
 } from './web-video-source-tracks';
@@ -31,23 +31,13 @@ export interface WebVideoSourceControlsBridgeConfig {
     filmSubtitles?: WebVideoFilmSubtitleDelay & {
         readonly state: () => PlayerFilmSubtitlesState | null;
         readonly load: () => void;
-        /**
-         * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the lines the PC read for the phone
-         * before the relay; `choose` relays the film with that one shown.
-         */
-        readonly lines?: () => PlayerTrack[];
-        readonly choose?: (index: number) => void;
     };
-    /**
-     * C416 A: the film's sounds the PC reads for the phone; `list` asks it
-     * when ⚙ opens.
-     */
-    filmAudio?: WebVideoFilmAudio & { readonly list: () => void };
 }
 
 export class WebVideoSourceControlsBridge {
     private readonly config: WebVideoSourceControlsBridgeConfig;
     private readonly tracks: WebVideoSourceTracks;
+    private readonly sourceStats = new WebVideoSourceStats();
     private readonly subtitleStyle = new WebVideoSubtitleStyle();
     private attached = false;
     private destroyed = false;
@@ -59,15 +49,6 @@ export class WebVideoSourceControlsBridge {
             showCaptions: config.showCaptions,
             refresh: () => this.config.adapter.refresh(),
             filmSubtitles: config.filmSubtitles,
-            filmAudio: config.filmAudio,
-            // 3R-SOUS-TITRES-FICHIER-FILM-RELAYE-DECALES-F5: a loaded file
-            // follows the relay's start, as the film's own lines do.
-            ...(config.timeline
-                ? {
-                      timelineOffset: () =>
-                          config.timeline?.()?.offsetSeconds ?? 0,
-                  }
-                : {}),
         });
     }
 
@@ -94,17 +75,10 @@ export class WebVideoSourceControlsBridge {
             getQualityLevels: () => this.tracks.getQualityLevels(),
             setQualityLevel: (id) => this.tracks.setQualityLevel(id),
             isAutoQualityEnabled: () => this.tracks.isAutoQualityEnabled(),
+            getEngineStats: () => this.sourceStats.read(),
             timeline: () => this.config.timeline?.() ?? null,
             getFilmSubtitles: () => this.config.filmSubtitles?.state() ?? null,
             loadFilmSubtitles: () => this.config.filmSubtitles?.load(),
-            getFilmSubtitleLines: () =>
-                this.config.filmSubtitles?.lines?.() ?? [],
-            chooseFilmSubtitle: (index) => {
-                // Never two subtitles: the one shown goes off first.
-                this.setSubtitleTrack(-1);
-                this.config.filmSubtitles?.choose?.(index);
-            },
-            listFilmTracks: () => this.config.filmAudio?.list(),
         });
         this.attached = true;
     }
@@ -115,6 +89,7 @@ export class WebVideoSourceControlsBridge {
         }
 
         this.tracks.setSource(source);
+        this.sourceStats.setSource(source);
         this.config.adapter.refresh();
     }
 
@@ -133,6 +108,7 @@ export class WebVideoSourceControlsBridge {
         }
 
         this.tracks.clearSource();
+        this.sourceStats.setSource(null);
         this.config.adapter.refresh();
     }
 

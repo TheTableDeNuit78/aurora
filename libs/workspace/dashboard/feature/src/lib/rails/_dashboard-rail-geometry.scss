@@ -174,7 +174,7 @@ $scrollbar-size: 16px;
 // The old Aurora's `.chaineCard`: one row, a filled card with no border.
 // IPTVnator's live progress row is not shown there. Its 224px held the
 // padding (`* { box-sizing: border-box }` there): without it, the card was
-// 252px (e2e dashboard-rail-focus, 21 Nov 2026).
+// 252px (e2e dashboard-channel-card, 21 Nov 2026).
 @mixin channel-card-box {
     padding: 12px 14px;
     border: 0;
@@ -218,44 +218,6 @@ $scrollbar-size: 16px;
 @mixin channel-now-type {
     font-size: $channel-now-font-size;
     line-height: $channel-now-line-height;
-}
-
-// ── A phone held upright (3R-TEL-ACCUEIL-F5) ───────────────────────────────
-// Its mock (`notes/maquettes-appareils/maquettes/accueil.html`; `.rangee`,
-// `.rang`, `.carte-reprendre` and `.tuile-chaine` of `appareils.css`): 112px
-// posters, 252px resume cards, 152px channel tiles, 12px between the cards
-// and under a row's head; the rows run to the screen's edges, with no
-// scrollbar. The posters keep their title under them and their language at
-// the bottom right, as on the PC (C265 a). The query is the shell's
-// `TOUCH_PHONE_MEDIA` (`libs/workspace/shell/util/src/lib/touch-phone.ts`),
-// which this library cannot import.
-$phone-media: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
-$phone-stack-gap: 12px;
-$phone-card-gap: 12px;
-$phone-poster-width: 112px;
-$phone-resume-width: 252px;
-$phone-channel-width: 152px;
-// Under the cards: the mock's 2px, no scrollbar room.
-$phone-track-foot: 2px;
-
-@mixin phone-host-tokens {
-    --rail-card-width: #{$phone-poster-width};
-    --rail-gap: #{$phone-card-gap};
-}
-
-@mixin phone-channel-track-tokens {
-    --rail-card-width: #{$phone-channel-width};
-    --rail-gap: #{$phone-card-gap};
-}
-
-/// The row runs to the screen's edges: the page's gutter (`--dashboard-gutter`,
-/// 16px on a phone) taken back on both sides and given to the first and the
-/// last card, where a swipe stops too.
-@mixin phone-track-box {
-    margin-inline: calc(-1 * var(--dashboard-gutter, 16px));
-    padding-inline: var(--dashboard-gutter, 16px);
-    padding-bottom: $phone-track-foot;
-    scroll-padding-inline: var(--dashboard-gutter, 16px);
 }
 
 /// One progress-text line tall, with or without the time range.

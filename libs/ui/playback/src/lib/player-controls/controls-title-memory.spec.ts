@@ -13,7 +13,6 @@ import {
     titleMemoryKeys,
     type TitleMemoryStore,
 } from './controls-title-memory';
-import { trackByLabel } from './track-by-label';
 import type {
     PlayerController,
     PlayerControlsCapabilities,
@@ -44,6 +43,7 @@ const CAPABILITIES = {
     pictureInPicture: false,
     fullscreen: true,
     seriesNavigation: false,
+    streamStats: false,
 } satisfies PlayerControlsCapabilities;
 
 const tracks = (labels: string[], selected = -1): PlayerTrack[] =>
@@ -80,7 +80,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         key: WritableSignal<string | null>;
         calls: string[];
         store: ReturnType<typeof memoryStore>;
-        raw: PlayerController;
     } {
         const calls: string[] = [];
         const state = signal({
@@ -104,8 +103,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
                 togglePlay: () => calls.push('toggle'),
                 setAudioTrack: (id: number) => calls.push(`audio ${id}`),
                 setSubtitleTrack: (id: number) => calls.push(`subtitles ${id}`),
-                chooseFilmSubtitle: (index: number) =>
-                    calls.push(`film subtitle ${index}`),
                 setPlaybackSpeed: (speed: number) =>
                     calls.push(`speed ${speed}`),
                 setAspectRatio: (value: string) =>
@@ -133,7 +130,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
                 })
         );
         TestBed.tick();
-        return { memory, state, key, calls, store, raw: controller };
+        return { memory, state, key, calls, store };
     }
 
     function playing(
@@ -189,60 +186,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         expect(store.all.get(FILM)?.['subtitles']).toBe('');
     });
 
-    describe('the film subtitles the PC named before the relay (3R-TEL-SOUS-TITRES-EMBLEE-F5)', () => {
-        const LINES: PlayerTrack[] = [
-            { id: 0, label: 'Français', selected: false },
-            { id: 2, label: 'English · SDH', selected: false },
-        ];
-
-        it('remembers the line chosen by its label, and passes its film index on', () => {
-            const { memory, state, calls, store } = player();
-            playing(state, { subtitleTracks: [], filmSubtitleLines: LINES });
-
-            memory.controller().commands.chooseFilmSubtitle?.(2);
-
-            expect(calls).toEqual(['film subtitle 2']);
-            expect(store.all.get(FILM)?.['subtitles']).toBe('English · SDH');
-        });
-
-        it('writes nothing for a line it does not know', () => {
-            const { memory, state, calls, store } = player();
-            playing(state, { subtitleTracks: [], filmSubtitleLines: LINES });
-
-            memory.controller().commands.chooseFilmSubtitle?.(9);
-
-            expect(calls).toEqual(['film subtitle 9']);
-            expect(store.all.get(FILM)).toBeUndefined();
-        });
-
-        it('a player that cannot choose them: the line is remembered, nothing breaks', () => {
-            const { memory, state, calls, store, raw } = player();
-            delete raw.commands.chooseFilmSubtitle;
-            playing(state, { subtitleTracks: [], filmSubtitleLines: LINES });
-
-            expect(() =>
-                memory.controller().commands.chooseFilmSubtitle?.(0)
-            ).not.toThrow();
-            expect(calls).toEqual([]);
-            expect(store.all.get(FILM)?.['subtitles']).toBe('Français');
-        });
-
-        it('never chooses one of them by itself — no relay nobody asked for — but the relay’s own track once listed', () => {
-            const store = memoryStore();
-            store.write(FILM, { subtitles: 'English · SDH' });
-            const { state, calls } = player(store, FILM, { subtitles: 'fr' });
-
-            playing(state, { subtitleTracks: [], filmSubtitleLines: LINES });
-            expect(calls).toEqual([]);
-
-            playing(state, {
-                subtitleTracks: tracks(['Français', 'English · SDH']),
-                filmSubtitleLines: undefined,
-            });
-            expect(calls).toEqual(['subtitles 1']);
-        });
-    });
-
     it('plays the title again with its choices, once the engine can take them', () => {
         const store = memoryStore();
         store.write(FILM, {
@@ -253,9 +196,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
             subtitleDelay: 0.3,
         });
         const { state, calls } = player(store);
-        // The picture format waits for nothing: set after the first picture,
-        // it would show in two sizes.
-        expect(calls).toEqual(['aspect 16:9']);
+        expect(calls).toEqual([]);
 
         playing(state);
         expect(calls.sort()).toEqual([
@@ -620,62 +561,6 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
                 expect(calls).toEqual(['audio 1', 'subtitles 1']);
             });
         });
-    });
-});
-
-describe('trackByLabel — a remembered line (3R-NOMS-PISTES-REDITE-F5)', () => {
-    let lang = '';
-    beforeEach(() => {
-        lang = document.documentElement.lang;
-        document.documentElement.lang = 'fr';
-    });
-    afterEach(() => {
-        document.documentElement.lang = lang;
-    });
-
-    const tracks: PlayerTrack[] = [
-        { id: 0, label: 'Français · SDH', selected: false, language: 'fre' },
-        { id: 1, label: 'Français', selected: false, language: 'fre' },
-        { id: 2, label: 'Anglais · SDH', selected: false, language: 'eng' },
-        { id: 3, label: 'Commentaires', selected: false },
-    ];
-
-    it('finds the exact name first', () => {
-        expect(trackByLabel(tracks, 'Français')?.id).toBe(1);
-        expect(trackByLabel(tracks, 'Commentaires')?.id).toBe(3);
-        expect(
-            trackByLabel(
-                [
-                    { id: 5, label: 'SDH', selected: false, language: 'fre' },
-                    ...tracks,
-                ],
-                'Français · SDH'
-            )?.id
-        ).toBe(0);
-    });
-
-    it('finds a line kept under the name its track had before', () => {
-        // The names the menus gave until 9 Dec 2026.
-        expect(trackByLabel(tracks, 'Français · French SDH - SubRip')?.id).toBe(
-            0
-        );
-        expect(trackByLabel(tracks, 'Français SDH')?.id).toBe(0);
-        expect(trackByLabel(tracks, 'Anglais · English SDH - SubRip')?.id).toBe(
-            2
-        );
-        expect(trackByLabel(tracks, 'Commentaires - SRT')?.id).toBe(3);
-    });
-
-    it('never takes a track of another language or of another title', () => {
-        expect(trackByLabel(tracks, 'Allemand · SDH')).toBeUndefined();
-        expect(trackByLabel(tracks, 'Anglais')).toBeUndefined();
-        expect(trackByLabel(tracks, 'Klingon')).toBeUndefined();
-        // An empty name is no older name of a track that lost its own.
-        expect(trackByLabel(tracks, '')).toBeUndefined();
-        expect(trackByLabel(tracks, undefined)).toBeUndefined();
-        expect(
-            trackByLabel([{ id: 7, label: '', selected: false }], '')?.id
-        ).toBe(7);
     });
 });
 

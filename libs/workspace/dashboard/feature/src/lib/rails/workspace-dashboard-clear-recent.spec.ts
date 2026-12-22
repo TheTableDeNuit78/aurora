@@ -1,19 +1,27 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import {
     MatSnackBar,
     type MatSnackBarConfig,
     type MatSnackBarDismiss,
 } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
+import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
+import {
+    PlaylistDeleteActionService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
 import { DialogService } from '@iptvnator/ui/components';
 import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import {
     DashboardDataService,
     DashboardRecommendationsService,
+    DashboardSourceExpiryService,
     DashboardTrendingService,
     type GlobalRecentItem,
 } from '@iptvnator/workspace/dashboard/data-access';
@@ -70,10 +78,6 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         continueWatching: GlobalRecentItem[];
         hideHeld?: jest.Mock;
         undoHidden?: jest.Mock;
-        /** What "French only" hides of each row here (C426 A). */
-        languageHidden?: Partial<
-            Record<'continue-watching' | 'live', GlobalRecentItem[]>
-        >;
     }) {
         const history = signal(options.history);
         const data = {
@@ -94,15 +98,12 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
             getRecentItemDetailNavigationState: () => undefined,
             getRecentItemResumeNavigation: () => null,
             removeGlobalRecentItem: jest.fn().mockResolvedValue(undefined),
+            removeGlobalRecentItems: jest.fn().mockResolvedValue(undefined),
             holdGlobalRecentItems: jest.fn(),
             releaseGlobalRecentItems: jest.fn(),
             hideHeldGlobalRecentItems:
                 options.hideHeld ?? jest.fn().mockResolvedValue(UNDO),
             undoHiddenGlobalRecentItems: options.undoHidden ?? jest.fn(),
-            languageHiddenRecentRailItems: jest.fn(
-                (rail: 'continue-watching' | 'live'): GlobalRecentItem[] =>
-                    options.languageHidden?.[rail] ?? []
-            ),
             reloadGlobalRecentItems: jest.fn(),
             reloadGlobalFavorites: jest.fn(),
         };
@@ -128,7 +129,11 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         TestBed.configureTestingModule({
             providers: [
                 ...[
+                    MatDialog,
                     Router,
+                    Store,
+                    PlaylistDeleteActionService,
+                    PlaylistRefreshActionService,
                     WORKSPACE_SHELL_ACTIONS,
                     RuntimeCapabilitiesService,
                     DashboardTrendingService,
@@ -156,6 +161,10 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
                 {
                     provide: DashboardLiveEpgPresenter,
                     useValue: { connect: jest.fn() },
+                },
+                {
+                    provide: DashboardSourceExpiryService,
+                    useValue: { facts: signal(new Map()) },
                 },
             ],
         });
@@ -288,7 +297,7 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         ).toBeLessThan(
             data.hideHeldGlobalRecentItems.mock.invocationCallOrder[0]
         );
-        expect(data.removeGlobalRecentItem).not.toHaveBeenCalled();
+        expect(data.removeGlobalRecentItems).not.toHaveBeenCalled();
 
         lapse(toasts[0]);
         await flush();
@@ -298,6 +307,7 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         expect(data.undoHiddenGlobalRecentItems).not.toHaveBeenCalled();
         // C137 b (Hugo, 25 Nov 2026 at 15:52): hidden from the Home page,
         // nothing erased from the history.
+        expect(data.removeGlobalRecentItems).not.toHaveBeenCalled();
         expect(data.removeGlobalRecentItem).not.toHaveBeenCalled();
         expect(data.releaseGlobalRecentItems).not.toHaveBeenCalled();
         expect(snackBar.open).not.toHaveBeenCalled();
@@ -331,69 +341,6 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         await flush();
 
         expect(data.hideHeldGlobalRecentItems).toHaveBeenCalledWith(inProgress);
-    });
-
-    // C426 A (the 5's night decision, 9 Dec 2026; Hugo, 02:30: « les titres
-    // etrangers ne sont pas envoye vers l'autre pc ducoup l'un dans accueil
-    // j'ai encore les titres etrangers »): what "French only" hides here
-    // goes with the row — the other device shows it —, counted as before.
-    it('also takes what "French only" hides of the row, for the other device, and counts what the row showed', async () => {
-        const film = recent(1, 'movie');
-        const channel = recent(2, 'live');
-        const foreignSeries = { ...recent(3, 'series'), title: 'AR - Bab' };
-        const foreignChannel = { ...recent(4, 'live'), title: '|DE| ARD' };
-        const { component, data, dialog, toasts, recommendations } = build({
-            history: [film, channel],
-            continueWatching: [film],
-            languageHidden: {
-                'continue-watching': [foreignSeries],
-                live: [foreignChannel],
-            },
-        });
-
-        component.confirmClearRecentRail('continue-watching');
-        expect(confirmOf(dialog).message).toBe(
-            'WORKSPACE.DASHBOARD.CLEAR_CONTINUE_WATCHING_MESSAGE_ONE|1'
-        );
-        confirmOf(dialog).onConfirm();
-        await flush();
-
-        expect(data.languageHiddenRecentRailItems).toHaveBeenCalledWith(
-            'continue-watching'
-        );
-        expect(recommendations.keepAsSeeds).toHaveBeenCalledWith([
-            film,
-            foreignSeries,
-        ]);
-        expect(data.holdGlobalRecentItems).toHaveBeenCalledWith([
-            film,
-            foreignSeries,
-        ]);
-        expect(data.hideHeldGlobalRecentItems).toHaveBeenCalledWith([
-            film,
-            foreignSeries,
-        ]);
-        expect(toasts[0].config.data?.detail).toBe(
-            'WORKSPACE.DASHBOARD.CLEARED_TITLES_ONE|1'
-        );
-        // « Annuler » gives every mark back, the hidden ones included.
-        undo(toasts[0]);
-        await flush();
-        expect(data.undoHiddenGlobalRecentItems).toHaveBeenCalledWith(UNDO);
-
-        component.confirmClearRecentRail('live');
-        dialog.openConfirmDialog.mock.calls[1][0].onConfirm();
-        await flush();
-        expect(data.languageHiddenRecentRailItems).toHaveBeenLastCalledWith(
-            'live'
-        );
-        expect(data.hideHeldGlobalRecentItems).toHaveBeenLastCalledWith([
-            channel,
-            foreignChannel,
-        ]);
-        expect(toasts[1].config.data?.detail).toBe(
-            'WORKSPACE.DASHBOARD.CLEARED_CHANNELS_ONE|1'
-        );
     });
 
     it('says « 1 titre commencé » and « 1 chaîne » for one', async () => {
@@ -441,7 +388,7 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         expect(data.undoHiddenGlobalRecentItems).toHaveBeenCalledWith(UNDO);
         expect(giveSeedsBack).toHaveBeenCalledTimes(1);
         expect(data.hideHeldGlobalRecentItems).toHaveBeenCalledTimes(1);
-        expect(data.removeGlobalRecentItem).not.toHaveBeenCalled();
+        expect(data.removeGlobalRecentItems).not.toHaveBeenCalled();
         expect(snackBar.open).not.toHaveBeenCalled();
     });
 

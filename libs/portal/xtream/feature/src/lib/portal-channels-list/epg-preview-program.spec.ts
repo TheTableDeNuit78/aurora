@@ -94,12 +94,9 @@ describe('pickEpgPreviewItem', () => {
 });
 
 describe('hasEpgProgramEnded', () => {
-    let shown: ReturnType<typeof toSharedEpgProgram>;
-    beforeEach(() => {
-        shown = toSharedEpgProgram(
-            item('Show', '2026-04-05T05:30:00Z', '2026-04-05T06:00:00Z')
-        );
-    });
+    const shown = toSharedEpgProgram(
+        item('Show', '2026-04-05T05:30:00Z', '2026-04-05T06:00:00Z')
+    );
 
     it('is false while the program runs and true at its stop time', () => {
         expect(hasEpgProgramEnded(shown, at('2026-04-05T05:59:00Z'))).toBe(
@@ -125,12 +122,9 @@ describe('hasEpgProgramEnded', () => {
 });
 
 describe('epgProgramProgressPercent', () => {
-    let shown: ReturnType<typeof toSharedEpgProgram>;
-    beforeEach(() => {
-        shown = toSharedEpgProgram(
-            item('Show', '2026-04-05T05:00:00Z', '2026-04-05T07:00:00Z')
-        );
-    });
+    const shown = toSharedEpgProgram(
+        item('Show', '2026-04-05T05:00:00Z', '2026-04-05T07:00:00Z')
+    );
 
     it('reports the elapsed share of the running program', () => {
         expect(

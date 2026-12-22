@@ -7,9 +7,8 @@ import { join, resolve } from 'node:path';
  * PORTALS.SIDEBAR.LIBRARY, stayed in en.json and fr.json with nothing to read
  * it (found at the end of series 3, 30 Nov 2026). Hugo, 30 Nov 2026 at 03:57:
  * « si tu peux vraiment supprimer sans erreur, sans autre chose, supprime ».
- * MAIN, RECENTLY_ADDED and FAVORITES had no reader either: they left with
- * every other such text on his word of 18 Dec 2026 at 02:09 (« le code mort,
- * on supprime »), and tools/i18n/check-unused.mjs now refuses any.
+ * MAIN, RECENTLY_ADDED and FAVORITES have no reader either: kept, nothing is
+ * deleted without Hugo's word (said in the report of 30 Nov 2026).
  */
 // From the workspace root, as Nx runs the tests, or from apps/web.
 const roots = [process.cwd(), resolve(process.cwd(), '../..')];
@@ -43,12 +42,7 @@ describe('The Bibliothèque leaves no text behind (C215 a)', () => {
             expect(Object.keys(texts.PORTALS.SIDEBAR)).not.toContain('LIBRARY');
             // The bar's other texts are still there.
             expect(Object.keys(texts.PORTALS.SIDEBAR)).toEqual(
-                expect.arrayContaining([
-                    'MOVIES',
-                    'LIVE_TV',
-                    'SERIES',
-                    'SEARCH',
-                ])
+                expect.arrayContaining(['MOVIES', 'LIVE_TV', 'SERIES', 'SEARCH'])
             );
         }
     );

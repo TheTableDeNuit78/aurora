@@ -116,21 +116,6 @@ export function cardTitleTranslation(
     return name ? withoutDirectionMarks(name) || null : null;
 }
 
-/** Between two names searched as one text: no typed term spans them. */
-const NAMES_APART = '\u0001';
-
-/**
- * 3R-LISTE-CHERCHE-TITRE-MONTRE-F1: what a film or a series is searched by in
- * the app's own lists — the provider's title and, when TMDB named its card,
- * that name too: « Le Masque » finds « FR - The Masked Scammer (2022) », whose
- * card reads « Le Masque (2022) ». Never for a channel, which may share a
- * film's name. Reads the translator's signal, as `cardTitleTranslation`.
- */
-export function searchedTitleText(providerTitle: string): string {
-    const shown = cardTitleTranslation(providerTitle);
-    return shown ? providerTitle + NAMES_APART + shown : providerTitle;
-}
-
 /**
  * Scripts a title is written in, one group each; Chinese and Japanese share
  * their characters. A letter of none of them is no Latin letter either.

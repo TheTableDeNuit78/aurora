@@ -13,10 +13,7 @@ import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import { GlobalFavoritesListComponent } from '../global-favorites-list/global-favorites-list.component';
 import { UnifiedLiveTabComponent } from './unified-live-tab.component';
-import {
-    LivePlayerPhoneDirective,
-    WebPlayerViewComponent,
-} from '@iptvnator/ui/playback';
+import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import {
     EpgListViewComponent,
     EpgProgramActivationEvent,
@@ -29,7 +26,10 @@ import { ResizableDirective } from '@iptvnator/ui/components';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import { EpgItem, EpgProgram, VideoPlayer } from '@iptvnator/shared/interfaces';
-import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+import {
+    PORTAL_PLAYER,
+    UnifiedCollectionItem,
+} from '@iptvnator/portal/shared/util';
 import {
     StreamResolverService,
     UnifiedRecentDataService,
@@ -59,6 +59,11 @@ describe('UnifiedLiveTabComponent', () => {
     };
     let recentData: {
         recordLivePlayback: jest.Mock;
+    };
+    let portalPlayer: {
+        isEmbeddedPlayer: jest.Mock;
+        openResolvedPlayback: jest.Mock;
+        openExternalPlayback: jest.Mock;
     };
     let snackBar: { open: jest.Mock };
     const originalElectron = window.electron;
@@ -92,6 +97,11 @@ describe('UnifiedLiveTabComponent', () => {
         epgViewMode = signal<'timeline' | 'list'>('timeline');
         epgOffsetMinutes = signal(0);
         stripCountryPrefix = signal(false);
+        portalPlayer = {
+            isEmbeddedPlayer: jest.fn().mockReturnValue(false),
+            openResolvedPlayback: jest.fn(),
+            openExternalPlayback: jest.fn(),
+        };
         snackBar = { open: jest.fn() };
 
         await TestBed.configureTestingModule({
@@ -112,12 +122,14 @@ describe('UnifiedLiveTabComponent', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
+                        openStreamOnDoubleClick: signal(false),
                         player,
                         stripCountryPrefix,
                         resolvedEpgViewMode: epgViewMode,
                         resolvedEpgOffsetMinutes: epgOffsetMinutes,
                     },
                 },
+                { provide: PORTAL_PLAYER, useValue: portalPlayer },
                 { provide: MatSnackBar, useValue: snackBar },
             ],
         })
@@ -225,6 +237,7 @@ describe('UnifiedLiveTabComponent', () => {
 
         fixture = TestBed.createComponent(UnifiedLiveTabComponent);
         component = fixture.componentInstance;
+        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
         streamResolver.loadEpgForItems.mockClear();
         streamResolver.loadM3uProgramsForItem.mockClear();
         const item = buildLiveItem('m3u');
@@ -332,6 +345,7 @@ describe('UnifiedLiveTabComponent', () => {
     });
 
     it('hands the inline player no recording snapshot, even with a programme on air (C125)', async () => {
+        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
         const item = buildLiveItem('m3u');
         const providerNow = buildCurrentProgram('Provider Now');
         const earlier: EpgProgram = {
@@ -397,6 +411,7 @@ describe('UnifiedLiveTabComponent', () => {
     });
 
     it('renders inline M3U EPG in the timeline with shared date navigation', async () => {
+        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
         const item = buildLiveItem('m3u');
         const currentProgram = buildCurrentProgram('M3U Now');
         streamResolver.resolveM3uPlaybackDetail.mockResolvedValue({
@@ -496,6 +511,7 @@ describe('UnifiedLiveTabComponent', () => {
     });
 
     it('renders inline portal EPG in the timeline and flows collapse state through', async () => {
+        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
         const item = buildLiveItem('xtream');
         streamResolver.resolveLiveDetail.mockResolvedValue({
             epgMode: 'portal',
@@ -540,6 +556,7 @@ describe('UnifiedLiveTabComponent', () => {
     });
 
     it('uses the shared web player wrapper for inline live playback diagnostics', async () => {
+        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
         player.set(VideoPlayer.Html5Player);
         const item = buildLiveItem('xtream');
         streamResolver.resolveLiveDetail.mockResolvedValue({
@@ -586,41 +603,30 @@ describe('UnifiedLiveTabComponent', () => {
         if (!playback) {
             throw new Error('Expected wrapper playback to be set');
         }
+        expect(webPlayer.playerOverride()).toBe(VideoPlayer.Html5Player);
         const host = fixture.nativeElement;
         expect(host.querySelector('app-html-video-player')).toBeNull();
-        // Nothing hands a failing stream to MPV/VLC any more
-        // (3R-LECTEURS-P18F-2-3): the tab has no fallback handler.
-        expect('handleExternalFallbackRequest' in component).toBe(false);
-    });
 
-    it('plays a double-clicked row in the app, once, like a click (3R-LECTEURS-P18F-2-3)', async () => {
-        const item = buildLiveItem('xtream');
-        streamResolver.resolveLiveDetail.mockResolvedValue({
-            epgMode: 'portal',
-            playback: {
-                streamUrl: 'https://example.com/xtream.m3u8',
-                title: 'Xtream Live',
+        webPlayer.externalFallbackRequested.emit({
+            player: 'mpv',
+            playback,
+            trackLaunch: jest.fn(),
+            diagnostic: {
+                code: 'network-error',
+                player: 'html5',
+                source: 'hls',
+                sourceUrl: 'https://example.com/xtream.m3u8',
+                container: '',
+                mimeType: '',
+                videoCodecs: [],
+                audioCodecs: [],
             },
-            epgItems: [],
         });
 
-        fixture.componentRef.setInput('items', [item]);
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        const row = component.channelsForList()[0];
-        await component.onChannelPlaybackRequested(row);
-        await component.onChannelPlaybackRequested(row);
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        expect(streamResolver.resolveLiveDetail).toHaveBeenCalledTimes(1);
-        expect(component.inlinePlayback()?.streamUrl).toBe(
-            'https://example.com/xtream.m3u8'
-        );
-        expect(
-            fixture.nativeElement.querySelector('app-web-player-view')
-        ).not.toBeNull();
+        const [forwardedPlayback, forwardedPlayer] =
+            portalPlayer.openExternalPlayback.mock.calls[0];
+        expect(forwardedPlayback).toBe(playback);
+        expect(forwardedPlayer).toBe('mpv');
     });
 
     it('does not wait for M3U program lookup before opening playback', async () => {
@@ -667,7 +673,7 @@ describe('UnifiedLiveTabComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
-        expect(component.inlinePlayback()).toEqual(
+        expect(portalPlayer.openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 streamUrl: 'https://example.com/m3u.m3u8',
             })
@@ -684,8 +690,8 @@ describe('UnifiedLiveTabComponent', () => {
     it('plays a row still flagged radio by old data like any live channel — Aurora has no radio', async () => {
         // Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): the collection
         // data services drop stations, and the tab no longer has an audio
-        // player or a radio branch — such a row plays in the app's player,
-        // with its guide.
+        // player or a radio branch — such a row follows the normal player
+        // setting (external here), with its guide.
         const item = {
             ...buildLiveItem('m3u'),
             radio: 'true',
@@ -729,7 +735,7 @@ describe('UnifiedLiveTabComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
-        expect(component.inlinePlayback()).toEqual(
+        expect(portalPlayer.openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 streamUrl: 'https://example.com/radio.m3u8',
             })
@@ -782,6 +788,7 @@ describe('UnifiedLiveTabComponent', () => {
 
         fixture = TestBed.createComponent(UnifiedLiveTabComponent);
         component = fixture.componentInstance;
+        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
         const item = buildLiveItem('xtream');
         streamResolver.resolveLiveDetail.mockResolvedValue({
             epgMode: 'portal',
@@ -804,6 +811,7 @@ describe('UnifiedLiveTabComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
+        expect(component.supportsEpg).toBe(false);
         expect(streamResolver.loadEpgItems).toHaveBeenCalledWith(item);
         expect(streamResolver.loadEpgForItems).toHaveBeenCalledWith([item]);
         const timeline = fixture.debugElement.query(
@@ -978,6 +986,7 @@ describe('UnifiedLiveTabComponent', () => {
         });
 
         it('switches the inline player to the catch-up stream on Watch', async () => {
+            portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
             await selectCatchupChannel();
 
             component.onTimelineProgramActivated(timeshiftEvent());
@@ -1042,6 +1051,36 @@ describe('UnifiedLiveTabComponent', () => {
             component.onClose();
 
             expect(component.activeTimeshift()).toBeNull();
+        });
+
+        it('opens the external player on "Watch live" even without an active timeshift', async () => {
+            await selectCatchupChannel();
+            portalPlayer.isEmbeddedPlayer.mockReturnValue(false);
+            portalPlayer.openResolvedPlayback.mockClear();
+
+            component.returnToLivePlayback();
+
+            expect(portalPlayer.openResolvedPlayback).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    streamUrl: 'https://example.com/m3u.m3u8',
+                })
+            );
+        });
+
+        it('hands the catch-up stream to the external player when no inline player is used', async () => {
+            await selectCatchupChannel();
+            portalPlayer.isEmbeddedPlayer.mockReturnValue(false);
+
+            component.onTimelineProgramActivated(timeshiftEvent());
+
+            expect(portalPlayer.openResolvedPlayback).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    isLive: false,
+                    streamUrl: expect.stringContaining(
+                        'https://example.com/m3u.m3u8?utc='
+                    ),
+                })
+            );
         });
     });
 
@@ -1145,6 +1184,7 @@ describe('UnifiedLiveTabComponent', () => {
         });
 
         it('resolves the catch-up stream with epoch seconds and switches inline playback', async () => {
+            portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
             streamResolver.resolveXtreamCatchupUrl.mockResolvedValue(
                 'https://example.com/timeshift.m3u8'
             );
@@ -1210,137 +1250,6 @@ describe('UnifiedLiveTabComponent', () => {
             } as never);
 
             expect(component.timelineChannelName()).toBe('US | CNN');
-        });
-    });
-
-    // 3R-TEL-LECTEUR-DIRECT-FAVORIS-F5: on a phone a favourite channel plays
-    // on the whole screen, then small over the list; ✕ stops it.
-    describe('on a phone', () => {
-        const matchMediaBefore = Object.getOwnPropertyDescriptor(
-            window,
-            'matchMedia'
-        );
-
-        /** The phone's two queries (`inline-player-phone.ts`) answer `onPhone`. */
-        function useScreen(onPhone: boolean): void {
-            Object.defineProperty(window, 'matchMedia', {
-                configurable: true,
-                writable: true,
-                value: (query: string) =>
-                    ({
-                        matches: onPhone && query.includes('(pointer: coarse)'),
-                        media: query,
-                        onchange: null,
-                        addListener: () => undefined,
-                        removeListener: () => undefined,
-                        addEventListener: () => undefined,
-                        removeEventListener: () => undefined,
-                        dispatchEvent: () => false,
-                    }) as MediaQueryList,
-            });
-        }
-
-        /** A new tab on that screen, then its Xtream favourite played. */
-        async function playFavorite(
-            onPhone: boolean,
-            folded = false
-        ): Promise<void> {
-            fixture.destroy();
-            useScreen(onPhone);
-            fixture = TestBed.createComponent(UnifiedLiveTabComponent);
-            component = fixture.componentInstance;
-            const item = buildLiveItem('xtream');
-            streamResolver.resolveLiveDetail.mockResolvedValue({
-                epgMode: 'portal',
-                playback: {
-                    streamUrl: 'https://example.com/xtream.m3u8',
-                    title: 'Xtream Live',
-                },
-                epgItems: [buildEpgItem('Xtream Show')],
-            });
-            fixture.componentRef.setInput('items', [item]);
-            fixture.componentRef.setInput('isSidebarCollapsed', folded);
-            fixture.detectChanges();
-            await fixture.whenStable();
-
-            await component.onChannelSelected(component.channelsForList()[0]);
-            fixture.detectChanges();
-            await fixture.whenStable();
-        }
-
-        const host = () => fixture.nativeElement as HTMLElement;
-        const player = () =>
-            host().querySelector('.video-player') as HTMLElement | null;
-        /** The mini's ✕, or ‹ where no mini can take the channel. */
-        const closePlayer = () =>
-            fixture.debugElement
-                .query(By.directive(LivePlayerPhoneDirective))
-                .injector.get(LivePlayerPhoneDirective)
-                .closed.emit();
-
-        afterEach(() => {
-            if (matchMediaBefore) {
-                Object.defineProperty(window, 'matchMedia', matchMediaBefore);
-            } else {
-                delete (window as unknown as { matchMedia?: unknown })
-                    .matchMedia;
-            }
-        });
-
-        it('plays on the whole screen with its name, the list under it and no guide', async () => {
-            await playFavorite(true);
-
-            expect(player()?.classList).toContain('live-player-phone');
-            expect(component.phonePlayer()).toBe(true);
-            expect(host().classList).toContain('live-layout--phone-player');
-            expect(
-                host().querySelector('.live-player-phone__title')?.textContent
-            ).toContain('Xtream Live');
-            expect(host().querySelector('app-global-favorites-list')).not.toBe(
-                null
-            );
-            expect(host().querySelector('.epg')).toBeNull();
-            expect(host().querySelector('app-channel-list-hidden-state')).toBe(
-                null
-            );
-        });
-
-        it('stays the PC’s player and guide on the PC', async () => {
-            await playFavorite(false);
-
-            expect(player()).not.toBeNull();
-            expect(player()?.classList).not.toContain('live-player-phone');
-            expect(component.phonePlayer()).toBe(false);
-            expect(host().classList).not.toContain('live-layout--phone-player');
-            expect(host().querySelector('.epg')).not.toBeNull();
-        });
-
-        it('✕ stops the channel: the list alone, no player', async () => {
-            await playFavorite(true);
-
-            closePlayer();
-            fixture.detectChanges();
-
-            expect(component.activeDetail()).toBeNull();
-            expect(component.phonePlayer()).toBe(false);
-            expect(player()).toBeNull();
-            expect(host().classList).not.toContain('live-layout--phone-player');
-            expect(host().querySelector('app-portal-empty-state')).not.toBe(
-                null
-            );
-        });
-
-        it('keeps the folded list’s way back under the mini', async () => {
-            await playFavorite(true, true);
-
-            const restore = jest.fn();
-            component.restoreSidebarRequested.subscribe(restore);
-            const hidden = fixture.debugElement.query(
-                By.css('app-channel-list-hidden-state')
-            );
-            expect(hidden).not.toBeNull();
-            hidden.triggerEventHandler('restore');
-            expect(restore).toHaveBeenCalledTimes(1);
         });
     });
 });

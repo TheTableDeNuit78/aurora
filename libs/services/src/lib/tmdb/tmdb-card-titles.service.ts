@@ -14,24 +14,20 @@ import {
     type TmdbCardTitleCandidate,
     type TmdbCardTitleVerdict,
 } from '@iptvnator/shared/interfaces';
-import { TmdbApiError } from '@iptvnator/shared/tmdb';
+import { resolveCardTitleById, TmdbApiError } from '@iptvnator/shared/tmdb';
 import { TmdbApiService } from './tmdb-api.service';
 import { TmdbCacheService } from './tmdb-cache.service';
 import { TmdbCardNamesTick } from './tmdb-card-names-tick';
-import { lookUpCardPosters } from './tmdb-card-poster-lookup';
-import { TmdbCardPostersService } from './tmdb-card-posters.service';
-import { TmdbRuntimeService } from './tmdb-runtime.service';
 import {
-    type CardNamesLent,
-    passAsking,
-    passSheets,
-} from './tmdb-card-title-pass';
+    type TmdbCardPosterHeard,
+    TmdbCardPostersService,
+} from './tmdb-card-posters.service';
+import { TmdbRuntimeService } from './tmdb-runtime.service';
+import { passAsking, passSheets } from './tmdb-card-title-pass';
 import {
     readProviderPosters,
     readUnnamedCardTitles,
 } from './tmdb-card-title-copies';
-import type { sheetNameFollower } from './tmdb-sheet-name-follower';
-import { onTmdbSheetName } from './tmdb-sheet-names';
 import {
     followTitleChoice,
     onTmdbTitleChoice,
@@ -77,8 +73,6 @@ type Bridge = Required<
         | 'dbGetTmdbCardProviderPosters'
         // C204 c: optional too (a tied film's provider sheet).
         | 'dbGetTmdbCardProviderSheet'
-        // C419 A: optional too (a match's unnamed copies, a sheet's name).
-        | 'dbGetTmdbCardTitlesOfMatch'
     >;
 type PosterBridge = Bridge &
     Required<Pick<NonNullable<Window['electron']>, 'dbGetTmdbCardPosters'>>;
@@ -138,7 +132,6 @@ export class TmdbCardTitlesService {
     private wasShown = false;
     private leaveKicks: (() => void) | null = null;
     private leaveChoices: (() => void) | null = null;
-    private leaveSheetNames: (() => void) | null = null;
     /** C204 d: the last choice's following; the next one writes after it. */
     private followed: Promise<void> = Promise.resolve();
 
@@ -203,52 +196,19 @@ export class TmdbCardTitlesService {
         setCardTitleTranslator((title) =>
             this.shown() ? this.names().get(title) : null
         );
-        const lent = this.lent(bridge);
         // An older main without the call: the cards keep their letters.
         if (bridge.dbGetTmdbCardPosters) {
             const posterBridge = bridge as PosterBridge;
-            const asking = {
-                api: this.api,
-                apiKey: () => this.runtime.apiKey(),
-                pauseMs: PAUSE_MS,
-            };
             this.posters.install({
                 enabled: () => this.shown(),
                 lookUp: (titles, heard) =>
-                    lookUpCardPosters(
-                        posterBridge,
-                        titles,
-                        heard,
-                        asking,
-                        lent
-                    ),
+                    this.lookUpPosters(posterBridge, titles, heard),
             });
         }
         void this.reload(bridge);
         // C204 d: even in the e2e runs, where no pass starts.
         this.leaveChoices = onTmdbTitleChoice((saved) => {
             this.followed = this.follow(bridge, saved, this.followed);
-        });
-        // C419 A: a sheet's French name, for its match's unnamed cards; its
-        // follower loads with the first sheet heard, not at the app's start
-        // (a chunk that does not load: the next sheet heard tries again).
-        let fromSheet: Promise<ReturnType<typeof sheetNameFollower>> | null =
-            null;
-        this.leaveSheetNames = onTmdbSheetName((heard) => {
-            fromSheet ??= import('./tmdb-sheet-name-follower').then((module) =>
-                module.sheetNameFollower(
-                    bridge.dbGetTmdbCardTitlesOfMatch,
-                    lent
-                )
-            );
-            const before = this.followed;
-            this.followed = fromSheet.then(
-                (follow) => follow(heard, before),
-                () => {
-                    fromSheet = null;
-                    return before;
-                }
-            );
         });
         // A value the preload read (R3: no IPC before the first card); an
         // older main, or a value that is no number: the minute.
@@ -276,8 +236,6 @@ export class TmdbCardTitlesService {
         this.leaveKicks = null;
         this.leaveChoices?.();
         this.leaveChoices = null;
-        this.leaveSheetNames?.();
-        this.leaveSheetNames = null;
         setCardTitleTranslator(null);
         this.posters.install(null);
     }
@@ -484,19 +442,60 @@ export class TmdbCardTitlesService {
     }
 
     /**
-     * What the posters asked by number (C161 c, `lookUpCardPosters`) and a
-     * sheet's French name (C419 A, `sheetNameFollower`) borrow: the cards'
-     * state, and the writing their names and the grids follow.
+     * C161 c: the posters of the cards left on their letters — at once those
+     * the database holds; a title matched before posters were kept, asked of
+     * TMDB by its number, one at a time, and written as a verdict. A title
+     * never judged waits for the pass. 401 ends it; another failure writes
+     * nothing, for a later session to ask again.
      */
-    private lent(bridge: Bridge): CardNamesLent {
-        return {
-            live: () => !this.stopped && this.shown(),
-            worn: (title) => this.names().has(title),
-            // Both borrowers write only verdicts they have (never `[]`).
-            write: async (verdicts) => {
-                if (await this.write(bridge, verdicts)) this.retitle();
-            },
-        };
+    private async lookUpPosters(
+        bridge: PosterBridge,
+        titles: readonly TmdbCardTitleCandidate[],
+        heard: (posters: readonly TmdbCardPosterHeard[]) => void
+    ): Promise<void> {
+        const answers = await bridge.dbGetTmdbCardPosters(CARD_TITLE_LANGUAGE, [
+            ...titles,
+        ]);
+        const told: TmdbCardPosterHeard[] = [];
+        const byNumber: [TmdbCardTitleCandidate, number][] = [];
+        titles.forEach((title, index) => {
+            const answer = answers[index];
+            if (!answer?.judged) return;
+            if (answer.askId === null) told.push([title, answer.path]);
+            else byNumber.push([title, answer.askId]);
+        });
+        if (told.length > 0) heard(told);
+        const written: TmdbCardTitleVerdict[] = [];
+        try {
+            for (const [title, tmdbId] of byNumber) {
+                if (this.stopped || !this.shown()) return;
+                try {
+                    const verdict = await resolveCardTitleById(
+                        this.api,
+                        this.runtime.apiKey(),
+                        CARD_TITLE_LANGUAGE,
+                        title.type === 'movie' ? 'movie' : 'tv',
+                        tmdbId,
+                        title.title
+                    );
+                    written.push({
+                        ...title,
+                        tmdbId: verdict.tmdbId,
+                        name: verdict.title,
+                        poster: verdict.poster,
+                        ...originalOf(verdict),
+                    });
+                    heard([[title, verdict.poster ?? null]]);
+                } catch (error) {
+                    if (error instanceof TmdbApiError && error.status === 401)
+                        return;
+                }
+                await wait(PAUSE_MS);
+            }
+        } finally {
+            if (written.length > 0 && (await this.write(bridge, written)))
+                this.retitle();
+        }
     }
 }
 

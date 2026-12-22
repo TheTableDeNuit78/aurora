@@ -1,8 +1,4 @@
 import type { PortalRailSection } from '@iptvnator/portal/shared/util';
-import {
-    type BarScreenKey,
-    normalizeBarOrder,
-} from '@iptvnator/shared/interfaces';
 import type {
     WorkspacePortalContext,
     WorkspaceShellPageKind,
@@ -58,22 +54,6 @@ export interface WorkspaceBarTabsInput {
      * welcome. Absent or false, the bar is the usual one.
      */
     readonly noAccount?: boolean;
-    /**
-     * The screens' order chosen in Settings ▸ Appearance (idea 4, 4-20);
-     * absent, the order of origin. A screen this bar lacks (no dashboard,
-     * an M3U playlist without films and series, downloads off the PC) is
-     * skipped, the others keep their order; « Comptes » ends the bar.
-     */
-    readonly order?: readonly BarScreenKey[];
-}
-
-/** The tabs in the chosen order (every tab here is a `BarScreenKey`). */
-function inChosenOrder(
-    tabs: WorkspaceBarTab[],
-    chosen: readonly BarScreenKey[] | undefined
-): WorkspaceBarTab[] {
-    const order: readonly string[] = normalizeBarOrder(chosen);
-    return tabs.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
 }
 
 /** The section each provider plays live channels in. */
@@ -156,19 +136,17 @@ export function buildWorkspaceBarTabs(
         icon: 'history',
         path: ['/workspace/global-recent'],
     });
-    const ordered = inChosenOrder(tabs, input.order);
-    // « Comptes » ends the bar and is pinned there, never under « ⋯ », in
-    // any chosen order; « Playlists M3U » left the bar for « ⋯ » (Hugo,
-    // 3 Dec 2026 at 11:47: « "Comptes" toujours visible, "Playlists M3U"
-    // passe sous "⋯" »).
-    ordered.push({
+    // « Comptes » ends the bar and is pinned there, never under « ⋯ »;
+    // « Playlists M3U » left the bar for « ⋯ » (Hugo, 3 Dec 2026 at 11:47:
+    // « "Comptes" toujours visible, "Playlists M3U" passe sous "⋯" »).
+    tabs.push({
         key: 'accounts',
         label: label('ACCOUNTS'),
         icon: 'manage_accounts',
         path: ['/workspace/sources'],
     });
 
-    return ordered;
+    return tabs;
 }
 
 /**
@@ -197,8 +175,7 @@ export function buildWorkspaceMoreTabs(
  * 3B-BIENVENUE-MAQUETTE (C343 2a): with no account, the bar keeps the place
  * of what one brings — Accueil, Films, Séries, Direct, greyed and inert — and
  * leads to Downloads alone; Favoris, Historique, Playlists M3U and Comptes
- * wait for an account (the welcome is the way to add one). In the chosen
- * order too (4-20): adding the first account moves no screen.
+ * wait for an account (the welcome is the way to add one).
  */
 function buildNoAccountBarTabs(
     input: WorkspaceBarTabsInput,
@@ -232,7 +209,7 @@ function buildNoAccountBarTabs(
             path: ['/workspace/downloads'],
         });
     }
-    return inChosenOrder(tabs, input.order);
+    return tabs;
 }
 
 export interface WorkspaceBarActiveState {

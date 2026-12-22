@@ -19,7 +19,6 @@ import { MatIcon } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { TranslatePipe } from '@ngx-translate/core';
 import { stripCategoryLabel } from '@iptvnator/shared/interfaces';
-import { touchPhone } from '@iptvnator/workspace/shell/util';
 import { groupCategoriesByPrefix } from './category-prefix-groups';
 import { WorkspaceContextErrorViewComponent } from './workspace-context-error-view.component';
 
@@ -47,11 +46,7 @@ export interface WorkspaceCategoryViewItem {
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './workspace-context-category-view.component.html',
-    styleUrls: [
-        './workspace-context-category-view.component.scss',
-        // The phone's category page (T-CATEGORIES), after the PC's.
-        './workspace-context-category-view-phone.scss',
-    ],
+    styleUrl: './workspace-context-category-view.component.scss',
     host: { '[class.is-showcase]': 'showcase()' },
 })
 export class WorkspaceContextCategoryViewComponent {
@@ -83,12 +78,6 @@ export class WorkspaceContextCategoryViewComponent {
      * lines of text without counts (films.md § 2.4, § 5.3).
      */
     readonly showcase = input(false);
-    /**
-     * A phone held upright (`TOUCH_PHONE_MEDIA`), followed as it turns: the
-     * showcase becomes the phone's category page (T-CATEGORIES), its counts
-     * shown at the end of each row, as its mock-up.
-     */
-    readonly phone = touchPhone();
     /**
      * The categories the grouped column puts at its bottom (Direct: the
      * platforms and the 4K ones), `null` for none. The flat list already

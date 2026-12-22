@@ -32,9 +32,6 @@ export default {
         ])
     ),
     testMatch: nxPreset.testMatch,
-    // See jest.preset.js: jsdom, its fake timers yielding through setImmediate.
-    testEnvironment:
-        '<rootDir>/tools/testing/jsdom-native-yield.environment.cjs',
     testEnvironmentOptions: {},
     snapshotSerializers: angularEsmPreset.snapshotSerializers,
     moduleNameMapper: {

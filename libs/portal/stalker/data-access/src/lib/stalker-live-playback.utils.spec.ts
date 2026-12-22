@@ -1,4 +1,3 @@
-import { LEGACY_DEFAULT_STALKER_SERIAL } from '@iptvnator/shared/interfaces';
 import {
     PlaylistMeta,
     PlaylistUpdateState,
@@ -9,8 +8,7 @@ import {
     buildStalkerExternalPlaybackHeaders,
     isCrossOriginStalkerStream,
 } from './stalker-live-playback.utils';
-
-const STALKER_SERIAL_NUMBER = LEGACY_DEFAULT_STALKER_SERIAL;
+import { STALKER_SERIAL_NUMBER } from './stalker-session.service';
 
 function createPlaylist(overrides: Partial<PlaylistMeta> = {}): PlaylistMeta {
     return {

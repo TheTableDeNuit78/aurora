@@ -4,7 +4,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
+import {
+    PORTAL_EXTERNAL_PLAYBACK,
+    PORTAL_PLAYBACK_POSITIONS,
+    PORTAL_PLAYER,
+} from '@iptvnator/portal/shared/util';
 import {
     buildStalkerSelectedVodItem,
     StalkerStore,
@@ -66,6 +70,10 @@ describe('StalkerSeriesViewComponent back navigation', () => {
                     },
                 },
                 {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
+                },
+                {
                     provide: PORTAL_PLAYBACK_POSITIONS,
                     useValue: {
                         getSeriesPlaybackPositions: jest
@@ -75,6 +83,13 @@ describe('StalkerSeriesViewComponent back navigation', () => {
                         clearPlaybackPosition: jest.fn(),
                     },
                 },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        isEmbeddedPlayer: () => true,
+                        openResolvedPlayback: jest.fn(),
+                    },
+                },
                 { provide: Router, useValue: routerMock },
                 { provide: Location, useValue: locationMock },
                 {
@@ -82,6 +97,7 @@ describe('StalkerSeriesViewComponent back navigation', () => {
                     useValue: {
                         isEnabled: () => false,
                         getSeason: jest.fn(),
+                        getSeasonEpisodes: jest.fn(),
                     },
                 },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },

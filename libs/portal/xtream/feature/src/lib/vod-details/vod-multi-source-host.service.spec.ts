@@ -168,13 +168,12 @@ describe('VodMultiSourceHostService', () => {
             { startTime: 2538 }
         );
         expect(startPlayback).toHaveBeenCalledTimes(1);
-        // The app's player only: MPV and VLC left (3R-LECTEURS-HTML5-SEUL-F5),
-        // so no third, forced-player argument rides along.
-        expect(startPlayback.mock.calls[0]).toEqual([
+        // No forced player: the host picks inline or external itself.
+        expect(startPlayback).toHaveBeenCalledWith(
             expect.objectContaining({ startTime: 2538 }),
             expect.any(Function),
-        ]);
-        expect(startPlayback.mock.calls[0]).toHaveLength(2);
+            undefined
+        );
     });
 
     it('keeps the current source when playback rejects the handoff', async () => {

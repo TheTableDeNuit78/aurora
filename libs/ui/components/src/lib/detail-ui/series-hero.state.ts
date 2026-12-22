@@ -244,8 +244,7 @@ export const SERIES_MENU_ACTION = {
     SeriesWatched: 'series-watched',
     ResetProgress: 'reset-progress',
     Sources: 'sources',
-    // 3R-LECTEURS-P18F-2-3: 'external-player' (« lecteur externe ») is gone:
-    // no menu row has carried it since every episode plays in the app.
+    ExternalPlayer: 'external-player',
     CopyUrl: 'copy-url',
     DownloadSeason: 'download-season',
     /** C262: the season's disk rows (`series-season-disk-menu.ts`). */
@@ -305,11 +304,14 @@ export interface SeriesMenuInput {
     readonly seriesCountKnown: boolean;
     readonly seriesActionDisabled: boolean;
     readonly hasProgress: boolean;
-    /** An episode plays: its next position tick would undo a reset. */
+    /** An episode plays or launches: its next position tick would undo a reset. */
     readonly playbackActive: boolean;
+    /** A start has not settled: another launch would double it. */
+    readonly startPending: boolean;
     /** A season/series watched batch still persists: a reset request is refused meanwhile. */
     readonly watchBatchRunning: boolean;
     readonly sourcesCount: number;
+    readonly externalPlayerHint: 'MPV' | 'VLC' | null;
     readonly copyUrlEpisodeCode: string | null;
     readonly downloadVisible: boolean;
     readonly downloadCount: number;
@@ -411,6 +413,16 @@ export function buildSeriesMenuSections(
             hint: input.sourcesCount,
             kind: 'sources',
             testId: 'vod-menu-sources',
+        });
+    }
+    if (input.externalPlayerHint) {
+        source.push({
+            id: SERIES_MENU_ACTION.ExternalPlayer,
+            labelKey: 'PORTALS.DETAIL.OPEN_IN_EXTERNAL_PLAYER',
+            icon: 'open_in_new',
+            hint: input.externalPlayerHint,
+            disabled: input.startPending,
+            testId: 'vod-menu-external',
         });
     }
     if (input.copyUrlEpisodeCode) {

@@ -277,6 +277,17 @@ export async function replaceAllPlaybackPositions(
     return { success: true };
 }
 
+export async function clearAllPlaybackPositions(
+    db: AppDatabase,
+    playlistId: string
+): Promise<{ success: boolean }> {
+    await db
+        .delete(schema.playbackPositions)
+        .where(eq(schema.playbackPositions.playlistId, playlistId));
+
+    return { success: true };
+}
+
 export async function clearPlaybackPosition(
     db: AppDatabase,
     playlistId: string,

@@ -6,6 +6,7 @@ import {
     output,
 } from '@angular/core';
 import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
+import { type PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 
 /**
@@ -58,9 +59,7 @@ export class StubWebPlayerViewComponent {
     readonly streamUrl = input('');
     readonly title = input('');
     readonly playback = input<unknown>(null);
-    // A tripwire: the real view lost this output (3R-LECTEURS-HTML5-SEUL-F5,
-    // U1, with its PlaybackFallbackRequest type) — emitting it must start
-    // nothing.
+    readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
 }
 
 // Matches both live-panel selectors so the host's timeline ↔ list swap can be

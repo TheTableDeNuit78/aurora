@@ -1,0 +1,523 @@
+import {
+    Injectable,
+    Injector,
+    effect,
+    inject,
+    signal,
+    untracked,
+} from '@angular/core';
+import { DownloadsService, StreamProbeService } from '@iptvnator/services';
+import { RELEASED_STREAM_GRACE_MS } from '../account-info/account-connections';
+import { XtreamApiService } from '../services/xtream-api.service';
+import { XtreamUrlService } from '../services/xtream-url.service';
+import { nothingReadsOnAccount, readLiveAccount } from './live-account-guards';
+import { runLiveAsk } from './live-ask-lock';
+import {
+    LIVE_CHECK_AFTER_PLAYBACK_MS,
+    LIVE_CHECK_AFTER_PLAYBACK_RETRY_MS,
+    LIVE_RECHECK_EVERY_MS,
+    liveCheckCredentials,
+    liveRecheckOrder,
+    liveScreensCandidates,
+} from './live-check-rules';
+import { LiveRefusalStreaks } from './live-refusal-streaks';
+import {
+    LIVE_SWEEP_FRESH_MS,
+    LIVE_SWEEP_RETRY_MS,
+    LiveMutedSweep,
+    type LiveSweepCandidates,
+} from './live-muted-sweep';
+import { LiveOwnHolds } from './live-own-hold';
+import {
+    ourStreamsOnAccount,
+    probeMutedTitle,
+    readRefusalVerdict,
+} from './muted-probe';
+import { keepMutedVerdict, readMutedTitleIds } from './muted-titles-storage';
+import type {
+    LiveCheckAccount,
+    LiveCheckAccountState as AccountState,
+    LiveCheckPlayback,
+    LiveCheckScreen,
+    LiveCheckShownOn as ShownOn,
+    LiveCheckVerdict,
+} from './live-check-types';
+
+export type {
+    LiveCheckAccount,
+    LiveCheckPlayback,
+    LiveCheckScreen,
+    LiveCheckVerdict,
+} from './live-check-types';
+
+/**
+ * 3R-T1 — one checker of the channels for the whole app (C230 a′, C232 a′,
+ * C235 a, C229 a; Hugo, 30 Nov 2026 at 18:06: « verifie la chaine essaye
+ * d'aller le plus vite possible sans se tromper »). It replaces Direct's and
+ * the home page's sweeps and Direct's minute recheck: one sweep per Xtream
+ * account, whatever screen is open, while nothing of the app reads on it,
+ * the window shows, nothing downloads from it and it has a free place.
+ * Each screen tells what it shows (`show`): on screen first, then one
+ * screen of those that follow (« Tout » included), his recent and favourite
+ * ones — and, since C239 b (Hugo, 19:32 and 19:43), nothing a screen does not
+ * show. Its muted channels on a screen are asked again every minute. A new
+ * search cuts the ask under way (`searched`, C239 r). A playback that starts
+ * cuts the ask under way; one that ends
+ * lets the asking come back within seconds. One ask at a time per account
+ * (`runLiveAsk`), its verdict kept in the list every screen reads
+ * (`keepMutedVerdict`), dropped if a playback started meanwhile.
+ */
+@Injectable({ providedIn: 'root' })
+export class LiveChannelChecker {
+    private readonly injector = inject(Injector);
+    private playback: (() => LiveCheckPlayback) | null = null;
+    private readonly states = new Map<string, AccountState>();
+    private readonly shown = new Map<string, ShownOn>();
+    private readonly listeners = new Set<LiveCheckVerdict>();
+    private readonly changes = signal(0);
+    private lastStopAt = Number.NEGATIVE_INFINITY;
+    private wasPlaying = false;
+    private readonly own = new LiveOwnHolds();
+
+    /** Bumped after each ask and each verdict: the screens read again. */
+    readonly version = this.changes.asReadonly();
+
+    /** The app's players; the first given stays (one per app). */
+    usePlayback(playback: () => LiveCheckPlayback): void {
+        if (this.playback) return;
+        this.playback = playback;
+        effect(
+            () => {
+                const playing = playback().playingNow().length > 0;
+                untracked(() => this.playingChanged(playing));
+            },
+            { injector: this.injector }
+        );
+    }
+
+    /**
+     * The accounts the app knows (the shell's, all of them), for the screens
+     * that know one by its id alone (`showById`). An account gone from the
+     * list is asked no more once no screen shows it.
+     */
+    setAccounts(accounts: readonly LiveCheckAccount[]): void {
+        const kept = new Set(accounts.map((account) => account.id));
+        for (const [playlistId, state] of this.states) {
+            if (kept.has(playlistId)) continue;
+            if (this.screensOf(playlistId).length > 0) continue;
+            clearTimeout(state.recheckTimer);
+            state.recheckTimer = undefined;
+            state.recheckAsk?.abort();
+            state.sweep.dispose();
+            this.states.delete(playlistId);
+        }
+        for (const account of accounts) {
+            const fresh = !this.states.has(account.id);
+            const state = this.stateOf(account);
+            // A screen that showed it by its id alone (`showById`) waited.
+            if (fresh && this.screensOf(account.id).length > 0)
+                this.wake(state);
+        }
+    }
+
+    /** What a screen shows now, for one account (asked first). */
+    show(
+        key: string,
+        account: LiveCheckAccount,
+        screen: LiveCheckScreen
+    ): void {
+        const state = this.stateOf(account);
+        this.shown.set(key, { playlistId: account.id, screen });
+        this.wake(state);
+    }
+
+    /**
+     * The same, for an account known by its id alone (C229 a, the Favoris
+     * page): asked once the shell has given it (`setAccounts`), at once if
+     * it has.
+     */
+    showById(key: string, playlistId: string, screen: LiveCheckScreen): void {
+        this.shown.set(key, { playlistId, screen });
+        const state = this.states.get(playlistId);
+        if (state) this.wake(state);
+    }
+
+    /**
+     * C239 r (Hugo, 30 Nov 2026 at 19:32: « si on fait direct une autre
+     * recherche il arrête et fait la nouvelle »): the screen shows a new
+     * search's results (`onScreen`, the first tiles it draws). They are its
+     * screen at once; the channel being asked, by a round or the minute
+     * recheck, is cut unless it is among them — it stays due —, and they are
+     * asked at once.
+     */
+    searched(key: string, onScreen: readonly number[]): void {
+        const shown = this.shown.get(key);
+        const state = shown && this.states.get(shown.playlistId);
+        if (!shown || !state) return;
+        this.shown.set(key, {
+            playlistId: shown.playlistId,
+            screen: { ...shown.screen, visible: onScreen, ahead: [] },
+        });
+        const wanted = new Set(onScreen);
+        const keep = (channelId: number) => wanted.has(channelId);
+        if (state.recheckAsking !== null && !keep(state.recheckAsking))
+            state.recheckAsk?.abort();
+        state.sweep.restart(keep);
+    }
+
+    /** The screen went. */
+    hide(key: string): void {
+        this.shown.delete(key);
+    }
+
+    /** A channel whose picture came: its answer is fresh, and clear. */
+    answered(playlistId: string, channelId: number): void {
+        const state = this.states.get(playlistId);
+        state?.unclear.delete(channelId);
+        this.injector.get(LiveRefusalStreaks).clear(playlistId, channelId);
+        state?.sweep.answered(playlistId, channelId);
+        this.changes.update((count) => count + 1);
+    }
+
+    /** A verdict kept by the checker; returns its removal. */
+    onVerdict(listener: LiveCheckVerdict): () => void {
+        this.listeners.add(listener);
+        return () => this.listeners.delete(listener);
+    }
+
+    /** When each of the account's channels was last asked. */
+    askedAt(playlistId: string): ReadonlyMap<number, number> {
+        const state = this.states.get(playlistId);
+        return state ? state.sweep.askedAt(playlistId) : new Map();
+    }
+
+    /**
+     * Checked: asked with a clear answer less than 30 minutes ago (a channel
+     * never asked, or whose last ask said nothing clear, is not).
+     */
+    checked(playlistId: string, channelId: number, now = Date.now()): boolean {
+        const at = this.askedAt(playlistId).get(channelId);
+        return (
+            at !== undefined &&
+            now - at < LIVE_SWEEP_FRESH_MS &&
+            !this.states.get(playlistId)?.unclear.has(channelId)
+        );
+    }
+
+    /** Never asked, or its last ask said nothing clear. */
+    unchecked(playlistId: string, channelId: number): boolean {
+        return (
+            !this.askedAt(playlistId).has(channelId) ||
+            !!this.states.get(playlistId)?.unclear.has(channelId)
+        );
+    }
+
+    /**
+     * 3R-SONDE-COMPTE-PLEIN-FAUX (the 5th window, 4 Dec 2026): a start is
+     * checked on the account (« Compte plein »). The ask under way on it — a
+     * round's or the minute recheck's — is cut at once, and nothing more is
+     * asked on it until the function returned is called (a 2nd call does
+     * nothing); with several holds, until the last one goes. Then the round
+     * comes back, as after a playback. An account the checker does not know
+     * yet is held all the same, should it learn it meanwhile.
+     */
+    holdOff(playlistId: string): () => void {
+        const release = this.own.hold(playlistId, () =>
+            this.states.get(playlistId)?.sweep.poke()
+        );
+        const state = this.states.get(playlistId);
+        state?.sweep.interrupt();
+        state?.recheckAsk?.abort();
+        return release;
+    }
+
+    /**
+     * Until when the provider may still count an ask of ours on the account
+     * (`LIVE_SWEEP_OWN_HOLD_MS` after it ends; from now while one runs);
+     * minus infinity when none was ever made.
+     */
+    ownHoldUntil(playlistId: string): number {
+        return this.own.until(playlistId);
+    }
+
+    /**
+     * 3R-SONDE-FILMS-COMPTE-PLEIN (the 5th window, 4 Dec 2026): an ask of
+     * this app to the provider outside the round — a film's or a series'
+     * page, a channel that failed to play. While a start is checked on the
+     * account (`holdOff`) it is not made: `null` at once, `ask` never called.
+     * Otherwise its start and end are noted like the round's, whatever it
+     * answers, and if it rejects (passed on): « Compte plein » waits it out
+     * (`ownHoldUntil`). A later `holdOff` does not cut it.
+     */
+    ownAsk<T>(playlistId: string, ask: () => Promise<T>): Promise<T | null> {
+        return this.own.unlessHeld(playlistId, ask);
+    }
+
+    /**
+     * 3R-SONDE-CHAINE-RATEE: as {@link ownAsk}, for an ask that must be made
+     * (a channel that just failed to play): while a start is checked on the
+     * account it waits for the check to end instead of being dropped.
+     */
+    ownAskAfterHold<T>(playlistId: string, ask: () => Promise<T>): Promise<T> {
+        return this.own.afterHolds(playlistId, ask);
+    }
+
+    private playingChanged(playing: boolean): void {
+        if (playing && !this.wasPlaying)
+            for (const state of this.states.values()) {
+                state.sweep.interrupt();
+                state.recheckAsk?.abort();
+            }
+        if (!playing && this.wasPlaying) {
+            this.lastStopAt = Date.now();
+            for (const state of this.states.values()) state.sweep.poke();
+        }
+        this.wasPlaying = playing;
+    }
+
+    private retryMs = (): number =>
+        Date.now() - this.lastStopAt < LIVE_CHECK_AFTER_PLAYBACK_MS
+            ? LIVE_CHECK_AFTER_PLAYBACK_RETRY_MS
+            : LIVE_SWEEP_RETRY_MS;
+
+    private stateOf(account: LiveCheckAccount): AccountState {
+        const known = this.states.get(account.id);
+        if (known) {
+            known.account = account;
+            return known;
+        }
+        const playlistId = account.id;
+        const state: AccountState = {
+            account,
+            formats: undefined,
+            recheckTimer: undefined,
+            recheckRunning: false,
+            recheckAsk: null,
+            recheckAsking: null,
+            recheckedAt: new Map(),
+            unclear: new Set(),
+            sweep: new LiveMutedSweep(
+                {
+                    playlistId: () => playlistId,
+                    candidates: () => this.candidatesOf(state),
+                    muted: () => this.mutedOf(playlistId),
+                    idle: () => this.idle(state),
+                    hasRoom: () => this.hasRoom(state),
+                    probe: (_id, channelId, signal) =>
+                        this.ask(state, channelId, signal),
+                },
+                { retryMs: this.retryMs }
+            ),
+        };
+        this.states.set(playlistId, state);
+        return state;
+    }
+
+    /** Still one of the app's accounts (not removed since). */
+    private known(state: AccountState): boolean {
+        return this.states.get(state.account.id) === state;
+    }
+
+    private screensOf(playlistId: string): LiveCheckScreen[] {
+        const screens: LiveCheckScreen[] = [];
+        for (const shown of this.shown.values())
+            if (shown.playlistId === playlistId) screens.push(shown.screen);
+        return screens;
+    }
+
+    private candidatesOf(state: AccountState): LiveSweepCandidates {
+        return liveScreensCandidates(this.screensOf(state.account.id));
+    }
+
+    private mutedOf(playlistId: string): ReadonlySet<number> {
+        return readMutedTitleIds(playlistId, 'live');
+    }
+
+    private pullingFrom(playlistId: string): number {
+        return untracked(this.injector.get(DownloadsService).downloads).filter(
+            (item) =>
+                item.playlistId === playlistId && item.status === 'downloading'
+        ).length;
+    }
+
+    private idle(state: AccountState): boolean {
+        const playback = this.playback?.();
+        return (
+            !!playback &&
+            !this.own.held(state.account.id) &&
+            this.injector.get(StreamProbeService).isAvailable &&
+            (typeof document === 'undefined' ||
+                document.visibilityState !== 'hidden') &&
+            nothingReadsOnAccount(
+                playback.playingUrls(),
+                state.account,
+                this.mutedOf(state.account.id)
+            ) &&
+            this.pullingFrom(state.account.id) === 0
+        );
+    }
+
+    private async hasRoom(state: AccountState): Promise<boolean> {
+        const read = await readLiveAccount(
+            this.injector.get(XtreamApiService),
+            liveCheckCredentials(state.account)
+        );
+        state.formats = read.allowedOutputFormats;
+        return read.room;
+    }
+
+    /** One channel, one ask at a time on the account; its verdict kept. */
+    private ask(
+        state: AccountState,
+        channelId: number,
+        signal: AbortSignal
+    ): Promise<unknown> {
+        const playlistId = state.account.id;
+        return runLiveAsk(playlistId, async () => {
+            if (signal.aborted || !this.idle(state)) return;
+            const account = state.account;
+            const streamUrl = this.injector
+                .get(XtreamUrlService)
+                .constructLiveUrl(
+                    {
+                        ...liveCheckCredentials(account),
+                        allowedOutputFormats: state.formats,
+                    },
+                    channelId
+                );
+            if (!streamUrl) return;
+            const playback = this.playback?.();
+            // 3R-SONDE-COMPTE-PLEIN-FAUX: its start and end noted, cut or
+            // not, whatever it answers (`ownHoldUntil`).
+            const verdict = await this.own.during(playlistId, () =>
+                probeMutedTitle(
+                    this.injector.get(StreamProbeService),
+                    streamUrl,
+                    {
+                        userAgent: account.userAgent,
+                        referer: account.referrer,
+                        origin: account.origin,
+                    },
+                    // C255 b: the channel's own refusal makes ⚠ the 2nd time
+                    // in a row only (the minute recheck asks it again
+                    // meanwhile).
+                    () =>
+                        this.injector.get(LiveRefusalStreaks).confirm(
+                            playlistId,
+                            channelId,
+                            this.mutedOf(playlistId).has(channelId),
+                            async () =>
+                                (await readRefusalVerdict(
+                                    this.injector.get(XtreamApiService),
+                                    liveCheckCredentials(account),
+                                    ourStreamsOnAccount(
+                                        {
+                                            playingUrls:
+                                                playback?.playingUrls() ?? [],
+                                            stoppedRecently:
+                                                playback?.stoppedWithin(
+                                                    RELEASED_STREAM_GRACE_MS,
+                                                    Date.now()
+                                                ) ?? [],
+                                            pulling:
+                                                this.pullingFrom(playlistId),
+                                        },
+                                        account,
+                                        streamUrl
+                                    )
+                                )) === 'channel'
+                        ),
+                    // A playback that starts cuts it in the main process too.
+                    signal
+                )
+            );
+            // A playback that started meanwhile may have cut it: dropped.
+            if (signal.aborted || !this.idle(state)) return;
+            if (verdict === null) state.unclear.add(channelId);
+            else {
+                state.unclear.delete(channelId);
+                // A clear answer: a refusal before it counts no more.
+                this.injector
+                    .get(LiveRefusalStreaks)
+                    .clear(playlistId, channelId);
+                keepMutedVerdict(playlistId, 'live', channelId, verdict);
+                for (const listener of this.listeners)
+                    listener(playlistId, channelId, verdict);
+            }
+            this.changes.update((count) => count + 1);
+        });
+    }
+
+    /** Something new to ask on the account: its sweep, and its minute recheck. */
+    private wake(state: AccountState): void {
+        state.sweep.poke();
+        this.scheduleRecheck(state, LIVE_RECHECK_EVERY_MS);
+    }
+
+    /** The sooner of two rechecks wins. */
+    private scheduleRecheck(state: AccountState, delayMs: number): void {
+        if (!this.known(state)) return;
+        if (state.recheckTimer !== undefined || state.recheckRunning) return;
+        state.recheckTimer = setTimeout(() => {
+            state.recheckTimer = undefined;
+            void this.recheck(state);
+        }, delayMs);
+    }
+
+    /**
+     * S2-2: the account's muted channels on a screen asked again, a few a
+     * round, every minute — a channel back has its ⚠ gone within a minute,
+     * on every screen; one no screen shows is not asked (C239 b).
+     */
+    private async recheck(state: AccountState): Promise<void> {
+        const playlistId = state.account.id;
+        const shown = new Set<number>();
+        for (const screen of this.screensOf(playlistId))
+            for (const list of [screen.visible, screen.ahead, screen.extras])
+                for (const id of list ?? []) shown.add(id);
+        // C255 b: with the muted ones, those refused once (their 2nd ask).
+        const toAsk = () =>
+            new Set([
+                ...this.mutedOf(playlistId),
+                ...this.injector.get(LiveRefusalStreaks).due(playlistId),
+            ]);
+        const order = liveRecheckOrder(toAsk(), shown, state.recheckedAt);
+        // None on a screen now: read again in a minute (a click may mark one
+        // meanwhile, a screen may show one). Only the lists are read.
+        if (order.length === 0) {
+            this.scheduleRecheck(state, LIVE_RECHECK_EVERY_MS);
+            return;
+        }
+        state.recheckRunning = true;
+        try {
+            if (!this.idle(state) || !(await this.hasRoom(state))) return;
+            for (const channelId of order) {
+                if (!this.idle(state)) break;
+                // A channel whose picture came meanwhile left the list.
+                if (!toAsk().has(channelId)) continue;
+                const before = state.recheckedAt.get(channelId);
+                state.recheckedAt.set(channelId, Date.now());
+                const ask = new AbortController();
+                state.recheckAsk = ask;
+                state.recheckAsking = channelId;
+                await this.ask(state, channelId, ask.signal).catch(
+                    () => undefined
+                );
+                state.recheckAsking = null;
+                if (ask.signal.aborted) {
+                    // Cut (a playback, a new search: C239 r), it was not
+                    // asked: it keeps its place in the line.
+                    if (before === undefined)
+                        state.recheckedAt.delete(channelId);
+                    else state.recheckedAt.set(channelId, before);
+                    break;
+                }
+            }
+        } finally {
+            state.recheckAsk = null;
+            state.recheckAsking = null;
+            state.recheckRunning = false;
+            this.scheduleRecheck(state, LIVE_RECHECK_EVERY_MS);
+        }
+    }
+}

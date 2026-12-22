@@ -11,6 +11,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
+import { SERVER_GUIDES } from './settings-server-about-dialog.component';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -48,6 +49,7 @@ export function pairingAddress(address: string, code: string): string {
     styleUrl: './settings-server-section.component.scss',
 })
 export class SettingsHostedServerComponent {
+    readonly guides = SERVER_GUIDES;
     readonly stateKeys = {
         unavailable: '',
         stopped: 'HOSTED_SERVER.STATE_stopped',
@@ -88,18 +90,6 @@ export class SettingsHostedServerComponent {
         if (!address || !code) return '';
         return pairingAddress(address, code);
     });
-    /**
-     * 3R-TEL-ADRESSE-CHANGE: the address the phone still opens, the box
-     * having given this computer another one — told while shared and running.
-     */
-    readonly previousAddress = computed(() => {
-        const { state, lanUrl, lanAddress, previousLanAddress } = this.status();
-        return state === 'running' &&
-            lanUrl &&
-            previousLanAddress !== lanAddress
-            ? (previousLanAddress ?? '')
-            : '';
-    });
     readonly feedback = signal('');
     private transition = 0;
     private readonly clipboard = inject(Clipboard);
@@ -127,10 +117,7 @@ export class SettingsHostedServerComponent {
     }
 
     async control(
-        command: Exclude<
-            HostedServerCommand,
-            'status' | 'forget-previous-address'
-        >
+        command: Exclude<HostedServerCommand, 'status'>
     ): Promise<void> {
         if (this.busy()) return;
         this.transition++;
@@ -148,30 +135,6 @@ export class SettingsHostedServerComponent {
             );
         } catch {
             this.status.set({ state: 'error', error: 'startup' });
-        } finally {
-            this.busy.set(false);
-        }
-    }
-
-    /**
-     * « C’est fait »: the notice goes for good. Neither a start nor a stop —
-     * the server keeps its state and the message stays; while it runs, the
-     * QR stays too. `transition++` only drops a status read in flight, which
-     * still carries the old address. A failure keeps the notice; an answer
-     * that is no longer running drops the QR code, as `readStatus` does.
-     */
-    async forgetPreviousAddress(): Promise<void> {
-        if (this.busy()) return;
-        this.transition++;
-        this.busy.set(true);
-        try {
-            const status = await window.electron.hostedServerControl!(
-                'forget-previous-address'
-            );
-            this.status.set(status);
-            if (status.state !== 'running') this.qrCode.set('');
-        } catch {
-            /* The notice stays. */
         } finally {
             this.busy.set(false);
         }

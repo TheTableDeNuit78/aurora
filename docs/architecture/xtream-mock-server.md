@@ -229,11 +229,13 @@ occurrences fail closed.
 ### Normal-mode test isolation
 
 `POST /reset?username=<u>&password=<p>` evicts only that credential tuple:
-portal data (including EPG), VOD details, and eagerly/lazily cached series
-details. Both parameters must be non-empty
+portal data (including EPG), VOD details, eagerly/lazily cached series details,
+and the account's stream-drop bookkeeping. Both parameters must be non-empty
 single strings; incomplete, empty, or repeated identities return `400` without
 clearing anything. Cache keys encode credential tuples, so colons and common
-prefixes cannot make two accounts share entries.
+prefixes cannot make two accounts share entries. Stream-drop state includes
+both credentials and episode ID; a reset detaches pending cut callbacks so
+they cannot repopulate the new account state.
 
 Web specs use scoped resets. The PWA source consumers use
 `apps/web-e2e/src/pwa-mock.fixture.ts`: each test receives a unique
@@ -432,6 +434,7 @@ sometimes only respond to that misspelled action.
 | `tzoffset:tzoffset`       | 6006  | live:2, vod:1, series:1    | 3         | active         |
 | `emptyvod:emptyvod`       | 7007  | 2 each                     | 5         | active         |
 | `marketing:marketing`     | 8020  | live:4, vod:4, series:4    | curated   | active         |
+| `streamdrop:streamdrop`   | 8181  | series:1                   | 1         | active         |
 | `expired:expired`         | 4004  | 4 each                     | 10        | Expired        |
 | `inactive:inactive`       | 5005  | 4 each                     | 10        | Disabled       |
 | `<any other>`             | hash  | 6 each                     | 30        | active         |
@@ -457,6 +460,17 @@ Timeshift URLs of `epg` and `epglong` play the local MPEG-TS clip
 the catch-up seek bar's label bounds; `epg:epg` keeps its short titles,
 which other tests assert verbatim.
 
+### `streamdrop:streamdrop` fixture details
+
+Its three episodes play the local 60 s Matroska clip
+(`src/fixtures/episode.mkv`, generation command in the fixtures README) with
+byte ranges, but `dropping-episode.ts` cuts the first response that reaches
+35 % of the file and answers 403 for the next 4 s, so ffmpeg's own HTTP
+reconnect fails and mpv reports EOF mid-episode. `POST /reset` re-arms the
+drop. The Electron E2E `embedded-mpv-series-stream-drop.e2e.ts` uses it to
+check that Embedded MPV resumes the episode instead of autoplaying the next
+one (issue #1902).
+
 ### `marketing:marketing` fixture details
 
 This scenario is reserved for release screenshots and marketing materials:
@@ -469,14 +483,20 @@ This scenario is reserved for release screenshots and marketing materials:
 - showcase metadata comes from the provider-neutral
   `@iptvnator/shared/marketing-fixtures` catalog shared with the Stalker mock
 - posters, backdrops and episode stills are served from committed PNG files in
-  `apps/xtream-mock-server/public/marketing/{poster,backdrop,episode}/`, each
-  with a 256-colour palette: a full-colour one weighs about four times more
+  `apps/xtream-mock-server/public/marketing/{poster,backdrop,episode}/`
 - cinematic prompts and provenance live in `cinematic-artwork.json` under that
-  asset root, the prompt/asset manifest in `manifest.json` beside it; the
-  generator that wrote them left with the release tooling (C571)
+  asset root; the [cinematic demo guide](../development/cinematic-demo.md)
+  documents the disposable profile, synthetic cache, capture and validation
+- `tools/release/generate-marketing-artwork.ts` generates the PNGs with
+  `gpt-image-2` only when `OPENAI_API_KEY` is present; it also writes the
+  prompt/asset manifest at `apps/xtream-mock-server/public/marketing/manifest.json`
 - the manifest assigns distinct genre and visual-medium profiles per title,
   including documentary, noir, animated family, retro rescue drama, cyberpunk,
   anime-inspired space school, and workplace dramedy styles
+- screenshot capture remains deterministic and offline because
+  `tools/release/capture-release-screenshots.ts` consumes the local mock server
+  assets and never calls OpenAI; its guards additionally verify that the
+  service answering on the mock port really is this fixture server
 - `marketing-stories.ts` supplies individual names and plots for the cinematic
   series across three seasons; season covers reuse each series poster and
   episodes use original stills or the matching series backdrop
@@ -687,6 +707,9 @@ await page.route('**/localhost:3000/xtream**', async (route) => {
 - **Add new actions**: Implement a handler function and add a `case` in `routes/dispatch.ts`
 - **Add new scenarios**: Add an entry to `SCENARIOS` in `scenarios.ts`
 - **Add deterministic EPG fixtures**: Extend `ScenarioConfig.epgFixture` and populate `epgListingsByStreamId` in `data-store.ts`
+- **Refresh release artwork**: Run `pnpm release:artwork:dry-run`, then
+  `OPENAI_API_KEY=... pnpm release:artwork:generate`, inspect the generated PNGs,
+  and finish with `pnpm release:artwork:validate`
 - **Adjust data volume**: Change `itemsPerCategory`, `seasonsPerSeries`, or `episodesPerSeason` per scenario
 - **Custom stream URLs**: Edit the normal-mode HLS stub redirect in
   `app/server.ts`; never enable it for the performance fixture

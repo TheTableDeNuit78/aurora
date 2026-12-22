@@ -25,26 +25,18 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { filter } from 'rxjs';
 import { PortalRailLink } from '@iptvnator/portal/shared/util';
 import {
+    type ServerConnectionState,
+    ServerStorageStatusService,
+} from '@iptvnator/services';
+import {
     isRailLinkActive,
     railLinkKey,
     resolveRailIcon,
-} from '../workspace-shell-rail-links/workspace-shell-rail-links.util';
+} from '../workspace-shell-rail-links/workspace-shell-rail-links.component';
 import type {
     WorkspaceBarTab,
     WorkspaceBarTabKey,
 } from '../../services/helpers/workspace-bar-tabs';
-import { touchPhone } from '../../services/helpers/touch-phone';
-import { BOTTOM_TAB_KEYS } from '../workspace-shell-bottom-bar/workspace-shell-bottom-bar.component';
-import { moveMoreFocus } from './rail-more-keys';
-
-/**
- * The screens behind the star of a phone held upright (M1, the phone's
- * mock-up): the star opens Favoris, its page switches to Historique.
- */
-export const STAR_TAB_KEYS: readonly WorkspaceBarTabKey[] = [
-    'favorites',
-    'history',
-];
 
 /**
  * The single top bar of the old Aurora (Hugo, 17 Nov 2026 at 13:46 and
@@ -66,12 +58,9 @@ export const STAR_TAB_KEYS: readonly WorkspaceBarTabKey[] = [
     templateUrl: './workspace-shell-rail.component.html',
     styleUrl: './workspace-shell-rail.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: {
-        '[class.back-band]': 'backBand()',
-        '[class.back-band--clear]': 'backBand() && overShowcase()',
-    },
 })
 export class WorkspaceShellRailComponent {
+    readonly isMacOS = input(false);
     /** The page scrolls under the bar (the home page): its blur shows. */
     readonly overContent = input(false);
     /** The showcase is under the bar: no background, white names. */
@@ -82,100 +71,23 @@ export class WorkspaceShellRailComponent {
     readonly moreLinks = input<PortalRailLink[]>([]);
     readonly downloadsCount = input(0);
     readonly isSettingsRoute = input(false);
-    /** The page has its own Back (the header draws it). */
-    readonly hasPageBack = input(false);
-    /**
-     * A phone's titled screen (« ‹ Favoris », T-ENTETE 2nd step, #2170):
-     * the mock-ups draw Back and the name alone, so « ⋯ », the server's
-     * round and the cog leave the bar there (the bottom bar's screens keep
-     * them).
-     */
-    readonly pageTitled = input(false);
 
-    /**
-     * A phone held upright: Accueil, Direct, Films and Séries are in the
-     * bottom bar there (M0), Favoris and Historique behind the star and
-     * Comptes in Réglages (M1): none is written here.
-     */
-    protected readonly phone = touchPhone();
-    /**
-     * The phone's mock-ups draw a child page's head as Back, then the
-     * rounds (Hugo, 7 Dec 2026 at 19:53, #2170): « Aurora » and the star
-     * leave Back the left end.
-     */
-    readonly phoneChildPage = computed(
-        () => this.phone() && this.hasPageBack()
-    );
-    /**
-     * 3R-LECTEUR-RETOUR-COUVRE-TITRE-DEFILE-F4 (seen by the 4 on 12 Dec 2026
-     * at 23:46: a playing film's page scrolled a few pixels, « Retour »
-     * covered « En lecture » and the title): a page that runs under the bar
-     * (C263 a) runs under the band where Back hangs too, and that band had
-     * no background — the text showed beside and under the pill. The band
-     * takes the bar's (`:host(.back-band)::after`), in the bar's states:
-     * clear while the image is under the bar (`back-band--clear`). On a
-     * phone, Back sits in the bar's own line: no band.
-     */
-    readonly backBand = computed(
-        () => this.overContent() && this.hasPageBack() && !this.phone()
-    );
-    /**
-     * No « ⋯ » with nothing under it: before an account, once every screen
-     * fits (the keyboard list, always there, left it:
-     * 3R-ENLEVER-RACCOURCIS-ET-TOUCHES-F4). On a phone held upright, only
-     * while it holds an account's own pages or a screen the bar cannot fit:
-     * « Playlists M3U » is a filter of Comptes, which Réglages leads to (M1)
-     * — the mock-ups draw no « ⋯ » (#2170).
-     */
-    readonly moreHidden = computed(() => {
-        if (this.phone() && this.pageTitled()) {
-            return true;
-        }
-        const tabs = this.phone() ? this.overflowTabs() : this.panelTabs();
-        return tabs.length === 0 && this.moreLinks().length === 0;
-    });
     /** The screens written in the bar's frame, which can go under "More". */
-    readonly barTabs = computed(() => {
-        const phone = this.phone();
-        return this.tabs().filter(
-            (tab) =>
-                tab.moreOnly !== true &&
-                tab.key !== PINNED_TAB_KEY &&
-                !(
-                    phone &&
-                    (BOTTOM_TAB_KEYS.includes(tab.key) ||
-                        STAR_TAB_KEYS.includes(tab.key))
-                )
-        );
-    });
+    readonly barTabs = computed(() =>
+        this.tabs().filter(
+            (tab) => tab.moreOnly !== true && tab.key !== PINNED_TAB_KEY
+        )
+    );
     /**
      * « Comptes », written after the frame, never under "More" whatever the
-     * width (Hugo, 3 Dec 2026 at 11:47: « "Comptes" toujours visible »). On
-     * a phone held upright, Réglages leads to it instead (M1).
+     * width (Hugo, 3 Dec 2026 at 11:47: « "Comptes" toujours visible »).
      */
-    readonly pinnedTab = computed(() =>
-        this.phone()
-            ? null
-            : (this.tabs().find(
-                  (tab) => tab.key === PINNED_TAB_KEY && tab.moreOnly !== true
-              ) ?? null)
-    );
-    /**
-     * The star's screen, Favoris (its path from the tab, never written
-     * here); none while it is greyed (no account yet): the star would lead
-     * nowhere. The template draws it on a phone held upright only.
-     */
-    readonly starTab = computed(
+    readonly pinnedTab = computed(
         () =>
             this.tabs().find(
-                (tab) => tab.key === 'favorites' && tab.disabled !== true
+                (tab) => tab.key === PINNED_TAB_KEY && tab.moreOnly !== true
             ) ?? null
     );
-    /** Favoris or Historique is open: the star is lit. */
-    readonly starActive = computed(() => {
-        const active = this.activeTab();
-        return active !== null && STAR_TAB_KEYS.includes(active);
-    });
     /** Its id, which the bar's nav owns (`aria-owns`). */
     readonly pinnedTabId = 'rail-pinned-tab';
     /** The screens "More" always lists (« Playlists M3U »). */
@@ -184,6 +96,14 @@ export class WorkspaceShellRailComponent {
     );
 
     readonly tabSelected = output<WorkspaceBarTabKey>();
+    readonly shortcutsRequested = output<void>();
+
+    /** Self-hosted server storage: hidden while `inactive`. */
+    readonly serverState = inject(ServerStorageStatusService).state;
+    readonly serverIcon = computed(() => SERVER_ICONS[this.serverState()]);
+    readonly serverLabelKey = computed(
+        () => SERVER_LABEL_KEYS[this.serverState()]
+    );
 
     private readonly router = inject(Router);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -332,9 +252,18 @@ export class WorkspaceShellRailComponent {
     }
 
     /**
-     * Closes "More" from one of its entries (a screen, a page). The focus
-     * then sat in a hidden panel and fell on the body (seen in the exe by the
-     * 5, 29 Nov 2026 at 09:16,
+     * The focus is back on "More" before the keyboard list opens: the dialog
+     * gives the focus back, when it closes, to what held it when it opened.
+     */
+    onShortcuts(): void {
+        this.closeMore();
+        this.shortcutsRequested.emit();
+    }
+
+    /**
+     * Closes "More" from one of its entries (a screen, a page, the keyboard
+     * list). The focus then sat in a hidden panel and fell on the body (seen
+     * in the exe by the 5, 29 Nov 2026 at 09:16,
      * `notes/fenetre-5-cases/s2/c196.txt`): it goes back to the "More"
      * button, as the native panel does on Escape, and Tab carries on there.
      */
@@ -358,21 +287,6 @@ export class WorkspaceShellRailComponent {
         );
     }
 
-    /**
-     * ↓ ↑ Home End in an open « ⋯ » (4-23, `rail-more-keys.ts`): from its
-     * button to its first entry, then from one entry to another. A closed
-     * « ⋯ » leaves every key alone.
-     */
-    onMoreKeydown(event: KeyboardEvent): void {
-        const panel = this.morePanel().nativeElement;
-        if (
-            this.isMoreOpen(panel) &&
-            moveMoreFocus(event, this.moreButton(panel), panel)
-        ) {
-            event.preventDefault();
-        }
-    }
-
     /** A plain Escape on an open « ⋯ » closes it, as the native panel does. */
     private onEscape(event: KeyboardEvent): void {
         if (
@@ -388,30 +302,18 @@ export class WorkspaceShellRailComponent {
             this.host.nativeElement.querySelector<HTMLElement>(
                 '.rail-more-panel'
             );
-        if (panel && this.isMoreOpen(panel)) {
+        // The browser's own state — the `toggle` may not have come yet —, or
+        // the last `toggle` where popovers are unknown (jsdom).
+        if (panel && (panel.matches(':popover-open') || this.moreOpen())) {
             this.closeMore();
         }
     }
 
     /**
-     * The browser's own state — the `toggle` may not have come yet —, or the
-     * last `toggle` where popovers are unknown (jsdom).
-     */
-    private isMoreOpen(panel: HTMLElement): boolean {
-        return panel.matches(':popover-open') || this.moreOpen();
-    }
-
-    /** The panel's own invoker (`popovertarget`), found in this bar. */
-    private moreButton(panel: HTMLElement): HTMLElement | null {
-        return this.host.nativeElement.querySelector<HTMLElement>(
-            `[popovertarget="${panel.id}"]`
-        );
-    }
-
-    /**
      * Never steals the focus: only a focus that is lost (nothing, the body)
      * or left inside the closed panel moves; one the opening page or a click
-     * elsewhere already took stays where it is.
+     * elsewhere already took stays where it is. The button is the panel's
+     * own invoker (`popovertarget`), found in this bar.
      */
     private returnLostFocusToMore(panel: HTMLElement): void {
         const doc = panel.ownerDocument;
@@ -419,7 +321,9 @@ export class WorkspaceShellRailComponent {
         if (active && active !== doc.body && !panel.contains(active)) {
             return;
         }
-        this.moreButton(panel)?.focus({ preventScroll: true });
+        this.host.nativeElement
+            .querySelector<HTMLElement>(`[popovertarget="${panel.id}"]`)
+            ?.focus({ preventScroll: true });
     }
 
     private setOverflow(keys: string[]): void {
@@ -436,3 +340,17 @@ export class WorkspaceShellRailComponent {
 
 /** The tab the bar always shows, after its frame. */
 const PINNED_TAB_KEY: WorkspaceBarTabKey = 'accounts';
+
+const SERVER_ICONS: Record<ServerConnectionState, string> = {
+    inactive: 'dns',
+    online: 'dns',
+    offline: 'cloud_off',
+    unauthorized: 'lock',
+};
+
+const SERVER_LABEL_KEYS: Record<ServerConnectionState, string> = {
+    inactive: 'SERVER_STORAGE.STATUS_ONLINE',
+    online: 'SERVER_STORAGE.STATUS_ONLINE',
+    offline: 'SERVER_STORAGE.STATUS_OFFLINE',
+    unauthorized: 'SERVER_STORAGE.STATUS_UNAUTHORIZED',
+};

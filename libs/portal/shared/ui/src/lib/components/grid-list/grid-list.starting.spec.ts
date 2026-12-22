@@ -4,8 +4,9 @@ import { MockPipe } from 'ng-mocks';
 import { GridListComponent, type GridListItem } from './grid-list.component';
 
 // 3R-SONDE-ATTENTE-VISIBLE (the 5th window's choice, 4 Dec 2026): while a
-// channel's start waits on « Compte plein » (the provider's answer), its card
-// shows it starts — a spinner on its logo, the card busy; no word, no figure.
+// channel's start waits on « Compte plein » (the provider's answer, or our own
+// probe giving its place back), its card shows it starts — a spinner on its
+// logo, the card busy; no word, no figure. Read as `mutedIds` is read.
 describe('GridListComponent — the channel that starts (startingIds)', () => {
     let fixture: ComponentFixture<GridListComponent>;
     let host: HTMLElement;

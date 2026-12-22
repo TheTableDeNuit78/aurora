@@ -1,8 +1,5 @@
 import type Database from 'better-sqlite3';
-import {
-    HEARD_FRENCH_COPIES_PREFIX,
-    HEARD_FRENCH_PREFIX,
-} from '@iptvnator/shared/interfaces';
+import { HEARD_FRENCH_PREFIX } from '@iptvnator/shared/interfaces';
 import {
     HEARD_FRENCH_TABLE,
     refreshShownHeardFrench,
@@ -50,7 +47,7 @@ export const HEARD_FRENCH_LINK_TABLE_SQL = `CREATE TABLE IF NOT EXISTS ${HEARD_F
 
 type Sqlite = Pick<Database.Database, 'prepare' | 'transaction'>;
 
-/** The provider of an account row: `http://Mon.Fournisseur.example/` = `https://mon.fournisseur.example`. */
+/** The provider of an account row: `http://333.TvDragon.com/` = `https://333.tvdragon.com`. */
 export const heardProviderSql = (row: string): string =>
     `rtrim(replace(replace(lower(trim(coalesce(${row}.serverUrl, ''))), 'https://', ''), 'http://', ''), '/') || char(31) || trim(coalesce(${row}.username, ''))`;
 
@@ -92,14 +89,6 @@ export const HEARD_FRENCH_KEPT_STATEMENTS: readonly string[] = [
         `DELETE FROM ${HEARD_FRENCH_TAKEN_TABLE} WHERE playlist_id = OLD.id; END`,
     `CREATE TRIGGER IF NOT EXISTS heard_french_take_ins AFTER INSERT ON playlists WHEN ${keptExistsSql()} BEGIN ${takeBackSql()} END`,
     `CREATE TRIGGER IF NOT EXISTS heard_french_take_upd AFTER UPDATE OF serverUrl, username ON playlists WHEN ${keptExistsSql()} BEGIN ${takeBackSql()} END`,
-    // 3R-HEARD-FRENCH-COMPTE-SUPPRIME: its row of the titles shown goes with
-    // it, with a provider or not — its titles are kept above, and the account
-    // that takes them back gets its own row, made from them.
-    `CREATE TRIGGER IF NOT EXISTS heard_french_shown_drop AFTER DELETE ON playlists BEGIN ` +
-        `DELETE FROM app_state WHERE key = '${HEARD_FRENCH_PREFIX}' || OLD.id; END`,
-    // The French copies of its titles heard go the same way.
-    `CREATE TRIGGER IF NOT EXISTS heard_french_copies_drop AFTER DELETE ON playlists BEGIN ` +
-        `DELETE FROM app_state WHERE key = '${HEARD_FRENCH_COPIES_PREFIX}' || OLD.id; END`,
     // C347 b: its link, for another PC. One per account id: deleted again
     // (a restore with the same id), it changes only if its provider did.
     HEARD_FRENCH_LINK_TABLE_SQL,

@@ -155,13 +155,11 @@ describe('playback target capabilities', () => {
         }
     );
 
-    // 3R-LECTEURS-HTML5-SEUL-F5 (U1): the HTML5 player is the one target —
-    // MPV and VLC are no longer listed, not even as unavailable, and the
-    // option that set their availability left with them.
-    it('lists the HTML5 player alone', () => {
+    it('creates capabilities in canonical order', () => {
         expect(
             createPlaybackTargetCapabilities({
                 sourceKind: PlaybackSourceKind.Hls,
+                managedExternalPlayersAvailable: true,
             })
         ).toEqual([
             {
@@ -170,13 +168,16 @@ describe('playback target capabilities', () => {
                 available: true,
                 engineFamily: PlaybackEngineFamily.HlsJs,
             },
+            { kind: 'external', target: 'mpv', available: true },
+            { kind: 'external', target: 'vlc', available: true },
         ]);
     });
 
-    it('offers the HTML5 player for DASH', () => {
+    it('offers the HTML5 player for DASH and mirrors external availability', () => {
         expect(
             createPlaybackTargetCapabilities({
                 sourceKind: PlaybackSourceKind.Dash,
+                managedExternalPlayersAvailable: false,
             })
         ).toEqual([
             {
@@ -185,6 +186,8 @@ describe('playback target capabilities', () => {
                 available: true,
                 engineFamily: PlaybackEngineFamily.Shaka,
             },
+            { kind: 'external', target: 'mpv', available: false },
+            { kind: 'external', target: 'vlc', available: false },
         ]);
     });
 
@@ -192,6 +195,7 @@ describe('playback target capabilities', () => {
         expect(
             createPlaybackTargetCapabilities({
                 sourceKind: PlaybackSourceKind.Unknown,
+                managedExternalPlayersAvailable: true,
             })
         ).toEqual([
             {
@@ -200,19 +204,8 @@ describe('playback target capabilities', () => {
                 available: false,
                 engineFamily: null,
             },
+            { kind: 'external', target: 'mpv', available: true },
+            { kind: 'external', target: 'vlc', available: true },
         ]);
     });
-
-    it.each(Object.values(PlaybackSourceKind))(
-        'never lists MPV, VLC or an outside player for %s',
-        (sourceKind) => {
-            const capabilities = createPlaybackTargetCapabilities({
-                sourceKind,
-            });
-
-            expect(capabilities.map((c) => [c.kind, c.target])).toEqual([
-                ['inline', InlinePlaybackPlayer.Html5],
-            ]);
-        }
-    );
 });

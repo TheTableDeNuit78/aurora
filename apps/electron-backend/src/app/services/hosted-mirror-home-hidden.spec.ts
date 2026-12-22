@@ -3,15 +3,13 @@ import {
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
     HOSTED_MIRROR_HEADER,
-} from '@iptvnator/shared/interfaces';
-import {
     auroraHomeHiddenMark,
     auroraHomeHiddenSecond,
     auroraHomeHiddenTitle,
     parseAuroraHomeHiddenStore,
     type AuroraHomeHiddenRequest,
     type AuroraHomeHiddenState,
-} from '@iptvnator/shared/interfaces/aurora-sync';
+} from '@iptvnator/shared/interfaces';
 import {
     createHomeHiddenLane,
     HOME_HIDDEN_WRITE_TRIES,

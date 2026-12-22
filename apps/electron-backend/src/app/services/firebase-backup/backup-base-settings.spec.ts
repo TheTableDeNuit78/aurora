@@ -114,21 +114,6 @@ describe('backupBaseOf: the settings read back, told to the windows', () => {
         expect(told).toHaveBeenCalledTimes(2);
     });
 
-    // 3R-FIREBASE-CATEGORIES-2-RELANCES: a category read back reaches the
-    // lists at once, not two starts later.
-    it('tells the lists to read again once a category was written', () => {
-        const told = jest.fn();
-        wrote(['favorite', 'position']);
-        backupBaseOf(sqlite, undefined, told).apply([]);
-        expect(told).not.toHaveBeenCalled();
-        wrote(['category']);
-        backupBaseOfDrizzle({ $client: sqlite }, undefined, told).apply([]);
-        expect(told).toHaveBeenCalledTimes(1);
-        wrote(['category', 'heard']);
-        backupBaseOf(sqlite, undefined, told).apply([]);
-        expect(told).toHaveBeenCalledTimes(2);
-    });
-
     it('a failure to tell of the titles heard throws nothing, and the settings are still told', () => {
         wrote(['setting', 'heard']);
         mockReadSettings.mockReturnValue({ theme: 'dark' });

@@ -22,6 +22,7 @@
             [playbackDurationSeconds]="playbackDurationSeconds()"
             [sourceLabel]="sourceLabel()"
             [inlinePlayback]="inlinePlayback()"
+            [externalPlayback]="externalPlayback()"
             [providerOnly]="providerOnly()"
             [isWatched]="isWatched()"
             [watchedToggleBusy]="watchedToggleBusy()"
@@ -35,6 +36,10 @@
             (inlineTimeUpdated)="onInlineTimeUpdated($event)"
             (inlinePlaybackClosed)="onInlinePlaybackClosed()"
             (streamUrlCopied)="onStreamUrlCopied()"
+            (inlineExternalFallbackRequested)="
+                onInlineExternalFallbackRequested($event)
+            "
+            (externalPlayRequested)="externalPlayRequested.emit($event)"
             (resetProgressRequested)="resetProgressRequested.emit($event)"
         />
     }

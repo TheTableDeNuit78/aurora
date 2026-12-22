@@ -6,8 +6,7 @@
     "sourceRoot": "apps/web/src",
     "cli": {
         "cache": {
-            "enabled": true,
-            "environment": "all"
+            "enabled": false
         }
     },
     "tags": ["scope:app", "domain:web", "type:app"],
@@ -23,6 +22,7 @@
                 },
                 "tsConfig": "apps/web/tsconfig.app.json",
                 "inlineStyleLanguage": "scss",
+                "serviceWorker": "ngsw-config.json",
                 "assets": [
                     "apps/web/src/favicon.ico",
                     "apps/web/src/assets",
@@ -117,6 +117,7 @@
                     ]
                 },
                 "development": {
+                    "serviceWorker": false,
                     "optimization": false,
                     "extractLicenses": false,
                     "sourceMap": true,
@@ -129,6 +130,7 @@
                 },
                 "electron-performance": {
                     "baseHref": "./",
+                    "serviceWorker": false,
                     "optimization": {
                         "scripts": true,
                         "styles": {
@@ -149,6 +151,7 @@
                 },
                 "electron-e2e": {
                     "baseHref": "./",
+                    "serviceWorker": false,
                     "optimization": false,
                     "extractLicenses": false,
                     "sourceMap": true,
@@ -161,6 +164,12 @@
                 }
             }
         },
+        "build-pwa": {
+            "executor": "nx:run-commands",
+            "options": {
+                "command": "pnpm nx run web:build:pwa"
+            }
+        },
         "build-hosted": {
             "executor": "nx:run-commands",
             "dependsOn": ["^build"],
@@ -168,16 +177,6 @@
             "outputs": ["{workspaceRoot}/dist/apps/hosted-pwa"],
             "options": {
                 "command": "pnpm nx run web:build:pwa --outputPath=dist/apps/hosted-pwa --excludeTaskDependencies --skip-nx-cache"
-            }
-        },
-        "hosted-from-build": {
-            "executor": "nx:run-commands",
-            "dependsOn": ["build"],
-            "cache": false,
-            "outputs": ["{workspaceRoot}/dist/apps/hosted-pwa"],
-            "options": {
-                "command": "node tools/packaging/hosted-pwa-from-web.mjs",
-                "cwd": "{workspaceRoot}"
             }
         },
         "build-e2e": {
@@ -198,8 +197,7 @@
             "executor": "@angular/build:dev-server",
             "defaultConfiguration": "development",
             "options": {
-                "proxyConfig": "apps/web/proxy.conf.json",
-                "prebundle": false
+                "proxyConfig": "apps/web/proxy.conf.json"
             },
             "configurations": {
                 "production": {
@@ -210,12 +208,6 @@
                 },
                 "development": {
                     "buildTarget": "web:build:development"
-                },
-                "e2e": {
-                    "buildTarget": "web:build:development",
-                    "hmr": false,
-                    "liveReload": false,
-                    "watch": false
                 }
             },
             "readyWhen": {
@@ -241,11 +233,6 @@
         },
         "test": {
             "executor": "nx:run-commands",
-            "inputs": [
-                "default",
-                "^default",
-                "{workspaceRoot}/docs/architecture/**/*"
-            ],
             "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
             "options": {
                 "command": [

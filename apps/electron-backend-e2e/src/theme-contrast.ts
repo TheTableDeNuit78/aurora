@@ -1,6 +1,16 @@
 import { expect, Locator, Page } from '@playwright/test';
 import sharp = require('sharp');
 
+/** Exercise the same live CSS boundary as SettingsService without navigating
+ * away from (and therefore destroying) the player being measured. */
+export async function applyTheme(page: Page, theme: 'light' | 'dark') {
+    await page.evaluate((theme) => {
+        document.body.dataset['appTheme'] = theme;
+        document.body.classList.toggle('dark-theme', theme === 'dark');
+        document.body.classList.toggle('light-theme', theme === 'light');
+    }, theme);
+}
+
 /** Contrast for app panels with solid/alpha CSS background colors. Gradients,
  * video and Material state layers use the raster check below instead. */
 export async function expectTextContrast(
@@ -79,9 +89,10 @@ export async function expectTextContrast(
         .toBeGreaterThanOrEqual(minimum);
 }
 
-/** Aurora, the only theme, is dark: an IPTVnator light surface left behind
- * would show here. */
-export async function expectDarkSurface(locator: Locator) {
+export async function expectThemeSurface(
+    locator: Locator,
+    theme: 'light' | 'dark'
+) {
     const brightness = await locator.evaluate((element) => {
         const color = getComputedStyle(element).backgroundColor;
         const channels =
@@ -91,7 +102,8 @@ export async function expectDarkSurface(locator: Locator) {
                 .map(Number) ?? [];
         return channels.reduce((sum, value) => sum + value, 0) / 3;
     });
-    expect(brightness).toBeLessThan(70);
+    if (theme === 'light') expect(brightness).toBeGreaterThan(220);
+    else expect(brightness).toBeLessThan(70);
 }
 
 /** Put a worst-case white video frame below the real shared controls. Rasterize
@@ -201,33 +213,6 @@ export async function measureBackdropTextContrast(
     text: Locator
 ): Promise<number> {
     await expect(text).toBeVisible();
-    // A text past the edge of a short window (the restore hint under the
-    // welcome form at 1008×681, the view a switched-off screen left, 14 Dec
-    // 2026) is measured where a reader sees it: scrolled in first. `nearest`
-    // leaves a text already in view where it is; `instant` beats a smooth
-    // `scroll-behavior`, which would still be moving at the capture.
-    const scrolled = await text.evaluate((element) => {
-        const before = element.getBoundingClientRect();
-        element.scrollIntoView({
-            block: 'nearest',
-            inline: 'nearest',
-            behavior: 'instant',
-        });
-        const after = element.getBoundingClientRect();
-        return before.top !== after.top || before.left !== after.left;
-    });
-    if (scrolled) {
-        // Two frames, so what scrolled in with it (a sticky bar, a lazy
-        // image behind the text) is painted before the capture.
-        await page.evaluate(
-            () =>
-                new Promise<void>((resolve) =>
-                    requestAnimationFrame(() =>
-                        requestAnimationFrame(() => resolve())
-                    )
-                )
-        );
-    }
     const probe = await text.evaluate((element) => {
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = 1;
@@ -286,30 +271,12 @@ export async function measureBackdropTextContrast(
             const top = Math.max(lines.top, own.top);
             const right = Math.min(lines.right, own.right);
             const bottom = Math.min(lines.bottom, own.bottom);
-            const clip = {
+            clips.push({
                 x: Math.ceil(left),
                 y: Math.ceil(top),
                 width: Math.max(1, Math.floor(right - left) - 1),
                 height: Math.max(1, Math.floor(bottom - top) - 1),
-            };
-            // Playwright trims a clip to the page and fails on an empty one
-            // with « Clipped area is either empty or outside the resulting
-            // image », which names neither the text nor the window: a box
-            // wholly past the window is said here, before anything is hidden.
-            if (
-                clip.x >= window.innerWidth ||
-                clip.y >= window.innerHeight ||
-                clip.x + clip.width <= 0 ||
-                clip.y + clip.height <= 0
-            ) {
-                return {
-                    outside:
-                        `its box at ${Math.round(own.left)},${Math.round(own.top)}, ` +
-                        `${Math.round(own.width)}×${Math.round(own.height)}; ` +
-                        `the window ${window.innerWidth}×${window.innerHeight}`,
-                };
-            }
-            clips.push(clip);
+            });
         }
         // The element and what it holds: a part in another colour (the grey
         // end of « Contenu français seulement — … ») would stay painted and
@@ -332,11 +299,6 @@ export async function measureBackdropTextContrast(
         }
         return { color: [r, g, b, alpha], clips };
     });
-    if ('outside' in probe) {
-        throw new Error(
-            `measureBackdropTextContrast: no line of the text is in the window, even scrolled into view (${probe.outside}) — nothing to measure`
-        );
-    }
     try {
         const [fr, fg, fb, fa] = probe.color;
         const luminance = (r: number, g: number, b: number) =>

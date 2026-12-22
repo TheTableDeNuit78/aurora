@@ -7,6 +7,7 @@ import {
     DatabaseService,
     type DbOperationEvent,
 } from './database-electron.service';
+import { PlaylistStorageBackend } from './playlist-storage-backend';
 
 function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -62,7 +63,12 @@ describe('DatabaseService operation lifecycle', () => {
             value: bridge,
         });
         injector = Injector.create({
-            providers: [],
+            providers: [
+                {
+                    provide: PlaylistStorageBackend,
+                    useValue: { kind: () => 'electron' },
+                },
+            ],
         });
         service = runInInjectionContext(injector, () => new DatabaseService());
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -325,6 +331,7 @@ describe('DatabaseService operation lifecycle', () => {
     it('checks cancellation support for the specific bridge method', async () => {
         Reflect.deleteProperty(bridge, 'dbCancelOperation');
         expect(service.supportsDbOperationCancellation()).toBe(false);
+        expect(service.supportsDbOperationEvents()).toBe(true);
         await expect(service.cancelOperation('unknown')).resolves.toBe(false);
     });
 

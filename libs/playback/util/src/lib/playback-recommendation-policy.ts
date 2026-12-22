@@ -1,3 +1,5 @@
+import type { ExternalPlayerName } from '@iptvnator/shared/interfaces';
+import { MpegTsPlaybackFailure } from './diagnostics/mpegts-playback-evidence.model';
 import {
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
@@ -8,9 +10,11 @@ import {
     PlaybackSourceKind,
     type PlaybackRecommendation,
     type PlaybackRecommendationContext,
+    type PlaybackRecommendationTarget,
 } from './playback-recommendation.model';
 import {
     createPlaybackCapabilityIndex,
+    hasAvailableCapability,
     type PlaybackCapabilityIndex,
 } from './playback-recommendation-capabilities';
 
@@ -24,9 +28,31 @@ export function recommendPlaybackRecovery(
     const capabilityIndex = hasPlayerRecoveryEvidence(context)
         ? createPlaybackCapabilityIndex(context)
         : null;
-    const filtered = buildCandidates(context, capabilityIndex).filter(
+    const seenTargets = new Set<PlaybackRecommendationTarget>();
+    const candidates = buildCandidates(context, capabilityIndex).filter(
         isCandidate
     );
+    const filtered = candidates.filter((candidate) => {
+        if (candidate.action !== 'player') {
+            return true;
+        }
+        if (
+            candidate.target === context.activeTarget ||
+            context.attemptedTargets.has(candidate.target) ||
+            seenTargets.has(candidate.target) ||
+            !hasAvailableCapability(capabilityIndex, candidate.target)
+        ) {
+            return false;
+        }
+        if (
+            isExternalTarget(candidate.target) &&
+            !canTransferExternally(context)
+        ) {
+            return false;
+        }
+        seenTargets.add(candidate.target);
+        return true;
+    });
 
     return filtered.slice(0, 3).map((candidate, index) => ({
         ...candidate,
@@ -38,41 +64,61 @@ function buildCandidates(
     context: PlaybackRecommendationContext,
     capabilityIndex: PlaybackCapabilityIndex | null
 ): readonly (PlaybackRecommendationCandidate | null)[] {
-    if (hasPlayerRecoveryEvidence(context) && capabilityIndex === null) {
-        // Retrying lifts no encryption, even with an unusable capability list.
-        return context.diagnostic.code ===
-            PlaybackDiagnosticCode.DrmOrEncryption
-            ? [alternative(context)]
-            : [retryUnknown(), alternative(context)];
+    if (isTruncatedStream(context)) {
+        // 9b: a stream cut mid-way — the network gone, or the provider
+        // closing it. Try again first; MPV and VLC stay, since they open the
+        // stream over their own connection (no claim they reconnect alone).
+        return [
+            retryTransient(),
+            alternative(context),
+            external('mpv', PlaybackRecommendationReason.ExternalOwnConnection),
+            external('vlc', PlaybackRecommendationReason.ExternalOwnConnection),
+        ];
     }
 
-    // 3R-LECTEURS-HTML5-SEUL-F5: the HTML5 player alone stays (Hugo, 3 Dec
-    // 2026), so no case offers MPV or VLC. When this browser cannot play the
-    // source (Shaka, browser access, codec, container, decode), another
-    // source comes first, since the same one fails the same way; Retry
-    // after it. An unusable capability list (above) keeps Retry first,
-    // except for DRM (another source alone).
+    if (hasPlayerRecoveryEvidence(context) && capabilityIndex === null) {
+        return [retryUnknown(), alternative(context)];
+    }
+
     if (isShakaBrowserUnsupported(context)) {
-        return [alternative(context), retryUnknown()];
+        return [
+            externalCodecSupport('mpv'),
+            externalCodecSupport('vlc'),
+            alternative(context),
+        ];
     }
 
     switch (context.diagnostic.code) {
-        // 9b: a stream cut mid-way (the network gone, or the provider closing
-        // it) is a NetworkError too: try again first, then another source.
         case PlaybackDiagnosticCode.NetworkError:
             return [retryTransient(), alternative(context)];
         case PlaybackDiagnosticCode.BrowserAccessError:
-            return [alternative(context), retryUnknown()];
-        // C318 c: the HTML5 player is the one inline engine, so a codec,
-        // container or decode error offers no other player — another source,
-        // then Retry.
+            return [
+                external(
+                    'mpv',
+                    PlaybackRecommendationReason.ExternalBrowserAccess
+                ),
+                external(
+                    'vlc',
+                    PlaybackRecommendationReason.ExternalBrowserAccess
+                ),
+                alternative(context),
+            ];
+        // C318 c: the HTML5 player is the one inline engine, so a decode error
+        // offers no other inline one (Video.js's VHS was the other).
         case PlaybackDiagnosticCode.UnsupportedCodec:
         case PlaybackDiagnosticCode.UnsupportedContainer:
         case PlaybackDiagnosticCode.MediaDecodeError:
-            return [alternative(context), retryUnknown()];
-        // Retrying lifts no encryption: another source alone.
+            return [
+                externalCodecSupport('mpv'),
+                externalCodecSupport('vlc'),
+                alternative(context),
+            ];
         case PlaybackDiagnosticCode.DrmOrEncryption:
-            return [alternative(context)];
+            return [
+                alternative(context),
+                external('mpv', PlaybackRecommendationReason.CompatibleDrmPath),
+                external('vlc', PlaybackRecommendationReason.CompatibleDrmPath),
+            ];
         case PlaybackDiagnosticCode.UnknownPlaybackError:
         default:
             return [retryUnknown(), alternative(context)];
@@ -105,6 +151,22 @@ function alternative(
           };
 }
 
+function externalCodecSupport(
+    target: ExternalPlayerName
+): PlaybackRecommendationCandidate {
+    return external(
+        target,
+        PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+    );
+}
+
+function external(
+    target: ExternalPlayerName,
+    reason: PlaybackRecommendationCandidate['reason']
+): PlaybackRecommendationCandidate {
+    return { action: 'player', target, reason };
+}
+
 function isPlayerOrientedDiagnostic(
     code: PlaybackRecommendationContext['diagnostic']['code']
 ): boolean {
@@ -122,7 +184,16 @@ function hasPlayerRecoveryEvidence(
 ): boolean {
     return (
         isPlayerOrientedDiagnostic(context.diagnostic.code) ||
-        isShakaBrowserUnsupported(context)
+        isShakaBrowserUnsupported(context) ||
+        isTruncatedStream(context)
+    );
+}
+
+function isTruncatedStream(context: PlaybackRecommendationContext): boolean {
+    return (
+        context.diagnostic.code === PlaybackDiagnosticCode.NetworkError &&
+        context.diagnostic.mpegTs?.failure ===
+            MpegTsPlaybackFailure.TruncatedStream
     );
 }
 
@@ -136,6 +207,21 @@ function isShakaBrowserUnsupported(
         context.diagnostic.runtimeSupport ===
             PlaybackRuntimeSupport.ShakaBrowserUnsupported &&
         context.source.kind === PlaybackSourceKind.Dash
+    );
+}
+
+function isExternalTarget(
+    target: PlaybackRecommendationTarget
+): target is ExternalPlayerName {
+    return target === 'mpv' || target === 'vlc';
+}
+
+function canTransferExternally(
+    context: PlaybackRecommendationContext
+): boolean {
+    return (
+        context.source.drm !== 'untransferable' &&
+        context.source.externalTransferable
     );
 }
 

@@ -1,5 +1,4 @@
 import { TMDB_API_BASE_URL } from './tmdb-config';
-import { type TmdbRelay, tmdbRelay } from './tmdb-relay';
 import {
     type TmdbDetailsWithImages,
     withTextlessBackdrop,
@@ -255,7 +254,7 @@ export class TmdbApiClient {
     /**
      * C204 d (C312 b; Hugo, C260 1: « les homonymes avec leur affiche, leur
      * année ET leur réalisateur »): who made a title, for the rows of
-     * « Choisir la bonne fiche » — a film's directors (its credits
+     * « Corriger la correspondance TMDB » — a film's directors (its credits
      * alone), a series' creators (the show alone), each once, in TMDB's
      * order. Names are not translated: no language is asked.
      */
@@ -295,8 +294,7 @@ export class TmdbApiClient {
      */
     async validateApiKey(apiKey: string): Promise<boolean> {
         try {
-            // The key typed here is checked on TMDB itself, never the PC's.
-            await this.request('/configuration', {}, apiKey, true);
+            await this.request('/configuration', {}, apiKey);
             return true;
         } catch {
             return false;
@@ -306,12 +304,8 @@ export class TmdbApiClient {
     private async request<T>(
         path: string,
         params: Record<string, string>,
-        apiKey: string,
-        direct = false
+        apiKey: string
     ): Promise<T> {
-        // 3R-TEL-ACTEUR-TMDB-F5: a phone with no key of its own asks its PC
-        const relay = apiKey || direct ? null : tmdbRelay();
-        if (relay) return this.relayed<T>(relay, path, params);
         const url = new URL(`${TMDB_API_BASE_URL}${path}`);
         for (const [key, value] of Object.entries(params)) {
             url.searchParams.set(key, value);
@@ -336,32 +330,6 @@ export class TmdbApiClient {
             throw new TmdbApiError(response.status, response.statusText);
         }
 
-        return (await response.json()) as T;
-    }
-
-    /**
-     * Through the PC's server (`<api>/tmdb/3`), which adds the PC's key:
-     * neither `api_key` nor a TMDB token leaves this device.
-     */
-    private async relayed<T>(
-        relay: TmdbRelay,
-        path: string,
-        params: Record<string, string>
-    ): Promise<T> {
-        const url = new URL(`${relay.baseUrl}${path}`);
-        for (const [key, value] of Object.entries(params)) {
-            url.searchParams.set(key, value);
-        }
-        const address = url.toString();
-        const response = await fetch(address, {
-            ...(this.signal ? { signal: this.signal } : {}),
-            redirect: 'error',
-            headers: { accept: 'application/json', ...relay.headers(address) },
-        });
-        if (!response.ok) {
-            if (response.status === 503) relay.unavailable();
-            throw new TmdbApiError(response.status, response.statusText);
-        }
         return (await response.json()) as T;
     }
 }

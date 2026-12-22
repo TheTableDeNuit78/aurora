@@ -37,9 +37,6 @@ export const downloads = sqliteTable(
         requestHeaders: text('request_headers'),
         resumeValidator: text('resume_validator'),
         metadataSnapshot: text('metadata_snapshot'),
-        // 4-14: the subtitles asked for with a film, then those written beside
-        // it — JSON, read strictly by download-subtitles-record.ts
-        subtitles: text('subtitles'),
         // Download progress
         status: text('status', {
             enum: [
@@ -56,12 +53,6 @@ export const downloads = sqliteTable(
         bytesDownloaded: integer('bytes_downloaded').default(0),
         totalBytes: integer('total_bytes'),
         errorMessage: text('error_message'),
-        // 4-22 (Hugo, 9 Dec 2026 at 20:29: « Ordonner la file des
-        // téléchargements […] quand je mets un premier, il se télécharge
-        // avant le deuxième »): the place in the queue, the list's order and
-        // the start order alike. NULL for the rows written before it, read
-        // as 0 then by date added — their old order.
-        queuePosition: integer('queue_position'),
         // Timestamps
         createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
         updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
@@ -79,6 +70,7 @@ export const downloads = sqliteTable(
 );
 
 export type Download = typeof downloads.$inferSelect;
+export type NewDownload = typeof downloads.$inferInsert;
 
 // Write-ahead archive promotion proof. It outlives process-local DownloadTask.
 export const downloadArchiveFinalizations = sqliteTable(

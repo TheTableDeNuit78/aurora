@@ -1,7 +1,4 @@
 <div class="actor-view">
-    <!-- On a phone held upright the bar lies on the page's top; this pixel
-         tells it when the portrait reaches its foot (`actor-view.phone.scss`). -->
-    <div #barMark class="actor-view__bar-mark" aria-hidden="true"></div>
     @if (isLoading()) {
         <div class="actor-view__loading">
             <mat-spinner diameter="48" />

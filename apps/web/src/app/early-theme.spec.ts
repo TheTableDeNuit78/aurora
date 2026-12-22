@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { applyEarlyTheme, AURORA_FONT_REQUEST } from './early-theme';
+import { applyEarlyThemePreset, AURORA_FONT_REQUEST } from './early-theme';
 
 /** A window whose storage, body and font set the test controls. */
 function fakeWindow(options: {
@@ -31,10 +31,10 @@ function fakeWindow(options: {
     return { win, body, load };
 }
 
-describe('applyEarlyTheme', () => {
+describe('applyEarlyThemePreset', () => {
     it('opens a first start on Aurora, its typeface asked for at once', () => {
         const { win, body, load } = fakeWindow({});
-        applyEarlyTheme(win);
+        expect(applyEarlyThemePreset(win).id).toBe('aurora');
         expect(body.dataset['appTheme']).toBe('aurora');
         expect(body.classList.contains('dark-theme')).toBe(true);
         expect(load).toHaveBeenCalledWith(AURORA_FONT_REQUEST);
@@ -46,9 +46,10 @@ describe('applyEarlyTheme', () => {
         'opens on Aurora even when %s was the preset last applied',
         (id) => {
             const { win, body, load } = fakeWindow({ saved: id });
-            applyEarlyTheme(win);
+            expect(applyEarlyThemePreset(win).id).toBe('aurora');
             expect(body.dataset['appTheme']).toBe('aurora');
             expect(body.classList.contains('dark-theme')).toBe(true);
+            expect(body.classList.contains('light-theme')).toBe(false);
             expect(load).toHaveBeenCalledWith(AURORA_FONT_REQUEST);
         }
     );
@@ -57,14 +58,14 @@ describe('applyEarlyTheme', () => {
         'gives the default for a saved value that is no preset (%p)',
         (saved) => {
             const { win, body } = fakeWindow({ saved });
-            applyEarlyTheme(win);
+            expect(applyEarlyThemePreset(win).id).toBe('aurora');
             expect(body.dataset['appTheme']).toBe('aurora');
         }
     );
 
     it('gives the default when the storage is blocked', () => {
         const { win, body } = fakeWindow({ storageThrows: true });
-        applyEarlyTheme(win);
+        expect(applyEarlyThemePreset(win).id).toBe('aurora');
         expect(body.dataset['appTheme']).toBe('aurora');
     });
 
@@ -73,21 +74,21 @@ describe('applyEarlyTheme', () => {
             saved: 'light',
             presetAlready: 'mocha',
         });
-        applyEarlyTheme(win);
+        applyEarlyThemePreset(win);
         expect(body.dataset['appTheme']).toBe('mocha');
-        expect(body.classList.contains('dark-theme')).toBe(false);
+        expect(body.classList.contains('light-theme')).toBe(false);
     });
 
     it('works without a font set', () => {
         const { win, body } = fakeWindow({ fonts: false });
-        expect(() => applyEarlyTheme(win)).not.toThrow();
+        expect(() => applyEarlyThemePreset(win)).not.toThrow();
         expect(body.dataset['appTheme']).toBe('aurora');
     });
 
     it('swallows a font that fails to load', async () => {
         const { win, load } = fakeWindow({});
         load.mockImplementationOnce(() => Promise.reject(new Error('404')));
-        applyEarlyTheme(win);
+        applyEarlyThemePreset(win);
         // No unhandled rejection: the catch is attached.
         await Promise.resolve();
         expect(load).toHaveBeenCalledTimes(1);
@@ -110,7 +111,7 @@ describe('main.ts', () => {
             mainPath ?? 'apps/web/src/main.ts',
             'utf8'
         ).replace(/\r\n/g, '\n');
-        const applied = main.search(/^applyEarlyTheme\(window\);$/m);
+        const applied = main.search(/^applyEarlyThemePreset\(window\);$/m);
         expect(applied).toBeGreaterThan(-1);
         expect(applied).toBeLessThan(main.indexOf('Promise.all('));
         expect(applied).toBeLessThan(

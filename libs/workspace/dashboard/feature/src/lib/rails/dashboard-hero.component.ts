@@ -24,12 +24,9 @@ import {
 } from '@iptvnator/ui/components';
 import {
     StartupIntroStateService,
-    touchPhone,
     WorkspaceBarOverlayService,
 } from '@iptvnator/workspace/shell/util';
 import { DASHBOARD_HERO_IMAGE_DECODER } from './dashboard-hero-image-decoder';
-import { DashboardHeroPhoneComponent } from './dashboard-hero-phone.component';
-import { MODIFIER_KEYS } from './dashboard-hero-modifier-keys';
 import {
     DASHBOARD_HERO_CLOCK,
     HERO_CLOCK_CHECK_MS,
@@ -39,10 +36,22 @@ import {
 import { injectDashboardHeroSecondImage } from './dashboard-hero-second-image';
 import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
 import { HERO_ROTATION_MS } from './dashboard-hero-slides.utils';
-import { DashboardHeroVignetteDirective } from './dashboard-hero-vignette.directive';
 import type { DashboardHeroSlide } from './dashboard-hero.utils';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+/**
+ * Keys that alone never move the focus: the Alt of Alt+Tab, the Windows
+ * key. The CDK's `InputModalityDetector` ignores the same ones.
+ */
+const MODIFIER_KEYS = new Set([
+    'Alt',
+    'AltGraph',
+    'Control',
+    'Meta',
+    'OS',
+    'Shift',
+]);
 
 /** A slide id is `kind:title`; the title part names what is on screen. */
 function heroSlideTitleKey(id: string): string {
@@ -85,8 +94,6 @@ function heroSlideTitleKey(id: string): string {
 @Component({
     selector: 'lib-dashboard-hero',
     imports: [
-        DashboardHeroPhoneComponent,
-        DashboardHeroVignetteDirective,
         MatIcon,
         MetaChipComponent,
         RouterLink,
@@ -108,8 +115,6 @@ export class DashboardHeroComponent {
     readonly presenter = inject(DashboardHeroSlidesPresenter);
     readonly slides = this.presenter.slides;
     readonly rotationMs = HERO_ROTATION_MS;
-    /** A phone held upright: the titles as cards the finger slides. */
-    readonly phone = touchPhone();
     /** The startup intro is still over the page (`main.ts`). */
     private readonly introPlaying = inject(StartupIntroStateService).playing;
     private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {

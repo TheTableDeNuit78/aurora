@@ -5,7 +5,9 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
+    VideoPlayer,
     type PlaybackPositionData,
     type XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
@@ -24,6 +26,7 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 
 describe('VodDetailsMenuService', () => {
     const playbackStartPending = signal(false);
+    const isExternalLaunchPending = signal(false);
     const hasPlaybackPosition = signal(true);
     const primaryPosition = signal<PlaybackPositionData | null>(null);
     const primaryTarget = signal<{
@@ -41,7 +44,7 @@ describe('VodDetailsMenuService', () => {
         readonly { playlistId: string; contentId: number }[]
     >([]);
     const resetPending = computed(() => pendingResets().length > 0);
-    const restart = jest.fn().mockResolvedValue(undefined);
+    const openExternal = jest.fn().mockResolvedValue(undefined);
     const categorySignal = signal<Record<string, unknown> | null>(null);
     const diskBind = jest.fn();
     const diskSection = signal<VodMoreMenuSection>({ items: [] });
@@ -52,6 +55,7 @@ describe('VodDetailsMenuService', () => {
         categorySignal.set(null);
         diskSection.set({ items: [] });
         playbackStartPending.set(false);
+        isExternalLaunchPending.set(false);
         primaryPosition.set(null);
         primaryTarget.set({ playlistId: 'playlist-1', contentId: 7 });
         primaryIsPinnedCopy.set(false);
@@ -75,10 +79,13 @@ describe('VodDetailsMenuService', () => {
                         routePlaybackPosition,
                         vodPlaybackPosition,
                         playbackStartPending,
+                        isExternalLaunchPending,
                         pendingResets,
                         resetPending,
-                        // The service's own: the same signal as resetPending.
-                        startBlocked: resetPending,
+                        startBlocked: computed(
+                            () => isExternalLaunchPending() || resetPending()
+                        ),
+                        isExternalStopAction: signal(false),
                         inlinePlayback: signal(null),
                         discardPendingPositionLoads,
                     },
@@ -104,6 +111,14 @@ describe('VodDetailsMenuService', () => {
                     provide: PORTAL_PLAYBACK_POSITIONS,
                     useValue: { clearPlaybackPositionOrThrow },
                 },
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: { supportsManagedExternalPlayers: true },
+                },
+                {
+                    provide: SettingsStore,
+                    useValue: { player: signal(VideoPlayer.MPV) },
+                },
                 { provide: Router, useValue: { navigate: jest.fn() } },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
                 {
@@ -125,7 +140,8 @@ describe('VodDetailsMenuService', () => {
             item: signal({ info: { name: 'Movie' } } as XtreamVodDetails),
             vodId: signal(7),
             category: categorySignal as never,
-            restart,
+            restart: jest.fn(),
+            openExternal,
         });
     });
 
@@ -181,6 +197,7 @@ describe('VodDetailsMenuService', () => {
                 vodId: signal(7),
                 category: categorySignal as never,
                 restart: jest.fn(),
+                openExternal,
                 providerOnly,
             });
             expect(diskBind.mock.calls.at(-1)[0].target()).toBeNull();
@@ -205,42 +222,23 @@ describe('VodDetailsMenuService', () => {
         it('hands a disk row to them, and no other row', async () => {
             await service.run(VOD_DISK_ACTION.Redownload);
             expect(diskRun).toHaveBeenCalledWith(VOD_DISK_ACTION.Redownload);
-            expect(restart).not.toHaveBeenCalled();
+            expect(openExternal).not.toHaveBeenCalled();
 
-            await service.run(VOD_MENU_ACTION.StartOver);
-            expect(restart).toHaveBeenCalledTimes(1);
-            expect(diskRun).toHaveBeenCalledTimes(1);
+            await service.run(VOD_MENU_ACTION.ExternalPlayer);
+            expect(openExternal).toHaveBeenCalledWith('mpv');
         });
     });
 
-    it('never offers nor runs an MPV/VLC launch', async () => {
-        // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde
-        // HTML5 seul, par défaut, et supprime les autres »): the row and its
-        // action left with MPV/VLC.
-        primaryPosition.set({
-            playlistId: 'playlist-1',
-            contentXtreamId: 7,
-            contentType: 'vod',
-            positionSeconds: 100,
-            durationSeconds: 7200,
-        });
-        categorySignal.set({ id: 7, name: 'FR - Films' });
-        const rows = service.sections().flatMap((section) => section.items);
-        expect(rows.length).toBeGreaterThan(0);
-        for (const item of rows) {
-            expect(item.id).not.toBe('external-player');
-            expect(`${item.labelKey}`).not.toMatch(/EXTERNAL|MPV|VLC/i);
-        }
-
-        await service.run('external-player');
-        expect(restart).not.toHaveBeenCalled();
-        expect(diskRun).not.toHaveBeenCalled();
-        expect(clearPlaybackPositionOrThrow).not.toHaveBeenCalled();
+    it('offers the external player and Start over rows while nothing starts', () => {
+        expect(row(VOD_MENU_ACTION.ExternalPlayer)?.disabled).toBeFalsy();
+        expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBeFalsy();
     });
 
-    it('offers Start over while nothing starts', () => {
-        expect(row(VOD_MENU_ACTION.StartOver)).toBeDefined();
-        expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(false);
+    it('hands the external launch to the host with the configured player', async () => {
+        // The host honours a pinned copy and its resume point; the menu
+        // must not resolve the route copy on its own.
+        await service.run(VOD_MENU_ACTION.ExternalPlayer);
+        expect(openExternal).toHaveBeenCalledWith('mpv');
     });
 
     it('offers and performs the reset for the pinned copy the button acts on', async () => {
@@ -307,13 +305,14 @@ describe('VodDetailsMenuService', () => {
         expect(pendingResets()).toEqual([
             { playlistId: 'playlist-1', contentId: 7 },
         ]);
+        expect(row(VOD_MENU_ACTION.ExternalPlayer)?.disabled).toBe(true);
         expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(true);
         expect(row(VOD_MENU_ACTION.ResetProgress)?.disabled).toBe(true);
 
         finishClear();
         await reset;
         expect(pendingResets()).toEqual([]);
-        expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(false);
+        expect(row(VOD_MENU_ACTION.ExternalPlayer)?.disabled).toBe(false);
     });
 
     it('keeps an earlier reset pending while a later one finishes first', async () => {
@@ -364,17 +363,16 @@ describe('VodDetailsMenuService', () => {
         expect(row(VOD_MENU_ACTION.ResetProgress)).toBeUndefined();
     });
 
-    it('holds Start over while a start resolves or a reset still writes', () => {
+    it('holds both rows while a start resolves or a launch awaits the player', () => {
         // Another start would be refused while one is in flight: an enabled
         // row would close the menu and do nothing.
         playbackStartPending.set(true);
+        expect(row(VOD_MENU_ACTION.ExternalPlayer)?.disabled).toBe(true);
         expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(true);
 
         playbackStartPending.set(false);
-        pendingResets.set([{ playlistId: 'playlist-1', contentId: 7 }]);
+        isExternalLaunchPending.set(true);
+        expect(row(VOD_MENU_ACTION.ExternalPlayer)?.disabled).toBe(true);
         expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(true);
-
-        pendingResets.set([]);
-        expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(false);
     });
 });

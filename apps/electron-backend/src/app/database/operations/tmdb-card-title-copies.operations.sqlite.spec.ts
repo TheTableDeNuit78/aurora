@@ -2,10 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-    getTmdbCardProviderPosters,
-    getTmdbCardTitlesOfMatch,
-} from './tmdb-card-title-copies.operations';
+import { getTmdbCardProviderPosters } from './tmdb-card-title-copies.operations';
 
 const moduleUrl = (path: string) =>
     pathToFileURL(resolve(process.cwd(), path)).href;
@@ -231,106 +228,5 @@ describe('the provider posters of the titles a choice follows (C204 d)', () => {
             ])
         ).resolves.toEqual([]);
         expect(all).not.toHaveBeenCalled();
-    });
-});
-
-// 3R-RECHERCHE-NOM-FR-FICHE-F5 (C419 A; Hugo, 8 Dec 2026 at 22:05: « pk c'est
-// ecrit venimeuses sur la fiche mais le nom du titre est crawlers »): the
-// provider's names TMDB matched to one number and left without a name — the
-// cards a sheet's French name of that number names at once.
-describe('the unnamed copies of one TMDB match (C419 A)', () => {
-    let out: { movie: string[]; series: string[]; english: string[] };
-
-    beforeAll(() => {
-        out = runInElectron(`
-        const { default: Database } = await import('better-sqlite3');
-        const { drizzle } = await import('drizzle-orm/better-sqlite3');
-        const schema = await import('@iptvnator/shared/database/schema');
-        const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
-        const copies = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/tmdb-card-title-copies.operations.ts'))});
-        const sqlite = new Database(':memory:');
-        for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
-            try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
-        }
-        const db = drizzle(sqlite, { schema });
-        const row = sqlite.prepare('insert into tmdb_metadata (media_type, lookup_key, language, tmdb_id, payload, fetched_at) values (?, ?, ?, ?, ?, ?)');
-        const at = '2026-12-05T13:35:00.000Z';
-        row.run('movie', 'cardTitle:FR - Crawlers (2026)', 'fr-FR', 1376400, null, at); // (1) unnamed
-        row.run('movie', 'cardTitle:Crawlers (2026)', 'fr-FR', 1376400, null, at); // (2) unnamed
-        row.run('movie', 'cardTitle:DE - Crawlers (2026)', 'fr-FR', 1376400, 'Venimeuses', at); // (3) named
-        row.run('movie', 'cardTitle:EN - Crawlers (2026)', 'en-US', 1376400, null, at); // (4) another language
-        row.run('tv', 'cardTitle:FR - Crawlers (2026)', 'fr-FR', 1376400, null, at); // (5) a series of that number
-        row.run('movie', 'cardPoster:FR - Crawlers (2026)', 'fr-FR', 1376400, null, at); // (6) a poster's line
-        row.run('movie', 'cardOriginal:FR - Crawlers (2026)', 'fr-FR', 1376400, null, at); // (7) an original's line
-        row.run('movie', 'cardTitles:FR - Crawlers (2026)', 'fr-FR', 1376400, null, at); // (8) past the keys' end
-        row.run('movie', 'cardTitle:FR - Autre (2026)', 'fr-FR', 99, null, at); // (9) another number
-        const out = {};
-        out.movie = await copies.getTmdbCardTitlesOfMatch(db, 'fr-FR', 'movie', 1376400);
-        out.series = await copies.getTmdbCardTitlesOfMatch(db, 'fr-FR', 'series', 1376400);
-        out.english = await copies.getTmdbCardTitlesOfMatch(db, 'en-US', 'movie', 1376400);
-        console.log(JSON.stringify(out));
-        sqlite.close();
-    `);
-        // Electron's Node, started for the run: a loaded machine takes long.
-    }, 120_000);
-
-    it('reads the unnamed names of one number, type and language, nothing else', () => {
-        expect(out.movie.sort()).toEqual([
-            'Crawlers (2026)',
-            'FR - Crawlers (2026)',
-        ]);
-        expect(out.series).toEqual(['FR - Crawlers (2026)']);
-        expect(out.english).toEqual(['EN - Crawlers (2026)']);
-    });
-
-    it('asks nothing for a type that is no film nor series, nor a number that is none', async () => {
-        const all = jest.fn();
-        const db = { all } as unknown as Parameters<
-            typeof getTmdbCardTitlesOfMatch
-        >[0];
-        for (const tmdbId of [0, -3, 1.5, Number.NaN]) {
-            await expect(
-                getTmdbCardTitlesOfMatch(db, 'fr-FR', 'movie', tmdbId)
-            ).resolves.toEqual([]);
-        }
-        await expect(
-            getTmdbCardTitlesOfMatch(
-                db,
-                'fr-FR',
-                'tv' as unknown as 'movie',
-                1376400
-            )
-        ).resolves.toEqual([]);
-        expect(all).not.toHaveBeenCalled();
-    });
-
-    // In Jest's own Node, so Stryker sees it too (the base above runs in
-    // Electron, where its mutants are never switched on).
-    it('asks a film and a series once each, by their TMDB type and number', async () => {
-        const { SQLiteSyncDialect } = await import('drizzle-orm/sqlite-core');
-        const dialect = new SQLiteSyncDialect();
-        const all = jest.fn(async () => [{ title: 'FR - Crawlers (2026)' }]);
-        const db = { all } as unknown as Parameters<
-            typeof getTmdbCardTitlesOfMatch
-        >[0];
-        await expect(
-            getTmdbCardTitlesOfMatch(db, 'fr-FR', 'movie', 1376400)
-        ).resolves.toEqual(['FR - Crawlers (2026)']);
-        await expect(
-            getTmdbCardTitlesOfMatch(db, 'fr-FR', 'series', 1376400)
-        ).resolves.toEqual(['FR - Crawlers (2026)']);
-        expect(all).toHaveBeenCalledTimes(2);
-        const params = all.mock.calls.map(
-            (call) => dialect.sqlToQuery((call as unknown as [never])[0]).params
-        );
-        expect(params[0]).toEqual([
-            'cardTitle:'.length + 1,
-            'movie',
-            'cardTitle:',
-            'cardTitle;',
-            'fr-FR',
-            1376400,
-        ]);
-        expect(params[1][1]).toBe('tv');
     });
 });

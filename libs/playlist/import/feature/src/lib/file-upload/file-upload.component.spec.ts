@@ -1,7 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { TranslateModule } from '@ngx-translate/core';
 import { PlaylistFileImportService } from '@iptvnator/playlist/shared/util';
 import { FileUploadComponent } from './file-upload.component';
 
@@ -69,38 +67,5 @@ describe('FileUploadComponent', () => {
         expect(hiddenInput.value).toBe('');
         expect(hiddenInput.click).toHaveBeenCalledTimes(1);
         expect(importService.importFromNativeDialog).not.toHaveBeenCalled();
-    });
-
-    // 3R-POIDS-FICHIER-EN-FRANCAIS-F5: it wrote « 1.4 MB » on a French screen.
-    it('writes the weight of the chosen file in the language shown', () => {
-        const translate = TestBed.inject(TranslateService);
-        for (const language of ['fr', 'en']) {
-            translate.setTranslation(
-                language,
-                JSON.parse(
-                    readFileSync(
-                        resolve(
-                            process.cwd(),
-                            `apps/web/src/assets/i18n/${language}.json`
-                        ),
-                        'utf8'
-                    )
-                )
-            );
-        }
-        translate.use('fr');
-        const file = new File(['#EXTM3U'], 'chaînes.m3u');
-        Object.defineProperty(file, 'size', { value: 1.4 * 1024 ** 2 });
-        component.onFilesDropped([file] as unknown as FileList);
-        fixture.detectChanges();
-
-        const weight = () =>
-            (fixture.nativeElement as HTMLElement).querySelector(
-                '.file-selected__size'
-            )?.textContent;
-        expect(weight()).toBe('1,4\u00a0Mo');
-        translate.use('en');
-        fixture.detectChanges();
-        expect(weight()).toBe('1.4\u00a0MB');
     });
 });

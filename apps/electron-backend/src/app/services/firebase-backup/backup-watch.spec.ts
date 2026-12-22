@@ -1,14 +1,5 @@
-import {
-    BACKUP_KINDS,
-    type BackupKind,
-    type BackupMark,
-} from '@iptvnator/shared/database';
-import {
-    BACKUP_CADENCE_KINDS,
-    BACKUP_WATCH_INTERVAL_MS,
-    BACKUP_WATCH_LIMIT,
-    BackupWatch,
-} from './backup-watch';
+import type { BackupKind, BackupMark } from '@iptvnator/shared/database';
+import { BACKUP_WATCH_LIMIT, BackupWatch } from './backup-watch';
 import type { BackupWatchDeps } from './backup-watch';
 
 /**
@@ -94,9 +85,7 @@ describe('BackupWatch', () => {
         const { watch, calls, put } = setup();
         await watch.look();
         expect(calls.changed).toBe(0);
-        // A playing position (a cadence kind): changed(), no flush of its
-        // own — a gesture's flush is the test of its own further down.
-        put('position', 'acc|vod|1');
+        put('favorite', 'f-1');
         await watch.look();
         expect(calls.changed).toBe(1);
         expect(calls.flushNow).toBe(0);
@@ -144,78 +133,16 @@ describe('BackupWatch', () => {
         expect(calls.flushNow).toBe(2);
     });
 
-    // 3R-FIREBASE-DIRECT-SECONDES-F5 (Hugo, 8 Dec 2026 at 14:35: « il envoie
-    // mais je le vois apres mal de seconde apres »): a gesture leaves at once.
-    it('a favourite, a recent and an account leave at once: one flush that look, never again for the same marks', async () => {
+    it('never flushes for a favourite, a recent or an account left alone', async () => {
         const { watch, calls, put, advance } = setup();
         put('favorite', 'f-1');
         put('recent', 'r-1');
         put('account', 'acc');
         await watch.look();
-        expect(calls.flushNow).toBe(1);
         advance(60_000);
         await watch.look();
-        expect(calls.flushNow).toBe(1);
-        expect(calls.changed).toBe(2);
-    });
-
-    it('each kind of the queue: a gesture leaves at once, the cadence kinds never on their own', async () => {
-        const flushes: Record<string, number> = {};
-        for (const kind of BACKUP_KINDS) {
-            const { watch, calls, put, advance } = setup();
-            put(kind as BackupKind, `${kind}-1`);
-            await watch.look();
-            // Still there 10 s later (a send that failed): never twice.
-            advance(10_000);
-            await watch.look();
-            flushes[kind] = calls.flushNow;
-        }
-        const expected: Record<string, number> = {};
-        for (const kind of BACKUP_KINDS)
-            expected[kind] = BACKUP_CADENCE_KINDS.indexOf(kind) >= 0 ? 0 : 1;
-        expect(flushes).toEqual(expected);
-        // The cadence: a playing position and the French-sound listening only.
-        expect([...BACKUP_CADENCE_KINDS].sort()).toEqual([
-            'heard',
-            'heard-link',
-            'position',
-        ]);
-        expect(flushes['favorite']).toBe(1);
-        expect(flushes['setting']).toBe(1);
-        expect(flushes['heard']).toBe(0);
-    });
-
-    it('the French-sound listening writing all the time: never one flush per look', async () => {
-        const { watch, calls, put, advance } = setup();
-        for (let id = 0; id < 30; id++) {
-            put('heard', `acc|movie|${id}`);
-            await watch.look();
-            advance(1_000);
-        }
         expect(calls.flushNow).toBe(0);
-        expect(calls.changed).toBe(30);
-    });
-
-    it('a favourite added while a film plays: it leaves at once, the positions keep their cadence', async () => {
-        const { watch, calls, put, advance } = setup();
-        put('position', 'acc|vod|101');
-        await watch.look();
-        advance(5_000);
-        put('favorite', 'f-1');
-        await watch.look();
-        expect(calls.flushNow).toBe(1);
-        advance(5_000);
-        put('position', 'acc|vod|101');
-        await watch.look();
-        expect(calls.flushNow).toBe(1);
-    });
-
-    it('looks every second by default', () => {
-        const { watch, timers } = setup({ intervalMs: undefined });
-        watch.start();
-        expect(timers[0].ms).toBe(1_000);
-        expect(BACKUP_WATCH_INTERVAL_MS).toBe(1_000);
-        watch.stop();
+        expect(calls.changed).toBe(2);
     });
 
     it('counts a title written again after its send from its new write', async () => {

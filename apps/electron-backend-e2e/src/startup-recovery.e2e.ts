@@ -20,41 +20,16 @@ async function setSourceReadFailure(app: ElectronApplication, failed: boolean) {
 // Aurora has no automatic updates (Hugo, 16 Nov 2026 at 23:35: « Et sup les
 // maj auto aussi »): the recovery screen, the native menu and Settings ▸
 // About offer no update command any more.
-test('Ctrl/Cmd+R neither opens the history nor reloads; recovers settings from a failed source read, with no update command @electron @keyboard @settings @persistence', async ({
+test('recovers settings from a failed source read, with no update command @electron @settings @persistence', async ({
     dataDir,
 }) => {
     const desktop = await launchElectronApp(dataDir);
     try {
-        const page = desktop.mainWindow;
-        // Hugo, 18 Dec 2026 at 23:19: « Moi, c'est les fonctions qui me servent
-        // pas.: […] CTRL R. » — the shortcut that opened the history left the app
-        // (3R-ENLEVER-CTRL-R-F4). The keys must not fall to the native reload
-        // either: it would reload the renderer and cut playback.
-        const viewRoles = await desktop.electronApp.evaluate(({ Menu }) => {
-            const view = Menu.getApplicationMenu()!.items.find(
-                (item) => item.role?.toLowerCase() === 'viewmenu'
-            );
-            return view!.submenu!.items.map((item) => item.role);
-        });
-        expect(viewRoles).not.toContain('reload');
-        expect(viewRoles).not.toContain('forcereload');
-        await page.evaluate(() =>
-            Reflect.set(window, 'sameDocumentAfterCtrlR', true)
-        );
-        await page.keyboard.press('Control+r');
-        // A press that acts does so within a frame or two.
-        await page.waitForTimeout(300);
-        expect(page.url()).not.toMatch(/\/workspace\/global-recent/);
-        expect(
-            await page.evaluate(() =>
-                Reflect.get(window, 'sameDocumentAfterCtrlR')
-            )
-        ).toBe(true);
-
         await setSourceReadFailure(desktop.electronApp, true);
         await desktop.electronApp.evaluate(({ BrowserWindow }) =>
             BrowserWindow.getAllWindows()[0].webContents.reload()
         );
+        const page = desktop.mainWindow;
         await expect(
             page.getByRole('heading', {
                 name: 'Your sources could not be loaded',
@@ -63,25 +38,27 @@ test('Ctrl/Cmd+R neither opens the history nor reloads; recovers settings from a
         await expect(
             page.getByRole('button', { name: 'Open settings', exact: true })
         ).toBeVisible();
-        await desktop.electronApp.evaluate(({ Menu }) => {
-            Reflect.set(globalThis, 'syntheticMenuShown', false);
-            Menu.getApplicationMenu()!.once('menu-will-show', () =>
-                Reflect.set(globalThis, 'syntheticMenuShown', true)
-            );
-        });
-        await page
-            .getByRole('button', { name: 'Open menu', exact: true })
-            .click();
-        await expect
-            .poll(() =>
-                desktop.electronApp.evaluate(() =>
-                    Reflect.get(globalThis, 'syntheticMenuShown')
+        if (process.platform !== 'darwin') {
+            await desktop.electronApp.evaluate(({ Menu }) => {
+                Reflect.set(globalThis, 'syntheticMenuShown', false);
+                Menu.getApplicationMenu()!.once('menu-will-show', () =>
+                    Reflect.set(globalThis, 'syntheticMenuShown', true)
+                );
+            });
+            await page
+                .getByRole('button', { name: 'Open menu', exact: true })
+                .click();
+            await expect
+                .poll(() =>
+                    desktop.electronApp.evaluate(() =>
+                        Reflect.get(globalThis, 'syntheticMenuShown')
+                    )
                 )
-            )
-            .toBe(true);
-        await desktop.electronApp.evaluate(({ Menu }) =>
-            Menu.getApplicationMenu()!.closePopup()
-        );
+                .toBe(true);
+            await desktop.electronApp.evaluate(({ Menu }) =>
+                Menu.getApplicationMenu()!.closePopup()
+            );
+        }
         await page.getByTestId('startup-open-settings').click();
         await expect(page.getByTestId('settings-container')).toBeVisible();
         await expect(
@@ -143,6 +120,37 @@ test('Ctrl/Cmd+R neither opens the history nor reloads; recovers settings from a
         await page.screenshot({
             path: test.info().outputPath('recovery-small.png'),
         });
+    } finally {
+        await closeElectronApp(desktop);
+    }
+});
+
+test('keeps the Recent keyboard shortcut without reloading @electron @keyboard', async ({
+    dataDir,
+}) => {
+    const desktop = await launchElectronApp(dataDir);
+    try {
+        const page = desktop.mainWindow;
+        const viewRoles = await desktop.electronApp.evaluate(({ Menu }) => {
+            const view = Menu.getApplicationMenu()!.items.find(
+                (item) => item.role?.toLowerCase() === 'viewmenu'
+            );
+            return view!.submenu!.items.map((item) => item.role);
+        });
+        expect(viewRoles).not.toContain('reload');
+        expect(viewRoles).not.toContain('forcereload');
+        await page.evaluate(() =>
+            Reflect.set(window, 'recentShortcutDocument', true)
+        );
+        await page.keyboard.press(
+            process.platform === 'darwin' ? 'Meta+r' : 'Control+r'
+        );
+        await expect(page).toHaveURL(/\/workspace\/global-recent/);
+        expect(
+            await page.evaluate(() =>
+                Reflect.get(window, 'recentShortcutDocument')
+            )
+        ).toBe(true);
     } finally {
         await closeElectronApp(desktop);
     }

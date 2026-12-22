@@ -1,4 +1,3 @@
-import { m3uChannel } from './m3u-channels.helpers';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -66,8 +65,8 @@ async function servePlaybackFixtures(page: Page): Promise<void> {
 
 async function openSettings(page: Page): Promise<void> {
     await page.getByRole('link', { name: 'Open settings' }).click();
-    // The bare settings URL redirects to the summary; the player rows live
-    // on the playback section page, behind its card.
+    // The bare settings URL redirects to the summary; the player select
+    // lives on the playback section page, behind its card.
     await page.waitForURL(/\/workspace\/settings\/overview$/);
     await expect(
         page.getByRole('button', { name: 'Back', exact: true })
@@ -76,16 +75,27 @@ async function openSettings(page: Page): Promise<void> {
     await page.waitForURL(/\/workspace\/settings\/playback$/);
 }
 
-async function expectHtml5Player(page: Page): Promise<void> {
-    // C316 b, 3R-LECTEURS-HTML5-SEUL-F5: HTML5 is the only player and
-    // Settings no longer offers a choice: nothing to pick nor to save. Its
-    // shared controls row shows once the saved settings are in the form.
-    await expect(
-        page.locator('[data-test-id="web-player-shared-controls-setting"]')
-    ).toBeVisible();
-    await expect(
-        page.locator('[data-test-id="select-video-player"]')
-    ).toHaveCount(0);
+async function selectAndSaveHtml5(page: Page): Promise<void> {
+    const playerSelect = page.locator('[data-test-id="select-video-player"]');
+    // C316 b: HTML5 is the default; choosing it again leaves nothing to save.
+    // The saved settings are in the form once the select names a player; the
+    // open list marks the saved one.
+    await expect(playerSelect).toHaveText(/\S/);
+    await playerSelect.click();
+    const html5 = page.getByRole('option', {
+        name: 'HTML5 video player',
+        exact: true,
+    });
+    await expect(html5).toBeVisible();
+    const already = (await html5.getAttribute('aria-selected')) === 'true';
+    await html5.click();
+    await expect(playerSelect).toContainText('HTML5 video player');
+    if (already) return;
+
+    const saveButton = page.getByRole('button', { name: 'Save changes' });
+    await saveButton.click();
+    // A successful save removes the unsaved-changes bar with its button.
+    await expect(saveButton).toBeHidden();
 }
 
 async function importFatalHlsPlaylist(page: Page): Promise<void> {
@@ -112,7 +122,7 @@ test('@web @m3u @playback a fatal HLS error offers no other inline player (C318 
     await page.goto('/');
 
     await openSettings(page);
-    await expectHtml5Player(page);
+    await selectAndSaveHtml5(page);
     // Back from a settings page is their summary, then the dashboard.
     const back = page.getByRole('button', { name: 'Back', exact: true });
     await back.click();
@@ -121,7 +131,7 @@ test('@web @m3u @playback a fatal HLS error offers no other inline player (C318 
     await page.waitForURL(/\/workspace\/dashboard$/);
 
     await importFatalHlsPlaylist(page);
-    await m3uChannel(page, 'Fatal HLS').click();
+    await page.getByText('1. Fatal HLS', { exact: true }).click();
 
     const banner = page.locator('[data-test-id="playback-diagnostic-banner"]');
     await expect(banner).toBeVisible({ timeout: 15_000 });

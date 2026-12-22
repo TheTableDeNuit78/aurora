@@ -25,20 +25,16 @@ describe('registerAppDateLocale', () => {
     });
 
     it('loads the locale once and shares the in-flight import', async () => {
-        // A locale no other case registers: the registry lives for the whole
-        // file, and French is already there once « registers working data for
-        // every supported language » ran first (shuffled order,
-        // 3O-MELANGE-15-SUITES-DEPENDENT-ORDRE-F2).
-        const loader = jest.fn(() => import('@angular/common/locales/de'));
+        const loader = jest.fn(() => import('@angular/common/locales/fr'));
 
         await Promise.all([
-            registerAppDateLocale('de', { de: loader }),
-            registerAppDateLocale('de', { de: loader }),
+            registerAppDateLocale('fr', { fr: loader }),
+            registerAppDateLocale('fr', { fr: loader }),
         ]);
-        await registerAppDateLocale('de', { de: loader });
+        await registerAppDateLocale('fr', { fr: loader });
 
         expect(loader).toHaveBeenCalledTimes(1);
-        expect(formatDate(sampleDate, 'MMMM', 'de')).toBe('Januar');
+        expect(formatDate(sampleDate, 'MMMM', 'fr')).toBe('janvier');
     });
 
     it('maps app language aliases to Angular locale ids before loading', async () => {
@@ -109,6 +105,13 @@ describe('AppDateLocaleService', () => {
         service = TestBed.inject(AppDateLocaleService);
     });
 
+    it('delegates register to registerAppDateLocale', async () => {
+        await expect(
+            service.register(Language.FRENCH)
+        ).resolves.toBeUndefined();
+        expect(formatDate(sampleDate, 'MMMM', 'fr')).toBe('janvier');
+    });
+
     it('registers the locale data before switching the language', async () => {
         await service.use(Language.FRENCH);
 
@@ -118,7 +121,9 @@ describe('AppDateLocaleService', () => {
 
     it('updates the normalized cold-start hint synchronously before switching the UI', async () => {
         const english = service.use(' EN ');
-        expect(localStorage.getItem(PREFERRED_LANGUAGE_STORAGE_KEY)).toBe('en');
+        expect(localStorage.getItem(PREFERRED_LANGUAGE_STORAGE_KEY)).toBe(
+            'en'
+        );
         expect(translate.use).not.toHaveBeenCalled();
         await english;
         expect(translate.use).toHaveBeenLastCalledWith('en');
@@ -126,7 +131,9 @@ describe('AppDateLocaleService', () => {
         // A language Aurora no longer ships switches to French, the language
         // it opens in (choice C33 A, Hugo, 16 Nov 2026).
         const retired = service.use('pt');
-        expect(localStorage.getItem(PREFERRED_LANGUAGE_STORAGE_KEY)).toBe('fr');
+        expect(localStorage.getItem(PREFERRED_LANGUAGE_STORAGE_KEY)).toBe(
+            'fr'
+        );
         await retired;
         expect(translate.use).toHaveBeenLastCalledWith('fr');
     });

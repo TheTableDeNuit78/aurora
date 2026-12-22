@@ -12,12 +12,9 @@ import {
     historyResumeCards,
     historyRowContentId,
     historyRowPosition,
-    historyRowState,
+    historyRowProgress,
     indexHistoryPositions,
 } from './unified-history-resume';
-
-const historyRowProgress = (...args: Parameters<typeof historyRowState>) =>
-    historyRowState(...args)?.percent ?? null;
 
 function row(
     name: string,

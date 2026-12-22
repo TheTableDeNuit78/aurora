@@ -29,8 +29,6 @@ export const WEB_VIDEO_EVENTS = [
     'volumechange',
     'ratechange',
     'loadedmetadata',
-    // The picture's own size changed on the way (a live channel, a quality).
-    'resize',
     'loadeddata',
     'canplay',
     'ended',
@@ -57,8 +55,7 @@ export function applyVideoCurrentTime(
     seconds: number,
     getDuration: () => number
 ): void {
-    // A film its server lets jump nowhere would go back to 0: it stays.
-    if (!video || !Number.isFinite(seconds) || canJumpNowhere(video)) {
+    if (!video || !Number.isFinite(seconds)) {
         return;
     }
     const duration = getDuration();
@@ -187,24 +184,6 @@ function lastRangeEnd(ranges: TimeRanges | null | undefined): number | null {
 export function hasSeekableRange(video: HTMLVideoElement | null): boolean {
     try {
         return (video?.seekable?.length ?? 0) > 0;
-    } catch {
-        return false;
-    }
-}
-
-/**
- * 3R-SAUT-SANS-RANGE-RETOUR-A-0-F4: a film whose server answers without
- * `Range` (nor a length) is a stream to Chromium, which then lets it jump
- * nowhere: its one seekable range is [0, 0], the whole film long. Any jump —
- * ±10 s, the bar, the resume point — lands on 0. Measured on 10 Dec 2026 in
- * Electron (`notes/fenetre-4-travail/apres-nuit-10dec/reprise-saut-ignore/
- * sonde-2135.txt`): +10 s at 0:24 went to 0:00 at once; the same film with
- * `Range` went from 1:24 to 1:34.
- */
-export function canJumpNowhere(video: HTMLVideoElement | null): boolean {
-    try {
-        const ranges = video?.seekable;
-        return ranges?.length === 1 && ranges.end(0) <= ranges.start(0);
     } catch {
         return false;
     }

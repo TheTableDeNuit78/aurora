@@ -12,11 +12,19 @@ export async function configureLiveFormat(
 ) {
     await page.getByRole('link', { name: 'Open settings' }).click();
     await page.locator('[data-test-id="settings-section-playback"]').click();
+    await page.locator('[data-test-id="select-video-player"]').click();
+    await page
+        .getByRole('option', {
+            name: {
+                html5: 'HTML5 video player',
+            }[player],
+            exact: true,
+        })
+        .click();
     await page.locator('[data-test-id="select-stream-format"]').click();
     await page.getByRole('option', { name: format, exact: true }).click();
-    // C316 b: auto is the default; choosing it saves nothing. HTML5 is the
-    // only player (3R-LECTEURS-HTML5-SEUL-F5): no choice left to click.
-    if (format !== 'auto') {
+    // C316 b: HTML5 and auto are the defaults; choosing them saves nothing.
+    if (player !== 'html5' || format !== 'auto') {
         const save = page.getByRole('button', { name: 'Save changes' });
         await expect(save).toBeVisible();
         await save.click();

@@ -9,7 +9,6 @@
  * connection — and the relay lists them; a film without any says so.
  */
 import type { Locator, Page } from '@playwright/test';
-import { goBackFromDetail } from './dashboard-e2e-flows';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -66,9 +65,19 @@ async function subtitleMenu(page: Page, video: Locator): Promise<Locator> {
     return subtitles;
 }
 
-/** Opens the film `index` of the grid and plays it; it plays as it is. */
-async function playFilm(page: Page, index: number): Promise<Locator> {
-    await page.locator('app-grid-list mat-card').nth(index).click();
+/** Opens the portal's first film and plays it; the film plays as it is. */
+async function playFirstFilm(page: Page, origin: string): Promise<Locator> {
+    await choosePlayer(page, 'html5');
+    await goToDashboard(page);
+    await addXtreamPortal(page, {
+        name: 'Subtitled portal',
+        serverUrl: origin,
+        username: 'minimal',
+        password: 'minimal',
+    });
+    await waitForXtreamWorkspaceReady(page);
+    await page.getByRole('link', { name: 'Movies', exact: true }).click();
+    await page.locator('app-grid-list mat-card').first().click();
     await page.waitForURL(/\/vod\/[^/]+\/[^/]+$/);
     const play = page.locator('[data-testid="vod-primary-action"]');
     await expect(play).toBeEnabled();
@@ -96,58 +105,25 @@ test.beforeAll(() => {
     plain = makeTestFilm('mp4-aac', false);
 });
 
-test('@electron @xtream a film played as it is, asked from the menu, says it has no subtitles or reads its own', async ({
+test('@electron @xtream a film played as it is reads its own subtitles when asked from the menu', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(180_000);
     await resetMockServers(request, ['xtream']);
-    // The file behind every film of the portal: changed between the two.
-    const served = { ...plain };
-    const portal = await createFilmPortal(served, true);
+    const portal = await createFilmPortal(subtitled, true);
     let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
     try {
         app = await launchElectronApp(dataDir, {
             args: ['--autoplay-policy=no-user-gesture-required'],
         });
         const page = app.mainWindow;
-        await choosePlayer(page);
-        await goToDashboard(page);
-        await addXtreamPortal(page, {
-            name: 'Subtitled portal',
-            serverUrl: portal.origin,
-            username: 'minimal',
-            password: 'minimal',
-        });
-        await waitForXtreamWorkspaceReady(page);
-        await page.getByRole('link', { name: 'Movies', exact: true }).click();
-        const row = page.getByTestId('player-controls-film-subtitles');
-
-        // A film with no subtitles says so once asked.
-        let video = await playFilm(page, 0);
-        await subtitleMenu(page, video);
-        await row.click();
-
-        await expect
-            .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc), {
-                timeout: 20_000,
-            })
-            .toMatch(RELAY_SRC);
-        await subtitleMenu(page, video);
-        await expect(
-            page.getByTestId('player-controls-film-subtitles-none')
-        ).toHaveText('This film has no subtitles', { timeout: 20_000 });
-        await expect(row).toHaveCount(0);
-        expect(await video.evaluate(subtitleTracks)).toEqual([]);
-
-        // Another film, with two of them.
-        await goBackFromDetail(page);
-        served.bytes = subtitled.bytes;
-        video = await playFilm(page, 1);
+        const video = await playFirstFilm(page, portal.origin);
         // The element sees none of the file's subtitles.
         expect(await video.evaluate(subtitleTracks)).toEqual([]);
 
         await subtitleMenu(page, video);
+        const row = page.getByTestId('player-controls-film-subtitles');
         await expect(row).toHaveText('Film subtitles');
         await expect(row).toBeEnabled();
         const reached = await video.evaluate(
@@ -183,6 +159,44 @@ test('@electron @xtream a film played as it is, asked from the menu, says it has
         expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(
             false
         );
+    } finally {
+        try {
+            if (app) await closeElectronApp(app);
+        } finally {
+            await portal.close();
+        }
+    }
+});
+
+test('@electron @xtream a film with no subtitles says so once asked', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(180_000);
+    await resetMockServers(request, ['xtream']);
+    const portal = await createFilmPortal(plain, true);
+    let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+    try {
+        app = await launchElectronApp(dataDir, {
+            args: ['--autoplay-policy=no-user-gesture-required'],
+        });
+        const page = app.mainWindow;
+        const video = await playFirstFilm(page, portal.origin);
+        await subtitleMenu(page, video);
+        const row = page.getByTestId('player-controls-film-subtitles');
+        await row.click();
+
+        await expect
+            .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc), {
+                timeout: 20_000,
+            })
+            .toMatch(RELAY_SRC);
+        await subtitleMenu(page, video);
+        await expect(
+            page.getByTestId('player-controls-film-subtitles-none')
+        ).toHaveText('This film has no subtitles', { timeout: 20_000 });
+        await expect(row).toHaveCount(0);
+        expect(await video.evaluate(subtitleTracks)).toEqual([]);
     } finally {
         try {
             if (app) await closeElectronApp(app);

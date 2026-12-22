@@ -64,46 +64,15 @@ describe('the welcome screen texts (3B-BIENVENUE-MAQUETTE)', () => {
 
     it('says the padlock and the title word for word, in French', () => {
         expect(at(fr, 'WELCOME.ACCOUNT.LOCK')).toBe(
-            "Serveur, identifiant et mot de passe ne vont qu'à ton fournisseur\u00a0; ta sauvegarde Firebase les chiffre."
+            "Serveur, identifiant et mot de passe ne vont qu'à ton fournisseur ; ta sauvegarde Firebase les chiffre."
         );
         expect(at(fr, 'WELCOME.ACCOUNT.TITLE')).toBe('Ajoute ton abonnement.');
     });
 
-    // C360 c (Hugo, 5 Dec 2026 at 02:48: « C360C »): the French box says what
-    // the filter really does — it hides what carries another language and
-    // keeps what carries no label (content-language.util.ts) — under the very
-    // name of the setting, with the real way back (Settings ▸ General). It used
-    // to promise « en VF », which nothing guarantees.
-    it('says what the French box really does, under the setting name (C360 c)', () => {
-        expect(at(fr, 'WELCOME.ACCOUNT.FRENCH_ONLY')).toBe(
-            "N'afficher que le français"
-        );
-        expect(at(fr, 'WELCOME.ACCOUNT.FRENCH_ONLY_HINT')).toBe(
-            "— cache ce qui porte une autre langue («\u00a0EN -\u00a0», «\u00a0AR -\u00a0»). Ce qui n'a pas d'étiquette reste. Tu peux le défaire dans Réglages ▸ Général."
-        );
-        expect(at(en, 'WELCOME.ACCOUNT.FRENCH_ONLY_HINT')).toBe(
-            '— hides what carries another language (“EN - ”, “AR - ”). Anything without a label stays. You can undo it in Settings ▸ General.'
-        );
-        for (const texts of [fr, en]) {
-            // The same name as in Settings, never a second one…
-            expect(at(texts, 'WELCOME.ACCOUNT.FRENCH_ONLY')).toBe(
-                at(texts, 'SETTINGS.SHOW_FRENCH_CONTENT_ONLY')
-            );
-            // …and the way back names the page the setting is on.
-            expect(at(texts, 'WELCOME.ACCOUNT.FRENCH_ONLY_HINT')).toContain(
-                at(texts, 'SETTINGS.GENERAL') as string
-            );
-        }
-        // No promise of a French version: nothing guarantees it.
-        expect(at(fr, 'WELCOME.ACCOUNT.FRENCH_ONLY_HINT')).not.toMatch(
-            /\bVF\b/
-        );
-    });
-
     it('has every key the screen reads, in French and in English', () => {
         const keys = keysRead();
-        // the template, the component and the logic together: 65 keys
-        expect(keys.length).toBe(65);
+        // the template, the component and the logic together: 64 keys
+        expect(keys.length).toBe(64);
         const missing = (texts: Texts) =>
             keys.filter((key) => typeof at(texts, key) !== 'string');
         expect(missing(fr)).toEqual([]);

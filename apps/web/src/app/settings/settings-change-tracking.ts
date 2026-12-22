@@ -4,21 +4,20 @@
  */
 export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     language: 'general',
+    theme: 'appearance',
     coverSize: 'appearance',
     showCoverTitles: 'appearance',
-    barOrder: 'appearance',
     startupBehavior: 'general',
     startupWindowMode: 'general',
     stripCountryPrefix: 'general',
     showLiveSectionTitles: 'general',
-    showStalkerPortals: 'general',
     showFrenchContentOnly: 'general',
-    xtreamUpdatePeriod: 'general',
     portalConnectivityGuard: 'general',
     player: 'playback',
     streamFormat: 'playback',
     showCaptions: 'playback',
     webPlayerSharedControls: 'playback',
+    playerAmbientMode: 'playback',
     playerUpNextRail: 'playback',
     seriesAutoplay: 'playback',
     playerUpNextCard: 'playback',
@@ -27,6 +26,14 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     vodAutoFailover: 'playback',
     preferredAudioLanguage: 'playback',
     preferredSubtitleLanguage: 'playback',
+    openStreamOnDoubleClick: 'playback',
+    showExternalPlaybackBar: 'playback',
+    mpvPlayerPath: 'playback',
+    mpvPlayerArguments: 'playback',
+    mpvReuseInstance: 'playback',
+    vlcPlayerPath: 'playback',
+    vlcPlayerArguments: 'playback',
+    vlcReuseInstance: 'playback',
     epgEnabled: 'epg',
     epgUrl: 'epg',
     epgViewMode: 'epg',
@@ -34,12 +41,13 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     preferUploadedEpgOverXtream: 'epg',
     showDashboard: 'dashboard',
     dashboardRails: 'dashboard',
+    remoteControl: 'remote-control',
+    remoteControlPort: 'remote-control',
     tmdb: 'tmdb',
     ageRatingCountry: 'tmdb',
     m3uVodDetails: 'tmdb',
-    // No `updateChannel`: About, which edited it, left Aurora (Hugo, 17 Nov
-    // 2026 at 02:56 and 03:51), then the value with IPTVnator's updater
-    // (C531 A).
+    // `updateChannel` has no page: About, which edited it, left Aurora
+    // (Hugo, 17 Nov 2026 at 02:56 and 03:51). The value stays stored.
 };
 
 /**
@@ -87,14 +95,15 @@ export function sectionOfSettingsPath(path: string): string | null {
 /**
  * The rows (`data-setting-id`) whose id is not the control's name in kebab
  * case, and the leaves of the two nested groups. `null`: a stored value with
- * no row any more (the player choice, the HTML5 player alone,
- * 3R-LECTEURS-HTML5-SEUL-F5: a value kept from before counts on no card).
- * The MPV/VLC settings left the form with those players
- * (3R-LECTEURS-P18F-2-3); the hidden double-click to start a channel (C514
- * A), the theme (C99 A) and the fill behind the player (C181 a) left the app.
+ * no row any more (the « Recently used sources » rail, Hugo, 17 Nov 2026; the
+ * theme, Aurora alone since C99 A, 20 Nov 2026; the ambient background fill,
+ * gone with the player's backdrop, C181 a, 29 Nov 2026).
  */
 const SETTINGS_PATH_ROWS: Readonly<Record<string, string | null>> = {
-    player: null,
+    theme: null,
+    playerAmbientMode: null,
+    player: 'video-player',
+    openStreamOnDoubleClick: 'external-player-double-click',
     epgUrl: 'epg-sources',
     epgOffsetMinutes: 'epg-offset',
     preferUploadedEpgOverXtream: 'prefer-uploaded-epg',
@@ -107,6 +116,7 @@ const SETTINGS_PATH_ROWS: Readonly<Record<string, string | null>> = {
     'dashboardRails.liveFavorites': 'dashboard-rail-live-favorites',
     'dashboardRails.recentlyWatchedLive': 'dashboard-rail-recent-live',
     'dashboardRails.favoriteMoviesAndSeries': 'dashboard-rail-favorite-vod',
+    'dashboardRails.recentSources': null,
     'dashboardRails.xtreamRecentlyAdded': 'dashboard-rail-xtream-added',
     'dashboardRails.tmdbTrending': 'dashboard-rail-tmdb-trending',
     'dashboardRails.tmdbRecommendations': 'dashboard-rail-tmdb-recommendations',

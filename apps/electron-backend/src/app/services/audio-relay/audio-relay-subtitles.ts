@@ -16,7 +16,6 @@ import type {
     AudioRelaySubtitlesUpdate,
     AudioRelaySubtitleTrack,
 } from '@iptvnator/shared/interfaces';
-import { listedTracks } from './audio-relay-track-listing';
 
 /**
  * The subtitle codecs ffmpeg turns into WebVTT. A picture one (PGS, DVD,
@@ -40,6 +39,48 @@ export const AUDIO_RELAY_MAX_SUBTITLE_TRACKS = 16;
 /** The most lines kept per track; beyond, the new ones are left. */
 export const AUDIO_RELAY_MAX_CUES_PER_TRACK = 5000;
 
+// `  Stream #0:2(fre): Subtitle: subrip (default)`,
+// `  Stream #0:2[0x3](fre): Subtitle: mov_text (tx3g / 0x67337874)`
+const SUBTITLE_LINE =
+    /^(\s*)Stream #0:(\d+)(?:\[[^\]]*\])?(?:\(([^)]*)\))?: Subtitle: ([A-Za-z0-9_]+)/;
+const ANY_STREAM_LINE = /^\s*Stream #/;
+// `      title           : SDH`
+const TITLE_LINE = /^\s*title\s*:(.*)$/i;
+
+interface ListedSubtitle {
+    readonly stream: number;
+    readonly text: boolean;
+    readonly language: string;
+    title: string;
+}
+
+/** Where the subtitle being read stands in ffmpeg's indented listing. */
+interface OpenBlock {
+    readonly entry: ListedSubtitle;
+    readonly indent: number;
+    /** The indent of its `Metadata:` line; -1 outside of it. */
+    metadata: number;
+}
+
+/** Reads one line under a subtitle's `Stream` line; false once past it. */
+function readUnder(block: OpenBlock, line: string): boolean {
+    const indent = line.search(/\S/);
+    if (indent < 0) return true;
+    if (indent <= block.indent) return false;
+    if (line.trim() === 'Metadata:') {
+        block.metadata = indent;
+        return true;
+    }
+    if (block.metadata < 0 || indent <= block.metadata) {
+        // Another part of the track (`Side data:`): its title is not there.
+        block.metadata = -1;
+        return true;
+    }
+    const title = TITLE_LINE.exec(line);
+    if (title && !block.entry.title) block.entry.title = title[1].trim();
+    return true;
+}
+
 /**
  * The film's TEXT subtitle tracks from the track listing's stderr
  * (`buildAudioRelayProbeArgs`), each with its place among ALL its subtitle
@@ -49,15 +90,35 @@ export const AUDIO_RELAY_MAX_CUES_PER_TRACK = 5000;
 export function parseAudioRelaySubtitleTracks(
     stderr: string
 ): AudioRelaySubtitleTrack[] | null {
+    if (!/Input #0/.test(stderr)) return null;
+    const listed = new Map<number, ListedSubtitle>();
+    let open: OpenBlock | null = null;
+    for (const line of stderr.split(/\r?\n/)) {
+        const match = SUBTITLE_LINE.exec(line);
+        if (match) {
+            const stream = Number(match[2]);
+            const language = match[3] ?? '';
+            // A track listed under two programs counts once.
+            const entry = listed.get(stream) ?? {
+                stream,
+                text: TEXT_SUBTITLE_CODECS.has(match[4]),
+                // `und`: the file names no language.
+                language: language === 'und' ? '' : language,
+                title: '',
+            };
+            listed.set(stream, entry);
+            open = { entry, indent: match[1].length, metadata: -1 };
+        } else if (ANY_STREAM_LINE.test(line)) {
+            open = null;
+        } else if (open && !readUnder(open, line)) {
+            open = null;
+        }
+    }
     // `0:s:N` counts in the file's track order, whatever order they print in.
-    const ordered = listedTracks(stderr, 'Subtitle');
-    if (!ordered) return null;
+    const ordered = [...listed.values()].sort((a, b) => a.stream - b.stream);
     const tracks: AudioRelaySubtitleTrack[] = [];
     ordered.forEach((entry, index) => {
-        if (
-            TEXT_SUBTITLE_CODECS.has(entry.codec) &&
-            tracks.length < AUDIO_RELAY_MAX_SUBTITLE_TRACKS
-        ) {
+        if (entry.text && tracks.length < AUDIO_RELAY_MAX_SUBTITLE_TRACKS) {
             tracks.push({
                 index,
                 language: entry.language,

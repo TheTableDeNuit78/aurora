@@ -32,11 +32,9 @@
 </ng-template>
 
 <header class="welcome-account__head">
-    @if (!inDialog()) {
-        <h2 class="welcome-account__title">
-            {{ 'WELCOME.ACCOUNT.TITLE' | translate }}
-        </h2>
-    }
+    <h2 class="welcome-account__title">
+        {{ 'WELCOME.ACCOUNT.TITLE' | translate }}
+    </h2>
     <div class="welcome-account__kinds-column">
         <div
             class="welcome-account__kinds"
@@ -82,16 +80,14 @@
                 {{ 'WELCOME.ACCOUNT.KIND_M3U' | translate }}
             </button>
         </div>
-        @if (stalkerShown()) {
-            <button
-                type="button"
-                class="welcome-link welcome-account__stalker"
-                data-test-id="welcome-stalker"
-                (click)="openDialog('stalker')"
-            >
-                {{ 'WELCOME.ACCOUNT.STALKER' | translate }}
-            </button>
-        }
+        <button
+            type="button"
+            class="welcome-link welcome-account__stalker"
+            data-test-id="welcome-stalker"
+            (click)="openDialog('stalker')"
+        >
+            {{ 'WELCOME.ACCOUNT.STALKER' | translate }}
+        </button>
     </div>
 </header>
 
@@ -323,12 +319,7 @@
                         data-test-id="welcome-m3u-file"
                         (click)="openDialog('file')"
                     >
-                        <span class="welcome-file-pc">{{
-                            'WELCOME.ACCOUNT.LIST_FILE' | translate
-                        }}</span>
-                        <span class="welcome-file-phone">{{
-                            'WELCOME.ACCOUNT.LIST_FILE_PHONE' | translate
-                        }}</span>
+                        {{ 'WELCOME.ACCOUNT.LIST_FILE' | translate }}
                     </button>
                 </div>
                 @if (m3u.hint()) {

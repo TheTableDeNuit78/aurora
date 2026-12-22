@@ -259,19 +259,13 @@ describe('real axios validated transport', () => {
         expect(onConnect).not.toHaveBeenCalled();
     });
 
-    // The body lasts twice the inactivity timeout, its gaps a twentieth of it.
-    // The provider and the client share this process: a stall of the whole
-    // process longer than the timeout expires it whatever the gaps — with a
-    // 100 ms timeout, one run of the full web-backend suite in 19 did (8 Dec
-    // 2026, `notes/fenetre-1-7dec/web-backend-instable/`); 500 ms leaves room.
     it('does not cap a healthy trickling body at the inactivity timeout', async () => {
-        const writes = 40;
         const provider = express().use((_req, res) => {
             let count = 0;
             res.write('start');
             const interval = setInterval(() => {
                 res.write('x');
-                if (++count === writes) {
+                if (++count === 8) {
                     clearInterval(interval);
                     res.end();
                 }
@@ -280,8 +274,8 @@ describe('real axios validated transport', () => {
         });
         await withServer(provider, async (url) => {
             await expect(
-                new ValidatedHttpClient(lan).get(url, { timeout: 500 })
-            ).resolves.toMatchObject({ data: `start${'x'.repeat(writes)}` });
+                new ValidatedHttpClient(lan).get(url, { timeout: 100 })
+            ).resolves.toMatchObject({ data: 'startxxxxxxxx' });
         });
     });
     it('preserves TLS SNI and hostname verification with a pinned address', async () => {

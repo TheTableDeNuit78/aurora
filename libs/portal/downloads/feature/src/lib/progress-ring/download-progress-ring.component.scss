@@ -57,15 +57,10 @@
     stroke-width: 4;
 }
 
-// `--download-ring-track`: set by a row whose own background changes (the
-// queue's, under the mouse).
 .download-ring__track {
     stroke: var(
-        --download-ring-track,
-        var(
-            --app-downloads-line,
-            color-mix(in srgb, var(--app-heading-color) 10%, transparent)
-        )
+        --app-downloads-line,
+        color-mix(in srgb, var(--app-heading-color) 10%, transparent)
     );
 }
 

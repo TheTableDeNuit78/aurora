@@ -6,7 +6,10 @@ import {
     ResolvedLiveCollectionDetail,
     StreamResolverService,
 } from '@iptvnator/portal/shared/data-access';
-import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+import {
+    PORTAL_PLAYER,
+    UnifiedCollectionItem,
+} from '@iptvnator/portal/shared/util';
 import { SettingsStore } from '@iptvnator/services';
 import { Channel, EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
 import { EpgArchiveCopyService } from '@iptvnator/ui/epg';
@@ -80,6 +83,7 @@ describe('unified live catch-up timeline segments', () => {
             return {
                 catchup: createUnifiedLiveCatchup({
                     ...common,
+                    shouldUseInlinePlayer: signal(true),
                     generation: createUnifiedLiveSelectionGeneration(),
                 }),
                 epgView: createUnifiedLiveEpgView({
@@ -108,6 +112,7 @@ describe('unified live catch-up timeline segments', () => {
                     provide: StreamResolverService,
                     useValue: { resolveXtreamCatchupUrl },
                 },
+                { provide: PORTAL_PLAYER, useValue: {} },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
                 {
                     provide: SettingsStore,

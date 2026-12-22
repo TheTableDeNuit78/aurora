@@ -208,3 +208,5 @@ export function createWelcomeXtreamChecks(formatDate: (ms: number) => string) {
         },
     };
 }
+
+export type WelcomeXtreamChecks = ReturnType<typeof createWelcomeXtreamChecks>;

@@ -17,7 +17,6 @@ import type {
     FirebaseRestClient,
     FirebaseSession,
 } from './firebase-rest-client';
-import type { BackupListenClient } from './firebase-stream-client';
 
 type Awaitable<T> = T | Promise<T>;
 export type BackupClient = Pick<FirebaseRestClient, 'read' | 'update'>;
@@ -38,8 +37,6 @@ export interface BackupRunnerStatus {
     readonly state: BackupRunnerState;
     /** The last send or read-back that worked, ms since 1970. */
     readonly lastSuccessAt: number | null;
-    /** The last read-back that worked (never a send); absent before one. */
-    readonly lastReadBackAt?: number;
     /** The last error; `null` after a success. */
     readonly lastError: BackupSendErrorCode | BackupRestoreErrorCode | null;
 }
@@ -59,22 +56,7 @@ export interface BackupRunnerDeps {
     readonly localAccountIds: () => readonly string[];
     /** A `sealed` kind's keys on this PC (`readBackupKeys`). */
     readonly localKeys?: (kind: string) => readonly string[];
-    /**
-     * 3R-FIREBASE-HORLOGE (C409 B): this PC's dates read as Firebase's —
-     * its clock's gap measured at each read-back, each return of the network
-     * and every 6 h (`backup-clock.ts`). The service turns it on; off, the
-     * gap stays 0 (the essays that count each request).
-     */
-    readonly clockFromFirebase?: boolean;
-    /**
-     * 3R-FIREBASE-HORLOGE: `localClockOffsetMs`, the gap of this PC's clock
-     * to Firebase's (`backup-clock.ts`), added to its marks' dates before
-     * they are compared with a remote one; absent: 0.
-     */
-    readonly apply: (
-        items: readonly RemoteBackupItem[],
-        localClockOffsetMs?: number
-    ) => BackupRestoreResult;
+    readonly apply: (items: readonly RemoteBackupItem[]) => BackupRestoreResult;
     /**
      * After each read-back that worked, before the first send: a `put` mark
      * for each item Firebase lacks or holds otherwise, the branches skipped
@@ -96,14 +78,6 @@ export interface BackupRunnerDeps {
      * (`backup-network.ts`). Absent: the network is never looked at.
      */
     readonly isOnline?: () => boolean;
-    /**
-     * 3R-FIREBASE-ECOUTE-DIRECT: a stream client for the project
-     * (`new FirebaseStreamClient(project)`). While `ready`, what another PC
-     * changes is heard and taken (`backup-listen.ts`). Absent: no listening.
-     */
-    readonly createListenClient?: (
-        project: FirebaseProjectConfig
-    ) => BackupListenClient;
     readonly now?: () => number;
     readonly setTimer?: (run: () => void, ms: number) => unknown;
     readonly clearTimer?: (timer: unknown) => void;
@@ -113,29 +87,8 @@ export interface BackupRunnerDeps {
     readonly retryMaxMs?: number;
     /** `flushNow` gives the hand back after this, sent or not. */
     readonly flushLimitMs?: number;
-    /** A send waits this long at most for the listening to catch up. */
-    readonly catchUpMs?: number;
     /** The app's log: never a token, a key or a password. */
     readonly log?: (message: string, error?: unknown) => void;
     /** Each change of `status()`, for the Settings page. */
     readonly onStatus?: (status: BackupRunnerStatus) => void;
 }
-
-/**
- * What the service gives each engine (`FirebaseBackupServiceDeps.runner`):
- * the tests, short times; the app, its stream client (3R-FIREBASE-ECOUTE-
- * DIRECT: without it, the listening never opens).
- */
-export type BackupRunnerTunables = Partial<
-    Pick<
-        BackupRunnerDeps,
-        | 'now'
-        | 'setTimer'
-        | 'clearTimer'
-        | 'intervalMs'
-        | 'retryFirstMs'
-        | 'retryMaxMs'
-        | 'flushLimitMs'
-        | 'createListenClient'
-    >
->;

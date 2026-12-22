@@ -45,9 +45,11 @@ class StubPortalInlinePlayerComponent {
     readonly playbackSessionKey = input.required<string>();
     readonly playback = input<ResolvedPortalPlayback | null>(null);
     readonly volume = input(1);
+    readonly playerOverride = input<unknown>(null);
     readonly overview = input<string | null>(null);
     readonly year = input<string | null>(null);
     readonly closed = output<void>();
+    readonly externalFallbackRequested = output<unknown>();
 }
 
 const channel = (overrides: Partial<Channel> = {}): Channel =>
@@ -97,12 +99,19 @@ describe('M3uVodDetailComponent', () => {
     const create = async (inputs: {
         channel: Channel;
         playback?: ResolvedPortalPlayback | null;
+        inlinePlayerAvailable?: boolean;
         volume?: number;
     }) => {
         fixture = TestBed.createComponent(M3uVodDetailComponent);
         fixture.componentRef.setInput('channel', inputs.channel);
         fixture.componentRef.setInput('playback', inputs.playback ?? null);
         fixture.componentRef.setInput('playbackSessionKey', 'live:p1:ch1');
+        if (inputs.inlinePlayerAvailable !== undefined) {
+            fixture.componentRef.setInput(
+                'inlinePlayerAvailable',
+                inputs.inlinePlayerAvailable
+            );
+        }
         if (inputs.volume !== undefined) {
             fixture.componentRef.setInput('volume', inputs.volume);
         }
@@ -217,6 +226,14 @@ describe('M3uVodDetailComponent', () => {
         });
 
         expect(inlinePlayerStub()?.volume()).toBe(0.35);
+    });
+
+    it('forwards the resolved engine so the player never mounts a wrong one', async () => {
+        await create({ channel: channel(), playback: playback() });
+        fixture.componentRef.setInput('playerOverride', 'html5');
+        fixture.detectChanges();
+
+        expect(inlinePlayerStub()?.playerOverride()).toBe('html5');
     });
 
     it('keeps the playback payload identical when TMDB metadata lands', async () => {
@@ -443,5 +460,19 @@ describe('M3uVodDetailComponent', () => {
 
         expect(fixture.componentInstance.playbackActive()).toBe(true);
         expect(enrichMovie).toHaveBeenCalledTimes(2);
+    });
+
+    it('never mounts an inline player for external MPV/VLC users', async () => {
+        await create({
+            channel: channel(),
+            playback: playback(),
+            inlinePlayerAvailable: false,
+        });
+
+        expect(fixture.componentInstance.playbackActive()).toBe(false);
+        expect(fixture.componentInstance.canPlayInline()).toBe(false);
+        expect(
+            fixture.nativeElement.querySelector('app-portal-inline-player')
+        ).toBeNull();
     });
 });

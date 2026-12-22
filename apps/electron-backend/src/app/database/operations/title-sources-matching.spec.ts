@@ -99,9 +99,7 @@ describe('title-sources.operations — confirmation and scoping', () => {
             // "Dune (1984)" normalizes to exactly "dune" — the brackets are
             // stripped as tag noise — so without reading the year out first it
             // is an EXACT match for the 2021 film, ranked above every fuzzy
-            // one, and auto-failover would switch to the wrong movie. The
-            // tolerance below for a year that is part of the NAME must not
-            // reach it: brackets are unambiguously a tag.
+            // one, and auto-failover would switch to the wrong movie.
             const { db } = createDbMock([{ ...duneRow, title: 'Dune (1984)' }]);
 
             await expect(
@@ -150,6 +148,17 @@ describe('title-sources.operations — confirmation and scoping', () => {
 
             expect(matches).toHaveLength(1);
             expect(matches[0].matchConfidence).toBe('exact');
+        });
+
+        it('still rejects a bracketed remake of an otherwise identical title', async () => {
+            const { db } = createDbMock([{ ...duneRow, title: 'Dune (1984)' }]);
+
+            // The relaxation above must not reach a BRACKETED year: brackets
+            // are unambiguously a tag, never part of the name, so a stated
+            // disagreement still means a different film.
+            await expect(
+                findTitleSources(db, { title: 'Dune', year: 2021 })
+            ).resolves.toEqual([]);
         });
 
         it('keeps a base-tier match when one side has no known year', async () => {

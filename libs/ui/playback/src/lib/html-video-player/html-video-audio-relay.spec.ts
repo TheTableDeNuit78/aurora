@@ -6,27 +6,16 @@ import {
     FILM_SUBTITLES_READ_INTERVAL_MS,
     isRetiredFilmSubtitleTrack,
 } from '../web-video-support/web-video-film-subtitles';
-import { setNativeVideoSource } from '../web-video-support/web-video-native-source.util';
 import {
+    announcedSoundIsDropped,
     AUDIO_RELAY_SILENCE_SECONDS,
     type AudioRelayBridge,
     HtmlVideoAudioRelay,
     readAudioRelayBridge,
 } from './html-video-audio-relay';
-import {
-    announcedSoundIsDropped,
-    forgetSoundlessFilms,
-    isSoundlessFilm,
-    rememberSoundlessFilm,
-    SOUNDLESS_FILMS_KEPT,
-} from './html-video-audio-relay-sound';
 
 const FILM = 'http://panel.example/movie/u/p/42.mkv';
 const RELAY = 'http://127.0.0.1:50123/audio-relay/abc';
-
-// The session's memory of soundless films is the module's: each test that
-// relays FILM by its metadata would send the next ones before the load.
-afterEach(() => forgetSoundlessFilms());
 
 function createVideo(
     options: { audioTracks?: number | null; duration?: number } = {}
@@ -121,8 +110,7 @@ describe('HtmlVideoAudioRelay', () => {
         expect(video.querySelector('source')?.getAttribute('type')).toBe(
             'video/mp4'
         );
-        // 3R-FILM-SANS-SON-UN-DEPART: emptied at the metadata, then the relay.
-        expect(load).toHaveBeenCalledTimes(2);
+        expect(load).toHaveBeenCalledTimes(1);
         expect(play).toHaveBeenCalledTimes(1);
         expect(onChange).toHaveBeenCalled();
         expect(relay.timeline()).toEqual({
@@ -242,8 +230,7 @@ describe('HtmlVideoAudioRelay', () => {
         expect(relay.seek(1800)).toBe(true);
 
         expect(sourceOf(video)).toBe(`${RELAY}?start=1800`);
-        // The emptying, the relay, the jump.
-        expect(load).toHaveBeenCalledTimes(3);
+        expect(load).toHaveBeenCalledTimes(2);
         expect(video.playbackRate).toBe(1.5);
         expect(play).not.toHaveBeenCalled();
         expect(relay.timeline()?.offsetSeconds).toBe(1800);
@@ -309,9 +296,7 @@ describe('HtmlVideoAudioRelay', () => {
         video.dispatchEvent(new Event('loadedmetadata'));
         await flush();
 
-        // Emptied at the metadata (the answer comes after), then given back.
-        expect(sourceOf(video)).toBe(FILM);
-        expect(load).toHaveBeenCalledTimes(2);
+        expect(load).not.toHaveBeenCalled();
         expect(relay.timeline()).toBeNull();
     });
 
@@ -329,8 +314,7 @@ describe('HtmlVideoAudioRelay', () => {
 
         expect(bridge.closeAudioRelay).toHaveBeenCalledWith('abc');
         expect(sourceOf(video)).toBe(FILM);
-        // The emptying, the relay, the film given back.
-        expect(load).toHaveBeenCalledTimes(3);
+        expect(load).toHaveBeenCalledTimes(2);
         expect(play).toHaveBeenCalledTimes(2);
         expect(relay.timeline()).toBeNull();
 
@@ -463,8 +447,6 @@ describe('HtmlVideoAudioRelay, the sound the provider announces (C329 a)', () =>
             video.dispatchEvent(new Event('loadedmetadata'));
             await flush();
             expect(bridge.openAudioRelay).toHaveBeenCalledTimes(1);
-            // Given back at its resume second (the session does it too).
-            expect(video.currentTime).toBe(600);
         }
     );
 
@@ -533,292 +515,6 @@ describe('HtmlVideoAudioRelay, the sound the provider announces (C329 a)', () =>
         expect(announcedSoundIsDropped(codec, createVideo().video)).toBe(
             dropped
         );
-    });
-});
-
-describe('HtmlVideoAudioRelay, a film that does not announce its sound (3R-FILM-SANS-SON-UN-DEPART)', () => {
-    /**
-     * The browser's load(): the element's second and length go back to 0
-     * and NaN — what the relay reads after it is no longer the film's.
-     */
-    function browserLoad(video: HTMLVideoElement, load: jest.Mock): void {
-        load.mockImplementation(() => {
-            video.currentTime = 0;
-            Object.defineProperty(video, 'duration', {
-                configurable: true,
-                writable: true,
-                value: Number.NaN,
-            });
-        });
-    }
-
-    /** A bridge whose answer the test gives by hand. */
-    function pendingBridge() {
-        let answer: (result: AudioRelayOpenResult) => void = () => undefined;
-        const bridge = createBridge();
-        bridge.openAudioRelay.mockReturnValue(
-            new Promise<AudioRelayOpenResult>((resolve) => {
-                answer = resolve;
-            })
-        );
-        return {
-            bridge,
-            answer: (result: AudioRelayOpenResult) => answer(result),
-        };
-    }
-
-    /**
-     * The film played as it is, as the player gives it, reaches its
-     * metadata — the session already put it at its resume second.
-     */
-    function startFilm(
-        bridge: AudioRelayBridge | null,
-        audioTracks: number | null = 0
-    ) {
-        const { video, load } = createVideo({ audioTracks });
-        browserLoad(video, load);
-        setNativeVideoSource(video, FILM, 'video/x-matroska');
-        const created = createRelay(video, bridge, 600);
-        created.relay.watch({ url: FILM });
-        video.currentTime = 600;
-        video.dispatchEvent(new Event('loadedmetadata'));
-        return { ...created, video, load };
-    }
-
-    const RELAYED: AudioRelayOpenResult = {
-        ok: true,
-        token: 'abc',
-        url: RELAY,
-    };
-
-    it('A. empties the element at once, then starts the relay at the resume second', async () => {
-        const { bridge, answer } = pendingBridge();
-        const { relay, video, load, play } = startFilm(bridge);
-        await flush();
-
-        // The direct lets go of its connection before the bridge answers.
-        expect(sourceOf(video)).toBeUndefined();
-        expect(load).toHaveBeenCalledTimes(1);
-        expect(play).not.toHaveBeenCalled();
-        expect(bridge.openAudioRelay).toHaveBeenCalledTimes(1);
-
-        answer(RELAYED);
-        await flush();
-
-        expect(sourceOf(video)).toBe(`${RELAY}?start=600`);
-        expect(load).toHaveBeenCalledTimes(2);
-        expect(play).toHaveBeenCalledTimes(1);
-        // The length the element read before it was emptied.
-        expect(relay.timeline()).toEqual({
-            offsetSeconds: 600,
-            durationSeconds: 5400,
-        });
-        relay.destroy();
-    });
-
-    it.each([
-        ['refuses', () => createBridge({ ok: false, reason: 'no-audio' })],
-        [
-            'throws',
-            () => ({
-                openAudioRelay: jest.fn().mockRejectedValue(new Error('gone')),
-                closeAudioRelay: jest.fn().mockResolvedValue(undefined),
-            }),
-        ],
-    ])(
-        'B. gives the film back at its resume second when the relay %s, and plays it',
-        async (_label, makeBridge) => {
-            const bridge = makeBridge();
-            const { relay, video, load, play } = startFilm(bridge);
-            await flush();
-
-            expect(sourceOf(video)).toBe(FILM);
-            expect(load).toHaveBeenCalledTimes(2);
-            expect(play).toHaveBeenCalledTimes(1);
-            expect(relay.timeline()).toBeNull();
-
-            video.dispatchEvent(new Event('loadedmetadata'));
-            await flush();
-            expect(video.currentTime).toBe(600);
-            // One relay per film.
-            expect(bridge.openAudioRelay).toHaveBeenCalledTimes(1);
-            relay.destroy();
-        }
-    );
-
-    it('B. gives the film back without a second jump when the session already put it at its second', async () => {
-        const { video, load } = createVideo({ audioTracks: 0 });
-        browserLoad(video, load);
-        const writes: number[] = [];
-        let time = 0;
-        Object.defineProperty(video, 'currentTime', {
-            configurable: true,
-            get: () => time,
-            set: (value: number) => {
-                writes.push(value);
-                time = value;
-            },
-        });
-        // The session listens before the relay (the player attaches it first).
-        video.addEventListener('loadedmetadata', () => {
-            video.currentTime = 600;
-        });
-        const bridge = createBridge({ ok: false, reason: 'no-audio' });
-        const { relay } = createRelay(video, bridge, 600);
-        setNativeVideoSource(video, FILM);
-        relay.watch({ url: FILM });
-        video.dispatchEvent(new Event('loadedmetadata'));
-        await flush();
-        expect(sourceOf(video)).toBe(FILM);
-
-        writes.length = 0;
-        video.dispatchEvent(new Event('loadedmetadata'));
-        expect(writes).toEqual([600]);
-        relay.destroy();
-    });
-
-    it('C. starts that film by the relay at once for the rest of the session, and no other', async () => {
-        const { bridge, answer } = pendingBridge();
-        const { relay } = startFilm(bridge);
-        answer(RELAYED);
-        await flush();
-        expect(relay.isActive).toBe(true);
-
-        relay.reset();
-        relay.watch({ url: FILM });
-        expect(relay.openBeforeLoad()).toBe(true);
-        expect(bridge.openAudioRelay).toHaveBeenCalledTimes(2);
-
-        relay.reset();
-        relay.watch({ url: 'http://panel.example/movie/u/p/43.mkv' });
-        expect(relay.openBeforeLoad()).toBe(false);
-        // In memory only: the film's URL carries the account's password.
-        expect(localStorage.length).toBe(0);
-        relay.destroy();
-    });
-
-    it('C. remembers a film the relay took after 3 s of silence (no audioTracks) as well', async () => {
-        const { video } = createVideo({ audioTracks: null });
-        Object.defineProperty(video, 'webkitAudioDecodedByteCount', {
-            configurable: true,
-            value: 0,
-        });
-        Object.defineProperty(video, 'webkitVideoDecodedByteCount', {
-            configurable: true,
-            value: 812_000,
-        });
-        const bridge = createBridge();
-        const { relay } = createRelay(video, bridge);
-        relay.watch({ url: FILM });
-        video.dispatchEvent(new Event('loadedmetadata'));
-        video.currentTime = AUDIO_RELAY_SILENCE_SECONDS + 0.2;
-        video.dispatchEvent(new Event('timeupdate'));
-        await flush();
-        expect(relay.isActive).toBe(true);
-
-        relay.reset();
-        relay.watch({ url: FILM });
-        expect(relay.openBeforeLoad()).toBe(true);
-        relay.destroy();
-    });
-
-    it(`C. keeps the last ${SOUNDLESS_FILMS_KEPT} films, the oldest forgotten`, () => {
-        const film = (id: number) => `http://panel.example/movie/u/p/${id}.mkv`;
-        for (let id = 0; id <= SOUNDLESS_FILMS_KEPT; id += 1) {
-            rememberSoundlessFilm(film(id));
-        }
-
-        expect(isSoundlessFilm(film(0))).toBe(false);
-        expect(isSoundlessFilm(film(1))).toBe(true);
-        expect(isSoundlessFilm(film(SOUNDLESS_FILMS_KEPT))).toBe(true);
-
-        // Seen again, a film is the newest: the next one forgets another.
-        rememberSoundlessFilm(film(1));
-        rememberSoundlessFilm(film(SOUNDLESS_FILMS_KEPT + 1));
-        expect(isSoundlessFilm(film(1))).toBe(true);
-        expect(isSoundlessFilm(film(2))).toBe(false);
-    });
-
-    it('C. does not remember a film relayed for its subtitles (its sound plays)', async () => {
-        const bridge = {
-            ...createBridge(),
-            readAudioRelaySubtitles: jest
-                .fn<
-                    Promise<AudioRelaySubtitlesUpdate | null>,
-                    [string, number]
-                >()
-                .mockResolvedValue({ tracks: [], cues: [], next: 0 }),
-        } satisfies AudioRelayBridge;
-        const { video } = createVideo({ audioTracks: 1 });
-        const { relay } = createRelay(video, bridge);
-        relay.watch({ url: FILM });
-        video.dispatchEvent(new Event('loadedmetadata'));
-        relay.relayForSubtitles();
-        await flush();
-        expect(relay.isActive).toBe(true);
-
-        relay.reset();
-        relay.watch({ url: FILM });
-        expect(relay.openBeforeLoad()).toBe(false);
-        relay.destroy();
-    });
-
-    it('D. leaves a film whose sound plays alone: not emptied, not remembered', async () => {
-        const bridge = createBridge();
-        const { relay, video, load, play } = startFilm(bridge, 1);
-        await flush();
-
-        expect(sourceOf(video)).toBe(FILM);
-        expect(load).not.toHaveBeenCalled();
-        expect(play).not.toHaveBeenCalled();
-        expect(bridge.openAudioRelay).not.toHaveBeenCalled();
-
-        relay.reset();
-        relay.watch({ url: FILM });
-        expect(relay.openBeforeLoad()).toBe(false);
-        relay.destroy();
-    });
-
-    it('D. leaves the film playing as it is without a bridge (the web, an older preload)', async () => {
-        const { relay, video, load } = startFilm(null);
-        await flush();
-
-        expect(sourceOf(video)).toBe(FILM);
-        expect(load).not.toHaveBeenCalled();
-        relay.destroy();
-    });
-
-    it('E. loads nothing and closes the relay when the film is left while it opens', async () => {
-        const { bridge, answer } = pendingBridge();
-        const { relay, video, load, play } = startFilm(bridge);
-        await flush();
-        expect(sourceOf(video)).toBeUndefined();
-
-        relay.reset();
-        answer(RELAYED);
-        await flush();
-
-        expect(bridge.closeAudioRelay).toHaveBeenCalledWith('abc');
-        expect(sourceOf(video)).toBeUndefined();
-        expect(play).not.toHaveBeenCalled();
-        expect(load).toHaveBeenCalledTimes(1);
-        expect(relay.timeline()).toBeNull();
-        relay.destroy();
-    });
-
-    it('E. gives nothing back when the film is left and the relay then refuses', async () => {
-        const { bridge, answer } = pendingBridge();
-        const { relay, video, load, play } = startFilm(bridge);
-        await flush();
-
-        relay.reset();
-        answer({ ok: false, reason: 'no-audio' });
-        await flush();
-
-        expect(sourceOf(video)).toBeUndefined();
-        expect(play).not.toHaveBeenCalled();
-        expect(load).toHaveBeenCalledTimes(1);
-        relay.destroy();
     });
 });
 
@@ -1170,44 +866,6 @@ describe('HtmlVideoAudioRelay film subtitles', () => {
             const { video } = createVideo({ audioTracks: 1 });
             const noFilm = createRelay(video, createSubtitleBridge(FRENCH));
             expect(noFilm.relay.filmSubtitlesState()).toBeNull();
-        });
-
-        it('says « loading » while a relay the film needs opens, and offers them once refused: the menu is told (3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5)', async () => {
-            const bridge = createSubtitleBridge(FRENCH);
-            bridge.openAudioRelay.mockResolvedValueOnce({
-                ok: false,
-                reason: 'no-audio',
-            });
-            const { video } = createVideo({ audioTracks: 0 });
-            const { relay, onChange } = createRelay(video, bridge);
-            relay.watch({ url: FILM, audioCodec: 'ac3' });
-            expect(relay.openBeforeLoad()).toBe(true);
-            // A touch would do nothing while it opens: no line to touch.
-            expect(relay.filmSubtitlesState()).toBe('loading');
-
-            const told: unknown[] = [];
-            onChange.mockImplementation(() =>
-                told.push(relay.filmSubtitlesState())
-            );
-            await flush();
-            expect(relay.isActive).toBe(false);
-            expect(told).toEqual(['offer']);
-            relay.destroy();
-        });
-
-        it('offers them again once the relay broke and the film went back as it was', async () => {
-            const bridge = createSubtitleBridge(FRENCH);
-            const { relay, video } = playAsIs(bridge);
-            relay.relayForSubtitles();
-            await flush();
-            await flush();
-            expect(relay.isActive).toBe(true);
-
-            video.dispatchEvent(new Event('error'));
-            expect(relay.isActive).toBe(false);
-            // Not « loading » for ever: the ask ended when the relay opened.
-            expect(relay.filmSubtitlesState()).toBe('offer');
-            relay.destroy();
         });
 
         it('offers them again for the next film', async () => {

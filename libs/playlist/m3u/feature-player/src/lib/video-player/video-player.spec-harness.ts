@@ -9,7 +9,12 @@ import {
     selectCurrentEpgProgram,
     selectFavorites,
 } from '@iptvnator/m3u-state';
-import { Channel, EpgProgram, VideoPlayer } from '@iptvnator/shared/interfaces';
+import {
+    Channel,
+    EpgProgram,
+    ExternalPlayerSession,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
 import { BehaviorSubject, EMPTY, of } from 'rxjs';
 
 /**
@@ -41,6 +46,7 @@ export const showCaptions = signal(false);
 export const stripCountryPrefix = signal(false);
 export const epgViewMode = signal<'timeline' | 'list'>('timeline');
 export const epgUrlSetting = signal<string[]>([]);
+export const externalSession = signal<ExternalPlayerSession | null>(null);
 export const storeMock = {
     dispatch: jest.fn(),
     selectSignal: jest.fn((selector: unknown) => {

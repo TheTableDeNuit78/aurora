@@ -1,7 +1,6 @@
 import {
     nameAudioTracks,
     type NativeAudioTrackLike,
-    trackLanguageNames,
     WebVideoNativeAudioTracks,
 } from './web-video-native-audio-tracks';
 
@@ -224,49 +223,6 @@ describe('WebVideoNativeAudioTracks', () => {
                 (position) => `Piste ${position}`
             )
         ).toEqual(['VFF', 'Piste 2', 'Piste 3']);
-    });
-
-    it("drops the provider's format and the language's names from its titles (3R-NOMS-PISTES-REDITE-F5)", () => {
-        // « Un Noël à couper le souffle (2026) »: before, « VFF · AAC LC
-        // 2.0 @ 128 kb/s » and « Anglais · English - AAC LC 2.0 @ 128 kb/s ».
-        expect(
-            nameAudioTracks(
-                [
-                    {
-                        language: 'fre',
-                        label: 'French - AAC LC 2.0 @ 128 kb/s',
-                    },
-                    {
-                        language: 'eng',
-                        label: 'English - AAC LC 2.0 @ 128 kb/s',
-                    },
-                ],
-                'fr'
-            )
-        ).toEqual(['VFF', 'Anglais']);
-        // A Spanish release: the names it gives in Spanish, a surround kept.
-        expect(
-            nameAudioTracks(
-                [
-                    { language: 'spa', label: 'Castellano E-AC3 5.1' },
-                    { language: 'spa', label: 'Latino' },
-                    { language: 'eng', label: 'Inglés' },
-                    { language: 'fre', label: 'Français AC3 5.1' },
-                    { label: 'AAC 2.0' },
-                ],
-                'fr'
-            )
-        ).toEqual([
-            'Espagnol · Castellano 5.1',
-            'Espagnol · Latino',
-            'Anglais',
-            'VFF · 5.1',
-            'Audio 5',
-        ]);
-        // An interface locale the browser cannot name in: no error, the
-        // other languages still name the track (3R-NOMS-PISTES-REDITE-F5).
-        const names = trackLanguageNames('fre', 'fr', '%%');
-        expect(names).toEqual(expect.arrayContaining(['fre', 'fr', 'French']));
     });
 
     it('shows only the track the element plays as chosen', () => {

@@ -60,12 +60,10 @@ export interface TrailerDialogData {
         }
 
         // The 16:9 frame fills the body edge to edge: it cancels the
-        // body's padding (the shell's bleeds: 16px in Aurora, with none
-        // over the footer; 20px in the other themes).
+        // body's 20px padding.
         .trailer__frame {
             position: relative;
-            margin: var(--app-dialog-bleed) var(--app-dialog-bleed)
-                var(--app-dialog-bleed-bottom);
+            margin: -20px;
             aspect-ratio: 16 / 9;
             background: #000;
         }

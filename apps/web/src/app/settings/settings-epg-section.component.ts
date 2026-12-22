@@ -21,7 +21,6 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { EpgViewMode } from '@iptvnator/shared/interfaces';
 import { EpgSourceStatusComponent } from '@iptvnator/ui/epg';
 import { TranslateModule } from '@ngx-translate/core';
-import { EpgImportFailuresComponent } from './epg-import-failures.component';
 import { EpgViewModeOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import {
@@ -38,7 +37,6 @@ import { SettingChangedDirective } from './setting-changed.directive';
         SettingChangedDirective,
         RadioGroupDirective,
         RadioOptionDirective,
-        EpgImportFailuresComponent,
         EpgSourceStatusComponent,
         MatButtonModule,
         MatFormFieldModule,
@@ -108,9 +106,9 @@ export class SettingsEpgSectionComponent {
                 (Number.isFinite(current) ? current : 0) + delta
             )
         );
+        control.setValue(next);
         control.markAsDirty();
         this.form().markAsDirty();
-        control.setValue(next);
     }
 }
 

@@ -1,39 +1,36 @@
-@use '../../../../styles/focus-ring';
-
 // Shared look of the metadata/status tags on multi-source rows. A mixin
 // rather than a global class: the row and the copy-row are separate components
 // under emulated encapsulation, and each needs the rules inside its own scope.
-// The old Aurora's « .tag » (`styles.css:5959-5967`).
 @mixin source-tag-base {
+    $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+
     .source-tag {
         display: inline-flex;
         align-items: center;
         gap: 4px;
         box-sizing: border-box;
-        font-size: 10px;
-        letter-spacing: 0.03em;
+        font-family: $font-mono;
+        font-weight: 500;
+        font-size: 10.5px;
         line-height: 1.5;
         border-radius: 4px;
-        padding: 1px 5px;
-        border: 1px solid var(--app-separator);
+        padding: 2px 6px;
+        border: 1px solid transparent;
         color: var(--app-eyebrow-color);
-        background: var(--app-widget-bg);
+        background: var(--app-card-hover-bg);
         white-space: nowrap;
 
         &--ok {
-            border-color: transparent;
             color: var(--vod-source-ok-fg);
             background: var(--vod-source-ok-bg);
         }
 
         &--warn {
-            border-color: transparent;
             color: var(--vod-source-warn-fg);
             background: var(--vod-source-warn-bg);
         }
 
         &--bad {
-            border-color: transparent;
             color: var(--vod-source-bad-fg);
             background: var(--vod-source-bad-bg);
         }
@@ -64,68 +61,6 @@
     @media (prefers-reduced-motion: reduce) {
         .source-tag__spinner {
             animation-duration: 2.4s;
-        }
-    }
-}
-
-// What the current source says after its name: « Actuelle » in grey, as the
-// old « · actuel »; « En lecture » in the accent, while a player runs.
-@mixin source-badge {
-    flex: none;
-    color: var(--app-eyebrow-color);
-    font-size: 12px;
-
-    &--live {
-        color: var(--app-selection-text-color);
-        font-weight: 600;
-    }
-}
-
-// The old « .btn.small », one size down to fit a row: « Lire ici »; its quiet
-// form (« Épingler », « Vérifier ») shows no frame until the mouse is on it.
-@mixin source-action($button) {
-    #{$button} {
-        padding: 4px 9px;
-        box-sizing: border-box;
-        border: 1px solid var(--app-separator);
-        border-radius: 9px;
-        background: var(--app-widget-bg);
-        color: var(--app-on-surface);
-        font: inherit;
-        font-size: 12px;
-        line-height: 1.5;
-        white-space: nowrap;
-        cursor: pointer;
-        transition:
-            color 0.15s ease,
-            background 0.15s ease,
-            border-color 0.15s ease;
-
-        &--quiet {
-            border-color: transparent;
-            background: transparent;
-            color: var(--app-eyebrow-color);
-        }
-
-        &:hover {
-            border-color: var(--app-selection-color);
-            background: var(--app-card-hover-bg);
-            color: var(--app-on-surface);
-        }
-
-        &.is-active {
-            border-color: transparent;
-            background: color-mix(
-                in srgb,
-                var(--app-selection-color) 16%,
-                transparent
-            );
-            color: var(--app-selection-text-color);
-            font-weight: 600;
-        }
-
-        &:focus-visible {
-            @include focus-ring.focus-ring-declarations;
         }
     }
 }

@@ -50,13 +50,12 @@ class FakeIntersectionObserver {
     /** Reports each observed tab's visible share, by its key. */
     report(ratios: Record<string, number>): void {
         const entries = this.targets
-            .filter((target) => (target.dataset['railKey'] ?? '') in ratios)
+            .filter((target) => target.dataset['railKey']! in ratios)
             .map(
                 (target) =>
                     ({
                         target,
-                        intersectionRatio:
-                            ratios[target.dataset['railKey'] ?? ''],
+                        intersectionRatio: ratios[target.dataset['railKey']!],
                     }) as unknown as IntersectionObserverEntry
             );
         this.callback(entries, this as unknown as IntersectionObserver);
@@ -124,6 +123,8 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
         panel().querySelector(
             'a.rail-more-link[href="/workspace/xtreams/p1/live"]'
         ) as HTMLAnchorElement;
+    const shortcutsButton = (): HTMLButtonElement =>
+        panel().querySelector('button.rail-more-link') as HTMLButtonElement;
     const moreButton = (): HTMLButtonElement =>
         el.querySelector('[data-test-id="rail-more"]') as HTMLButtonElement;
     const click = (target: HTMLElement, init: MouseEventInit = {}): void => {
@@ -189,10 +190,13 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
     it('lists the entries the tests click (the setup itself)', () => {
         expect(overflowLink()).not.toBeNull();
         expect(pageLink()).not.toBeNull();
+        expect(shortcutsButton()).not.toBeNull();
     });
 
     it('1. a screen chosen from « More » gives the focus back to « More », and opens that screen once', () => {
-        const more = moreButton();
+        const more = el.querySelector<HTMLButtonElement>(
+            '[data-test-id="rail-more"]'
+        )!;
         const link = overflowLink();
 
         link.focus();
@@ -212,7 +216,9 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
     });
 
     it('2. a page link of « More » gives the focus back to « More », and still navigates', async () => {
-        const more = moreButton();
+        const more = el.querySelector<HTMLButtonElement>(
+            '[data-test-id="rail-more"]'
+        )!;
         const link = pageLink();
 
         link.focus();
@@ -224,7 +230,25 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
         expect(document.activeElement).toBe(more);
     });
 
-    it('3. a ctrl+click on a screen of « More » moves nothing and keeps the browser’s own behaviour', () => {
+    it('3. the keyboard list opens with the focus already on « More », where the dialog will give it back', () => {
+        const more = el.querySelector<HTMLButtonElement>(
+            '[data-test-id="rail-more"]'
+        )!;
+        let focusAtEmit: Element | null = null;
+        const shortcuts = jest.fn(() => {
+            focusAtEmit = document.activeElement;
+        });
+        fixture.componentInstance.shortcutsRequested.subscribe(shortcuts);
+        const button = shortcutsButton();
+
+        button.focus();
+        click(button);
+
+        expect(shortcuts).toHaveBeenCalledTimes(1);
+        expect(focusAtEmit).toBe(more);
+    });
+
+    it('4. a ctrl+click on a screen of « More » moves nothing and keeps the browser’s own behaviour', () => {
         const link = overflowLink();
         let keptForTheBrowser: boolean | undefined;
         // Seen once the bar handled it; then cancelled, as jsdom cannot open
@@ -242,7 +266,7 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
         expect(keptForTheBrowser).toBe(true);
     });
 
-    it('4. never steals a focus already given outside the bar', () => {
+    it('5. never steals a focus already given outside the bar', () => {
         const input = document.createElement('input');
         document.body.appendChild(input);
         try {
@@ -387,115 +411,6 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
             fixture.destroy();
             press('Escape');
             expect(hide).not.toHaveBeenCalled();
-        });
-    });
-
-    // 4-23 (the old Aurora's D602, `lienVise`): ↓ on an open « ⋯ » goes to
-    // its first entry, then ↓ ↑ Home End move through it without leaving
-    // it.
-    describe('the arrows in an open « ⋯ » (4-23)', () => {
-        /** The panel opens or closes as the browser reports it. */
-        const setOpen = (state: 'open' | 'closed'): void => {
-            const toggle = new Event('toggle');
-            Object.defineProperty(toggle, 'newState', { value: state });
-            panel().dispatchEvent(toggle);
-        };
-        /** The key on whatever has the focus, as the browser sends it. */
-        const press = (
-            key: string,
-            init: KeyboardEventInit = {}
-        ): KeyboardEvent => {
-            const event = new KeyboardEvent('keydown', {
-                key,
-                bubbles: true,
-                cancelable: true,
-                ...init,
-            });
-            (document.activeElement ?? document.body).dispatchEvent(event);
-            return event;
-        };
-
-        it('goes from « ⋯ » to its first screen, then through every entry without leaving it', () => {
-            setOpen('open');
-            moreButton().focus();
-            const steps: [string, () => HTMLElement][] = [
-                ['ArrowDown', overflowLink],
-                ['ArrowDown', pageLink],
-                ['ArrowDown', pageLink],
-                ['ArrowUp', overflowLink],
-                ['ArrowUp', overflowLink],
-                ['End', pageLink],
-                ['Home', overflowLink],
-            ];
-            for (const [key, expected] of steps) {
-                // Used: neither the page nor a player's volume moves.
-                expect(press(key).defaultPrevented).toBe(true);
-                expect(document.activeElement).toBe(expected());
-            }
-            expect(tabSelected).not.toHaveBeenCalled();
-            expect(fixture.componentInstance.moreOpen()).toBe(true);
-        });
-
-        it('skips a greyed screen, as Tab does', () => {
-            fixture.componentRef.setInput(
-                'tabs',
-                TABS.map((tab) =>
-                    tab.key === 'downloads' ? { ...tab, disabled: true } : tab
-                )
-            );
-            fixture.detectChanges();
-            FakeIntersectionObserver.last().report({
-                home: 1,
-                favorites: 1,
-                downloads: 0,
-            });
-            fixture.detectChanges();
-            const greyed = panel().querySelector(
-                '[data-test-id="rail-more-tab-downloads"]'
-            );
-            expect(greyed).not.toBeNull();
-            expect(greyed?.hasAttribute('href')).toBe(false);
-
-            setOpen('open');
-            moreButton().focus();
-            press('ArrowDown');
-            expect(document.activeElement).toBe(pageLink());
-            press('Home');
-            expect(document.activeElement).toBe(pageLink());
-        });
-
-        it('leaves every key alone while « ⋯ » is closed, and a modified or other key', () => {
-            moreButton().focus();
-            expect(press('ArrowDown').defaultPrevented).toBe(false);
-            expect(document.activeElement).toBe(moreButton());
-
-            setOpen('open');
-            expect(
-                press('ArrowDown', { shiftKey: true }).defaultPrevented
-            ).toBe(false);
-            expect(press('ArrowDown', { altKey: true }).defaultPrevented).toBe(
-                false
-            );
-            expect(press('ArrowUp').defaultPrevented).toBe(false);
-            expect(press('Tab').defaultPrevented).toBe(false);
-            expect(document.activeElement).toBe(moreButton());
-
-            setOpen('closed');
-            overflowLink().focus();
-            expect(press('ArrowDown').defaultPrevented).toBe(false);
-            expect(document.activeElement).toBe(overflowLink());
-        });
-
-        it('gives the same result three times in a row', () => {
-            for (let round = 1; round <= 3; round++) {
-                setOpen('open');
-                moreButton().focus();
-                press('ArrowDown');
-                expect(document.activeElement).toBe(overflowLink());
-                press('End');
-                expect(document.activeElement).toBe(pageLink());
-                setOpen('closed');
-            }
         });
     });
 });

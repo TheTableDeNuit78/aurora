@@ -19,7 +19,7 @@
         [contentKey]="
             'xtream-series:' + currentPlaylistId() + ':' + shown.series_id
         "
-        [pending]="!item && !detailFailure.cause()"
+        [pending]="!item"
         skeleton="series"
         [playbackActive]="!!inlinePlayback()"
         (backClicked)="goBack()"
@@ -40,12 +40,6 @@
              season count; then IPTVnator's run time, title season, status,
              age and countries. -->
         <ng-template appDetailTags>
-            <!-- 3R-FICHE-NOM-CATEGORIE: « Séries › Drame [FR] », the series'
-                 own category, wherever the sheet opened from. -->
-            <app-sheet-category-line
-                kind="series"
-                [categoryId]="item?.info?.category_id"
-            />
             <!-- Idea 9: « Prochain épisode : S03E07, le jeudi 26 nov.
                  (États-Unis) », a line of its own above the chips, as the
                  old sheet put it under its title. -->
@@ -122,24 +116,18 @@
         <!-- No button row in the head: the old sheet put it under the
              seasons (`.serieActions`, below). -->
 
-        <!-- The player says the sheet's name, the h1's (3R-LECTEUR-TITRE-SERIE);
-             the provider's, its episodes repeat, comes off their names. -->
         @if (inlinePlayback(); as playback) {
             <app-portal-inline-player
                 detail-player
                 [playbackSessionKey]="playbackSessionKey()"
                 [playback]="playback"
                 [episodeMetadata]="inlineEpisodeMetadata()"
-                [seriesTitle]="hero.title()"
-                [seriesProviderName]="info.name"
+                [seriesTitle]="shown.info.name"
                 [seriesNavigation]="inlineSeriesNavigation()"
                 [upNextEpisodes]="upNextEpisodes()"
                 [seriesEpisodes]="shown.episodes"
                 [seasonPosters]="seasonPosters()"
                 [episodePlaybackPositions]="episodePlaybackPositions()"
-                [providerSilent]="titleFailure.providerSilent()"
-                (playbackFailed)="handleInlinePlaybackFailed()"
-                (playbackStarted)="handleInlinePlaybackStarted($event)"
                 (timeUpdate)="handleInlineTimeUpdate($event)"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
@@ -151,6 +139,9 @@
                 (nextEpisodeRequested)="playNextEpisode()"
                 (upNextEpisodeSelected)="playUpNextEpisode($event)"
                 (episodePanelSeasonSelected)="onSeasonSelected($event)"
+                (externalFallbackRequested)="
+                    handleExternalFallbackRequest($event)
+                "
             />
         }
 
@@ -171,10 +162,11 @@
                     [playbackPositions]="episodePlaybackPositions()"
                     [downloadAdapter]="episodeDownloadAdapter()"
                     [downloadsEnabled]="!providerOnly()"
+                    [openingEpisodeId]="openingEpisodeId()"
+                    [activeEpisodeId]="activeEpisodeId()"
                     [playingEpisodeId]="
                         inlinePlayback()?.contentInfo?.contentXtreamId ?? null
                     "
-                    [startingEpisodeId]="startingEpisodeId()"
                     [seasonDescriptions]="seasonDescriptions()"
                     [seasonPosters]="seasonPosters()"
                     [seasonWatchBatchRunning]="seasonWatchBatchRunning()"
@@ -314,32 +306,6 @@
                         }
                     </ng-container>
                 </app-season-container>
-            } @else if (detailFailure.key(); as failureKey) {
-                <!-- C487 C (Hugo, 10 Dec 2026 at 20:54: « impossible de
-                     charger cette fiche. C'est quand je n'ai pas de
-                     connexion »): the detail did not come — the head the
-                     list knows stays, and where the episodes go, the film
-                     sheet's line says why, with « Réessayer » at its end. -->
-                <p
-                    detail-episodes
-                    class="details__fallback-note"
-                    role="status"
-                    data-testid="series-detail-failure"
-                >
-                    <mat-icon svgIcon="warning" aria-hidden="true" />
-                    <span data-testid="series-detail-failure-text">{{
-                        failureKey | translate
-                    }}</span>
-                    <button
-                        type="button"
-                        class="details__fallback-retry"
-                        data-testid="series-detail-failure-retry"
-                        [disabled]="detailRetry.pending()"
-                        (click)="detailRetry.retry()"
-                    >
-                        {{ 'RETRY' | translate }}
-                    </button>
-                </p>
             } @else {
                 <ng-container [ngTemplateOutlet]="episodesSkeleton" />
             }
@@ -384,26 +350,11 @@
     </app-portal-detail-shell>
 } @else if (detailsError()) {
     <!-- Same rule as the movie page: the engine's message stays in the log,
-         the page says Aurora's own sentence — and why, with « Réessayer »,
-         when nothing of the series is known to show (C487 C). -->
+         the page says Aurora's own sentence. -->
     <app-portal-detail-shell
-        [errorMessage]="
-            detailFailure.key() ?? 'PORTALS.DETAIL.LOAD_FAILED' | translate
-        "
+        [errorMessage]="'PORTALS.DETAIL.LOAD_FAILED' | translate"
         (backClicked)="goBack()"
-    >
-        <div hero-error-actions>
-            <button
-                type="button"
-                class="details__fallback-retry"
-                data-testid="series-detail-failure-retry"
-                [disabled]="detailRetry.pending()"
-                (click)="detailRetry.retry()"
-            >
-                {{ 'RETRY' | translate }}
-            </button>
-        </div>
-    </app-portal-detail-shell>
+    />
 } @else {
     <app-portal-detail-shell
         [isLoading]="true"

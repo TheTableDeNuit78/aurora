@@ -4,10 +4,10 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /**
- * 3R-FIREBASE-TOUT-PETIT: the titles taken off the Home page, kept in the base
- * for the backup, in one row. Run on SQLite with the app's own tables, as the
- * app runs it (better-sqlite3 is built for Electron), like
- * `backup-settings.spec.ts`.
+ * 3R-FIREBASE-TOUT-PETIT: the ⚠ titles and the titles taken off the Home page,
+ * kept in the base for the backup, one row per list. Run on SQLite with the
+ * app's own tables, as the app runs it (better-sqlite3 is built for
+ * Electron), like `backup-settings.spec.ts`.
  */
 function runOnSqlite<T>(body: string): T {
     const url = (file: string) =>
@@ -16,7 +16,7 @@ function runOnSqlite<T>(body: string): T {
         const { default: Database } = await import('better-sqlite3');
         const { __databaseConnectionTestHooks: hooks } = await import(${url('connection.ts')});
         const lists = await import(${url('backup-lists.ts')});
-        const outbox = await import(${url('backup-outbox.ts')});
+        const mutedSync = await import(${url('../../../interfaces/src/lib/aurora-muted-sync.ts')});
         console.log = () => undefined;
         console.warn = () => undefined;
         const open = () => {
@@ -59,93 +59,77 @@ function runOnSqlite<T>(body: string): T {
 type Rows = Record<string, string>;
 
 interface Out {
+    samePrefix: boolean;
     keys: string[];
     emptyRead: unknown;
     firstChanged: number;
     firstRows: Rows;
     sameChanged: number;
     sameStamps: Rows;
-    movedChanged: number;
-    movedRows: Rows;
-    movedStamps: Rows;
+    homeOnlyChanged: number;
+    homeOnlyRows: Rows;
+    homeOnlyStamps: Rows;
     nothing: number[];
     nothingRows: Rows;
     read: unknown;
     brokenRead: unknown;
-    notTextRead: unknown;
-    threeChanged: number[];
-    threeRows: Rows;
-    threeRead: unknown;
-    threeBrokenRead: unknown;
-    oldRead: unknown;
-    forgotten: boolean[];
-    oldRows: Rows;
-    oldMarks: unknown;
+    filteredRead: unknown;
+    themeKept: string | null;
 }
 
 const OLD = '2000-01-01 00:00:00';
 
 const BODY = `
-    const put = (db, key, value) =>
-        db.prepare('INSERT INTO app_state (key, value) VALUES (?, ?)').run(key, value);
     const sqlite = open();
-    put(sqlite, 'aurora:settings:app.theme', JSON.stringify('dark'));
-    out.keys = [lists.BACKUP_HOME_HIDDEN_LIST_KEY, lists.RETIRED_MUTED_LIST_KEY];
+    sqlite.prepare('INSERT INTO app_state (key, value) VALUES (?, ?)').run('aurora:settings:app.theme', JSON.stringify('dark'));
+    out.samePrefix = lists.BACKUP_MUTED_KEY_PREFIX === mutedSync.AURORA_MUTED_PREFIX;
+    out.keys = [lists.BACKUP_MUTED_LIST_KEY, lists.BACKUP_HOME_HIDDEN_LIST_KEY];
     out.emptyRead = lists.readBackupLists(sqlite);
     out.firstChanged = lists.keepBackupLists(sqlite, {
+        muted: {
+            'aurora-muted-titles-7-vod': '[3,1]',
+            'aurora-muted-titles-2-live': '[9]',
+            'other-key': '[1]',
+            'aurora-muted-titles-2-series': 5,
+        },
         homeHidden: '["a","b"]',
-        muted: { 'aurora-muted-titles-7-vod': '[3,1]' },
         extra: 'x',
     });
     out.firstRows = rows(sqlite);
     sqlite.prepare("UPDATE app_state SET updated_at = '${OLD}' WHERE key LIKE 'aurora:settings:lists.%'").run();
-    out.sameChanged = lists.keepBackupLists(sqlite, { homeHidden: '["a","b"]' });
+    out.sameChanged = lists.keepBackupLists(sqlite, {
+        homeHidden: '["a","b"]',
+        muted: { 'aurora-muted-titles-2-live': '[9]', 'aurora-muted-titles-7-vod': '[3,1]' },
+    });
     out.sameStamps = stamps(sqlite);
-    out.movedChanged = lists.keepBackupLists(sqlite, { homeHidden: '["c"]' });
-    out.movedRows = rows(sqlite);
-    out.movedStamps = stamps(sqlite);
+    out.homeOnlyChanged = lists.keepBackupLists(sqlite, { homeHidden: '["c"]' });
+    out.homeOnlyRows = rows(sqlite);
+    out.homeOnlyStamps = stamps(sqlite);
     out.nothing = [
         null,
         'x',
         {},
-        { muted: { 'aurora-muted-titles-1-vod': '[1]' } },
+        { muted: {} },
+        { muted: { 'other-key': '[1]' } },
+        { muted: ['aurora-muted-titles-1-vod'] },
         { homeHidden: 3 },
     ].map((given) => lists.keepBackupLists(sqlite, given));
     out.nothingRows = rows(sqlite);
     out.read = lists.readBackupLists(sqlite);
-    const setHome = (value) =>
-        sqlite.prepare("UPDATE app_state SET value = ? WHERE key = 'aurora:settings:lists.homeHidden'").run(value);
-    setHome('{nope');
+    sqlite.prepare("UPDATE app_state SET value = '{nope' WHERE key = 'aurora:settings:lists.muted'").run();
+    sqlite.prepare("UPDATE app_state SET value = '12' WHERE key = 'aurora:settings:lists.homeHidden'").run();
     out.brokenRead = lists.readBackupLists(sqlite);
-    setHome('12');
-    out.notTextRead = lists.readBackupLists(sqlite);
-
-    // The window's lists: a row each, only the one that moved rewritten.
-    const three = open();
-    const given = { homeHidden: '["a"]', hiddenTitles: '[{"type":"vod","name":"x"}]', waitedSearches: '[{"term":"dune"}]', sheetChoices: '[["k","v"]]' };
-    out.threeChanged = [
-        lists.keepBackupLists(three, given),
-        lists.keepBackupLists(three, given),
-        lists.keepBackupLists(three, { ...given, waitedSearches: '[]' }),
-        lists.keepBackupLists(three, { hiddenTitles: 3 }),
-    ];
-    out.threeRows = rows(three);
-    out.threeRead = lists.readBackupLists(three);
-    three.prepare("UPDATE app_state SET value = '{nope' WHERE key = 'aurora:settings:lists.hiddenTitles'").run();
-    out.threeBrokenRead = lists.readBackupLists(three);
-
-    // A base an Aurora of before kept its ⚠ titles in, its outbox in place.
-    const old = open();
-    outbox.ensureBackupOutbox(old);
-    put(old, 'aurora:settings:app.theme', JSON.stringify('dark'));
-    put(old, 'aurora:settings:lists.homeHidden', JSON.stringify('["a"]'));
-    put(old, 'aurora:settings:lists.muted', JSON.stringify({ 'aurora-muted-titles-1-vod': '[4]' }));
-    old.prepare('DELETE FROM backup_outbox').run();
-    out.oldRead = lists.readBackupLists(old);
-    out.forgotten = [lists.forgetRetiredBackupLists(old), lists.forgetRetiredBackupLists(old)];
-    out.oldRows = rows(old);
-    out.oldMarks = old.prepare('SELECT kind, item_key AS item, op FROM backup_outbox').all();
+    sqlite.prepare("UPDATE app_state SET value = ? WHERE key = 'aurora:settings:lists.muted'").run(
+        JSON.stringify({ 'aurora-muted-titles-1-vod': '[4]', 'aurora-muted-titles-1-live': 7, foreign: '[1]' })
+    );
+    out.filteredRead = lists.readBackupLists(sqlite);
+    out.themeKept = sqlite.prepare("SELECT value FROM app_state WHERE key = 'aurora:settings:app.theme'").get()?.value ?? null;
 `;
+
+const MUTED_KEPT = JSON.stringify({
+    'aurora-muted-titles-2-live': '[9]',
+    'aurora-muted-titles-7-vod': '[3,1]',
+});
 
 describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
     let out: Out;
@@ -153,90 +137,67 @@ describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
         out = runOnSqlite<Out>(BODY);
     }, 60_000);
 
-    it('names its rows under the backup’s prefix, the retired one as the Aurora of before did', () => {
+    it('names the checker’s keys as the checker does, under the backup’s prefix', () => {
+        expect(out.samePrefix).toBe(true);
         expect(out.keys).toEqual([
-            'aurora:settings:lists.homeHidden',
             'aurora:settings:lists.muted',
+            'aurora:settings:lists.homeHidden',
         ]);
     });
 
-    it('reads nothing back from a base with no list', () => {
+    it('reads nothing back from a base with no lists', () => {
         expect(out.emptyRead).toEqual({});
     });
 
-    it('keeps the Home page’s text in one row, and nothing else it is given', () => {
-        expect(out.firstChanged).toBe(1);
+    it('keeps one row per list: the checker’s keys in order, the Home page’s text', () => {
+        expect(out.firstChanged).toBe(2);
         expect(out.firstRows).toEqual({
             'aurora:settings:app.theme': '"dark"',
             'aurora:settings:lists.homeHidden': JSON.stringify('["a","b"]'),
+            'aurora:settings:lists.muted': MUTED_KEPT,
         });
     });
 
-    it('touches no row when the list did not change', () => {
+    it('touches no row when the lists did not change, whatever their order', () => {
         expect(out.sameChanged).toBe(0);
         expect(out.sameStamps).toEqual({
             'aurora:settings:lists.homeHidden': OLD,
+            'aurora:settings:lists.muted': OLD,
         });
     });
 
-    it('rewrites the list once it changed', () => {
-        expect(out.movedChanged).toBe(1);
-        expect(out.movedRows['aurora:settings:lists.homeHidden']).toBe(
+    it('rewrites only the list that changed, and never removes an absent one', () => {
+        expect(out.homeOnlyChanged).toBe(1);
+        expect(out.homeOnlyRows['aurora:settings:lists.muted']).toBe(MUTED_KEPT);
+        expect(out.homeOnlyRows['aurora:settings:lists.homeHidden']).toBe(
             JSON.stringify('["c"]')
         );
-        expect(out.movedStamps['aurora:settings:lists.homeHidden']).not.toBe(
+        expect(out.homeOnlyStamps['aurora:settings:lists.muted']).toBe(OLD);
+        expect(out.homeOnlyStamps['aurora:settings:lists.homeHidden']).not.toBe(
             OLD
         );
     });
 
     it('writes nothing for what is not a list, and leaves the other rows alone', () => {
-        expect(out.nothing).toEqual([0, 0, 0, 0, 0]);
-        expect(out.nothingRows).toEqual(out.movedRows);
+        expect(out.nothing).toEqual([0, 0, 0, 0, 0, 0, 0]);
+        expect(out.nothingRows).toEqual(out.homeOnlyRows);
+        expect(out.themeKept).toBe('"dark"');
     });
 
-    it('reads the list back as the window gave it, and leaves out a row it cannot read', () => {
-        expect(out.read).toEqual({ homeHidden: '["c"]' });
+    it('reads both lists back, as the window gave them', () => {
+        expect(out.read).toEqual({
+            muted: {
+                'aurora-muted-titles-2-live': '[9]',
+                'aurora-muted-titles-7-vod': '[3,1]',
+            },
+            homeHidden: '["c"]',
+        });
+    });
+
+    it('leaves out a row it cannot read, and what is not the checker’s', () => {
         expect(out.brokenRead).toEqual({});
-        expect(out.notTextRead).toEqual({});
-    });
-
-    it('keeps the hidden titles, the waited searches and the chosen sheets in a row each, and reads each back alone', () => {
-        const kept = {
-            homeHidden: '["a"]',
-            hiddenTitles: '[{"type":"vod","name":"x"}]',
-            waitedSearches: '[]',
-            sheetChoices: '[["k","v"]]',
-        };
-        expect(out.threeChanged).toEqual([4, 0, 1, 0]);
-        expect(out.threeRows).toEqual({
-            'aurora:settings:lists.homeHidden': JSON.stringify(kept.homeHidden),
-            'aurora:settings:lists.hiddenTitles': JSON.stringify(
-                kept.hiddenTitles
-            ),
-            'aurora:settings:lists.waitedSearches': JSON.stringify(
-                kept.waitedSearches
-            ),
-            'aurora:settings:lists.sheetChoices': JSON.stringify(
-                kept.sheetChoices
-            ),
+        expect(out.filteredRead).toEqual({
+            muted: { 'aurora-muted-titles-1-vod': '[4]' },
         });
-        expect(out.threeRead).toEqual(kept);
-        expect(out.threeBrokenRead).toEqual({
-            homeHidden: kept.homeHidden,
-            waitedSearches: kept.waitedSearches,
-            sheetChoices: kept.sheetChoices,
-        });
-    });
-
-    it('never reads the ⚠ titles of before; forgets their row once, marked for Firebase to forget it too', () => {
-        expect(out.oldRead).toEqual({ homeHidden: '["a"]' });
-        expect(out.forgotten).toEqual([true, false]);
-        expect(out.oldRows).toEqual({
-            'aurora:settings:app.theme': '"dark"',
-            'aurora:settings:lists.homeHidden': JSON.stringify('["a"]'),
-        });
-        expect(out.oldMarks).toEqual([
-            { kind: 'setting', item: 'lists.muted', op: 'delete' },
-        ]);
     });
 });

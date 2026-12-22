@@ -1,6 +1,5 @@
 import { expect, test } from './fixtures';
 import { closeBarMore, openBarMore } from './workspace-bar.helpers';
-import { addXtreamPortal } from './xtream-series-playback.fixture';
 
 /**
  * "More" is a native popover, above everything (the top layer). A cover that
@@ -18,8 +17,6 @@ test('@barre closing More survives a cover that comes up over its button', async
     page,
 }) => {
     await page.goto('/');
-    // Before any account « ⋯ » would be empty and is not drawn.
-    await addXtreamPortal(page);
     await openBarMore(page);
     // The cover comes up while the pointer reaches the button: after
     // Playwright found the button free, before it pressed.

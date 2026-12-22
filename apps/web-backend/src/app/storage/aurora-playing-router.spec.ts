@@ -1,8 +1,6 @@
 import express from 'express';
 import {
-    AURORA_PLAYING_MAX_STOPPED,
     AURORA_PLAYING_PATH,
-    AURORA_PLAYING_STOPPED_MS,
     AURORA_PLAYING_TTL_MS,
     type AuroraPlayingState,
 } from '@iptvnator/shared/interfaces';
@@ -69,26 +67,17 @@ describe('the phone says what it plays (T3, step 5)', () => {
                 expect(after.expiresInMs).toBeLessThanOrEqual(
                     AURORA_PLAYING_TTL_MS
                 );
-                await put(url, id, { device: 'phone-2', urls: [FILM] });
+                await put(url, id, { device: 'tablet', urls: [FILM] });
                 expect((await read(url, id)).urls.sort()).toEqual(
                     [FILM, TV].sort()
                 );
-                // The phone stopped: the second's stream stays, the first's
-                // is said stopped (C407 D).
+                // The phone stopped: the tablet's stream stays.
                 await put(url, id, { device: 'phone-1', urls: [] });
-                const phoneStopped = await read(url, id);
-                expect(phoneStopped.urls).toEqual([FILM]);
-                expect(phoneStopped.stopped?.map((stop) => stop.url)).toEqual([
-                    TV,
-                ]);
-                await put(url, id, { device: 'phone-2', urls: [] });
+                expect((await read(url, id)).urls).toEqual([FILM]);
+                await put(url, id, { device: 'tablet', urls: [] });
                 expect(await read(url, id)).toEqual({
                     urls: [],
                     expiresInMs: null,
-                    stopped: [
-                        { url: TV, agoMs: expect.any(Number) },
-                        { url: FILM, agoMs: expect.any(Number) },
-                    ],
                 });
             });
         }));
@@ -129,85 +118,16 @@ describe('the phone says what it plays (T3, step 5)', () => {
                     { device: '', urls: [] },
                     { device: 'a b', urls: [] },
                     { device: 'x'.repeat(65), urls: [] },
-                    // Not text, though the pattern would read them as names.
-                    { device: 123, urls: [] },
-                    { device: ['tel-1'], urls: [] },
                     { device: 'p', urls: 'http://x/1.ts' },
                     { device: 'p', urls: ['file:///C:/secret.txt'] },
                     { device: 'p', urls: [42] },
                     { device: 'p', urls: [`http://x/${'a'.repeat(2048)}`] },
                     { device: 'p', urls: [TV, FILM, TV, FILM, TV] },
-                    // The PC's name is its page's alone (C407 D).
-                    { device: 'pc', urls: [TV] },
-                    { device: 'pc', urls: [] },
                 ]) {
                     const response = await put(url, id, body);
                     expect(response.status).toBe(400);
                 }
                 expect((await read(url, id)).urls).toEqual([]);
-            });
-        }));
-
-    it('tells the PC’s own stops, given to the app, to the phone (C407 D, the other way)', () =>
-        withTempStorage(async (storage) => {
-            const at = Date.now() - 60_000;
-            const app = createWebBackendApp({
-                clientOrigins: ['http://localhost:4200'],
-                httpClient: new StubHttpClient(),
-                resolveHostname: resolvePublicHost,
-                storage,
-                accessToken: 'test-token',
-                pcStops: () => [{ url: FILM, at }],
-            });
-            await withServer(app, async (url) => {
-                const id = storage.database.instanceId;
-                const { stopped } = await read(url, id);
-                expect(stopped).toHaveLength(1);
-                expect(stopped?.[0].url).toBe(FILM);
-                expect(stopped?.[0].agoMs).toBeGreaterThanOrEqual(60_000);
-                expect(stopped?.[0].agoMs).toBeLessThan(70_000);
-            });
-        }));
-
-    it('tells what the PC reads now, given to the app, to the phone — never to the PC, each once, none when it reads nothing (4-IDEE-13 2/2)', () =>
-        withTempStorage(async (storage) => {
-            let reading: string[] = [TV, TV];
-            const app = createWebBackendApp({
-                clientOrigins: ['http://localhost:4200'],
-                httpClient: new StubHttpClient(),
-                resolveHostname: resolvePublicHost,
-                storage,
-                accessToken: 'test-token',
-                pcPlaying: () => reading,
-            });
-            await withServer(app, async (url) => {
-                const id = storage.database.instanceId;
-                const readFor = async (except: string) => {
-                    const response = await fetch(
-                        `${url}${AURORA_PLAYING_PATH}?except=${except}`,
-                        { headers: headers(id) }
-                    );
-                    expect(response.status).toBe(200);
-                    return (await response.json()) as AuroraPlayingState;
-                };
-                // The phone hears the PC's reading, each address once; its
-                // own streams' list is not mixed with it.
-                expect(await readFor('phone-1')).toEqual({
-                    urls: [],
-                    expiresInMs: null,
-                    pc: [TV],
-                });
-                // The PC counts its own players itself.
-                expect(await readFor('pc')).toEqual({
-                    urls: [],
-                    expiresInMs: null,
-                });
-                // The PC reads nothing: the answer as before.
-                reading = [];
-                expect(await readFor('phone-1')).toEqual({
-                    urls: [],
-                    expiresInMs: null,
-                });
             });
         }));
 
@@ -296,265 +216,5 @@ describe('the phone says what it plays (T3, step 5)', () => {
                     }
                 );
             }));
-
-        describe('what a device said it stopped (C407 D)', () => {
-            const withRoute = (
-                run: (
-                    tell: (device: string, urls: string[]) => Promise<Response>,
-                    now: () => Promise<AuroraPlayingState>
-                ) => Promise<void>
-            ) =>
-                withTempStorage(async (storage) => {
-                    await withServer(
-                        app(storage) as ReturnType<typeof createWebBackendApp>,
-                        async (url) => {
-                            const id = storage.database.instanceId;
-                            const tell = (device: string, urls: string[]) =>
-                                fetch(`${url}/v1/aurora/playing`, {
-                                    method: 'PUT',
-                                    headers: {
-                                        'content-type': 'application/json',
-                                        'x-iptvnator-instance-id': id,
-                                    },
-                                    body: JSON.stringify({ device, urls }),
-                                });
-                            const now = async () =>
-                                (await (
-                                    await fetch(`${url}/v1/aurora/playing`, {
-                                        headers: {
-                                            'x-iptvnator-instance-id': id,
-                                        },
-                                    })
-                                ).json()) as AuroraPlayingState;
-                            await run(tell, now);
-                        }
-                    );
-                });
-
-            it('keeps each stop six minutes, by its age on the server', () =>
-                withRoute(async (tell, now) => {
-                    await tell('phone', [TV, FILM]);
-                    clock += 10_000;
-                    // It let TV go, reads FILM still.
-                    await tell('phone', [FILM]);
-                    clock += 20_000;
-                    expect(await now()).toEqual({
-                        urls: [FILM],
-                        expiresInMs: AURORA_PLAYING_TTL_MS - 20_000,
-                        stopped: [{ url: TV, agoMs: 20_000 }],
-                    });
-                    await tell('phone', []);
-                    clock += AURORA_PLAYING_STOPPED_MS - 20_000 - 1;
-                    expect((await now()).stopped).toEqual([
-                        { url: TV, agoMs: AURORA_PLAYING_STOPPED_MS - 1 },
-                        {
-                            url: FILM,
-                            agoMs: AURORA_PLAYING_STOPPED_MS - 20_001,
-                        },
-                    ]);
-                    clock += 1;
-                    expect((await now()).stopped).toEqual([
-                        {
-                            url: FILM,
-                            agoMs: AURORA_PLAYING_STOPPED_MS - 20_000,
-                        },
-                    ]);
-                    clock += 20_000;
-                    expect(await now()).toEqual({
-                        urls: [],
-                        expiresInMs: null,
-                    });
-                }));
-
-            it('never takes a report that ran out for a stop: the phone may read out of reach', () =>
-                withRoute(async (tell, now) => {
-                    await tell('phone', [TV]);
-                    clock += AURORA_PLAYING_TTL_MS;
-                    expect(await now()).toEqual({
-                        urls: [],
-                        expiresInMs: null,
-                    });
-                    // Back in reach, it says nothing plays: what it read
-                    // before is not known stopped now.
-                    await tell('phone', []);
-                    expect(await now()).toEqual({
-                        urls: [],
-                        expiresInMs: null,
-                    });
-                    // Nor a renewal, which changes nothing.
-                    await tell('phone', [FILM]);
-                    clock += 15_000;
-                    await tell('phone', [FILM]);
-                    expect((await now()).stopped).toBeUndefined();
-                }));
-
-            it('keeps one per stop, read again or not, as this app counts its own', () =>
-                withRoute(async (tell, now) => {
-                    await tell('phone', [FILM]);
-                    await tell('phone', []);
-                    clock += 1_000;
-                    await tell('phone-2', [FILM]);
-                    await tell('phone-2', []);
-                    clock += 1_000;
-                    // Read again: its stops stay, the provider keeps them.
-                    await tell('phone', [FILM]);
-                    expect(await now()).toEqual({
-                        urls: [FILM],
-                        expiresInMs: AURORA_PLAYING_TTL_MS,
-                        stopped: [
-                            { url: FILM, agoMs: 2_000 },
-                            { url: FILM, agoMs: 1_000 },
-                        ],
-                    });
-                }));
-
-            it(`keeps the newest ${AURORA_PLAYING_MAX_STOPPED} stops at most`, () =>
-                withRoute(async (tell, now) => {
-                    const film = (n: number) =>
-                        `http://provider.test/movie/user/private/${n}.mkv`;
-                    for (let n = 0; n <= AURORA_PLAYING_MAX_STOPPED; n++) {
-                        await tell('phone', [film(n)]);
-                        clock += 1;
-                    }
-                    await tell('phone', []);
-                    const { stopped } = await now();
-                    expect(stopped).toHaveLength(AURORA_PLAYING_MAX_STOPPED);
-                    // The first one went, the last one is there.
-                    expect(stopped?.[0].url).toBe(film(1));
-                    expect(stopped?.[AURORA_PLAYING_MAX_STOPPED - 1]).toEqual({
-                        url: film(AURORA_PLAYING_MAX_STOPPED),
-                        agoMs: 0,
-                    });
-                }));
-        });
-
-        describe('the PC’s own stops, and what a reader leaves out (C407 D, the other way)', () => {
-            let pcList: { url: string; at: number }[] = [];
-            beforeEach(() => {
-                pcList = [];
-            });
-            const withPc = (
-                run: (
-                    tell: (device: string, urls: string[]) => Promise<Response>,
-                    now: (except?: string) => Promise<AuroraPlayingState>
-                ) => Promise<void>
-            ) =>
-                withTempStorage(async (storage) => {
-                    const pcApp = express()
-                        .use(
-                            '/v1',
-                            createAuroraPlayingRouter(
-                                storage,
-                                () => clock,
-                                () => pcList
-                            )
-                        )
-                        .use(storageErrorHandler(() => undefined));
-                    await withServer(
-                        pcApp as ReturnType<typeof createWebBackendApp>,
-                        async (url) => {
-                            const id = storage.database.instanceId;
-                            const tell = (device: string, urls: string[]) =>
-                                fetch(`${url}/v1/aurora/playing`, {
-                                    method: 'PUT',
-                                    headers: {
-                                        'content-type': 'application/json',
-                                        'x-iptvnator-instance-id': id,
-                                    },
-                                    body: JSON.stringify({ device, urls }),
-                                });
-                            const now = async (except?: string) =>
-                                (await (
-                                    await fetch(
-                                        `${url}/v1/aurora/playing${except === undefined ? '' : `?except=${encodeURIComponent(except)}`}`,
-                                        {
-                                            headers: {
-                                                'x-iptvnator-instance-id': id,
-                                            },
-                                        }
-                                    )
-                                ).json()) as AuroraPlayingState;
-                            await run(tell, now);
-                        }
-                    );
-                });
-
-            it('leaves out what the reader reads and stopped: the phone its own, the PC its own', () =>
-                withPc(async (tell, now) => {
-                    pcList = [{ url: FILM, at: clock - 60_000 }];
-                    await tell('phone', [TV]);
-                    await tell('phone', []);
-                    await tell('phone-2', [FILM]);
-                    // Everything, oldest stop first: the PC's, then the phone's.
-                    expect(await now()).toEqual({
-                        urls: [FILM],
-                        expiresInMs: AURORA_PLAYING_TTL_MS,
-                        stopped: [
-                            { url: FILM, agoMs: 60_000 },
-                            { url: TV, agoMs: 0 },
-                        ],
-                    });
-                    expect(await now('phone')).toEqual({
-                        urls: [FILM],
-                        expiresInMs: AURORA_PLAYING_TTL_MS,
-                        stopped: [{ url: FILM, agoMs: 60_000 }],
-                    });
-                    expect(await now('phone-2')).toEqual({
-                        urls: [],
-                        expiresInMs: null,
-                        stopped: [
-                            { url: FILM, agoMs: 60_000 },
-                            { url: TV, agoMs: 0 },
-                        ],
-                    });
-                    expect(await now('pc')).toEqual({
-                        urls: [FILM],
-                        expiresInMs: AURORA_PLAYING_TTL_MS,
-                        stopped: [{ url: TV, agoMs: 0 }],
-                    });
-                    // A name no device can have leaves nothing out.
-                    expect(await now('a b')).toEqual(await now());
-                }));
-
-            it('forgets a PC stop six minutes after it, by the same clock', () =>
-                withPc(async (_tell, now) => {
-                    pcList = [{ url: FILM, at: clock }];
-                    clock += AURORA_PLAYING_STOPPED_MS - 1;
-                    expect((await now('phone')).stopped).toEqual([
-                        { url: FILM, agoMs: AURORA_PLAYING_STOPPED_MS - 1 },
-                    ]);
-                    clock += 1;
-                    expect(await now('phone')).toEqual({
-                        urls: [],
-                        expiresInMs: null,
-                    });
-                }));
-
-            it(`tells the newest ${AURORA_PLAYING_MAX_STOPPED} of all at most, and a report’s answer has them all`, () =>
-                withPc(async (tell, now) => {
-                    pcList = Array.from(
-                        { length: AURORA_PLAYING_MAX_STOPPED },
-                        (_, n) => ({
-                            url: `http://provider.test/movie/user/private/${n}.mkv`,
-                            at: clock - 1_000 + n,
-                        })
-                    );
-                    await tell('phone', [TV]);
-                    const answer = (await (
-                        await tell('phone', [])
-                    ).json()) as AuroraPlayingState;
-                    const { stopped } = await now();
-                    expect(answer.stopped).toEqual(stopped);
-                    expect(stopped).toHaveLength(AURORA_PLAYING_MAX_STOPPED);
-                    // The PC's oldest went; the phone's, the newest, stays.
-                    expect(stopped?.[0].url).toBe(
-                        'http://provider.test/movie/user/private/1.mkv'
-                    );
-                    expect(stopped?.[AURORA_PLAYING_MAX_STOPPED - 1]).toEqual({
-                        url: TV,
-                        agoMs: 0,
-                    });
-                }));
-        });
     });
 });

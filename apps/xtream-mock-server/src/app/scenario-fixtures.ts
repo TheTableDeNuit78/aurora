@@ -268,31 +268,12 @@ const FRENCH_GUIDE_CHANNELS: readonly VersionChannel[] = [
     { name: 'FR - M6 HD', guide: 'M6.fr', muted: false },
 ];
 
-/**
- * `liveTwinFixture: 'dead-twins'` (3R-JUMELLES-MORTES-WARN): one channel sent
- * twice under one name, both answering 200 without a byte, as « FR: SOCCER
- * PPV 132 » on Hugo's account (5 Dec 2026).
- */
-const DEAD_TWIN_CHANNELS: readonly VersionChannel[] = [
-    { name: 'FR - BEIN SPORTS 1 HD', guide: 'beINSports1.fr', muted: true },
-    { name: 'FR - BEIN SPORTS 1 HD', guide: 'beINSports1.fr', muted: true },
-    { name: 'FR - TF1 HD', guide: 'TF1.fr', muted: false },
-    { name: 'FR - FRANCE 2 HD', guide: 'France2.fr', muted: false },
-    { name: 'FR - FRANCE 3 HD', guide: 'France3.fr', muted: false },
-    { name: 'FR - M6 HD', guide: 'M6.fr', muted: false },
-];
-
-const VERSION_FIXTURES: Readonly<
-    Record<string, readonly VersionChannel[] | undefined>
-> = {
-    versions: VERSION_CHANNELS,
-    'french-guide': FRENCH_GUIDE_CHANNELS,
-    'dead-twins': DEAD_TWIN_CHANNELS,
-};
-
 const versionChannelsOf = (scenario: ScenarioConfig) =>
-    (scenario.liveTwinFixture && VERSION_FIXTURES[scenario.liveTwinFixture]) ||
-    null;
+    scenario.liveTwinFixture === 'versions'
+        ? VERSION_CHANNELS
+        : scenario.liveTwinFixture === 'french-guide'
+          ? FRENCH_GUIDE_CHANNELS
+          : null;
 
 function withVersions(
     items: RawLiveStream[],
@@ -321,7 +302,7 @@ export function isStoppedTwinStream(
 }
 
 /**
- * With `liveTwinFixture: 'versions'`, `'french-guide'` or `'dead-twins'`, the versions whose
+ * With `liveTwinFixture: 'versions'` or `'french-guide'`, the versions whose
  * provider answers without a byte (`streamId` as the stream routes read it).
  */
 export function isMutedVersionStream(

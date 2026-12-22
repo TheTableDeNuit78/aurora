@@ -10,23 +10,15 @@
  * the jump: Chromium starts exactly there (`audio-relay-args.ts`).
  */
 import { spawn, spawnSync } from 'node:child_process';
-import {
-    createReadStream,
-    existsSync,
-    mkdtempSync,
-    rmSync,
-    statSync,
-} from 'node:fs';
+import { createReadStream, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import ffmpegPath from 'ffmpeg-static';
 import { buildAudioRelayArgs } from './audio-relay-args';
+import { resolveBundledFfmpeg } from './audio-relay-binary';
 
-// Read from the package, not through the app's resolveBundledFfmpeg (its own
-// spec tests it): no app code runs while the file loads or in a beforeAll.
-const FFMPEG = ffmpegPath && existsSync(ffmpegPath) ? ffmpegPath : null;
+const FFMPEG = resolveBundledFfmpeg();
 const FILM_SECONDS = 6;
 
 interface Box {

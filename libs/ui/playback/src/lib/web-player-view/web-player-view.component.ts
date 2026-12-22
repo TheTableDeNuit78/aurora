@@ -17,15 +17,13 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import {
-    InlinePlaybackPlayer,
     type PlaybackDiagnostic,
     type PlaybackDiagnosticCode,
+    type PlaybackFallbackRequest,
+    type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
-import {
-    NetworkStatusService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     VideoPlayer,
@@ -45,6 +43,7 @@ import {
 } from '../player-controls';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
+import { ExternalPlaybackRecoveryCoordinator } from './external-playback-recovery-coordinator';
 import {
     type PlaybackBinding,
     PlaybackRecoverySession,
@@ -60,9 +59,12 @@ import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
 import { whenOnline } from './web-player-online';
 import { WebPlayerRecoveryController } from './web-player-recovery-controller';
 import { provideWebPlayerResumeOffer } from './web-player-resume-offer';
-import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
+import {
+    isPlaybackExternallyTransferable,
+    toInlinePlaybackPlayer,
+} from './web-player-recovery-policy';
+import { createWebPlayerSelectedPlayer } from './web-player-selected-player';
 import { provideWebPlayerSharedControls } from './web-player-shared-controls';
-import { provideWebPlayerSoundsHeard } from './web-player-sounds-heard';
 import { providePlayerTitleMemory } from './web-player-title-memory';
 
 @Component({
@@ -81,8 +83,6 @@ import { providePlayerTitleMemory } from './web-player-title-memory';
         providePlayerTitleMemory(() => WebPlayerViewComponent),
         // « Recommencer depuis le début » after a resume (C143 a).
         provideWebPlayerResumeOffer(() => WebPlayerViewComponent),
-        // A French sound heard ranges the title in French.
-        provideWebPlayerSoundsHeard(() => WebPlayerViewComponent),
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
@@ -102,11 +102,24 @@ export class WebPlayerViewComponent implements OnDestroy {
      */
     readonly fullscreenSurface: HTMLElement = inject(ElementRef<HTMLElement>)
         .nativeElement;
-    /** Its `isElectron` is read by the template (the panel's `isDesktop`). */
+    /** Its `supportsManagedExternalPlayers` is read by the template. */
     protected readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK, {
+        optional: true,
+    });
     private readonly recoverySession = new PlaybackRecoverySession();
     private readonly historyGate = inject(PlaybackHistoryGate);
+    private readonly externalRecovery = new ExternalPlaybackRecoveryCoordinator(
+        this.externalPlayback,
+        // "Open in MPV/VLC" after an inline failure is still this session's
+        // view; the app-wide session confirmation carries only the URL.
+        (session) =>
+            this.historyGate.confirm({
+                sessionKey: this.playbackSessionKey(),
+                streamUrls: [session.streamUrl],
+            })
+    );
     private readonly applicationHandoff =
         new WebPlayerApplicationHandoffCoordinator(
             inject(ElectronStreamHeadersService),
@@ -119,6 +132,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playback = input<ResolvedPortalPlayback | null>(null);
     readonly startTime = input(0);
     readonly volume = input(1);
+    readonly playerOverride = input<VideoPlayer | null>(null);
     readonly seriesNavigation = input<SeriesPlaybackNavigation | null>(null);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     /** Next episode for the shared controls' "Up next" card; series hosts only. */
@@ -130,15 +144,12 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly alternativeSources = input<VodSourceDescriptor[]>([]);
     /** C179: the host's provider refused this stream while somebody else is on the account. */
     readonly accountInUse = input(false);
-    /** C425 B: the host's provider sends nothing for this film or episode. */
-    readonly providerSilent = input(false);
 
     readonly timeUpdate = output<PlayerTimeUpdate>();
+    readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
-    /** 3R-WARN-DES-ECHEC: notes a failure after an answer, before it is told. */
-    private noteAnswer: () => void = () => undefined;
     readonly playbackStarted = output<ResolvedPortalPlayback>();
     /** HTML5 starts the stopped stream again on the same URL. */
     readonly playbackReconnecting = output<void>();
@@ -150,7 +161,13 @@ export class WebPlayerViewComponent implements OnDestroy {
         () => this.settingsStore.showCaptions?.() ?? false
     );
     readonly reloadToken = signal(0);
-    readonly recoveryPending = this.recoverySession.switchPending;
+    readonly externalRecoveryState = this.externalRecovery.states;
+    readonly externalRecoveryPending = this.externalRecovery.pending;
+    readonly recoveryPending = computed(
+        () =>
+            this.recoverySession.switchPending() ||
+            this.externalRecoveryPending()
+    );
     readonly activeBinding = this.recoverySession.activeBinding;
 
     /**
@@ -163,13 +180,12 @@ export class WebPlayerViewComponent implements OnDestroy {
      */
     readonly channel = signal<Channel | undefined>(undefined);
 
-    /**
-     * The player the settings keep, read live rather than once at mount.
-     * HTML5 is the one there is (3R-LECTEURS-HTML5-SEUL-F5).
-     */
-    readonly selectedPlayer = computed<VideoPlayer>(
-        () => this.settingsStore.player?.() ?? VideoPlayer.Html5Player
-    );
+    // Follows the saved player live; see createWebPlayerSelectedPlayer.
+    readonly selectedPlayer = createWebPlayerSelectedPlayer({
+        override: this.playerOverride,
+        saved: () => this.settingsStore.player?.(),
+        temporary: this.recoverySession.temporaryPlayerOverride,
+    });
     private readonly liveAutoFormat = new WebPlayerLiveAutoFormat({
         playback: this.playback,
         sessionKey: this.playbackSessionKey,
@@ -203,9 +219,9 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackExternallyTransferable = computed(() =>
         isPlaybackExternallyTransferable(this.resolvedPlayback())
     );
-    private readonly network = inject(NetworkStatusService);
     private readonly recovery = new WebPlayerRecoveryController({
         recoverySession: this.recoverySession,
+        externalRecovery: this.externalRecovery,
         applicationHandoff: this.applicationHandoff,
         playbackSessionKey: this.playbackSessionKey,
         playback: this.liveAutoFormat.playback,
@@ -214,14 +230,16 @@ export class WebPlayerViewComponent implements OnDestroy {
         selectedPlayer: this.selectedPlayer,
         reloadToken: this.reloadToken,
         playbackApplicationToken: this.playbackApplicationToken,
+        resolvedPlayback: this.resolvedPlayback,
         resolvedIsLive: this.resolvedIsLive,
+        playbackExternallyTransferable: this.playbackExternallyTransferable,
         alternativeSourceCount: () => this.alternativeSources().length,
+        managedExternalPlayersAvailable: () =>
+            this.runtime.supportsManagedExternalPlayers,
         tryAutoLiveFormat: (issue) => this.liveAutoFormat.tryFallback(issue),
-        offline: () => !this.network.check(),
-        emitPlaybackFailed: (code) => {
-            this.noteAnswer();
-            this.playbackFailed.emit(code);
-        },
+        emitPlaybackFailed: (code) => this.playbackFailed.emit(code),
+        emitExternalFallbackRequested: (request) =>
+            this.externalFallbackRequested.emit(request),
     });
     readonly playbackDiagnostic = this.recovery.playbackDiagnostic;
     readonly hasStartedPlayback = this.recovery.hasStartedPlayback;
@@ -263,17 +281,17 @@ export class WebPlayerViewComponent implements OnDestroy {
 
     constructor() {
         // « Compte plein »: the account check knows what this view reads.
-        this.noteAnswer = notePlayingStream(
-            this.streamUrl,
-            this.playbackDiagnostic,
-            this.hasStartedPlayback
-        );
+        notePlayingStream(this.streamUrl);
         // Idea 37: the network back restarts what the cut broke, at once.
         whenOnline(() => this.retryFailedPlayback(true));
         effect(() => this.activity.begin(this.playback()));
         effect(() => {
-            // Run the session sync before tracking intent, so that a new
-            // session's reset is folded into this application.
+            const session = this.externalPlayback?.activeSession() ?? null;
+            untracked(() => this.externalRecovery.observe(session));
+        });
+        effect(() => {
+            // Session sync may clear a temporary player override. Run it before
+            // tracking intent so that reset is folded into this application.
             this.recovery.syncSession();
             if (this.liveAutoFormat.pending()) return;
             void this.recovery.diagnosticIntentToken();
@@ -283,10 +301,17 @@ export class WebPlayerViewComponent implements OnDestroy {
             );
             const token = this.playbackApplicationToken();
             const playback = untracked(this.resolvedPlayback);
+            const selectedPlayer = untracked(this.selectedPlayer);
+            const target = toInlinePlaybackPlayer(selectedPlayer);
             this.channel.set(undefined);
             this.recovery.clearDiagnostic();
+            if (target === null) {
+                this.applicationHandoff.release();
+                this.recoverySession.clearPlaybackBinding();
+                return;
+            }
             const binding = untracked(() =>
-                this.recoverySession.beginPlayback(InlinePlaybackPlayer.Html5)
+                this.recoverySession.beginPlayback(target)
             );
             this.applicationHandoff.apply(
                 playback,
@@ -301,6 +326,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     ngOnDestroy(): void {
         this.activity.flush();
         this.liveAutoFormat.destroy();
+        this.externalRecovery.destroy();
         this.applicationHandoff.destroy();
     }
 
@@ -360,6 +386,10 @@ export class WebPlayerViewComponent implements OnDestroy {
         token = this.playbackApplicationToken()
     ): boolean {
         return !!binding && this.applicationHandoff.owns(binding, token);
+    }
+
+    requestRecommendedPlayer(target: PlaybackRecommendationTarget): void {
+        this.recovery.requestRecommendedPlayer(target);
     }
 
     retryPlayback(): void {

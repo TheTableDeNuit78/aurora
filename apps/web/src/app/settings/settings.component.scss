@@ -4,7 +4,7 @@
 // Settings page: one content column of titled cards. Every row is a label
 // column plus one right-aligned control column, so selects, switches and
 // segmented controls line up down the page. Tokens and the Material token
-// overrides (dense select) live in `_settings-theme.scss`.
+// overrides (compact switch, dense select) live in `_settings-theme.scss`.
 
 .settings-page-host {
     display: block;
@@ -96,6 +96,21 @@
     font-weight: 500;
     line-height: 1.5;
     white-space: nowrap;
+}
+
+.settings-chip--success {
+    background: color-mix(in srgb, #4ade80 14%, transparent);
+    color: var(--app-provider-stalker);
+}
+
+.settings-chip--accent {
+    background: var(--app-selection-surface);
+    color: var(--app-selection-color);
+}
+
+.settings-chip--warn {
+    background: var(--app-expiry-warn-surface);
+    color: var(--app-expiry-warn-text);
 }
 
 .settings-callout {
@@ -216,6 +231,20 @@
     background: var(--app-selection-surface);
 }
 
+// TMDB attribution / disclaimers under the last card (Metadata).
+.settings-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--settings-muted);
+    font-size: 11.5px;
+    line-height: 1.6;
+
+    img {
+        height: 14px;
+    }
+}
+
 // ─── Restart notice ────────────────────────────────────────────────────────
 .settings-restart-bar {
     position: sticky;
@@ -264,8 +293,6 @@
     background: var(--settings-action-bar-bg);
     box-shadow: var(--settings-action-bar-shadow);
     animation: unsaved-bar-enter 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    // The settings' toast stands 8px over it, wherever it is (styles.scss).
-    anchor-name: --settings-save-bar;
 
     @media (prefers-reduced-motion: reduce) {
         animation: none;
@@ -432,6 +459,34 @@
     .settings-kbd {
         display: none;
     }
+}
+
+.server-state {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--app-selection-color);
+    background: var(--app-selection-surface);
+
+    &[data-state='offline'],
+    &[data-state='unauthorized'] {
+        color: var(--app-expiry-warn-text);
+        background: var(--app-expiry-warn-surface);
+    }
+}
+
+.setting-item__meta .server-detail {
+    color: var(--app-muted-color);
+    overflow-wrap: anywhere;
+}
+
+.setting-item__meta .server-detail--path {
+    font-family: 'JetBrains Mono', 'Roboto Mono', monospace;
+    font-weight: 500;
+    font-size: 0.78rem;
 }
 
 .settings-library-status {

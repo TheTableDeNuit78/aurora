@@ -9,6 +9,7 @@ import {
     NavigationEnd,
     Router,
 } from '@angular/router';
+import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
     XtreamStore,
@@ -73,6 +74,8 @@ describe('Xtream live auto-open playback queue', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
+        // C336 a: the ⚠ Direct shows, for its switch to hide.
+        setMutedLiveShown: jest.fn<void, [string, ReadonlySet<number>]>(),
         setSelectedItem: jest.fn((item: XtreamLiveChannelItem) =>
             selectedItem.set(item)
         ),
@@ -137,15 +140,21 @@ describe('Xtream live auto-open playback queue', () => {
                     useValue: { constructAutoLiveTsUrl: () => undefined },
                 },
                 {
+                    provide: PORTAL_PLAYER,
+                    useValue: { isEmbeddedPlayer: () => true },
+                },
+                {
                     provide: RuntimeCapabilitiesService,
                     useValue: {
                         isElectron: false,
                         supportsProviderEpg: false,
+                        supportsRemoteControl: false,
                     },
                 },
                 {
                     provide: SettingsStore,
                     useValue: {
+                        openStreamOnDoubleClick: signal(false),
                         resolvedEpgViewMode: signal('timeline'),
                         resolvedEpgOffsetMinutes: signal(0),
                     },

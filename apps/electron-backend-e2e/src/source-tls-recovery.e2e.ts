@@ -3,7 +3,6 @@ import {
     expect,
     launchElectronApp,
     test,
-    untilNewAccountOpens,
 } from './electron-test-fixtures';
 import { openAddPlaylist, openBarTab } from './workspace-bar.helpers';
 
@@ -81,8 +80,14 @@ test('TLS recovery stays in the import focus scope and retries only after approv
         await expect(trust).toBeFocused();
         await page.screenshot({
             animations: 'disabled',
-            path: testInfo.outputPath('tls-recovery.png'),
+            path: testInfo.outputPath('tls-recovery-light.png'),
         });
+        await page.evaluate(() => document.body.classList.add('dark-theme'));
+        await page.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath('tls-recovery-dark.png'),
+        });
+        await page.evaluate(() => document.body.classList.remove('dark-theme'));
         await page.keyboard.press('Enter');
         const confirmation = page.getByRole('dialog').filter({
             has: page.getByRole('heading', {
@@ -100,11 +105,9 @@ test('TLS recovery stays in the import focus scope and retries only after approv
         ).toHaveValue('Trusted draft');
         await expect(trust).toBeFocused();
         await page.keyboard.press('Enter');
-        await untilNewAccountOpens(page, () =>
-            confirmation
-                .getByRole('button', { name: 'Trust host', exact: true })
-                .press('Enter')
-        );
+        await confirmation
+            .getByRole('button', { name: 'Trust host', exact: true })
+            .press('Enter');
         await expect(dialog).toBeHidden();
         await openBarTab(page, 'Sources');
         await expect(page.locator('app-source-row')).toHaveCount(1);

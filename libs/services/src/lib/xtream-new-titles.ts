@@ -16,12 +16,12 @@ export const XTREAM_NEW_TITLES_TOAST_MS = 15_000;
 export const XTREAM_NEW_TITLES_KEYS = 'HOME.PLAYLISTS.XTREAM_NEW_TITLES';
 
 /**
- * Where « Voir » leads: the « Nouveautés » page (3R-NOUVEAUTES-ECRAN, C369
- * 3 B; Hugo, 5 Dec 2026 at 21:04: « ilm'a mit sur accueil car pour le moment
- * pas decran nouveaute »), the titles of the message only
- * (`readXtreamNewTitlesList`).
+ * Where the new titles show: the dashboard's « Nouveautés » and « Nouvelles
+ * séries » rails — the « Nouveautés » page leads there too (C215 a). The
+ * dashboard reads them again by itself once a catalog changed
+ * (`XTREAM_CATALOG_CHANGED_EVENT`), open or not.
  */
-export const XTREAM_NEW_TITLES_URL = '/workspace/new-titles';
+export const XTREAM_NEW_TITLES_URL = '/workspace/dashboard';
 
 /** The films and series an update brought; its channels never count. */
 export interface XtreamNewTitles {
@@ -43,11 +43,8 @@ export function countXtreamNewTitles(
     let series = 0;
     for (const type of outcome.types) {
         if (!type.downloaded || !type.applied || !(type.added > 0)) continue;
-        // Each title once (3R-NOUVEAUTES-ECRAN): one the provider files in
-        // two categories wrote two rows; an older main process, rows only.
-        const added = type.addedIds?.length ?? type.added;
-        if (type.type === 'movie') movies += added;
-        else if (type.type === 'series') series += added;
+        if (type.type === 'movie') movies += type.added;
+        else if (type.type === 'series') series += type.added;
     }
     return { movies, series };
 }

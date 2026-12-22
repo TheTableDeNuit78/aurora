@@ -2,11 +2,8 @@ import {
     XTREAM_CLIENT_USER_AGENT,
     frenchAudioVerdict,
     heardFrenchKey,
-    isFrenchAudioLanguage,
     normalizeXtreamServerUrl,
     sheetAudio,
-    sheetSaysFrenchSpoken,
-    sheetTmdbIdWithoutCountry,
     shownAsFrench,
     type HeardFrenchEntry,
 } from '@iptvnator/shared/interfaces';
@@ -33,7 +30,7 @@ import type {
  * stop Hugo's browsing. Five failures in a row end a source's pass.
  */
 export interface FrenchAudioListeningDeps {
-    readonly candidates: () => Promise<FrenchAudioAccount[]>;
+    readonly candidates: (now: number) => Promise<FrenchAudioAccount[]>;
     /**
      * The titles read since the last batch, one row each (3R-ECOUTE-TOUT):
      * never the account's whole map again, 11.3 MB once every hidden title
@@ -44,14 +41,6 @@ export interface FrenchAudioListeningDeps {
         entries: [string, HeardFrenchEntry][]
     ) => Promise<boolean>;
     readonly readSheet: (url: string, userAgent: string) => Promise<unknown>;
-    /**
-     * A title's original language by its TMDB number (« fr »), null when TMDB
-     * is off or does not know the title; throws when TMDB does not answer.
-     */
-    readonly originalLanguage: (
-        type: FrenchAudioCandidate['type'],
-        tmdbId: number
-    ) => Promise<string | null>;
     /**
      * 3R-ECOUTE-COMPTE-SUPPRIME: whether the account is still there. Asked
      * after a deletion was signalled, and after a batch that changed nothing
@@ -68,8 +57,6 @@ export interface FrenchAudioListeningDeps {
 export const FRENCH_AUDIO_PAUSE_MS = 400;
 export const FRENCH_AUDIO_WRITE_EVERY = 25;
 export const FRENCH_AUDIO_MAX_FAILURES = 5;
-/** TMDB failing that many times in a row is asked nothing more until the next pass. */
-export const FRENCH_AUDIO_MAX_TMDB_FAILURES = 3;
 /**
  * Sheets read at once (3R-ECOUTE-DEUX-FICHES; Hugo, 3 Dec 2026 at 23:27:
  * « l'ecoute a deux fiches si mais il faut pas d'erreur »): one only from a
@@ -111,8 +98,6 @@ export class FrenchAudioListening {
     private stopped = false;
     /** Counts the deletions signalled: a listening checks its account when it moved. */
     private removals = 0;
-    /** TMDB's failures in a row, in this pass. */
-    private tmdbFailures = 0;
 
     constructor(private readonly deps: FrenchAudioListeningDeps) {}
 
@@ -160,42 +145,12 @@ export class FrenchAudioListening {
         return !this.stopped && this.deps.frenchOnly();
     }
 
-    /**
-     * 3R-PISTES-LANGUE-ORIGINE-TMDB (Hugo, 20 Dec 2026 at 02:01: « le plus
-     * susceptible »): is a title whose sheet names no country of French
-     * origin, by TMDB? Asked once a title, as its sheet is read once. TMDB
-     * failing never stops the listening: the title is noted without it.
-     */
-    private async ofFrenchOrigin(
-        type: FrenchAudioCandidate['type'],
-        sheet: unknown
-    ): Promise<boolean> {
-        const tmdbId = sheetTmdbIdWithoutCountry(sheet);
-        if (
-            tmdbId === null ||
-            this.tmdbFailures >= FRENCH_AUDIO_MAX_TMDB_FAILURES
-        )
-            return false;
-        try {
-            const language = await this.deps.originalLanguage(type, tmdbId);
-            this.tmdbFailures = 0;
-            return isFrenchAudioLanguage(language);
-        } catch {
-            this.tmdbFailures++;
-            return false;
-        }
-    }
-
     private async pass(): Promise<void> {
-        this.tmdbFailures = 0;
         for (let round = 0; round < FRENCH_AUDIO_MAX_ROUNDS; round++) {
             if (!this.active()) return;
             // A deletion while the list is made: its account is checked first.
             const asked = this.removals;
-            const accounts = await this.deps.candidates();
-            // A French copy came or left: told now, the sheets take hours.
-            if (accounts.some((account) => account.copiesChanged))
-                this.deps.notifyChanged();
+            const accounts = await this.deps.candidates(this.deps.now());
             let openedCategory = false;
             let changed = false;
             for (const account of accounts) {
@@ -359,18 +314,12 @@ export class FrenchAudioListening {
                 sheetAudio(sheet, candidate.type)
             );
             const shown = shownAsFrench(verdict, candidate.step === 1);
-            const likely =
-                !shown &&
-                verdict === 'unknown' &&
-                (sheetSaysFrenchSpoken(sheet) ||
-                    (await this.ofFrenchOrigin(candidate.type, sheet)));
             if ((heard[id]?.f ?? false) !== shown) flipped = true;
             note(id, {
                 f: shown,
                 v: verdict,
                 n: candidate.title,
                 t: this.deps.now(),
-                ...(likely ? { likely } : {}),
             });
             if (verdict === 'french' && candidate.step === 3)
                 openedCategory = true;

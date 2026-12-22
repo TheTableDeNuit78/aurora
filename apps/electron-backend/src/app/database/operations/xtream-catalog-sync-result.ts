@@ -23,27 +23,3 @@ export function emptyResult(
         categoriesRemoved: 0,
     };
 }
-
-/**
- * 3R-NOUVEAUTES-ECRAN (C369 3 B, C371 1 A; Hugo, 5 Dec 2026 at 20:59: « je
- * valide ta maquette »): the titles an update added, for the « Nouveautés »
- * page that « Voir » opens — each once (a title the provider files in two
- * categories is one, and counts once), the provider's newest first, its
- * order kept between titles of the same date.
- */
-export function newestAddedIds(
-    values: readonly {
-        readonly xtreamId: number;
-        readonly added: string | null;
-    }[]
-): number[] {
-    const newest = new Map<number, number>();
-    for (const value of values) {
-        const at = Number(value.added) || 0;
-        const kept = newest.get(value.xtreamId);
-        if (kept === undefined || kept < at) newest.set(value.xtreamId, at);
-    }
-    return [...newest]
-        .sort((a, b) => b[1] - a[1])
-        .map(([xtreamId]) => xtreamId);
-}

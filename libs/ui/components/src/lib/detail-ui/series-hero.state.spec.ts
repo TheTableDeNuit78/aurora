@@ -28,8 +28,10 @@ const BASE = {
     seriesActionDisabled: false,
     hasProgress: true,
     playbackActive: false,
+    startPending: false,
     watchBatchRunning: false,
     sourcesCount: 0,
+    externalPlayerHint: 'MPV' as const,
     copyUrlEpisodeCode: null,
     downloadVisible: false,
     downloadCount: 0,
@@ -54,7 +56,7 @@ describe('buildSeriesMenuSections', () => {
         expect(resetRow({})?.disabled).toBeFalsy();
     });
 
-    it('disables the progress reset while an episode plays', () => {
+    it('disables the progress reset while an episode plays or launches', () => {
         // The running player would write the position right back.
         expect(resetRow({ playbackActive: true })?.disabled).toBe(true);
         // Independent of the bulk watched action's own state.
@@ -71,26 +73,11 @@ describe('buildSeriesMenuSections', () => {
         expect(resetRow({ seriesFullyWatched: true })).toBeUndefined();
     });
 
-    it('never offers an external player, beside the rows that stay (3R-LECTEURS-HTML5-SEUL-F5)', () => {
-        const ids = buildSeriesMenuSections({
-            ...BASE,
-            sourcesCount: 3,
-            copyUrlEpisodeCode: 'S01E01',
-        })
-            .flatMap((section) => section.items)
-            .map((item) => item.id);
-        expect(ids).not.toContain('external-player');
-        // The two rows the old one sat between are still offered.
-        expect(ids).toContain(SERIES_MENU_ACTION.Sources);
-        expect(ids).toContain(SERIES_MENU_ACTION.CopyUrl);
-    });
-
-    // 3R-LECTEURS-P18F-2-3: the action itself is gone from the menu's ids, so
-    // no page can build an « external player » row again.
-    it('has no external-player action left among the series menu ids (3R-LECTEURS-P18F-2-3)', () => {
-        expect(Object.values(SERIES_MENU_ACTION)).not.toContain(
-            'external-player'
-        );
+    it('holds the external-player row while a start has not settled', () => {
+        const external = SERIES_MENU_ACTION.ExternalPlayer;
+        expect(row({}, external)?.disabled).toBeFalsy();
+        // A second launch could not cancel the first: both players would open.
+        expect(row({ startPending: true }, external)?.disabled).toBe(true);
     });
 
     it('leaves the season’s watched toggle to its own button (H26 4-5)', () => {
@@ -177,6 +164,12 @@ describe('buildSeriesDownloadSections', () => {
         expect(busy.items[0].labelKey).toBe('DOWNLOADS.ADDING_TO_QUEUE');
         expect(busy.items[0].disabled).toBe(true);
     });
+
+    it('offers nothing where downloads are not shown', () => {
+        expect(
+            buildSeriesDownloadSections({ ...DOWNLOAD, downloadVisible: false })
+        ).toEqual([]);
+    });
 });
 
 // C262 (Hugo, 1 Dec 2026, 03:36-03:41): « Retélécharger » and « Supprimer
@@ -253,19 +246,9 @@ describe('buildSeriesDownloadSections — the season on the disk (C262)', () => 
         expect(disk.items.map((item) => item.disabled)).toEqual([true, true]);
     });
 
-    it.each<[string, Partial<typeof DOWNLOAD>]>([
-        ['files on the disk', {}],
-        [
-            'episodes left to queue',
-            { downloadCount: 6, downloadDisabled: false, diskCount: 0 },
-        ],
-    ])('offers nothing where downloads are not shown, %s', (_what, state) => {
+    it('offers nothing where downloads are not shown, files or not', () => {
         expect(
-            buildSeriesDownloadSections({
-                ...DOWNLOAD,
-                ...state,
-                downloadVisible: false,
-            })
+            buildSeriesDownloadSections({ ...DOWNLOAD, downloadVisible: false })
         ).toEqual([]);
     });
 });

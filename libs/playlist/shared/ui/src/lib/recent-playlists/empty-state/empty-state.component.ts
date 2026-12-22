@@ -24,10 +24,6 @@ export type EmptyStateType =
         './empty-state.responsive.scss',
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: {
-        // #2162: the welcome fills its page (empty-state.welcome-restore.scss).
-        '[class.empty-state-host--welcome]': "type() !== 'no-data'",
-    },
     imports: [
         MatButtonModule,
         MatIcon,

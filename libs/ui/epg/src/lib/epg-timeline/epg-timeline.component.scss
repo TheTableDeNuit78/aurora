@@ -1,5 +1,4 @@
 @use '../epg-theme' as *;
-@use '../epg-channel-panel' as panel;
 @use '../../../../styles/focus-ring';
 @use '../../../../styles/page-scrollbar' as scrollbar;
 
@@ -14,7 +13,7 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-    background: panel.$panel;
+    background: var(--app-content-bg);
 }
 
 .epg-timeline {
@@ -22,19 +21,17 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-    color: $text-primary;
 }
 
-/* ── toolbar (single header bar, on the panel itself) ──
-   56px with its 36px buttons: the height the hosts leave it once collapsed. */
+/* ── toolbar (single header bar) ── */
 .epg-timeline__toolbar {
     display: flex;
-    flex: 0 0 auto;
     align-items: center;
-    gap: 10px;
-    min-height: 56px;
-    padding: 9px 12px;
-    border-bottom: 1px solid panel.$rule;
+    gap: 12px;
+    padding: 11px 16px;
+    border-bottom: 1px solid $line;
+    background: $surface-1;
+    flex: 0 0 auto;
 }
 
 .epg-timeline--collapsed .epg-timeline__toolbar {
@@ -51,39 +48,35 @@
     display: inline-flex;
     align-items: center;
     gap: 9px;
+    background: none;
+    border: none;
+    color: $text-primary;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 7px;
+    font: inherit;
     /* Shrinks only when the toolbar overflows: the channel + programme title
        take every pixel the fixed-width controls leave (no hard width cap). */
     flex: 0 1 auto;
     min-width: 0;
-    padding: 4px 8px 4px 6px;
-    border: none;
-    border-radius: 9px;
-    background: none;
-    color: $text-primary;
-    font: inherit;
-    cursor: pointer;
 
     &:hover {
-        background: $surface-1;
-    }
-
-    &:focus-visible {
-        @include focus-ring.focus-ring-declarations($offset: -2px);
+        background: $surface-2;
     }
 }
 
 .epg-timeline__collapse-icon {
-    display: grid;
-    flex: 0 0 auto;
-    place-items: center;
     width: 18px;
     height: 18px;
-    color: panel.$faint;
+    display: grid;
+    place-items: center;
+    color: $text-secondary;
+    flex: 0 0 auto;
 
     mat-icon {
+        font-size: 18px;
         width: 18px;
         height: 18px;
-        font-size: 18px;
         transition: transform 200ms;
     }
 }
@@ -93,36 +86,43 @@
 }
 
 .epg-timeline__heading {
+    text-align: left;
+    line-height: 1.15;
     min-width: 0;
     overflow: hidden;
-    line-height: 1.25;
-    text-align: left;
 
     b {
-        display: block;
-        overflow: hidden;
-        font-size: 13.5px;
+        font-size: 13px;
         font-weight: 600;
-        text-overflow: ellipsis;
+        display: block;
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
-    /* where the guide comes from, when nothing is known of the programme */
     span {
-        font-size: 11.5px;
-        color: panel.$faint;
+        font-family: $font-mono;
+        font-size: 9.5px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: $text-tertiary;
     }
 
-    /* the programme on now, or the one played from the archive */
+    /* dynamic subtitle: the now-playing / archive programme title — a readable
+       title, not the uppercase mono source label. Nested for higher specificity
+       than the generic `span` rule above. */
     .epg-timeline__subtitle {
         display: flex;
         align-items: center;
         gap: 4px;
-        overflow: hidden;
-        font-size: 12px;
-        color: panel.$soft;
-        text-overflow: ellipsis;
+        font-family: inherit;
+        font-size: 11.5px;
+        letter-spacing: normal;
+        text-transform: none;
+        color: $text-secondary;
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
 
         mat-icon {
             flex: 0 0 auto;
@@ -140,65 +140,144 @@
 
 /* ── right-side controls ── */
 .epg-timeline__livebtn {
-    @include panel.pill;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: rgba(255, 91, 110, 0.14);
+    border: 1px solid rgba(255, 91, 110, 0.32);
+    color: $live-text;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: 0 0 auto;
 
     &::before {
         content: '';
-        @include panel.live-dot;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: $accent-live;
+        box-shadow: 0 0 7px $accent-live;
     }
 }
 
 /* icon-only toolbar buttons: "Now" + zoom level (label lives in the tooltip
    and aria-label, so the channel/programme title keeps the toolbar width) */
 .epg-timeline__iconbtn {
-    @include panel.round-button;
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 999px;
+    background: $surface-2;
+    border: 1px solid $line-strong;
+    color: $text-secondary;
+    cursor: pointer;
+    flex: 0 0 auto;
+
+    mat-icon {
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+    }
+
+    &:hover {
+        color: $text-primary;
+        border-color: $accent-blue;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 1px);
+    }
 }
 
-/* zoomed in, and the Guide button — the way "out" of the single-channel
-   ribbon, to every channel: the accent's ink */
-.epg-timeline__zoom[data-zoom-level='detail'],
-.epg-timeline__guide {
+.epg-timeline__zoom[data-zoom-level='detail'] {
     color: $accent-text;
 }
 
+/* the Guide button opens the multi-channel grid; accent so it reads as the
+   way "out" of the single-channel ribbon */
+.epg-timeline__guide {
+    color: $accent-text;
+    border-color: $accent-blue;
+}
+
 .epg-timeline__stepper {
-    @include panel.day-group;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 34px;
+    background: $surface-2;
+    border: 1px solid $line;
+    border-radius: 999px;
+    padding: 2px;
+    flex: 0 0 auto;
 }
 
 .epg-timeline__nav {
-    @include panel.day-arrow;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: $text-secondary;
+    cursor: pointer;
+
+    mat-icon {
+        font-size: 15px;
+        width: 15px;
+        height: 15px;
+    }
+
+    &:hover {
+        background: $surface-3;
+        color: $text-primary;
+    }
 }
 
 .epg-timeline__day {
-    min-width: 112px;
-    padding: 0 6px;
     font-size: 12.5px;
     font-weight: 500;
-    line-height: 1.1;
+    padding: 0 6px;
+    min-width: 112px;
     text-align: center;
+    line-height: 1.1;
     color: $text-primary;
 
     small {
         display: block;
+        font-family: $font-mono;
+        font-size: 9px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: $text-tertiary;
         margin-top: 1px;
-        @include panel.clock(10.5px);
-        font-weight: 400;
     }
 }
 
 /* ── collapsed inline summary ── */
 .epg-timeline__summary-tag {
     display: inline-flex;
-    flex: 0 0 auto;
     align-items: center;
-    gap: 6px;
-    font-size: 11.5px;
-    font-weight: 600;
+    gap: 5px;
+    font-family: $font-mono;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    flex: 0 0 auto;
 
     mat-icon {
+        font-size: 13px;
         width: 13px;
         height: 13px;
-        font-size: 13px;
     }
 
     &.is-live {
@@ -206,7 +285,11 @@
 
         &::before {
             content: '';
-            @include panel.live-dot;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: $accent-live;
+            box-shadow: 0 0 6px $accent-live;
         }
     }
 
@@ -216,54 +299,61 @@
 }
 
 .epg-timeline__summary-title {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
     font-size: 13px;
     font-weight: 600;
     color: $text-primary;
-    text-overflow: ellipsis;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1;
 
     &--muted {
-        font-weight: 400;
-        color: panel.$faint;
+        color: $text-tertiary;
+        font-weight: 500;
     }
 }
 
 .epg-timeline__summary-bar {
-    flex: 0 0 auto;
     width: 84px;
-    @include panel.progress-track;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--app-separator);
+    overflow: hidden;
+    flex: 0 0 auto;
 
     i {
         display: block;
         height: 100%;
-        @include panel.progress-fill;
+        background: $accent-cyan;
     }
 }
 
 .epg-timeline__summary-meta {
+    font-family: $font-mono;
+    font-size: 11px;
+    color: $text-tertiary;
     flex: 0 0 auto;
-    @include panel.clock;
 }
 
 /* ── schedule-only notice ── */
 .epg-timeline__notice {
     display: flex;
-    flex: 0 0 auto;
     align-items: center;
-    gap: 9px;
-    padding: 8px 18px;
-    border-bottom: 1px solid panel.$rule;
-    font-size: 12px;
-    color: panel.$faint;
+    gap: 10px;
+    padding: 9px 16px;
+    background: var(--app-selection-surface);
+    border-bottom: 1px solid $line;
+    color: $text-secondary;
+    font-size: 12.5px;
+    flex: 0 0 auto;
 
     mat-icon {
-        flex: 0 0 auto;
+        font-size: 16px;
         width: 16px;
         height: 16px;
-        font-size: 16px;
+        color: $accent-text;
+        flex: 0 0 auto;
     }
 }
 
@@ -273,6 +363,7 @@
     min-height: 96px;
     overflow-x: auto;
     overflow-y: hidden;
+    background: var(--app-content-bg);
 }
 
 // It scrolls sideways only: the old Aurora's 16px bar, as every list of
@@ -292,23 +383,24 @@ div.epg-timeline__ribbon {
 .epg-timeline__ribbon--skeleton {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 10px;
     padding: 22px 18px;
     overflow: hidden;
 }
 
 .epg-timeline__sk {
-    flex: 0 0 auto;
     height: 128px;
-    border-radius: 9px;
+    border-radius: 11px;
+    border: 1px solid $line;
     background: linear-gradient(
         100deg,
         $surface-1 30%,
-        $surface-3 50%,
+        $surface-2 50%,
         $surface-1 70%
     );
     background-size: 220% 100%;
     animation: epg-timeline-shimmer 1.4s linear infinite;
+    flex: 0 0 auto;
 }
 
 @keyframes epg-timeline-shimmer {
@@ -320,14 +412,11 @@ div.epg-timeline__ribbon {
     }
 }
 
-@include panel.live-keyframes;
-
 @media (prefers-reduced-motion: reduce) {
     .epg-timeline__sk {
         animation: none;
     }
-
-    .epg-timeline__collapse-icon mat-icon {
+    .epg-timeline__block {
         transition: none;
     }
 }

@@ -59,26 +59,6 @@ describe('xtream-new-titles', () => {
         });
     });
 
-    it('counts each title once: the rows of a film filed in two categories are one film (3R-NOUVEAUTES-ECRAN)', () => {
-        // 5 rows written: film 7 in two categories, series 9 in three.
-        type Read = Extract<
-            XtreamCatalogUpdateTypeOutcome,
-            { downloaded: true }
-        >;
-        const outcome: XtreamCatalogUpdateOutcome = {
-            types: [
-                { ...(catalog('movie', 2) as Read), addedIds: [7] },
-                { ...(catalog('series', 3) as Read), addedIds: [9] },
-            ],
-        };
-        expect(countXtreamNewTitles(outcome)).toEqual({ movies: 1, series: 1 });
-        // An older main process says rows only: they count as before.
-        expect(countXtreamNewTitles({ types: [catalog('movie', 2)] })).toEqual({
-            movies: 2,
-            series: 0,
-        });
-    });
-
     it('leaves out a catalog not downloaded, one kept by a guard, and counts nothing when nothing came', () => {
         expect(
             countXtreamNewTitles({
@@ -130,9 +110,9 @@ describe('xtream-new-titles', () => {
         expect(text(0, 0)).toBe('');
     });
 
-    it('keeps the texts, the 15 s and the « Nouveautés » page that « Voir » opens', () => {
+    it('keeps the texts, the 15 s and the dashboard that « Voir » opens', () => {
         expect(XTREAM_NEW_TITLES_KEYS).toBe(NEW);
         expect(XTREAM_NEW_TITLES_TOAST_MS).toBe(15_000);
-        expect(XTREAM_NEW_TITLES_URL).toBe('/workspace/new-titles');
+        expect(XTREAM_NEW_TITLES_URL).toBe('/workspace/dashboard');
     });
 });

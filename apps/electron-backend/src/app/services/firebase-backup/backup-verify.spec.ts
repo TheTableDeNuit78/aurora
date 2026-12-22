@@ -197,10 +197,7 @@ class MemoryBase {
                 this.rows.delete(name);
                 this.marks.delete(name);
                 result.applied += 1;
-            } else if (
-                row !== undefined &&
-                sameFields(row.value, item.value ?? {})
-            ) {
+            } else if (row !== undefined && sameFields(row.value, item.value ?? {})) {
                 result.unchanged += 1;
             } else {
                 this.rows.set(name, {
@@ -249,11 +246,7 @@ const pause = (ms: number): Promise<void> =>
 describe('sameBackupValue (3R-FIREBASE, the check at each start)', () => {
     it('a null, a missing field, a number that is not finite: alike, as Firebase keeps them; the order of keys never counts', () => {
         expect(
-            sameBackupValue(
-                'favorite',
-                { a: 1, b: null, c: 'x' },
-                { c: 'x', a: 1 }
-            )
+            sameBackupValue('favorite', { a: 1, b: null, c: 'x' }, { c: 'x', a: 1 })
         ).toBe(true);
         expect(
             sameBackupValue('position', { d: Infinity, p: 2 }, { p: 2 })
@@ -273,11 +266,7 @@ describe('sameBackupValue (3R-FIREBASE, the check at each start)', () => {
             )
         ).toBe(true);
         expect(
-            sameBackupValue(
-                'account',
-                { urls: ['a', 'b'] },
-                { urls: ['b', 'a'] }
-            )
+            sameBackupValue('account', { urls: ['a', 'b'] }, { urls: ['b', 'a'] })
         ).toBe(false);
     });
 
@@ -357,71 +346,6 @@ describe('backupItemsToResend (3R-FIREBASE, the check at each start)', () => {
             nameOf(POSITION_KEY),
             nameOf(gone),
         ]);
-    });
-
-    it("a category its twin gave this account is never sent again as this PC's choice; this PC's own choice still is (C406 B)", () => {
-        // 3R-CATEGORIES-FR-CACHEES (C406 B): the read-back gave TWIN_ID the
-        // places ACCOUNT_ID holds (`shareCategoryPlaces`), none of its own;
-        // sent again from here they were dated now, and once ACCOUNT_ID was
-        // deleted the newest of the provider (Hugo's account added again,
-        // 7 Dec 2026 at 20:16: 45 hidden).
-        const TWIN_ID = 'acc-2';
-        const ELSEWHERE_ID = 'acc-3';
-        const categoryOf = (accountId: string, id: number): BackupItemKey => ({
-            kind: 'category',
-            key: k(accountId, 'movies', String(id)),
-        });
-        const hidden = (id: number): Record<string, unknown> => ({
-            type: 'movies',
-            xtream_id: id,
-            hidden: 1,
-        });
-        const accountPlace = (
-            accountId: string,
-            value: Record<string, unknown>
-        ): [string, BackupRemotePlace] => [
-            backupPath({ kind: 'account', key: accountId }) as string,
-            { deleted: false, v: withoutNulls(value) },
-        ];
-        const categoryPlace = (
-            id: number,
-            place: BackupRemotePlace
-        ): [string, BackupRemotePlace] => [
-            backupPath(categoryOf(ACCOUNT_ID, id)) as string,
-            place,
-        ];
-        const held = categoryOf(TWIN_ID, 7);
-        const ownChoice = categoryOf(TWIN_ID, 8);
-        const twinPlaceDeleted = categoryOf(TWIN_ID, 9);
-        const otherProvider = categoryOf(ELSEWHERE_ID, 7);
-        const places = new Map<string, BackupRemotePlace>([
-            accountPlace(ACCOUNT_ID, ACCOUNT),
-            accountPlace(TWIN_ID, { ...ACCOUNT, name: 'Compte 2' }),
-            accountPlace(ELSEWHERE_ID, {
-                ...ACCOUNT,
-                serverUrl: 'http://ailleurs.example',
-            }),
-            categoryPlace(7, { deleted: false, v: hidden(7) }),
-            categoryPlace(8, { deleted: false, v: hidden(8) }),
-            categoryPlace(9, { deleted: true }),
-        ]);
-        const rows = new Map<string, Record<string, unknown>>([
-            [nameOf(held), hidden(7)],
-            [nameOf(ownChoice), { ...hidden(8), hidden: 0 }],
-            [nameOf(twinPlaceDeleted), hidden(9)],
-            [nameOf(otherProvider), hidden(7)],
-        ]);
-
-        const out = backupItemsToResend({
-            places,
-            keys: [held, ownChoice, twinPlaceDeleted, otherProvider],
-            readItem: (item) => rows.get(nameOf(item)) ?? null,
-        });
-
-        // Held alike by its twin: nothing. Shown here, hidden by the twin:
-        // this PC's choice. The twin's place deleted, or another provider's
-        // account: no twin holds it.
-        expect(out).toEqual([ownChoice, twinPlaceDeleted, otherProvider]);
     });
 });
 
@@ -556,12 +480,7 @@ describe('the check at each start, against the fake Firebase (3R-FIREBASE)', () 
 
     it('an item erased in the console (or never arrived) is sent again at the next start — each kind, the account sealed', async () => {
         const base = await sentOnce();
-        for (const item of [
-            ACCOUNT_KEY,
-            FAVORITE_KEY,
-            RECENT_KEY,
-            POSITION_KEY,
-        ])
+        for (const item of [ACCOUNT_KEY, FAVORITE_KEY, RECENT_KEY, POSITION_KEY])
             fake.seed(at(item), null);
         expect(held(FAVORITE_KEY)).toBeUndefined();
 
@@ -629,11 +548,7 @@ describe('the check at each start, against the fake Firebase (3R-FIREBASE)', () 
         expect(await open(base)).toBe(0);
         expect(base.checks).toEqual([0, 0]);
 
-        const other = seal(
-            { ...ACCOUNT, name: 'Autre', id: ACCOUNT_ID },
-            key,
-            path
-        );
+        const other = seal({ ...ACCOUNT, name: 'Autre', id: ACCOUNT_ID }, key, path);
         fake.seed(at(ACCOUNT_KEY), { v: other, at: first.at, by: 'pc-2' });
         base.refused.add(nameOf(ACCOUNT_KEY));
 
@@ -650,11 +565,7 @@ describe('the check at each start, against the fake Firebase (3R-FIREBASE)', () 
         // Changed on the PC since the last send: its mark waits.
         base.put(POSITION_KEY, { ...POSITION, position_seconds: 1500 });
         // A delete waiting for an item the PC still lists, held otherwise.
-        base.put(
-            FAVORITE_KEY,
-            { ...FAVORITE, title: 'Alien, le 8e passager' },
-            false
-        );
+        base.put(FAVORITE_KEY, { ...FAVORITE, title: 'Alien, le 8e passager' }, false);
         base.mark(FAVORITE_KEY, 'delete');
         const waiting = base.readMarks(10);
         let seen: BackupMark[] = [];
@@ -766,11 +677,7 @@ describe('the check at each start, against the fake Firebase (3R-FIREBASE)', () 
 
     it('the read-back hands over each readable place once its apply went well — never after a failed read or a failed apply', async () => {
         const base = await sentOnce();
-        fake.seed(at(RECENT_KEY), {
-            deleted: true,
-            at: Date.now(),
-            by: 'pc-2',
-        });
+        fake.seed(at(RECENT_KEY), { deleted: true, at: Date.now(), by: 'pc-2' });
         fake.seed(at(FAVORITE_KEY), { v: 'abîmé', at: 5, by: 'pc-2' });
         // An account another device deleted, that this PC never had: its
         // trace is handed over too, so the check never sends it back.
@@ -791,13 +698,10 @@ describe('the check at each start, against the fake Firebase (3R-FIREBASE)', () 
         expect((await run()).error).toBeNull();
         expect(seen).toHaveLength(1);
         const places = seen[0];
-        const path = (item: BackupItemKey): string =>
-            backupPath(item) as string;
+        const path = (item: BackupItemKey): string => backupPath(item) as string;
         // The unreadable favorite has no place: the check sends it again.
         expect([...places.keys()].sort()).toEqual(
-            [ACCOUNT_KEY, goneAccount, RECENT_KEY, POSITION_KEY]
-                .map(path)
-                .sort()
+            [ACCOUNT_KEY, goneAccount, RECENT_KEY, POSITION_KEY].map(path).sort()
         );
         expect(places.get(path(goneAccount))).toEqual({ deleted: true });
         // The account opened, without its id (as `readBackupItem` reads it).
@@ -925,9 +829,7 @@ describe("backupBaseOf's check on SQLite (3R-FIREBASE)", () => {
 
         expect(out.same).toBe(0);
         expect(out.sameMarks).toEqual([]);
-        expect(out.waiting).toEqual([
-            ['account', 'p1', 'put', expect.any(Number)],
-        ]);
+        expect(out.waiting).toEqual([['account', 'p1', 'put', expect.any(Number)]]);
         expect(out.added).toBe(2);
         expect(out.after).toEqual([
             out.waiting[0],

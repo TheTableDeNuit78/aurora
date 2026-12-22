@@ -5,12 +5,6 @@ import type {
     DbWorkerResponseMessage,
 } from './database-worker.types';
 
-// The test's `import('./database.worker')` transforms the worker's whole
-// module graph (ts-jest) inside the test: on a cold transform cache beside
-// other suites - every fresh task copy - that alone took over the default
-// 5 s (3R-JEST-WORKER-IMPORT-5S-INSTABLE-F2). A real hang still fails.
-jest.setTimeout(30_000);
-
 const BATCH_DELAY_ENV = 'IPTVNATOR_DB_WORKER_BATCH_DELAY_MS';
 const WORKER_PROFILING_ENV = 'IPTVNATOR_PERF_WORKER_PROFILING';
 const originalBatchDelay = process.env[BATCH_DELAY_ENV];

@@ -1,21 +1,6 @@
 @if (showHeader()) {
     <header class="all-channels-header">
         <div class="all-channels-header__top">
-            @if (activeChannelUrl()) {
-                <button
-                    type="button"
-                    mat-icon-button
-                    class="all-channels-back"
-                    data-test-id="all-channels-back"
-                    [attr.aria-label]="
-                        'CHANNELS.BACK_TO_ALL_CHANNELS' | translate
-                    "
-                    [matTooltip]="'CHANNELS.BACK_TO_ALL_CHANNELS' | translate"
-                    (click)="tilesRequested.emit()"
-                >
-                    <mat-icon svgIcon="arrow_back" />
-                </button>
-            }
             <h2>{{ 'CHANNELS.ALL_CHANNELS' | translate }}</h2>
             <button
                 type="button"
@@ -77,7 +62,7 @@
     <div class="all-channels-divider"></div>
 }
 
-<div id="all-channels" class="channel-list channel-scroll-frame">
+<div id="all-channels" class="channel-list">
     @if (filteredChannels().length === 0 && searchTerm()) {
         <div class="no-results">
             <mat-icon class="no-results-icon" svgIcon="search_off" />
@@ -121,6 +106,7 @@
                         ?.progressPercentage ?? 0
                 "
                 (clicked)="onChannelClick(channel)"
+                (activated)="onChannelActivate(channel)"
                 (keyboardActivated)="channelPlaybackRequested.emit(channel)"
                 (contextMenuRequested)="onChannelContextMenu(channel, $event)"
                 [selected]="activeChannelUrl() === channel?.url"

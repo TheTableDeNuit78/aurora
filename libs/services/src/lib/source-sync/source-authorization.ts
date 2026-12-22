@@ -11,16 +11,6 @@ let verifiedEpoch = -1;
 let refusal:
     | { connection: ReturnType<typeof sourceConnection>; status: number }
     | undefined;
-const verifiedListeners = new Set<() => void>();
-
-/**
- * 3R-TEL-ACTEUR-TMDB-F5: told each time this device has verified its server
- * (its code goes there from then on); returns the way to stop listening.
- */
-export function onSourceVerified(listener: () => void): () => void {
-    verifiedListeners.add(listener);
-    return () => verifiedListeners.delete(listener);
-}
 
 export function rejectSourceInstance(
     status: number,
@@ -55,14 +45,6 @@ export function verifySourceInstance(
     }
     refusal = undefined;
     verifiedEpoch = epoch;
-    // A listener never stops the verification.
-    for (const listener of Array.from(verifiedListeners)) {
-        try {
-            listener();
-        } catch {
-            /* its own affair */
-        }
-    }
 }
 
 /** Block the whole call: its body/query may contain provider credentials. */

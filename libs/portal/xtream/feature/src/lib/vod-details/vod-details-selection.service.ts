@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, linkedSignal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
@@ -75,38 +75,14 @@ export class VodDetailsSelectionService {
         this.routeParams();
         return isProviderOnlyDetailState(window.history.state);
     });
-    /**
-     * The store's selection is one for the whole app: another sheet opened
-     * while this one waits behind the phone's mini-player
-     * (3R-TEL-MINI-AUTRE-FICHE) empties it, then fills it with its own
-     * title. This sheet keeps its own film meanwhile — the last one it saw
-     * for its id, in the same account — so its player and its page stay.
-     */
-    readonly selectedItem = linkedSignal<
-        {
-            item: XtreamVodDetails | null;
-            id: number;
-            playlistId: string | undefined;
-        },
-        XtreamVodDetails | null
-    >({
-        source: () => ({
-            item: this.xtreamStore.selectedItem() as unknown as XtreamVodDetails | null,
-            id: this.selectedVodId(),
-            playlistId: this.xtreamStore.currentPlaylist()?.id,
-        }),
-        computation: ({ item, id, playlistId }, previous) => {
-            if (item && resolveVodIdentity(item) === id) {
-                return item;
-            }
-            const kept = previous?.value ?? null;
-            return kept &&
-                previous?.source.playlistId === playlistId &&
-                resolveVodIdentity(kept) === id
-                ? kept
-                : null;
-        },
-    }).asReadonly();
+    readonly selectedItem = computed(() => {
+        const item =
+            this.xtreamStore.selectedItem() as unknown as XtreamVodDetails | null;
+
+        return item && resolveVodIdentity(item) === this.selectedVodId()
+            ? item
+            : null;
+    });
     private readonly scopedVodCategories = computed(() => {
         const playlistId = this.xtreamStore.currentPlaylist()?.id;
         return playlistId &&
@@ -218,13 +194,10 @@ export class VodDetailsSelectionService {
             ? getXtreamVodInfo(item)
             : null;
     });
-    /**
-     * No detail on screen — still on its way, or failed: the head shows the
-     * list's preview. C487 C (3R-FICHE-HORS-LIGNE-F5; Hugo, 10 Dec 2026 at
-     * 20:54: « impossible de charger cette fiche. C'est quand je n'ai pas de
-     * connexion »): a failure keeps what the sheet knows of the film.
-     */
-    private readonly withoutDetail = computed(() => !this.selectedItem());
+    /** The detail is still on its way: the head shows the list's preview. */
+    private readonly awaitingDetail = computed(
+        () => !this.selectedItem() && !this.xtreamStore.detailsError()
+    );
     /**
      * The provider answered without a usable sheet and the loaded list lacks
      * the film: the fallback has nothing else to name it by.
@@ -248,7 +221,7 @@ export class VodDetailsSelectionService {
         return playlistId &&
             Number.isSafeInteger(xtreamId) &&
             xtreamId > 0 &&
-            (this.withoutDetail() || this.fallbackWithoutListItem())
+            (this.awaitingDetail() || this.fallbackWithoutListItem())
             ? { playlistId, xtreamId, type: 'movie' }
             : null;
     });
@@ -279,13 +252,12 @@ export class VodDetailsSelectionService {
     );
     /**
      * C141 a: the head the list knows, while the provider's detail is on its
-     * way — never once it answered; kept once it failed (C487 C).
-     * 3B-FICHE-ATTENTE-NOM: a sheet opened before the list loaded (a link,
-     * the search, Home) takes its row's name and poster meanwhile, not the
-     * loading screen.
+     * way — never once it answered, nor once it failed. 3B-FICHE-ATTENTE-NOM:
+     * a sheet opened before the list loaded (a link, the search, Home) takes
+     * its row's name and poster meanwhile, not the loading screen.
      */
     readonly catalogPreview = computed(() =>
-        this.withoutDetail()
+        this.awaitingDetail()
             ? vodCatalogPreview(this.catalogItemOrRow(), this.rowExtras())
             : null
     );

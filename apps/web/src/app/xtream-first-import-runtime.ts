@@ -12,11 +12,14 @@ import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- this runtime is only reached through import() (xtream-daily-update.ts), so what it imports stays in its lazy chunk
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- this runtime is only reached through import() (xtream-daily-update.ts), so what it imports stays in its lazy chunk
 import {
     SourceActivityService,
     XtreamPendingRestoreService,
 } from '@iptvnator/services';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- this runtime is only reached through import() (xtream-daily-update.ts), so what it imports stays in its lazy chunk
 import { XtreamDailyRefreshService } from '@iptvnator/services/xtream-daily-refresh';
 import type {
     PlaylistMeta,

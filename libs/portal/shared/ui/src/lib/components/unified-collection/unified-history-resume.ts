@@ -138,6 +138,17 @@ export function historyRowPosition(
     );
 }
 
+/** A started row's watched share (0–100), `null` when not started or done. */
+export function historyRowProgress(
+    item: UnifiedCollectionItem,
+    index: HistoryPositionIndex | undefined
+): number | null {
+    const position = historyRowPosition(item, index);
+    return isPortalPlaybackInProgress(position)
+        ? getPortalPlaybackProgressPercent(position)
+        : null;
+}
+
 /** « il reste … », silent under 30 s and without a known duration. */
 export function historyRemainingLabel(
     position: PlaybackPositionData
@@ -150,33 +161,6 @@ export function historyRemainingLabel(
         return null;
     }
     return formatRemainingLabel(position);
-}
-
-/** A started row of the list: its thin bar, and what is left of it. */
-export interface HistoryRowState {
-    /** The watched share, 0–100. */
-    readonly percent: number;
-    /** « il reste … », as its « Reprendre » card says it; `null` when silent. */
-    readonly remaining: RemainingTimeLabel | null;
-}
-
-/**
- * A row's bar and what is left (the phone writes it after the date,
- * T-TEL-HISTORIQUE), from the position its card reads; `null` when not
- * started or done, and for a channel.
- */
-export function historyRowState(
-    item: UnifiedCollectionItem,
-    index: HistoryPositionIndex | undefined
-): HistoryRowState | null {
-    const position = historyRowPosition(item, index);
-    if (position === null || !isPortalPlaybackInProgress(position)) {
-        return null;
-    }
-    return {
-        percent: getPortalPlaybackProgressPercent(position),
-        remaining: historyRemainingLabel(position),
-    };
 }
 
 /** The accounts whose positions the rows need, each once. */

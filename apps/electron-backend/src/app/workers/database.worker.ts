@@ -1,23 +1,25 @@
+import { historyLocalOperation } from '../database/operations/history-local.operations';
+import type { HistoryLocalRequest } from '@iptvnator/shared/interfaces/history-sync';
+import type { FavoriteLocalRequest } from '@iptvnator/shared/interfaces/favorites-sync';
+import { favoriteLocalOperation } from '../database/operations/favorites-local.operations';
+import type { ActivityLocalRequest } from '@iptvnator/shared/interfaces/activity-sync';
+import { activityLocalOperation } from '../database/operations/activity-local.operations';
 import { getWorkerSqlite } from './database.worker-connection';
-import {
-    isDatabaseCheckOperation,
-    runDatabaseCheckOperation,
-} from './database-check.worker-ops';
 import type {
     ElectronBridgeFavoriteReorderUpdate,
     HeardFrenchEntry,
-    SoundTracksOfTitle,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
+import { readStandaloneSources } from '../database/operations/standalone-sources.operations';
 import {
+    Database,
     closeWorkerDatabase,
     flushWorkerSqlStatementCount,
     getWorkerDatabase,
 } from './database.worker-connection';
 import { parentPort, workerData } from 'worker_threads';
 import {
-    heardFrenchTitles,
     reloadHeardFrenchOnNextRead,
     setFrenchContentOnlyFilter,
 } from '../database/content-language-filter';
@@ -49,6 +51,7 @@ import {
     getAllGlobalFavorites,
     getFavorites,
     getFavoritesForBackup,
+    getGlobalFavorites,
     isFavorite,
     removeFavorite,
     reorderGlobalFavorites,
@@ -63,14 +66,10 @@ import {
     saveContent,
     searchContent,
 } from '../database/operations/content.operations';
-import {
-    getPhoneCatalogCategories,
-    getPhoneCatalogContent,
-    getPhoneRecentlyAdded,
-} from '../database/operations/phone-catalog.operations';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
 import {
+    clearAllPlaybackPositions,
     replaceAllPlaybackPositions,
     clearPlaybackPosition,
     clearPlaybackPositionsBatch,
@@ -104,10 +103,6 @@ import {
     withHeardFrenchTakenBack,
     writeFrenchAudioVerdicts,
 } from '../database/operations/french-audio-candidates.operations';
-import {
-    noteSoundTracks,
-    soundTracksToRead,
-} from '../database/operations/sound-tracks.operations';
 import {
     accountsNeedingSeriesBackdrops,
     fillSeriesBackdrops,
@@ -148,7 +143,6 @@ import {
 } from '../database/operations/tmdb-card-titles.operations';
 import {
     getTmdbCardProviderPosters,
-    getTmdbCardTitlesOfMatch,
     getTmdbCardTitlesUnnamed,
 } from '../database/operations/tmdb-card-title-copies.operations';
 import { getTmdbCardSheetSource } from '../database/operations/tmdb-card-sheet-source.operations';
@@ -272,14 +266,10 @@ function isAbortError(error: unknown): boolean {
 
 function serializeError(error: unknown) {
     if (error instanceof Error) {
-        // 4-24 c: SQLite's code (SQLITE_CORRUPT…) crosses the thread, so
-        // the main process tells a damaged base from a busy one.
-        const code = (error as { code?: unknown }).code;
         return {
             name: error.name,
             message: error.message,
             stack: error.stack,
-            ...(typeof code === 'string' ? { code } : {}),
         };
     }
 
@@ -494,6 +484,22 @@ async function executeRequest(
     placeholderPlaylists.scanOnce(db, getWorkerSqlite);
 
     switch (message.operation) {
+        case 'DB_HISTORY_LOCAL':
+            return historyLocalOperation(
+                getWorkerSqlite(),
+                message.payload as HistoryLocalRequest
+            );
+        case 'DB_FAVORITES_LOCAL':
+            return favoriteLocalOperation(
+                getWorkerSqlite(),
+                message.payload as FavoriteLocalRequest
+            );
+        case 'DB_ACTIVITY_LOCAL':
+            return activityLocalOperation(
+                getWorkerSqlite(),
+                message.payload as ActivityLocalRequest
+            );
+
         case 'DB_HAS_CATEGORIES': {
             const payload = message.payload as {
                 playlistId: string;
@@ -506,16 +512,7 @@ async function executeRequest(
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movies' | 'series';
-                /** The phone's catalog: every row, each marked `fr`. */
-                languageMarks?: boolean;
             };
-            if (payload.languageMarks === true) {
-                return getPhoneCatalogCategories(
-                    db,
-                    payload.playlistId,
-                    payload.type
-                );
-            }
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
             return getCategories(
@@ -592,16 +589,7 @@ async function executeRequest(
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movie' | 'series';
-                /** The phone's catalog: every row, each marked `fr`. */
-                languageMarks?: boolean;
             };
-            if (payload.languageMarks === true) {
-                return getPhoneCatalogContent(
-                    db,
-                    payload.playlistId,
-                    payload.type
-                );
-            }
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
             return getContent(
@@ -618,19 +606,7 @@ async function executeRequest(
                 limit?: number;
                 playlistType?:
                     'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url';
-                /** For the phone: the rule ticked or not, whatever the box. */
-                frenchRule?: boolean;
             };
-            if (
-                typeof payload.frenchRule === 'boolean' &&
-                (payload.kind === 'vod' || payload.kind === 'series')
-            )
-                return getPhoneRecentlyAdded(
-                    db,
-                    payload.kind,
-                    payload.limit,
-                    payload.frenchRule
-                );
             return getGlobalRecentlyAdded(
                 db,
                 payload.kind,
@@ -888,6 +864,9 @@ async function executeRequest(
         case 'DB_GET_APP_PLAYLISTS':
             return placeholderPlaylists.visible(await getAppPlaylists(db));
 
+        case 'DB_GET_STANDALONE_SOURCES':
+            return readStandaloneSources(Database);
+
         case 'DB_GET_APP_PLAYLIST_METAS':
             return placeholderPlaylists.visible(await getAppPlaylistMetas(db));
 
@@ -1006,8 +985,10 @@ async function executeRequest(
         }
 
         // The main process's listening only (C142 a): no renderer channel.
-        case 'DB_FRENCH_AUDIO_CANDIDATES':
-            return getFrenchAudioCandidates(db);
+        case 'DB_FRENCH_AUDIO_CANDIDATES': {
+            const payload = message.payload as { now: number };
+            return getFrenchAudioCandidates(db, payload.now);
+        }
 
         // Its batches of verdicts, one row per title (3R-ECOUTE-TOUT).
         case 'DB_WRITE_HEARD_FRENCH': {
@@ -1107,25 +1088,6 @@ async function executeRequest(
                 readFrenchNamesAgain(db)
             );
 
-        // The renderer's « FR » labels (Hugo, 20 Dec 2026 at 01:55).
-        case 'DB_GET_HEARD_FRENCH_TITLES':
-            return heardFrenchTitles();
-
-        // The sound tracks the player lists (Hugo, 20 Dec 2026 at 01:25).
-        case 'DB_NOTE_SOUND_TRACKS': {
-            const payload = message.payload as { heard: SoundTracksOfTitle };
-            return noteSoundTracks(db, payload.heard);
-        }
-
-        // Those read in their own files: no renderer channel either.
-        case 'DB_SOUND_TRACKS_TO_READ': {
-            const payload = message.payload as {
-                limit: number;
-                except: string[];
-            };
-            return soundTracksToRead(db, payload.limit, payload.except);
-        }
-
         case 'DB_GET_TMDB_CARD_TITLES': {
             const payload = message.payload as { language: string };
             return getTmdbCardTitles(db, payload.language);
@@ -1166,21 +1128,6 @@ async function executeRequest(
                 type: TmdbCardTitleCandidate['type'];
             };
             return getTmdbCardTitlesUnnamed(db, payload.language, payload.type);
-        }
-
-        // C419 A: the unnamed copies of one TMDB match, for a sheet's name.
-        case 'DB_GET_TMDB_CARD_TITLES_OF_MATCH': {
-            const payload = message.payload as {
-                language: string;
-                type: TmdbCardTitleCandidate['type'];
-                tmdbId: number;
-            };
-            return getTmdbCardTitlesOfMatch(
-                db,
-                payload.language,
-                payload.type,
-                payload.tmdbId
-            );
         }
 
         // C204 d: the provider's TMDB posters of the titles « Automatique »
@@ -1426,6 +1373,9 @@ async function executeRequest(
             return getFavorites(db, payload.playlistId);
         }
 
+        case 'DB_GET_GLOBAL_FAVORITES':
+            return getGlobalFavorites(db);
+
         case 'DB_GET_ALL_GLOBAL_FAVORITES':
             return getAllGlobalFavorites(db);
 
@@ -1560,6 +1510,11 @@ async function executeRequest(
             );
         }
 
+        case 'DB_CLEAR_ALL_PLAYBACK_POSITIONS': {
+            const payload = message.payload as { playlistId: string };
+            return clearAllPlaybackPositions(db, payload.playlistId);
+        }
+
         case 'DB_CLEAR_PLAYBACK_POSITION': {
             const payload = message.payload as {
                 playlistId: string;
@@ -1642,27 +1597,6 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
                     postMessage
                 );
             }
-        }
-        return;
-    }
-
-    if (isDatabaseCheckOperation(message.operation)) {
-        // 4-24 c: answered before executeRequest, which opens the worker's
-        // own connection — the base is checked, maybe swapped, unopened.
-        try {
-            postMessage({
-                type: 'response',
-                requestId: message.requestId,
-                success: true,
-                result: runDatabaseCheckOperation(message.operation),
-            });
-        } catch (error) {
-            postMessage({
-                type: 'response',
-                requestId: message.requestId,
-                success: false,
-                error: serializeError(error),
-            });
         }
         return;
     }

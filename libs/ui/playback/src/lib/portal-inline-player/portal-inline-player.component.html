@@ -1,100 +1,90 @@
 @if (hasPlayback()) {
     <section
         class="player-shell"
-        [class.player-shell--phone]="phone.active()"
-        [class.player-shell--phone-diagnostic]="
-            phone.chrome().diagnostic && !miniLink.mini()
-        "
-        [class.player-shell--locked]="lock.locked()"
-        [class.player-shell--lifted]="miniLink.lifted()"
-        [class.player-shell--moving]="miniLink.moving()"
         [attr.aria-label]="'PORTALS.INLINE_PLAYER' | translate"
         (mousemove)="onViewportActivity()"
         (mouseenter)="onViewportActivity()"
-        [style.left.px]="miniLink.box()?.x"
-        [style.top.px]="miniLink.box()?.y"
-        [style.width.px]="miniLink.box()?.width"
-        [style.height.px]="miniLink.height()"
-        [attr.data-testid]="miniLink.mini() ? 'mini-player' : null"
     >
-        @if (!phone.active()) {
-            <header
-                class="player-shell__header"
-                [class.player-shell__header--idle]="!headerControls.visible()"
-            >
-                <div class="player-shell__title-row">
-                    <div class="player-shell__heading">
-                        <div class="player-shell__eyebrow">
-                            {{ 'PORTALS.NOW_PLAYING' | translate }}
-                        </div>
-                        <h3
-                            class="player-shell__title"
-                            [matTooltip]="heading().title"
-                        >
-                            {{ heading().title }}
-                            @if (heading().episodeText; as episodeText) {
-                                <span class="player-shell__episode-meta">
-                                    · {{ episodeText }}
-                                </span>
-                            }
-                        </h3>
+        <header
+            class="player-shell__header"
+            [class.player-shell__header--idle]="!headerControls.visible()"
+        >
+            <div class="player-shell__title-row">
+                <div class="player-shell__heading">
+                    <div class="player-shell__eyebrow">
+                        {{ 'PORTALS.NOW_PLAYING' | translate }}
                     </div>
-                    <div class="player-shell__actions">
-                        <ng-container [ngTemplateOutlet]="playerActions" />
-                        <button
-                            mat-flat-button
-                            type="button"
-                            (click)="onClose()"
-                        >
-                            <mat-icon svgIcon="close" />
-                            {{ 'PORTALS.CLOSE_PLAYER' | translate }}
-                        </button>
-                    </div>
-                </div>
-            </header>
-        } @else if (!miniLink.mini() && !lock.locked()) {
-            <!-- The phone (T-TEL-LECTEUR, lecteur.html:347-353): ‹ makes the
-                 player small (T-TEL-MINI-LECTEUR: the mini, over the app),
-                 the title, then the PC header's other buttons and the lock,
-                 left of the controls' corner. The row fades with them
-                 (inline-player-phone.ts). The mini shows the picture alone;
-                 so does the locked screen (3R-TEL-LECTEUR-VERROU). -->
-            <div
-                class="player-shell__phone-top"
-                [class.player-shell__phone-top--hidden]="
-                    !phone.chrome().visible
-                "
-                [style.--controls-corner-buttons]="phone.chrome().cornerButtons"
-            >
-                <button
-                    type="button"
-                    class="player-shell__phone-back"
-                    data-testid="inline-player-phone-back"
-                    [attr.aria-label]="'EPG.GUIDE.COLLAPSE_PLAYER' | translate"
-                    (click)="onClose()"
-                >
-                    <mat-icon svgIcon="chevron_left" />
-                </button>
-                <div class="player-shell__phone-title">
-                    <div class="player-shell__phone-title-primary">
+                    <h3
+                        class="player-shell__title"
+                        [matTooltip]="heading().title"
+                    >
                         {{ heading().title }}
-                    </div>
-                    @if (heading().episodeText; as episodeText) {
-                        <div class="player-shell__phone-title-secondary">
-                            {{ episodeText }}
-                        </div>
-                    }
+                        @if (heading().episodeText; as episodeText) {
+                            <span class="player-shell__episode-meta">
+                                · {{ episodeText }}
+                            </span>
+                        }
+                    </h3>
                 </div>
-                <div class="player-shell__phone-corner">
-                    <ng-container [ngTemplateOutlet]="playerActions" />
-                    <!-- Last, at the corner's end (lecteur.html:366-369). In
-                         fullscreen it is in the fullscreen element. -->
-                    @if (lock.available() && !fullscreen.host()) {
-                        <ng-container [ngTemplateOutlet]="lockButton" />
+                <div class="player-shell__actions">
+                    @if (allSources().length > 1) {
+                        <app-vod-sources-chip
+                            variant="secondary"
+                            class="player-shell__sources"
+                            [sources]="allSources()"
+                            [count]="alternativeSources().length"
+                            [matchKind]="sourcesMatchKind()"
+                            [resumeLabel]="sourcesResumeLabel()"
+                            [autoFailoverEnabled]="sourcesAutoFailoverEnabled()"
+                            [autoFailoverSupported]="
+                                sourcesAutoFailoverSupported()
+                            "
+                            [playbackLive]="sourcesPlaybackLive()"
+                            (playRequested)="
+                                alternativeSourceRequested.emit($event)
+                            "
+                            (pinRequested)="sourcePinRequested.emit($event)"
+                            (checkRequested)="sourceCheckRequested.emit($event)"
+                            (autoFailoverToggled)="
+                                sourcesAutoFailoverToggled.emit($event)
+                            "
+                        />
                     }
+                    <!-- Hugo, 1 Dec. 2026 at 14:09: « Faudrait mettre le
+                         bouton sur le lecteur » — what plays here goes to the
+                         TV from where it is; only on his click (C228 d). -->
+                    @if (castAvailable()) {
+                        <button
+                            mat-stroked-button
+                            type="button"
+                            data-testid="inline-player-send-to-tv"
+                            [disabled]="castBusy()"
+                            [matTooltip]="'CAST.SEND_HINT' | translate"
+                            (click)="castRequested.emit()"
+                        >
+                            <mat-icon svgIcon="cast" />
+                            {{ 'CAST.SEND' | translate }}
+                        </button>
+                    }
+                    <button
+                        mat-icon-button
+                        type="button"
+                        [cdkCopyToClipboard]="streamUrl()"
+                        [attr.aria-label]="
+                            'PORTALS.COPY_STREAM_URL' | translate
+                        "
+                        [matTooltip]="'PORTALS.COPY_STREAM_URL' | translate"
+                        (click)="onCopied()"
+                    >
+                        <mat-icon svgIcon="content_copy" />
+                    </button>
+                    <button mat-flat-button type="button" (click)="onClose()">
+                        <mat-icon svgIcon="close" />
+                        {{ 'PORTALS.CLOSE_PLAYER' | translate }}
+                    </button>
                 </div>
             </div>
-        }
+        </header>
 
         <div
             class="player-shell__viewport"
@@ -115,20 +105,22 @@
                 [upNext]="playerUpNext()"
                 [playback]="playback()"
                 [volume]="volume()"
+                [playerOverride]="playerOverride()"
                 [startTime]="startTime()"
                 [seriesNavigation]="seriesNavigation()"
                 [alternativeSources]="alternativeSources()"
-                [providerSilent]="providerSilent()"
                 (alternativeSourceRequested)="
                     alternativeSourceRequested.emit($event)
                 "
                 (sourceCheckRequested)="sourceCheckRequested.emit($event)"
                 (playbackFailed)="playbackFailed.emit($event)"
-                (playbackStarted)="playbackStarted.emit($event)"
                 (timeUpdate)="onTimeUpdate($event)"
                 (playbackEnded)="onPlaybackEnded()"
                 (previousEpisodeRequested)="onPreviousEpisodeRequested()"
                 (nextEpisodeRequested)="onNextEpisodeRequested()"
+                (externalFallbackRequested)="
+                    onExternalFallbackRequested($event)
+                "
             />
             @if (upNextRailVisible()) {
                 <app-up-next-rail
@@ -138,77 +130,8 @@
                 />
             }
         </div>
-        @if (lock.locked() && !fullscreen.host()) {
-            <ng-container [ngTemplateOutlet]="lockLayer" />
-        }
-        @if (miniLink.desktopMini()) {
-            <!-- 4b-1: the PC's mini (mini.html, frame 1); under its title,
-                 the episode, or the film's year. -->
-            <app-inline-player-mini-desktop
-                [paused]="miniLink.paused()"
-                [progress]="miniLink.progress()"
-                [time]="miniLink.time()"
-                [title]="heading().title"
-                [line]="heading().episodeText || year() || null"
-                [live]="!!playback()?.isLive"
-                [showProgress]="!playback()?.isLive"
-            />
-        } @else if (miniLink.mini()) {
-            <app-inline-player-mini
-                [paused]="miniLink.paused()"
-                [progress]="miniLink.progress()"
-                [failed]="phone.chrome().diagnostic"
-            />
-        }
     </section>
 }
-
-<!-- The header's buttons, one copy: in the PC header, or in the phone's
-     corner (T-TEL-LECTEUR) — the same components, the same clicks. -->
-<ng-template #playerActions>
-    @if (allSources().length > 1) {
-        <app-vod-sources-chip
-            variant="secondary"
-            class="player-shell__sources"
-            [sources]="allSources()"
-            [count]="alternativeSources().length"
-            [matchKind]="sourcesMatchKind()"
-            [resumeLabel]="sourcesResumeLabel()"
-            [autoFailoverEnabled]="sourcesAutoFailoverEnabled()"
-            [playbackLive]="sourcesPlaybackLive()"
-            (playRequested)="alternativeSourceRequested.emit($event)"
-            (pinRequested)="sourcePinRequested.emit($event)"
-            (checkRequested)="sourceCheckRequested.emit($event)"
-            (autoFailoverToggled)="sourcesAutoFailoverToggled.emit($event)"
-        />
-    }
-    <!-- Hugo, 1 Dec. 2026 at 14:09: « Faudrait mettre le bouton sur le
-         lecteur » — what plays here goes to the TV from where it is; only
-         on his click (C228 d). -->
-    @if (castAvailable()) {
-        <button
-            mat-stroked-button
-            type="button"
-            data-testid="inline-player-send-to-tv"
-            [disabled]="castBusy()"
-            [matTooltip]="'CAST.SEND_HINT' | translate"
-            (click)="castRequested.emit()"
-        >
-            <mat-icon svgIcon="cast" />
-            {{ 'CAST.SEND' | translate }}
-        </button>
-    }
-    <button
-        mat-icon-button
-        type="button"
-        [cdkCopyToClipboard]="streamUrl()"
-        [attr.aria-label]="'PORTALS.COPY_STREAM_URL' | translate"
-        [matTooltip]="'PORTALS.COPY_STREAM_URL' | translate"
-        (click)="onCopied()"
-    >
-        <mat-icon svgIcon="content_copy" />
-    </button>
-</ng-template>
 
 <!-- Stamped into the player's fullscreen side panel (FULLSCREEN_CHANNEL_PANEL):
      the series' seasons and episodes, picked through the same inline path as
@@ -221,103 +144,3 @@
         (episodeSelected)="onPanelEpisodeSelected($event, close)"
     />
 </ng-template>
-
-<!-- The lock's two faces (3R-TEL-LECTEUR-VERROU), one copy each: in the
-     phone's corner and over the player — or, in fullscreen, inside the
-     fullscreen element (3R-TEL-CADENAS-PLEIN-ECRAN-F5, below). -->
-<ng-template #lockButton>
-    <button
-        mat-icon-button
-        type="button"
-        class="player-shell__phone-lock"
-        data-testid="inline-player-lock"
-        [attr.aria-label]="'PORTALS.INLINE_PLAYER_LOCK.LOCK' | translate"
-        (click)="lock.lock()"
-    >
-        <svg
-            class="player-shell__lock-icon"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            focusable="false"
-        >
-            <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
-            <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2" />
-        </svg>
-    </button>
-</ng-template>
-
-<!-- Locked (3R-TEL-LECTEUR-VERROU, lecteur.html:397-409): this layer over
-     the whole player takes every touch and swipe — the film plays on; a
-     touch, or Android's back (3R-TEL-CADENAS-BOUTONS-F5), shows the round
-     3 s. -->
-<ng-template #lockLayer>
-    <div
-        class="player-shell__lock-layer"
-        data-testid="inline-player-lock-layer"
-        (pointerdown)="lock.press($event)"
-        (pointerup)="lock.swallow($event)"
-        (click)="lock.swallow($event)"
-        (dblclick)="lock.swallow($event)"
-        (contextmenu)="lock.swallow($event)"
-        (touchstart)="lock.swallow($event)"
-        (touchmove)="lock.swallow($event)"
-        (wheel)="lock.swallow($event)"
-    ></div>
-    @if (lock.hint()) {
-        <div class="player-shell__lock-hint">
-            <button
-                type="button"
-                class="player-shell__lock-round"
-                data-testid="inline-player-unlock"
-                [attr.aria-label]="
-                    'PORTALS.INLINE_PLAYER_LOCK.UNLOCK' | translate
-                "
-                (click)="onUnlock()"
-            >
-                <svg
-                    class="player-shell__lock-icon"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    focusable="false"
-                >
-                    <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
-                    <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" />
-                </svg>
-            </button>
-            <span class="player-shell__lock-word">
-                {{ 'PORTALS.INLINE_PLAYER_LOCK.LOCKED' | translate }}
-            </span>
-            <span class="player-shell__lock-help">
-                {{ 'PORTALS.INLINE_PLAYER_LOCK.HINT' | translate }}
-            </span>
-        </div>
-    }
-</ng-template>
-
-<!-- In fullscreen on a phone (inline-player-fullscreen.ts): made in
-     #lockAnchor, laid into the fullscreen element. One root, so whatever
-     changes inside stays inside. Unlocked: the button by the controls'
-     corner, fading with them; locked: the layer and its round. -->
-<ng-template #fullscreenLock>
-    <div
-        class="player-shell__fullscreen-lock"
-        [class.player-shell__fullscreen-lock--locked]="lock.locked()"
-    >
-        @if (lock.locked()) {
-            <ng-container [ngTemplateOutlet]="lockLayer" />
-        } @else if (lock.available()) {
-            <div
-                class="player-shell__fullscreen-top"
-                [class.player-shell__fullscreen-top--hidden]="
-                    !phone.chrome().visible
-                "
-                [style.--controls-corner-buttons]="phone.chrome().cornerButtons"
-            >
-                <div class="player-shell__phone-corner">
-                    <ng-container [ngTemplateOutlet]="lockButton" />
-                </div>
-            </div>
-        }
-    </div>
-</ng-template>
-<ng-container #lockAnchor />

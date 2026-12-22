@@ -2,7 +2,6 @@ import type { Locator, Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './fixtures';
-import { importPlaylist } from './player-settings-panel.fixture';
 
 /**
  * The audit found the unsaved-changes actions wrapping in most locales.
@@ -93,9 +92,7 @@ async function openUnsavedDialog(page: Page, locale: Locale): Promise<Locator> {
     await page.locator('[data-test-id="cover-size-large"]').click();
     await expect(page.locator('[data-test-id="settings-trial"]')).toBeVisible();
 
-    // The rail's Dashboard link stays visible in the phone top bar. It is a
-    // link only once an account exists (3B-BIENVENUE-MAQUETTE greys it before):
-    // each test imports one first (startWithAccount).
+    // The rail's Dashboard link stays visible in the phone top bar.
     await page
         .getByRole('navigation')
         .locator('a[href$="/workspace/dashboard"]')
@@ -137,16 +134,6 @@ async function measureActions(dialog: Locator): Promise<ActionRow> {
     });
 }
 
-/** « Cancel », then the staged size given back: the next round asks anew. */
-async function giveBack(page: Page, dialog: Locator) {
-    await dialog.locator('[data-test-id="unsaved-dialog-stay"]').click();
-    await expect(dialog).toBeHidden();
-    await page.locator('[data-test-id="discard-settings"]').click();
-    await expect(page.locator('[data-test-id="settings-trial"]')).toHaveCount(
-        0
-    );
-}
-
 function expectReadableLabels(row: ActionRow) {
     expect(row.buttons.map((button) => button.testId)).toEqual([
         'unsaved-dialog-stay',
@@ -161,55 +148,38 @@ function expectReadableLabels(row: ActionRow) {
     }
 }
 
-/**
- * Hugo's app always has an account. Without one the bar's screens are greyed,
- * not links (3B-BIENVENUE-MAQUETTE, 4 Dec 2026), and the only way out of the
- * settings is the brand, hidden on a phone: red since then
- * (3R-E2E-WEB-REGLAGES-SANS-COMPTE). A one-channel M3U text, no server.
- */
-async function startWithAccount(page: Page) {
-    await importPlaylist(page);
-    await expect(
-        page.getByRole('navigation').locator('a[href$="/workspace/dashboard"]')
-    ).toHaveCount(1);
-}
-
 test.describe('Settings unsaved-changes dialog layout', () => {
-    test('@settings @web the unsaved-changes actions keep one row in English and French, and stack full width on a phone', async ({
-        page,
-    }) => {
-        test.setTimeout(120_000);
-        await startWithAccount(page);
-        await openSettings(page);
-        for (const locale of LOCALES) {
-            await test.step(`the actions keep one row (${locale})`, async () => {
-                await useLanguage(page, locale);
-                await page
-                    .locator('[data-test-id="settings-section-appearance"]')
-                    .click();
-                const dialog = await openUnsavedDialog(page, locale);
+    for (const locale of LOCALES) {
+        test(`@settings @web keeps the actions on one row (${locale})`, async ({
+            page,
+        }) => {
+            await page.goto('/');
+            await openSettings(page);
+            await useLanguage(page, locale);
+            await page
+                .locator('[data-test-id="settings-section-appearance"]')
+                .click();
+            const dialog = await openUnsavedDialog(page, locale);
 
-                const row = await measureActions(dialog);
-                expectReadableLabels(row);
-                const [first] = row.buttons;
-                for (const button of row.buttons) {
-                    expect(
-                        Math.abs(button.top - first.top),
-                        `${button.testId} left the row`
-                    ).toBeLessThanOrEqual(1);
-                }
+            const row = await measureActions(dialog);
+            expectReadableLabels(row);
+            const [first] = row.buttons;
+            for (const button of row.buttons) {
+                expect(
+                    Math.abs(button.top - first.top),
+                    `${button.testId} left the row`
+                ).toBeLessThanOrEqual(1);
+            }
+        });
+    }
 
-                await giveBack(page, dialog);
-                // General again, where the language is picked.
-                await page
-                    .locator('[data-test-id="settings-section-general"]')
-                    .click();
-            });
-        }
-
-        // In French, kept by the last round.
-        const locale = 'fr';
-        await test.step('the actions stack full width on a phone', async () => {
+    for (const locale of ['fr'] as const) {
+        test(`@settings @web stacks the actions full width on a phone (${locale})`, async ({
+            page,
+        }) => {
+            await page.goto('/');
+            await openSettings(page);
+            await useLanguage(page, locale);
             await page
                 .locator('[data-test-id="settings-section-appearance"]')
                 .click();
@@ -233,5 +203,5 @@ test.describe('Settings unsaved-changes dialog layout', () => {
                 }
             });
         });
-    });
+    }
 });

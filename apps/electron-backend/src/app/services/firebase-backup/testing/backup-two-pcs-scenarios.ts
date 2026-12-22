@@ -7,20 +7,31 @@
  * app: its items written by the app's own operations, the service built as
  * `firebase-backup.events.ts` builds it (a sealing box in place of
  * `safeStorage`, the client sent to the fake's addresses, given in
- * `TWO_PCS_FIREBASE`), then stopped by `flushBeforeQuit` and the base closed
- * (`backup-two-pcs-harness.ts`). It prints what it saw as JSON after
- * `RESULT`; `backup-two-pcs.sqlite.spec.ts` checks it. No log ever holds an
- * address, a login or a password: the errors' name and code only.
+ * `TWO_PCS_FIREBASE`), then stopped by `flushBeforeQuit` and the base closed.
+ * It prints what it saw as JSON after `RESULT`; `backup-two-pcs.sqlite.spec.ts`
+ * checks it. No log ever holds an address, a login or a password: the errors'
+ * name and code only.
  */
+import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import {
+    closeDatabase,
+    getDatabase,
+    initDatabase,
     readBackupLists,
     readBackupMarks,
     readMirroredAppSettings,
 } from '@iptvnator/shared/database';
+import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
 import * as schema from '@iptvnator/shared/database/schema';
-import { HEARD_FRENCH_PREFIX } from '@iptvnator/shared/interfaces';
 import {
+    HEARD_FRENCH_PREFIX,
+    Theme,
+    type FirebaseBackupSignIn,
+    type FirebaseBackupStatus,
+} from '@iptvnator/shared/interfaces';
+import {
+    registerContentLanguageFunctions,
     reloadHeardFrenchOnNextRead,
     setFrenchContentOnlyFilter,
 } from '../../../database/content-language-filter';
@@ -36,24 +47,34 @@ import {
     film,
 } from '../../../database/operations/testing/xtream-catalog-sync-fixtures';
 import { syncXtreamCatalog } from '../../../database/operations/xtream-catalog-sync';
-import { signalCatalogImported } from '../../catalog-imported-signal';
-import { keepListsForBackup } from '../backup-lists-mirror';
-import { keepAppSettingsForBackup } from '../backup-settings-mirror';
 import {
-    count,
-    markKinds,
-    mirror,
-    pause,
-    runTwoPcsStep,
-    settled,
-    signIn,
-    type Pc,
-} from './backup-two-pcs-harness';
+    onCatalogImported,
+    signalCatalogImported,
+} from '../../catalog-imported-signal';
+import { backupBaseOfDrizzle } from '../backup-base';
+import { BackupConfigStore } from '../backup-config';
+import type { SecretBox } from '../backup-crypto';
+import { keepListsForBackup } from '../backup-lists-mirror';
+import { FirebaseBackupService } from '../backup-service';
+import {
+    keepAppSettingsForBackup,
+    sqliteOfDrizzle,
+} from '../backup-settings-mirror';
+import {
+    FirebaseRestClient,
+    type FirebaseProjectConfig,
+} from '../firebase-rest-client';
 
+/** Before the JSON on stdout (the spec has the same). */
+const RESULT = '@@two-pcs@@';
+const BACKUP_FILE = 'firebase-backup.json';
 const ACCOUNT = 'two-pcs-account';
+const EMAIL = 'hugo.two.pcs@example.test';
+const PASSWORD = 'Deux-PC-Sauvegarde-42';
 const HEARD = 701;
 const HIDDEN = 8;
 const FAVORITE = 901;
+const MUTED = { [`aurora-muted-titles-${ACCOUNT}-live`]: '[5001]' };
 const HOME_HIDDEN = JSON.stringify([`${ACCOUNT}|movie|801|1764800000`]);
 /** The account's catalog, as its provider gives it to both PCs. */
 const CATEGORIES = [
@@ -66,6 +87,116 @@ const FILMS = [
     film(801, HIDDEN, 'FR - Synthetic Fear'),
     film(FAVORITE, 9, 'FR - Le Grand Voyage'),
 ];
+
+const HEAD = Buffer.from('sealed:');
+const flip = (data: Buffer): Buffer =>
+    Buffer.from(data.map((byte) => byte ^ 0x5a));
+/** `safeStorage` as `firebase-backup.events.spec.ts` stands it in. */
+const BOX: SecretBox = {
+    isEncryptionAvailable: () => true,
+    encryptString: (text) =>
+        Buffer.concat([HEAD, flip(Buffer.from(text, 'utf8'))]),
+    decryptString: (data) => {
+        if (!data.subarray(0, HEAD.length).equals(HEAD))
+            throw new Error('Error while decrypting the ciphertext');
+        return flip(data.subarray(HEAD.length)).toString('utf8');
+    },
+};
+
+/** Never a token, a key or a password: the error's name and code only. */
+function log(message: string, error?: unknown): void {
+    const code =
+        typeof error === 'object' && error !== null && 'code' in error
+            ? String((error as { code: unknown }).code)
+            : '';
+    const name = error instanceof Error ? error.name : '';
+    process.stderr.write(`[two-pcs] ${message} ${name} ${code}\n`);
+}
+
+const mirror = { database: getDatabase, log };
+const pause = (ms: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function fakeFirebase(): FirebaseProjectConfig {
+    const raw = process.env['TWO_PCS_FIREBASE'];
+    if (!raw) throw new Error('no fake Firebase');
+    return JSON.parse(raw) as FirebaseProjectConfig;
+}
+
+const signIn = (create: boolean): FirebaseBackupSignIn => {
+    const { apiKey, databaseUrl } = fakeFirebase();
+    return { apiKey, databaseUrl, email: EMAIL, password: PASSWORD, create };
+};
+
+interface Pc {
+    readonly db: AppDatabase;
+    readonly sqlite: NonNullable<ReturnType<typeof sqliteOfDrizzle>>;
+    readonly service: FirebaseBackupService;
+    readonly unlisten: () => void;
+}
+
+/** The base, then the service as the app builds it (`firebase-backup.events.ts:115-133`). */
+async function openPc(): Promise<Pc> {
+    const db = (await initDatabase()) as AppDatabase;
+    const sqlite = sqliteOfDrizzle(db);
+    if (sqlite === null) throw new Error('no SQLite connection');
+    // The worker's filter: what « Aussi en français » reads.
+    registerContentLanguageFunctions(sqlite);
+    const { identityUrl, tokenUrl } = fakeFirebase();
+    const service = new FirebaseBackupService({
+        store: new BackupConfigStore({
+            filePath: join(getIptvnatorDataRoot(), BACKUP_FILE),
+            box: BOX,
+        }),
+        createClient: (project) =>
+            new FirebaseRestClient({ ...project, identityUrl, tokenUrl }),
+        base: async () =>
+            backupBaseOfDrizzle(await getDatabase(), undefined, () =>
+                // What the worker does on `DB_RELOAD_HEARD_FRENCH`.
+                reloadHeardFrenchOnNextRead()
+            ),
+        log,
+    });
+    const unlisten = onCatalogImported(() => service.catalogImported());
+    return { db, sqlite, service, unlisten };
+}
+
+/** The app's quit: the last send, the engine stopped, the base closed. */
+async function closePc(pc: Pc): Promise<void> {
+    try {
+        await (pc.service.flushBeforeQuit() ?? Promise.resolve());
+    } finally {
+        pc.service.stop();
+        pc.unlisten();
+        closeDatabase();
+    }
+}
+
+/** Until the engine is `ready` (its read-back and check done, no send running). */
+async function settled(
+    pc: Pc,
+    limitMs = 60_000
+): Promise<FirebaseBackupStatus> {
+    const end = Date.now() + limitMs;
+    for (;;) {
+        const status = pc.service.status();
+        if (status.state === 'ready') return status;
+        if (Date.now() > end)
+            throw new Error(`not ready: ${status.state} ${status.lastError}`);
+        await pause(50);
+    }
+}
+
+const count = (pc: Pc, table: string): number =>
+    (
+        pc.sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as {
+            n: number;
+        }
+    ).n;
+
+/** The kinds waiting in the PC's queue, oldest first. */
+const markKinds = (pc: Pc): string[] =>
+    readBackupMarks(pc.sqlite, 10_000).map((mark) => mark.kind);
 
 async function rowId(
     db: AppDatabase,
@@ -131,8 +262,8 @@ async function keepOnA(pc: Pc): Promise<void> {
         true,
         true
     );
-    await keepAppSettingsForBackup(mirror, { coverSize: 'small' });
-    await keepListsForBackup(mirror, { homeHidden: HOME_HIDDEN });
+    await keepAppSettingsForBackup(mirror, { theme: Theme.DarkTheme });
+    await keepListsForBackup(mirror, { muted: MUTED, homeHidden: HOME_HIDDEN });
 }
 
 /** What the PC shows of the items, as the windows read them. */
@@ -186,7 +317,8 @@ async function stateOf(pc: Pc) {
             shown === undefined
                 ? []
                 : Object.keys(JSON.parse(shown.value) as object),
-        coverSize: readMirroredAppSettings(sqlite)['coverSize'] ?? null,
+        theme: readMirroredAppSettings(sqlite)['theme'] ?? null,
+        muted: lists.muted ?? null,
         homeHidden: lists.homeHidden ?? null,
         hiddenCategories: hidden.map((row) => row.xtreamId),
         alsoInFrench: also === null ? null : also.name,
@@ -242,9 +374,9 @@ const STEPS: Record<string, (pc: Pc) => Promise<unknown>> = {
             pendingAfterSend: readBackupMarks(pc.sqlite, 10_000).length,
         };
     },
-    /** A's cover size changed here after the send, then « Restaurer ». */
+    /** A's theme changed here after the send, then « Restaurer ». */
     'a-restores': async (pc) => {
-        await keepAppSettingsForBackup(mirror, { coverSize: 'large' });
+        await keepAppSettingsForBackup(mirror, { theme: Theme.LightTheme });
         const pendingBefore = readBackupMarks(pc.sqlite, 10_000).length;
         const restore = await pc.service.restore();
         await settled(pc);
@@ -267,4 +399,27 @@ const STEPS: Record<string, (pc: Pc) => Promise<unknown>> = {
     },
 };
 
-runTwoPcsStep(STEPS);
+async function main(): Promise<void> {
+    if (!process.env['IPTVNATOR_E2E_DATA_DIR']) throw new Error('no data dir');
+    console.log = () => undefined;
+    const step = STEPS[process.argv[2] ?? ''];
+    if (!step) throw new Error(`unknown step ${process.argv[2]}`);
+    const pc = await openPc();
+    let seen: unknown;
+    try {
+        seen = await step(pc);
+    } finally {
+        await closePc(pc);
+    }
+    // Ended at once: no socket the fetches kept open holds the process.
+    process.stdout.write(`${RESULT}${JSON.stringify(seen)}\n`, () =>
+        process.exit(0)
+    );
+}
+
+main().catch((error: unknown) => {
+    log('the step failed', error);
+    process.stderr.write(`${error instanceof Error ? error.message : ''}\n`);
+    closeDatabase();
+    process.exit(1);
+});

@@ -6,8 +6,10 @@ import {
     launchElectronApp,
     openSettings,
     openSettingsSection,
+    setSwitch,
     test,
 } from './electron-test-fixtures';
+import { applyTheme } from './theme-contrast';
 
 const epgFixtureXml = `<?xml version="1.0" encoding="UTF-8"?>
 <tv>
@@ -19,6 +21,17 @@ const epgFixtureXml = `<?xml version="1.0" encoding="UTF-8"?>
   </programme>
 </tv>
 `;
+
+/** An update the main process would announce; the card shows it as is. */
+const availableUpdateStatus = {
+    status: 'available',
+    currentVersion: '0.0.0-e2e',
+    latestVersion: '9.9.9',
+    supportedSelfUpdate: true,
+    manualDownloadUrl: 'https://example.invalid/releases',
+    channel: 'stable',
+    installedChannel: 'stable',
+};
 
 /** The surface, hairline and corner of a framed element. */
 async function frame(locator: Locator) {
@@ -102,264 +115,348 @@ async function systemVariable(page: Page, name: string): Promise<string> {
 }
 
 test.describe('Theme tokens', () => {
-    test('@theme @electron Aurora declares Material system variables and applies its token overrides, tints destructive actions, and frames its toasts as its dialogs', async ({
+    test('@theme @electron declares Material system variables and applies app token overrides in both themes', async ({
         dataDir,
     }) => {
-        test.setTimeout(120_000);
-        const epgServer = await createMutableTextServer(epgFixtureXml, {
-            contentType: 'application/xml; charset=utf-8',
-            resourcePath: '/guide.xml',
-        });
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
             await openSettings(page);
 
-            await openSettingsSection(page, 'general');
+            const surfaces: Record<string, string> = {};
+            for (const theme of ['light', 'dark'] as const) {
+                await applyTheme(page, theme);
 
-            // The legacy define-theme config never emits these; app
-            // styles that read them used to resolve to nothing.
-            for (const variable of [
-                '--mat-sys-surface',
-                '--mat-sys-on-surface',
-                '--mat-sys-outline-variant',
-                '--mat-sys-error',
-                '--mat-sys-corner-medium',
-                '--mat-sys-body-medium',
-            ]) {
-                expect(
-                    await systemVariable(page, variable),
-                    `${variable} in Aurora`
-                ).not.toBe('');
-            }
+                // The legacy define-theme config never emits these; app
+                // styles that read them used to resolve to nothing.
+                for (const variable of [
+                    '--mat-sys-surface',
+                    '--mat-sys-on-surface',
+                    '--mat-sys-outline-variant',
+                    '--mat-sys-error',
+                    '--mat-sys-corner-medium',
+                    '--mat-sys-body-medium',
+                ]) {
+                    expect(
+                        await systemVariable(page, variable),
+                        `${variable} in ${theme} theme`
+                    ).not.toBe('');
+                }
+                surfaces[theme] = await systemVariable(
+                    page,
+                    '--mat-sys-surface'
+                );
 
-            // The dark surface belongs to the app host. A component that
-            // carries `dark-theme` for its tokens (the diagnostic's
-            // alternative sources) keeps its own.
-            const backgrounds = await page.evaluate(() => {
-                const nested = document.createElement('div');
-                nested.className = 'dark-theme';
-                nested.style.background = 'rgb(22, 27, 36)';
-                document.body.appendChild(nested);
-                const result = {
-                    nested: getComputedStyle(nested).backgroundColor,
-                    body: getComputedStyle(document.body).backgroundColor,
-                };
-                nested.remove();
-                return result;
-            });
-            expect(backgrounds.nested, 'nested in Aurora').toBe(
-                'rgb(22, 27, 36)'
-            );
-            expect(backgrounds.body).toBe(
-                await resolveColor(page, 'var(--mat-sys-surface)')
-            );
-
-            // Form-field overrides must reach Material's --mat-* tokens
-            // (the retired --mdc-* names were ignored): the outline takes
-            // the app's 10px shape instead of the 4px M3 default. A
-            // typed field draws its own line (`_text-field.scss`): the
-            // settings selects keep Material's.
-            const outline = page
-                .locator(
-                    'mat-form-field.mat-form-field-appearance-outline:has(mat-select) .mdc-notched-outline__leading'
-                )
-                .first();
-            await expect(outline).toBeVisible();
-            await expect
-                .poll(() =>
-                    outline.evaluate(
-                        (el) => getComputedStyle(el).borderTopLeftRadius
-                    )
-                )
-                .toBe('10px');
-            // The outline is the field's only boundary (WCAG 1.4.11).
-            await expect
-                .poll(
-                    () =>
-                        outlineContrast(outline, '.mat-mdc-text-field-wrapper'),
-                    'field outline contrast in Aurora'
-                )
-                .toBeGreaterThanOrEqual(3);
-
-            // Material renders a floated label at 75% of the field's
-            // text; the name over a typed field (`_text-field.scss`) must
-            // stay legible, in use or not. A row title names the settings
-            // selects and the TMDB key: the Firebase fields, side by
-            // side, keep their own.
-            await openSettingsSection(page, 'backup');
-            const field = page
-                .locator('#firebase-backup mat-form-field')
-                .first();
-            const name = field.locator('.mdc-floating-label');
-            const nameSize = () =>
-                name.evaluate((el) => {
-                    const style = getComputedStyle(el);
-                    const scale = new DOMMatrixReadOnly(style.transform).a;
-                    return parseFloat(style.fontSize) * scale;
-                });
-            await expect(name).toBeVisible();
-            await expect
-                .poll(nameSize, 'field name size in Aurora')
-                .toBeGreaterThanOrEqual(11);
-            await field.locator('input').focus();
-            await expect(name).toHaveClass(/mdc-floating-label--float-above/);
-            await expect
-                .poll(nameSize, 'name in use in Aurora')
-                .toBeGreaterThanOrEqual(11);
-
-            // The typography tokens carry the font stack through
-            // --app-font-family. A dangling var() voids the whole `font`
-            // shorthand; body text would still inherit the same family,
-            // so check the token's own size and weight.
-            expect(
-                await page.evaluate(() => {
-                    const probe = document.createElement('span');
-                    probe.style.font = 'var(--mat-sys-label-small)';
-                    document.body.appendChild(probe);
-                    const style = getComputedStyle(probe);
-                    const font = {
-                        family: style.fontFamily,
-                        size: Math.round(parseFloat(style.fontSize)),
-                        weight: style.fontWeight,
+                // The dark surface belongs to the app host. Components that
+                // carry `dark-theme` for its tokens (the fullscreen channel
+                // panel, the diagnostic's alternative sources) keep their own.
+                const backgrounds = await page.evaluate(() => {
+                    const nested = document.createElement('div');
+                    nested.className = 'dark-theme';
+                    nested.style.background = 'rgb(22, 27, 36)';
+                    document.body.appendChild(nested);
+                    const result = {
+                        nested: getComputedStyle(nested).backgroundColor,
+                        body: getComputedStyle(document.body).backgroundColor,
                     };
-                    probe.remove();
-                    return font;
-                }),
-                'label-small typography in Aurora'
-            ).toEqual({
-                family: expect.stringMatching(/^"?Familjen Grotesk"?,/),
-                size: 11,
-                weight: '500',
-            });
+                    nested.remove();
+                    return result;
+                });
+                expect(backgrounds.nested, `nested in ${theme} theme`).toBe(
+                    'rgb(22, 27, 36)'
+                );
+                if (theme === 'dark') {
+                    expect(backgrounds.body).toBe(
+                        await resolveColor(page, 'var(--mat-sys-surface)')
+                    );
+                }
 
-            // Destructive actions name the action and use the danger tint.
-            await openSettingsSection(page, 'epg');
-
-            const dangerText = await resolveColor(
-                page,
-                'var(--app-danger-text)'
-            );
-            const dangerSurface = await resolveColor(
-                page,
-                'var(--app-danger-surface)',
-                'backgroundColor'
-            );
-            const trigger = page.getByRole('button', {
-                name: 'Clear EPG data',
-                exact: true,
-            });
-            // The `warn` color input was a no-op with M3: the trigger
-            // rendered in the primary color. The kit draws a destructive
-            // button as a red tint, never a solid error fill, and the
-            // outlined trigger carries the same tint as a filled one.
-            await expect
-                .poll(() =>
-                    trigger.evaluate((el) => getComputedStyle(el).color)
-                )
-                .toBe(dangerText);
-            await expect
-                .poll(() =>
-                    trigger.evaluate(
-                        (el) => getComputedStyle(el).backgroundColor
+                // Form-field overrides must reach Material's --mat-* tokens
+                // (the retired --mdc-* names were ignored): the outline takes
+                // the app's 10px shape instead of the 4px M3 default.
+                const outline = page
+                    .locator(
+                        'mat-form-field.mat-form-field-appearance-outline .mdc-notched-outline__leading'
                     )
-                )
-                .toBe(dangerSurface);
-            await trigger.click();
-
-            const dialog = page.locator('mat-dialog-container');
-            await expect(dialog).toBeVisible();
-            await expect(
-                dialog.getByRole('button', { name: 'Yes' })
-            ).toHaveCount(0);
-            const confirm = dialog.getByTestId('confirm-dialog-confirm');
-            await expect(confirm).toHaveText('Clear EPG data');
-            await expect(confirm).toHaveClass(/app-destructive-button/);
-            await expect
-                .poll(() =>
-                    confirm.evaluate(
-                        (el) => getComputedStyle(el).backgroundColor
+                    .first();
+                await expect(outline).toBeVisible();
+                await expect
+                    .poll(() =>
+                        outline.evaluate(
+                            (el) => getComputedStyle(el).borderTopLeftRadius
+                        )
                     )
-                )
-                .toBe(dangerSurface);
-            await expect
-                .poll(() =>
-                    confirm.evaluate((el) => getComputedStyle(el).color)
-                )
-                .toBe(dangerText);
+                    .toBe('10px');
+                // The outline is the field's only boundary (WCAG 1.4.11).
+                expect(
+                    await outlineContrast(
+                        outline,
+                        '.mat-mdc-text-field-wrapper'
+                    ),
+                    `field outline contrast in ${theme} theme`
+                ).toBeGreaterThanOrEqual(3);
 
-            await dialog
-                .getByRole('button', { name: 'Cancel', exact: true })
-                .click();
-            await expect(dialog).toBeHidden();
+                // A floated label inherits the field's text size and renders
+                // at 75% of it; it must stay legible. The settings selects
+                // have no floating label any more (the row title names
+                // them): the TMDB key field keeps one, and focusing it floats
+                // the label. (The recording folder field that carried this
+                // check left Aurora with the recordings, C125.)
+                await openSettingsSection(page, 'tmdb');
+                await setSwitch(
+                    page.getByTestId('tmdb-enabled').getByRole('switch'),
+                    true
+                );
+                await page.getByTestId('tmdb-api-key').focus();
+                const floated = page
+                    .locator('mat-form-field .mdc-floating-label--float-above')
+                    .first();
+                await expect(floated).toBeVisible();
+                expect(
+                    await floated.evaluate((el) => {
+                        const style = getComputedStyle(el);
+                        const scale = new DOMMatrixReadOnly(style.transform).a;
+                        return parseFloat(style.fontSize) * scale;
+                    }),
+                    `floated label size in ${theme} theme`
+                ).toBeGreaterThanOrEqual(11);
 
-            await expectSharedFrame(page, epgServer.resourceUrl);
+                // The typography tokens carry the font stack through
+                // --app-font-family. A dangling var() voids the whole `font`
+                // shorthand; body text would still inherit the same family,
+                // so check the token's own size and weight.
+                expect(
+                    await page.evaluate(() => {
+                        const probe = document.createElement('span');
+                        probe.style.font = 'var(--mat-sys-label-small)';
+                        document.body.appendChild(probe);
+                        const style = getComputedStyle(probe);
+                        const font = {
+                            family: style.fontFamily,
+                            size: Math.round(parseFloat(style.fontSize)),
+                            weight: style.fontWeight,
+                        };
+                        probe.remove();
+                        return font;
+                    }),
+                    `label-small typography in ${theme} theme`
+                ).toEqual({
+                    family: expect.stringMatching(/^"?DM Sans"?,/),
+                    size: 11,
+                    weight: '500',
+                });
+            }
+            expect(surfaces['light']).not.toBe(surfaces['dark']);
         } finally {
             await closeElectronApp(app);
+        }
+    });
+
+    test('@theme @electron destructive actions name the action and use the danger tint', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await openSettings(page);
+            await openSettingsSection(page, 'epg');
+
+            for (const theme of ['light', 'dark'] as const) {
+                await applyTheme(page, theme);
+                const dangerText = await resolveColor(
+                    page,
+                    'var(--app-danger-text)'
+                );
+                const dangerSurface = await resolveColor(
+                    page,
+                    'var(--app-danger-surface)',
+                    'backgroundColor'
+                );
+                const trigger = page.getByRole('button', {
+                    name: 'Clear EPG data',
+                    exact: true,
+                });
+                // The `warn` color input was a no-op with M3: the trigger
+                // rendered in the primary color. The kit draws a destructive
+                // button as a red tint, never a solid error fill, and the
+                // outlined trigger carries the same tint as a filled one.
+                await expect
+                    .poll(() =>
+                        trigger.evaluate((el) => getComputedStyle(el).color)
+                    )
+                    .toBe(dangerText);
+                await expect
+                    .poll(() =>
+                        trigger.evaluate(
+                            (el) => getComputedStyle(el).backgroundColor
+                        )
+                    )
+                    .toBe(dangerSurface);
+                await trigger.click();
+
+                const dialog = page.locator('mat-dialog-container');
+                await expect(dialog).toBeVisible();
+                await expect(
+                    dialog.getByRole('button', { name: 'Yes' })
+                ).toHaveCount(0);
+                const confirm = dialog.getByTestId('confirm-dialog-confirm');
+                await expect(confirm).toHaveText('Clear EPG data');
+                await expect(confirm).toHaveClass(/app-destructive-button/);
+                await expect
+                    .poll(() =>
+                        confirm.evaluate(
+                            (el) => getComputedStyle(el).backgroundColor
+                        )
+                    )
+                    .toBe(dangerSurface);
+                await expect
+                    .poll(() =>
+                        confirm.evaluate((el) => getComputedStyle(el).color)
+                    )
+                    .toBe(dangerText);
+
+                await dialog
+                    .getByRole('button', { name: 'Cancel', exact: true })
+                    .click();
+                await expect(dialog).toBeHidden();
+            }
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('@theme @electron floating panels and toasts share the dialog frame in both themes', async ({
+        dataDir,
+    }) => {
+        const epgServer = await createMutableTextServer(epgFixtureXml, {
+            contentType: 'application/xml; charset=utf-8',
+            resourcePath: '/guide.xml',
+        });
+        try {
+            await withFloatingSurfaces(dataDir, epgServer.resourceUrl);
+        } finally {
             await epgServer.close();
         }
     });
 });
 
 /**
- * With one guide source typed in Settings → EPG, already open: the dialog and
- * the toast it leaves behind share the same frame.
+ * Launches the app with one guide source, shows the update notification and
+ * measures both floating panels, the dialog and a toast in both themes.
  */
-async function expectSharedFrame(page: Page, guideUrl: string): Promise<void> {
-    await page.getByRole('button', { name: 'Add EPG source' }).click();
-    await page.locator('.epg-source-row input').first().fill(guideUrl);
+async function withFloatingSurfaces(
+    dataDir: string,
+    guideUrl: string
+): Promise<void> {
+    const app = await launchElectronApp(dataDir);
+    const page = app.mainWindow;
+    try {
+        await openSettings(page);
+        await openSettingsSection(page, 'epg');
+        await page.getByRole('button', { name: 'Add EPG source' }).click();
+        await page.locator('.epg-source-row input').first().fill(guideUrl);
+        const panel = page.locator('.epg-progress-panel');
+        // A completed import leaves the panel five seconds later, so
+        // each theme imports the source again right before measuring.
+        const importGuide = async () => {
+            await page.getByTestId('epg-source-refresh').click();
+            await expect(
+                panel.locator('.import-item.status-complete')
+            ).toBeVisible();
+        };
 
-    // The old app's box and toast (`_theme-palettes.scss`): the same
-    // surface and line, each its own corner.
-    const surface = await resolveColor(
-        page,
-        'var(--app-dialog-bg)',
-        'backgroundColor'
-    );
-    const hairline = await resolveColor(page, 'var(--app-dialog-edge)');
+        // Aurora has no automatic updates (Hugo #434, 16 Nov 2026): even an
+        // update pushed on IPTVnator's status channel shows no notification,
+        // since the preload no longer listens to it.
+        await app.electronApp.evaluate(({ BrowserWindow }, status) => {
+            for (const window of BrowserWindow.getAllWindows()) {
+                window.webContents.send('APP_UPDATE:STATUS_CHANGED', status);
+            }
+        }, availableUpdateStatus);
+        await expect(page.getByTestId('app-update-notification')).toHaveCount(
+            0
+        );
 
-    // The dialog, and the toast its confirmation leaves behind.
-    await page
-        .getByRole('button', {
-            name: 'Clear EPG data',
-            exact: true,
-        })
-        .click();
-    const dialogSurface = page.locator(
-        'mat-dialog-container .mat-mdc-dialog-surface'
-    );
-    await expect(dialogSurface).toBeVisible();
-    await expect
-        .poll(() => frame(dialogSurface), {
-            message: 'dialog frame in Aurora',
-        })
-        .toEqual({
-            background: surface,
-            border: hairline,
-            radius: '18px',
-        });
-    await page
-        .locator('mat-dialog-container')
-        .getByTestId('confirm-dialog-confirm')
-        .click();
+        for (const theme of ['light', 'dark'] as const) {
+            await applyTheme(page, theme);
+            await importGuide();
+            const surface = await resolveColor(
+                page,
+                'var(--app-widget-bg)',
+                'backgroundColor'
+            );
+            const hairline = await resolveColor(page, 'var(--app-line-strong)');
 
-    const toast = page.locator(
-        '.mat-mdc-snack-bar-container .mat-mdc-snackbar-surface'
-    );
-    await expect(toast).toBeVisible();
-    await expect
-        .poll(() => frame(toast), {
-            message: 'toast frame in Aurora',
-        })
-        .toEqual({
-            background: surface,
-            border: hairline,
-            radius: '9px',
-        });
-    expect(
-        await toast
-            .locator('.mdc-snackbar__label')
-            .evaluate((el) => getComputedStyle(el).fontSize)
-    ).toBe('13.5px');
-    await expect(toast).toBeHidden({ timeout: 10_000 });
+            // The floating panel: the dialog's surface, the menu's
+            // hairline, a 12px corner.
+            await expect
+                .poll(() => frame(panel), {
+                    message: `import panel frame in ${theme} theme`,
+                })
+                .toEqual({
+                    background: surface,
+                    border: hairline,
+                    radius: '12px',
+                });
+            // Header actions are the kit's 28px square ghost icon buttons.
+            await expect
+                .poll(() =>
+                    panel.locator('.dismiss-all-btn').evaluate((el) => {
+                        const style = getComputedStyle(el);
+                        return {
+                            width: style.width,
+                            radius: style.borderTopLeftRadius,
+                        };
+                    })
+                )
+                .toEqual({ width: '28px', radius: '8px' });
+
+            // The dialog the panels are measured against, and the toast
+            // its confirmation leaves behind.
+            await page
+                .getByRole('button', {
+                    name: 'Clear EPG data',
+                    exact: true,
+                })
+                .click();
+            const dialogSurface = page.locator(
+                'mat-dialog-container .mat-mdc-dialog-surface'
+            );
+            await expect(dialogSurface).toBeVisible();
+            expect(
+                await frame(dialogSurface),
+                `dialog frame in ${theme} theme`
+            ).toEqual({
+                background: surface,
+                border: hairline,
+                radius: '16px',
+            });
+            await page
+                .locator('mat-dialog-container')
+                .getByTestId('confirm-dialog-confirm')
+                .click();
+
+            const toast = page.locator(
+                '.mat-mdc-snack-bar-container .mat-mdc-snackbar-surface'
+            );
+            await expect(toast).toBeVisible();
+            await expect
+                .poll(() => frame(toast), {
+                    message: `toast frame in ${theme} theme`,
+                })
+                .toEqual({
+                    background: surface,
+                    border: hairline,
+                    radius: '10px',
+                });
+            expect(
+                await toast
+                    .locator('.mdc-snackbar__label')
+                    .evaluate((el) => getComputedStyle(el).fontSize)
+            ).toBe('13px');
+            await expect(toast).toBeHidden({ timeout: 10_000 });
+        }
+    } finally {
+        await closeElectronApp(app);
+    }
 }

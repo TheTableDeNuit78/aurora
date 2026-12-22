@@ -5,12 +5,6 @@
                 <app-html-video-player
                     [channel]="$any(channel)"
                     [audioCodec]="resolvedPlayback().audioCodec ?? null"
-                    [videoNalLengthSize]="
-                        resolvedPlayback().videoNalLengthSize ?? null
-                    "
-                    [knownDurationSeconds]="
-                        resolvedPlayback().knownDurationSeconds ?? null
-                    "
                     [fullscreenTarget]="fullscreenSurface"
                     [mediaTitle]="resolvedMediaTitle()"
                     [upNext]="upNext()"
@@ -45,13 +39,16 @@
         [diagnostic]="issue"
         [recommendations]="recommendations()"
         [playback]="resolvedPlayback()"
-        [isDesktop]="runtime.isElectron"
+        [supportsManagedExternalPlayers]="
+            runtime.supportsManagedExternalPlayers
+        "
         [playbackExternallyTransferable]="playbackExternallyTransferable()"
         [alternativeSources]="alternativeSources()"
         [accountInUse]="accountInUse()"
-        [providerSilent]="providerSilent()"
+        [externalStates]="externalRecoveryState()"
         [pending]="recoveryPending()"
         (retryRequested)="retryPlayback()"
+        (playerRequested)="requestRecommendedPlayer($event)"
         (alternativeSourceRequested)="alternativeSourceRequested.emit($event)"
         (sourceCheckRequested)="sourceCheckRequested.emit($event)"
     />

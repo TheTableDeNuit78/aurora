@@ -7,7 +7,6 @@
 import type Database from 'better-sqlite3';
 import {
     mirrorAppSettings,
-    mirrorAppSettingsAtStart,
     readMirroredAppSettings,
 } from '@iptvnator/shared/database';
 
@@ -43,28 +42,6 @@ export async function keepAppSettingsForBackup(
     } catch (error) {
         deps.log('the settings were not kept for the backup', error);
         return 0;
-    }
-}
-
-/**
- * C426 B: the window's settings at its start, kept — but a setting both PCs
- * share that the base read back from the other PC while the window was closed
- * is taken from the base (`mirrorAppSettingsAtStart`). What the window must
- * take; nothing when there is none — the window then loads nothing more —
- * or when the base cannot be read. Never throws.
- */
-export async function keepAppSettingsAtStart(
-    deps: BackupSettingsMirrorDeps,
-    settings: unknown
-): Promise<Record<string, unknown> | undefined> {
-    try {
-        const sqlite = sqliteOfDrizzle(await deps.database());
-        if (sqlite === null) return undefined;
-        const taken = mirrorAppSettingsAtStart(sqlite, settings);
-        return Object.keys(taken).length > 0 ? taken : undefined;
-    } catch (error) {
-        deps.log('the settings were not kept for the backup', error);
-        return undefined;
     }
 }
 

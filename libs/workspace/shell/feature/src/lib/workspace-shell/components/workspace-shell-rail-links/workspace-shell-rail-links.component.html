@@ -1,0 +1,29 @@
+<nav class="rail-links">
+    @for (link of links(); track railLinkKey(link)) {
+        <!-- The top bar writes every screen's name (Hugo's go of 17 Nov
+             2026, the old Aurora bar); phones keep the icon alone, with
+             its name as a tooltip. A link the bar cannot fit keeps its
+             place but is hidden (out of the tab order and the
+             accessibility tree too) and listed under "More". -->
+        <a
+            class="portal-rail-link nav-item"
+            [attr.data-rail-key]="railLinkKey(link)"
+            [class.is-overflowing]="overflowKeys().has(railLinkKey(link))"
+            [routerLink]="link.path"
+            [routerLinkActive]="activeClass()"
+            [routerLinkActiveOptions]="{ exact: link.exact ?? false }"
+            [matTooltip]="link.tooltip"
+            [matTooltipDisabled]="!compact()"
+            [matTooltipPosition]="'below'"
+            [attr.aria-label]="link.tooltip"
+            [attr.aria-current]="isActive(link) ? 'page' : null"
+            [class.active]="activeClass() === 'active' && isActive(link)"
+            [class.is-active]="activeClass() === 'is-active' && isActive(link)"
+        >
+            <mat-icon aria-hidden="true" [svgIcon]="resolveIcon(link)" />
+            <span class="portal-rail-link__label" aria-hidden="true">{{
+                link.tooltip
+            }}</span>
+        </a>
+    }
+</nav>

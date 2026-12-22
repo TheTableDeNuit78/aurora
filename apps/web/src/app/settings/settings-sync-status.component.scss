@@ -1,44 +1,49 @@
-@use './phone-box';
-
-// A dot and its words, as « Relié à ton PC » in the phone's mock-up
-// (phone-box): the colour says it at a glance, the sentence says what.
 :host {
     display: block;
     min-width: 0;
 }
-
-.sync-status {
+.sync-summary {
     display: flex;
-    flex: 1;
     align-items: center;
-    gap: 12px;
-    min-width: 0;
+    flex-wrap: wrap;
+    gap: 12px 20px;
 }
-
-.sync-status__dot {
-    @include phone-box.dot;
-}
-
-.sync-status--success .sync-status__dot {
-    background: var(--app-success-color);
-}
-
-.sync-status--error .sync-status__dot {
-    background: var(--app-danger-text);
-}
-
-.sync-status__body {
-    @include phone-box.body;
-}
-
-.sync-status__name {
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.35;
+.sync-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--app-hover-overlay);
+    color: var(--app-body-color);
+    font-size: 13px;
+    line-height: 1.45;
     overflow-wrap: anywhere;
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+        flex-shrink: 0;
+    }
 }
-
-.sync-status__time {
-    @include phone-box.sub;
-    font-variant-numeric: tabular-nums;
+.sync-status--success {
+    color: var(--app-success-color);
+    background: color-mix(in srgb, var(--app-success-color) 9%, transparent);
+}
+.sync-status--error {
+    color: var(--app-danger-text);
+    background: var(--app-danger-surface);
+}
+.sync-time {
+    display: grid;
+    gap: 2px;
+    color: var(--app-eyebrow-color);
+    font-size: 12px;
+    line-height: 1.5;
+    time {
+        color: var(--app-body-color);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+    }
 }

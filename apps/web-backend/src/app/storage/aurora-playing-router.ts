@@ -1,14 +1,8 @@
 import express, { Router } from 'express';
 import {
-    AURORA_PLAYING_DEVICE_PATTERN,
-    AURORA_PLAYING_EXCEPT_QUERY,
-    AURORA_PLAYING_MAX_STOPPED,
     AURORA_PLAYING_MAX_STREAMS,
     AURORA_PLAYING_MAX_URL,
-    AURORA_PLAYING_PC_DEVICE,
-    AURORA_PLAYING_STOPPED_MS,
     AURORA_PLAYING_TTL_MS,
-    type AuroraElsewhereStop,
     type AuroraPlayingState,
 } from '@iptvnator/shared/interfaces';
 import type { ServerStorage } from './server-storage';
@@ -21,36 +15,16 @@ const MAX_DEVICES = 16;
  * T3, step 5: what each device reads now, in memory only — never written to
  * the database, gone with the server — and each report a while
  * (`AURORA_PLAYING_TTL_MS`): a phone that dies stops counting by itself.
- *
- * C407 D (Hugo, 8 Dec 2026 at 13:04: « tu fais le D »): and what a device
- * SAID it stopped, a while (`AURORA_PLAYING_STOPPED_MS`) — the provider keeps
- * a closed stream's place ~5 min, which « Compte plein » then counts as
- * Hugo's own, as it does its own stops. Never a report that ran out: a phone
- * out of reach may still read. The PC's own stops come from its page
- * (`pcStops`, the same machine's clock), under `AURORA_PLAYING_PC_DEVICE`;
- * a reader leaves its own out (`?except=`), counting them itself.
- * 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2, C560 point 1 B, Hugo,
- * 16 Dec 2026 at 16:38: « 5 oui »): and what the PC reads now (`pcPlaying`,
- * from its page with its stops), as `pc` — for its phone's « Compte plein »
- * to say « ton PC »; never to the PC (`?except=pc`).
  */
 export function createAuroraPlayingRouter(
     storage: ServerStorage,
-    now: () => number = Date.now,
-    pcStops: () => readonly AuroraElsewhereStop[] = () => [],
-    pcPlaying: () => readonly string[] = () => []
+    now: () => number = Date.now
 ): Router {
     const router = Router();
     const json = express.json({ limit: '32kb' });
     const devices = new Map<string, { urls: string[]; until: number }>();
-    /**
-     * What devices said they stopped, oldest first, one per stop (this
-     * server's clock): the same film stopped twice held two places.
-     */
-    let stopped: { url: string; at: number; device: string }[] = [];
 
-    /** Everything kept now, or what `except` did not read nor stop. */
-    const state = (except?: string): AuroraPlayingState => {
+    const state = (): AuroraPlayingState => {
         const at = now();
         const urls = new Set<string>();
         let first: number | null = null;
@@ -59,41 +33,13 @@ export function createAuroraPlayingRouter(
                 devices.delete(device);
                 continue;
             }
-            if (device === except) continue;
             for (const url of report.urls) urls.add(url);
             first =
                 first === null ? report.until : Math.min(first, report.until);
         }
-        const fresh = (stop: { at: number }) =>
-            at - stop.at < AURORA_PLAYING_STOPPED_MS;
-        stopped = stopped.filter(fresh);
-        const stops = [
-            ...stopped.filter((stop) => stop.device !== except),
-            ...(except === AURORA_PLAYING_PC_DEVICE
-                ? []
-                : pcStops().filter(fresh)),
-        ]
-            // Oldest first, the newest kept when there are too many.
-            .sort((a, b) => a.at - b.at)
-            .slice(-AURORA_PLAYING_MAX_STOPPED);
-        const pc =
-            except === AURORA_PLAYING_PC_DEVICE
-                ? []
-                : [...new Set(pcPlaying())];
         return {
             urls: [...urls],
             expiresInMs: first === null ? null : first - at,
-            // None: the answer an older server gave.
-            ...(stops.length > 0
-                ? {
-                      stopped: stops.map((stop) => ({
-                          url: stop.url,
-                          agoMs: Math.max(0, at - stop.at),
-                      })),
-                  }
-                : {}),
-            // None: the PC reads nothing, or the answer an older server gave.
-            ...(pc.length > 0 ? { pc } : {}),
         };
     };
 
@@ -108,21 +54,13 @@ export function createAuroraPlayingRouter(
         next();
     });
 
-    router.get('/aurora/playing', (req, res) => {
-        const except = req.query[AURORA_PLAYING_EXCEPT_QUERY];
-        // Any text: one that is no device's name leaves nothing out.
-        res.json(state(typeof except === 'string' ? except : undefined));
+    router.get('/aurora/playing', (_req, res) => {
+        res.json(state());
     });
 
     router.put('/aurora/playing', json, (req, res) => {
         const { device, urls } = requireReport(req.body);
-        // The run-out ones leave first: their streams were never said stopped.
-        state();
-        const at = now();
-        for (const url of devices.get(device)?.urls ?? [])
-            if (!urls.includes(url)) stopped.push({ url, at, device });
-        // Full: the oldest go, the newest matter.
-        stopped = stopped.slice(-AURORA_PLAYING_MAX_STOPPED);
+        state(); // the run-out ones leave first
         if (!urls.length) devices.delete(device);
         else {
             if (!devices.has(device) && devices.size >= MAX_DEVICES)
@@ -131,7 +69,7 @@ export function createAuroraPlayingRouter(
                     'too_many_devices',
                     'Too many devices say they play.'
                 );
-            devices.set(device, { urls, until: at + AURORA_PLAYING_TTL_MS });
+            devices.set(device, { urls, until: now() + AURORA_PLAYING_TTL_MS });
         }
         res.json(state());
     });
@@ -148,12 +86,7 @@ function requireReport(body: unknown): { device: string; urls: string[] } {
         );
     const value = body as { device?: unknown; urls?: unknown } | undefined;
     const device = value?.device;
-    // The PC's name is its page's alone (C407 D): no report takes it.
-    if (
-        typeof device !== 'string' ||
-        !AURORA_PLAYING_DEVICE_PATTERN.test(device) ||
-        device === AURORA_PLAYING_PC_DEVICE
-    )
+    if (typeof device !== 'string' || !/^[\w-]{1,64}$/.test(device))
         throw invalid();
     if (
         !Array.isArray(value?.urls) ||

@@ -82,45 +82,12 @@ const OLD_ROW = JSON.stringify({
     'live:5': { f: true, v: 'french', n: 'TF1', t: 0 },
 });
 
-/** An older app's row, every key readable: a title not shown in it. */
-const OLD_READABLE_ROW = JSON.stringify({
-    'movie:1': { f: true, v: 'french', n: 'EN - Heat (1995)', t: 1 },
-    'movie:2': { f: false, v: 'other', n: 'EN - Alien (1979)', t: 2 },
-});
-
-/** An older app's row, every title French, with a key this app never writes. */
-const OLD_LIVE_ROW = JSON.stringify({
-    'movie:1': { f: true, v: 'french', n: 'EN - Heat (1995)', t: 1 },
-    'live:5': { f: true, v: 'french', n: 'TF1', t: 0 },
-});
-
-/** A row as this app writes it: the titles shown only. */
-const SHOWN_ROW = JSON.stringify({
-    'movie:1': { f: true, v: 'french', n: 'EN - Heat (1995)', t: 1 },
-    'movie:4': {
-        f: true,
-        v: 'unknown',
-        n: 'EN - Minimum Security (MULTI) (2026) (FR)',
-        t: 2,
-    },
-});
-
 const MIGRATION_BODY = `
     const db = open();
     const put = db.prepare('INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, ?)');
     put.run('aurora:heard-french:p1', ${JSON.stringify(OLD_ROW)}, '2026-12-01T00:00:00.000Z');
     put.run('aurora:heard-french:gone', ${JSON.stringify(OLD_ROW)}, '2026-12-01T00:00:00.000Z');
-    put.run('aurora:heard-french:gone-old', ${JSON.stringify(OLD_READABLE_ROW)}, '2026-12-01T00:00:00.000Z');
-    put.run('aurora:heard-french:gone-live', ${JSON.stringify(OLD_LIVE_ROW)}, '2026-12-01T00:00:00.000Z');
-    put.run('aurora:heard-french:gone-shown', ${JSON.stringify(SHOWN_ROW)}, '2026-12-03T00:00:00.000Z');
-    put.run('aurora:heard-french:gone-empty', '{}', '2026-12-03T00:00:00.000Z');
-    put.run('aurora:heard-french:gone-broken', 'not json', '2026-12-03T00:00:00.000Z');
     store.ensureHeardFrenchTable(db);
-    out.goneOldRow = row(db, 'gone-old')?.value ?? null;
-    out.goneLiveRow = row(db, 'gone-live')?.value ?? null;
-    out.goneShownRow = row(db, 'gone-shown')?.value ?? null;
-    out.goneEmptyRow = row(db, 'gone-empty')?.value ?? null;
-    out.goneBrokenRow = row(db, 'gone-broken')?.value ?? null;
     out.p1Rows = count(db, 'p1');
     out.p1Read = store.readHeardFrench(db, 'p1');
     out.p1Shown = shownKeys(db, 'p1');
@@ -158,22 +125,6 @@ const WRITE_BODY = `
     out.writeOnDeletedRows = count(db, 'p2');
 `;
 
-const COPIES_BODY = `
-    const db = open();
-    const copies = { 'movie:1': { n: 'NL - Heat (1995)', c: [[9, 'FR - Heat (1995)']] } };
-    const copiesRow = () => db.prepare('SELECT value FROM app_state WHERE key = ?').get('aurora:heard-french-copies:p1')?.value ?? null;
-    out.none = store.writeHeardFrenchCopies(db, 'p1', {});
-    out.noneRow = copiesRow();
-    out.first = store.writeHeardFrenchCopies(db, 'p1', copies);
-    out.firstRow = copiesRow();
-    const at = changes(db);
-    out.same = store.writeHeardFrenchCopies(db, 'p1', copies);
-    out.sameChanges = changes(db) - at;
-    out.gone = store.writeHeardFrenchCopies(db, 'p1', {});
-    out.goneRow = copiesRow();
-    out.goneAgain = store.writeHeardFrenchCopies(db, 'p1', {});
-`;
-
 describe('heard-french store (3R-ECOUTE-TOUT)', () => {
     it('reads a key as its type and id, and nothing else', () => {
         expect(heardFrenchRef('movie:12')).toEqual({
@@ -208,41 +159,13 @@ describe('heard-french store (3R-ECOUTE-TOUT)', () => {
         // The row keeps what the screens show: the French one, and the
         // unknown one whose name says French
         expect(out['p1Shown']).toEqual(['movie:1', 'movie:4']);
-        // An account no longer on this PC: an older app's row (every verdict)
-        // is left untouched
+        // An account no longer on this PC: its row is left untouched
         expect(out['goneRow']).toBe(OLD_ROW);
-        expect(out['goneOldRow']).toBe(OLD_READABLE_ROW);
-        expect(out['goneLiveRow']).toBe(OLD_LIVE_ROW);
         expect(out['goneRows']).toBe(0);
-        // 3R-HEARD-FRENCH-COMPTE-SUPPRIME: a row of the titles shown left by
-        // an account deleted goes (even empty); an unreadable one stays
-        expect(out['goneShownRow']).toBeNull();
-        expect(out['goneEmptyRow']).toBeNull();
-        expect(out['goneBrokenRow']).toBe('not json');
         // A second start changes nothing
         expect(out['secondStartMoved']).toBe(0);
         expect(out['secondStartChanges']).toBe(0);
         expect(out['secondStartRowSame']).toBe(true);
-    });
-
-    // Hugo, 20 Dec 2026 at 01:25: which French copies a title heard has.
-    it('writes the French copies only when they change, and no row for an account without one', () => {
-        const out = runOnSqlite<Out>(COPIES_BODY);
-        const value = JSON.stringify({
-            'movie:1': { n: 'NL - Heat (1995)', c: [[9, 'FR - Heat (1995)']] },
-        });
-        expect(out).toEqual({
-            none: null,
-            noneRow: null,
-            first: value,
-            firstRow: value,
-            same: null,
-            sameChanges: 0,
-            // The last copy gone is said once: the title comes back.
-            gone: '{}',
-            goneRow: '{}',
-            goneAgain: null,
-        });
     });
 
     it('writes a batch by title, the row only when the titles shown change', () => {

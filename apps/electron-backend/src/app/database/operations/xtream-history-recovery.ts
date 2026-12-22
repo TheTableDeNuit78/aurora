@@ -5,7 +5,6 @@ import {
     XTREAM_HISTORY_RECOVERY_PREFIX,
     xtreamHistoryRecoveryKey,
     type XtreamBackupRecentlyViewedItem,
-    type XtreamContentType,
     type XtreamHistoryRecovery,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
@@ -28,26 +27,6 @@ export function readHistoryRecovery(
         .where(eq(schema.appState.key, xtreamHistoryRecoveryKey(playlistId)))
         .get();
     return row?.value ? parseXtreamHistoryRecovery(row.value) : null;
-}
-
-/**
- * Whether the journal already keeps the history of this type: it was opened
- * to replace its catalog, every live watch in it (`keepHistoryRecovery`).
- * An unreadable journal keeps nothing.
- */
-export function isHistoryJournaled(
-    db: HistoryDatabase,
-    playlistId: string,
-    type: XtreamContentType
-): boolean {
-    try {
-        return (
-            readHistoryRecovery(db, playlistId)?.contentTypes.includes(type) ??
-            false
-        );
-    } catch {
-        return false;
-    }
 }
 
 function writeHistoryRecovery(

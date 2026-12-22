@@ -53,8 +53,10 @@ function runOnSqlite<T>(body: string): T {
 }
 
 interface Out {
+    hadBefore: boolean;
     firstChanged: number;
     firstRows: Record<string, string>;
+    hasAfter: boolean;
     sameChanged: number;
     oneChanged: number;
     oneRows: Record<string, string>;
@@ -68,11 +70,14 @@ interface Out {
 const BODY = `
     const sqlite = open();
     sqlite.prepare("INSERT INTO app_state (key, value) VALUES ('aurora:heard-french:p1', '{}')").run();
+    out.hadBefore = settings.hasMirroredAppSettings(sqlite);
     const first = {
         theme: 'dark',
         language: 'fr',
         epgUrl: ['http://epg.test/a.xml'],
         tmdb: { apiKey: 'k-123', language: 'fr-FR' },
+        mpvPlayerPath: 'C:/mpv/mpv.exe',
+        vlcPlayerPath: 'C:/vlc/vlc.exe',
         downloadFolder: 'D:/films',
         notJson: () => 1,
         missing: undefined,
@@ -80,13 +85,14 @@ const BODY = `
     };
     out.firstChanged = settings.mirrorAppSettings(sqlite, first);
     out.firstRows = rows(sqlite);
+    out.hasAfter = settings.hasMirroredAppSettings(sqlite);
     out.sameChanged = settings.mirrorAppSettings(sqlite, first);
     out.oneChanged = settings.mirrorAppSettings(sqlite, { ...first, theme: 'light' });
     out.oneRows = rows(sqlite);
     out.goneChanged = settings.mirrorAppSettings(sqlite, { theme: 'light', language: 'fr', epgUrl: ['http://epg.test/a.xml'] });
     out.goneRows = rows(sqlite);
     sqlite.prepare("INSERT INTO app_state (key, value) VALUES ('aurora:settings:app.broken', '{nope')").run();
-    sqlite.prepare("INSERT INTO app_state (key, value) VALUES ('aurora:settings:app.downloadFolder', '\\"C:/x\\"')").run();
+    sqlite.prepare("INSERT INTO app_state (key, value) VALUES ('aurora:settings:app.mpvPlayerPath', '\\"C:/x\\"')").run();
     out.read = settings.readMirroredAppSettings(sqlite);
     out.nothing = [settings.mirrorAppSettings(sqlite, null), settings.mirrorAppSettings(sqlite, {}), settings.mirrorAppSettings(sqlite, 'x')];
     out.otherStateKept = sqlite.prepare("SELECT value FROM app_state WHERE key = 'aurora:heard-french:p1'").get()?.value ?? null;
@@ -99,6 +105,7 @@ describe('backup-settings (3R-FIREBASE-TOUT-PETIT)', () => {
     }, 60_000);
 
     it('keeps one row per setting, as JSON, and never this PC’s own paths', () => {
+        expect(out.hadBefore).toBe(false);
         expect(out.firstChanged).toBe(4);
         expect(out.firstRows).toEqual({
             'aurora:settings:app.epgUrl': '["http://epg.test/a.xml"]',
@@ -106,6 +113,7 @@ describe('backup-settings (3R-FIREBASE-TOUT-PETIT)', () => {
             'aurora:settings:app.theme': '"dark"',
             'aurora:settings:app.tmdb': '{"apiKey":"k-123","language":"fr-FR"}',
         });
+        expect(out.hasAfter).toBe(true);
     });
 
     it('touches only the settings that changed', () => {
@@ -135,70 +143,5 @@ describe('backup-settings (3R-FIREBASE-TOUT-PETIT)', () => {
     it('does nothing for no settings, and leaves the other app_state rows alone', () => {
         expect(out.nothing).toEqual([0, 0, 0]);
         expect(out.otherStateKept).toBe('{}');
-    });
-});
-
-interface AtStartOut {
-    taken: Record<string, unknown>;
-    takenRows: Record<string, string>;
-    same: Record<string, unknown>;
-    fresh: Record<string, unknown>;
-    freshRows: Record<string, string>;
-    otherType: Record<string, unknown>;
-    otherTypeRows: Record<string, string>;
-    nothing: Record<string, unknown>[];
-}
-
-const AT_START = `
-    // The other PC turned « Français seul » off while this window was closed.
-    const sqlite = open();
-    settings.mirrorAppSettings(sqlite, { theme: 'light', showFrenchContentOnly: true });
-    sqlite.prepare("UPDATE app_state SET value = 'false' WHERE key = 'aurora:settings:app.showFrenchContentOnly'").run();
-    out.taken = settings.mirrorAppSettingsAtStart(sqlite, { theme: 'dark', language: 'fr', showFrenchContentOnly: true });
-    out.takenRows = rows(sqlite);
-    out.same = settings.mirrorAppSettingsAtStart(sqlite, { theme: 'dark', language: 'fr', showFrenchContentOnly: false });
-
-    // Never kept yet: the window's own goes in.
-    const fresh = open();
-    out.fresh = settings.mirrorAppSettingsAtStart(fresh, { theme: 'dark', showFrenchContentOnly: true });
-    out.freshRows = rows(fresh);
-
-    // A value of another type is not taken.
-    const other = open();
-    other.prepare("INSERT INTO app_state (key, value) VALUES ('aurora:settings:app.showFrenchContentOnly', '\\"no\\"')").run();
-    out.otherType = settings.mirrorAppSettingsAtStart(other, { showFrenchContentOnly: true });
-    out.otherTypeRows = rows(other);
-
-    const empty = open();
-    out.nothing = [settings.mirrorAppSettingsAtStart(empty, null), settings.mirrorAppSettingsAtStart(empty, 'x')];
-`;
-
-describe('backup-settings at the window start (C426 B)', () => {
-    let out: AtStartOut;
-    beforeAll(() => {
-        out = runOnSqlite<AtStartOut>(AT_START);
-    }, 60_000);
-
-    it('takes « Français seul » the base read back from the other PC, keeps the window’s other settings', () => {
-        expect(out.taken).toEqual({ showFrenchContentOnly: false });
-        expect(out.takenRows).toEqual({
-            'aurora:settings:app.language': '"fr"',
-            'aurora:settings:app.showFrenchContentOnly': 'false',
-            'aurora:settings:app.theme': '"dark"',
-        });
-        expect(out.same).toEqual({});
-    });
-
-    it('takes nothing when the base has none, or one of another type', () => {
-        expect(out.fresh).toEqual({});
-        expect(out.freshRows).toEqual({
-            'aurora:settings:app.showFrenchContentOnly': 'true',
-            'aurora:settings:app.theme': '"dark"',
-        });
-        expect(out.otherType).toEqual({});
-        expect(out.otherTypeRows).toEqual({
-            'aurora:settings:app.showFrenchContentOnly': 'true',
-        });
-        expect(out.nothing).toEqual([{}, {}]);
     });
 });

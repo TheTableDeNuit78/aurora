@@ -18,23 +18,9 @@
              the first history load runs, and nothing when there is nothing
              to feature. Each block below renders as soon as ITS data is
              ready — no longer pinned on the slowest rail's I/O. -->
-        @if (dashboardRails().hero && network.online()) {
+        @if (dashboardRails().hero) {
             <lib-dashboard-hero />
         }
-
-        <!-- 4-2: an Xtream account's provider that does not answer, or says
-             the subscription is over, as Films says it — under the
-             showcase, above the first row. Without any network it would
-             only blame the provider: hidden. The rows' fade-in delays count
-             the rows alone (the .scss): nothing above them shifts them. -->
-        @if (network.online()) {
-            <lib-dashboard-provider-notice />
-        }
-
-        <!-- 4-26: what is downloaded, above every row, without a network or
-             while a provider does not answer; offline the showcase and the
-             strip above are gone, so it heads the page. -->
-        <lib-dashboard-offline-rail />
 
         <!-- The old Home page with nothing to show (`Empty`, its `home`
              icon, HomePage.tsx:965-975). -->
@@ -150,10 +136,8 @@
 
         <!-- The old Aurora's order: Resume (films and series, then the
              channels watched last), favourite channels, favourite films and
-             series, then what is new; IPTVnator's TMDB rails follow. Never
-             the sources used lately (Hugo, 17 Nov 2026 at 21:13: « dans
-             accueil ne jamais montre les sources recement »): they keep
-             their own page, « Comptes ». -->
+             series, then what is new; IPTVnator's other rails (sources,
+             TMDB) follow. -->
         @if (
             dashboardRails().favoriteMoviesAndSeries &&
             favoriteMoviesAndSeriesCards().length > 0
@@ -170,9 +154,6 @@
                 [seeAllLink]="['/workspace/global-favorites']"
                 [seeAllState]="favoriteMoviesAndSeriesSeeAllState()"
                 [testId]="'dashboard-favorite-vod-rail'"
-                [favoriteKeys]="data.xtreamFavoriteKeys()"
-                [seenKeys]="data.xtreamWatchedMovieKeys()"
-                (favoriteToggled)="onRailFavoriteToggled($event)"
             />
         }
 
@@ -192,11 +173,7 @@
                     [items]="xtreamRecentMovieCards()"
                     [totalCount]="data.xtreamRecentlyAddedMovies().length"
                     [seeAllLink]="xtreamRecentMoviesSeeAllLink()"
-                    [newTitlesLink]="newTitlesLink()"
                     [testId]="'dashboard-xtream-recently-added-rail'"
-                    [favoriteKeys]="data.xtreamFavoriteKeys()"
-                    [seenKeys]="data.xtreamWatchedMovieKeys()"
-                    (favoriteToggled)="onRailFavoriteToggled($event)"
                     [reserveMetaLine]="recentlyAddedShowsAccount()"
                 />
             }
@@ -208,11 +185,7 @@
                     [items]="xtreamRecentSeriesCards()"
                     [totalCount]="data.xtreamRecentlyAddedSeries().length"
                     [seeAllLink]="xtreamRecentSeriesSeeAllLink()"
-                    [newTitlesLink]="newTitlesLink()"
                     [testId]="'dashboard-xtream-recent-series-rail'"
-                    [favoriteKeys]="data.xtreamFavoriteKeys()"
-                    [seenKeys]="data.xtreamWatchedMovieKeys()"
-                    (favoriteToggled)="onRailFavoriteToggled($event)"
                     [reserveMetaLine]="recentlyAddedShowsAccount()"
                 />
             }
@@ -227,8 +200,26 @@
             />
         }
 
-        <!-- TMDB recommendations rail ("Because you watched"; opt-in; the PC, and a
-             phone its PC serves: 3R-TEL-ACCUEIL-TMDB-F5).
+        <!-- Sources rail -->
+        @if (dashboardRails().recentSources && sourceCards().length > 0) {
+            <lib-dashboard-rail
+                [label]="'WORKSPACE.DASHBOARD.RECENT_SOURCES' | translate"
+                [items]="sourceCards()"
+                [totalCount]="data.playlists().length"
+                [seeAllLink]="['/workspace/sources']"
+                aspectRatio="16 / 9"
+                [testId]="'dashboard-recent-sources-rail'"
+                [reserveMetaLine]="true"
+                (actionSelected)="onSourceActionSelected($event)"
+            />
+        } @else if (railSkeletons.sources()) {
+            <lib-dashboard-rail-skeleton
+                aspectRatio="16 / 9"
+                testId="dashboard-recent-sources-rail-skeleton"
+            />
+        }
+
+        <!-- TMDB recommendations rail ("Because you watched"; opt-in; Electron only).
              Both TMDB rails show the name alone under the poster: the year
              and the rating stay on the title's page (Hugo, 17 Nov 2026 at
              20:26); the account line only with more than one account. -->
@@ -242,9 +233,6 @@
                 [items]="recommendationCards()"
                 [totalCount]="recommendationCards().length"
                 [testId]="'dashboard-tmdb-recommendations-rail'"
-                [favoriteKeys]="data.xtreamFavoriteKeys()"
-                [seenKeys]="data.xtreamWatchedMovieKeys()"
-                (favoriteToggled)="onRailFavoriteToggled($event)"
                 [reserveMetaLine]="recentlyAddedShowsAccount()"
             />
         } @else if (railSkeletons.tmdbRecommendations()) {
@@ -254,17 +242,13 @@
             />
         }
 
-        <!-- TMDB trending rail (opt-in; needs title matching: the PC, or a phone
-             its PC serves) -->
+        <!-- TMDB trending rail (opt-in; Electron only — needs title matching) -->
         @if (dashboardRails().tmdbTrending && trendingCards().length > 0) {
             <lib-dashboard-rail
                 [label]="'WORKSPACE.DASHBOARD.TMDB_TRENDING' | translate"
                 [items]="trendingCards()"
                 [totalCount]="trendingCards().length"
                 [testId]="'dashboard-tmdb-trending-rail'"
-                [favoriteKeys]="data.xtreamFavoriteKeys()"
-                [seenKeys]="data.xtreamWatchedMovieKeys()"
-                (favoriteToggled)="onRailFavoriteToggled($event)"
                 [reserveMetaLine]="recentlyAddedShowsAccount()"
             />
         } @else if (railSkeletons.tmdbTrending()) {

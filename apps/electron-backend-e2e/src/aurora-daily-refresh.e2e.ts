@@ -5,7 +5,6 @@ import {
     addXtreamPortal,
     closeElectronApp,
     expect,
-    fillWorkspaceSearch,
     launchElectronApp,
     resetMockServers,
     test,
@@ -197,7 +196,6 @@ async function watchUntilIdle(page: Page, button: Locator): Promise<void> {
     const deadline = Date.now() + 60_000;
     while (Date.now() < deadline) {
         expect(await dialogs.count()).toBe(0);
-        // eslint-disable-next-line playwright/prefer-web-first-assertions -- each sample, at once: the loading screen never shows, it is not awaited to go
         expect(await loading.isVisible()).toBe(false);
         expect(page.url()).toBe(start);
         if ((await button.getAttribute('aria-busy')) === 'false') return;
@@ -223,6 +221,82 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
         portal = await startChangingPortal();
     });
     test.afterEach(async () => portal.close());
+
+    test('« Actualiser » updates Films in place: same screen, ids and favorites kept, the list read again', async ({
+        dataDir,
+    }) => {
+        test.setTimeout(240_000);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await addXtreamPortal(page, {
+                name: PORTAL,
+                serverUrl: portal.origin,
+            });
+            await waitForXtreamWorkspaceReady(page);
+            await page.getByTestId('bar-tab-movies').click();
+            const cards = page.locator(
+                'app-category-content-view app-grid-list mat-card'
+            );
+            await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+            const playlistId = xtreamPlaylistIdFromUrl(page.url()) as string;
+            expect(playlistId).toBeTruthy();
+
+            // The film on the first card is renamed; its favorite must stay.
+            const shown = await filmOnFirstCard(
+                page,
+                cards,
+                playlistId,
+                portal
+            );
+            const before = await filmRow(page, playlistId, shown.stream_id);
+            expect(before).not.toBeNull();
+            await page.evaluate(
+                ({ contentId, id }) =>
+                    window.electron.dbAddFavorite(contentId, id),
+                { contentId: before!.id, id: playlistId }
+            );
+            const gone = portal.lastFilms().at(-1)!.stream_id;
+            const listsBefore = portal.filmLists();
+
+            portal.set('changed', shown.stream_id);
+            const button = page.locator('[data-test-id="catalog-refresh"]');
+            await expect(button).toBeEnabled();
+            await button.click();
+            await watchUntilIdle(page, button);
+
+            expect(portal.filmLists()).toBe(listsBefore + 1);
+            // The changed list adds one film: the message says so (C322 A).
+            await expect(toast(page)).toContainText(
+                `${PORTAL} is up to date: 1 new movie`
+            );
+            const after = await filmRow(page, playlistId, shown.stream_id);
+            expect(after?.id).toBe(before!.id);
+            expect(after?.title).toBe(RENAMED);
+            expect(await filmRow(page, playlistId, ADDED_ID)).not.toBeNull();
+            expect(await filmRow(page, playlistId, gone)).toBeNull();
+            const favorites = await page.evaluate(
+                (id) => window.electron.dbGetFavorites(id),
+                playlistId
+            );
+            expect(
+                favorites.some(
+                    (row) => Number(row.xtream_id) === shown.stream_id
+                )
+            ).toBe(true);
+            // R5-cache: the open list shows the new name, without a relaunch.
+            await expect(cards.filter({ hasText: RENAMED })).toHaveCount(1, {
+                timeout: 15_000,
+            });
+            await expect(cards.filter({ hasText: shown.name })).toHaveCount(0);
+            await page.screenshot({
+                path: test.info().outputPath('actualiser-en-place.png'),
+            });
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
     test('the day’s update runs at the launch, once the account is a day old: no screen, no route', async ({
         dataDir,
@@ -263,9 +337,6 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
             await expect
                 .poll(
                     async () => {
-                        // A throw here ends the poll: each sample, at once, the
-                        // loading screen never shows (it is not awaited to go).
-                        // eslint-disable-next-line playwright/prefer-web-first-assertions -- see above
                         expect(await loading.isVisible()).toBe(false);
                         return filmRow(page, playlistId, ADDED_ID);
                     },
@@ -305,8 +376,8 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
         const cardsSelector =
             'app-category-content-view app-grid-list mat-card';
         let app = await launchElectronApp(dataDir);
-        let playlistId: string;
-        let filmsPath: string;
+        let playlistId = '';
+        let filmsPath = '';
         try {
             await addXtreamPortal(app.mainWindow, {
                 name: PORTAL,
@@ -368,7 +439,53 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
         }
     });
 
-    test('an empty film list, then a short one, keep the catalog and say so; « Appliquer quand même » applies the short one only on Hugo’s click (C221 c)', async ({
+    for (const [mode, said] of [
+        [
+            'empty',
+            `${PORTAL}: a list could not be read. Your catalog is kept as it is; try again later.`,
+        ],
+        [
+            'half',
+            `${PORTAL}: the provider sent a much shorter list than usual. Your catalog is kept as it is.`,
+        ],
+    ] as const) {
+        test(`a film list that comes back ${mode} keeps the catalog, and says so`, async ({
+            dataDir,
+        }) => {
+            test.setTimeout(240_000);
+            const app = await launchElectronApp(dataDir);
+            const page = app.mainWindow;
+            try {
+                await addXtreamPortal(page, {
+                    name: PORTAL,
+                    serverUrl: portal.origin,
+                });
+                await waitForXtreamWorkspaceReady(page);
+                await page.getByTestId('bar-tab-movies').click();
+                const button = page.locator('[data-test-id="catalog-refresh"]');
+                await expect(button).toBeEnabled({ timeout: 30_000 });
+                const playlistId = xtreamPlaylistIdFromUrl(
+                    page.url()
+                ) as string;
+                const last = portal.lastFilms().at(-1)!.stream_id;
+
+                portal.set(mode);
+                await button.click();
+                await watchUntilIdle(page, button);
+
+                await expect(toast(page)).toContainText(said);
+                expect(await filmRow(page, playlistId, last)).not.toBeNull();
+                // C221 c: only a short list may be applied anyway, never an empty one.
+                await expect(applyAnyway(page)).toHaveCount(
+                    mode === 'half' ? 1 : 0
+                );
+            } finally {
+                await closeElectronApp(app);
+            }
+        });
+    }
+
+    test('« Appliquer quand même » applies the short list only on Hugo’s click (C221 c)', async ({
         dataDir,
     }) => {
         test.setTimeout(240_000);
@@ -389,26 +506,14 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
             const kept = films[0]!.stream_id;
             const before = await filmRow(page, playlistId, kept);
             const last = films.at(-1)!.stream_id;
-
-            // An empty list: the catalog is kept, and nothing is offered.
-            portal.set('empty');
-            await button.click();
-            await watchUntilIdle(page, button);
-            await expect(toast(page)).toContainText(
-                `${PORTAL}: a list could not be read. Your catalog is kept as it is; try again later.`
-            );
-            expect(await filmRow(page, playlistId, last)).not.toBeNull();
-            await expect(applyAnyway(page)).toHaveCount(0);
-
-            // Cut in half: kept too, but this one may be applied anyway.
             const listsBefore = portal.filmLists();
+
             portal.set('half');
             await button.click();
             await watchUntilIdle(page, button);
             await expect(toast(page)).toContainText(
-                `${PORTAL}: the provider sent a much shorter list than usual. Your catalog is kept as it is.`
+                'the provider sent a much shorter list than usual'
             );
-            await expect(applyAnyway(page)).toHaveCount(1);
             // Refused until he clicks: nothing changed yet.
             expect(await filmRow(page, playlistId, last)).not.toBeNull();
             expect(portal.filmLists()).toBe(listsBefore + 1);
@@ -432,193 +537,6 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
                 before!.id
             );
             await expect(applyAnyway(page)).toHaveCount(0);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    // 4-15, idea 15 « Me prévenir quand il arrive » (Hugo, 17 Nov 2026 at
-    // 12:27: « me prévenir quand il arrive à un titre attendu »): a search
-    // that finds nothing is kept with its account; the update that brings
-    // its film says it once « à jour » is gone, and « Voir » opens it.
-    test('a search that finds nothing waits for its film: « Actualiser » updates Films in place (same screen, ids and favorites kept, the list read again) and brings it, « Arrivé » after « à jour », « Voir » opens it (4-15)', async ({
-        dataDir,
-    }) => {
-        test.setTimeout(240_000);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        type Kept = {
-            term: string;
-            playlistId: string;
-            arrived?: { title: string; count: number };
-            seen?: boolean;
-        };
-        const waited = () =>
-            page.evaluate((): Kept[] =>
-                JSON.parse(
-                    localStorage.getItem('aurora-waited-searches') ?? '[]'
-                )
-            );
-        try {
-            await page.setViewportSize({ width: 1280, height: 800 });
-            await addXtreamPortal(page, {
-                name: PORTAL,
-                serverUrl: portal.origin,
-            });
-            await waitForXtreamWorkspaceReady(page);
-            const playlistId = xtreamPlaylistIdFromUrl(page.url()) as string;
-            expect(playlistId).toBeTruthy();
-
-            // The film the next list adds: not there yet.
-            await fillWorkspaceSearch(page, '', { submit: true });
-            await expect(page).toHaveURL(/\/workspace\/xtreams\/[^/]+\/search/);
-            await fillWorkspaceSearch(page, ADDED_NAME);
-            const ask = page.getByTestId('search-wait-ask');
-            await expect(ask).toHaveText('Tell me when it arrives', {
-                timeout: 30_000,
-            });
-            await expect(page.getByTestId('search-wait')).toContainText(
-                'Aurora runs this search again at each catalog update.'
-            );
-            await page.mouse.move(1, 1);
-            await page.screenshot({
-                path: test.info().outputPath('prevenir-aucun-resultat.png'),
-            });
-
-            await ask.click();
-            await expect(toast(page)).toHaveText(
-                `You will be told: “${ADDED_NAME}”, as soon as it arrives`
-            );
-            await expect(page.getByTestId('search-wait-waiting')).toHaveText(
-                `You will be told as soon as “${ADDED_NAME}” arrives at your provider.`
-            );
-            await expect(page.getByTestId('search-wait-stop')).toHaveText(
-                'Stop waiting'
-            );
-            const [kept] = await waited();
-            expect(kept?.term).toBe(ADDED_NAME);
-            expect(kept?.playlistId).toBe(playlistId);
-            expect(kept?.arrived).toBeUndefined();
-            await page.mouse.move(1, 1);
-            await page.screenshot({
-                path: test.info().outputPath('prevenir-attendu.png'),
-            });
-
-            // The field emptied: « Tu attends », its line and its day.
-            await fillWorkspaceSearch(page, '');
-            const row = page.getByTestId('search-waited-row');
-            await expect(row).toHaveCount(1);
-            await expect(page.locator('#search-waited-title')).toHaveText(
-                'You are waiting for'
-            );
-            const line = row.getByTestId('search-waited-open');
-            await expect(line).toContainText(`“${ADDED_NAME}”`);
-            await expect(line).toContainText('since ');
-            await expect(row.getByTestId('search-waited-arrived')).toHaveCount(
-                0
-            );
-            await page.screenshot({
-                path: test.info().outputPath('prevenir-tu-attends.png'),
-            });
-
-            // « Actualiser » on Films: the provider now lists it, and renames
-            // the film on the first card, whose favorite must stay.
-            await page.getByTestId('bar-tab-movies').click();
-            const cards = page.locator(
-                'app-category-content-view app-grid-list mat-card'
-            );
-            await expect(cards.first()).toBeVisible({ timeout: 30_000 });
-            const shown = await filmOnFirstCard(
-                page,
-                cards,
-                playlistId,
-                portal
-            );
-            const before = await filmRow(page, playlistId, shown.stream_id);
-            expect(before).not.toBeNull();
-            await page.evaluate(
-                ({ contentId, id }) =>
-                    window.electron.dbAddFavorite(contentId, id),
-                { contentId: before!.id, id: playlistId }
-            );
-            const gone = portal.lastFilms().at(-1)!.stream_id;
-            const listsBefore = portal.filmLists();
-
-            portal.set('changed', shown.stream_id);
-            const button = page.locator('[data-test-id="catalog-refresh"]');
-            await expect(button).toBeEnabled({ timeout: 30_000 });
-            await button.click();
-            await watchUntilIdle(page, button);
-            // The changed list adds one film: the message says so (C322 A).
-            await expect(toast(page)).toContainText(
-                `${PORTAL} is up to date: 1 new movie`
-            );
-            expect(portal.filmLists()).toBe(listsBefore + 1);
-            const after = await filmRow(page, playlistId, shown.stream_id);
-            expect(after?.id).toBe(before!.id);
-            expect(after?.title).toBe(RENAMED);
-            expect(await filmRow(page, playlistId, ADDED_ID)).not.toBeNull();
-            expect(await filmRow(page, playlistId, gone)).toBeNull();
-            const favorites = await page.evaluate(
-                (id) => window.electron.dbGetFavorites(id),
-                playlistId
-            );
-            expect(
-                favorites.some(
-                    (favorite) => Number(favorite.xtream_id) === shown.stream_id
-                )
-            ).toBe(true);
-            // R5-cache: the open list shows the new name, without a relaunch.
-            await expect(cards.filter({ hasText: RENAMED })).toHaveCount(1, {
-                timeout: 15_000,
-            });
-            await expect(cards.filter({ hasText: shown.name })).toHaveCount(0);
-            await page.screenshot({
-                path: test.info().outputPath('actualiser-en-place.png'),
-            });
-
-            // « à jour » first; once it is gone, the arrival, which stays.
-            const arrival = page.getByTestId('xtream-new-titles-toast');
-            await expect(arrival).toHaveText(
-                `Arrived: ${ADDED_NAME} — you were waiting for “${ADDED_NAME}”`,
-                { timeout: 30_000 }
-            );
-            await expect(
-                page.locator('.mat-mdc-snack-bar-label', {
-                    hasText: 'is up to date',
-                })
-            ).toHaveCount(0);
-            const [arrived] = await waited();
-            expect(arrived?.arrived?.title).toBe(ADDED_NAME);
-            expect(arrived?.seen).toBe(false);
-            await page.screenshot({
-                path: test.info().outputPath('prevenir-arrive.png'),
-            });
-
-            // « Voir »: the account's search on the term, its film found;
-            // seen, so never said again.
-            await page.getByTestId('xtream-new-titles-toast-view').click();
-            await expect(page).toHaveURL(
-                (url) =>
-                    url.pathname.endsWith(
-                        `/workspace/xtreams/${playlistId}/search`
-                    ) && url.searchParams.get('q') === ADDED_NAME
-            );
-            await expect(
-                page.locator('app-search-layout app-content-card').first()
-            ).toBeVisible({ timeout: 30_000 });
-            await expect(page.getByTestId('search-wait')).toHaveCount(0);
-            await expect.poll(async () => (await waited())[0]?.seen).toBe(true);
-
-            // « Tu attends » shows it arrived; its cross: waited no more.
-            await fillWorkspaceSearch(page, '');
-            await expect(row.getByTestId('search-waited-arrived')).toHaveText(
-                'Arrived'
-            );
-            await expect(line).toContainText(ADDED_NAME);
-            await row.getByTestId('search-waited-remove').click();
-            await expect(row).toHaveCount(0);
-            expect(await waited()).toEqual([]);
         } finally {
             await closeElectronApp(app);
         }

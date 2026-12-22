@@ -115,7 +115,7 @@ export class DownloadOfflineProviderCoordinatorService {
         }
         const opening = { ...state, status: 'opening' as const };
         this.targetState.set(opening);
-        let succeeded: boolean;
+        let succeeded = false;
         try {
             succeeded = await this.navigation.navigateResolvedTarget(
                 state.target

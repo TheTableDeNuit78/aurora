@@ -1,12 +1,10 @@
-import { computed, untracked } from '@angular/core';
+import { untracked } from '@angular/core';
 import {
     cardTitleTranslation,
     channelNameWithoutFrames,
-    createFoldedTextFilter,
     duplicateTitleKey,
-    FoldedTextSource,
+    foldSearchText,
     mergeDuplicateTitles,
-    searchedTitleText,
     titleLanguageLabel,
 } from '@iptvnator/shared/interfaces';
 import { groupLiveTwins } from '../../live-twin-channels.util';
@@ -237,56 +235,20 @@ export const visibleStreamsOfType = (
     );
 };
 
-/**
- * One list a type, kept until its titles or its categories change
- * (5-FILMS-F3): each sort and each category opened went through the whole
- * account again, and the showcase tells a changed catalogue by its array.
- */
-export const keptByType = (
-    listOf: (type: ContentType) => XtreamSelectionItem[]
-): ((type: ContentType) => XtreamSelectionItem[]) => {
-    const kept = {
-        live: computed(() => listOf('live')),
-        vod: computed(() => listOf('vod')),
-        series: computed(() => listOf('series')),
-    };
-    return (type) => kept[type]();
-};
-
-const titleOf = (item: XtreamSelectionItem): string =>
-    (item.title ?? item.name ?? '').toString();
-
-/**
- * The grids' and Direct's search, through `foldSearchText` (no accents, no
- * apostrophes), each list folded once (3R-FILTRES-PLI-LENTEUR-F5): the list
- * handed in must stay the same array from one letter to the next — a
- * `computed`'s value (`with-selection.feature`). A channel answers to its
- * name; a film or a series to the name its card shows too, so a list folded
- * before TMDB named a card must be handed in as a new array.
- */
-const channelSearch = createFoldedTextFilter<XtreamSelectionItem>(titleOf);
-const shownTitleSearch = createFoldedTextFilter<XtreamSelectionItem>((item) =>
-    searchedTitleText(titleOf(item))
-);
-const searchOf = (type: ContentType) =>
-    type === 'live' ? channelSearch : shownTitleSearch;
-
-/** Untracked, as `sortRows`: no grid moves with each packet of names. */
 export const filterBySearchTerm = (
     items: XtreamSelectionItem[],
-    searchTerm: string,
-    type: ContentType
-): XtreamSelectionItem[] =>
-    untracked(() => searchOf(type)(items, searchTerm)) as XtreamSelectionItem[];
+    searchTerm: string
+): XtreamSelectionItem[] => {
+    const normalized = foldSearchText(searchTerm.trim());
+    if (!normalized) {
+        return items;
+    }
 
-/**
- * Folds a list ahead, while the page is idle, for its first letter: the list,
- * or how to read it then (a `computed`, worked out only once idle).
- */
-export const prepareSearchOf = (
-    source: FoldedTextSource<XtreamSelectionItem>,
-    type: ContentType
-): void => searchOf(type).prepare(source);
+    return items.filter((item) => {
+        const title = (item.title ?? item.name ?? '').toString();
+        return foldSearchText(title).includes(normalized);
+    });
+};
 
 /** Each row's `duplicateTitleKey`, read once: rows are kept objects. */
 const duplicateKeys = new WeakMap<XtreamSelectionItem, string>();
@@ -294,7 +256,7 @@ const duplicateKeys = new WeakMap<XtreamSelectionItem, string>();
 export const duplicateKeyOf = (item: XtreamSelectionItem): string => {
     let key = duplicateKeys.get(item);
     if (key === undefined) {
-        key = duplicateTitleKey(titleOf(item));
+        key = duplicateTitleKey((item.title ?? item.name ?? '').toString());
         duplicateKeys.set(item, key);
     }
     return key;

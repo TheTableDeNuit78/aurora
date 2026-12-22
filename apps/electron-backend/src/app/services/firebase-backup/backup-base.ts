@@ -103,23 +103,13 @@ function tookHeardBack(sqlite: Database.Database): boolean {
     }
 }
 
-/**
- * 3R-FIREBASE-CATEGORIES-2-RELANCES (Hugo, 7 Dec 2026: « j'ai du relance 2
- * fois l'app sur mon pc pour voir que la ou les categories sont cache ou
- * revenu »): a category hidden or shown again on the other PC changes the
- * same lists. The read-back runs after the windows read them at the start,
- * so they were only seen at the start after: the windows read them again
- * now, as for the titles heard (`HEARD_FRENCH_CHANGED_EVENT`).
- */
-const LIST_KINDS = ['heard', 'category'];
-
 function tellHeard(
     kinds: ReadonlySet<string>,
     onHeardRestored: BackupHeardRestored | undefined,
     takenBack = false
 ): void {
     if (onHeardRestored === undefined) return;
-    if (!LIST_KINDS.some((kind) => kinds.has(kind)) && !takenBack) return;
+    if (!kinds.has('heard') && !takenBack) return;
     try {
         onHeardRestored();
     } catch {
@@ -127,32 +117,11 @@ function tellHeard(
     }
 }
 
-/**
- * 3R-FIREBASE-PAGE-PREVENUE (Hugo, 7 Dec 2026, C376 C: the listening live):
- * each kind an `apply` wrote (another PC's change heard, or a read-back), for
- * the windows to read again at once what they show — favourites, history,
- * positions, accounts. Never throws: at worst they show at their next read.
- */
-export type BackupApplied = (kinds: ReadonlySet<string>) => void;
-
-function tellApplied(
-    kinds: ReadonlySet<string>,
-    onApplied: BackupApplied | undefined
-): void {
-    if (onApplied === undefined) return;
-    try {
-        onApplied(kinds);
-    } catch {
-        // The windows read them again at their next read.
-    }
-}
-
 /** The base on a better-sqlite3 connection. */
 export function backupBaseOf(
     sqlite: Database.Database,
     onSettingsRestored?: BackupSettingsRestored,
-    onHeardRestored?: BackupHeardRestored,
-    onApplied?: BackupApplied
+    onHeardRestored?: BackupHeardRestored
 ): BackupBase {
     return {
         readMarks: (limit) => readBackupMarks(sqlite, limit),
@@ -164,17 +133,11 @@ export function backupBaseOf(
                 .filter((id): id is string => typeof id === 'string'),
         localKeys: (kind) =>
             readBackupKeys(sqlite, [kind]).map((item) => item.key),
-        apply: (items, localClockOffsetMs) =>
-            applyBackupItems(
-                sqlite,
-                items,
-                (kinds) => {
-                    tellSettings(sqlite, kinds, onSettingsRestored);
-                    tellHeard(kinds, onHeardRestored, tookHeardBack(sqlite));
-                    tellApplied(kinds, onApplied);
-                },
-                localClockOffsetMs
-            ),
+        apply: (items) =>
+            applyBackupItems(sqlite, items, (kinds) => {
+                tellSettings(sqlite, kinds, onSettingsRestored);
+                tellHeard(kinds, onHeardRestored, tookHeardBack(sqlite));
+            }),
         verify: (places, skipped) => verifyOn(sqlite, places, skipped),
         readBackSkip: (now) => backupKindsNotDue(sqlite, now),
     };
@@ -187,8 +150,7 @@ export function backupBaseOf(
 export function backupBaseOfDrizzle(
     db: unknown,
     onSettingsRestored?: BackupSettingsRestored,
-    onHeardRestored?: BackupHeardRestored,
-    onApplied?: BackupApplied
+    onHeardRestored?: BackupHeardRestored
 ): BackupBase {
     const client = (db as { $client?: unknown } | null)?.$client;
     if (
@@ -200,7 +162,6 @@ export function backupBaseOfDrizzle(
     return backupBaseOf(
         client as Database.Database,
         onSettingsRestored,
-        onHeardRestored,
-        onApplied
+        onHeardRestored
     );
 }

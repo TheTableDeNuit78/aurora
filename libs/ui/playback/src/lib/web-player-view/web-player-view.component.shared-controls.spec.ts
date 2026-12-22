@@ -66,7 +66,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { isElectron: false },
+                    useValue: { supportsManagedExternalPlayers: false },
                 },
                 {
                     provide: SettingsStore,
@@ -178,6 +178,12 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         expect(component.resolvedIsLive()).toBe(expected);
     });
 
+    it('passes the resolved live value to the HTML5 player', async () => {
+        const htmlPlayer = await renderHtmlPlayer({ isLive: false });
+
+        expect(htmlPlayer.isLive()).toBe(false);
+    });
+
     it('C329 a: passes the sound the provider announces to the HTML5 player', async () => {
         const htmlPlayer = await renderHtmlPlayer({
             isLive: false,
@@ -199,45 +205,6 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         ).toBeNull();
     });
 
-    it('3R-DBZ-NAL-3-OCTETS: passes the picture’s NAL length size to the HTML5 player, and none to a next film without one', async () => {
-        const htmlPlayer = await renderHtmlPlayer({
-            isLive: false,
-            videoNalLengthSize: 3,
-        });
-
-        expect(htmlPlayer.videoNalLengthSize()).toBe(3);
-
-        setPlayback({ isLive: false }, 'https://example.com/other.mkv');
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        expect(
-            (
-                fixture.debugElement.query(
-                    By.directive(StubHtmlVideoPlayerComponent)
-                ).componentInstance as StubHtmlVideoPlayerComponent
-            ).videoNalLengthSize()
-        ).toBeNull();
-    });
-
-    it('3R-REPRISE-BANDEAU-ABSENT: passes the length known from a viewing before to the HTML5 player, and none to a next film without one', async () => {
-        const htmlPlayer = await renderHtmlPlayer({
-            isLive: false,
-            knownDurationSeconds: 10690,
-        });
-
-        expect(htmlPlayer.knownDurationSeconds()).toBe(10690);
-
-        setPlayback({ isLive: false }, 'https://example.com/other.mkv');
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        const stub = fixture.debugElement.query(
-            By.directive(StubHtmlVideoPlayerComponent)
-        ).componentInstance as StubHtmlVideoPlayerComponent;
-        expect(stub.knownDurationSeconds()).toBeNull();
-    });
-
     // Regression for #1155: portal hosts never bound a showCaptions input, so
     // the preference has to come from the settings store instead.
     it('reads the caption preference from settings without a host binding', async () => {
@@ -255,7 +222,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
 
     // C318 c: this check covered ArtPlayer and Video.js, both gone; HTML5
     // takes their place.
-    it('passes the resolved live value, the captions setting and the diagnostic interaction state to HTML5', async () => {
+    it('passes resolved playback metadata and diagnostic interaction state to HTML5', async () => {
         showCaptionsSetting.set(true);
 
         const htmlPlayer = await renderHtmlPlayer({ isLive: false });
@@ -473,6 +440,10 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
     async function renderHtmlPlayer(
         metadata: Partial<ResolvedPortalPlayback> = {}
     ): Promise<StubHtmlVideoPlayerComponent> {
+        fixture.componentRef.setInput(
+            'playerOverride',
+            VideoPlayer.Html5Player
+        );
         setPlayback(metadata);
         fixture.detectChanges();
         await fixture.whenStable();

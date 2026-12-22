@@ -1,6 +1,6 @@
 import {
     HOSTED_AUDIO_RELAY_PATH,
-    type AudioRelayFilmTracks,
+    HOSTED_AUDIO_RELAY_STREAM_PATH,
     type AudioRelayOpenPayload,
     type AudioRelayOpenResult,
     type AudioRelaySubtitlesUpdate,
@@ -15,10 +15,6 @@ import { sourceConnection } from './source-sync/source-connection';
 /** The same shape as the PC's `window.electron` relay. */
 export interface HostedAudioRelayBridge {
     openAudioRelay(payload: AudioRelayOpenPayload): Promise<AudioRelayOpenResult>;
-    /** C416 A: the film's sound tracks, read by the PC; null when unread. */
-    listAudioRelayTracks(
-        payload: AudioRelayOpenPayload
-    ): Promise<AudioRelayFilmTracks | null>;
     closeAudioRelay(token: string): Promise<void>;
     readAudioRelaySubtitles(
         token: string,
@@ -29,10 +25,8 @@ export interface HostedAudioRelayBridge {
 /** The PC reads the film up to 8 s, and the server waits 15 s for it. */
 const OPEN_TIMEOUT_MS = 20_000;
 const SHORT_TIMEOUT_MS = 5_000;
+const REFUSALS = new Set(['invalid-url', 'unavailable', 'no-audio', 'unsupported-video']);
 const UNAVAILABLE: AudioRelayOpenResult = { ok: false, reason: 'unavailable' };
-
-/** The server's answers are read with the first ask, out of the app's start. */
-const answers = () => import('./hosted-audio-relay-answers');
 
 /**
  * C329 a (Hugo, 3 Dec 2026 at 19:25: « sur mobile certain serie je n'ai pas
@@ -77,33 +71,25 @@ export function hostedAudioRelayBridge(): HostedAudioRelayBridge | null {
     return {
         async openAudioRelay(payload) {
             try {
-                // Read first: no relay opens whose answer could not be read.
-                const read = await answers();
                 const response = await call(
                     base,
-                    { method: 'POST', body: filmBody(payload) },
+                    {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            url: payload.url,
+                            userAgent: payload.userAgent ?? null,
+                            referer: payload.referer ?? null,
+                            origin: payload.origin ?? null,
+                        }),
+                    },
                     OPEN_TIMEOUT_MS
                 );
-                return read.readOpenResult(
+                return readOpenResult(
                     await response.json(),
                     connection.apiUrl
                 );
             } catch {
                 return UNAVAILABLE;
-            }
-        },
-        async listAudioRelayTracks(payload) {
-            try {
-                const read = await answers();
-                const response = await call(
-                    `${base}/tracks`,
-                    { method: 'POST', body: filmBody(payload) },
-                    OPEN_TIMEOUT_MS
-                );
-                if (!response.ok) return null;
-                return read.readFilmTracks(await response.json());
-            } catch {
-                return null;
             }
         },
         async closeAudioRelay(token) {
@@ -132,16 +118,28 @@ export function hostedAudioRelayBridge(): HostedAudioRelayBridge | null {
     };
 }
 
-/** The film the PC reads, as the server takes it. */
-function filmBody(payload: AudioRelayOpenPayload): string {
-    return JSON.stringify({
-        url: payload.url,
-        userAgent: payload.userAgent ?? null,
-        referer: payload.referer ?? null,
-        origin: payload.origin ?? null,
-        // C367 C: the PC converts the picture too.
-        ...(payload.convertVideo === true ? { convertVideo: true } : {}),
-        // 3R-DBZ-NAL-3-OCTETS: re-wrapped by the PC.
-        ...(payload.rewrapVideo === true ? { rewrapVideo: true } : {}),
-    });
+/** The server's answer, its stream path turned into this device's address. */
+function readOpenResult(value: unknown, apiUrl: string): AudioRelayOpenResult {
+    if (!value || typeof value !== 'object') return UNAVAILABLE;
+    const result = value as Record<string, unknown>;
+    const { token, url, durationSeconds, reason } = result;
+    if (
+        result['ok'] === true &&
+        typeof token === 'string' &&
+        typeof url === 'string' &&
+        url === `${HOSTED_AUDIO_RELAY_STREAM_PATH}/${token}`
+    )
+        return {
+            ok: true,
+            token,
+            url: `${apiUrl}${url}`,
+            ...(typeof durationSeconds === 'number' &&
+            Number.isFinite(durationSeconds) &&
+            durationSeconds > 0
+                ? { durationSeconds }
+                : {}),
+        };
+    if (result['ok'] === false && typeof reason === 'string' && REFUSALS.has(reason))
+        return { ok: false, reason: reason as Exclude<AudioRelayOpenResult, { ok: true }>['reason'] };
+    return UNAVAILABLE;
 }

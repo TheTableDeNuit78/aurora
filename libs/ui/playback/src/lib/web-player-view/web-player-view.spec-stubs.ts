@@ -16,10 +16,6 @@ export class StubHtmlVideoPlayerComponent {
     readonly channel = input<unknown>();
     /** C329 a: the sound the provider announces. */
     readonly audioCodec = input<string | null>(null);
-    /** 3R-DBZ-NAL-3-OCTETS: the picture's NAL length size the scan states. */
-    readonly videoNalLengthSize = input<number | null>(null);
-    /** 3R-REPRISE-BANDEAU-ABSENT: the length known from a viewing before. */
-    readonly knownDurationSeconds = input<number | null>(null);
     readonly fullscreenTarget = input<HTMLElement | null>(null);
     readonly mediaTitle = input<unknown>(null);
     readonly upNext = input<unknown>(null);

@@ -75,7 +75,7 @@ function answering(
         const text = typeof body === 'string' ? body : JSON.stringify(body);
         return new Response(text, { status });
     };
-    return { fetch: stub, urls };
+    return { fetch: stub as unknown as typeof fetch, urls };
 }
 
 /**
@@ -154,221 +154,6 @@ describe('FirebaseRestClient — accounts', () => {
         await failure(client.signIn(EMAIL, PASSWORD), 'wrong-credentials');
     });
 
-    it('changes the password (accounts:update): a new session that renews and changes again, the new password signs in, the old one no longer, every earlier session of the account cut, another account kept (3R-FIREBASE-CHANGER-MDP)', async () => {
-        const NEW = 'Nouveau-Secret-43';
-        const created = await client.signUp(EMAIL, PASSWORD);
-        const other = await client.signIn(EMAIL, PASSWORD); // the other PC, before the change
-        const stranger = await client.signUp('autre@example.test', PASSWORD);
-        const changed = await client.changePassword(created, NEW);
-        expect(changed.uid).toBe(created.uid);
-        expect(changed.email).toBe(EMAIL);
-        expect(changed.idToken).not.toBe(created.idToken);
-        expect(changed.refreshToken).not.toBe(created.refreshToken);
-        expect(changed.expiresAt).toBeGreaterThan(Date.now() + HOUR - 60_000);
-        expect(fake.requests.map((request) => request.path)).toEqual([
-            '/identitytoolkit/v1/accounts:signUp',
-            '/identitytoolkit/v1/accounts:signInWithPassword',
-            '/identitytoolkit/v1/accounts:signUp',
-            '/identitytoolkit/v1/accounts:update',
-        ]);
-        await expect(client.signIn(EMAIL, NEW)).resolves.toMatchObject({
-            uid: created.uid,
-        });
-        await failure(client.signIn(EMAIL, PASSWORD), 'wrong-credentials');
-        // Firebase cuts every earlier session of the account, the other PC's too: their renewal is refused; the new one renews.
-        await failure(client.refresh(created), 'signed-out', [
-            created.idToken,
-            created.refreshToken,
-        ]);
-        await failure(client.refresh(other), 'signed-out', [
-            other.idToken,
-            other.refreshToken,
-        ]);
-        // Another account keeps its sessions.
-        await expect(client.refresh(stranger)).resolves.toMatchObject({
-            uid: stranger.uid,
-        });
-        await expect(
-            client.signIn('autre@example.test', PASSWORD)
-        ).resolves.toMatchObject({ uid: stranger.uid });
-        // The new session lives: it renews, and changes the password again
-        // (the way back of a half change starts from it).
-        await expect(client.refresh(changed)).resolves.toMatchObject({
-            uid: created.uid,
-        });
-        const back = await client.changePassword(changed, PASSWORD);
-        expect(back.uid).toBe(created.uid);
-        await expect(client.signIn(EMAIL, PASSWORD)).resolves.toMatchObject({
-            uid: created.uid,
-        });
-        await failure(client.signIn(EMAIL, NEW), 'wrong-credentials', [NEW]);
-    });
-
-    it('refuses a new password under 6 characters as weak-password, and gives offline without network', async () => {
-        const created = await client.signUp(EMAIL, PASSWORD);
-        await failure(
-            client.changePassword(created, 'k9#Zq'),
-            'weak-password',
-            ['k9#Zq', created.idToken]
-        );
-        await expect(client.signIn(EMAIL, PASSWORD)).resolves.toMatchObject({
-            uid: created.uid,
-        });
-        await expect(client.refresh(created)).resolves.toMatchObject({
-            uid: created.uid,
-        });
-        fake.setOffline(true);
-        await failure(
-            client.changePassword(created, 'Nouveau-Secret-43'),
-            'offline',
-            ['Nouveau-Secret-43', created.idToken]
-        );
-        fake.setOffline(false);
-        await expect(client.refresh(created)).resolves.toMatchObject({
-            uid: created.uid,
-        });
-    });
-
-    it('refuses accounts:update with an expired or unknown id token as signed-out, and changes nothing', async () => {
-        const created = await client.signUp(EMAIL, PASSWORD);
-        await failure(
-            client.changePassword(
-                { ...created, idToken: 'fake-id-unknown' },
-                'Nouveau-Secret-43'
-            ),
-            'signed-out',
-            ['Nouveau-Secret-43', 'fake-id-unknown']
-        );
-        fake.expireTokens();
-        await failure(
-            client.changePassword(created, 'Nouveau-Secret-43'),
-            'signed-out',
-            ['Nouveau-Secret-43', created.idToken]
-        );
-        await expect(client.refresh(created)).resolves.toMatchObject({
-            uid: created.uid,
-        });
-        await expect(client.signIn(EMAIL, PASSWORD)).resolves.toMatchObject({
-            uid: created.uid,
-        });
-        await failure(
-            client.signIn(EMAIL, 'Nouveau-Secret-43'),
-            'wrong-credentials'
-        );
-        expect(
-            fake.requests.filter(
-                (request) =>
-                    request.path === '/identitytoolkit/v1/accounts:update'
-            )
-        ).toHaveLength(2);
-    });
-
-    it('refuses accounts:update with an id token past its lifetime as signed-out', async () => {
-        const stale = await startFakeFirebase({ tokenLifetimeSeconds: 0 });
-        try {
-            const staleClient = new FirebaseRestClient(stale.config);
-            const session = await staleClient.signUp(EMAIL, PASSWORD);
-            await failure(
-                staleClient.changePassword(session, 'Nouveau-Secret-43'),
-                'signed-out',
-                ['Nouveau-Secret-43', session.idToken, stale.config.apiKey]
-            );
-        } finally {
-            await stale.close();
-        }
-    });
-
-    it.each<[string, FirebaseErrorCode]>([
-        ['CREDENTIAL_TOO_OLD_LOGIN_AGAIN', 'signed-out'],
-        ['INVALID_ID_TOKEN', 'signed-out'],
-        ['TOKEN_EXPIRED', 'signed-out'],
-        [
-            'WEAK_PASSWORD : Password should be at least 6 characters',
-            'weak-password',
-        ],
-        [
-            'PASSWORD_DOES_NOT_MEET_REQUIREMENTS : Missing password requirements: [Password must contain a numeric character]',
-            'weak-password',
-        ],
-        ['USER_DISABLED', 'denied'],
-        ['TOO_MANY_ATTEMPTS_TRY_LATER', 'too-many-attempts'],
-        ['USER_NOT_FOUND', 'wrong-credentials'],
-    ])(
-        'names the password-change refusal « %s » %s, never bad-response',
-        async (message, code) => {
-            const stub = answering(400, { error: { code: 400, message } });
-            const refused = new FirebaseRestClient(STUB_CONFIG, {
-                fetch: stub.fetch,
-            });
-            const error = await failure(
-                refused.changePassword(stubSession(), 'Nouveau-Secret-43'),
-                code,
-                [...STUB_SECRETS, 'Nouveau-Secret-43']
-            );
-            expect(error.status).toBe(400);
-            expect(stub.urls).toHaveLength(1);
-            expect(stub.urls[0]).toContain('/accounts:update?key=');
-        }
-    );
-
-    it('speaks accounts:update as the REST docs say, and keeps the e-mail it had', async () => {
-        const sent: {
-            url: string;
-            method: string | undefined;
-            type: string | null;
-            body: unknown;
-        }[] = [];
-        const stub = async (
-            input: unknown,
-            init: RequestInit = {}
-        ): Promise<Response> => {
-            sent.push({
-                url: String(input),
-                method: init.method,
-                type: new Headers(init.headers).get('content-type'),
-                body: JSON.parse(String(init.body)),
-            });
-            return new Response(
-                JSON.stringify({
-                    localId: 'u-stub',
-                    idToken: 'new-id-token-89',
-                    refreshToken: 'new-refresh-token-01',
-                    expiresIn: '7200',
-                }),
-                { status: 200 }
-            );
-        };
-        const changing = new FirebaseRestClient(STUB_CONFIG, {
-            fetch: stub,
-            now: () => 1_000_000,
-        });
-        const changed = await changing.changePassword(
-            stubSession(),
-            'Nouveau-Secret-43'
-        );
-        // Exactly these fields: an `email` here would change the account's address.
-        expect(sent).toEqual([
-            {
-                url: 'https://identitytoolkit.googleapis.com/v1/accounts:update?key=stub-api-key-0123',
-                method: 'POST',
-                type: 'application/json',
-                body: {
-                    idToken: 'stub-id-token-0123',
-                    password: 'Nouveau-Secret-43',
-                    returnSecureToken: true,
-                },
-            },
-        ]);
-        // The answer gives no e-mail: the session keeps the one it had.
-        expect(changed).toMatchObject({
-            uid: 'u-stub',
-            email: EMAIL,
-            idToken: 'new-id-token-89',
-            refreshToken: 'new-refresh-token-01',
-            expiresAt: 1_000_000 + 2 * HOUR,
-        });
-    });
-
     it('refuses a wrong API key as not-configured', async () => {
         const wrong = new FirebaseRestClient({
             ...fake.config,
@@ -419,10 +204,6 @@ describe('FirebaseRestClient — accounts', () => {
         ['INVALID_EMAIL', 'wrong-credentials'],
         [
             'WEAK_PASSWORD : Password should be at least 6 characters',
-            'weak-password',
-        ],
-        [
-            'PASSWORD_DOES_NOT_MEET_REQUIREMENTS : Missing password requirements: [Password must contain a numeric character]',
             'weak-password',
         ],
         [
@@ -1066,165 +847,6 @@ describe('the fake Firebase', () => {
         expect(fake.snapshot()).toBeNull();
     });
 
-    // 3R-FIREBASE-CLE-768-F4: Google's emulator refuses a key of 766 bytes
-    // under `users/<uid>` — its 768 bytes are the whole path's, never a key's
-    // alone. 3R-FIREBASE-FAUX-UN-OCTET-F2: counted twice, each bound below
-    // probed at the byte on the emulator (14 and 15 Dec. 2026) — a PATCH's
-    // whole path without any « / », and its address then the path inside the
-    // value with a « / » between keys, the PATCH's own keys left out.
-    it('refuses a path past 768 bytes, users/<uid> included, and writes nothing', async () => {
-        const session = await client.signUp(EMAIL, PASSWORD);
-        // Firebase Auth's uid: 28 characters, which every bound counts.
-        expect(session.uid).toHaveLength(28);
-        // « users<uid> » without « / », « users/<uid> » with.
-        const bare = 'users'.length + session.uid.length;
-        const slashed = 'users/'.length + session.uid.length;
-        const key = (bytes: number): string => 'k'.repeat(bytes);
-        type Shape = (bytes: number) => [string[], Record<string, unknown>];
-        // Each shape at its last byte written, then one byte past.
-        const shapes: [Shape, number][] = [
-            // The key a PATCH names: the whole path, no « / ».
-            [(b) => [mine(session), { [key(b)]: 1 }], 768 - bare],
-            // A multi-path key: the same count, its « / » left out.
-            [(b) => [mine(session), { [`a/${key(b)}`]: 1 }], 768 - bare - 1],
-            // A key inside the value: the address and the value's path.
-            [(b) => [mine(session), { e: { [key(b)]: 1 } }], 768 - slashed - 1],
-            // A key in the address: the address alone.
-            [(b) => [mine(session, key(b)), { x: 1 }], 768 - slashed - 1],
-        ];
-        for (const [shape, last] of shapes) {
-            const [base, changes] = shape(last);
-            await client.update(session, base, changes);
-            const [longBase, longChanges] = shape(last + 1);
-            await failure(
-                client.update(session, longBase, longChanges),
-                'bad-response',
-                [session.idToken]
-            );
-        }
-        const written = {
-            [key(768 - bare)]: 1,
-            a: { [key(768 - bare - 1)]: 1 },
-            e: { [key(768 - slashed - 1)]: 1 },
-            [key(768 - slashed - 1)]: { x: 1 },
-        };
-        const kept = await client.read(session, mine(session));
-        expect(kept.value).toEqual(written);
-
-        // A key the database takes alone (766 ≤ 768), not here.
-        await failure(
-            client.update(session, mine(session), { [key(766)]: 2 }),
-            'bad-response',
-            [session.idToken]
-        );
-        // All or nothing: a fitting place beside a long one is not written.
-        await failure(
-            client.update(session, mine(session), {
-                ok: 3,
-                [key(768 - bare + 1)]: 3,
-            }),
-            'bad-response',
-            [session.idToken]
-        );
-        const after = await client.read(session, mine(session));
-        expect(after.value).toEqual(written);
-        // seed() counts as a PUT would: the address and the value's path.
-        const seeded = 's'.repeat(768 - slashed - 1);
-        expect(() => fake.seed(mine(session, `${seeded}s`), 1)).toThrow(
-            'invalid path'
-        );
-        expect(() =>
-            fake.seed(mine(session, 'v'), { [`${seeded.slice(2)}s`]: 1 })
-        ).toThrow('invalid path');
-        fake.seed(mine(session, seeded), 1);
-        const seededBack = await client.read(session, mine(session, seeded));
-        expect(seededBack.value).toBe(1);
-    });
-
-    // 3R-FIREBASE-FAUX-UN-OCTET-F2: the emulator's answers, probed at the
-    // byte — a PATCH gets « valid key names? », a PUT « array, or value. »,
-    // and an address of 771 bytes or more « Invalid path ».
-    it("answers a write past 768 bytes as Google's emulator does, word for word", async () => {
-        const session = await client.signUp(EMAIL, PASSWORD);
-        const bare = 'users'.length + session.uid.length;
-        const slashed = 'users/'.length + session.uid.length;
-        const key = (bytes: number): string => 'k'.repeat(bytes);
-        const raw = async (
-            method: 'PUT' | 'PATCH' | 'DELETE',
-            path: readonly string[],
-            body?: unknown
-        ): Promise<[number, string | null]> => {
-            const address = path.map(encodeURIComponent).join('/');
-            const token = encodeURIComponent(session.idToken);
-            const response = await fetch(
-                `${fake.config.databaseUrl}/${address}.json?auth=${token}`,
-                {
-                    method,
-                    body: body === undefined ? undefined : JSON.stringify(body),
-                }
-            );
-            const answer = (await response.json()) as { error?: unknown };
-            const error =
-                typeof answer === 'object' && answer !== null
-                    ? answer.error
-                    : undefined;
-            return [response.status, typeof error === 'string' ? error : null];
-        };
-        const VALUE =
-            "Invalid data; couldn't parse JSON object, array, or value.";
-        const KEYS =
-            "Invalid data; couldn't parse JSON object. Are you sending a JSON object with valid key names?";
-        const PATH =
-            'Invalid path: Path specified exceeds the maximum length that can be written (768 bytes).';
-        const ok: [number, string | null] = [200, null];
-        // A PUT: its address, then the path inside its value.
-        const fits = 768 - slashed - 1;
-        expect(await raw('PUT', mine(session, key(fits)), 1)).toEqual(ok);
-        expect(await raw('PUT', mine(session, key(fits + 1)), 1)).toEqual([
-            400,
-            VALUE,
-        ]);
-        expect(await raw('PUT', mine(session, key(fits + 2)), 1)).toEqual([
-            400,
-            VALUE,
-        ]);
-        expect(await raw('PUT', mine(session, key(fits + 3)), 1)).toEqual([
-            400,
-            PATH,
-        ]);
-        expect(
-            await raw('PUT', mine(session, 'p'), { [key(fits - 2)]: 1 })
-        ).toEqual(ok);
-        expect(
-            await raw('PUT', mine(session, 'p'), { [key(fits - 1)]: 1 })
-        ).toEqual([400, VALUE]);
-        // A PATCH: either count past, the same answer.
-        expect(
-            await raw('PATCH', mine(session), { [key(768 - bare + 1)]: 1 })
-        ).toEqual([400, KEYS]);
-        expect(
-            await raw('PATCH', mine(session), { e: { [key(fits + 1)]: 1 } })
-        ).toEqual([400, KEYS]);
-        expect(
-            await raw('PATCH', mine(session, key(fits + 1)), { x: 1 })
-        ).toEqual([400, KEYS]);
-        expect(
-            await raw('PATCH', mine(session, key(fits + 3)), { x: 1 })
-        ).toEqual([400, PATH]);
-        // A DELETE: refused by its address alone, at 771 bytes.
-        expect(await raw('DELETE', mine(session, key(fits + 2)))).toEqual(ok);
-        expect(await raw('DELETE', mine(session, key(fits + 3)))).toEqual([
-            400,
-            PATH,
-        ]);
-        // Nothing refused was written.
-        const kept = await client.read(session, mine(session));
-        expect(kept.value).toEqual({
-            [key(fits)]: 1,
-            p: { [key(fits - 2)]: 1 },
-        });
-    });
-
     it('turns {".sv":"timestamp"} into the server time', async () => {
         const session = await client.signUp(EMAIL, PASSWORD);
         const before = Date.now();
@@ -1250,5 +872,85 @@ describe('the fake Firebase', () => {
             expect(logged).not.toContain(secret);
         const read = fake.requests.find((request) => request.method === 'GET');
         expect(read?.uid).toBe(session.uid);
+    });
+});
+
+describe('firebaseKey', () => {
+    const NASTY = [
+        '',
+        '.',
+        'a.b/c',
+        '$#[]',
+        '%2E',
+        '%',
+        '%25',
+        '%u0041',
+        String.fromCharCode(0),
+        String.fromCharCode(0x7f),
+        String.fromCharCode(0x1f),
+        String.fromCodePoint(0xe9, 0x1f600),
+        'http://x.y/z?a=1',
+        String.fromCharCode(0xd800),
+        `a${String.fromCharCode(0xdc00)}b`,
+        '0',
+        '42',
+        '007',
+        '-1',
+        '__proto__',
+        ' ',
+    ];
+
+    /** A character the database refuses in a key. */
+    const forbidden = (key: string): boolean => {
+        for (let i = 0; i < key.length; i++) {
+            const code = key.charCodeAt(i);
+            if (code < 32 || code === 127 || '.$#[]/'.includes(key[i]))
+                return true;
+        }
+        return false;
+    };
+
+    it('goes there and back exactly', () => {
+        for (const raw of NASTY)
+            expect(fromFirebaseKey(firebaseKey(raw))).toBe(raw);
+    });
+
+    it('never gives an empty key, a forbidden character, or a lone surrogate', () => {
+        for (const raw of NASTY) {
+            const key = firebaseKey(raw);
+            expect(key).not.toBe('');
+            expect(forbidden(key)).toBe(false);
+            expect(() => encodeURIComponent(key)).not.toThrow();
+        }
+    });
+
+    it('gives different texts different keys', () => {
+        expect(new Set(NASTY.map(firebaseKey)).size).toBe(NASTY.length);
+    });
+
+    it('never gives a key that looks like an array index', () => {
+        for (const raw of ['0', '7', '42', '007', '123456789'])
+            expect(firebaseKey(raw)).not.toMatch(/^\d+$/);
+    });
+
+    it('leaves ordinary keys as they are', () => {
+        for (const raw of [
+            'favorites',
+            'Movie-12_x y',
+            String.fromCodePoint(0xe9, 0x1f600),
+            '-1',
+            'u1a2b3',
+        ])
+            expect(firebaseKey(raw)).toBe(raw);
+    });
+
+    it('escapes the way its comment says', () => {
+        expect(firebaseKey('a.b')).toBe('a%2Eb');
+        expect(firebaseKey('a/b')).toBe('a%2Fb');
+        expect(firebaseKey('%')).toBe('%25');
+        expect(firebaseKey('')).toBe('%');
+        expect(firebaseKey('42')).toBe('%342');
+        expect(firebaseKey(String.fromCharCode(0))).toBe('%00');
+        expect(firebaseKey(String.fromCharCode(0xd800))).toBe('%uD800');
     });
 });

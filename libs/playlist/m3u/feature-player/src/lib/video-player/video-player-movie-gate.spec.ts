@@ -17,6 +17,7 @@ import {
 } from '@iptvnator/m3u-state';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import {
     DataService,
     PlaylistsService,
@@ -162,6 +163,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                     useValue: {
                         supportsEpg: true,
                         isElectron: false,
+                        supportsRemoteControl: false,
                     },
                 },
                 {
@@ -211,6 +213,10 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                             } as Partial<Settings>)
                         ),
                     },
+                },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
                 },
                 {
                     provide: TmdbEnrichmentService,

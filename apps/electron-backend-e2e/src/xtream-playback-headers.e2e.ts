@@ -115,8 +115,22 @@ async function createHeaderGatedPortal(expected: {
     };
 }
 
+interface CapturedLaunch {
+    url: string;
+    'user-agent'?: string;
+    referer?: string;
+    origin?: string;
+    startTime?: number;
+    contentInfo?: { contentType: string };
+}
+
+type CaptureGlobal = typeof globalThis & {
+    xtreamHeaderLaunches: CapturedLaunch[];
+};
+
 for (const { player, originOnly } of [
     { player: 'html5', originOnly: false },
+    { player: 'mpv', originOnly: false },
     { player: 'html5', originOnly: true },
 ] as const) {
     for (const action of ['movie Play', 'movie Resume', 'episode'] as const) {
@@ -148,7 +162,8 @@ for (const { player, originOnly } of [
                     args: ['--autoplay-policy=no-user-gesture-required'],
                 });
                 const page = app.mainWindow;
-                await choosePlayer(page);
+                const electronApp = app.electronApp;
+                await choosePlayer(page, player);
                 await goToDashboard(page);
                 await addXtreamPortal(page, {
                     name: 'Synthetic header portal',
@@ -201,6 +216,38 @@ for (const { player, originOnly } of [
                         /\/vod\/[^/]+\/[^/]+$/
                     );
                 }
+                if (player === 'mpv') {
+                    // Stop at the real main-process launch boundary: CI need not
+                    // install MPV, while the complete UI descriptor still travels IPC.
+                    await electronApp.evaluate(({ ipcMain }) => {
+                        const state = globalThis as CaptureGlobal;
+                        state.xtreamHeaderLaunches = [];
+                        ipcMain.removeHandler('OPEN_MPV_PLAYER');
+                        ipcMain.handle(
+                            'OPEN_MPV_PLAYER',
+                            (
+                                _event,
+                                url: string,
+                                _title: string,
+                                _thumbnail: string | undefined,
+                                userAgent: string | undefined,
+                                referer: string | undefined,
+                                origin: string | undefined,
+                                contentInfo: CapturedLaunch['contentInfo'],
+                                startTime: number | undefined
+                            ) => {
+                                state.xtreamHeaderLaunches.push({
+                                    url,
+                                    'user-agent': userAgent,
+                                    referer,
+                                    origin,
+                                    contentInfo,
+                                    startTime,
+                                });
+                            }
+                        );
+                    });
+                }
                 const play =
                     action === 'episode'
                         ? page
@@ -211,39 +258,67 @@ for (const { player, originOnly } of [
                     await expect(play).toContainText('Continue');
                 await expect(play).toBeEnabled();
                 await play.click();
-                await expect
-                    .poll(() => portal.mediaRequests)
-                    .toContainEqual(
-                        expect.objectContaining({
-                            ...(originOnly
-                                ? {}
-                                : {
-                                      userAgent: configuredHeaders.userAgent,
-                                      referer: configuredHeaders.referrer,
-                                  }),
-                            origin: configuredHeaders.origin,
-                        })
-                    );
-                const video = page
-                    .locator('app-portal-inline-player video')
-                    .first();
-                await expect
-                    .poll(
-                        () =>
-                            video.evaluate(
-                                (element: HTMLVideoElement) =>
-                                    element.currentTime
-                            ),
-                        { timeout: 20_000 }
-                    )
-                    .toBeGreaterThan(action === 'movie Resume' ? 5.5 : 0.5);
-                expect(
-                    portal.mediaRequests.every((entry) =>
-                        entry.path.startsWith(
-                            action === 'episode' ? '/series/' : '/movie/'
+                if (player === 'mpv') {
+                    await expect
+                        .poll(() =>
+                            electronApp.evaluate(
+                                () =>
+                                    (globalThis as CaptureGlobal)
+                                        .xtreamHeaderLaunches
+                            )
                         )
-                    )
-                ).toBe(true);
+                        .toEqual([
+                            expect.objectContaining({
+                                'user-agent': playbackHeaders.userAgent,
+                                referer: playbackHeaders.referrer,
+                                origin: playbackHeaders.origin,
+                                ...(action === 'movie Resume'
+                                    ? { startTime: 5 }
+                                    : {}),
+                                contentInfo: expect.objectContaining({
+                                    contentType:
+                                        action === 'episode'
+                                            ? 'episode'
+                                            : 'vod',
+                                }),
+                            }),
+                        ]);
+                } else {
+                    await expect
+                        .poll(() => portal.mediaRequests)
+                        .toContainEqual(
+                            expect.objectContaining({
+                                ...(originOnly
+                                    ? {}
+                                    : {
+                                          userAgent:
+                                              configuredHeaders.userAgent,
+                                          referer: configuredHeaders.referrer,
+                                      }),
+                                origin: configuredHeaders.origin,
+                            })
+                        );
+                    const video = page
+                        .locator('app-portal-inline-player video')
+                        .first();
+                    await expect
+                        .poll(
+                            () =>
+                                video.evaluate(
+                                    (element: HTMLVideoElement) =>
+                                        element.currentTime
+                                ),
+                            { timeout: 20_000 }
+                        )
+                        .toBeGreaterThan(action === 'movie Resume' ? 5.5 : 0.5);
+                    expect(
+                        portal.mediaRequests.every((entry) =>
+                            entry.path.startsWith(
+                                action === 'episode' ? '/series/' : '/movie/'
+                            )
+                        )
+                    ).toBe(true);
+                }
             } finally {
                 try {
                     if (app) await closeElectronApp(app);

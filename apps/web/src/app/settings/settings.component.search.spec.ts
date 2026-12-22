@@ -15,6 +15,7 @@ import {
     MockRouter,
     setSettingsSearchQuery,
     setSettingsSection,
+    stubSettingsSideEffects,
 } from './test-stubs/settings-test-harness.stub';
 
 function entry(id: string): SettingsSearchEntry {
@@ -27,8 +28,8 @@ function entry(id: string): SettingsSearchEntry {
 
 /**
  * Settings search on the page: the shell writes the header term to `q`,
- * the page swaps the section for ranked results, and a chosen result
- * scrolls to and highlights the row. The labels are
+ * the page swaps the section for ranked results, and a chosen result (or a
+ * command palette pick) scrolls to and highlights the row. The labels are
  * translation keys here (no translations are loaded), which the index
  * searches like any other text.
  */
@@ -57,6 +58,7 @@ describe('SettingsComponent search', () => {
         component = fixture.componentInstance;
         settingsSearch = TestBed.inject(SettingsSearchService);
         settingsCtx = TestBed.inject(SettingsContextService);
+        stubSettingsSideEffects(component);
         const loadSettings = jest.spyOn(component.form, 'loadSettings');
         fixture.detectChanges();
         await loadSettings.mock.results[0].value;

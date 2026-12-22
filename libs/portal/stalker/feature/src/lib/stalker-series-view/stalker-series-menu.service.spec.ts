@@ -1,35 +1,63 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import {
     SERIES_MENU_ACTION,
     type SeasonContainerComponent,
 } from '@iptvnator/ui/components';
 import { StalkerSeriesMenuService } from './stalker-series-menu.service';
+import type { StalkerQuickStartButton } from './stalker-series-quick-start';
+
+function button(
+    overrides: Partial<StalkerQuickStartButton> = {}
+): StalkerQuickStartButton {
+    return {
+        labelKey: 'XTREAM.PLAY_NEXT',
+        episodeLabel: 'S01E02',
+        icon: 'play_arrow',
+        disabled: false,
+        action: {
+            kind: 'play-next',
+            episode: { id: '1002', season: 1, episode_num: 2 },
+        } as never,
+        lazySeason: null,
+        ...overrides,
+    };
+}
 
 describe('StalkerSeriesMenuService', () => {
+    const quickStart = signal<StalkerQuickStartButton | null>(null);
     const seasonContainer = signal<SeasonContainerComponent | undefined>(
         undefined
     );
-    const hasProgress = signal(false);
-    const playbackActive = signal(false);
-    const startPending = signal(false);
     let service: StalkerSeriesMenuService;
 
     beforeEach(() => {
+        quickStart.set(button());
         seasonContainer.set(undefined);
-        hasProgress.set(false);
-        playbackActive.set(false);
-        startPending.set(false);
         TestBed.configureTestingModule({
-            providers: [StalkerSeriesMenuService],
+            providers: [
+                StalkerSeriesMenuService,
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: { supportsManagedExternalPlayers: true },
+                },
+                {
+                    provide: SettingsStore,
+                    useValue: { player: signal(VideoPlayer.VLC) },
+                },
+            ],
         });
         service = TestBed.inject(StalkerSeriesMenuService);
         service.bind({
+            quickStart,
             seasonContainer,
-            hasProgress,
-            playbackActive,
-            startPending,
+            hasProgress: signal(false),
+            playbackActive: signal(false),
+            startPending: signal(false),
             resetProgress: jest.fn(),
+            openExternal: jest.fn(),
         });
     });
 
@@ -37,7 +65,7 @@ describe('StalkerSeriesMenuService', () => {
         return service
             .sections()
             .flatMap((section) => section.items)
-            .find((item) => item.id === 'external-player');
+            .find((item) => item.id === SERIES_MENU_ACTION.ExternalPlayer);
     }
 
     it('moves the season download out of the « ⋯ » into « Télécharger ▾ »', async () => {
@@ -76,52 +104,15 @@ describe('StalkerSeriesMenuService', () => {
         expect(enqueueSeason).toHaveBeenCalledTimes(1);
     });
 
-    it('never offers the next episode to an external player, even with the manager available', () => {
-        // 3R-LECTEURS-HTML5-SEUL-F5: HTML5 only.
-        expect(externalRow()?.id).toBeUndefined();
-        // The same rule with rows in the menu, not only on an empty one.
-        seasonContainer.set({
-            seasonWatchBatchRunning: signal(false),
-            watchPresenter: {
-                seriesMenuVisible: signal(true),
-                seriesFullyWatched: signal(false),
-                seriesWatchEligibleCount: signal(3),
-                seriesCountKnown: signal(true),
-                seriesActionDisabled: signal(false),
-            },
-        } as unknown as SeasonContainerComponent);
-        const ids = service
-            .sections()
-            .flatMap((section) => section.items)
-            .map((item) => item.id);
-        expect(ids).toContain(SERIES_MENU_ACTION.SeriesWatched);
-        expect(ids).not.toContain('external-player');
-        // Nor with progress, while it plays or while a start resolves.
-        for (const state of [hasProgress, playbackActive, startPending]) {
-            state.set(true);
-            expect(
-                service
-                    .sections()
-                    .flatMap((section) => section.items)
-                    .map((item) => item.id)
-            ).not.toContain('external-player');
-            state.set(false);
-        }
+    it('offers the next episode to the configured external player', () => {
+        expect(externalRow()?.hint).toBe('VLC');
     });
 
-    it('launches nothing for the retired external-player action', async () => {
-        // 3R-LECTEURS-P18F-2-3: the series page has no MPV/VLC launch left.
-        const resetProgress = jest.fn();
-        service.bind({
-            seasonContainer,
-            hasProgress,
-            playbackActive,
-            startPending,
-            resetProgress,
-        });
-        await expect(service.run('external-player')).resolves.toBeUndefined();
-        expect(resetProgress).not.toHaveBeenCalled();
-        expect('externalPlayer' in service).toBe(false);
+    it('offers no external launch once the series is completed', () => {
+        // The completed button still carries the last episode as its
+        // action, disabled: a label, not something to launch.
+        quickStart.set(button({ disabled: true }));
+        expect(externalRow()).toBeUndefined();
     });
 
     // C262: « Retélécharger » / « Supprimer du disque » of the season.

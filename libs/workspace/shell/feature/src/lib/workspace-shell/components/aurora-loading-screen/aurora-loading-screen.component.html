@@ -19,15 +19,15 @@
                     alt=""
                 />Aurora</span
             >
-            @if (account() || headServer()) {
+            @if (account() || server()) {
                 <span class="aurora-loading__account">
                     @if (account()) {
                         <b>{{ account() }}</b>
                     }
-                    @if (account() && headServer()) {
+                    @if (account() && server()) {
                         ·
                     }
-                    {{ headServer() }}
+                    {{ server() }}
                 </span>
             }
         </div>
@@ -46,12 +46,7 @@
             >
                 {{ percent() }}<small>%</small>
             </div>
-            <p
-                class="aurora-loading__phrase"
-                aria-live="polite"
-                tabindex="-1"
-                cdkFocusInitial
-            >
+            <p class="aurora-loading__phrase" aria-live="polite">
                 {{
                     (ready()
                         ? 'WORKSPACE.SHELL.AURORA_LOADING.PHRASE_READY'
@@ -107,6 +102,7 @@
             <button
                 class="aurora-loading__go"
                 type="button"
+                cdkFocusInitial
                 (click)="onContinue()"
                 data-test-id="aurora-loading-continue"
             >

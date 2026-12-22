@@ -31,17 +31,6 @@ interface WaitingRestore {
 export const XTREAM_DAILY_UPDATE_MS = 6 * 60 * 60 * 1000;
 
 /**
- * 3R-NOUVEAUTES-1H-USAGE (C369 c; Hugo, 5 Dec 2026 at 19:51: « fait C »):
- * while Hugo uses the app — it opened, he clicked or typed in it, or opened
- * the dashboard, the films or the series within the last hour —, an
- * account read in full an hour ago is due again. Left alone, the app keeps
- * {@link XTREAM_DAILY_UPDATE_MS}. His provider says nothing of a list that
- * did not change (no ETag, no Last-Modified, no length: read on 5 Dec at
- * 19:48), so a due account is downloaded whole.
- */
-export const XTREAM_IN_USE_UPDATE_MS = 60 * 60 * 1000;
-
-/**
  * Said on `window` each time an account's catalog changed, once its lists
  * may reload — after `waitBeforeReload`, so never over a playback when the
  * automatic update hands it one (3R-NOUVEAUTES-NOTIF; Hugo, 1 Dec 2026 at
@@ -231,19 +220,29 @@ export class XtreamDailyRefreshService {
     } | null>(null);
     /** The last account whose catalog changed: open lists read it again. */
     readonly changed = this.changedState.asReadonly();
+    private readonly listeners = new Set<
+        (update: XtreamAccountUpdated) => void
+    >();
 
     /**
-     * `period`: {@link XTREAM_DAILY_UPDATE_MS}, or
-     * {@link XTREAM_IN_USE_UPDATE_MS} while Hugo uses the app.
+     * Told each update that wrote its account's day or changed its catalog,
+     * once written, after the open account has taken it
+     * (`tellOpenCatalogs`); a changed one given a `waitBeforeReload`, once
+     * that wait is over. Returns the way to stop listening.
      */
-    isDue(
-        playlist: PlaylistMeta,
-        now = Date.now(),
-        period = XTREAM_DAILY_UPDATE_MS
-    ): boolean {
+    observeUpdates(
+        listener: (update: XtreamAccountUpdated) => void
+    ): () => void {
+        this.listeners.add(listener);
+        return () => {
+            this.listeners.delete(listener);
+        };
+    }
+
+    isDue(playlist: PlaylistMeta, now = Date.now()): boolean {
         if (!isXtreamAccountPlaylist(playlist)) return false;
         const last = Number(playlist.updateDate);
-        return !Number.isFinite(last) || now - last >= period;
+        return !Number.isFinite(last) || now - last >= XTREAM_DAILY_UPDATE_MS;
     }
 
     isUpdating(playlistId: string): boolean {
@@ -258,10 +257,11 @@ export class XtreamDailyRefreshService {
      * `waitBeforeReload` (3R-NOUVEAUTES-AUTO, C251 b; Hugo, 1 Dec 2026:
      * « il recharge l'ecran ou il est sauf sil est entrain de lire un
      * film.serieou direct »): what a changed catalog's reload waits for — the
-     * open lists and `changed`; the day's update hands it the end of a
-     * playback. The database, the open account's day and the result come at
-     * the same moment as without it, and the account is no longer « en cours »
-     * meanwhile: « Actualiser » stays usable, and reloads at once, without it.
+     * open lists, the listeners and `changed`; the day's update hands it the
+     * end of a playback. The database, the open account's day and the result
+     * come at the same moment as without it, and the account is no longer
+     * « en cours » meanwhile: « Actualiser » stays usable, and reloads at
+     * once, without it.
      */
     async updateAccount(
         playlist: PlaylistMeta,
@@ -454,8 +454,8 @@ export class XtreamDailyRefreshService {
 
     /**
      * An update told: `changed` set when its catalog changed, the open
-     * account first, synchronously (R5-cache-vide), then, when it changed,
-     * the window ({@link XTREAM_CATALOG_CHANGED_EVENT}).
+     * account first, synchronously (R5-cache-vide), then the listeners, then,
+     * when it changed, the window ({@link XTREAM_CATALOG_CHANGED_EVENT}).
      * `dayTold`: the open account already holds the day (`tellOnceWaited`).
      */
     private tell(update: XtreamAccountUpdated, dayTold = false): void {
@@ -471,6 +471,14 @@ export class XtreamDailyRefreshService {
                 ? { playlistId: update.playlistId, changed: update.changed }
                 : update
         );
+        for (const listener of [...this.listeners]) {
+            // A reader that fails is its own: the update is done.
+            try {
+                listener(update);
+            } catch {
+                // Nothing to undo here.
+            }
+        }
         if (update.changed) announceCatalogChanged(update.playlistId);
     }
 

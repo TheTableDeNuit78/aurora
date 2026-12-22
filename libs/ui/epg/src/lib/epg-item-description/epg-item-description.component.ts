@@ -32,7 +32,7 @@ export type EpgItemDialogData = EpgProgram & {
     channelName?: string | null;
     channel_name?: string | null;
     display_name?: string | null;
-    /** Channel logo, before the channel's name; nothing when absent. */
+    /** Channel logo shown in the hero (falls back to a glyph when absent). */
     channelLogo?: string | null;
     /** State-aware primary action; closes the dialog with this value. */
     primaryAction?: EpgItemDialogAction | null;
@@ -61,7 +61,7 @@ export class EpgItemDescriptionComponent {
     epgProgram: EpgProgram;
     channelName: string | null = null;
     channelLogo: string | null = null;
-    /** Set when the logo image fails to load: it leaves the line. */
+    /** Set when the logo image fails to load → falls back to the glyph. */
     logoFailed = false;
     duration: string | null = null;
     primaryAction: EpgItemDialogAction | null = null;

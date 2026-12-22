@@ -5,7 +5,7 @@ export * from './lib/account-search-initial.token';
 export * from './lib/catalog-showcase';
 export * from './lib/portal-external-playback';
 export * from './lib/portal-playback-positions';
+export * from './lib/portal-player';
 export * from './lib/portal-sheet-prefetch';
 export * from './lib/portal-shell-actions';
 export * from './lib/portal-watch-state-classifier';
-export * from './lib/waited-searches-after-update.token';

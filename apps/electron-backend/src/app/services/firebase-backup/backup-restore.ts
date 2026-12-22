@@ -7,10 +7,6 @@ import type {
     BackupRestoreResult,
     RemoteBackupItem,
 } from '@iptvnator/shared/database';
-import {
-    providerOfAccount,
-    shareCategoryPlaces,
-} from './backup-category-twins';
 import { BackupCryptoError, openSealed } from './backup-crypto';
 import {
     accountSegment,
@@ -65,11 +61,6 @@ export interface BackupRestoreDeps {
      * request, nothing of theirs applied, no place of theirs given.
      */
     readonly skipKinds?: readonly string[];
-    /**
-     * 3R-FIREBASE-HORLOGE: waited for once all is read, before `apply` (the
-     * clock's gap measured beside the reads); it never rejects.
-     */
-    readonly beforeApply?: () => Promise<void>;
     /** `applyBackupItems` on the app's base. */
     readonly apply: (items: readonly RemoteBackupItem[]) => BackupRestoreResult;
     /** Any error that is not Firebase's, for the app's log. */
@@ -218,8 +209,6 @@ export async function restoreBackup(
     const idBySegment = new Map<string, string>();
     /** Accounts whose place is a `deleted` trace: their segment, its `at`. */
     const deletedAt = new Map<string, number>();
-    /** Each account read in Firebase, by id: its provider (`backup-category-twins.ts`). */
-    const providerById = new Map<string, string>();
     /** One account opened with this key: it is the right one. */
     let keyProven = false;
     try {
@@ -282,8 +271,6 @@ export async function restoreBackup(
         const value = withoutId(account);
         places.set(path, { deleted: false, v: value });
         items.push({ kind: 'account', key: id, at: place.at, value });
-        const provider = providerOfAccount(value);
-        if (provider !== null) providerById.set(id, provider);
     }
 
     // 3R-FIREBASE-TOUT-PETIT: each `sealed` module, at `<branch>/<hash>`.
@@ -431,9 +418,7 @@ export async function restoreBackup(
 
     let applied: BackupRestoreResult;
     try {
-        await deps.beforeApply?.();
-        // A category hidden under one account reaches its provider's others.
-        applied = deps.apply(shareCategoryPlaces(items, providerById));
+        applied = deps.apply(items);
     } catch (error) {
         // The transaction is rolled back: nothing was written.
         deps.onLocalError?.(error);

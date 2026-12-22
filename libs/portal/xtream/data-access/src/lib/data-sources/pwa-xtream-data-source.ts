@@ -1,17 +1,9 @@
 import { HttpClient } from '@angular/common/http';
-import {
-    DestroyRef,
-    inject,
-    Injectable,
-    InjectionToken,
-    Injector,
-} from '@angular/core';
+import { inject, Injectable, InjectionToken, Injector } from '@angular/core';
 import {
     AURORA_CATALOG_PATH,
     type AuroraCatalogType,
-    type AuroraRecentLists,
-    type CatalogTitleMatch,
-    createSearchTitleMatcher,
+    foldSearchText,
     ContentMetadataPatch,
     Playlist,
     PlaybackPositionData,
@@ -30,7 +22,6 @@ import {
 } from '../services/xtream-api.service';
 import {
     PlaylistsService,
-    SettingsStore,
     USER_DATA_STORAGE,
     XTREAM_OPEN_CATALOGS,
     XTREAM_USER_DATA_KEYS,
@@ -49,7 +40,6 @@ import {
     XtreamOperationOptions,
     XtreamCategoryFromDb,
     XtreamContentItem,
-    XtreamPcCategoryLists,
     XtreamPlayedContent,
     XtreamPlaylistData,
 } from './xtream-data-source.interface';
@@ -66,17 +56,12 @@ import {
 } from './pwa-collection-identity';
 import { PwaCollectionStorage } from './pwa-collection-storage';
 import { PwaCollectionCatalog } from './pwa-collection-catalog';
-import {
-    leftOutCacheKey,
-    type XtreamCachedContentItem,
-} from './pwa-cached-content';
+import type { XtreamCachedContentItem } from './pwa-cached-content';
 import type {
     PwaCatalogAnswer,
     PwaCatalogStore,
     PwaCatalogLists,
 } from './pwa-catalog-cache';
-import type { FollowedPcCatalog } from './pwa-catalog-follow';
-import type { KeptTitleAccount } from './pwa-kept-title-match';
 
 /**
  * 3R-TEL-CATALOGUE: where the phone keeps the catalogs the PC sent. `null`
@@ -101,7 +86,7 @@ export const PWA_CATALOG_RELOAD_GATE = new InjectionToken<() => Promise<void>>(
 );
 
 /** The IndexedDB module, loaded with the first catalog, and its store. */
-export interface PwaCatalogKit {
+interface PwaCatalogKit {
     readonly catalogCache: typeof import('./pwa-catalog-cache');
     readonly store: PwaCatalogStore;
 }
@@ -126,8 +111,7 @@ type StoredXtreamPlaylistData = Omit<XtreamPlaylistData, 'password'> & {
 @Injectable({ providedIn: 'root' })
 export class PwaXtreamDataSource implements IXtreamDataSource {
     private readonly apiService = inject(XtreamApiService);
-    /** Also lent to the PC catalog's lists (`PcCatalogOwner`). */
-    readonly injector = inject(Injector);
+    private readonly injector = inject(Injector);
     private readonly logger = createLogger('PwaXtreamDataSource');
     private readonly userDataStorage = inject(USER_DATA_STORAGE);
     private readonly collectionCatalog = new PwaCollectionCatalog();
@@ -143,8 +127,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     );
 
     // In-memory cache for the current session
-    /** @internal Also read by the PC's category lists (`pwa-pc-category-lists`). */
-    categoryCache = new Map<string, XtreamCategory[]>();
+    private categoryCache = new Map<string, XtreamCategory[]>();
     private contentCache = new Map<string, XtreamCachedContentItem[]>();
     private playlistPasswords = new Map<string, string>();
 
@@ -160,9 +143,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         Promise<PwaCatalogAnswer>
     >();
     private catalogKit?: Promise<PwaCatalogKit>;
-    /** `<playlist>-<type>`: the PC's catalogs asked again (`pwa-catalog-follow`). */
-    private readonly catalogsFollowed = new Map<string, FollowedPcCatalog>();
-    private readonly destroyRef = inject(DestroyRef);
 
     // =========================================================================
     // Playlist Operations (user data storage)
@@ -389,25 +369,11 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     // Category Operations (API + in-memory cache)
     // =========================================================================
 
-    /**
-     * 3R-DIRECT-VIDE-PORTAIL-INDISPO-F5: the lists on hand without the
-     * provider — this session's, else the PC's catalog (kept on this device,
-     * or asked of the PC), which the store shows while the portal does not
-     * answer. The key is the one `getCategories` writes: Films' were looked
-     * for under `movies`, kept under `vod`, and never found.
-     */
     async hasCategories(
         playlistId: string,
         type: DbCategoryType
     ): Promise<boolean> {
-        const categoryType: CategoryType = type === 'movies' ? 'vod' : type;
-        const cacheKey = `${playlistId}-${categoryType}-categories`;
-        if (!this.categoryCache.has(cacheKey)) {
-            await this.openPcCatalog(
-                playlistId,
-                type === 'movies' ? 'movie' : type
-            );
-        }
+        const cacheKey = `${playlistId}-${type}-categories`;
         return this.categoryCache.has(cacheKey);
     }
 
@@ -520,43 +486,24 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         return rows;
     }
 
-    /**
-     * 3R-TEL-CATEGORIES-GERER-F5: the PC's own lists, for the phone's
-     * « Gérer les catégories ». Their code loads with the dialog, never at
-     * startup (the startup bytes' ratchet: +1,175 bytes when it was here).
-     */
-    pcCategoryLists(): Promise<XtreamPcCategoryLists> {
-        return import('./pwa-pc-category-lists').then((lists) =>
-            lists.pcCategoryLists(this)
-        );
-    }
-
-    /**
-     * 3R-DIRECT-VIDE-PORTAIL-INDISPO-F5: this session's lists, the same
-     * `getCategories` gives — never the provider. Always empty before: under
-     * « Le catalogue enregistré est affiché », Direct read 0 channels (Hugo's
-     * phone, 9 Dec 2026 at 19:13, the provider down).
-     */
     async getCachedCategories(
         playlistId: string,
         type: CategoryType
-    ): Promise<XtreamCategory[]> {
-        return this.categoryCache.get(`${playlistId}-${type}-categories`) ?? [];
+    ): Promise<XtreamCategoryFromDb[]> {
+        void playlistId;
+        void type;
+        return [];
     }
 
     // =========================================================================
     // Content/Stream Operations (API + in-memory cache)
     // =========================================================================
 
-    /** As `hasCategories`: this session's lists, else the PC's catalog. */
     async hasContent(
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<boolean> {
         const cacheKey = `${playlistId}-${type}-content`;
-        if (!this.contentCache.has(cacheKey)) {
-            await this.openPcCatalog(playlistId, type);
-        }
         return this.contentCache.has(cacheKey);
     }
 
@@ -642,13 +589,13 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         return content;
     }
 
-    /** As `getCachedCategories`: this session's lists, as `getContent`. */
     async getCachedContent(
         playlistId: string,
         type: StreamType
     ): Promise<XtreamContentItem[]> {
-        return (this.contentCache.get(`${playlistId}-${type}-content`) ??
-            []) as XtreamContentItem[];
+        void playlistId;
+        void type;
+        return [];
     }
 
     private async normalizeContentItems(
@@ -676,10 +623,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     ): Promise<XtreamContentItem[]> {
         void excludeHidden;
         const results: XtreamCachedContentItem[] = [];
-        // 3R-RECHERCHE-SANS-ACCENTS-F5: without its accents, its apostrophe
-        // or its hyphen, a title is found as on the PC (the fold it used,
-        // now `foldSearchCase`, kept them: « amelie » never met « Amélie »).
-        const matches = createSearchTitleMatcher(searchTerm);
+        const searchLower = foldSearchText(searchTerm);
 
         for (const type of types) {
             const cacheKey = `${playlistId}-${type}-content`;
@@ -688,7 +632,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             const filtered = content.filter((item) => {
                 const title =
                     item.name || item.title || item.stream_display_name || '';
-                return matches(title);
+                return foldSearchText(title).includes(searchLower);
             });
 
             results.push(...filtered);
@@ -759,8 +703,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                     ids,
                     normalizedContentId
                 ),
-            backdropUrl,
-            typeof contentId === 'number' ? undefined : contentId.identity
+            backdropUrl
         );
     }
 
@@ -1065,23 +1008,15 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         preferred?: Record<string, CollectionIdentity>
     ): Map<CollectionKey, XtreamContentItem> {
         if (!ids.length) return new Map();
-        const cached: XtreamContentItem[] = [];
-        for (const type of XTREAM_CONTENT_TYPES) {
-            for (const key of [
-                `${playlistId}-${type}-content`,
-                // Out of the lists beside its French copy: not gone.
-                leftOutCacheKey(playlistId, type),
-            ]) {
-                const rows = this.contentCache.get(key);
-                if (!rows) continue;
-                cached.push(
-                    ...this.collectionCatalog.select(
-                        rows as XtreamContentItem[],
-                        ids
-                    )
-                );
-            }
-        }
+        const cached = ([] as XtreamContentItem[]).concat(
+            ...XTREAM_CONTENT_TYPES.map((type) =>
+                this.collectionCatalog.select(
+                    (this.contentCache.get(`${playlistId}-${type}-content`) ??
+                        []) as XtreamContentItem[],
+                    ids
+                )
+            )
+        );
         return findCollectionItems(
             ids,
             cached,
@@ -1270,8 +1205,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         this.clearCacheForPlaylist(playlistId);
     }
 
-    /** @internal Also the PC catalog's, when the phone's box changes. */
-    clearCacheForPlaylist(playlistId: string): void {
+    private clearCacheForPlaylist(playlistId: string): void {
         const keysToDelete: string[] = [];
 
         this.categoryCache.forEach((_, key) => {
@@ -1303,9 +1237,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
      * Where this account's catalog of a type is asked for, or `null` when
      * this page has no PC's server to ask — a plain web page, or Electron,
      * whose own data source reads the database.
-     * @internal Also the PC's category lists' (`pwa-pc-category-lists`).
      */
-    auroraCatalogUrl(
+    private auroraCatalogUrl(
         playlistId: string,
         type: AuroraCatalogType
     ): string | null {
@@ -1325,9 +1258,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
      * changed), else the PC's, asked for once and kept. `false`: nothing from
      * the PC — the caller does as before. Shared by every list of the type
      * until the session forgets the account; never throws.
-     * @internal Also the PC's category lists'.
      */
-    openAuroraCatalog(
+    private openAuroraCatalog(
         playlistId: string,
         type: AuroraCatalogType,
         url: string,
@@ -1351,33 +1283,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 return false;
             });
             this.catalogOpens.set(key, open);
-            // 3R-TEL-CATEGORIES-PC-VERS-TEL-F5: the catalogs opened are asked
-            // again until the app is torn down (`pwa-catalog-follow`, started
-            // once); a chunk that does not load is tried with the next one.
-            this.catalogsFollowed.set(key, { playlistId, type, url });
-            void import('./pwa-catalog-follow').then(
-                (module) =>
-                    module.followPcCatalogsUntil(
-                        this,
-                        this.catalogsFollowed,
-                        this.destroyRef
-                    ),
-                () => undefined
-            );
         }
         return open;
-    }
-
-    /**
-     * The PC's catalog of a type into this session's lists, when this page
-     * has a PC to ask (`openAuroraCatalog`); never the provider, never throws.
-     */
-    private async openPcCatalog(
-        playlistId: string,
-        type: AuroraCatalogType
-    ): Promise<void> {
-        const url = this.auroraCatalogUrl(playlistId, type);
-        if (url) await this.openAuroraCatalog(playlistId, type, url);
     }
 
     private async loadAuroraCatalog(
@@ -1394,7 +1301,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             this.applyAuroraCatalog(
                 playlistId,
                 type,
-                catalogCache.toPwaCatalogLists(kept, this, playlistId)
+                catalogCache.toPwaCatalogLists(kept)
             );
             void this.refreshAuroraCatalog(playlistId, type, url, kept.version);
             return true;
@@ -1411,7 +1318,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         this.applyAuroraCatalog(
             playlistId,
             type,
-            catalogCache.toPwaCatalogLists(answer.catalog, this, playlistId)
+            catalogCache.toPwaCatalogLists(answer.catalog)
         );
         // Kept in the background: the lists do not wait for the disk.
         void store.write(playlistId, answer.catalog).catch(() => false);
@@ -1422,9 +1329,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
      * Whether the PC's catalog changed since the kept one: `304`, nothing; a
      * new one replaces the kept one and this session's lists, then the open
      * lists of this account read them again. Never throws.
-     * @internal Also the catalogs followed (`pwa-catalog-follow`).
      */
-    async refreshAuroraCatalog(
+    private async refreshAuroraCatalog(
         playlistId: string,
         type: AuroraCatalogType,
         url: string,
@@ -1453,7 +1359,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             this.applyAuroraCatalog(
                 playlistId,
                 type,
-                catalogCache.toPwaCatalogLists(answer.catalog, this, playlistId)
+                catalogCache.toPwaCatalogLists(answer.catalog)
             );
             await this.catalogReloadGate();
             this.reloadOpenCatalogs(playlistId);
@@ -1483,8 +1389,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         return request;
     }
 
-    /** @internal Also the PC's category lists': their own `GET`, never shared. */
-    async fetchAuroraCatalog(
+    private async fetchAuroraCatalog(
         url: string,
         type: AuroraCatalogType,
         version: string | null
@@ -1504,25 +1409,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         }
     }
 
-    /**
-     * 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the newest films and series of the PC's
-     * Home, as the phone's box says (`pwa-pc-recent`). Never throws.
-     */
-    async getPcRecentlyAdded(
-        french: boolean
-    ): Promise<AuroraRecentLists | null> {
-        try {
-            const http = this.injector.get(HttpClient, null);
-            if (!http) return null;
-            const { fetchPcRecentlyAdded } = await import('./pwa-pc-recent');
-            return await fetchPcRecentlyAdded(http, french);
-        } catch {
-            return null;
-        }
-    }
-
-    /** @internal Also the PC's category lists'. */
-    applyAuroraCatalog(
+    private applyAuroraCatalog(
         playlistId: string,
         type: AuroraCatalogType,
         lists: PwaCatalogLists
@@ -1533,16 +1420,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             lists.categories
         );
         this.contentCache.set(`${playlistId}-${type}-content`, lists.items);
-        const leftOutKey = leftOutCacheKey(playlistId, type);
-        if (lists.leftOut) this.contentCache.set(leftOutKey, lists.leftOut);
-        else this.contentCache.delete(leftOutKey);
     }
 
-    /**
-     * As the day's update does (`tellOpenCatalogs`): each store its own.
-     * @internal Also the PC catalog's, when the phone's box changes.
-     */
-    reloadOpenCatalogs(playlistId: string): void {
+    /** As the day's update does (`tellOpenCatalogs`): each store its own. */
+    private reloadOpenCatalogs(playlistId: string): void {
         for (const catalog of [...this.openCatalogs]) {
             try {
                 if (catalog.playlistId() !== playlistId) continue;
@@ -1569,11 +1450,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         }
     }
 
-    /**
-     * The IndexedDB module loads with the first catalog, never at startup.
-     * @internal Also the PC's category lists'.
-     */
-    auroraCatalogKit(): Promise<PwaCatalogKit> {
+    /** The IndexedDB module loads with the first catalog, never at startup. */
+    private auroraCatalogKit(): Promise<PwaCatalogKit> {
         if (!this.catalogKit) {
             const kit = import('./pwa-catalog-cache').then(
                 (catalogCache): PwaCatalogKit => ({
@@ -1590,36 +1468,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             this.catalogKit = kit;
         }
         return this.catalogKit;
-    }
-
-    /**
-     * 3R-TEL-ACCUEIL-TMDB-F5: which titles of the catalogs this device keeps
-     * answer TMDB titles, under its own « Show French content only » — the
-     * phone's side of the PC's `DB_MATCH_TITLES` (`pwa-kept-title-match`).
-     * No network; `[]` where nothing can be kept. Never throws.
-     */
-    async matchKeptTitles(
-        titles: readonly string[],
-        accounts: readonly KeptTitleAccount[]
-    ): Promise<CatalogTitleMatch[]> {
-        if (!this.catalogStore && typeof indexedDB === 'undefined') return [];
-        try {
-            const [kept, { store }] = await Promise.all([
-                import('./pwa-kept-title-match'),
-                this.auroraCatalogKit(),
-            ]);
-            return await kept.matchKeptCatalogTitles(
-                store,
-                titles,
-                accounts,
-                kept.frenchOnlyBox(this.injector.get(SettingsStore))
-            );
-        } catch (error) {
-            this.logger.warn('The kept catalogs could not be matched', {
-                error,
-            });
-            return [];
-        }
     }
 }
 

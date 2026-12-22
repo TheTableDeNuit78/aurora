@@ -1,7 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
-import { StalkerPortalsShownService } from '@iptvnator/m3u-state';
 import { DataService, SettingsStore } from '@iptvnator/services';
 import {
     NavigationEnd,
@@ -38,11 +37,6 @@ describe('EmptyStateComponent', () => {
                         updateSettings: jest.fn(),
                         getSettings: () => ({}),
                     },
-                },
-                // « Portails Stalker » (C546 D): its link drawn here.
-                {
-                    provide: StalkerPortalsShownService,
-                    useValue: { shown: signal(true) },
                 },
             ],
         });
@@ -157,18 +151,6 @@ describe('EmptyStateComponent', () => {
             el.querySelector('[data-test-id="welcome-stalker"]') as HTMLElement
         ).click();
         expect(asked).toEqual(['stalker']);
-    });
-
-    // #2162 (Hugo, 7 Dec 2026 at 17:19: « il prend pas toute la fenetre »):
-    // the two welcomes mark their host, which then fills its page; the
-    // no-data screen keeps its own box.
-    it.each([
-        ['welcome-dashboard', true],
-        ['welcome-sources', true],
-        ['no-data', false],
-    ] as const)('%s marks its host to fill the page: %s', (type, fills) => {
-        const el = render(type).nativeElement as HTMLElement;
-        expect(el.classList.contains('empty-state-host--welcome')).toBe(fills);
     });
 
     it('offers no backup link on the no-data screen', () => {

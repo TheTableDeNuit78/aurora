@@ -4,7 +4,6 @@ import { By } from '@angular/platform-browser';
 import { TvCastService } from '@iptvnator/services';
 import {
     ContentHeroComponent,
-    SERIES_MENU_ACTION,
     type DetailActionButtonComponent,
 } from '@iptvnator/ui/components';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
@@ -12,7 +11,6 @@ import {
     PlaybackPositionData,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
-import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { SerialDetailsComponent } from './serial-details.component';
 import { SerialDetailsMenuService } from './serial-details-menu.service';
 import { SerialDetailsPlaybackService } from './serial-details-playback.service';
@@ -56,7 +54,10 @@ describe('SerialDetailsComponent', () => {
         checkFavoriteStatus,
         constructEpisodeStreamUrl,
         addRecentItem,
+        openResolvedPlayback,
+        openExternalPlayback,
         savePlaybackPosition,
+        isEmbeddedPlayer,
         getSeriesPlaybackPositions,
         seriesResumeTarget,
         routeParams,
@@ -74,9 +75,6 @@ describe('SerialDetailsComponent', () => {
         window.history.replaceState({}, '', window.location.href);
         fixture?.destroy();
     });
-
-    /** What the app's own player plays. */
-    const playing = () => fixture.componentInstance.inlinePlayback();
 
     // H26 4-R10 (window 1, 27 Nov 2026 at 12:10): a star taken off in a sheet
     // left the Favoris page under it stale; the series sheet tells it too.
@@ -131,7 +129,7 @@ describe('SerialDetailsComponent', () => {
     });
 
     // C204 d (C312 b; Hugo, C260 1: « son choix gardé, la carte et la fiche
-    // suivent »): « Choisir la bonne fiche » keeps the choice under
+    // suivent »): « Corriger la correspondance TMDB » keeps the choice under
     // the series' list name, the key of every copy's.
     it('gives the TMDB correction its list name', async () => {
         fixture.detectChanges();
@@ -440,7 +438,7 @@ describe('SerialDetailsComponent', () => {
         expect(addRecentItem.mock.calls[0][0].playlist()).toEqual(
             currentPlaylist()
         );
-        expect(playing()).toEqual(
+        expect(openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 streamUrl: 'http://xtream.example/series/1001.mp4',
                 title: 'Episode 1',
@@ -450,13 +448,15 @@ describe('SerialDetailsComponent', () => {
                     contentType: 'episode',
                     seriesXtreamId: 103,
                 }),
-            })
+            }),
+            true
         );
     });
 
     // Hugo, 1 Dec. 2026 at 14:08: « je peux pas caste la serie je n'ai pas
     // le bouton » ; 14:09: « Faudrzit mettre le bouton sur le lecteur ».
     it('« Sur la télé » beside « Lire » sends the episode « Lire » plays, the player’s sends the one playing — and neither shows without a TV', async () => {
+        isEmbeddedPlayer.mockReturnValue(true);
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -471,6 +471,7 @@ describe('SerialDetailsComponent', () => {
         fixture.destroy();
         TestBed.resetTestingModule();
         resetSerialDetailsStubs(stubs);
+        isEmbeddedPlayer.mockReturnValue(true);
         await configureSerialDetailsTestBed(stubs, [
             {
                 provide: TvCastService,
@@ -519,47 +520,6 @@ describe('SerialDetailsComponent', () => {
         );
     });
 
-    // 3R-EPISODE-ROND-DEMARRAGE-F4 (C507 B): the sheet hands its rows the
-    // episode whose start waits, and its player's first picture ends it.
-    it('spins the row of an episode waiting on « Compte plein », until its player shows the first picture', async () => {
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        let answer!: (go: boolean) => void;
-        jest.spyOn(
-            TestBed.inject(AccountFullCheckService),
-            'beforeStart'
-        ).mockReturnValueOnce(
-            new Promise<boolean>((resolve) => (answer = resolve))
-        );
-        const container = () =>
-            fixture.debugElement.query(
-                By.directive(StubSeasonContainerComponent)
-            ).componentInstance as StubSeasonContainerComponent;
-        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
-            {}) as Record<string, Array<{ id: string }>>;
-
-        fixture.componentInstance.playEpisode(episodes['1'][0] as never);
-        fixture.detectChanges();
-        expect(container().startingEpisodeId()).toBe(1001);
-        expect(playing()).toBeNull();
-
-        answer(true);
-        await fixture.whenStable();
-        await new Promise((done) => setTimeout(done, 0));
-        fixture.detectChanges();
-        const playback = playing();
-        expect(playback?.contentInfo?.contentXtreamId).toBe(1001);
-        expect(container().startingEpisodeId()).toBe(1001);
-
-        const player = fixture.debugElement.query(
-            By.directive(StubPortalInlinePlayerComponent)
-        ).componentInstance as StubPortalInlinePlayerComponent;
-        player.playbackStarted.emit(playback);
-        fixture.detectChanges();
-        expect(container().startingEpisodeId()).toBeNull();
-    });
-
     it('resumes quick start from the stored episode position', async () => {
         getSeriesPlaybackPositions.mockResolvedValue([
             {
@@ -591,14 +551,14 @@ describe('SerialDetailsComponent', () => {
 
         quickStartButton?.click();
 
-        expect(playing()).toEqual(
+        expect(openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 startTime: 42,
-                knownDurationSeconds: 120,
                 contentInfo: expect.objectContaining({
                     contentXtreamId: 1001,
                 }),
-            })
+            }),
+            true
         );
     });
 
@@ -625,57 +585,69 @@ describe('SerialDetailsComponent', () => {
         ]?.[0] as XtreamSerieEpisode;
         fixture.componentInstance.playEpisodeFromStart(episode);
 
-        expect(playing()).toEqual(
+        expect(openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 startTime: 0,
-                knownDurationSeconds: 120,
                 contentInfo: expect.objectContaining({
                     contentXtreamId: 1001,
                 }),
-            })
+            }),
+            true
         );
     });
 
-    // 3R-LECTEURS-HTML5-SEUL-F5: what plays is the app's own player only —
-    // while it plays, its next position tick would undo a reset.
-    it('greys « Réinitialiser la progression » while an episode plays in the app, not once it closed', async () => {
-        getSeriesPlaybackPositions.mockResolvedValue([
-            {
-                contentXtreamId: 1001,
-                contentType: 'episode',
-                seriesXtreamId: 103,
-                seasonNumber: 1,
-                episodeNumber: 1,
-                positionSeconds: 42,
-                durationSeconds: 120,
-                playlistId: 'xtream-1',
-                updatedAt: '2026-05-10T12:00:00.000Z',
-            },
-        ]);
+    it('records the selected episode after a successful external-player launch', async () => {
+        openResolvedPlayback.mockResolvedValue({
+            id: 'vlc-session-1',
+            player: 'vlc',
+            status: 'opened',
+            title: 'Season 2 Episode 1',
+            streamUrl: 'http://xtream.example/series/2001.mp4',
+            startedAt: '2026-07-14T10:00:00.000Z',
+            updatedAt: '2026-07-14T10:00:00.000Z',
+            canClose: true,
+        });
         fixture.detectChanges();
         await fixture.whenStable();
-        fixture.detectChanges();
-        const menu = fixture.debugElement.injector.get(
-            SerialDetailsMenuService
+
+        fixture.componentInstance.playEpisode({
+            id: '2001',
+            episode_num: 1,
+            title: 'Season 2 Episode 1',
+            season: 2,
+        } as never);
+        await fixture.whenStable();
+        // The launch settles through its page checks before the save.
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(savePlaybackPosition).toHaveBeenCalledWith(
+            'xtream-1',
+            expect.objectContaining({
+                playlistId: 'xtream-1',
+                contentXtreamId: 2001,
+                contentType: 'episode',
+                seriesXtreamId: 103,
+                seasonNumber: 2,
+                episodeNumber: 1,
+                positionSeconds: 0,
+                updatedAt: expect.any(String),
+            })
         );
-        const reset = () =>
-            menu
-                .sections()
-                .flatMap((section) => section.items)
-                .find((item) => item.id === SERIES_MENU_ACTION.ResetProgress);
-        expect(reset()?.disabled).toBe(false);
-
-        const episode = fixture.componentInstance.selectedItem()?.episodes?.[
-            '1'
-        ]?.[0] as XtreamSerieEpisode;
-        fixture.componentInstance.playEpisode(episode);
-        expect(playing()).not.toBeNull();
-        expect(reset()?.disabled).toBe(true);
-
-        fixture.debugElement.injector
-            .get(SerialDetailsPlaybackService)
-            .closeInlinePlayer();
-        expect(reset()?.disabled).toBe(false);
+        // The launched episode's position lands two microtasks after the
+        // save: `recordExternalLaunch` awaits the launch, then the save.
+        await Promise.resolve();
+        await Promise.resolve();
+        fixture.detectChanges();
+        const quickStartButton: HTMLButtonElement | null =
+            fixture.nativeElement.querySelector(
+                '[data-testid="series-quick-start"]'
+            );
+        expect(quickStartButton?.textContent).toContain(
+            'PORTALS.DETAIL.PLAY_EPISODE_CODE'
+        );
+        expect(quickStartTooltip(fixture)).toBe(
+            'S02E01 \u00b7 Season 2 Episode 1'
+        );
     });
 
     it('automatically resumes the exact dashboard episode after positions load', async () => {
@@ -711,18 +683,18 @@ describe('SerialDetailsComponent', () => {
                 episode_num: 1,
             })
         );
-        expect(playing()).toEqual(
+        expect(openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 streamUrl: 'http://xtream.example/series/2001.mp4',
                 startTime: 84,
-                knownDurationSeconds: 1200,
                 contentInfo: expect.objectContaining({
                     contentXtreamId: 2001,
                     seriesXtreamId: 103,
                     seasonNumber: 2,
                     episodeNumber: 1,
                 }),
-            })
+            }),
+            true
         );
     });
 
@@ -745,7 +717,7 @@ describe('SerialDetailsComponent', () => {
         fixture.detectChanges();
 
         expect(constructEpisodeStreamUrl).not.toHaveBeenCalled();
-        expect(playing()).toBeNull();
+        expect(openResolvedPlayback).not.toHaveBeenCalled();
         warnSpy.mockRestore();
     });
 
@@ -782,22 +754,21 @@ describe('SerialDetailsComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        // Each start builds its episode's address once.
-        expect(constructEpisodeStreamUrl).toHaveBeenCalledTimes(1);
-        expect(playing()).toEqual(
+        expect(openResolvedPlayback).toHaveBeenCalledTimes(1);
+        expect(openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 startTime: 42,
-                knownDurationSeconds: 120,
                 contentInfo: expect.objectContaining({
                     contentXtreamId: 1001,
                 }),
-            })
+            }),
+            true
         );
         expect(window.history.state).toEqual({ kept: 1 });
 
         fixture.detectChanges();
         await fixture.whenStable();
-        expect(constructEpisodeStreamUrl).toHaveBeenCalledTimes(1);
+        expect(openResolvedPlayback).toHaveBeenCalledTimes(1);
     });
 
     it('only opens on arrival from « ▶ Lire » when its positions fail to load', async () => {
@@ -814,7 +785,7 @@ describe('SerialDetailsComponent', () => {
         fixture.detectChanges();
 
         expect(fixture.componentInstance.selectedItem()).not.toBeNull();
-        expect(playing()).toBeNull();
+        expect(openResolvedPlayback).not.toHaveBeenCalled();
         warnSpy.mockRestore();
     });
 
@@ -835,7 +806,7 @@ describe('SerialDetailsComponent', () => {
         fixture.detectChanges();
 
         expect(getSeriesPlaybackPositions).toHaveBeenCalledTimes(2);
-        expect(playing()).toBeNull();
+        expect(openResolvedPlayback).not.toHaveBeenCalled();
     });
 
     it('applies streamed playback-position updates for the selected series only', async () => {
@@ -884,7 +855,8 @@ describe('SerialDetailsComponent', () => {
         expect(quickStartTooltip(fixture)).toContain('S01E01');
     });
 
-    it('starts nothing from the menu’s old MPV/VLC action', async () => {
+    it('records history when the menu opens the next episode in MPV', async () => {
+        const streamUrl = 'http://xtream.example/series/1001.mp4';
         fixture.detectChanges();
         await fixture.whenStable();
         const menu = fixture.debugElement.injector.get(
@@ -893,14 +865,69 @@ describe('SerialDetailsComponent', () => {
         await menu.run('external-player');
         await fixture.whenStable();
 
-        // 3R-LECTEURS-HTML5-SEUL-F5: neither MPV (the trap, `afterEach`)
-        // nor the app's player, and no history.
-        expect(playing()).toBeNull();
-        expect(constructEpisodeStreamUrl).not.toHaveBeenCalled();
-        expect(addRecentItem).not.toHaveBeenCalled();
+        // The regular episode start with the player forced: same history
+        // and launch-position bookkeeping as the Play button.
+        expect(openResolvedPlayback).not.toHaveBeenCalled();
+        expect(openExternalPlayback).toHaveBeenCalledWith(
+            expect.objectContaining({ streamUrl }),
+            'mpv'
+        );
+        TestBed.inject(PlaybackHistoryGate).confirm({
+            streamUrls: [streamUrl],
+        });
+        expect(addRecentItem).toHaveBeenCalledWith(
+            expect.objectContaining({ xtreamId: '103', contentType: 'series' })
+        );
+    });
+
+    it('persists the launched episode after an external fallback succeeds', async () => {
+        openExternalPlayback.mockResolvedValue({
+            id: 'mpv-session-1',
+            player: 'mpv',
+            status: 'opened',
+        });
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const playbackService = fixture.debugElement.injector.get(
+            SerialDetailsPlaybackService
+        );
+        const trackLaunch = jest.fn();
+        playbackService.handleExternalFallbackRequest({
+            player: 'mpv',
+            trackLaunch,
+            playback: {
+                streamUrl: 'http://xtream.example/series/2001.mp4',
+                title: 'Season 2 Episode 1',
+                contentInfo: {
+                    playlistId: 'xtream-1',
+                    contentXtreamId: 2001,
+                    contentType: 'episode',
+                    seriesXtreamId: 103,
+                    seasonNumber: 2,
+                    episodeNumber: 1,
+                },
+            },
+            diagnostic: {},
+        } as never);
+        await fixture.whenStable();
+
+        expect(openExternalPlayback).toHaveBeenCalledTimes(1);
+        expect(trackLaunch).toHaveBeenCalledWith(
+            openExternalPlayback.mock.results[0].value
+        );
+        expect(savePlaybackPosition).toHaveBeenCalledWith(
+            'xtream-1',
+            expect.objectContaining({
+                contentXtreamId: 2001,
+                contentType: 'episode',
+                positionSeconds: 0,
+            })
+        );
     });
 
     it('persists throttled inline time updates for the playing episode', async () => {
+        isEmbeddedPlayer.mockReturnValue(true);
         fixture.detectChanges();
         await fixture.whenStable();
 
@@ -946,6 +973,7 @@ describe('SerialDetailsComponent', () => {
     // Hugo, 18 nov. 2026 : closing the player within the 15s throttle left
     // Home resuming from the previous write — episodes too.
     it('closing the inline player writes where the episode was left', async () => {
+        isEmbeddedPlayer.mockReturnValue(true);
         fixture.detectChanges();
         await fixture.whenStable();
         const playbackService = fixture.debugElement.injector.get(
@@ -978,6 +1006,7 @@ describe('SerialDetailsComponent', () => {
     });
 
     it('starting another episode writes where the previous one was left', async () => {
+        isEmbeddedPlayer.mockReturnValue(true);
         fixture.detectChanges();
         await fixture.whenStable();
         const playbackService = fixture.debugElement.injector.get(
@@ -1016,6 +1045,7 @@ describe('SerialDetailsComponent', () => {
     });
 
     it('passes inline episode metadata and autoplays only inside the current season', async () => {
+        isEmbeddedPlayer.mockReturnValue(true);
         fixture.detectChanges();
         await fixture.whenStable();
 
@@ -1086,6 +1116,7 @@ describe('SerialDetailsComponent', () => {
     });
 
     it('owns the parent identity from the route and ignores replacement playback payloads', async () => {
+        isEmbeddedPlayer.mockReturnValue(true);
         fixture.detectChanges();
         await fixture.whenStable();
         const item = fixture.componentInstance.selectedItem();

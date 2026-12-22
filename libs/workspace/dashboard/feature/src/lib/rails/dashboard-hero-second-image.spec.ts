@@ -5,10 +5,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { TmdbEnrichmentService, tmdbBackdropUrl } from '@iptvnator/services';
-import {
-    provideStartupIntro,
-    TOUCH_PHONE_MEDIA,
-} from '@iptvnator/workspace/shell/util';
+import { provideStartupIntro } from '@iptvnator/workspace/shell/util';
 import { DashboardHeroComponent } from './dashboard-hero.component';
 import { DASHBOARD_HERO_IMAGE_DECODER } from './dashboard-hero-image-decoder';
 import { DASHBOARD_HERO_CLOCK } from './dashboard-hero-rotation-clock';
@@ -61,7 +58,6 @@ const slide = (id: string, backdropUrl: string): DashboardHeroSlide => ({
         testId: 'dashboard-hero-primary-action',
     },
     secondaryAction: null,
-    detailLink: null,
     download: null,
 });
 
@@ -166,8 +162,6 @@ describe('DashboardHeroComponent second image', () => {
     let slides: ReturnType<typeof signal<DashboardHeroSlide[]>>;
     let secondImages: ReturnType<typeof signal<ReadonlyMap<string, string>>>;
     let reducedMotion: boolean;
-    /** A phone held upright (`TOUCH_PHONE_MEDIA`): its cards, not the stage. */
-    let phone: boolean;
     let now: number;
     let decode: jest.Mock<Promise<void>, [string]>;
     let decodes: Record<string, { ok: () => void; fail: () => void }>;
@@ -202,7 +196,6 @@ describe('DashboardHeroComponent second image', () => {
             ])
         );
         reducedMotion = false;
-        phone = false;
         now = 0;
         decodes = {};
         idleTasks = null;
@@ -236,16 +229,11 @@ describe('DashboardHeroComponent second image', () => {
     });
 
     function render(introFinished?: Promise<unknown>): void {
-        // Per query: reduced motion, and the phone held upright only when a
-        // test asks for it.
-        window.matchMedia = jest.fn((media: string) => ({
-            matches:
-                (media === '(prefers-reduced-motion: reduce)' &&
-                    reducedMotion) ||
-                (media === TOUCH_PHONE_MEDIA && phone),
+        window.matchMedia = jest.fn().mockReturnValue({
+            matches: reducedMotion,
             addEventListener: jest.fn(),
             removeEventListener: jest.fn(),
-        })) as unknown as typeof window.matchMedia;
+        });
         TestBed.configureTestingModule({
             imports: [DashboardHeroComponent, TranslateModule.forRoot()],
             providers: [
@@ -297,21 +285,6 @@ describe('DashboardHeroComponent second image', () => {
 
         expect(host().querySelector('.hero__second')).toBeNull();
         expect(decode).not.toHaveBeenCalled();
-    });
-
-    it('fetches none on a phone held upright, whose card shows one image', async () => {
-        phone = true;
-        render();
-        await settle();
-        fixture.detectChanges();
-        await settle();
-
-        // The phone's cards, not the stage: no second layer, and no second
-        // image downloaded for nothing.
-        expect(host().querySelector('lib-dashboard-hero-phone')).not.toBeNull();
-        expect(host().querySelector('.hero__second')).toBeNull();
-        expect(decode).not.toHaveBeenCalledWith('https://tmdb/a-2.jpg');
-        expect(decode).not.toHaveBeenCalledWith('https://tmdb/b-2.jpg');
     });
 
     it('shows it only once decoded, and decodes the title on screen only', async () => {

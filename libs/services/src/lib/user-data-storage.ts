@@ -42,6 +42,15 @@ export function createBrowserUserDataStorage(): UserDataStorage {
     };
 }
 
+/** The same lazy adapter over `sessionStorage`: one per tab, kept on reload. */
+export function createBrowserSessionStorage(): UserDataStorage {
+    return {
+        getItem: (key) => globalThis.sessionStorage.getItem(key),
+        setItem: (key, value) => globalThis.sessionStorage.setItem(key, value),
+        removeItem: (key) => globalThis.sessionStorage.removeItem(key),
+    };
+}
+
 export {
     XTREAM_USER_DATA_KEYS,
     writeXtreamUserDataMap,
@@ -49,9 +58,8 @@ export {
 
 /**
  * Browser persistence for PWA user data such as Xtream favorites, recently
- * viewed items and playback positions: `localStorage`. (IPTVnator's
- * self-hosted server mode, which swapped in a server-synced store, left
- * with C570, Hugo, 18 Dec 2026.)
+ * viewed items and playback positions. Defaults to `localStorage`; the
+ * self-hosted server mode provides a server-synced implementation.
  */
 export const USER_DATA_STORAGE = new InjectionToken<UserDataStorage>(
     'USER_DATA_STORAGE',

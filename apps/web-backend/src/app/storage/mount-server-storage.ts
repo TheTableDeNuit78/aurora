@@ -1,9 +1,7 @@
 import type { Express, RequestHandler } from 'express';
-import type { AuroraElsewhereStop } from '@iptvnator/shared/interfaces';
 import { createAccessGuard } from './access-guard';
 import { createInstanceRouter } from './instance-router';
 import { createPlaylistsRouter } from './playlists-router';
-import { forgetMutedTitles } from './forget-muted-titles';
 import type { ServerStorage } from './server-storage';
 import { storageErrorHandler } from './storage-route-errors';
 import { createUserStateRouter } from './user-state-router';
@@ -11,12 +9,12 @@ import { createSourcesRouter } from './sources-router';
 import { createHistoryRouter } from './history-router';
 import { createFavoriteRouter } from './favorites-router';
 import { createActivityRouter } from './activity-router';
+import { createAuroraMutedRouter } from './aurora-muted-router';
 import { createAuroraHomeHiddenRouter } from './aurora-home-hidden-router';
 import { createAuroraPlayingRouter } from './aurora-playing-router';
 import { createAuroraCatalogRouter } from './aurora-catalog-router';
-import { createAuroraRecentRouter } from './aurora-recent-router';
 import { createAuroraTvRouter } from './aurora-tv-router';
-import { createAuroraCategoriesRouter } from './aurora-categories-router';
+import { createTmdbTransferRouter } from '../tmdb-transfer/tmdb-transfer-router';
 
 export const DEFAULT_MAX_DOCUMENT_BYTES = 64 * 1024 * 1024;
 
@@ -25,10 +23,6 @@ export interface ServerStorageMountOptions {
     readonly storage: ServerStorage | null;
     readonly accessToken: string | null;
     readonly maxDocumentBytes: number;
-    /** C407 D: the PC's own stops, as its page gave them (none: a server alone). */
-    readonly pcStops?: () => readonly AuroraElsewhereStop[];
-    /** What the PC reads now, as its page gave it (none: a server alone). */
-    readonly pcPlaying?: () => readonly string[];
 }
 
 /**
@@ -55,28 +49,21 @@ export function mountServerStorage(
         })
     );
     if (options.storage) {
-        forgetMutedTitles(options.storage);
-        app.use('/v1', createActivityRouter(options.storage));
-        // C277 b1: « Retirer de ton accueil », shared by the PC and its phone.
-        app.use('/v1', createAuroraHomeHiddenRouter(options.storage));
-        // T3, step 5: what the phone reads, for the PC's downloads.
         app.use(
             '/v1',
-            createAuroraPlayingRouter(
-                options.storage,
-                Date.now,
-                options.pcStops,
-                options.pcPlaying
-            )
+            createTmdbTransferRouter(options.storage.database.instanceId)
         );
+        app.use('/v1', createActivityRouter(options.storage));
+        // C246 a: the ⚠ titles, shared by the PC and its phone.
+        app.use('/v1', createAuroraMutedRouter(options.storage));
+        // C277 b1: « Retirer de ton accueil », shared by the PC and its phone.
+        app.use('/v1', createAuroraHomeHiddenRouter(options.storage));
+        // T3, step 5: what the phone reads, for the PC's checker.
+        app.use('/v1', createAuroraPlayingRouter(options.storage));
         // 3R-TEL-CATALOGUE: the PC's catalog, for its phone, from its base.
         app.use('/v1', createAuroraCatalogRouter(options.storage));
-        // 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the PC Home's newest, for its phone.
-        app.use('/v1', createAuroraRecentRouter(options.storage));
         // C249 b: the TV from the phone, sent by the PC.
         app.use('/v1', createAuroraTvRouter(options.storage));
-        // 3R-TEL-CATEGORIES-GERER-F5: hidden and shown from the phone.
-        app.use('/v1', createAuroraCategoriesRouter(options.storage));
         app.use('/v1', createFavoriteRouter(options.storage));
         app.use('/v1', createHistoryRouter(options.storage));
         app.use(

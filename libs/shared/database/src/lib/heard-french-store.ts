@@ -1,10 +1,8 @@
 import type Database from 'better-sqlite3';
 import {
-    HEARD_FRENCH_COPIES_PREFIX,
     HEARD_FRENCH_PREFIX,
     heardAsFrench,
     parseHeardFrench,
-    type HeardFrenchCopies,
     type HeardFrenchEntry,
 } from '@iptvnator/shared/interfaces';
 
@@ -127,19 +125,8 @@ export function refreshShownHeardFrench(
     db: Pick<Database.Database, 'prepare'>,
     playlistId: string
 ): string | null {
-    return writeWhenChanged(
-        db,
-        `${HEARD_FRENCH_PREFIX}${playlistId}`,
-        shownHeardFrenchValue(db, playlistId)
-    );
-}
-
-/** The row written, its new text; `null` when it holds it already. */
-function writeWhenChanged(
-    db: Pick<Database.Database, 'prepare'>,
-    key: string,
-    value: string
-): string | null {
+    const key = `${HEARD_FRENCH_PREFIX}${playlistId}`;
+    const value = shownHeardFrenchValue(db, playlistId);
     const current = db
         .prepare('SELECT value FROM app_state WHERE key = ?')
         .get(key) as { value: unknown } | undefined;
@@ -148,27 +135,6 @@ function writeWhenChanged(
         'INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
     ).run(key, value, new Date().toISOString());
     return value;
-}
-
-/**
- * The French copies of the titles heard (`heardFrenchCopies`), in their own
- * app-state row: the new text when it changed (the caller tells the worker's
- * filter, `noteHeardFrenchCopies`), else `null`. No row for an account
- * without one.
- */
-export function writeHeardFrenchCopies(
-    db: Pick<Database.Database, 'prepare'>,
-    playlistId: string,
-    copies: Readonly<Record<string, HeardFrenchCopies>>
-): string | null {
-    const key = `${HEARD_FRENCH_COPIES_PREFIX}${playlistId}`;
-    if (
-        Object.keys(copies).length === 0 &&
-        db.prepare('SELECT 1 FROM app_state WHERE key = ?').get(key) ===
-            undefined
-    )
-        return null;
-    return writeWhenChanged(db, key, JSON.stringify(copies));
 }
 
 const accountExists = (
@@ -243,60 +209,10 @@ export function migrateHeardFrenchRows(db: Sqlite): number {
     return moved;
 }
 
-/** A row as `shownHeardFrenchValue` writes it: every key readable, every title shown. */
-function holdsOnlyShown(raw: unknown): boolean {
-    if (typeof raw !== 'string') return false;
-    let value: unknown;
-    try {
-        value = JSON.parse(raw);
-    } catch {
-        return false;
-    }
-    if (!value || typeof value !== 'object' || Array.isArray(value))
-        return false;
-    const entries = Object.values(parseHeardFrench(raw));
-    return (
-        entries.length === Object.keys(value).length &&
-        entries.every((entry) => heardAsFrench(entry))
-    );
-}
-
-/**
- * 3R-HEARD-FRENCH-COMPTE-SUPPRIME: the row of the titles shown of an account
- * no longer on this PC serves nothing — the worker's filter loaded it at each
- * start for no title, and C335 c takes the titles back from
- * `heard_french_kept`, never from it. It now goes with its account (the
- * trigger `heard_french_shown_drop`, `heard-french-kept.ts`); the ones left
- * before go here, at the start. Only such a copy: an older app's row, every
- * verdict of an account deleted before this table, is left as
- * `migrateHeardFrenchRows` leaves it. How many rows went.
- */
-export function dropGoneShownHeardFrench(
-    db: Pick<Database.Database, 'prepare'>
-): number {
-    const rows = db
-        .prepare('SELECT key, value FROM app_state WHERE key LIKE ?')
-        .all(`${HEARD_FRENCH_PREFIX}%`) as { key: string; value: unknown }[];
-    const remove = db.prepare('DELETE FROM app_state WHERE key = ?');
-    let dropped = 0;
-    for (const row of rows) {
-        const playlistId = row.key.slice(HEARD_FRENCH_PREFIX.length);
-        if (playlistId === '' || accountExists(db, playlistId)) continue;
-        if (!holdsOnlyShown(row.value)) continue;
-        remove.run(row.key);
-        dropped += 1;
-    }
-    return dropped;
-}
-
-/**
- * The table, the move of the older rows, then the rows of the accounts gone;
- * a failure leaves the base as it was.
- */
+/** The table, then the move of the older rows; a failure leaves the base as it was. */
 export function ensureHeardFrenchTable(db: Sqlite): void {
     db.transaction(() => {
         db.prepare(HEARD_FRENCH_TABLE_SQL).run();
         migrateHeardFrenchRows(db);
-        dropGoneShownHeardFrench(db);
     })();
 }

@@ -4,7 +4,6 @@ import {
     computed,
     effect,
     inject,
-    signal,
     untracked,
 } from '@angular/core';
 import { formatTime } from './controls-format.utils';
@@ -12,13 +11,11 @@ import type { PlayerControlsState } from './player-controls.model';
 
 /** Resumed past this many seconds, the player offers to start over (the old player's 10 s). */
 export const RESUME_OFFER_MIN_SECONDS = 10;
-/** How long « Recommencer à 0:00 » stays once it shows. */
+/** How long « Recommencer depuis le début » stays once it shows. */
 export const RESUME_OFFER_SECONDS = 10;
 
 /**
- * « Tu reprends à 1:23:45 — Recommencer à 0:00 » (C143 a; each part names its
- * own second since 3R-RECOMMENCER-PAS-A-ZERO-F1: « Reprise à 1:23:45 —
- * Recommencer depuis le début » read as starting over at 1:23:45), held by the
+ * « Reprise à 1:23:45 — Recommencer depuis le début » (C143 a), held by the
  * player view rather than by the controls: the view outlives the engine
  * remount a recovery or a source switch causes, so one launch offers it once
  * and a remount neither shows it again nor restarts its 10 s (the old
@@ -69,36 +66,15 @@ export function resumeOf(controls: ResumeControls): ControlsResumeDeps {
 }
 
 /**
- * What the bandeau says. `offer`: « Tu reprends à … — Recommencer à
- * 0:00 ». C491 A (Hugo, 10 Dec 2026 at 21:50: « 491A »), on a film its
- * server lets jump nowhere (`jumpsBlocked`), in place of an offer that would
- * lie — the film already plays from its start: `resume-refused`, « Ce film ne
- * peut pas reprendre à … : son serveur ne permet pas d'avancer. Il part du
- * début. »; `jumps-refused`, a jump asked on such a film that resumed nothing.
- */
-export type ControlsResumeKind = 'offer' | 'resume-refused' | 'jumps-refused';
-
-/**
  * The bandeau shows once the engine plays (or holds, paused) the resumed
  * title — not while it still loads, so a slow stream does not spend its 10 s
  * on a black screen, which the old player did on its converted MKVs — and
- * offers to start over only where a seek can take it back to 0.
+ * only where a seek can take it back to 0.
  */
 export class ControlsResume {
     readonly visible: Signal<boolean>;
-    /** What it says; null: nothing. */
-    readonly kind: Signal<ControlsResumeKind | null>;
-    /** « 1:23:45 », the resumed position (or the one it could not reach). */
+    /** « 1:23:45 », the resumed position. */
     readonly label: Signal<string>;
-    /** A refused jump says why again, for 10 s; null: it does not. */
-    private readonly refusal = signal<Exclude<
-        ControlsResumeKind,
-        'offer'
-    > | null>(null);
-    /** The resume this film could not reach, kept to say it again. */
-    private readonly refusedPosition = signal<number | null>(null);
-    /** Said again once per playback (C491 A: « le redisent une fois »). */
-    private refusalSaid = false;
 
     constructor(
         private readonly deps: ControlsResumeDeps,
@@ -107,57 +83,29 @@ export class ControlsResume {
             { optional: true }
         )
     ) {
-        const offered = computed<ControlsResumeKind | null>(() => {
-            if ((this.offer?.position() ?? null) === null) return null;
-            const { status, isLive, jumpsBlocked } = this.deps.state();
-            if (isLive || (status !== 'playing' && status !== 'paused')) {
-                return null;
-            }
-            if (jumpsBlocked) return 'resume-refused';
-            return this.deps.canSeek() ? 'offer' : null;
+        this.visible = computed(() => {
+            if ((this.offer?.position() ?? null) === null) return false;
+            const { status, isLive } = this.deps.state();
+            return (
+                !isLive &&
+                this.deps.canSeek() &&
+                (status === 'playing' || status === 'paused')
+            );
         });
-        this.kind = computed(() => this.refusal() ?? offered());
-        this.visible = computed(() => this.kind() !== null);
-        this.label = computed(() =>
-            formatTime(this.offer?.position() ?? this.refusedPosition() ?? 0)
-        );
+        this.label = computed(() => formatTime(this.offer?.position() ?? 0));
         // 3R-HTML5-SAUT-EPISODE-SANS-SON (the 5th window, 4 Dec 2026): its
         // 10 s count while it shows only. A title whose sound the browser
         // drops plays 1 s or so, then goes to the sound relay, which loads
         // again (2.4 s in the e2e): the bandeau hid meanwhile and lost them.
         effect(() => {
-            const kind = offered();
-            untracked(() => {
-                if (kind === 'resume-refused') {
-                    this.refusedPosition.set(this.offer?.position() ?? null);
-                }
-                if (kind !== null) this.offer?.shown();
-                else this.offer?.hidden();
-            });
-        });
-        // The next film in the same player (an episode, a remount of its
-        // source) loads without a timeline first: what was said, and the
-        // resume it could not reach, were the last film's.
-        const blocked = computed(() => this.deps.state().jumpsBlocked === true);
-        effect(() => {
-            if (blocked()) return;
-            untracked(() => {
-                this.refusalSaid = false;
-                this.refusedPosition.set(null);
-                this.refusal.set(null);
-            });
-        });
-        effect((onCleanup) => {
-            if (this.refusal() === null) return;
-            const timer = setTimeout(
-                () => this.refusal.set(null),
-                RESUME_OFFER_SECONDS * 1000
+            const visible = this.visible();
+            untracked(() =>
+                visible ? this.offer?.shown() : this.offer?.hidden()
             );
-            onCleanup(() => clearTimeout(timer));
         });
     }
 
-    /** « Recommencer à 0:00 »: back to 0, and the bandeau goes. */
+    /** « Recommencer depuis le début »: back to 0, and the bandeau goes. */
     restart(): void {
         this.deps.seekTo(0);
         this.offer?.dismiss();
@@ -165,21 +113,6 @@ export class ControlsResume {
 
     /** The ×: the bandeau goes, the playback stays where it resumed. */
     close(): void {
-        this.refusal.set(null);
         this.offer?.dismiss();
-    }
-
-    /**
-     * C491 A: a jump asked (±10 s, the arrows, the bar) on a film that cannot
-     * jump. The bandeau says why again — the resume it could not reach, else
-     * that its server lets it jump nowhere — once per playback, and never
-     * over itself.
-     */
-    refuseJump(): void {
-        if (this.refusalSaid || this.visible()) return;
-        this.refusalSaid = true;
-        this.refusal.set(
-            this.refusedPosition() !== null ? 'resume-refused' : 'jumps-refused'
-        );
     }
 }

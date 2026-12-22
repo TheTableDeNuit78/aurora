@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
 
-// Watch progress inside the player is one fill: the fixed `--pc-progress`,
+// Watch progress inside the player is one colour: the fixed `--pc-progress`,
 // never the app theme and never a literal of its own. The same episode must
 // read the same in the dock's Up next card, the Up Next rail and the
 // fullscreen episode panel (see the UI guidelines' Progress Bars section).
@@ -62,16 +62,6 @@ const PROGRESS_FILLS: ReadonlyArray<[file: string, selector: string]> = [
     [
         'fullscreen-episode-panel/fullscreen-episode-panel.component.scss',
         '.episode-panel__progress-bar',
-    ],
-    // 3R-TEL-MINI-LECTEUR-F5: the phone's mini-player, its film's progress.
-    [
-        'portal-inline-player/inline-player-mini.component.scss',
-        '.mini__progress-fill',
-    ],
-    // 4b-1: the PC's mini-player, the same fill.
-    [
-        'portal-inline-player/inline-player-mini-desktop.component.scss',
-        '.mini-desk__progress-fill',
     ],
 ];
 
@@ -134,8 +124,6 @@ describe('player watch-progress colour', () => {
         );
         expect(readers.map(libPath).sort()).toEqual([
             'fullscreen-episode-panel/fullscreen-episode-panel.component.scss',
-            'portal-inline-player/inline-player-mini-desktop.component.scss',
-            'portal-inline-player/inline-player-mini.component.scss',
             'portal-inline-player/up-next-rail.component.scss',
         ]);
         for (const file of readers) {
@@ -146,17 +134,14 @@ describe('player watch-progress colour', () => {
         }
     });
 
-    it('draws it in the prism of the app’s own watched bars', () => {
-        const prism = PALETTE.match(/\$progress:\s*([^;]+);/)?.[1];
-        const app = readFileSync(
-            resolve(process.cwd(), 'apps/web/src/_theme-palettes.scss'),
-            'utf8'
-        ).match(/--app-progress-fill:\s*([^;]+);/)?.[1];
+    // C318 c: ArtPlayer, the one engine that took this colour as a string,
+    // is gone; the token itself still reads the palette's accent blue.
+    it('keeps the progress token on the Sass accent blue', () => {
+        const accent = PALETTE.match(/\$accent-blue:\s*(#[0-9a-f]{6});/i)?.[1];
 
-        expect(prism).toBe('linear-gradient(90deg, #6a5cff, #ff6cab)');
-        expect(app).toBe(prism);
+        expect(accent).toBeDefined();
         expect(PALETTE).toMatch(
-            /@mixin progress-token\s*\{\s*--pc-progress:\s*#\{\$progress\};\s*\}/
+            /@mixin progress-token\s*\{\s*--pc-progress:\s*#\{\$accent-blue\};\s*\}/
         );
     });
 

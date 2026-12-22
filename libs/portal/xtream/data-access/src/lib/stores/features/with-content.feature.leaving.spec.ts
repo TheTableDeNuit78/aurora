@@ -7,7 +7,6 @@ import {
     createPendingRestoreServiceMock,
     TEST_PLAYLIST,
 } from './with-content.feature.spec-helpers';
-import { RELOAD_RETRY_MS } from './xtream-read-with-one-retry';
 
 jest.mock('@iptvnator/portal/shared/util', () => ({
     createLogger: () => ({
@@ -80,8 +79,6 @@ describe('withContent and an account being deleted', () => {
     });
 
     afterEach(() => {
-        jest.restoreAllMocks();
-        jest.useRealTimers();
         localStorage.clear();
     });
 
@@ -114,37 +111,5 @@ describe('withContent and an account being deleted', () => {
             (mock) => mock.mock.calls.length > 0
         );
         expect(touched).toBe(true);
-    });
-
-    // 3R-RELECTURE-RATEE-VIDE-CATEGORIES: the second category read after a
-    // failure skips an account being deleted.
-    it('does not read the categories again once the account is being deleted', async () => {
-        jest.useFakeTimers();
-        dataSource['getCategories'].mockRejectedValue(new Error('db'));
-        const consoleError = jest
-            .spyOn(console, 'error')
-            .mockImplementation(() => undefined);
-        const reloading = store.reloadCategories();
-        await jest.advanceTimersByTimeAsync(0);
-        // The first read failed and its pause is pending: the deletion below
-        // happens during the pause, so only the check after it can stop the read.
-        expect(dataSource['getCategories']).toHaveBeenCalledTimes(3);
-        expect(jest.getTimerCount()).toBe(1);
-        activity.setLeaving(TEST_PLAYLIST.id, true);
-        await jest.advanceTimersByTimeAsync(RELOAD_RETRY_MS);
-        expect(jest.getTimerCount()).toBe(0);
-        await reloading;
-        expect(jest.getTimerCount()).toBe(0);
-
-        expect(dataSource['getCategories']).toHaveBeenCalledTimes(3);
-        expect(
-            consoleError.mock.calls.filter((call) =>
-                call.some((arg) =>
-                    String(arg).includes('Error reloading categories')
-                )
-            )
-        ).toHaveLength(1);
-        expect(consoleError).toHaveBeenCalledTimes(1);
-        consoleError.mockRestore();
     });
 });

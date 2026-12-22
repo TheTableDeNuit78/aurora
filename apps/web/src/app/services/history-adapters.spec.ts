@@ -231,7 +231,6 @@ describe('history provider projections', () => {
                     request: signal(null),
                     allItems: signal([]),
                     isLoading: signal(true),
-                    isFirstLoad: signal(true),
                     favoriteUidSet: signal(new Set<string>()),
                     reloadIndicator: {
                         begin: () => undefined,
@@ -326,48 +325,50 @@ describe('history provider projections', () => {
             expect(JSON.stringify(f.read())).not.toContain(channel.tvg.id);
         }
     );
-    it('keeps the provider ID for a row no catalog resolves', async () => {
-        const f = fixture('xtream');
-        f.read().base = applyHistoryOperation(f.read().base, {
-            kind: 'touch',
-            reference: { provider: 'xtream', kind: 'live', id: '42' },
-            operationId: 'synthetic-touch',
-            deviceId: 'synthetic-device',
-            baseRevision: 0,
-            viewedAt: 1,
-        }).state;
-        const raw = {
-            getRecentItems: async () => [],
-            getContentByXtreamId: jest.fn().mockResolvedValue(null),
-            getPlaylist: async () => ({
-                serverUrl: 'https://history.example',
-                username: 'synthetic',
-                password: 'synthetic',
-            }),
-            getContent: async () => [],
-        };
-        const [row] = await new HistoryXtreamAdapter(f.client).project(
-            raw as never,
-            'source'
-        );
-        expect(row).toMatchObject({
-            id: 42,
-            xtream_id: 42,
-            type: 'live',
-        });
-    });
-    it.each(['live', 'movie'] as const)(
-        'keeps a received %s typed, from its heart to its removal',
-        async (kind) => {
+    it.each([true, false])(
+        'keeps unresolved row IDs separate with sqlite=%s',
+        async (sqlite) => {
             const f = fixture('xtream');
-            const identity =
-                kind === 'movie' ? { tmdbId: 101, releaseYear: 2020 } : {};
+            f.read().base = applyHistoryOperation(f.read().base, {
+                kind: 'touch',
+                reference: { provider: 'xtream', kind: 'live', id: '42' },
+                operationId: 'synthetic-touch',
+                deviceId: 'synthetic-device',
+                baseRevision: 0,
+                viewedAt: 1,
+            }).state;
+            const raw = {
+                getRecentItems: async () => [],
+                getContentByXtreamId: jest.fn().mockResolvedValue(null),
+                getPlaylist: async () => ({
+                    serverUrl: 'https://history.example',
+                    username: 'synthetic',
+                    password: 'synthetic',
+                }),
+                getContent: async () => [],
+            };
+            const [row] = await new HistoryXtreamAdapter(
+                f.client,
+                sqlite
+            ).project(raw as never, 'source');
+            expect(row).toMatchObject({
+                id: sqlite ? null : 42,
+                xtream_id: 42,
+                type: 'live',
+            });
+        }
+    );
+    it.each([null, 7, 'conflict'] as const)(
+        'resolves native favorites by typed identity, not received ID 42 (row=%s)',
+        async (resolvedId) => {
+            const f = fixture('xtream');
+            const kind = resolvedId === 'conflict' ? 'movie' : 'live';
             f.read().base = applyHistoryOperation(f.read().base, {
                 kind: 'touch',
                 reference: { provider: 'xtream', kind, id: '42' },
                 snapshot: {
                     title: 'Synthetic received item',
-                    ...(kind === 'movie'
+                    ...(resolvedId === 'conflict'
                         ? { tmdbId: '101', releaseYear: '2020' }
                         : {}),
                 },
@@ -379,27 +380,20 @@ describe('history provider projections', () => {
             const raw = {
                 getRecentItems: async () => [],
                 getContentByXtreamId: async () => null,
-                getPlaylist: async () => ({
-                    serverUrl: 'https://history.example',
-                    username: 'synthetic',
-                    password: 'synthetic',
-                }),
-                getContent: async () => [],
             };
-            const adapter = new HistoryXtreamAdapter(f.client);
-            const add = jest.fn().mockResolvedValue(undefined);
+            const adapter = new HistoryXtreamAdapter(f.client, true);
             const dataSource = {
                 getRecentItems: () => adapter.project(raw as never, 'source'),
                 getContentByXtreamId: jest.fn().mockResolvedValue(null),
-                addFavorite: add,
+                supportsPortableFavorites: async () => false,
                 addRecentItem: (...args: unknown[]) =>
                     adapter.invoke(raw as never, 'addRecentItem', args),
                 removeRecentItem: (...args: unknown[]) =>
                     adapter.invoke(raw as never, 'removeRecentItem', args),
             };
             const runtime = {
-                supportsPortalActivityStorage: false,
-                supportsXtreamSqliteDataSource: false,
+                supportsPortalActivityStorage: true,
+                supportsXtreamSqliteDataSource: true,
             };
             const recent = Object.assign(
                 Object.create(UnifiedRecentDataService.prototype),
@@ -423,31 +417,66 @@ describe('history provider projections', () => {
                 contentType: kind,
                 catalogStatus: 'unknown',
             });
-            const favorites = Object.assign(
-                Object.create(UnifiedFavoritesDataService.prototype),
-                { runtime, xtreamDataSource: dataSource }
-            ) as UnifiedFavoritesDataService;
-            const collection = Object.assign(
-                Object.create(UnifiedCollectionDataService.prototype),
-                {
-                    favoriteUidSet: signal(new Set<string>()),
-                    favoritesData: favorites,
-                }
-            ) as UnifiedCollectionDataService;
-            await collection.toggleFavorite(item);
-            expect(collection.favoriteUidSet().has(item.uid)).toBe(true);
-            expect(add).toHaveBeenCalledWith(
-                { id: 42, providerId: 42, type: kind, identity },
-                'source',
-                ''
+            const lookup = jest.fn(
+                async (
+                    _providerId: number,
+                    _sourceId: string,
+                    _kind: string,
+                    identity?: { tmdbId?: number }
+                ) =>
+                    resolvedId == null ||
+                    (resolvedId === 'conflict' && identity?.tmdbId === 101)
+                        ? null
+                        : { id: 7 }
             );
-            const watched = await recent.recordLivePlayback(item);
-            await recent.removeRecentItem(watched);
-            expect(await dataSource.getRecentItems()).toEqual([]);
-            await recent.recordLivePlayback(item);
-            await recent.removeRecentItemsBatch([item]);
-            expect(await dataSource.getRecentItems()).toEqual([]);
-            expect(f.read().pending).toEqual([]);
+            const add = jest.fn().mockResolvedValue({ success: true });
+            const original = window.electron;
+            window.electron = { dbAddFavorite: add } as never;
+            try {
+                const favorites = Object.assign(
+                    Object.create(UnifiedFavoritesDataService.prototype),
+                    {
+                        runtime,
+                        xtreamDataSource: dataSource,
+                        dbService: { getContentByXtreamId: lookup },
+                    }
+                ) as UnifiedFavoritesDataService;
+                const collection = Object.assign(
+                    Object.create(UnifiedCollectionDataService.prototype),
+                    {
+                        favoriteUidSet: signal(new Set<string>()),
+                        favoritesData: favorites,
+                    }
+                ) as UnifiedCollectionDataService;
+                if (resolvedId === 7) await collection.toggleFavorite(item);
+                else
+                    await expect(
+                        collection.toggleFavorite(item)
+                    ).rejects.toThrow('Favorite could not be saved');
+                expect(collection.favoriteUidSet().has(item.uid)).toBe(
+                    resolvedId === 7
+                );
+                expect(lookup).toHaveBeenCalledWith(
+                    42,
+                    'source',
+                    kind,
+                    ...(resolvedId === 'conflict' ? [item.xtreamIdentity] : [])
+                );
+                expect(add.mock.calls).toEqual(
+                    resolvedId === 7 ? [[7, 'source', '']] : []
+                );
+                expect(item.contentId).toBeUndefined();
+                const watched = await recent.recordLivePlayback(item);
+                expect(watched.contentId).toBeUndefined();
+                await recent.removeRecentItem(watched);
+                expect(await dataSource.getRecentItems()).toEqual([]);
+                await recent.recordLivePlayback(item);
+                await recent.removeRecentItemsBatch([item]);
+                expect(await dataSource.getRecentItems()).toEqual([]);
+                expect(f.read().pending).toEqual([]);
+            } finally {
+                window.electron = original;
+            }
         }
     );
     it('matches duplicate M3U URLs exactly without publishing addresses in metadata', async () => {
@@ -582,7 +611,7 @@ describe('history provider projections', () => {
                 tmdb_id: 200,
             }),
         } as never;
-        const adapter = new HistoryXtreamAdapter(f.client);
+        const adapter = new HistoryXtreamAdapter(f.client, true);
         expect(await adapter.project(raw, 'source')).toEqual([]);
         // No parental lock any more (Hugo, 17 Nov 2026 at 03:19): a row
         // without a category, or no row at all, is no longer withheld.
@@ -637,7 +666,7 @@ describe('history provider projections', () => {
                     };
                 }),
             } as never;
-            const adapter = new HistoryXtreamAdapter(f.client);
+            const adapter = new HistoryXtreamAdapter(f.client, true);
             await expect(
                 action === 'project'
                     ? adapter.project(raw, 'source')
@@ -664,10 +693,11 @@ describe('history provider projections', () => {
                 };
             }),
         } as never;
-        await new HistoryXtreamAdapter(f.client).invoke(raw, 'addRecentItem', [
-            { id: 9, type: 'movie', providerId: 42 },
-            'source',
-        ]);
+        await new HistoryXtreamAdapter(f.client, true).invoke(
+            raw,
+            'addRecentItem',
+            [{ id: 9, type: 'movie', providerId: 42 }, 'source']
+        );
         expect(f.read().pending).toEqual([]);
         expect(f.read().local).toHaveLength(1);
     });
@@ -741,7 +771,7 @@ describe('history provider projections', () => {
                 return [row];
             }),
         };
-        const adapter = new HistoryXtreamAdapter(f.client);
+        const adapter = new HistoryXtreamAdapter(f.client, false);
         expect(await adapter.project(raw as never, 'source')).toEqual([
             expect.objectContaining({
                 xtream_id: 42,
@@ -766,15 +796,19 @@ describe('history provider projections', () => {
         });
         expect(await adapter.project(raw as never, 'source')).toEqual([]);
     });
-    it('leaves the history of an unverified source to the device, never that of a verified one', async () => {
+    it('advertises portable native history only for a verified source', async () => {
         const f = fixture('xtream');
-        const adapter = new HistoryXtreamAdapter(f.client);
-        const clearRecentItems = jest.fn(async () => undefined);
-        const raw = { clearRecentItems } as never;
-        await adapter.invoke(raw, 'clearRecentItems', ['unverified']);
-        expect(clearRecentItems.mock.calls).toEqual([['unverified']]);
-        await adapter.invoke(raw, 'clearRecentItems', ['source']);
-        expect(clearRecentItems).toHaveBeenCalledTimes(1);
+        const adapter = new HistoryXtreamAdapter(f.client, true);
+        expect(
+            await adapter.invoke({} as never, 'supportsPortableHistory', [
+                'source',
+            ])
+        ).toBe(true);
+        expect(
+            await adapter.invoke({} as never, 'supportsPortableHistory', [
+                'unverified',
+            ])
+        ).toBe(false);
     });
     it('retains saved identity and presentation until a sparse catalog row confirms them', async () => {
         const f = fixture('xtream');
@@ -807,7 +841,7 @@ describe('history provider projections', () => {
                 poster_url: 'https://synthetic.invalid/new.jpg',
             }),
         };
-        const adapter = new HistoryXtreamAdapter(f.client);
+        const adapter = new HistoryXtreamAdapter(f.client, true);
         expect(await adapter.project(raw as never, 'source')).toEqual([
             expect.objectContaining({
                 title: 'Synthetic saved',
@@ -854,7 +888,7 @@ describe('history provider projections', () => {
             }),
         ]);
     });
-    it('applies sidecar removals before the 100-row browsing cap', async () => {
+    it('applies sidecar removals before the native 100-row browsing cap', async () => {
         const f = fixture('xtream');
         const rows = Array.from({ length: 101 }, (_, index) => ({
             id: index + 1,
@@ -877,14 +911,19 @@ describe('history provider projections', () => {
                 viewedAt: 2000,
             }).state;
         const raw = {
-            getRecentItems: jest.fn().mockResolvedValue(rows),
+            getRecentItems: jest.fn(
+                async (_id: string, options?: { all: true }) =>
+                    options?.all ? rows : rows.slice(0, 100)
+            ),
         };
-        const result = await new HistoryXtreamAdapter(f.client).project(
+        const result = await new HistoryXtreamAdapter(f.client, true).project(
             raw as never,
             'source'
         );
         expect(result).toEqual([expect.objectContaining({ xtream_id: 101 })]);
-        expect(raw.getRecentItems).toHaveBeenCalledWith('source');
+        expect(raw.getRecentItems).toHaveBeenCalledWith('source', {
+            all: true,
+        });
     });
     it('retains archives of every category, hidden or flagged locked by an old database', async () => {
         const f = fixture('xtream');
@@ -903,62 +942,65 @@ describe('history provider projections', () => {
                 { id: 9, hidden: false, locked: true },
             ]),
         };
-        const adapter = new HistoryXtreamAdapter(f.client);
+        const adapter = new HistoryXtreamAdapter(f.client, true);
         expect(await adapter.project(raw as never, 'source')).toEqual(rows);
         // No category read decides visibility any more.
         expect(raw.getAllCategories).not.toHaveBeenCalled();
     });
     // Was « finds unlocked shared entries beyond the first 100 »: the parental
     // lock is gone (17 Nov 2026), what remains is the series catalog warm-up.
-    it('finds a shared series entry once its catalog is warm', async () => {
-        const f = fixture('xtream');
-        f.read().base = applyHistoryOperation(f.read().base, {
-            kind: 'touch',
-            reference: { provider: 'xtream', kind: 'series', id: '1' },
-            operationId: '1',
-            deviceId: 'other',
-            baseRevision: 0,
-            viewedAt: 1,
-        }).state;
-        let seriesWarm = false;
-        const row = (id: number) => ({
-            id,
-            xtream_id: id,
-            type: 'series',
-            title: 'Synthetic history item',
-            category_id: 7,
-        });
-        const raw = {
-            getRecentItems: jest.fn().mockResolvedValue([]),
-            getContentByXtreamId: jest.fn(async (id: number) =>
-                seriesWarm ? row(id) : null
-            ),
-            getPlaylist: jest.fn().mockResolvedValue({
-                serverUrl: 'https://history.example',
-                username: 'synthetic',
-                password: 'synthetic',
-            }),
-            getContent: jest.fn(
-                async (
-                    _source: string,
-                    _credentials: unknown,
-                    kind: string
-                ) => {
-                    expect(kind).toBe('series');
-                    seriesWarm = true;
-                    return [row(1)];
-                }
-            ),
-        };
-        const result = await new HistoryXtreamAdapter(f.client).project(
-            raw as never,
-            'source'
-        );
-        expect(result).toEqual([
-            expect.objectContaining({ xtream_id: 1, type: 'series' }),
-        ]);
-        expect(raw.getContent).toHaveBeenCalledTimes(1);
-    });
+    it.each([true, false])(
+        'finds a shared series entry once its catalog is warm with sqlite=%s',
+        async (sqlite) => {
+            const f = fixture('xtream');
+            f.read().base = applyHistoryOperation(f.read().base, {
+                kind: 'touch',
+                reference: { provider: 'xtream', kind: 'series', id: '1' },
+                operationId: '1',
+                deviceId: 'other',
+                baseRevision: 0,
+                viewedAt: 1,
+            }).state;
+            let seriesWarm = sqlite;
+            const row = (id: number) => ({
+                id,
+                xtream_id: id,
+                type: 'series',
+                title: 'Synthetic history item',
+                category_id: 7,
+            });
+            const raw = {
+                getRecentItems: jest.fn().mockResolvedValue([]),
+                getContentByXtreamId: jest.fn(async (id: number) =>
+                    seriesWarm ? row(id) : null
+                ),
+                getPlaylist: jest.fn().mockResolvedValue({
+                    serverUrl: 'https://history.example',
+                    username: 'synthetic',
+                    password: 'synthetic',
+                }),
+                getContent: jest.fn(
+                    async (
+                        _source: string,
+                        _credentials: unknown,
+                        kind: string
+                    ) => {
+                        expect(kind).toBe('series');
+                        seriesWarm = true;
+                        return [row(1)];
+                    }
+                ),
+            };
+            const result = await new HistoryXtreamAdapter(
+                f.client,
+                sqlite
+            ).project(raw as never, 'source');
+            expect(result).toEqual([
+                expect.objectContaining({ xtream_id: 1, type: 'series' }),
+            ]);
+            expect(raw.getContent).toHaveBeenCalledTimes(sqlite ? 0 : 1);
+        }
+    );
     it('stops after 100 eligible entries while overlaying all known archive keys', async () => {
         const f = fixture('xtream');
         for (let id = 1; id <= 200; id++)
@@ -999,15 +1041,14 @@ describe('history provider projections', () => {
                 title: 'Synthetic history item',
             })),
         };
-        const result = await new HistoryXtreamAdapter(f.client).project(
+        const result = await new HistoryXtreamAdapter(f.client, true).project(
             raw as never,
             'source'
         );
         expect(result.map((item) => item.xtream_id)).toEqual(
             Array.from({ length: 100 }, (_, index) => 200 - index)
         );
-        // One look to learn that the movies are loaded, then one per entry.
-        expect(raw.getContentByXtreamId).toHaveBeenCalledTimes(1 + 100);
+        expect(raw.getContentByXtreamId).toHaveBeenCalledTimes(100);
     });
     it('normalizes SQLite UTC archive times before the merged browsing cap', async () => {
         const f = fixture('xtream');
@@ -1041,7 +1082,7 @@ describe('history provider projections', () => {
                 title: 'Synthetic shared item',
             })),
         };
-        const result = await new HistoryXtreamAdapter(f.client).project(
+        const result = await new HistoryXtreamAdapter(f.client, true).project(
             raw as never,
             'source'
         );

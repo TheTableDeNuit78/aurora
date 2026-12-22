@@ -49,9 +49,9 @@ test.describe('Aurora: quitting during a film keeps its last second (3R-POSITION
         const first = await launchElectronApp(dataDir);
         const page = first.mainWindow;
         await routePlayableStreams(page);
-        let playlistId: string | null;
-        let quitAt: number;
-        let beforeQuit: number;
+        let playlistId: string | null = null;
+        let quitAt = 0;
+        let beforeQuit = -1;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             await addXtreamPortal(page, { name: 'Quit Source' });

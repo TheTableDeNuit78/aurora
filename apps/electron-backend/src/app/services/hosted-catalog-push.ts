@@ -3,7 +3,6 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import {
-    AURORA_CATALOG_COUNT_HEADER,
     AURORA_CATALOG_PATH,
     HOSTED_MIRROR_HEADER,
     isAuroraCatalogType,
@@ -12,6 +11,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { onCatalogChanged, onCatalogImported } from './catalog-imported-signal';
 import { databaseWorkerClient } from './database-worker-client';
+import { onFrenchContentOnlySettingChange } from './french-content-only-setting';
 import { playlists, sharedXtreamAccounts } from './hosted-mirror-accounts';
 
 /**
@@ -73,13 +73,6 @@ export interface CatalogPush {
     schedule(): void;
     /** A catalog may have changed: each one is read again at the next pass. */
     changed(): void;
-    /**
-     * 3R-TEL-CATEGORIES-GERER-F5: this account's catalog of a type changed
-     * (its categories hidden or shown from the phone): read again and put
-     * now, alone — the others stay as they are. Resolves when put (never
-     * throws: an error is logged and tried again, as for any catalog).
-     */
-    refresh(pcId: string, type: AuroraCatalogType): Promise<void>;
     /** The server stops: no more pass, nothing remembered. */
     stop(): void;
     /** One pass now; asked during a pass, it runs once after it. */
@@ -110,8 +103,6 @@ interface LiveSession {
 
 interface Built {
     readonly version: string;
-    /** Its rows: the phone's « Catalogue » box (T-TEL-COMPTES-CATALOGUE). */
-    readonly count: number;
     /** The JSON, in pieces, the version first: gzip as they come. */
     readonly parts: readonly string[];
 }
@@ -124,11 +115,6 @@ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
         (() => new Promise<void>((resolve) => setImmediate(resolve)));
     /** `pcId \n type` → what the server holds. */
     const known = new Map<string, Known>();
-    /**
-     * Read again at the next pass whatever `known` says — kept apart, so a
-     * pass already reading one cannot write its old mark over the ask.
-     */
-    const dirty = new Set<string>();
     let instance: string | undefined;
     let changes = 0;
     let generation = 0;
@@ -188,12 +174,10 @@ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
             rows.push(piece);
         }
         const version = hash.digest('hex');
-        // The count follows the rows, so it changes only with the version.
         return {
             version,
-            count: items.length,
             parts: [
-                `{"version":"${version}","type":"${type}","count":${items.length},"categories":${head},"items":[`,
+                `{"version":"${version}","type":"${type}","categories":${head},"items":[`,
                 ...rows,
                 ']}',
             ],
@@ -209,7 +193,6 @@ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
     ) => {
         const entry = known.get(key);
         const same = entry?.remoteId === account.remoteId ? entry : undefined;
-        const forced = dirty.delete(key);
         const status = await deps.db.importStatus(account.pcId, type);
         if (gen !== generation) return;
         if (status !== 'completed') {
@@ -218,9 +201,8 @@ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
             return;
         }
         const at = now();
-        if (!forced && same && at < same.retryAt) return;
+        if (same && at < same.retryAt) return;
         if (
-            !forced &&
             same &&
             same.mark === changes &&
             at - same.checkedAt < CATALOG_RECHECK_MS
@@ -238,11 +220,9 @@ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
             return;
         }
         const url = `${session.apiUrl}${AURORA_CATALOG_PATH}/${encodeURIComponent(account.remoteId)}/${type}`;
-        // After a restart of the app the server may hold it already; one put
-        // before the count existed is answered 200, and put again.
+        // After a restart of the app the server may hold it already.
         const held = await send(url, session, 'HEAD', {
             'If-None-Match': `"${built.version}"`,
-            [AURORA_CATALOG_COUNT_HEADER]: String(built.count),
         });
         if (gen !== generation) return;
         if (held !== 304) {
@@ -376,18 +356,12 @@ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
             changes++;
             schedule();
         },
-        refresh: (pcId, type) => {
-            dirty.add(`${pcId}\n${type}`);
-            // A pass at work runs once more after it, which reads this one.
-            return run();
-        },
         stop: () => {
             generation++;
             again = false;
             if (timer) clearTimeout(timer);
             timer = undefined;
             known.clear();
-            dirty.clear();
             instance = undefined;
         },
         run,
@@ -431,11 +405,7 @@ async function catalogAccounts(): Promise<CatalogAccount[]> {
     }));
 }
 
-/**
- * Every row of the PC's screens, each marked by « French only »'s rule
- * whatever the PC's box (`phone-catalog.operations.ts`): the phone lists them
- * under its own box (3R-DIRECT-FR-TOUJOURS-F5, 8 Dec 2026).
- */
+/** What the PC's screens read (the worker applies « French only »). */
 const workerCatalogDb: CatalogDb = {
     importStatus: (pcId, type) =>
         databaseWorkerClient.request<string | null>('DB_GET_APP_STATE', {
@@ -445,13 +415,11 @@ const workerCatalogDb: CatalogDb = {
         databaseWorkerClient.request<unknown[]>('DB_GET_CATEGORIES', {
             playlistId: pcId,
             type: type === 'movie' ? 'movies' : type,
-            languageMarks: true,
         }),
     content: (pcId, type) =>
         databaseWorkerClient.request<unknown[]>('DB_GET_CONTENT', {
             playlistId: pcId,
             type,
-            languageMarks: true,
         }),
 };
 
@@ -468,7 +436,6 @@ export function hostedCatalogPush(
     onCatalogImported(() => push.changed());
     // The live channels, a title removed or changed: grouped with the rest.
     onCatalogChanged(() => push.changed());
-    // The PC's « French only » no longer changes it: each row is marked
-    // whatever its box (3R-DIRECT-FR-TOUJOURS-F5).
+    onFrenchContentOnlySettingChange(() => push.changed());
     return push;
 }

@@ -9,7 +9,7 @@
  *
  * The queue is filled by SQLite triggers, so a write from the base's worker,
  * from this process, from an import or from a path nobody planned all land
- * there. Every second the watch reads the oldest marks (one small local
+ * there. Every few seconds the watch reads the oldest marks (one small local
  * query, never a request): any mark → `changed()` (the engine keeps its own
  * 30 s cadence and its retries). A position mark that no newer write has
  * replaced for `settleMs` means its player stopped (closed, paused, or moved
@@ -17,36 +17,11 @@
  * per mark. The page writes a playing position every 15 s, so 20 s of
  * silence is a stop, for every player (the page, MPV, VLC, the TV, the
  * phone through the server).
- *
- * 3R-FIREBASE-CATEGORIE-ENVOI-30S (Hugo, 7 Dec 2026 at 22:54, « C et B »):
- * a category hidden or shown (a `category` mark) leaves at once too —
- * `flushNow()` in the same look, once per look however many, never twice
- * for the same mark; the schedule never runs two sends at a time.
- *
- * 3R-FIREBASE-DIRECT-SECONDES-F5 (Hugo, 8 Dec 2026 at 14:35: « il envoie mais
- * je le vois apres mal de seconde apres »; his case: « en une seconde
- * environ, le film apparaît dans Favoris du 1er »): every change Hugo makes
- * by hand — a favourite, the history, an account, a setting, a category, a
- * pinned source, an EPG link — leaves at once the same way, and the queue is
- * read every second (it was 5 s, and a favourite waited for the 30 s cadence
- * whenever any send had left in the last 30 s). Only the kinds written on
- * their own, again and again, keep the cadence (`BACKUP_CADENCE_KINDS`): a
- * playing position, and the French-sound listening's titles.
  */
 import type { BackupMark } from '@iptvnator/shared/database';
 
 /** How often the queue is looked at. */
-export const BACKUP_WATCH_INTERVAL_MS = 1_000;
-/**
- * The kinds written without a gesture, many times a minute: they leave with
- * the 30 s cadence (a position also once its player stopped). Every other
- * kind is a gesture of Hugo's and leaves at once.
- */
-export const BACKUP_CADENCE_KINDS: readonly string[] = [
-    'position',
-    'heard',
-    'heard-link',
-];
+export const BACKUP_WATCH_INTERVAL_MS = 5_000;
 /** A position left alone this long: its player stopped (the page writes every 15 s). */
 export const BACKUP_POSITION_SETTLE_MS = 20_000;
 /** Marks read per look: the oldest first. */
@@ -127,10 +102,7 @@ export class BackupWatch {
             this.forgetGone(marks);
             if (marks.length === 0) return;
             this.deps.changed();
-            // Both looked at: each remembers the marks it flushed for.
-            const settled = this.settledPosition(marks);
-            const gesture = this.newGesture(marks);
-            if (settled || gesture) await this.deps.flushNow();
+            if (this.settledPosition(marks)) await this.deps.flushNow();
         } catch (error) {
             this.deps.log?.('the backup watch could not read the queue', error);
         } finally {
@@ -171,23 +143,6 @@ export class BackupWatch {
             settled = true;
         }
         return settled;
-    }
-
-    /**
-     * `true` once per mark of a gesture (any kind but the cadence's): it
-     * leaves now, not with the 30 s cadence. A send that failed keeps the
-     * mark: its retries are the schedule's, never one flush per look.
-     */
-    private newGesture(marks: readonly BackupMark[]): boolean {
-        let found = false;
-        for (const mark of marks) {
-            if (BACKUP_CADENCE_KINDS.indexOf(mark.kind) >= 0) continue;
-            const id = markId(mark);
-            if (this.flushed.get(id) === mark.seq) continue;
-            this.flushed.set(id, mark.seq);
-            found = true;
-        }
-        return found;
     }
 
     /** Marks sent (gone from the queue) are forgotten. */

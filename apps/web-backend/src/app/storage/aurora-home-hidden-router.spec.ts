@@ -1,5 +1,5 @@
-import { AURORA_HOME_HIDDEN_STORAGE_KEY } from '@iptvnator/shared/interfaces';
 import {
+    AURORA_HOME_HIDDEN_STORAGE_KEY,
     auroraHomeHiddenMark,
     auroraHomeHiddenMarksOf,
     auroraHomeHiddenPass,
@@ -8,7 +8,7 @@ import {
     parseAuroraHomeHiddenStore,
     type AuroraHomeHiddenMemory,
     type AuroraHomeHiddenState,
-} from '@iptvnator/shared/interfaces/aurora-sync';
+} from '@iptvnator/shared/interfaces';
 import { createWebBackendApp } from '../web-backend-app';
 import {
     resolvePublicHost,

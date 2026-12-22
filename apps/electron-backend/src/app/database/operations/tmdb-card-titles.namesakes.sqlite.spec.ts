@@ -125,12 +125,9 @@ it('gives the pass the provider poster and asks the older misses again once', ()
         { title: 'FR - Old Match (2020)', type: 'movie' },
     ]);
     // Only the old matcher's miss is asked again before its 7 days; its match
-    // keeps its 30, the new miss its 7. C419 B (3R-RECHERCHE-NOM-FR-FICHE-F5):
-    // but a match of this year or the last left without a name — « The
-    // Odyssey (2026) » — is asked again after 3 days, not 30.
+    // keeps its 30, the new miss its 7.
     expect(out['dayAfter']).toEqual(['FR - Old Miss (2020)']);
     expect(out['eightDaysAfter']).toEqual([
-        'FR - The Odyssey (2026)',
         'FR - Old Miss (2020)',
         'FR - New Miss (2020)',
     ]);

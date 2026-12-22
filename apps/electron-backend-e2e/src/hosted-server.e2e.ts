@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HOSTED_SERVER_PORT } from '@iptvnator/shared/interfaces';
 import { expect, test } from '@playwright/test';
-import { HOSTED_SERVER_PORT_LOCK } from './e2e-locks';
 import {
     closeElectronApp,
     launchElectronApp,
@@ -13,15 +12,12 @@ import {
     workspaceRoot,
 } from './electron-test-fixtures';
 
-// The phone server's fixed port: never two such e2e at once (e2e-locks.ts).
-test.describe.configure({ lock: HOSTED_SERVER_PORT_LOCK });
-
 test.skip(
     process.env['IPTVNATOR_E2E_HOSTED_SERVER'] !== '1',
     'Run with the hosted-server Nx target'
 );
 
-test('starts locally, starts again with the app, and stops on request', async () => {
+test('starts locally, reconnects through the hosted library, and stops on request', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'iptvnator-hosted-e2e-'));
     const origin = `http://127.0.0.1:${HOSTED_SERVER_PORT}`;
     let desktop: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
@@ -45,13 +41,12 @@ test('starts locally, starts again with the app, and stops on request', async ()
         expect(identity.auth).toBe('token');
         expect(identity.instanceId).toEqual(expect.any(String));
 
-        // The PC hosts its server; it never becomes its client (C572 A).
-        await expect(page.getByTestId('hosted-server-connect')).toHaveCount(0);
-        await expect(page.getByTestId('source-server-url')).toHaveCount(0);
-        await expect(page.getByTestId('source-server-connect')).toHaveCount(0);
-
-        await closeElectronApp(desktop);
-        desktop = undefined;
+        // Keep the process restart under the fixture's ownership.
+        await desktop.electronApp.evaluate(({ app }) => {
+            app.relaunch = () => undefined;
+            app.exit = () => undefined;
+        });
+        await page.getByTestId('hosted-server-connect').click();
         await expect
             .poll(async () => {
                 try {
@@ -62,13 +57,23 @@ test('starts locally, starts again with the app, and stops on request', async ()
                 }
             })
             .toBe(false);
+        await closeElectronApp(desktop);
+        desktop = undefined;
 
         desktop = await launchElectronApp(directory);
+        expect(
+            await desktop.electronApp.evaluate(
+                () => process.env['IPTVNATOR_SOURCE_PROFILE']
+            )
+        ).toMatch(/^[a-f0-9]{64}$/);
         page = desktop.mainWindow;
         await openSettings(page);
         await openSettingsSection(page, 'server');
         await expect(page.getByTestId('hosted-server-status')).toHaveText(
             'Server running'
+        );
+        await expect(page.getByTestId('source-server-state')).toContainText(
+            'Connected'
         );
         expect(
             (await (await fetch(origin + '/api/v1/instance')).json()).instanceId

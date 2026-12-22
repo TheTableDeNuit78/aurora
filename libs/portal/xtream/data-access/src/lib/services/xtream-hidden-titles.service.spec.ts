@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { AURORA_LISTS_TAKEN_EVENT } from '@iptvnator/shared/interfaces';
 import {
     HIDDEN_TITLES_STORAGE_KEY,
     type HiddenTitle,
@@ -61,14 +60,6 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
         TestBed.resetTestingModule();
         localStorage.setItem(HIDDEN_TITLES_STORAGE_KEY, '{oops');
         expect(service().titles()).toEqual([]);
-    });
-
-    it('reads the list again once a new PC took it from its backup', () => {
-        const hidden = service();
-        const theirs: HiddenTitle[] = [{ type: 'series', name: 'Dark' }];
-        localStorage.setItem(HIDDEN_TITLES_STORAGE_KEY, JSON.stringify(theirs));
-        window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
-        expect(hidden.titles()).toEqual(theirs);
     });
 
     it('shows a title again, one or a whole screen at once', () => {

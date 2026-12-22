@@ -233,41 +233,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
         expect(out['marksAfter']).toEqual([before[1]]);
     });
 
-    it("a mark's date read by Firebase's clock (3R-FIREBASE-HORLOGE): late, the PC keeps its change; ahead, it loses", () => {
-        const out = runOnSqlite(`
-            const run = (offset, remoteAt) => {
-                const pc = open();
-                seed(pc);
-                pc.exec('UPDATE playback_positions SET position_seconds = 500');
-                pc.exec('UPDATE backup_outbox SET changed_at = 1000000');
-                const remote = [remoteOf(pc, 'position', K.position, remoteAt, { position_seconds: 999 })];
-                const result = offset === undefined
-                    ? restore.applyBackupItems(pc, remote)
-                    : restore.applyBackupItems(pc, remote, undefined, offset);
-                return { result, seconds: rows(pc).position.position_seconds, marks: marks(pc).length };
-            };
-            // 5 s behind Firebase: its change at 1 000 000 was at 1 005 000.
-            out.late = run(5000, 1003000);
-            out.lateTie = run(5000, 1005000);
-            out.lateOlder = run(5000, 1006000);
-            // 5 s ahead: its change at 1 000 000 was at 995 000.
-            out.ahead = run(-5000, 997000);
-            // No gap given: the dates as they are (before this task).
-            out.none = run(undefined, 1003000);
-        `);
-        const kept = { result: { ...NONE, kept: 1 }, seconds: 500, marks: 1 };
-        const applied = {
-            result: { ...NONE, applied: 1 },
-            seconds: 999,
-            marks: 0,
-        };
-        expect(out['late']).toEqual(kept);
-        expect(out['lateTie']).toEqual(kept);
-        expect(out['lateOlder']).toEqual(applied);
-        expect(out['ahead']).toEqual(applied);
-        expect(out['none']).toEqual(applied);
-    });
-
     it('a remote deletion removes the row; one for a row the PC lacks changes nothing', () => {
         const out = runOnSqlite(`
             const pc = open();

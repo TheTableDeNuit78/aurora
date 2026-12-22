@@ -1,5 +1,4 @@
 import { ClipboardModule } from '@angular/cdk/clipboard';
-import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -12,9 +11,7 @@ import {
     output,
     signal,
     TemplateRef,
-    untracked,
     viewChild,
-    ViewContainerRef,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -24,9 +21,11 @@ import {
     PlaybackPositionData,
     PlayerContentInfo,
     ResolvedPortalPlayback,
+    VideoPlayer,
     type VodSourceDescriptor,
     type VodSourceMatchKind,
 } from '@iptvnator/shared/interfaces';
+import type { PlaybackFallbackRequest } from '@iptvnator/playback/util';
 import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
@@ -63,30 +62,13 @@ import { inlinePauseDetails } from './inline-player-pause';
 import { UpNextRailComponent } from './up-next-rail.component';
 import type { UpNextRailItem } from './up-next-rail.util';
 import { IdleControlsVisibility } from './idle-controls-visibility';
-import { InlinePlayerPhone } from './inline-player-phone';
-import { InlinePlayerLock } from './inline-player-lock';
-import { InlinePlayerFullscreen } from './inline-player-fullscreen';
-import { InlinePlayerMiniComponent } from './inline-player-mini.component';
-import { InlinePlayerMiniDesktopComponent } from './inline-player-mini-desktop.component';
-import { InlinePlayerMiniLink } from './inline-player-mini-link';
 
 @Component({
     selector: 'app-portal-inline-player',
     templateUrl: './portal-inline-player.component.html',
-    // The phone's sheet after the PC's: its rules weigh as much and win.
-    styleUrls: [
-        './portal-inline-player.component.scss',
-        './portal-inline-player-phone.scss',
-        './portal-inline-player-mini.scss',
-        './portal-inline-player-mini-desktop.scss',
-        './portal-inline-player-lock.scss',
-        './portal-inline-player-fullscreen-lock.scss',
-    ],
+    styleUrl: './portal-inline-player.component.scss',
     imports: [
         ClipboardModule,
-        InlinePlayerMiniComponent,
-        InlinePlayerMiniDesktopComponent,
-        NgTemplateOutlet,
         FullscreenEpisodePanelComponent,
         MatButtonModule,
         MatIconModule,
@@ -111,8 +93,6 @@ import { InlinePlayerMiniLink } from './inline-player-mini-link';
     host: {
         class: 'portal-inline-player',
         '[attr.data-has-player]': 'hasPlayback()',
-        '[class.portal-inline-player--mini]': 'miniLink.mini()',
-        '[class.portal-inline-player--mini-desktop]': 'miniLink.desktopMini()',
     },
 })
 export class PortalInlinePlayerComponent {
@@ -123,13 +103,6 @@ export class PortalInlinePlayerComponent {
     /** Series name for the fullscreen title overlay. Xtream episode playback
      * carries the episode title, so the series name must come from the host. */
     readonly seriesTitle = input<string | null>(null);
-    /**
-     * The provider's own name for the series when `seriesTitle` is another —
-     * the sheet's `h1`, TMDB's title (3R-LECTEUR-TITRE-SERIE): its episodes
-     * repeat this one, so it is what comes off their names. Null (Stalker):
-     * `seriesTitle` does both.
-     */
-    readonly seriesProviderName = input<string | null>(null);
     /**
      * A film's summary and year, passed by its sheet for the pause screen
      * (idea 24); `null` and `''` both mean nothing to say.
@@ -169,6 +142,15 @@ export class PortalInlinePlayerComponent {
      * engines' own default, which is what this default preserves.
      */
     readonly volume = input(1);
+    /**
+     * Engine the host already resolved. `WebPlayerViewComponent` otherwise
+     * waits for its own asynchronous settings read and mounts the HTML5
+     * player meanwhile — and the engine is part of the application token, so
+     * a saved embedded MPV swaps the player under a running session. Hosts
+     * that hold the settings synchronously pass them; `null` keeps the old
+     * behaviour.
+     */
+    readonly playerOverride = input<VideoPlayer | null>(null);
     private readonly settingsStore = inject(SettingsStore);
     /**
      * Title row (name, copy-URL, close) visibility: shown on pointer
@@ -176,42 +158,6 @@ export class PortalInlinePlayerComponent {
      * video-player control behaviour instead of staying on screen forever.
      */
     protected readonly headerControls = new IdleControlsVisibility();
-    /** On a phone (T-TEL-LECTEUR): the whole screen, ‹ and the title on
-     * top; on the PC, inactive. */
-    protected readonly phone = new InlinePlayerPhone();
-    /**
-     * T-TEL-MINI-LECTEUR: on a phone, the ‹ makes it small, not closed.
-     * 4b-1: on a PC, leaving its page does (the route strategy). Typed: its
-     * own `active` reads `onDesktop`, which tsc cannot infer through.
-     */
-    protected readonly miniLink: InlinePlayerMiniLink =
-        new InlinePlayerMiniLink(
-            () =>
-                (this.phone.active() || this.miniLink.onDesktop) &&
-                this.hasPlayback(),
-            () => this.streamUrl(),
-            () => this.closed.emit(),
-            () => !!this.playback()?.isLive
-        );
-    /** 3R-TEL-LECTEUR-VERROU: the screen lock, only on the big phone player;
-     * it falls in the mini, on close and on the error card. */
-    protected readonly lock = new InlinePlayerLock(
-        () => this.phone.active() && !this.miniLink.mini() && this.hasPlayback()
-    );
-    private readonly fullscreenLock =
-        viewChild<TemplateRef<unknown>>('fullscreenLock');
-    private readonly lockAnchor = viewChild('lockAnchor', {
-        read: ViewContainerRef,
-    });
-    /** 3R-TEL-CADENAS-PLEIN-ECRAN-F5: in fullscreen, the lock goes in. */
-    protected readonly fullscreen = new InlinePlayerFullscreen({
-        stage: () =>
-            this.phone.active()
-                ? (this.stageViewport()?.nativeElement ?? null)
-                : null,
-        template: () => this.fullscreenLock(),
-        anchor: () => this.lockAnchor(),
-    });
     // Strip only live-channel titles — VOD/series titles ("Mission:
     // Impossible - Fallout") must never lose their leading segment.
     readonly title = computed(() =>
@@ -222,6 +168,13 @@ export class PortalInlinePlayerComponent {
     );
     readonly streamUrl = computed(() => this.playback()?.streamUrl ?? '');
     readonly startTime = computed(() => this.playback()?.startTime ?? 0);
+    // Web player only — mirrors the settings UI, which offers the Up Next
+    // toggles for the HTML5 player. Embedded MPV composites a
+    // native video layer, so extra DOM stays out of the mix. (The ambient
+    // fill it also gated is gone: S2-7, no backdrop behind the player.)
+    private readonly isWebPlayerEngine = computed<boolean>(() => {
+        return this.settingsStore.player?.() === VideoPlayer.Html5Player;
+    });
     readonly contentInfo = computed<PlayerContentInfo | undefined>(
         () => this.playback()?.contentInfo
     );
@@ -231,8 +184,7 @@ export class PortalInlinePlayerComponent {
         inlinePlayerHeading(
             this.title(),
             this.seriesTitle(),
-            this.episodeMetadata(),
-            this.seriesProviderName()
+            this.episodeMetadata()
         )
     );
     readonly playerMediaTitle = computed<PlayerMediaTitle | null>(() => {
@@ -250,7 +202,6 @@ export class PortalInlinePlayerComponent {
             pause: inlinePauseDetails({
                 isLive: !!this.playback()?.isLive,
                 seriesTitle: this.seriesTitle(),
-                seriesProviderName: this.seriesProviderName(),
                 metadata,
                 episodeOverview: this.playingEpisodeOverview(),
                 overview: this.overview(),
@@ -264,7 +215,7 @@ export class PortalInlinePlayerComponent {
     /** Border-box size of the theater stage, written by a ResizeObserver. */
     readonly stageSize = signal<StageSize | null>(null);
     /**
-     * The rail docks in only for inline series playback, when
+     * The rail docks in only for inline series playback on web engines, when
      * the setting (default on) is enabled and the stage is wide enough; on
      * near-16:9 or taller windows the theater/ambient centering remains.
      */
@@ -272,6 +223,7 @@ export class PortalInlinePlayerComponent {
         const playback = this.playback();
         return (
             this.settingsStore.playerUpNextRail?.() !== false &&
+            this.isWebPlayerEngine() &&
             !!this.upNextEpisodes()?.length &&
             !playback?.isLive &&
             playback?.contentInfo?.contentType === 'episode' &&
@@ -287,8 +239,13 @@ export class PortalInlinePlayerComponent {
     );
     /** The shape of the image the stage's `<video>` shows (H26-5-4). */
     private readonly videoAspect = signal(DEFAULT_INLINE_PLAYER_ASPECT);
-    /** The player box's ratio (`--inline-player-aspect`): the image's own. */
-    readonly playerAspect = this.videoAspect.asReadonly();
+    /** The player box's ratio (`--inline-player-aspect`): the image's own;
+     * 16:9 for embedded MPV, which draws outside the page. */
+    readonly playerAspect = computed(() =>
+        this.isWebPlayerEngine()
+            ? this.videoAspect()
+            : DEFAULT_INLINE_PLAYER_ASPECT
+    );
     /** The rail entry after the playing one, across season boundaries. */
     private readonly upNextRailNext = computed<UpNextRailItem | null>(() => {
         const items = this.upNextEpisodes() ?? [];
@@ -307,7 +264,7 @@ export class PortalInlinePlayerComponent {
         const navigation = this.seriesNavigation();
         return {
             label: next.label,
-            title: next.name,
+            title: next.title,
             thumbnailUrl: next.thumbnailUrl,
             progressPercent: next.progressPercent,
             showCountdown:
@@ -329,7 +286,6 @@ export class PortalInlinePlayerComponent {
         seasonLoadStates: this.seasonLoadStates,
         seasonPosters: this.seasonPosters,
         seriesTitle: this.seriesTitle,
-        seriesProviderName: this.seriesProviderName,
         fallbackTitle: this.title,
     });
     /** The playing episode's summary; a string, so a moving position
@@ -361,10 +317,9 @@ export class PortalInlinePlayerComponent {
     readonly castBusy = input(false);
     /** « Sur la télé » pressed: the host sends what plays, from where it is. */
     readonly castRequested = output<void>();
+    readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
     /** Alternatives offered on the playback-error screen. */
     readonly alternativeSources = input<VodSourceDescriptor[]>([]);
-    /** C425 B: the provider sends nothing for it — the error screen says so. */
-    readonly providerSilent = input(false);
     /** Every source incl. the playing one — powers the in-player picker. */
     readonly allSources = input<VodSourceDescriptor[]>([]);
     /** Formatted resume timecode shown in the picker header. */
@@ -378,6 +333,8 @@ export class PortalInlinePlayerComponent {
      * nothing.
      */
     readonly sourcesAutoFailoverEnabled = input(false);
+    /** See `VodSourcesMenuComponent.autoFailoverSupported`. */
+    readonly sourcesAutoFailoverSupported = input(true);
     /** See `VodSourceRowComponent.playbackLive`. */
     readonly sourcesPlaybackLive = input(false);
     readonly sourcesAutoFailoverToggled = output<boolean>();
@@ -386,12 +343,6 @@ export class PortalInlinePlayerComponent {
     readonly alternativeSourceRequested = output<string>();
     /** Relayed playback failure, so hosts can offer/auto-pick a source. */
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
-    /**
-     * Relayed first picture (3R-EPISODE-ROND-DEMARRAGE-F4): the playback
-     * whose time first moved, so a host ends the start it shows on its own
-     * row — as Direct does on `app-web-player-view`'s.
-     */
-    readonly playbackStarted = output<ResolvedPortalPlayback>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
@@ -422,46 +373,11 @@ export class PortalInlinePlayerComponent {
                 );
             }
         });
-        effect((onCleanup) => {
-            const element = this.stageViewport()?.nativeElement;
-            if (element && this.phone.active()) {
-                const stopPhone = this.phone.watch(element);
-                const stopLock = this.lock.watch(element);
-                onCleanup(() => {
-                    stopPhone();
-                    stopLock();
-                });
-            }
-        });
-        effect(() => {
-            if (!this.lock.available()) {
-                this.lock.release();
-            }
-        });
-        // 3R-TEL-CADENAS-BOUTONS-F5: locked, Android's back only shows the
-        // round (held by the mini player's own back, `holdBack`).
-        effect(() => {
-            const locked = this.lock.locked();
-            untracked(() =>
-                this.miniLink.holdBack(locked ? () => this.lock.touch() : null)
-            );
-        });
-        inject(DestroyRef).onDestroy(() => {
-            this.headerControls.dispose();
-            this.phone.dispose();
-            this.lock.dispose();
-        });
-    }
-
-    /** The round touched: unlocked, the controls shown. */
-    protected onUnlock(): void {
-        this.lock.unlock(this.stageViewport()?.nativeElement ?? null);
+        inject(DestroyRef).onDestroy(() => this.headerControls.dispose());
     }
 
     onClose(): void {
-        if (!this.miniLink.shrink()) {
-            this.closed.emit();
-        }
+        this.closed.emit();
     }
 
     onViewportActivity(): void {
@@ -470,11 +386,14 @@ export class PortalInlinePlayerComponent {
 
     onTimeUpdate(event: { currentTime: number; duration: number }): void {
         this.timeUpdate.emit(event);
-        this.miniLink.noteTime(event);
     }
 
     onCopied(): void {
         this.streamUrlCopied.emit();
+    }
+
+    onExternalFallbackRequested(request: PlaybackFallbackRequest): void {
+        this.externalFallbackRequested.emit(request);
     }
 
     onPlaybackEnded(): void {

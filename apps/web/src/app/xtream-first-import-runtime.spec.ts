@@ -8,13 +8,16 @@ import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- a spec is never bundled: there is no lazy chunk here for this import to pull in
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- a spec is never bundled: there is no lazy chunk here for this import to pull in
 import {
     DatabaseService,
     LazySnackBar,
     SourceActivityService,
     XtreamPendingRestoreService,
 } from '@iptvnator/services';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- a spec is never bundled: there is no lazy chunk here for this import to pull in
 import {
     XTREAM_CATALOG_CHANGED_EVENT,
     XtreamDailyRefreshService,
@@ -657,6 +660,24 @@ describe('startXtreamFirstImport (3B-COMPTE-NEUF-PREPARE)', () => {
             '[Aurora] Preparing a new account failed:',
             expect.anything()
         );
+    });
+
+    it('stops with the app: an account let go after it is left alone', async () => {
+        const activity = TestBed.inject(SourceActivityService);
+        const release = activity.begin(['A']);
+        store.overrideSelector(selectPlaylistsLoadingFlag, true);
+        setAccounts([account('A')]);
+        const app = createEnvironmentInjector(
+            [],
+            TestBed.inject(EnvironmentInjector)
+        );
+        startXtreamFirstImport(app, { quiet: () => Promise.resolve() });
+        await flush();
+        app.destroy();
+        release();
+        TestBed.tick();
+        await flush();
+        expect(premierImport).not.toHaveBeenCalled();
     });
 
     it('stops with the app: the watch ends with it, a let-go account is not even looked at', async () => {

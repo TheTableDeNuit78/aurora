@@ -14,7 +14,40 @@ import {
 } from './dashboard-hero-rotation-clock';
 import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
 import type { DashboardHeroSlide } from './dashboard-hero.utils';
-import { heroSpecSlide as slide } from './dashboard-hero.spec-helpers';
+
+const slide = (id: string, title: string): DashboardHeroSlide => ({
+    id,
+    kind: 'continue',
+    contentType: 'movie',
+    title,
+    language: null,
+    newThisWeek: false,
+    technical: '4K',
+    favorite: null,
+    typeLabelKey: 'WORKSPACE.DASHBOARD.TYPE_MOVIE',
+    reasonLabelKey: 'WORKSPACE.DASHBOARD.CONTINUE_WATCHING',
+    episodeBadge: null,
+    rating: null,
+    genres: [],
+    year: null,
+    source: 'Source',
+    programmeTitle: null,
+    category: null,
+    timeRange: null,
+    description: null,
+    progress: null,
+    accentHue: 200,
+    backdropSource: 'fallback',
+    hasBackdrop: false,
+    primaryAction: {
+        labelKey: 'WORKSPACE.DASHBOARD.HERO_CONTINUE',
+        icon: 'play_arrow',
+        link: ['/workspace', id],
+        testId: 'dashboard-hero-primary-action',
+    },
+    secondaryAction: null,
+    download: null,
+});
 
 describe('DashboardHeroComponent', () => {
     let fixture: ComponentFixture<DashboardHeroComponent>;
@@ -22,7 +55,6 @@ describe('DashboardHeroComponent', () => {
     let reducedMotion: boolean;
     let decode: jest.Mock<Promise<void>, [string]>;
     let toggleFavorite: jest.Mock;
-    let markImageFailed: jest.Mock<void, [string]>;
     /** The wall clock the rotation guard reads. */
     let now: number;
     /** The startup intro over the page, when a test plays one. */
@@ -73,14 +105,11 @@ describe('DashboardHeroComponent', () => {
     };
 
     function render(): void {
-        // Per query: reduced motion only — never the phone held upright,
-        // whose cards (`lib-dashboard-hero-phone`) have their own spec.
-        window.matchMedia = jest.fn((media: string) => ({
-            matches:
-                media === '(prefers-reduced-motion: reduce)' && reducedMotion,
+        window.matchMedia = jest.fn().mockReturnValue({
+            matches: reducedMotion,
             addEventListener: jest.fn(),
             removeEventListener: jest.fn(),
-        })) as unknown as typeof window.matchMedia;
+        });
         TestBed.configureTestingModule({
             imports: [DashboardHeroComponent, TranslateModule.forRoot()],
             providers: [
@@ -98,7 +127,7 @@ describe('DashboardHeroComponent', () => {
                         useValue: {
                             slides,
                             loading: signal(false),
-                            markImageFailed,
+                            markImageFailed: jest.fn(),
                             toggleFavorite,
                             secondImages: signal(new Map<string, string>()),
                         },
@@ -116,7 +145,6 @@ describe('DashboardHeroComponent', () => {
         reducedMotion = false;
         decode = jest.fn<Promise<void>, [string]>(() => Promise.resolve());
         toggleFavorite = jest.fn().mockResolvedValue(true);
-        markImageFailed = jest.fn<void, [string]>();
         slides = signal([
             slide('a', 'First'),
             slide('b', 'Second'),
@@ -219,15 +247,14 @@ describe('DashboardHeroComponent', () => {
         expect(activeTitle()).toBe('Third');
     });
 
-    // A modifier key alone (MODIFIER_KEYS: the CDK InputModalityDetector's
-    // own, AltGraph and OS) is not a keyboard user moving the focus.
+    // As the CDK's InputModalityDetector: Alt, Control, Meta, Shift alone
+    // are not a keyboard user moving the focus.
     it('does not take a modifier key alone for keyboard navigation', () => {
         render();
         const section = host().querySelector(
             '[data-test-id=dashboard-hero]'
         ) as HTMLElement;
-        const keys = ['Alt', 'Control', 'Meta', 'Shift', 'AltGraph', 'OS'];
-        for (const key of keys) {
+        for (const key of ['Alt', 'Control', 'Meta', 'Shift', 'AltGraph']) {
             document.dispatchEvent(new Event('pointerdown'));
             document.dispatchEvent(new KeyboardEvent('keydown', { key }));
             section.dispatchEvent(new FocusEvent('focusin'));
@@ -1238,46 +1265,6 @@ describe('DashboardHeroComponent', () => {
         ).toBe(true);
         finishActiveDot();
         expect(activeTitle()).toBe('Wide backdrop');
-    });
-
-    // The hero's thumbnails drew TMDB's 2880- to 3840-px originals at 116 px
-    // at most (`notes/fenetre-5-travail/s2-14/sonde-2.json`, 29 Nov 2026).
-    it("asks TMDB for a wide thumbnail's small rendition, a poster and the backdrop kept whole, the picture reported once it fails too", () => {
-        slides.set([
-            {
-                ...slide('wide', 'Wide backdrop'),
-                backdropUrl: 'https://image.tmdb.org/t/p/original/abc.jpg',
-                backdropSource: 'backdrop',
-                hasBackdrop: true,
-            },
-            {
-                ...slide('poster', 'Poster only'),
-                backdropUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg',
-                backdropSource: 'poster',
-            },
-        ]);
-        render();
-
-        expect(
-            dots()[0].querySelector('.hero__vignette img')?.getAttribute('src')
-        ).toBe('https://image.tmdb.org/t/p/w300/abc.jpg');
-        expect(
-            dots()[1].querySelector('.hero__vignette img')?.getAttribute('src')
-        ).toBe('https://image.tmdb.org/t/p/w500/poster.jpg');
-        expect(
-            host()
-                .querySelector('img.hero__backdrop-image')
-                ?.getAttribute('src')
-        ).toBe('https://image.tmdb.org/t/p/original/abc.jpg');
-        const vignette = dots()[0].querySelector('.hero__vignette img');
-        vignette?.dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-        expect(markImageFailed).not.toHaveBeenCalled();
-        vignette?.dispatchEvent(new Event('error'));
-        expect(markImageFailed).toHaveBeenCalledWith(
-            'https://image.tmdb.org/t/p/original/abc.jpg'
-        );
-        expect(markImageFailed).toHaveBeenCalledTimes(1);
     });
 
     it('shades the text over a picture, not over a poster wash', () => {

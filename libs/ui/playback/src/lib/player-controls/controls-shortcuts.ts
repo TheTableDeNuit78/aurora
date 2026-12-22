@@ -1,5 +1,7 @@
-import { onEscapeUnderTooltip } from '@iptvnator/services';
-import { playerKeyAction } from '@iptvnator/portal/shared/util';
+import {
+    currentPlayerKeyBindings,
+    playerKeyAction,
+} from '@iptvnator/portal/shared/util';
 
 export interface ControlsShortcutHandlers {
     isAvailable: () => boolean;
@@ -17,16 +19,12 @@ export interface ControlsShortcutHandlers {
     canSeek: () => boolean;
     canAdjustVolume: () => boolean;
     canToggleFullscreen: () => boolean;
-    /** `true` when it closed something: the key is then used up. */
-    onEscape: () => boolean | void;
+    onEscape: () => void;
     togglePaused: () => void;
     toggleFullscreen: () => void;
     seekBy: (deltaSeconds: number) => void;
     adjustVolume: (delta: number) => void;
     toggleMute: () => void;
-    /** Missing: a player without picture formats (the old controls). */
-    canChangePictureFormat?: () => boolean;
-    nextPictureFormat?: () => void;
 }
 
 export const PLAYER_SHORTCUTS_SUSPENDED_SELECTOR =
@@ -61,7 +59,6 @@ export class ControlsShortcuts {
 
     private handlers: ControlsShortcutHandlers | null = null;
     private readonly listener = (event: KeyboardEvent) => this.handle(event);
-    private stopEscapeUnderTooltip: (() => void) | null = null;
 
     attach(handlers: ControlsShortcutHandlers): void {
         this.handlers = handlers;
@@ -69,9 +66,6 @@ export class ControlsShortcuts {
         ControlsShortcuts.active ??= this;
         if (typeof document !== 'undefined') {
             document.addEventListener('keydown', this.listener);
-            this.stopEscapeUnderTooltip ??= onEscapeUnderTooltip(() =>
-                this.closeUnderTooltip()
-            );
         }
     }
 
@@ -85,28 +79,11 @@ export class ControlsShortcuts {
         if (typeof document !== 'undefined') {
             document.removeEventListener('keydown', this.listener);
         }
-        this.stopEscapeUnderTooltip?.();
-        this.stopEscapeUnderTooltip = null;
         this.handlers = null;
         ControlsShortcuts.instances.delete(this);
         if (ControlsShortcuts.active === this) {
             ControlsShortcuts.active = ControlsShortcuts.lastAttachedInstance();
         }
-    }
-
-    /**
-     * With the mouse resting on a button, its tooltip took the first Escape
-     * and left the player's panel open. A player set aside has no say.
-     */
-    private closeUnderTooltip(): boolean {
-        const handlers = this.handlers;
-        return (
-            handlers !== null &&
-            !handlers
-                .hostElement?.()
-                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR) &&
-            handlers.onEscape() === true
-        );
     }
 
     private handle(event: KeyboardEvent): void {
@@ -141,31 +118,29 @@ export class ControlsShortcuts {
             return;
         }
 
-        if (this.shouldIgnore(event)) {
+        if (
+            this.shouldIgnore(event) ||
+            ControlsShortcuts.resolvePlaybackOwner() !== this
+        ) {
             return;
         }
 
-        // Space/K, F, ← →, ↑ ↓, M, Z.
-        const action = playerKeyAction(event);
-        const owner = ControlsShortcuts.resolvePlaybackOwner();
-        if (action === 'play-pause') {
-            this.holdPlayPause(event, handlers, owner);
-            return;
-        }
-        if (owner !== this) {
-            return;
-        }
-
-        // A key kept down comes again and again (`repeat`): the jumps and the
-        // volume go on, a toggle waits for the next press
-        // (3R-TOUCHE-TENUE-LECTEUR-F8).
-        switch (action) {
+        // The keys are the user's (« Tes touches »), IPTVnator's by default:
+        // Space/K, F, ← →, ↑ ↓, M.
+        switch (playerKeyAction(event, currentPlayerKeyBindings())) {
+            case 'play-pause':
+                if (!handlers.canTogglePaused()) {
+                    return;
+                }
+                event.preventDefault();
+                handlers.togglePaused();
+                return;
             case 'toggle-fullscreen':
                 if (!handlers.canToggleFullscreen()) {
                     return;
                 }
                 event.preventDefault();
-                if (!event.repeat) handlers.toggleFullscreen();
+                handlers.toggleFullscreen();
                 return;
             case 'seek-back':
                 if (!handlers.canSeek()) {
@@ -200,40 +175,8 @@ export class ControlsShortcuts {
                     return;
                 }
                 event.preventDefault();
-                if (!event.repeat) handlers.toggleMute();
+                handlers.toggleMute();
                 return;
-            case 'picture-format':
-                if (!handlers.canChangePictureFormat?.()) {
-                    return;
-                }
-                event.preventDefault();
-                if (!event.repeat) handlers.nextPictureFormat?.();
-                return;
-        }
-    }
-
-    /**
-     * 3R-ESPACE-RELAIS (Hugo, #2174: « la barre espace fait encore
-     * descendre la page », right after → on an episode whose sound is
-     * relayed): while a player is mounted, its play/pause key never scrolls
-     * the page. The owner holds it and toggles only when it can (nothing to
-     * toggle on an error); with no owner at all (controls hidden behind a
-     * playback issue, a relay restarting), the first mounted player holds
-     * it and nothing toggles — the others then see it already held. A
-     * player owned by someone else leaves the key to its owner. Kept down,
-     * it toggles once.
-     */
-    private holdPlayPause(
-        event: KeyboardEvent,
-        handlers: ControlsShortcutHandlers,
-        owner: ControlsShortcuts | null
-    ): void {
-        if (owner !== this && owner !== null) {
-            return;
-        }
-        event.preventDefault();
-        if (owner === this && !event.repeat && handlers.canTogglePaused()) {
-            handlers.togglePaused();
         }
     }
 

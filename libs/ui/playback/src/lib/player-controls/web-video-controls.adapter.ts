@@ -1,14 +1,10 @@
 import { Injectable, type Signal, computed, signal } from '@angular/core';
 import {
     createEmptyControlsState,
+    DEFAULT_ASPECT_PRESETS,
     DEFAULT_PLAYER_CAPABILITIES,
     DEFAULT_SPEED_PRESETS,
 } from './player-controls-defaults';
-import {
-    applyPictureFormat,
-    pictureRatioOf,
-    supportedPictureFormats,
-} from './picture-format';
 import type {
     PlayerController,
     PlayerControlsCapabilities,
@@ -30,7 +26,6 @@ import {
     applyVideoCurrentTime,
     applyVideoSpeed,
     applyVideoVolume,
-    canJumpNowhere,
     hasSeekableRange,
     isVideoStalled,
     jumpVideoTowardLive,
@@ -44,6 +39,10 @@ import {
     WEB_VIDEO_EVENTS,
 } from './web-video-controls.media-helpers';
 import { WebVideoPictureInPictureController } from './web-video-picture-in-picture.controller';
+import {
+    type WebVideoEngineStats,
+    WebVideoStreamStatsSampler,
+} from './web-video-stream-stats';
 
 /**
  * Engine-agnostic accessors a web engine injects so the adapter can read/select
@@ -59,11 +58,6 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     /** The subtitles inside the film, read by the audio relay (C301). */
     getFilmSubtitles?: () => PlayerFilmSubtitlesState | null;
     loadFilmSubtitles?: () => void;
-    /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: the phone's lines, and their choice. */
-    getFilmSubtitleLines?: () => PlayerTrack[];
-    chooseFilmSubtitle?: (index: number) => void;
-    /** C416 A: ⚙ opened — the PC reads the film's sounds for the phone. */
-    listFilmTracks?: () => void;
     getSubtitleDelay?: () => number;
     setSubtitleDelay?: (seconds: number) => void | Promise<void>;
     /** Runtime gate for the delay UI (e.g. only once a file is loaded). */
@@ -73,6 +67,12 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     getQualityLevels?: () => PlayerTrack[];
     setQualityLevel?: (id: number) => void | Promise<void>;
     isAutoQualityEnabled?: () => boolean;
+    /**
+     * Bitrate/codec/container of the active rendition. Optional: the element
+     * itself covers resolution, frame rate, buffer and dropped frames, so an
+     * engine without a manifest simply reports fewer rows.
+     */
+    getEngineStats?: () => WebVideoEngineStats | null;
     /**
      * A source whose element clock does not start at the film's 0, and which
      * the engine moves itself: the audio relay restarts ffmpeg at the asked
@@ -89,12 +89,6 @@ export interface WebVideoTimeline {
     readonly durationSeconds: number;
     /** Moves the source to an absolute second of the film. */
     seek(seconds: number): void;
-    /** A burst of jumps holds the element empty until its last restart (C1). */
-    readonly restarting?: boolean;
-    /** While restarting: whether that restart plays. */
-    readonly restartPlays?: boolean;
-    /** While restarting: Play/Pause goes to the restart, not the empty element (C2). */
-    toggleRestartPlay?(): void;
 }
 
 interface WebVideoControlsContext {
@@ -111,14 +105,19 @@ export class WebVideoControlsAdapter implements PlayerController {
     private opts: WebVideoControlsOptions = {};
     private detachFn: (() => void) | null = null;
     private bindingGeneration = 0;
-    /** One of `pictureFormats`; a new player starts with the whole picture. */
-    private pictureFormat = 'no';
-    private readonly pictureFormats = supportedPictureFormats();
 
     /** Bumped whenever DOM or engine-specific state must be re-read. */
     private readonly tick = signal(0);
     /** « Sous-titre N » for a nameless track (3R-ST-FILM-NOM-PISTE). */
     private readonly subtitleFallback = injectSubtitleFallback();
+    /**
+     * Pull-based and sampled only while the info popover is open, so the frame
+     * counters are read exactly when someone is looking at them.
+     */
+    readonly streamStats = new WebVideoStreamStatsSampler(
+        () => this.video,
+        () => this.opts.getEngineStats?.() ?? null
+    );
     private readonly pictureInPicture = new WebVideoPictureInPictureController(
         () => ({
             generation: this.bindingGeneration,
@@ -171,9 +170,11 @@ export class WebVideoControlsAdapter implements PlayerController {
                 (this.opts.canAdjustSubtitleDelay?.() ?? true),
             subtitleStyle: typeof this.opts.setSubtitleStyle === 'function',
             qualityLevels: hasQualityLevels,
-            aspectRatio: true,
+            aspectRatio: false,
             pictureInPicture: pictureInPicture.supported,
             seriesNavigation: !isLive && this.seriesNavigation() !== null,
+            // The element always knows its own size and frame counters.
+            streamStats: true,
         };
     });
 
@@ -201,28 +202,10 @@ export class WebVideoControlsAdapter implements PlayerController {
             { locale: interfaceLocale(video), fallback: this.subtitleFallback }
         );
         const qualityLevels = this.opts.getQualityLevels?.() ?? [];
-        const filmSubtitleLines = this.opts.getFilmSubtitleLines?.() ?? [];
         const pictureInPicture = this.pictureInPicture.snapshot();
-        const pictureRatio = pictureRatioOf(video);
-        // A timeline seeks by restarting its source, not in the element.
-        const canSeek =
-            !isLive &&
-            (duration ?? 0) > 0 &&
-            (timeline !== null || hasSeekableRange(video));
-        // C491 A: a film its server lets jump nowhere would land each jump on
-        // 0. Its timeline stays a timeline (time left, end time); its jumps go.
-        const jumpsBlocked =
-            canSeek && timeline === null && canJumpNowhere(video);
 
         return {
-            // C1, C2: a burst of jumps holds the element empty until its
-            // last restart; that restart, not the element, tells.
-            status:
-                timeline?.restarting === true
-                    ? timeline.restartPlays === true
-                        ? 'loading'
-                        : 'paused'
-                    : mapVideoStatus(video),
+            status: mapVideoStatus(video),
             statusMessage: '',
             stalled: isVideoStalled(video),
             positionSeconds: Math.max(
@@ -231,8 +214,11 @@ export class WebVideoControlsAdapter implements PlayerController {
             ),
             durationSeconds: duration,
             isLive,
-            canSeek,
-            ...(jumpsBlocked ? { jumpsBlocked } : {}),
+            // A timeline seeks by restarting its source, not in the element.
+            canSeek:
+                !isLive &&
+                (duration ?? 0) > 0 &&
+                (timeline !== null || hasSeekableRange(video)),
             volume: readVideoVolume(video),
             audioTracks,
             subtitleTracks,
@@ -241,14 +227,12 @@ export class WebVideoControlsAdapter implements PlayerController {
             subtitleStyle:
                 this.opts.getSubtitleStyle?.() ?? DEFAULT_SUBTITLE_STYLE,
             filmSubtitles: this.opts.getFilmSubtitles?.() ?? null,
-            ...(filmSubtitleLines.length ? { filmSubtitleLines } : {}),
             qualityLevels,
             qualityAutoEnabled: this.opts.isAutoQualityEnabled?.() ?? true,
             playbackSpeed: video?.playbackRate ?? 1,
             speedPresets: DEFAULT_SPEED_PRESETS,
-            aspectRatio: this.pictureFormat,
-            aspectPresets: this.pictureFormats,
-            ...(pictureRatio ? { pictureRatio } : {}),
+            aspectRatio: 'no',
+            aspectPresets: DEFAULT_ASPECT_PRESETS,
             pictureInPictureActive: pictureInPicture.active,
             canPictureInPicture: pictureInPicture.canToggle,
             canPreviousEpisode:
@@ -258,15 +242,7 @@ export class WebVideoControlsAdapter implements PlayerController {
     });
 
     readonly commands: PlayerControlsCommands = {
-        togglePlay: () => {
-            const timeline = this.opts.timeline?.() ?? null;
-            if (timeline?.restarting === true && timeline.toggleRestartPlay) {
-                timeline.toggleRestartPlay();
-                this.refresh();
-                return;
-            }
-            toggleVideoPlay(this.video);
-        },
+        togglePlay: () => toggleVideoPlay(this.video),
         seekTo: (seconds) => {
             const timeline = this.opts.timeline?.() ?? null;
             if (timeline) {
@@ -317,11 +293,6 @@ export class WebVideoControlsAdapter implements PlayerController {
             this.opts.loadFilmSubtitles?.();
             this.refresh();
         },
-        chooseFilmSubtitle: (index) => {
-            this.opts.chooseFilmSubtitle?.(index);
-            this.refresh();
-        },
-        listFilmTracks: () => this.opts.listFilmTracks?.(),
         setSubtitleDelay: (seconds) =>
             applyTrackSelection(this.opts.setSubtitleDelay, seconds, () =>
                 this.refresh()
@@ -335,17 +306,7 @@ export class WebVideoControlsAdapter implements PlayerController {
                 this.refresh()
             ),
         setPlaybackSpeed: (speed) => applyVideoSpeed(this.video, speed),
-        setAspectRatio: (value) => {
-            if (
-                !this.video ||
-                !this.pictureFormats.some((format) => format.value === value)
-            ) {
-                return;
-            }
-            this.pictureFormat = value;
-            applyPictureFormat(this.video, value);
-            this.refresh();
-        },
+        setAspectRatio: () => undefined,
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
         goToLive: (behindSeconds) => {
             if (this.video && readVideoIsLive(this.video, this.opts)) {
@@ -360,10 +321,10 @@ export class WebVideoControlsAdapter implements PlayerController {
         const generation = this.bindingGeneration;
         this.video = video;
         this.opts = opts;
+        this.streamStats.reset();
 
         const onEvent = () => {
             if (this.video === video && this.bindingGeneration === generation) {
-                applyPictureFormat(video, this.pictureFormat);
                 this.refresh();
             }
         };
@@ -394,12 +355,9 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.bindingGeneration += 1;
         this.detachFn?.();
         this.detachFn = null;
-        this.pictureFormat = 'no';
-        if (previousVideo) {
-            applyPictureFormat(previousVideo, 'no');
-        }
         this.video = null;
         this.opts = {};
+        this.streamStats.reset();
         this.pictureInPicture.release(previousVideo);
         this.refresh();
     }

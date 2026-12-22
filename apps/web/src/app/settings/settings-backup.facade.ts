@@ -19,16 +19,16 @@ import { filter, take } from 'rxjs';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { selectPlaylistsLoadingFlag } from '@iptvnator/m3u-state';
-import {
-    DownloadsService,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     PlaylistBackupImportSummary,
     PlaylistBackupService,
 } from '@iptvnator/services/playlist-backup';
-import { downloadFolderToOffer } from './backup-download-folder';
-import { openRestoredSource, restoreBackupText } from './backup-file-import';
+import {
+    hasNoSource,
+    importBackupText,
+    openRestoredSource,
+} from './backup-file-import';
 import { SettingsSnackbarService } from './settings-snackbar.service';
 
 @Injectable()
@@ -48,31 +48,14 @@ export class SettingsBackupFacade {
         !document.documentElement.classList.contains('tv-shell');
     readonly isImportingData = signal(false);
     private readonly isChoosingFile = signal(false);
-    /**
-     * 3R-SAUVEGARDE-DOSSIER-CHOISIR: the folder dialog is open. It counts in
-     * isBusy: the dialog has no parent window, and a restore started meanwhile
-     * would see its offer erased by this dialog's answer.
-     */
-    readonly isChoosingDownloadFolder = signal(false);
     readonly isBusy = computed(
         () =>
             this.isExportingData() ||
             this.isImportingData() ||
-            this.isChoosingFile() ||
-            this.isChoosingDownloadFolder()
+            this.isChoosingFile()
     );
     readonly importSummary = signal<PlaylistBackupImportSummary | null>(null);
     readonly importFailed = signal(false);
-    /**
-     * 3R-SAUVEGARDE-DOSSIER-CHOISIR: the download folder of the backup just
-     * restored, when it is on this PC and not the current one — downloads go
-     * there only once Hugo validates it in the native dialog.
-     */
-    readonly downloadFolderOffer = signal<string | null>(null);
-    /** The folder the native dialog returned for that offer. */
-    readonly downloadFolderChosen = signal<string | null>(null);
-    /** Numbers the file restores: only the last one's offer shows. */
-    private restoreNumber = 0;
 
     async exportData(waitForUiFeedbackFrame: () => Promise<void>) {
         if (!this.supportsExport || this.isBusy()) {
@@ -171,23 +154,15 @@ export class SettingsBackupFacade {
             this.isImportingData.set(true);
             this.importSummary.set(null);
             this.importFailed.set(false);
-            this.downloadFolderOffer.set(null);
-            this.downloadFolderChosen.set(null);
-            const restore = ++this.restoreNumber;
 
             try {
                 // The same restore as a backup dropped on the workspace.
                 const json = await file.text();
-                const { freshInstall, summary } = await restoreBackupText(
-                    this.injector,
-                    json
-                );
+                const freshInstall = await hasNoSource(this.injector);
+                const summary = await importBackupText(this.injector, json);
 
                 onImported();
                 this.importSummary.set(summary);
-                // The folder check (its probe bounded to 1 s) runs after:
-                // the summary never waits for it.
-                void this.offerDownloadFolder(json, restore);
                 // Every account deleted, then the backup: its Xtream account
                 // opens at once on the PC, so its catalog imports with the
                 // restore; elsewhere this summary stays.
@@ -208,70 +183,6 @@ export class SettingsBackupFacade {
         } catch {
             this.isChoosingFile.set(false);
             this.importFailed.set(true);
-        }
-    }
-
-    /**
-     * « Choose this folder »: the native dialog opens on the offered folder
-     * (on Downloads if it has vanished since); the folder it returns,
-     * authorized by the main, becomes the one shown. A cancelled dialog (or a
-     * failure: `null`, or a rejection) keeps the offer, and the focus goes back
-     * to the button if it fell on the page. Nothing opens while another backup
-     * task runs (isBusy), like the disabled button.
-     */
-    async chooseOfferedDownloadFolder(): Promise<void> {
-        const offer = this.downloadFolderOffer();
-        if (offer === null || this.isBusy()) return;
-        const returnFocus =
-            document.activeElement instanceof HTMLElement
-                ? document.activeElement
-                : null;
-        this.isChoosingDownloadFolder.set(true);
-        try {
-            // Asked at the click only: Settings opens without it.
-            const chosen = await this.injector
-                .get(DownloadsService)
-                .selectFolder(offer);
-            if (chosen) {
-                this.downloadFolderOffer.set(null);
-                this.downloadFolderChosen.set(chosen);
-            }
-        } catch {
-            // A failing dialog keeps the offer, like a cancelled one.
-        } finally {
-            // Same turn as downloadFolderChosen: « Import » is enabled again
-            // when the section moves the focus to it.
-            this.isChoosingDownloadFolder.set(false);
-            // Settings closed while the (non-modal) dialog was open: nothing
-            // to give back, and afterNextRender would throw on its injector.
-            if (!this.destroyRef.destroyed) {
-                afterNextRender(
-                    () => {
-                        // A dialog closed without a choice: the focus goes
-                        // back to the button, unless it moved elsewhere (or
-                        // the button left, chosen:
-                        // SettingsBackupSectionComponent focuses « Import »).
-                        if (
-                            returnFocus?.isConnected &&
-                            document.activeElement === document.body
-                        ) {
-                            returnFocus.focus();
-                        }
-                    },
-                    { injector: this.injector }
-                );
-            }
-        }
-    }
-
-    private async offerDownloadFolder(
-        json: string,
-        restore: number
-    ): Promise<void> {
-        const folder = await downloadFolderToOffer(json, window.electron);
-        // A later restore cleared this one's offer: its answer is dropped.
-        if (restore === this.restoreNumber) {
-            this.downloadFolderOffer.set(folder);
         }
     }
 

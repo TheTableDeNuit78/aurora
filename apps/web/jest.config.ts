@@ -26,8 +26,6 @@ export default {
     ? { cacheDirectory: process.env.JEST_CACHE_DIRECTORY }
     : {}),
   displayName: 'web',
-  // See jest.web-esm.workspace.ts: headroom for a slow machine, no more.
-  testTimeout: 15_000,
   setupFilesAfterEnv: ['<rootDir>/src/test-setup.ts'],
   coverageDirectory: '../../coverage/apps/web',
   resolver: nxPreset.resolver,
@@ -38,9 +36,6 @@ export default {
     ])
   ),
   testMatch: nxPreset.testMatch,
-  // See jest.preset.js: jsdom, its fake timers yielding through setImmediate.
-  testEnvironment:
-    '<rootDir>/../../tools/testing/jsdom-native-yield.environment.cjs',
   testEnvironmentOptions: {},
   snapshotSerializers: angularEsmPreset.snapshotSerializers,
   moduleNameMapper: {

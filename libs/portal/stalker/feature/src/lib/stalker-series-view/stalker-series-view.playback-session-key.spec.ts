@@ -4,7 +4,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
+import {
+    PORTAL_EXTERNAL_PLAYBACK,
+    PORTAL_PLAYBACK_POSITIONS,
+    PORTAL_PLAYER,
+} from '@iptvnator/portal/shared/util';
 import {
     StalkerStore,
     StalkerEpisodeResolver,
@@ -15,11 +19,7 @@ import { TmdbEnrichmentService } from '@iptvnator/services';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { StalkerSeriesViewComponent } from './stalker-series-view.component';
 import { STALKER_SERIES_DOWNLOAD_MODES } from './stalker-series-download.adapter';
-import { captureStalkerEpisodePlaybackSessionIdentity } from './stalker-episode-playback-session-key';
-
-const createStalkerEpisodePlaybackSessionKey = (
-    ...args: Parameters<typeof captureStalkerEpisodePlaybackSessionIdentity>
-) => captureStalkerEpisodePlaybackSessionIdentity(...args)?.sessionKey ?? '';
+import { createStalkerEpisodePlaybackSessionKey } from './stalker-episode-playback-session-key';
 
 function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -37,19 +37,14 @@ describe('StalkerSeriesViewComponent playback session key', () => {
     const vodSeasons = signal<unknown[]>([]);
     const resolveVodPlayback = jest.fn();
     const tmdbGetSeason = jest.fn();
-    const portal = {
+    const currentPlaylist = signal({
         _id: 'stalker|playlist',
         title: 'Portal',
         portalUrl: 'https://stalker.example',
         macAddress: '00:1A:79:12:34:56',
-    };
-    const currentPlaylist = signal(portal);
+    });
 
     beforeEach(async () => {
-        // Three cases move the playlist to another owner: each case starts
-        // on the same one, whatever ran before (shuffled order,
-        // 3O-MELANGE-15-SUITES-DEPENDENT-ORDRE-F2).
-        currentPlaylist.set(portal);
         selectedContentType.set('series');
         selectedItem.set({
             id: 'series|parent',
@@ -118,6 +113,10 @@ describe('StalkerSeriesViewComponent playback session key', () => {
                     },
                 },
                 {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
+                },
+                {
                     provide: PORTAL_PLAYBACK_POSITIONS,
                     useValue: {
                         getSeriesPlaybackPositions: jest
@@ -127,12 +126,20 @@ describe('StalkerSeriesViewComponent playback session key', () => {
                         clearPlaybackPosition: jest.fn(),
                     },
                 },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        isEmbeddedPlayer: () => true,
+                        openResolvedPlayback: jest.fn(),
+                    },
+                },
                 { provide: Router, useValue: { navigateByUrl: jest.fn() } },
                 {
                     provide: TmdbEnrichmentService,
                     useValue: {
                         isEnabled: () => false,
                         getSeason: tmdbGetSeason,
+                        getSeasonEpisodes: jest.fn(),
                     },
                 },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },

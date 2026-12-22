@@ -1,7 +1,6 @@
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { isSameDay } from 'date-fns';
 import { getTodayEpgDateKey, parseEpgDateKey } from '../epg-date';
-import { observeEpgPageReturn } from '../epg-page-return';
 import {
     dayKeyAtOffset,
     TIMELINE_MINUTE_MS,
@@ -64,43 +63,33 @@ export class TimelineScrollController {
 
     /** Centre the current programme (or "now" if none airing) in the viewport. */
     focusCurrentProgram(smooth: boolean): void {
-        this.scrollToOffset(this.nowOffsetMin(), 0.5, smooth);
+        const axis = this.ctx.axis();
+        const targetMs = nowCentreMs(this.ctx.blocks(), this.ctx.nowMs());
+        const offsetMin = (targetMs - axis.startMs) / TIMELINE_MINUTE_MS;
+        this.scrollToOffset(offsetMin, 0.5, smooth);
     }
 
     scrollToDateKey(dateKey: string, frac: number, smooth = true): void {
-        this.scrollToOffset(this.noonOffsetMin(dateKey), frac, smooth);
+        const axis = this.ctx.axis();
+        const noonMs =
+            parseEpgDateKey(dateKey).getTime() + 12 * 60 * TIMELINE_MINUTE_MS;
+        const offsetMin = (noonMs - axis.startMs) / TIMELINE_MINUTE_MS;
+        this.scrollToOffset(offsetMin, frac, smooth);
     }
 
     scrollToOffset(offsetMin: number, frac: number, smooth = true): void {
-        requestAnimationFrame(() => this.placeAt(offsetMin, frac, smooth));
-    }
-
-    private placeAt(offsetMin: number, frac: number, smooth: boolean): void {
-        const scroller = this.ctx.ribbon();
-        if (!scroller) {
-            return;
-        }
-        const left = offsetMin * this.ctx.scale() - scroller.clientWidth * frac;
-        scroller.scrollTo({
-            left: Math.max(0, left),
-            behavior: smooth ? 'smooth' : 'auto',
+        requestAnimationFrame(() => {
+            const scroller = this.ctx.ribbon();
+            if (!scroller) {
+                return;
+            }
+            const left =
+                offsetMin * this.ctx.scale() - scroller.clientWidth * frac;
+            scroller.scrollTo({
+                left: Math.max(0, left),
+                behavior: smooth ? 'smooth' : 'auto',
+            });
         });
-    }
-
-    private nowOffsetMin(): number {
-        return this.offsetMinOf(
-            nowCentreMs(this.ctx.blocks(), this.ctx.nowMs())
-        );
-    }
-
-    private noonOffsetMin(dateKey: string): number {
-        return this.offsetMinOf(
-            parseEpgDateKey(dateKey).getTime() + 12 * 60 * TIMELINE_MINUTE_MS
-        );
-    }
-
-    private offsetMinOf(ms: number): number {
-        return (ms - this.ctx.axis().startMs) / TIMELINE_MINUTE_MS;
     }
 
     /** Update the centred day as the ribbon scrolls (rAF-throttled). */
@@ -111,8 +100,7 @@ export class TimelineScrollController {
         this.scrollFrame = requestAnimationFrame(() => {
             this.scrollFrame = 0;
             const scroller = this.ctx.ribbon();
-            // Its page gone aside since: its scroll reads 0, not a day.
-            if (!scroller || scroller.isConnected === false) {
+            if (!scroller) {
                 return;
             }
             const centerOffsetMin =
@@ -178,41 +166,15 @@ export class TimelineScrollController {
     }
 
     /**
-     * Re-centre the ribbon when its page, kept aside by the mini-player, comes
-     * back (3R-DIRECT-RETOUR-BANDE-GUIDE-VIDE-F4): the same element, its
-     * scroll at 0, which `maybeAutoFocus` cannot tell from a data re-emit.
-     * At once, before the paint: the far left of the guide is never seen.
-     * Left on today, it comes back on today even once midnight has passed.
-     */
-    observeReturn(scroller: HTMLElement): () => void {
-        let leftOnToday = false;
-        return observeEpgPageReturn(scroller, {
-            left: () => {
-                leftOnToday = this.ctx.viewDayKey() === getTodayEpgDateKey();
-            },
-            returned: () => {
-                const todayKey = getTodayEpgDateKey();
-                if (leftOnToday && this.ctx.hasProgramsForDay(todayKey)) {
-                    this.ctx.commitDay(todayKey);
-                }
-                this.placeAt(this.viewedOffsetMin(), 0.5, false);
-            },
-        });
-    }
-
-    /**
      * Re-centre the currently-viewed day after the ribbon remounts (which resets
      * scrollLeft). Restores "now" for today, otherwise the viewed day — never
      * commits a different day, so a user parked on another day stays there.
      */
     private restorePosition(): void {
-        this.scrollToOffset(this.viewedOffsetMin(), 0.5, false);
-    }
-
-    private viewedOffsetMin(): number {
-        const dayKey = this.ctx.viewDayKey();
-        return dayKey === getTodayEpgDateKey()
-            ? this.nowOffsetMin()
-            : this.noonOffsetMin(dayKey);
+        if (this.ctx.viewDayKey() === getTodayEpgDateKey()) {
+            this.focusCurrentProgram(false);
+        } else {
+            this.scrollToDateKey(this.ctx.viewDayKey(), 0.5, false);
+        }
     }
 }

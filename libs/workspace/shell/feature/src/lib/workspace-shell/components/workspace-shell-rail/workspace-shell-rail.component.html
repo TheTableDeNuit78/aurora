@@ -3,12 +3,12 @@
      the live page's buttons (the header, projected here), "More", Settings. -->
 <aside
     class="app-rail"
+    [class.is-macos]="isMacOS()"
     [class.is-over-content]="overContent()"
     [class.is-over-showcase]="overShowcase()"
 >
     <a
         class="bar-brand"
-        [class.is-yielding]="phoneChildPage()"
         routerLink="/workspace/dashboard"
         [matTooltip]="'WORKSPACE.SHELL.BAR.BRAND_TOOLTIP' | translate"
         [matTooltipPosition]="'below'"
@@ -49,13 +49,8 @@
 
     <!-- A disclosure, not an ARIA menu: these are links (W3C APG,
          "Disclosure Navigation Menu"). The native popover closes on Escape
-         and on a click elsewhere, and gives the focus back; ↓ ↑ Home End
-         go through it while it is open (4-23). -->
-    <div
-        class="rail-more-zone"
-        [hidden]="moreHidden()"
-        (keydown)="onMoreKeydown($event)"
-    >
+         and on a click elsewhere, and gives the focus back. -->
+    <div class="rail-more-zone">
         <button
             type="button"
             class="bar-round rail-more"
@@ -88,10 +83,10 @@
             data-test-id="rail-more-panel"
         >
             <!-- Hugo, 29 Nov 2026 at 19:47 and 20:42 (C206 a, C215 a): « ⋯ »
-                 keeps the screens the bar cannot fit, then « Playlists M3U »,
-                 which lives there (3 Dec 2026 at 11:47), nothing else — the
-                 account, « Ajouter une source », the window's menu and the
-                 keyboard list (18 Dec 2026 at 23:19) left it for good. -->
+                 keeps the screens the bar cannot fit and the keyboard list,
+                 nothing else — the account, « Ajouter une source » and the
+                 window's menu left it for good. Then « Playlists M3U », which
+                 lives there (Hugo, 3 Dec 2026 at 11:47). -->
             @for (tab of panelTabs(); track tab.key) {
                 @let isActive = activeTab() === tab.key && !tab.disabled;
                 <a
@@ -128,49 +123,46 @@
                     <span>{{ link.tooltip }}</span>
                 </a>
             }
+            <!-- IPTVnator's keyboard button, kept for the pointer: "?" opens
+                 the same list from the keyboard. -->
+            <button
+                type="button"
+                class="rail-more-link"
+                [attr.aria-label]="'WORKSPACE.SHORTCUTS.OPEN_ARIA' | translate"
+                (click)="onShortcuts()"
+            >
+                <mat-icon aria-hidden="true" svgIcon="keyboard" />
+                <span>{{ 'WORKSPACE.SHORTCUTS.TITLE' | translate }}</span>
+            </button>
         </div>
     </div>
 
-    <!-- A phone held upright (M1, the phone's mock-up): Favoris and
-         Historique behind one star, lit on either; Favoris opens through the
-         shell, as its tab did. Not on a child page, where Back leads. -->
-    @if (phone() && !hasPageBack() && starTab(); as tab) {
+    @if (serverState() !== 'inactive') {
         <a
-            class="bar-round rail-star"
-            [attr.href]="hrefOf(tab)"
-            (click)="onTabClick(tab, $event)"
-            [class.is-active]="starActive()"
-            [attr.aria-current]="starActive() ? 'page' : null"
-            [matTooltip]="
-                'WORKSPACE.SHELL.BAR.FAVORITES_AND_HISTORY' | translate
-            "
+            class="bar-round rail-server"
+            routerLink="/workspace/settings/server"
+            [attr.data-state]="serverState()"
+            [matTooltip]="serverLabelKey() | translate"
             [matTooltipPosition]="'below'"
-            [attr.aria-label]="
-                'WORKSPACE.SHELL.BAR.FAVORITES_AND_HISTORY' | translate
-            "
-            data-test-id="bar-favorites"
+            [attr.aria-label]="serverLabelKey() | translate"
+            data-test-id="rail-server-status"
         >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                    d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"
-                />
-            </svg>
+            <mat-icon aria-hidden="true" [svgIcon]="serverIcon()" />
+            <span class="rail-server__dot" aria-hidden="true"></span>
         </a>
     }
-    @if (!pageTitled()) {
-        <a
-            class="bar-round"
-            routerLink="/workspace/settings"
-            [class.is-active]="isSettingsRoute()"
-            [matTooltip]="'WORKSPACE.SHELL.BAR.SETTINGS_TOOLTIP' | translate"
-            [matTooltipPosition]="'below'"
-            [attr.aria-label]="'WORKSPACE.SHELL.OPEN_SETTINGS' | translate"
-            [attr.aria-current]="isSettingsRoute() ? 'page' : null"
-            data-test-id="bar-settings"
-        >
-            <mat-icon aria-hidden="true" svgIcon="settings" />
-        </a>
-    }
+    <a
+        class="bar-round"
+        routerLink="/workspace/settings"
+        [class.is-active]="isSettingsRoute()"
+        [matTooltip]="'WORKSPACE.SHELL.BAR.SETTINGS_TOOLTIP' | translate"
+        [matTooltipPosition]="'below'"
+        [attr.aria-label]="'WORKSPACE.SHELL.OPEN_SETTINGS' | translate"
+        [attr.aria-current]="isSettingsRoute() ? 'page' : null"
+        data-test-id="bar-settings"
+    >
+        <mat-icon aria-hidden="true" svgIcon="settings" />
+    </a>
 </aside>
 
 <!-- One screen of the bar, in its frame or pinned after it. A greyed tab (no

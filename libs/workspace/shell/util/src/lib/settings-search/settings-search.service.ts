@@ -2,14 +2,15 @@ import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { fingerPhone, touchPhone } from '../touch-phone';
+import {
+    RuntimeCapabilitiesService,
+    ServerStorageStatusService,
+} from '@iptvnator/services';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { rankSearchMatch, tokenizeSearchQuery } from './settings-search-rank';
 import {
     meetsSettingsRequirements,
     SETTINGS_SECTION_DEFINITIONS,
-    settingsSectionLabelKey,
 } from './settings-search-sections';
 import {
     SettingsRevealRequest,
@@ -20,20 +21,18 @@ import {
 } from './settings-search.types';
 
 /**
- * Searchable index of the settings page, read by the settings page search.
- * Also owns "reveal": navigating to a row's section page and asking
+ * Searchable index of the settings page, shared by the settings page search
+ * and the command palette so both return the same results in the same
+ * order. Also owns "reveal": navigating to a row's section page and asking
  * the page to scroll to and highlight it.
  */
 @Injectable({ providedIn: 'root' })
 export class SettingsSearchService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly serverStorageStatus = inject(ServerStorageStatusService);
     private readonly vodSourceDiscovery = inject(VodSourceDiscoveryService);
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
-    /** A phone held upright, followed when it turns (`TOUCH_PHONE_MEDIA`). */
-    private readonly phone = touchPhone();
-    /** That phone without a stylus nor a mouse (`FINGER_PHONE_MEDIA`). */
-    private readonly fingerPhone = fingerPhone();
 
     private readonly revealRequest = signal<SettingsRevealRequest | null>(null);
     private revealNonce = 0;
@@ -48,19 +47,20 @@ export class SettingsSearchService {
             runtime.supportsEpgImport && runtime.supportsEpgDataManagement;
         return {
             desktop: runtime.isElectron,
-            'browser-page': !runtime.isElectron,
             epg: epgSources,
             // Same rule as SettingsFormFacade.supportsEpgDisplay.
             'epg-display':
                 epgSources ||
                 runtime.supportsEpg ||
                 runtime.supportsProviderEpg,
+            'remote-control': runtime.supportsRemoteControl,
             'startup-window-mode': runtime.supportsStartupWindowMode,
             'portal-connectivity-guard':
                 runtime.supportsPortalConnectivityGuard,
+            'managed-external-players': runtime.supportsManagedExternalPlayers,
+            'external-player-paths': runtime.supportsExternalPlayerPathSettings,
             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
-            'pc-layout': !this.phone(),
-            'hover-pointer': !this.fingerPhone(),
+            'server-storage': this.serverStorageStatus.isActive(),
         };
     }
 
@@ -95,35 +95,6 @@ export class SettingsSearchService {
     }
 
     /**
-     * A row's name where it is shown: the phone's when it has one. The page
-     * search reads it (C395 c).
-     */
-    entryLabelKey(entry: SettingsSearchEntry): string {
-        return this.phone()
-            ? (entry.phoneLabelKey ?? entry.labelKey)
-            : entry.labelKey;
-    }
-
-    /** A row's description where it is shown, as `entryLabelKey`. */
-    private entryDescriptionKey(
-        entry: SettingsSearchEntry
-    ): string | undefined {
-        return this.phone()
-            ? (entry.phoneDescriptionKey ?? entry.descriptionKey)
-            : entry.descriptionKey;
-    }
-
-    /** A section's name where it is shown (« Connexion au PC » on a phone). */
-    sectionLabelKey(
-        section: Pick<
-            SettingsSectionDefinition,
-            'navLabelKey' | 'phoneNavLabelKey'
-        >
-    ): string {
-        return settingsSectionLabelKey(section, !this.phone());
-    }
-
-    /**
      * Ranked matches for `query` in the current UI language; best first,
      * ties in settings page order. Empty for a blank query.
      */
@@ -144,15 +115,11 @@ export class SettingsSearchService {
                 continue;
             }
 
-            // The texts the page shows here: the phone's where they differ.
-            const label = this.translate.instant(this.entryLabelKey(entry));
-            const descriptionKey = this.entryDescriptionKey(entry);
-            const description = descriptionKey
-                ? this.translate.instant(descriptionKey)
+            const label = this.translate.instant(entry.labelKey);
+            const description = entry.descriptionKey
+                ? this.translate.instant(entry.descriptionKey)
                 : '';
-            const sectionLabel = this.translate.instant(
-                this.sectionLabelKey(section)
-            );
+            const sectionLabel = this.translate.instant(section.navLabelKey);
             const score = rankSearchMatch(tokens, {
                 label,
                 keywords: entry.keywords,

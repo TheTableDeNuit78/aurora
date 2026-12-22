@@ -39,27 +39,6 @@
     }
 }
 
-// « Groupes » while nothing plays: the groups alone, at the width of an
-// account's categories column; the list's own waits for a channel. A phone
-// stacks them (below), at its full width.
-@media only screen and (min-width: 641px) {
-    .sidebar.sidebar--rail:not(.sidebar-collapsed) {
-        width: 260px !important;
-        padding-inline-end: 0;
-    }
-
-    // Its groups keep that width, not the list's, while the column slides
-    // (`live-layout`).
-    .sidebar.sidebar--rail > .sidebar-content {
-        width: 259px;
-        min-width: 259px;
-    }
-}
-
-.sidebar--rail::ng-deep > .resize-handle {
-    display: none;
-}
-
 .content-container {
     min-width: 0;
     background: var(--app-content-bg);
@@ -144,15 +123,6 @@
         border-top: 1px solid var(--app-separator);
         border-bottom: none;
 
-        // The groups alone leave the tiles the greater share.
-        &.sidebar--rail {
-            height: 34vh;
-
-            ~ .content-container {
-                height: 66vh;
-            }
-        }
-
         // Sidebar collapse uses width=0 on desktop; on mobile the rail flips
         // to a bottom drawer so collapse it via height instead.
         &.sidebar-collapsed {
@@ -167,11 +137,6 @@
     // drawer could otherwise squeeze the video away entirely.
     .content-container {
         height: 50vh;
-
-        // No list below: the tiles have the whole page.
-        &.content-container--tiles {
-            height: 100%;
-        }
     }
 }
 

@@ -234,10 +234,7 @@ describe('parseTracks', () => {
 });
 
 describe('parseFragmentTime', () => {
-    let tracks: Mp4Tracks;
-    beforeEach(() => {
-        tracks = parseTracks(MOOV) as Mp4Tracks;
-    });
+    const tracks = parseTracks(MOOV) as Mp4Tracks;
 
     it('reads tfdt v1, the samples durations and first_sample_flags', () => {
         const ticks = (HLS_TS_OFFSET_SECONDS + 2.5) * 90_000;

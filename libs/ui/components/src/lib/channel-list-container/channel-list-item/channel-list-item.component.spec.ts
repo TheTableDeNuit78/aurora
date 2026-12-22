@@ -52,30 +52,65 @@ describe('ChannelListItemComponent', () => {
         expect(clicked).not.toHaveBeenCalled();
     });
 
-    // 3R-CASE-ROND-SONDE (Hugo, 5 Dec 2026 at 02:48: « oui »): the channel
-    // whose start waits (« Compte plein », its first picture) shows a spinner
-    // on its logo, as its tile does, and says it is busy.
-    it('shows a spinner on the logo of a channel that is starting, and says it is busy', () => {
+    // C201 a (Hugo, 29 Nov 2026 at 18:05): a muted channel's row carries
+    // Direct's ⚠ on its logo, as its tile does; the others carry none.
+    it('carries the ⚠ on the logo of a muted channel only', () => {
+        fixture.componentRef.setInput('name', 'France 2 HD');
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        expect(
+            host.querySelector('[data-test-id="channel-list-muted"]')
+        ).toBeNull();
+        expect(host.querySelector('.channel-logo-shell--muted')).toBeNull();
+
+        fixture.componentRef.setInput('muted', true);
+        fixture.detectChanges();
+        const mark = host.querySelector('[data-test-id="channel-list-muted"]');
+        expect(mark).not.toBeNull();
+        expect(mark?.closest('.channel-logo-shell')).not.toBeNull();
+        expect(mark?.getAttribute('title')).toBe(
+            'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+        );
+        expect(mark?.querySelector('mat-icon')?.getAttribute('svgIcon')).toBe(
+            'warning'
+        );
+        expect(host.querySelector('.channel-logo-shell--muted')).not.toBeNull();
+
+        fixture.componentRef.setInput('muted', false);
+        fixture.detectChanges();
+        expect(
+            host.querySelector('[data-test-id="channel-list-muted"]')
+        ).toBeNull();
+    });
+
+    // 3R-T1, C232 a′ (Hugo, 30 Nov 2026 at 17:50): a channel not asked of
+    // late carries a grey hourglass in the ⚠'s place, as its tile; the ⚠ wins.
+    it('carries the hourglass on the logo of a channel not checked yet, never with the ⚠', () => {
         fixture.componentRef.setInput('name', 'TF1 HD');
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
-        const spinner = () =>
-            host.querySelector('[data-test-id="channel-list-starting"]');
-        const row = () => host.querySelector('[aria-busy]');
-        expect(spinner()).toBeNull();
-        expect(row()).toBeNull();
+        const hourglass = () =>
+            host.querySelector('[data-test-id="channel-list-unchecked"]');
+        expect(hourglass()).toBeNull();
 
-        fixture.componentRef.setInput('starting', true);
+        fixture.componentRef.setInput('unchecked', true);
         fixture.detectChanges();
-        expect(spinner()).not.toBeNull();
-        expect(spinner()?.tagName.toLowerCase()).toBe('mat-spinner');
-        expect(spinner()?.closest('.channel-logo-shell')).not.toBeNull();
-        expect(row()?.getAttribute('aria-busy')).toBe('true');
+        expect(hourglass()?.closest('.channel-logo-shell')).not.toBeNull();
+        expect(hourglass()?.getAttribute('title')).toBe(
+            'WORKSPACE.SHOWCASE_TOOLBAR.UNCHECKED_TITLE'
+        );
+        expect(
+            hourglass()?.querySelector('mat-icon')?.getAttribute('svgIcon')
+        ).toBe('hourglass_top');
+        // Not the ⚠'s faded logo: nothing is known against it yet.
+        expect(host.querySelector('.channel-logo-shell--muted')).toBeNull();
 
-        fixture.componentRef.setInput('starting', false);
+        fixture.componentRef.setInput('muted', true);
         fixture.detectChanges();
-        expect(spinner()).toBeNull();
-        expect(row()).toBeNull();
+        expect(hourglass()).toBeNull();
+        expect(
+            host.querySelector('[data-test-id="channel-list-muted"]')
+        ).not.toBeNull();
     });
 
     // Idea 7 (C104 A): the row writes the name without its frames, as the
@@ -363,26 +398,18 @@ describe('ChannelListItemComponent', () => {
         expect(clicked).toHaveBeenCalledTimes(1);
     });
 
-    // C514 A (Hugo, 11 Dec 2026): no hidden double-click any more — a
-    // double click is the one click it starts with, never a second start.
-    it('answers a double click with its first click only', () => {
+    it('suppresses the second browser click and emits activation on double click', () => {
         const clicked = jest.fn();
-        const keyboard = jest.fn();
+        const activated = jest.fn();
         fixture.componentInstance.clicked.subscribe(clicked);
-        fixture.componentInstance.keyboardActivated.subscribe(keyboard);
-        fixture.componentRef.setInput('name', 'News One');
-        fixture.detectChanges();
-        const row = fixture.nativeElement.querySelector(
-            '.channel-list-item'
-        ) as HTMLElement;
+        fixture.componentInstance.activated.subscribe(activated);
 
-        row.dispatchEvent(new MouseEvent('click', { detail: 1 }));
-        row.dispatchEvent(new MouseEvent('click', { detail: 2 }));
-        row.dispatchEvent(new MouseEvent('dblclick', { detail: 2 }));
+        fixture.componentInstance.onClick({ detail: 1 } as MouseEvent);
+        fixture.componentInstance.onClick({ detail: 2 } as MouseEvent);
+        fixture.componentInstance.onDoubleClick();
 
         expect(clicked).toHaveBeenCalledTimes(1);
-        expect(keyboard).not.toHaveBeenCalled();
-        expect('activated' in fixture.componentInstance).toBe(false);
+        expect(activated).toHaveBeenCalledTimes(1);
     });
 
     it('emits a context menu request on right click when details are enabled', () => {

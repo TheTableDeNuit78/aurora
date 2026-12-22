@@ -3,7 +3,6 @@ import express, { type Request, type Response, type Router } from 'express';
 import {
     HOSTED_AUDIO_RELAY_PATH,
     HOSTED_AUDIO_RELAY_STREAM_PATH,
-    type AudioRelayOpenPayload,
     type AudioRelayOpenResult,
 } from '@iptvnator/shared/interfaces';
 import { createAccessGuard } from '../storage/access-guard';
@@ -66,32 +65,6 @@ function text(body: unknown, key: string): string | null {
 }
 
 /**
- * 3R-RELAIS-IMAGE-TELEPHONE (C367 C on the phone): `true` only — anything
- * else (« true », 1, absent) keeps the picture copied, as on the PC.
- */
-function flag(body: unknown, key: string): boolean {
-    return (
-        !!body &&
-        typeof body === 'object' &&
-        (body as Record<string, unknown>)[key] === true
-    );
-}
-
-/** The film the phone names, or null without an address. */
-function filmOf(body: unknown): AudioRelayOpenPayload | null {
-    const url = text(body, 'url');
-    if (!url) return null;
-    return {
-        url,
-        userAgent: text(body, 'userAgent'),
-        referer: text(body, 'referer'),
-        origin: text(body, 'origin'),
-        ...(flag(body, 'convertVideo') ? { convertVideo: true } : {}),
-        ...(flag(body, 'rewrapVideo') ? { rewrapVideo: true } : {}),
-    };
-}
-
-/**
  * C329 a (Hugo, 3 Dec 2026 at 19:25: « sur mobile certain serie je n'ai pas
  * le son »; 19:56: « A »). The phone's page opens a relay through here; the
  * PC's ffmpeg gives the film with its sound in AAC, and the phone's <video>
@@ -121,35 +94,24 @@ export function createHostedAudioRelayRouter(
         return typeof token === 'string' && streams.has(token) ? token : null;
     };
 
-    // C416 A: a film's sound tracks, read by the PC, no relay opened — the
-    // phone's menu « Langue » (its browser lists none of a file's own).
-    router.post(
-        `${HOSTED_AUDIO_RELAY_PATH}/tracks`,
-        guard,
-        json,
-        async (req, res) => {
-            const payload = filmOf(req.body);
-            if (!payload) {
-                res.status(400).json(null);
-                return;
-            }
-            const answer = options.link
-                ? await options.link.ask({ kind: 'tracks', payload })
-                : null;
-            res.set('Cache-Control', 'no-store').json(
-                answer?.kind === 'tracks' ? answer.tracks : null
-            );
-        }
-    );
-
     router.post(HOSTED_AUDIO_RELAY_PATH, guard, json, async (req, res) => {
-        const payload = filmOf(req.body);
-        if (!payload) {
+        const url = text(req.body, 'url');
+        if (!url) {
             res.status(400).json({ ok: false, reason: 'invalid-url' });
             return;
         }
         const link = options.link;
-        const answer = link ? await link.ask({ kind: 'open', payload }) : null;
+        const answer = link
+            ? await link.ask({
+                  kind: 'open',
+                  payload: {
+                      url,
+                      userAgent: text(req.body, 'userAgent'),
+                      referer: text(req.body, 'referer'),
+                      origin: text(req.body, 'origin'),
+                  },
+              })
+            : null;
         if (!answer || answer.kind !== 'open') {
             res.status(503).json(unavailable);
             return;
@@ -177,14 +139,6 @@ export function createHostedAudioRelayRouter(
             url: `${HOSTED_AUDIO_RELAY_STREAM_PATH}/${result.token}`,
             ...(result.durationSeconds
                 ? { durationSeconds: result.durationSeconds }
-                : {}),
-            // C416 A: the film's sounds, when there is a choice.
-            ...(result.audioTracks ? { audioTracks: result.audioTracks } : {}),
-            // 3R-TEL-SOUS-TITRES-EMBLEE-F5: its subtitles, when the PC read
-            // them — a relay closed before its stream (C423 B) leaves ⚙
-            // nothing to ask again.
-            ...(result.subtitleTracks
-                ? { subtitleTracks: result.subtitleTracks }
                 : {}),
         } satisfies AudioRelayOpenResult);
     });
@@ -239,10 +193,6 @@ export function createHostedAudioRelayRouter(
             start >= 0
         )
             target.searchParams.set('start', String(start));
-        // C416 A: the sound track the phone chose, digits only.
-        const audio = req.query['audio'];
-        if (typeof audio === 'string' && /^\d{1,2}$/.test(audio))
-            target.searchParams.set('audio', audio);
         const upstream = openRelay(
             target,
             { method: req.method === 'HEAD' ? 'HEAD' : 'GET' },

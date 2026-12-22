@@ -9,7 +9,6 @@ import {
     hashedSegment,
     needsSignIn,
     sendBackupMarks,
-    type BackupHeardDates,
     type BackupSenderDeps,
 } from './backup-sender';
 import {
@@ -510,77 +509,16 @@ describe('sendBackupMarks (3R-FIREBASE)', () => {
         expect(backupPath({ kind: 'account', key: long })).toMatch(
             /^accounts\/%h[0-9a-f]{64}$/
         );
-        // Any segment: escaped, or hashed when it alone overfills a place —
-        // 768 bytes, less `/users/<uid>` at its longest (135) and the room
-        // kept for the value's keys (128): 505, its « / » counted.
+        // Any segment: escaped, or hashed past 768 escaped bytes.
         expect(backupPathSegment('movie')).toBe('movie');
         expect(backupPathSegment('a.b')).toBe(firebaseKey('a.b'));
         expect(backupPathSegment('/'.repeat(300))).toBe(
             hashedSegment('/'.repeat(300))
         );
-        expect(backupPathSegment('x'.repeat(504))).toBe('x'.repeat(504));
-        expect(backupPathSegment('x'.repeat(505))).toBe(
-            hashedSegment('x'.repeat(505))
+        expect(backupPathSegment('x'.repeat(768))).toBe('x'.repeat(768));
+        expect(backupPathSegment('x'.repeat(769))).toBe(
+            hashedSegment('x'.repeat(769))
         );
-    });
-
-    // 3R-FIREBASE-CLE-768-F4: the database's 768 bytes are the whole path's
-    // (Google's emulator refuses a key of 766 bytes under `users/<uid>`). An
-    // id of 700 bytes was kept as is — a key the database takes alone — and
-    // its PATCH refused, again at each send.
-    it('keeps each place within 768 bytes, users/<uid> and its value included', async () => {
-        const ids = {
-            // Kept before; past 768 bytes once under users/<uid>.
-            refused: 'x'.repeat(700),
-            // Fits alone, not beside the branch, account and type.
-            beside: 'x'.repeat(450),
-        };
-        const longType = 'y'.repeat(480);
-        const marks = {
-            refused: key('acc-1', 'movie', ids.refused),
-            beside: key('acc-1', 'movie', ids.beside),
-            both: key('acc-1', longType, '7'),
-        };
-        const values = {
-            refused: { ...FAVORITE, xtream_id: ids.refused },
-            beside: { ...FAVORITE, xtream_id: ids.beside },
-            both: { ...FAVORITE, type: longType, xtream_id: 7 },
-        };
-        outbox.put('account', 'acc-1', { name: 'A', type: 'xtream' });
-        for (const name of ['refused', 'beside', 'both'] as const)
-            outbox.put('favorite', marks[name], values[name]);
-
-        expect(await sendBackupMarks(deps())).toEqual({
-            sent: 4,
-            skipped: 0,
-            left: false,
-            error: null,
-        });
-
-        const at = (name: keyof typeof marks): string =>
-            backupPath({ kind: 'favorite', key: marks[name] }) ?? '';
-        const account = `favorites/${accountSegment('acc-1')}`;
-        expect(at('refused')).toBe(
-            `${account}/movie/${hashedSegment(ids.refused)}`
-        );
-        expect(at('beside')).toBe(
-            `${account}/movie/${hashedSegment(ids.beside)}`
-        );
-        // A short id stays: hashed, it would only grow (66 bytes).
-        expect(at('both')).toBe(
-            `${account}/${hashedSegment(longType)}/${firebaseKey('7')}`
-        );
-        // Each read back whole, its own fields naming what was hashed.
-        for (const name of ['refused', 'beside', 'both'] as const)
-            expect(child(stored(at(name)), 'v')).toEqual(values[name]);
-        // The id first: a long type stays when hashing the id is enough.
-        const longId = 'z'.repeat(200);
-        expect(
-            backupPath({
-                kind: 'favorite',
-                key: key('acc-1', 'y'.repeat(300), longId),
-            })
-        ).toBe(`${account}/${'y'.repeat(300)}/${hashedSegment(longId)}`);
     });
 
     it('keeps the session renewed between two PATCHes, and gives it back', async () => {
@@ -746,172 +684,5 @@ describe('sendBackupMarks (3R-FIREBASE)', () => {
             'no-parts',
         ]);
         expect(backupPath({ kind: 'favorite', key: 'no-parts' })).toBeNull();
-    });
-});
-
-/** A listening that heard `dates` (by `backupPath`), caught up by `ready`. */
-function heard(
-    dates: Record<string, number>,
-    ready: () => Promise<void> = async () => undefined
-): BackupHeardDates {
-    return { caughtUp: ready, newestAt: (path) => dates[path] };
-}
-
-describe('sendBackupMarks never writes over a newer change (3R-FIREBASE-ENVOI-SANS-ECRASER)', () => {
-    it('a mark older than what Firebase was heard to hold: removed, never sent — a put or a deletion; equal or newer: sent', async () => {
-        const [older, gone, same, newer] = ['101', '102', '103', '104'].map(
-            (id) => key('acc-1', 'movie', id)
-        );
-        for (const itemKey of [older, gone, same, newer])
-            outbox.put('favorite', itemKey, FAVORITE);
-        outbox.remove('favorite', gone);
-        const mark = (itemKey: string) =>
-            outbox.markOf('favorite', itemKey) as BackupMark;
-        // Read before the send: it removes the marks.
-        const paths = new Map<string, string>();
-        for (const itemKey of [older, gone, same, newer])
-            paths.set(itemKey, backupPath(mark(itemKey)) as string);
-        const path = (itemKey: string) => paths.get(itemKey) as string;
-        const at = {
-            older: mark(older).changedAt,
-            gone: mark(gone).changedAt,
-            same: mark(same).changedAt,
-            newer: mark(newer).changedAt,
-        };
-        // Another PC changed 101 and 102 after this one; 103 at the same
-        // moment; 104 before.
-        const dates = {
-            [path(older)]: at.older + 1,
-            [path(gone)]: at.gone + 1,
-            [path(same)]: at.same,
-            [path(newer)]: at.newer - 1,
-        };
-
-        const result = await sendBackupMarks(deps({ heard: heard(dates) }));
-
-        expect(result).toEqual({
-            sent: 2,
-            skipped: 2,
-            left: false,
-            error: null,
-        });
-        expect(outbox.size).toBe(0);
-        expect(patches()).toBe(1);
-        expect(stored(path(older))).toBeUndefined();
-        expect(stored(path(gone))).toBeUndefined();
-        expect(stored(path(same))).toMatchObject({ at: at.same, by: DEVICE });
-        expect(stored(path(newer))).toMatchObject({
-            at: at.newer,
-            by: DEVICE,
-        });
-    });
-
-    it('waits for the listening to catch up before reading the queue: a mark its newer value removed meanwhile is never sent', async () => {
-        const itemKey = key('acc-1', 'movie', '101');
-        outbox.put('favorite', itemKey, FAVORITE);
-        let caughtUp: () => void = () => undefined;
-        const ready = new Promise<void>((resolve) => {
-            caughtUp = resolve;
-        });
-        const readMarks = jest.fn(outbox.readMarks);
-
-        const sending = sendBackupMarks(
-            deps({ readMarks, heard: heard({}, () => ready) })
-        );
-        for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
-        expect(readMarks).not.toHaveBeenCalled();
-        // The other PC's newer favorite applied (`applyBackupItems`): this
-        // PC's older mark removed.
-        outbox.clearMark(outbox.markOf('favorite', itemKey) as BackupMark);
-        caughtUp();
-
-        expect(await sending).toEqual({
-            sent: 0,
-            skipped: 0,
-            left: false,
-            error: null,
-        });
-        expect(patches()).toBe(0);
-    });
-});
-
-describe("sendBackupMarks dates by Firebase's clock (3R-FIREBASE-HORLOGE)", () => {
-    it('stamps each place with its date plus the gap — a put and a deletion', async () => {
-        const [kept, gone] = ['101', '102'].map((id) =>
-            key('acc-1', 'movie', id)
-        );
-        outbox.put('favorite', kept, FAVORITE);
-        outbox.put('favorite', gone, FAVORITE);
-        outbox.remove('favorite', gone);
-        const at = (itemKey: string) =>
-            (outbox.markOf('favorite', itemKey) as BackupMark).changedAt;
-        const keptAt = at(kept);
-        const goneAt = at(gone);
-        const keptPath = backupPath(
-            outbox.markOf('favorite', kept) as BackupMark
-        ) as string;
-        const gonePath = backupPath(
-            outbox.markOf('favorite', gone) as BackupMark
-        ) as string;
-
-        const result = await sendBackupMarks(deps({ clockOffsetMs: 5_000 }));
-
-        expect(result.sent).toBe(2);
-        expect(stored(keptPath)).toMatchObject({ at: keptAt + 5_000 });
-        expect(stored(gonePath)).toEqual({
-            deleted: true,
-            at: goneAt + 5_000,
-            by: DEVICE,
-        });
-    });
-
-    it('a PC 5 s late: its change wins over one heard 3 s « later » by the dates, loses to one 6 s later', async () => {
-        const [mine, theirs] = ['101', '102'].map((id) =>
-            key('acc-1', 'movie', id)
-        );
-        outbox.put('favorite', mine, FAVORITE);
-        outbox.put('favorite', theirs, FAVORITE);
-        const mark = (itemKey: string) =>
-            outbox.markOf('favorite', itemKey) as BackupMark;
-        const minePath = backupPath(mark(mine)) as string;
-        const theirsPath = backupPath(mark(theirs)) as string;
-        const mineAt = mark(mine).changedAt;
-        const theirsAt = mark(theirs).changedAt;
-        // This PC's clock 5 s behind Firebase's: its change at `mineAt` was
-        // made at `mineAt + 5 000` in truth — after the one heard at +3 000.
-        const dates = {
-            [minePath]: mineAt + 3_000,
-            [theirsPath]: theirsAt + 6_000,
-        };
-
-        const result = await sendBackupMarks(
-            deps({ heard: heard(dates), clockOffsetMs: 5_000 })
-        );
-
-        expect(result).toEqual({
-            sent: 1,
-            skipped: 1,
-            left: false,
-            error: null,
-        });
-        expect(stored(minePath)).toMatchObject({
-            at: mineAt + 5_000,
-            by: DEVICE,
-        });
-        expect(stored(theirsPath)).toBeUndefined();
-    });
-
-    it('without a gap: the dates as the base gave them (before this task)', async () => {
-        const itemKey = key('acc-1', 'movie', '101');
-        outbox.put('favorite', itemKey, FAVORITE);
-        const mark = outbox.markOf('favorite', itemKey) as BackupMark;
-        const path = backupPath(mark) as string;
-        const dates = { [path]: mark.changedAt + 3_000 };
-
-        const result = await sendBackupMarks(deps({ heard: heard(dates) }));
-
-        expect(result.sent).toBe(0);
-        expect(result.skipped).toBe(1);
-        expect(stored(path)).toBeUndefined();
     });
 });

@@ -1,10 +1,43 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
+import { VideoPlayer } from '@iptvnator/shared/interfaces';
+
 import {
+    buildSettingsPlayerOptions,
     buildSettingsSectionNavItems,
     SETTINGS_COVER_SIZE_OPTIONS,
+    SETTINGS_EMBEDDED_PLAYER_OPTIONS,
 } from './settings-options';
+
+// C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »): the player
+// drawn in the app is HTML5 alone; ArtPlayer, Video.js and the embedded MPV
+// are gone.
+describe('SETTINGS_EMBEDDED_PLAYER_OPTIONS', () => {
+    it('offers HTML5 alone, never ArtPlayer nor Video.js', () => {
+        expect(
+            SETTINGS_EMBEDDED_PLAYER_OPTIONS.map(({ id, labelKey }) => [
+                id,
+                labelKey,
+            ])
+        ).toEqual([[VideoPlayer.Html5Player, 'SETTINGS.PLAYER_HTML5']]);
+    });
+});
+
+describe('buildSettingsPlayerOptions', () => {
+    it('never offers the embedded MPV, external players or not', () => {
+        const ids = (supportsManagedExternalPlayers: boolean) =>
+            buildSettingsPlayerOptions({ supportsManagedExternalPlayers }).map(
+                ({ id }) => String(id)
+            );
+
+        expect(ids(false)).toEqual(['html5']);
+        expect(ids(true)).toEqual(['html5', 'mpv', 'vlc']);
+        for (const external of [false, true]) {
+            expect(ids(external)).not.toContain('embedded-mpv');
+        }
+    });
+});
 
 // C61 2 B: the Films and Series toolbar sets « très petites » too; Settings
 // shows the same four sizes, smallest first, so the two never disagree.
@@ -30,8 +63,9 @@ describe('SETTINGS_COVER_SIZE_OPTIONS', () => {
  * link routes to `/workspace/settings/:id` and renders the fallback general
  * page instead of the intended section.
  *
- * The id coupling bit a section once already in the scroll-anchor era — its
- * nav id was set to an Nx library name instead of the section's. The guard
+ * The id coupling bit the Remote section once already in the scroll-anchor
+ * era — its nav id was set to the Nx library name
+ * (`@iptvnator/ui/remote-control`) instead of `remote-control`. The guard
  * below catches future rename/copy-paste regressions before they ship.
  */
 describe('buildSettingsSectionNavItems', () => {
@@ -61,18 +95,24 @@ describe('buildSettingsSectionNavItems', () => {
     it('exposes feature-specific items only when their runtime capabilities are supported', () => {
         const supportedItems = buildSettingsSectionNavItems({
             supportsEpg: true,
-            supportsPcLayout: true,
+            supportsRemoteControl: true,
+            supportsServerStorage: true,
         });
         const unsupportedItems = buildSettingsSectionNavItems({
             supportsEpg: false,
-            supportsPcLayout: true,
+            supportsRemoteControl: false,
+            supportsServerStorage: false,
         });
 
         expect(supportedItems.map((item) => item.id)).toEqual(
-            expect.arrayContaining(['dashboard', 'epg'])
+            expect.arrayContaining(['dashboard', 'epg', 'remote-control'])
         );
         expect(
             unsupportedItems.find((item) => item.id === 'epg')?.visible
+        ).toBe(false);
+        expect(
+            unsupportedItems.find((item) => item.id === 'remote-control')
+                ?.visible
         ).toBe(false);
     });
 
@@ -80,7 +120,8 @@ describe('buildSettingsSectionNavItems', () => {
         const navIds = new Set(
             buildSettingsSectionNavItems({
                 supportsEpg: true,
-                supportsPcLayout: true,
+                supportsRemoteControl: true,
+                supportsServerStorage: true,
             }).map((item) => item.id)
         );
         const renderableIds = collectRenderableSectionIds();
@@ -101,7 +142,8 @@ describe('buildSettingsSectionNavItems', () => {
         expect(
             buildSettingsSectionNavItems({
                 supportsEpg: true,
-                supportsPcLayout: true,
+                supportsRemoteControl: true,
+                supportsServerStorage: true,
             }).map((item) => item.id)
         ).toEqual([
             'general',
@@ -110,29 +152,17 @@ describe('buildSettingsSectionNavItems', () => {
             'epg',
             'dashboard',
             'tmdb',
+            'remote-control',
             'server',
             'backup',
         ]);
     });
 
-    // The remote control left Aurora (3R-TELECOMMANDE-SUPPRIMER-F5; Hugo,
-    // 12 Dec 2026 at 16:09: « La télécommande, supprime-la. »): no page, on
-    // the PC or the phone, and no case for it in the page's template.
-    it('offers no remote-control page anywhere', () => {
-        for (const supportsPcLayout of [true, false]) {
-            const ids = buildSettingsSectionNavItems({
-                supportsEpg: true,
-                supportsPcLayout,
-            }).map((item) => item.id);
-            expect(ids).not.toContain('remote-control');
-        }
-        expect(collectRenderableSectionIds()).not.toContain('remote-control');
-    });
-
     it('groups every section and offers no About page (Hugo, 17 Nov 2026 at 02:42)', () => {
         const items = buildSettingsSectionNavItems({
             supportsEpg: true,
-            supportsPcLayout: true,
+            supportsRemoteControl: true,
+            supportsServerStorage: true,
         });
         const groupOf = (id: string) =>
             items.find((item) => item.id === id)?.group;
@@ -140,6 +170,7 @@ describe('buildSettingsSectionNavItems', () => {
         expect(groupOf('general')).toBe('app');
         expect(groupOf('appearance')).toBe('app');
         expect(groupOf('tmdb')).toBe('library');
+        expect(groupOf('remote-control')).toBe('devices');
         expect(groupOf('server')).toBe('data');
         expect(groupOf('backup')).toBe('data');
         // Nothing is left for the navigation footer: About was its only page.
@@ -147,45 +178,19 @@ describe('buildSettingsSectionNavItems', () => {
         expect(items.map((item) => item.id)).not.toContain('about');
     });
 
-    it('offers the server page, EPG or not', () => {
-        for (const supportsEpg of [true, false]) {
-            expect(
-                buildSettingsSectionNavItems({
-                    supportsEpg,
-                    supportsPcLayout: true,
-                }).find((item) => item.id === 'server')
-            ).toMatchObject({ visible: true, group: 'data', icon: 'dns' });
-        }
-    });
+    it('offers server connection before a server is selected', () => {
+        const build = (supportsServerStorage: boolean) =>
+            buildSettingsSectionNavItems({
+                supportsEpg: false,
+                supportsRemoteControl: false,
+                supportsServerStorage,
+            }).find((item) => item.id === 'server');
 
-    // On a phone held upright, only what changes something there (Hugo,
-    // 7 Dec 2026 at 21:36, #2188; choice C395 c): no Backup — in server mode
-    // its « remove all » would wipe the PC's accounts — and « Serveur » is
-    // « Connexion au PC ». The PC keeps both, even in a narrow window.
-    it('hides Backup and names « Serveur » « Connexion au PC » on a phone held upright', () => {
-        const phone = buildSettingsSectionNavItems({
-            supportsEpg: true,
-            supportsPcLayout: false,
+        expect(build(true)).toMatchObject({
+            visible: true,
+            group: 'data',
+            icon: 'dns',
         });
-        const pc = buildSettingsSectionNavItems({
-            supportsEpg: true,
-            supportsPcLayout: true,
-        });
-
-        expect(phone.find((s) => s.id === 'backup')?.visible).toBe(false);
-        expect(phone.find((s) => s.id === 'server')?.label).toBe(
-            'SETTINGS.NAV_SERVER_PHONE'
-        );
-        expect(phone.find((s) => s.id === 'server')?.visible).toBe(true);
-        expect(pc.find((s) => s.id === 'backup')?.visible).toBe(true);
-        expect(pc.find((s) => s.id === 'server')?.label).toBe(
-            'SOURCE_SYNC.TITLE'
-        );
-        // Every other section keeps its name and its place.
-        const others = (items: typeof pc) =>
-            items
-                .filter(({ id }) => id !== 'backup' && id !== 'server')
-                .map(({ id, label, visible }) => ({ id, label, visible }));
-        expect(others(phone)).toEqual(others(pc));
+        expect(build(false)?.visible).toBe(true);
     });
 });

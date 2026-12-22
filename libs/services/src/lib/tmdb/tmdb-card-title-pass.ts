@@ -1,24 +1,8 @@
-import type {
-    TmdbCardTitleCandidate,
-    TmdbCardTitleVerdict,
-} from '@iptvnator/shared/interfaces';
+import type { TmdbCardTitleCandidate } from '@iptvnator/shared/interfaces';
 import type { ProviderSheetRead } from '@iptvnator/shared/tmdb';
 import { askCardTitle } from './tmdb-title-choice';
 
 type CardTitleApi = Parameters<typeof askCardTitle>[0];
-
-/**
- * What the cards' pass lends what names cards outside its passes — the
- * posters asked by number (C161 c), a sheet's French name (C419 A).
- */
-export interface CardNamesLent {
-    /** True while the cards may wear names (TMDB on, the app in French), not stopped. */
-    readonly live: () => boolean;
-    /** Whether the card of that provider's name wears a name now. */
-    readonly worn: (title: string) => boolean;
-    /** The verdicts written, the cards and the search following; never `[]`. */
-    readonly write: (verdicts: TmdbCardTitleVerdict[]) => Promise<void>;
-}
 
 type SheetBridge = Pick<
     NonNullable<Window['electron']>,

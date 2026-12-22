@@ -1,9 +1,7 @@
 import {
+    AURORA_HOME_HIDDEN_CAP,
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
-} from '@iptvnator/shared/interfaces';
-import {
-    AURORA_HOME_HIDDEN_CAP,
     auroraHomeHiddenAdd,
     auroraHomeHiddenMarksOf,
     auroraHomeHiddenRaised,
@@ -14,7 +12,7 @@ import {
     parseAuroraHomeHiddenMark,
     parseAuroraHomeHiddenStore,
     type AuroraHomeHiddenMarks,
-} from '@iptvnator/shared/interfaces/aurora-sync';
+} from '@iptvnator/shared/interfaces';
 
 /**
  * Where « Vider » keeps what it took off the Home page, across launches

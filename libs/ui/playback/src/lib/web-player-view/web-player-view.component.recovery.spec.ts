@@ -4,6 +4,7 @@ import {
     DeferBlockBehavior,
     TestBed,
 } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -15,13 +16,16 @@ import {
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
     type PlaybackDiagnostic,
+    type PlaybackFallbackRequest,
 } from '@iptvnator/playback/util';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
+    type ExternalPlayerSession,
     STORE_KEY,
     VideoPlayer,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { VodSourceRowComponent } from '@iptvnator/ui/components';
 import { of } from 'rxjs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
@@ -30,7 +34,6 @@ import {
     StubHtmlVideoPlayerComponent,
 } from './web-player-view.spec-stubs';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
-import { PlayingStreamsService } from './playing-streams.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 
 describe('WebPlayerViewComponent recovery integration', () => {
@@ -43,7 +46,11 @@ describe('WebPlayerViewComponent recovery integration', () => {
             of(key === STORE_KEY.Settings ? storedSettings : undefined)
         ),
     };
-    let runtime: { isElectron: boolean };
+    let runtime: { supportsManagedExternalPlayers: boolean };
+    let activeExternalSession: ReturnType<
+        typeof signal<ExternalPlayerSession | null>
+    >;
+    let closeExternalSession: jest.Mock<Promise<void>, [ExternalPlayerSession]>;
     let holdHeaderHandoff: boolean;
     let headerResolvers: Array<(stillCurrent: boolean) => void>;
     let headerRejectors: Array<(reason?: unknown) => void>;
@@ -66,7 +73,16 @@ describe('WebPlayerViewComponent recovery integration', () => {
     });
 
     beforeEach(async () => {
-        runtime = { isElectron: true };
+        runtime = { supportsManagedExternalPlayers: true };
+        activeExternalSession = signal<ExternalPlayerSession | null>(null);
+        closeExternalSession = jest.fn(async (session) => {
+            activeExternalSession.set({
+                ...session,
+                status: 'closed',
+                canClose: false,
+                updatedAt: '2026-08-08T10:00:02.000Z',
+            });
+        });
         holdHeaderHandoff = false;
         headerResolvers = [];
         headerRejectors = [];
@@ -87,6 +103,15 @@ describe('WebPlayerViewComponent recovery integration', () => {
                     useValue: {
                         showCaptions: () => false,
                         webPlayerSharedControls: () => false,
+                    },
+                },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: {
+                        activeSession: activeExternalSession,
+                        visibleSession: activeExternalSession,
+                        dismissActiveSession: jest.fn(),
+                        closeSession: closeExternalSession,
                     },
                 },
             ],
@@ -121,47 +146,88 @@ describe('WebPlayerViewComponent recovery integration', () => {
     afterEach(() => fixture.destroy());
 
     // C318 c: the HTML5 player is the one inline engine — a failure offers
-    // no other built-in player to switch to, and no MPV or VLC either
-    // (3R-LECTEURS-HTML5-SEUL-F5): « Réessayer » alone, with no other source.
-    it('offers « Réessayer » alone for a fatal HTML5 HLS media failure — no MPV, VLC or built-in player', async () => {
+    // MPV then VLC, never another built-in player to switch to.
+    it('ranks MPV then VLC for a fatal HTML5 HLS media failure, and no built-in player', async () => {
         await render();
 
         html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
 
-        expect(playerActionIds()).toEqual(['playback-retry']);
-        expect(query('playback-alternative-sources')).toBeNull();
+        expect(playerActionIds()).toEqual([
+            'playback-fallback-mpv',
+            'playback-fallback-vlc',
+        ]);
         expect(query('playback-recommendation-html5')).toBeNull();
     });
 
-    it('retries the active target with a reload, then shows the same cards for the same failure', async () => {
+    it('retries the active target with a reload while preserving attempts', async () => {
+        const fallbackRequests: PlaybackFallbackRequest[] = [];
+        component.externalFallbackRequested.subscribe((request) =>
+            fallbackRequests.push(request)
+        );
         await render();
         html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
+        click('playback-fallback-mpv');
+        expect(fallbackRequests).toHaveLength(1);
+        const opened = externalSession({
+            id: 'mpv-retry-session',
+            status: 'opened',
+        });
+        activeExternalSession.set(opened);
+        fallbackRequests[0].trackLaunch(Promise.resolve(opened));
+        await Promise.resolve();
+        fixture.detectChanges();
+        html5().playbackIssue.emit(networkIssue('html5'));
+        fixture.detectChanges();
 
-        const cardsBeforeRetry = playerActionIds();
-        expect(cardsBeforeRetry).toEqual(['playback-retry']);
         click('playback-retry');
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
 
         expect(component.reloadToken()).toBe(1);
-        expect(query('playback-diagnostic-banner')).toBeNull();
         html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
-        expect(playerActionIds()).toEqual(['playback-retry']);
-        expect(playerActionIds()).toEqual(cardsBeforeRetry);
+        expect(playerActionIds()).toEqual([
+            'playback-fallback-vlc',
+            'playback-fallback-mpv',
+        ]);
     });
 
-    it('keeps desktop browser-access guidance with « Réessayer » and no MPV or VLC, again after a retry', async () => {
+    it('keeps desktop browser-access guidance and both actions after both attempts', async () => {
+        const fallbackRequests: PlaybackFallbackRequest[] = [];
+        component.externalFallbackRequested.subscribe((request) =>
+            fallbackRequests.push(request)
+        );
         await render();
         html5().playbackIssue.emit(browserAccessIssue('html5'));
         fixture.detectChanges();
 
+        click('playback-fallback-mpv');
+        const openedMpv = externalSession({
+            id: 'mpv-browser-session',
+            status: 'opened',
+        });
+        activeExternalSession.set(openedMpv);
+        fallbackRequests[0].trackLaunch(Promise.resolve(openedMpv));
+        await Promise.resolve();
+        fixture.detectChanges();
+        click('playback-fallback-vlc');
+        await fixture.whenStable();
+        const openedVlc = externalSession({
+            id: 'vlc-browser-session',
+            player: 'vlc',
+            status: 'opened',
+        });
+        activeExternalSession.set(openedVlc);
+        fallbackRequests[1].trackLaunch(Promise.resolve(openedVlc));
+        await Promise.resolve();
+        fixture.detectChanges();
+
         const banner = query('playback-diagnostic-banner');
         expect(banner?.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
+            'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
         );
         expect(banner?.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.DESCRIPTION'
@@ -169,28 +235,55 @@ describe('WebPlayerViewComponent recovery integration', () => {
         expect(banner?.textContent).not.toContain(
             'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.PWA_DESCRIPTION'
         );
-        expect(playerActionIds()).toEqual(['playback-retry']);
+        expect(playerActionIds()).toEqual([
+            'playback-fallback-mpv',
+            'playback-fallback-vlc',
+        ]);
+    });
 
-        click('playback-retry');
+    it('preserves attempts when the URL changes under the same content key', async () => {
+        await render();
+        html5().playbackIssue.emit(mediaIssue('html5'));
+        fixture.detectChanges();
+        click('playback-fallback-mpv');
+
+        setPlayback({ streamUrl: 'https://example.com/alternate.m3u8' });
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
-        expect(component.reloadToken()).toBe(1);
         expect(query('playback-diagnostic-banner')).toBeNull();
-
-        html5().playbackIssue.emit(browserAccessIssue('html5'));
+        html5().playbackIssue.emit(mediaIssue('html5', 'alternate.m3u8'));
         fixture.detectChanges();
-        const repeated = query('playback-diagnostic-banner');
-        expect(repeated?.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
-        );
-        expect(repeated?.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.DESCRIPTION'
-        );
-        expect(repeated?.textContent).not.toContain(
-            'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.PWA_DESCRIPTION'
-        );
-        expect(playerActionIds()).toEqual(['playback-retry']);
+
+        expect(playerActionIds()).toEqual([
+            'playback-fallback-vlc',
+            'playback-fallback-mpv',
+        ]);
+    });
+
+    it('clears attempts for a new content key', async () => {
+        await render();
+        html5().playbackIssue.emit(mediaIssue('html5'));
+        fixture.detectChanges();
+        click('playback-fallback-mpv');
+
+        fixture.componentRef.setInput('playbackSessionKey', 'content-b');
+        setPlayback({ streamUrl: 'https://example.com/next.m3u8' });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(
+            fixture.debugElement.query(
+                By.directive(StubHtmlVideoPlayerComponent)
+            )
+        ).not.toBeNull();
+        html5().playbackIssue.emit(mediaIssue('html5', 'next.m3u8'));
+        fixture.detectChanges();
+        expect(playerActionIds()).toEqual([
+            'playback-fallback-mpv',
+            'playback-fallback-vlc',
+        ]);
     });
 
     it('applies a new content once and drops the old diagnostic', async () => {
@@ -264,7 +357,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
         expect(html5().startTime()).toBe(0);
     });
 
-    it('resets the VOD handoff for a new same-key source', async () => {
+    it('resets the VOD handoff for a new same-key source without clearing recovery history', async () => {
         const timeUpdates: Array<{
             currentTime: number;
             duration: number;
@@ -283,6 +376,10 @@ describe('WebPlayerViewComponent recovery integration', () => {
         await fixture.whenStable();
         fixture.detectChanges();
         expect(html5().startTime()).toBe(48);
+        // The recovery history this source change must keep: MPV tried.
+        html5().playbackIssue.emit(mediaIssue('html5', 'program-a.m3u8'));
+        fixture.detectChanges();
+        click('playback-fallback-mpv');
         const sourceAOwnership = captureTimeUpdateOwnership();
 
         setPlayback({
@@ -305,7 +402,10 @@ describe('WebPlayerViewComponent recovery integration', () => {
 
         html5().playbackIssue.emit(mediaIssue('html5', 'program-b.m3u8'));
         fixture.detectChanges();
-        expect(playerActionIds()).toEqual(['playback-retry']);
+        expect(playerActionIds()).toEqual([
+            'playback-fallback-vlc',
+            'playback-fallback-mpv',
+        ]);
     });
 
     it('emits and records a time update owned by the current application', async () => {
@@ -347,30 +447,6 @@ describe('WebPlayerViewComponent recovery integration', () => {
         fixture.detectChanges();
 
         expect(html5().startTime()).toBe(63);
-    });
-
-    // 3R-WARN-DES-ECHEC: the page that hears the failure reads its server's
-    // answer at once (Direct's ⚠) — noted before the failure is told, never
-    // for a 407.
-    it('notes a failure its server answered (2xx) before it tells it — never a 407', async () => {
-        const streams = TestBed.inject(PlayingStreamsService);
-        const seen: (number | undefined)[] = [];
-        component.playbackFailed.subscribe(() =>
-            seen.push(streams.answeredAt(component.streamUrl()))
-        );
-        await render();
-
-        html5().playbackIssue.emit({
-            ...networkIssue('html5'),
-            httpStatus: 407,
-        });
-        expect(seen).toEqual([undefined]);
-        html5().playbackIssue.emit({
-            ...networkIssue('html5'),
-            httpStatus: 200,
-        });
-        expect(seen).toHaveLength(2);
-        expect(seen[1]).toBeGreaterThan(0);
     });
 
     it('recreates a same-target generation and ignores old diagnostic and clear outputs', async () => {
@@ -618,40 +694,37 @@ describe('WebPlayerViewComponent recovery integration', () => {
         html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
 
-        // A decode failure on a protected stream: « Réessayer » alone
-        // (3R-LECTEURS-HTML5-SEUL-F5), never MPV or VLC.
         expect(query('playback-diagnostic-banner')).not.toBeNull();
-        expect(playerActionIds()).toEqual(['playback-retry']);
+        expect(playerActionIds()).toEqual([]);
     });
 
     it('does not render managed external actions in the PWA runtime', async () => {
-        runtime.isElectron = false;
+        runtime.supportsManagedExternalPlayers = false;
         await render();
         html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
 
         expect(query('playback-diagnostic-banner')).not.toBeNull();
-        expect(playerActionIds()).toEqual(['playback-retry']);
+        expect(playerActionIds()).toEqual([]);
     });
 
     it('detaches the diagnostic while a retry handoff is pending', async () => {
+        const fallbackRequests: unknown[] = [];
+        component.externalFallbackRequested.subscribe((request) =>
+            fallbackRequests.push(request)
+        );
         await render();
         html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
         holdHeaderHandoff = true;
-        const staleRetryButton = requiredButton('playback-retry');
+        const staleMpvButton = requiredButton('playback-fallback-mpv');
 
         component.retryPlayback();
         fixture.detectChanges();
-        expect(component.reloadToken()).toBe(1);
         expect(query('playback-diagnostic-banner')).toBeNull();
         expect(component.visiblePlaybackDiagnostic()).toBeNull();
-        const retryCalls = jest.spyOn(component, 'retryPlayback');
-        staleRetryButton.click();
-        expect(staleRetryButton.isConnected).toBe(false);
-        expect(retryCalls).not.toHaveBeenCalled();
-        expect(component.reloadToken()).toBe(1);
-        retryCalls.mockRestore();
+        staleMpvButton.click();
+        expect(fallbackRequests).toEqual([]);
 
         expect(headerResolvers).toHaveLength(1);
         headerResolvers[0](true);
@@ -1012,6 +1085,22 @@ describe('WebPlayerViewComponent recovery integration', () => {
         handler.call(component, event, ownership);
     }
 });
+
+function externalSession(
+    overrides: Partial<ExternalPlayerSession> = {}
+): ExternalPlayerSession {
+    return {
+        id: 'external-session',
+        player: 'mpv',
+        status: 'opened',
+        title: 'Recovery stream',
+        streamUrl: 'https://example.com/live.m3u8',
+        startedAt: '2026-08-08T10:00:00.000Z',
+        updatedAt: '2026-08-08T10:00:01.000Z',
+        canClose: true,
+        ...overrides,
+    };
+}
 
 function mediaIssue(player: 'html5', path = 'live.m3u8'): PlaybackDiagnostic {
     return {

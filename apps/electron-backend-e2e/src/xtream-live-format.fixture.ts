@@ -2,25 +2,33 @@ import { expect, type Page } from '@playwright/test';
 import {
     openSettings,
     openSettingsSection,
-    xtreamMockServer,
+    saveSettings,
 } from './electron-test-fixtures';
 import { openAddPlaylist } from './workspace-bar.helpers';
 
 /**
- * Settings → Playback, where the player was chosen: HTML5 is the only one
- * left (3R-LECTEURS-HTML5-SEUL-F5, Hugo, 3 Dec 2026 at 14:18), nothing to
- * pick nor to save; its shared controls row shows once the page is up.
+ * Settings → Playback, the player chosen by its option's test id. Saved only
+ * when it was not the saved player already: HTML5 is the default (C316 b),
+ * and choosing it on a fresh profile changes nothing to save. The open list
+ * marks the saved player (`aria-selected`); the select's text could still be
+ * empty right after it shows, and read as « another player » (3 Dec 2026).
  */
-export async function choosePlayer(page: Page): Promise<void> {
+export async function choosePlayer(page: Page, player: string): Promise<void> {
     await openSettings(page);
     await openSettingsSection(page, 'playback');
-    await expect(
-        page.getByTestId('web-player-shared-controls-setting')
-    ).toBeVisible();
+    const select = page.getByTestId('select-video-player');
+    // The saved settings are in the form once the select names a player.
+    await expect(select).toHaveText(/\S/);
+    await select.click();
+    const option = page.getByRole('listbox').getByTestId(player);
+    await expect(option).toBeVisible();
+    const already = (await option.getAttribute('aria-selected')) === 'true';
+    await option.click();
+    await expect(page.getByRole('listbox')).toBeHidden();
+    if (!already) await saveSettings(page);
 }
 
-// The Xtream mock of this worker (e2e-mock-ports.ts), not always the base one.
-export const liveFormatMock = xtreamMockServer;
+export const liveFormatMock = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
 export type LiveFormatPlayer = 'html5';
 
 export async function configureLiveFormat(
@@ -30,11 +38,19 @@ export async function configureLiveFormat(
 ) {
     await page.getByRole('link', { name: 'Open settings' }).click();
     await page.locator('[data-test-id="settings-section-playback"]').click();
+    await page.locator('[data-test-id="select-video-player"]').click();
+    await page
+        .getByRole('option', {
+            name: {
+                html5: 'HTML5 video player',
+            }[player],
+            exact: true,
+        })
+        .click();
     await page.locator('[data-test-id="select-stream-format"]').click();
     await page.getByRole('option', { name: format, exact: true }).click();
-    // C316 b: auto is the default; choosing it saves nothing. HTML5 is the
-    // only player (3R-LECTEURS-HTML5-SEUL-F5): no choice left to click.
-    if (format !== 'auto') {
+    // C316 b: HTML5 and auto are the defaults; choosing them saves nothing.
+    if (player !== 'html5' || format !== 'auto') {
         const save = page.getByRole('button', { name: 'Save changes' });
         await expect(save).toBeVisible();
         await save.click();

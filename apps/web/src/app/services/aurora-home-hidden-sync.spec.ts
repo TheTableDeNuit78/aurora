@@ -1,15 +1,13 @@
 import {
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
-    type SourceServerRequest,
-    type SourceServerResponse,
-} from '@iptvnator/shared/interfaces';
-import {
     auroraHomeHiddenMark,
     parseAuroraHomeHiddenStore,
     type AuroraHomeHiddenRequest,
     type AuroraHomeHiddenState,
-} from '@iptvnator/shared/interfaces/aurora-sync';
+    type SourceServerRequest,
+    type SourceServerResponse,
+} from '@iptvnator/shared/interfaces';
 import {
     AURORA_HOME_HIDDEN_SYNC_MS,
     AuroraHomeHiddenRouteMissing,
@@ -21,10 +19,7 @@ import {
 } from './aurora-home-hidden-sync';
 
 const KEY = AURORA_HOME_HIDDEN_STORAGE_KEY;
-let MEMORY: string;
-beforeEach(() => {
-    MEMORY = auroraHomeHiddenMemoryKey('server-1');
-});
+const MEMORY = auroraHomeHiddenMemoryKey('server-1');
 const T1 = 1_776_765_600; // 2026-04-21T10:00:00Z, in seconds
 /** A mark of before: a row of this device only (C137 b). */
 const OLD = JSON.stringify([

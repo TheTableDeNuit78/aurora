@@ -101,6 +101,12 @@ export function getXtreamVodInfo(
     return info;
 }
 
+export function hasXtreamVodInfo(
+    details: Pick<XtreamVodDetails, 'info'> | null | undefined
+): details is XtreamVodDetails & { info: XtreamVodInfo } {
+    return getXtreamVodInfo(details) !== null;
+}
+
 /**
  * C204 d: a film's name as its list wrote it — its card's, the key its TMDB
  * choice is kept under (`TmdbMatchIdentity.title`) —, not the detail's

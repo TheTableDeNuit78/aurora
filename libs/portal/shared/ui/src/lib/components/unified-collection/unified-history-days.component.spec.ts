@@ -4,28 +4,15 @@ import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { EMPTY, of } from 'rxjs';
-import { TmdbCardPostersService } from '@iptvnator/services';
-import {
-    PlaybackPositionData,
-    setCardTitleTranslator,
-} from '@iptvnator/shared/interfaces';
+import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import {
     PORTAL_PLAYBACK_POSITIONS,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { ContentCardCategoryNames } from '../content-card/content-card-category-names';
 import {
     historyEmptyView,
     UnifiedHistoryDaysComponent,
 } from './unified-history-days.component';
-import {
-    historyRemainingLabel,
-    historyRowState,
-    indexHistoryPositions,
-} from './unified-history-resume';
-
-const historyRowProgress = (...args: Parameters<typeof historyRowState>) =>
-    historyRowState(...args)?.percent ?? null;
 
 function row(
     name: string,
@@ -46,22 +33,6 @@ function row(
 }
 
 const PAST = new Date(2026, 10, 17, 20, 15);
-
-/** A provider's raw name, and the one TMDB gives it in French. */
-const MASKED = 'FR - The Masked Scammer (2022)';
-const FRENCH_NAMES = new Map([[MASKED, 'Le Masque']]);
-
-/** Each title's language tag (`null`: none), and its name without it. */
-function namesAndLanguages(
-    host: HTMLElement,
-    selector: string
-): [string | null, string][] {
-    return [...host.querySelectorAll(selector)].map((title) => {
-        const tag = title.querySelector('.hist-lang')?.textContent ?? null;
-        const words = title.textContent ?? '';
-        return [tag, words.slice(tag?.length ?? 0)];
-    });
-}
 
 const router = { navigate: jest.fn().mockResolvedValue(true) };
 
@@ -125,47 +96,22 @@ describe('UnifiedHistoryDaysComponent', () => {
         );
     }
 
-    // Named as its card: C144 A, Hugo, 25 Nov 2026 at 16:01: « tout les trucs
-    // dans RÉCEMMENT AJOUTER [FR] vont avec les titres francais ».
-    it('draws the rows day by day, each named as its card, with when it was opened', () => {
+    it('draws the rows day by day, each with when it was opened', () => {
         const now = new Date();
-        setCardTitleTranslator((raw) => FRENCH_NAMES.get(raw));
-        jest.spyOn(
-            TestBed.inject(ContentCardCategoryNames),
-            'name'
-        ).mockImplementation((account, kind, category) =>
-            account === 'p1' && kind === 'series' && category === 9
-                ? 'FR - Séries policières'
-                : null
-        );
-        try {
-            const host = render({
-                items: [
-                    row(MASKED, 'movie', now),
-                    row('Dark', 'series', now, { categoryId: 9 }),
-                    row('FR - TF1 FHD ◉', 'live', PAST),
-                ],
-            });
+        const host = render({
+            items: [
+                row('Alien', 'movie', now),
+                row('Dark', 'series', now),
+                row('TF1', 'live', PAST),
+            ],
+        });
 
-            expect(texts(host, '.hist-day__title')).toEqual([
-                'WORKSPACE.HISTORY.TODAY',
-                'mardi 17 novembre',
-            ]);
-            expect(namesAndLanguages(host, '.hist-title')).toEqual([
-                ['FR', 'Le Masque (2022)'],
-                ['FR', 'Dark'],
-                [null, 'FR - TF1 FHD'],
-            ]);
-            expect(texts(host, '.hist-poster')[0]).toBe('LM');
-            expect(texts(host, '.hist-time')[2]).toBe('17 nov., 20:15');
-            expect(
-                host.querySelector('.hist-remove')?.getAttribute('aria-label')
-            ).toBe(
-                'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY — Le Masque (2022)'
-            );
-        } finally {
-            setCardTitleTranslator(null);
-        }
+        expect(texts(host, '.hist-day__title')).toEqual([
+            'WORKSPACE.HISTORY.TODAY',
+            'mardi 17 novembre',
+        ]);
+        expect(texts(host, '.hist-title')).toEqual(['Alien', 'Dark', 'TF1']);
+        expect(texts(host, '.hist-time')[2]).toBe('17 nov., 20:15');
     });
 
     it('opens a film or a series, plays a channel, and removes a row', () => {
@@ -232,89 +178,18 @@ describe('UnifiedHistoryDaysComponent', () => {
         img.dispatchEvent(new Event('load'));
         expect(img.classList).toContain('shown');
         posters[0].querySelector('img')?.dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-        expect(posters[0].querySelector('img')).toBeNull();
-        expect(posters[0].textContent?.trim()).toBe('T');
-    });
-
-    // Hugo, 20 Dec 2026 at 16:19: a film whose site is dead kept its
-    // initials here while Films drew its poster from TMDB.
-    it('draws a poster its site no longer serves from TMDB, then its initials', async () => {
-        const file = 'umOllMBRB1zMFMJFRnTlQorApSM.jpg';
-        const own = `http://dead.test/images/movies/${file}`;
-        TestBed.inject(TmdbCardPostersService).install({
-            enabled: () => true,
-            lookUp: async (titles, heard) =>
-                heard(titles.map((title) => [title, '/named.jpg'])),
-        });
-        const host = render({
-            items: [row('An Easy Girl', 'movie', PAST, { posterUrl: own })],
-        });
-        const poster = host.querySelector('.hist-poster') as HTMLElement;
-        const picture = () => poster.querySelector('img');
-        const breakPicture = async () => {
-            picture()?.dispatchEvent(new Event('error'));
-            fixture.detectChanges();
-            // The titles asked of TMDB once this render is over.
-            await Promise.resolve();
-            await Promise.resolve();
-            fixture.detectChanges();
-            return picture()?.getAttribute('src');
-        };
-
-        expect(picture()?.getAttribute('src')).toBe(own);
-        expect(await breakPicture()).toBe(
-            `https://image.tmdb.org/t/p/w500/${file}`
-        );
-        expect(await breakPicture()).toBe(
-            'https://image.tmdb.org/t/p/w500/named.jpg'
-        );
-        expect(await breakPicture()).toBeUndefined();
-        expect(poster.textContent?.trim()).toBe('AE');
+        expect(posters[0].classList).toContain('hist-poster--failed');
     });
 
     it('filters by name as IPTVnator’s grid did (foldSearchText)', () => {
-        // Case folded, and « é » typed matches « e » + U+0301 stored.
+        // Case folded, and « é » typed matches « e » + U+0301 stored; the
+        // fold stays accent-sensitive on purpose (search-text-fold.util.ts).
         const host = render({
             items: [row('AMÉLIE', 'movie', PAST), row('Alien', 'movie', PAST)],
             searchTerm: ' amélie ',
         });
 
         expect(texts(host, '.hist-title')).toEqual(['AMÉLIE']);
-    });
-
-    // 3R-FILTRES-SANS-ACCENTS-F5 — Hugo, 9 Dec 2026 at 14:30: « si je mets
-    // pas d'accent ou de ' … il ne trouve pas le film ou serie ».
-    it('finds a name typed without its accents or its apostrophe', () => {
-        const items = [
-            row('AMÉLIE', 'movie', PAST),
-            row('À L’HOMME QUI RIT', 'movie', PAST),
-            row('Alien', 'movie', PAST),
-        ];
-
-        expect(
-            texts(render({ items, searchTerm: 'amelie' }), '.hist-title')
-        ).toEqual(['AMÉLIE']);
-        expect(
-            texts(render({ items, searchTerm: 'a lhomme' }), '.hist-title')
-        ).toEqual(['À L’HOMME QUI RIT']);
-
-        // By the name Films' card shows too (3R-LISTE-CHERCHE-TITRE-MONTRE-F1),
-        // never a channel of the same name.
-        setCardTitleTranslator((name) =>
-            name === 'Alien' ? 'Le Huitième Passager' : null
-        );
-        try {
-            const host = render({
-                items: [...items, row('Alien', 'live', PAST)],
-                searchTerm: 'huitieme',
-            });
-            expect(texts(host, '.hist-title')).toEqual([
-                'Le Huitième Passager',
-            ]);
-        } finally {
-            setCardTitleTranslator(null);
-        }
     });
 
     it('says the history is empty in the old app’s words, with no button', () => {
@@ -418,39 +293,6 @@ describe('UnifiedHistoryDaysComponent', () => {
         expect(host.querySelector('.hist-resume')).toBeNull();
         expect(host.querySelector('.hist-progress')).toBeNull();
         expect(texts(host, '.hist-title')).toEqual(['Alien']);
-    });
-
-    it('writes no « il reste » and no bar under the words without positions', () => {
-        const host = render({
-            items: [
-                row('Alien', 'movie', PAST, { xtreamId: 1 }),
-                row('TF1', 'live', PAST),
-            ],
-        });
-
-        expect(
-            host.querySelector('[data-test-id="history-row-remaining"]')
-        ).toBeNull();
-        expect(
-            host.querySelector('[data-test-id="history-row-bar"]')
-        ).toBeNull();
-        expect(texts(host, '.hist-time')).toEqual([
-            '17 nov., 20:15',
-            '17 nov., 20:15',
-        ]);
-    });
-
-    it('gathers the days in one box, the timeline’s on a phone', () => {
-        const host = render({
-            items: [
-                row('Alien', 'movie', new Date()),
-                row('TF1', 'live', PAST),
-            ],
-        });
-        const box = host.querySelector('.hist-days');
-
-        expect(box?.querySelectorAll(':scope > .hist-day').length).toBe(2);
-        expect(host.querySelectorAll('.hist-day').length).toBe(2);
     });
 });
 
@@ -557,20 +399,12 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
     }
 
     it('draws the started titles as cards: title, bar, what is left, « Reprendre → »', async () => {
-        const masked = row(MASKED, 'movie', at(50), { xtreamId: 1 });
-        setCardTitleTranslator((raw) => FRENCH_NAMES.get(raw));
-        const host = await render({
-            items: [masked, DARK, TF1, BLADE],
-        }).finally(() => setCardTitleTranslator(null));
+        const host = await render({ items: [ALIEN, DARK, TF1, BLADE] });
 
         expect(texts(host, '.hist-resume__title')).toEqual([
             'WORKSPACE.DASHBOARD.CONTINUE_WATCHING',
         ]);
-        expect(namesAndLanguages(host, '.hist-resume__name')).toEqual([
-            ['FR', 'Le Masque (2022)'],
-            [null, 'Dark'],
-        ]);
-        expect(texts(host, '.hist-resume__poster')).toEqual(['LM', 'D']);
+        expect(texts(host, '.hist-resume__name')).toEqual(['Alien', 'Dark']);
         expect(
             [...host.querySelectorAll<HTMLElement>('.hist-resume__fill')].map(
                 (fill) => fill.style.width
@@ -592,8 +426,7 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
             host.querySelector<HTMLButtonElement>('.hist-resume__card');
         expect(card?.tagName).toBe('BUTTON');
         expect(card?.type).toBe('button');
-        // The provider's whole name on hover, as in the old app.
-        expect(card?.getAttribute('title')).toBe(MASKED);
+        expect(card?.getAttribute('title')).toBe('Alien');
     });
 
     it('shows four cards at most, the newest', async () => {
@@ -777,123 +610,6 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
                 'WORKSPACE.DASHBOARD.SEASON_EPISODE_BADGE',
             ])
         );
-    });
-
-    // T-TEL-HISTORIQUE (Hugo, 7 Dec 2026 at 21:10, #2184: « termine aussi
-    // toute la maquette du téléphone »): on a phone held upright, a started
-    // row's date says what is left (« 23 nov., 05:10 · il reste 12 min »)
-    // and its thin bar runs under the words. Both are in every started row;
-    // the PC's sheet hides them, the phone's shows them
-    // (`unified-history-days-phone.spec.ts`).
-    it('writes what is left of a started film after its date, its bar under the words', async () => {
-        // 1 500 s of 3 000 left: 25 min before the end, half watched.
-        const position = vod(4, 1500, 3000);
-        positionsByAccount = { p1: [position] };
-        const heat = row('Heat', 'movie', at(10), { xtreamId: 4 });
-        const host = await render({ items: [heat, TF1] });
-        const rows = host.querySelectorAll('.hist-row');
-        const label = historyRemainingLabel(position);
-        expect(label?.key).toBe('WORKSPACE.DASHBOARD.REMAINING_MINUTES');
-
-        const left = rows[0].querySelector(
-            '[data-test-id="history-row-remaining"]'
-        );
-        expect(left?.textContent).toContain(label?.key);
-        expect(left?.textContent?.trim()).toBe(
-            `· ${translated(label?.key, label?.params)}`
-        );
-        // In the date's grey line, right after the date.
-        expect(left?.parentElement?.classList.contains('hist-time')).toBe(true);
-        const date = fixture.componentInstance.time(heat).replace(/\s+/g, ' ');
-        expect(texts(host, '.hist-time')[0]).toBe(
-            `${date} · ${translated(label?.key, label?.params)}`
-        );
-        // The bar in the words' column, under the date; the picture's stays.
-        const bar = rows[0].querySelector(
-            '.hist-info > [data-test-id="history-row-bar"]'
-        );
-        expect(bar?.classList.contains('hist-bar')).toBe(true);
-        expect(
-            bar?.previousElementSibling?.classList.contains('hist-time')
-        ).toBe(true);
-        expect(
-            bar?.querySelector<HTMLElement>('.hist-bar__fill')?.style.width
-        ).toBe('50%');
-        expect(rows[0].querySelector('.hist-poster .hist-progress')).not.toBe(
-            null
-        );
-
-        // A channel: neither.
-        expect(
-            rows[1].querySelector('[data-test-id="history-row-remaining"]')
-        ).toBeNull();
-        expect(
-            rows[1].querySelector('[data-test-id="history-row-bar"]')
-        ).toBeNull();
-    });
-
-    it('writes neither for a title never started, nor for a channel', async () => {
-        const host = await render({ items: [ALIEN, DARK, TF1, BLADE] });
-        const rows = host.querySelectorAll('.hist-row');
-
-        // Alien: 1 800 s of 7 200, 1 h 30 left, as its card says.
-        expect(
-            rows[0].querySelector('[data-test-id="history-row-remaining"]')
-                ?.textContent
-        ).toContain('WORKSPACE.DASHBOARD.REMAINING_HOURS_MINUTES|1,30');
-        expect(
-            rows[0].querySelector('[data-test-id="history-row-bar"]')
-        ).not.toBeNull();
-        // TF1 (a channel) and Blade Runner (never started).
-        for (const index of [2, 3]) {
-            expect(
-                rows[index].querySelector(
-                    '[data-test-id="history-row-remaining"]'
-                )
-            ).toBeNull();
-            expect(
-                rows[index].querySelector('[data-test-id="history-row-bar"]')
-            ).toBeNull();
-        }
-        expect(texts(host, '.hist-time')[3]).toBe(
-            fixture.componentInstance.time(BLADE).replace(/\s+/g, ' ')
-        );
-    });
-});
-
-describe('historyRowState', () => {
-    let index: ReturnType<typeof indexHistoryPositions>;
-    beforeEach(() => {
-        index = indexHistoryPositions([
-            vod(1, 1500, 3000),
-            // Started, its length unknown: a bar, nothing said of what is left.
-            vod(2, 600),
-        ]);
-    });
-    const heat = row('Heat', 'movie', PAST, { xtreamId: 1 });
-
-    it('gives a started title its share and what is left, as its card', () => {
-        expect(historyRowState(heat, index)).toEqual({
-            percent: 50,
-            remaining: historyRemainingLabel(vod(1, 1500, 3000)),
-        });
-        expect(historyRowProgress(heat, index)).toBe(50);
-        const unknown = historyRowState(
-            row('Ran', 'movie', PAST, { xtreamId: 2 }),
-            index
-        );
-        expect(unknown).not.toBeNull();
-        expect(unknown?.remaining).toBeNull();
-    });
-
-    it('gives nothing to a title never started, a channel, or without positions', () => {
-        expect(
-            historyRowState(row('Blade', 'movie', PAST, { xtreamId: 3 }), index)
-        ).toBeNull();
-        expect(
-            historyRowState(row('TF1', 'live', PAST, { xtreamId: 1 }), index)
-        ).toBeNull();
-        expect(historyRowState(heat, undefined)).toBeNull();
     });
 });
 

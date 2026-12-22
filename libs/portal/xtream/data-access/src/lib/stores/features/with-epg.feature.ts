@@ -227,6 +227,35 @@ export function withEpg() {
                     }
                 },
 
+                async loadChannelEpg(
+                    streamId: number,
+                    epgChannelId?: string | null
+                ): Promise<EpgItem[]> {
+                    if (!supportsProviderEpg()) {
+                        return [];
+                    }
+
+                    const credentials = getCredentialsFromStore();
+                    if (!credentials) return [];
+
+                    try {
+                        return await fallbackService.resolveCurrentEpg({
+                            epgChannelId,
+                            preferUploaded: preferUploaded(),
+                            fetchProvider: () =>
+                                apiService.getShortEpg(
+                                    credentials,
+                                    streamId,
+                                    1,
+                                    { suppressErrorLog: true }
+                                ),
+                        });
+                    } catch (error) {
+                        logger.error('Error loading channel EPG', error);
+                        return [];
+                    }
+                },
+
                 setGuideSchedule(epgItems: EpgItem[]): void {
                     if (!supportsProviderEpg()) return;
                     loadGeneration++;

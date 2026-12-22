@@ -31,7 +31,6 @@ import {
 } from './playable-stream-fixture';
 import {
     addCurrentDetailToFavorites,
-    closePlayingDetail,
     goBackFromDetail,
     toggleFavoriteForChannel,
 } from './dashboard-e2e-flows';
@@ -128,9 +127,6 @@ test.describe('Dashboard Activation', () => {
             await startAndConfirmPlayback(app.mainWindow, () =>
                 playFirstSeriesEpisode(app.mainWindow)
             );
-            // Its player closed first, as the film's: left while it plays,
-            // the episode would go on in the PC's mini over the rails (4b-1).
-            await closePlayingDetail(app.mainWindow);
 
             await goToDashboard(app.mainWindow);
 
@@ -337,11 +333,26 @@ async function playCurrentDetail(page: Page): Promise<void> {
 }
 
 async function playFirstSeriesEpisode(page: Page): Promise<void> {
+    const seasonCard = page.locator('.season-card').first();
     const episodeCard = page
         .locator('.episode-card, .episode-list-item')
         .first();
 
-    await expect(episodeCard).toBeVisible({ timeout: 20000 });
+    await expect
+        .poll(
+            async () =>
+                (await seasonCard.count()) + (await episodeCard.count()),
+            { timeout: 20000 }
+        )
+        .toBeGreaterThan(0);
+
+    if ((await seasonCard.count()) > 0) {
+        await seasonCard.scrollIntoViewIfNeeded();
+        await expect(seasonCard).toBeVisible({ timeout: 20000 });
+        await seasonCard.click();
+    }
+
     await episodeCard.scrollIntoViewIfNeeded();
+    await expect(episodeCard).toBeVisible({ timeout: 20000 });
     await episodeCard.click();
 }

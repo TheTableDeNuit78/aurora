@@ -1,11 +1,11 @@
-import { AURORA_HOME_HIDDEN_EVENT } from '@iptvnator/shared/interfaces';
 import {
     AURORA_HOME_HIDDEN_CAP,
+    AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_VERSION_STEP,
     auroraHomeHiddenAdd,
     auroraHomeHiddenMark,
     parseAuroraHomeHiddenStore,
-} from '@iptvnator/shared/interfaces/aurora-sync';
+} from '@iptvnator/shared/interfaces';
 import {
     DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY,
     hasHomeHiddenMarks,

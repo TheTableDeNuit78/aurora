@@ -1,15 +1,15 @@
 import {
-    BAR_SCREEN_DEFAULT_ORDER,
     DEFAULT_APP_LANGUAGE,
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
+    DEFAULT_THEME,
     DEFAULT_TMDB_SETTINGS,
     normalizeAppLanguage,
-    normalizeBarOrder,
+    normalizeAppUpdateChannel,
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
     normalizePreferredTrackLanguage,
+    normalizeTheme,
     normalizeStartupWindowMode,
-    normalizeXtreamUpdatePeriod,
     Settings,
     StartupBehavior,
     StreamFormat,
@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS = {
     // C316 b: the HTML5 player, the only one the sound relay serves.
     player: VideoPlayer.Html5Player,
     webPlayerSharedControls: true,
+    playerAmbientMode: false,
     detailTrailerBackdrop: false,
     seriesAutoplay: true,
     playerUpNextRail: true,
@@ -36,27 +37,34 @@ export const DEFAULT_SETTINGS = {
     preferredSubtitleLanguage: '',
     m3uVodDetails: true,
     streamFormat: StreamFormat.AutoStreamFormat,
+    openStreamOnDoubleClick: false,
     // Choice C33 A (Hugo, 16 Nov 2026): Aurora opens in French.
     language: DEFAULT_APP_LANGUAGE,
     showCaptions: false,
     showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
+    updateChannel: 'stable',
+    showExternalPlaybackBar: true,
     stripCountryPrefix: false,
+    // Aurora's own look (`DEFAULT_THEME`, Hugo's go of 17 Nov 2026).
+    theme: DEFAULT_THEME,
+    mpvPlayerPath: '',
+    mpvPlayerArguments: '',
+    mpvReuseInstance: false,
+    vlcPlayerPath: '',
+    vlcPlayerArguments: '',
+    vlcReuseInstance: false,
+    remoteControl: false,
+    remoteControlPort: 8765,
     epgEnabled: true,
     epgUrl: [],
     downloadFolder: '',
     portalConnectivityGuard: true,
     showFrenchContentOnly: true,
-    // « Nouveautés » (C369 1 d): the hour, today's rhythm while in use.
-    xtreamUpdatePeriod: '1h',
     showLiveSectionTitles: false,
-    // C546 D: Stalker hidden until switched on or a portal is there.
-    showStalkerPortals: false,
     coverSize: 'medium',
     showCoverTitles: true,
-    // Idea 4 (4-20): the top bar in its order of origin.
-    barOrder: [...BAR_SCREEN_DEFAULT_ORDER],
     epgViewMode: 'timeline',
     epgOffsetMinutes: 0,
     dashboardRails: DEFAULT_DASHBOARD_RAILS_SETTINGS,
@@ -65,60 +73,29 @@ export const DEFAULT_SETTINGS = {
     trustedInsecureTlsHosts: [],
     tmdb: DEFAULT_TMDB_SETTINGS,
     ageRatingCountry: 'auto',
+    // « Tes touches » (idea 6): nothing changed, IPTVnator's own keys. It has
+    // to be a key here: `snapshotSettings` only saves the keys of this object.
+    playerKeyBindings: {},
 } satisfies Settings;
 
 /**
  * C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »): ArtPlayer,
- * Video.js and the embedded MPV are gone from the app, and MPV and VLC
- * (3R-LECTEURS-HTML5-SEUL-F5: HTML5 only); the names a device saved for them
- * before — strings: `VideoPlayer` holds HTML5 alone.
+ * Video.js and the embedded MPV are gone from the app; the names a device
+ * saved for them before.
  */
 const REMOVED_PLAYERS: readonly string[] = [
     'artplayer',
     'videojs',
     'embedded-mpv',
-    'mpv',
-    'vlc',
 ];
 
 /**
- * C318 c: a saved ArtPlayer, Video.js, embedded MPV, MPV or VLC plays in the
- * HTML5 player at every load, the C316 b mark set or not — nothing can choose
- * them any more, so the move never undoes a choice made after it.
+ * C318 c: a saved ArtPlayer, Video.js or embedded MPV plays in the HTML5
+ * player at every load, the C316 b mark set or not — nothing can choose them
+ * any more, so the move never undoes a choice made after it.
  */
 export function isRemovedPlayer(player: unknown): boolean {
     return typeof player === 'string' && REMOVED_PLAYERS.includes(player);
-}
-
-/**
- * 3R-LECTEURS-HTML5-SEUL-F5: a removed player becomes the HTML5 one — at
- * load, at a restore and from a backup file. True when it changed `patch`.
- */
-export function retireRemovedPlayer(patch: { player?: unknown }): boolean {
-    if (!isRemovedPlayer(patch.player)) return false;
-    patch.player = VideoPlayer.Html5Player;
-    return true;
-}
-
-/**
- * C514 A (Hugo, 11 Dec 2026 at 18:26: « 514A »): IPTVnator's hidden « open a
- * channel on double-click » left the app, and one click starts a channel
- * everywhere. Shown only with MPV or VLC, it still acted with HTML5, and a
- * profile that had turned it on could no longer turn it off. The theme left
- * too (Aurora alone, C99 A, Hugo, 20 Nov 2026 at 20:49), and the blurred fill
- * behind the player (C181 a, 29 Nov 2026): nothing chose them any more. A
- * value saved before — on this PC, in a restore or a backup file — is dropped
- * there.
- */
-const RETIRED_SETTINGS: readonly string[] = [
-    'openStreamOnDoubleClick',
-    'theme',
-    'playerAmbientMode',
-];
-
-export function dropRetiredSettings(patch: object): void {
-    for (const name of RETIRED_SETTINGS)
-        delete (patch as Record<string, unknown>)[name];
 }
 
 /**
@@ -179,6 +156,9 @@ export function normalizeSettingsPatch(
 ): Partial<Settings> {
     return {
         ...settings,
+        ...('theme' in settings
+            ? { theme: normalizeTheme(settings.theme) }
+            : {}),
         ...(settings.language !== undefined
             ? { language: normalizeAppLanguage(settings.language) }
             : {}),
@@ -211,16 +191,6 @@ export function normalizeSettingsPatch(
                   ),
               }
             : {}),
-        ...('xtreamUpdatePeriod' in settings
-            ? {
-                  xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
-                      settings.xtreamUpdatePeriod
-                  ),
-              }
-            : {}),
-        ...('barOrder' in settings
-            ? { barOrder: normalizeBarOrder(settings.barOrder) }
-            : {}),
     };
 }
 
@@ -251,12 +221,14 @@ type SettingsSnapshot = {
 };
 
 const nullishDefaults = [
+    'playerAmbientMode',
     'detailTrailerBackdrop',
     'playerUpNextRail',
     'playerUpNextCard',
     'fullscreenChannelPanel',
     'vodAutoFailover',
     'm3uVodDetails',
+    'showExternalPlaybackBar',
     'stripCountryPrefix',
     'downloadFolder',
     'coverSize',
@@ -266,6 +238,7 @@ const nullishDefaults = [
     'trustedInsecureTlsHosts',
     'tmdb',
     'ageRatingCountry',
+    'playerKeyBindings',
 ] as const;
 
 type DefaultedSettings = {
@@ -286,16 +259,13 @@ export function snapshotSettings(current: Settings) {
             startupWindowMode: normalizeStartupWindowMode(
                 current.startupWindowMode
             ),
-            xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
-                current.xtreamUpdatePeriod
-            ),
+            updateChannel: normalizeAppUpdateChannel(current.updateChannel),
             epgOffsetMinutes: normalizeEpgOffsetMinutes(
                 current.epgOffsetMinutes
             ),
             dashboardRails: normalizeDashboardRailsSettings(
                 current.dashboardRails
             ),
-            barOrder: normalizeBarOrder(current.barOrder),
         },
         normalizePreferredTrackLanguages(current)
     );

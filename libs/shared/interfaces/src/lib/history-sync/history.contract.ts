@@ -61,3 +61,10 @@ export interface HistoryResult {
     applied: boolean;
     state: HistoryState;
 }
+export type HistoryLocalRequest = {
+    instanceId: string;
+    scope: HistoryScope;
+} & (
+    | { operation: 'read' }
+    | { operation: 'commit'; expected: string | null; value: HistoryRecord }
+);

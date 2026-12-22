@@ -18,10 +18,10 @@ export type PlaybackCapabilityIndex = ReadonlyMap<
     PlaybackTargetCapability
 >;
 
-// 3R-LECTEURS-HTML5-SEUL-F5 (U1): the HTML5 player alone — a list that still
-// names MPV or VLC is an unknown target, so it is unusable (fails closed).
 const CANONICAL_TARGETS: readonly PlaybackRecommendationTarget[] = [
     InlinePlaybackPlayer.Html5,
+    'mpv',
+    'vlc',
 ];
 
 export function createPlaybackCapabilityIndex(
@@ -48,6 +48,13 @@ export function createPlaybackCapabilityIndex(
         : null;
 }
 
+export function hasAvailableCapability(
+    capabilityIndex: PlaybackCapabilityIndex | null,
+    target: PlaybackRecommendationTarget
+): boolean {
+    return capabilityIndex?.get(target)?.available === true;
+}
+
 function isValidCapability(
     context: PlaybackRecommendationContext,
     capability: unknown,
@@ -60,6 +67,9 @@ function isValidCapability(
         typeof capability.available !== 'boolean'
     ) {
         return false;
+    }
+    if (!isInlineTarget(capability.target)) {
+        return capability.kind === 'external';
     }
     if (capability.kind !== 'inline' || !('engineFamily' in capability)) {
         return false;
@@ -85,4 +95,10 @@ function hasRequiredCapabilityFields(
 
 function isKnownTarget(value: unknown): value is PlaybackRecommendationTarget {
     return CANONICAL_TARGETS.includes(value as PlaybackRecommendationTarget);
+}
+
+function isInlineTarget(
+    value: PlaybackRecommendationTarget
+): value is InlinePlaybackPlayer {
+    return value !== 'mpv' && value !== 'vlc';
 }

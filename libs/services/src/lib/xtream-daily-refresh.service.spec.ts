@@ -8,8 +8,8 @@ import { DatabaseService } from './database-electron.service';
 import {
     XTREAM_CATALOG_CHANGED_EVENT,
     XTREAM_DAILY_UPDATE_MS,
-    XTREAM_IN_USE_UPDATE_MS,
     XtreamDailyRefreshService,
+    type XtreamAccountUpdated,
 } from './xtream-daily-refresh.service';
 import { XTREAM_OPEN_CATALOGS } from './xtream-open-catalogs';
 import { XtreamPendingRestoreService } from './xtream-pending-restore.service';
@@ -109,25 +109,6 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
             service.isDue(
                 { _id: 'm3u', url: 'http://list' } as PlaylistMeta,
                 now
-            )
-        ).toBe(false);
-    });
-
-    it('while Hugo uses the app, due an hour after, not 1 ms before (3R-NOUVEAUTES-1H-USAGE, C369 c)', () => {
-        const HOUR = 60 * 60 * 1000;
-        expect(XTREAM_IN_USE_UPDATE_MS).toBe(HOUR);
-        const at = 100 * XTREAM_DAILY_UPDATE_MS;
-        const read = (ago: number) => ({ ...account, updateDate: at - ago });
-        expect(service.isDue(read(HOUR - 1), at, HOUR)).toBe(false);
-        expect(service.isDue(read(HOUR), at, HOUR)).toBe(true);
-        // Without the period, still 6 h.
-        expect(service.isDue(read(HOUR), at)).toBe(false);
-        // Never an M3U list.
-        expect(
-            service.isDue(
-                { _id: 'm3u', url: 'http://list' } as PlaylistMeta,
-                at,
-                HOUR
             )
         ).toBe(false);
     });
@@ -240,50 +221,60 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
             expect(request).not.toHaveProperty('acceptShrunk');
     });
 
-    it('tells the open account each update that wrote the day or changed the catalog, once written — never one that did neither (R5-cache, R5-cache-vide)', async () => {
-        const catalog = {
-            playlistId: () => 'p',
-            updatePlaylist: jest.fn(),
-            reloadCategories: jest.fn().mockResolvedValue(undefined),
-            reloadCachedContent: jest.fn().mockResolvedValue(undefined),
-        };
-        TestBed.inject(XTREAM_OPEN_CATALOGS).add(catalog);
+    it('tells its listeners each update that wrote the day or changed the catalog, once written — never one that did neither (R5-cache, R5-cache-vide)', async () => {
+        const heard: XtreamAccountUpdated[] = [];
+        const failing = jest.fn(() => {
+            throw new Error('a reader failed');
+        });
+        // The failing reader first: the one after it is told all the same.
+        service.observeUpdates(failing);
+        const stop = service.observeUpdates((update) => heard.push(update));
 
         // Read in full, nothing changed: the day moves, the lists stay.
         answer({
             types: [{ type: 'movie', downloaded: true, ...unchanged }],
         });
         const quiet = await service.updateAccount(account);
-        expect(catalog.updatePlaylist.mock.calls).toEqual([
-            [{ updateDate: (quiet as { updateDate: number }).updateDate }],
+        expect(heard).toEqual([
+            {
+                playlistId: 'p',
+                changed: false,
+                updateDate: (quiet as { updateDate: number }).updateDate,
+            },
         ]);
-        expect(catalog.reloadCategories).not.toHaveBeenCalled();
-        expect(service.changed()).toBeNull();
         // Told once the day is in the database.
         expect(
             db.updateXtreamPlaylistDetails.mock.invocationCallOrder[0]
-        ).toBeLessThan(catalog.updatePlaylist.mock.invocationCallOrder[0]);
+        ).toBeLessThan(failing.mock.invocationCallOrder[0]);
 
         // A list left unread and nothing changed: no day, nothing told.
         answer({ types: [{ type: 'movie', downloaded: false }] });
         await service.updateAccount(account);
-        expect(catalog.updatePlaylist).toHaveBeenCalledTimes(1);
-        expect(catalog.reloadCategories).not.toHaveBeenCalled();
+        expect(heard).toHaveLength(1);
 
         answer({
             types: [
                 { type: 'movie', downloaded: true, ...unchanged, removed: 1 },
             ],
         });
+        // A reader that throws neither stops the others nor the update.
         await expect(service.updateAccount(account)).resolves.toEqual(
             expect.objectContaining({ status: 'done', changed: true })
         );
-        expect(catalog.updatePlaylist).toHaveBeenCalledTimes(2);
-        expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
-        expect(service.changed()?.playlistId).toBe('p');
+        expect(heard[1]).toEqual({
+            playlistId: 'p',
+            changed: true,
+            updateDate: expect.any(Number),
+        });
+        expect(failing).toHaveBeenCalledTimes(2);
+
+        stop();
+        await service.updateAccount(account);
+        expect(heard).toHaveLength(2);
+        expect(failing).toHaveBeenCalledTimes(3);
     });
 
-    it('says on the window that a catalog changed, after the open account — never for an update that changed nothing (3R-NOUVEAUTES-NOTIF)', async () => {
+    it('says on the window that a catalog changed, after its listeners — never for an update that changed nothing (3R-NOUVEAUTES-NOTIF)', async () => {
         const said: unknown[] = [];
         const order: string[] = [];
         const hear = (event: Event) => {
@@ -291,12 +282,7 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
             order.push('window');
         };
         window.addEventListener(XTREAM_CATALOG_CHANGED_EVENT, hear);
-        TestBed.inject(XTREAM_OPEN_CATALOGS).add({
-            playlistId: () => 'p',
-            updatePlaylist: () => order.push('store'),
-            reloadCategories: () => Promise.resolve(),
-            reloadCachedContent: () => Promise.resolve(),
-        });
+        service.observeUpdates(() => order.push('listener'));
         try {
             // Read in full, nothing changed: the day alone, nothing said.
             answer({
@@ -312,7 +298,7 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
             });
             await service.updateAccount(account);
             expect(said).toEqual([{ playlistId: 'p' }]);
-            expect(order).toEqual(['store', 'store', 'window']);
+            expect(order).toEqual(['listener', 'listener', 'window']);
 
             // A list left unread and nothing changed: nothing said.
             answer({ types: [{ type: 'movie', downloaded: false }] });
@@ -423,6 +409,7 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
             reloadCategories: jest.Mock;
             reloadCachedContent: jest.Mock;
         };
+        let heard: XtreamAccountUpdated[];
 
         beforeEach(() => {
             catalog = {
@@ -432,9 +419,11 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
                 reloadCachedContent: jest.fn().mockResolvedValue(undefined),
             };
             TestBed.inject(XTREAM_OPEN_CATALOGS).add(catalog);
+            heard = [];
+            service.observeUpdates((update) => heard.push(update));
         });
 
-        it("the database, the open account's day and the result at once; the lists and `changed` once the wait is over — the account no longer « en cours » meanwhile", async () => {
+        it("the database, the open account's day and the result at once; the lists, the listeners and `changed` once the wait is over — the account no longer « en cours » meanwhile", async () => {
             let over: () => void = () => undefined;
             let updatingWhileWaiting: boolean | undefined;
             const waitBeforeReload = jest.fn(() => {
@@ -471,12 +460,16 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
             expect(updatingWhileWaiting).toBe(false);
             expect(service.isUpdating('p')).toBe(false);
             expect(catalog.reloadCategories).not.toHaveBeenCalled();
+            expect(heard).toEqual([]);
             expect(service.changed()).toBeNull();
 
             over();
             await flush();
             expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
             expect(catalog.reloadCachedContent).toHaveBeenCalledTimes(1);
+            expect(heard).toEqual([
+                { playlistId: 'p', changed: true, updateDate: day },
+            ]);
             expect(service.changed()?.playlistId).toBe('p');
             // The day, told once.
             expect(catalog.updatePlaylist).toHaveBeenCalledTimes(1);
@@ -513,10 +506,12 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
                 expect.objectContaining({ status: 'done', changed: true })
             );
             expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
+            expect(heard).toHaveLength(1);
 
             fail(new Error('the wait failed'));
             await flush();
             expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
+            expect(heard).toHaveLength(2);
 
             // Read in full, nothing changed: the day alone, told at once.
             answer({
@@ -528,7 +523,9 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
             });
             await flush();
             expect(never).not.toHaveBeenCalled();
-            expect(catalog.updatePlaylist).toHaveBeenLastCalledWith({
+            expect(heard[2]).toEqual({
+                playlistId: 'p',
+                changed: false,
                 updateDate: (quiet as { updateDate: number }).updateDate,
             });
             expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);

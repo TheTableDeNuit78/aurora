@@ -13,7 +13,9 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
     CatalogSheetService,
+    PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
+    PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import {
     DownloadsService,
@@ -85,6 +87,11 @@ class StubStalkerSeriesViewComponent {
 describe('StalkerCatalogDetailComponent provider presentation', () => {
     let fixture: ComponentFixture<StalkerCatalogDetailComponent>;
     const resolveVodPlayback = jest.fn();
+    const portalPlayer = {
+        isEmbeddedPlayer: jest.fn(() => true),
+        openResolvedPlayback: jest.fn(),
+        openExternalPlayback: jest.fn(),
+    };
     const contentType = signal<'vod' | 'series'>('vod');
     const catalogPlaylist = signal({ id: 'stalker-1' });
     const snackBar = { open: jest.fn() };
@@ -114,6 +121,7 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
             info: { name: 'Portal movie' },
         });
         resolveVodPlayback.mockReset();
+        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
         catalogPlaylist.set({ id: 'stalker-1' });
         snackBar.open.mockReset();
         refreshPositions.mockClear();
@@ -152,6 +160,14 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
                             .fn()
                             .mockResolvedValue(undefined),
                     },
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: portalPlayer,
+                },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
                 },
                 {
                     provide: PlaybackPositionRuntimeBridgeService,
@@ -226,31 +242,6 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
             catalogReturnId: 14,
         });
         expect(saveCatalogSimilarReturn).toHaveBeenCalledWith(14);
-    });
-
-    // 3R-LECTEURS-P18F-2-3: the movie plays in the app only — an MPV/VLC
-    // request from the sheet (its menu, or its inline player) starts nothing.
-    it('resolves and launches nothing for an MPV/VLC request from the sheet', async () => {
-        await fixture.whenStable();
-        const child = fixture.debugElement.query(
-            By.directive(StubVodDetailsComponent)
-        ).componentInstance as StubVodDetailsComponent;
-
-        child.externalPlayRequested.emit({
-            item: fixture.componentInstance.vodDetailsItem(),
-            player: 'mpv',
-            positionSeconds: null,
-        });
-        child.inlineExternalFallbackRequested.emit({
-            playback: { streamUrl: 'http://portal/42.mp4', title: 'x' },
-            player: 'vlc',
-            trackLaunch: jest.fn(),
-        });
-        await fixture.whenStable();
-
-        expect(resolveVodPlayback).not.toHaveBeenCalled();
-        expect(fixture.componentInstance.inlinePlayback()).toBeNull();
-        expect(snackBar.open).not.toHaveBeenCalled();
     });
 
     it('passes provider-only mode to the matching regular VOD', async () => {

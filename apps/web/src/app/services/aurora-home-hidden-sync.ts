@@ -1,10 +1,6 @@
 import {
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
-    type SourceServerRequest,
-    type SourceServerResponse,
-} from '@iptvnator/shared/interfaces';
-import {
     auroraHomeHiddenMarksOf,
     auroraHomeHiddenPass,
     auroraHomeHiddenWrite,
@@ -15,7 +11,9 @@ import {
     type AuroraHomeHiddenMarks,
     type AuroraHomeHiddenMemory,
     type AuroraHomeHiddenState,
-} from '@iptvnator/shared/interfaces/aurora-sync';
+    type SourceServerRequest,
+    type SourceServerResponse,
+} from '@iptvnator/shared/interfaces';
 
 /**
  * C277 b1 (Hugo, 1 Dec 2026 18:31), the phone's side: « Retirer de ton

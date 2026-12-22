@@ -62,6 +62,9 @@ export class VodMultiSourceController {
         this.sources().filter((source) => !source.isActive)
     );
 
+    /** The chip only appears when there is genuinely somewhere else to go. */
+    readonly hasAlternatives = computed(() => this.alternatives().length > 0);
+
     readonly alternativeCount = computed(() => this.alternatives().length);
 
     setSources(sources: VodSourceCandidate[], matchKind: VodSourceMatchKind) {
@@ -148,7 +151,9 @@ export class VodMultiSourceController {
     }
 
     findSource(sourceId: string): VodSourceCandidate | null {
-        return this._sources().find((source) => source.id === sourceId) ?? null;
+        return (
+            this._sources().find((source) => source.id === sourceId) ?? null
+        );
     }
 
     /**
@@ -172,6 +177,11 @@ export class VodMultiSourceController {
         }
 
         return [...untried].sort((a, b) => score(b) - score(a))[0];
+    }
+
+    /** True once every source has been attempted — time for an honest error. */
+    isExhausted(): boolean {
+        return this.pickFailoverTarget() === null;
     }
 }
 

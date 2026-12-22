@@ -85,6 +85,10 @@ describe('LayoutSlideDirective', () => {
         TestBed.tick();
     }
 
+    it('does not animate the first render', () => {
+        expect(animations).toEqual([]);
+    });
+
     it('slides a target from its previous position when the key changes', () => {
         left = 383;
         fixture.componentInstance.slideKey.set('single-pane');
@@ -109,8 +113,7 @@ describe('LayoutSlideDirective', () => {
         expect(target.style.getPropertyValue('--layout-slide-end')).toBe('');
     });
 
-    it('does not animate the first render, and records moves of other changes instead of sliding them', () => {
-        expect(animations).toEqual([]);
+    it('records moves of other changes instead of sliding them', () => {
         left = 120;
         fixture.componentInstance.recordKey.set(1);
         render();

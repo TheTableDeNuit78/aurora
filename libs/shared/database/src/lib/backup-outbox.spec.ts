@@ -283,53 +283,14 @@ describe('the backup outbox (3R-FIREBASE)', () => {
         // 12 for the first four kinds, 3 for the settings, 8 for the hidden
         // categories, the pinned sources and the EPG links (3R-FIREBASE-TOUT-PETIT),
         // 3 for the titles the listening read (3R-ECOUTE-TOUT), 3 for the link
-        // of each account deleted to its provider (C347 b), 3 for the lists of
-        // an M3U or Stalker account (3R-FIREBASE-M3U-FAVORI-RENVOIE-LISTE-F4).
+        // of each account deleted to its provider (C347 b).
         expect(out).toEqual({
             table: true,
-            triggers: 32,
+            triggers: 29,
             old: null,
             fresh: ['favorite', 'p1|movie|102', 'put'],
-            again: 32,
+            again: 29,
             left: ['favorite p1|movie|102'],
-        });
-    });
-
-    it('a start with the triggers already as the app writes them leaves the schema alone; a missing one comes back, one the app no longer has goes (3R-SAUVEGARDE-DECLENCHEURS-CHAQUE-LANCEMENT-F5)', () => {
-        const out = runOnSqlite<Record<string, unknown>>(`
-            const sqlite = new Database(':memory:');
-            sqlite.pragma('foreign_keys = ON');
-            const version = () => sqlite.pragma('schema_version', { simple: true });
-            const names = () => sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'backup_outbox_%' ORDER BY name").all().map((row) => row.name);
-            hooks.createTables(sqlite);
-            hooks.runMigrations(sqlite);
-            const laid = names();
-            const first = version();
-            // The next starts: before, every trigger dropped and made again (29 then: +58).
-            hooks.runMigrations(sqlite);
-            outbox.ensureBackupOutbox(sqlite);
-            out.again = version() - first;
-            // A migration that rebuilt a table dropped one; an older app left
-            // one under a name the app no longer has.
-            sqlite.exec('DROP TRIGGER backup_outbox_playlists_ad; CREATE TRIGGER backup_outbox_old_name AFTER INSERT ON favorites BEGIN SELECT 1; END');
-            const broken = version();
-            outbox.ensureBackupOutbox(sqlite);
-            out.mended = version() - broken;
-            out.same = JSON.stringify(names()) === JSON.stringify(laid);
-            out.count = laid.length;
-            sqlite.exec("INSERT INTO playlists (id, name, type) VALUES ('p1', 'Compte 1', 'xtream')");
-            sqlite.exec('DELETE FROM backup_outbox');
-            sqlite.exec("DELETE FROM playlists WHERE id = 'p1'");
-            out.deleted = marks(sqlite).map((m) => m[0] + ' ' + m[1] + ' ' + m[2]);
-        `);
-        // Mended: the missing one made, the old one dropped — two changes, the
-        // 31 others left alone.
-        expect(out).toEqual({
-            again: 0,
-            mended: 2,
-            same: true,
-            count: 32,
-            deleted: ['account p1 delete'],
         });
     });
 });

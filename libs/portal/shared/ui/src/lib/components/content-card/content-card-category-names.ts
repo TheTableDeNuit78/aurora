@@ -5,27 +5,6 @@ import {
     AccountCategoryNamesService,
     categoryNamesListing,
 } from '@iptvnator/portal/shared/util';
-import {
-    categoryLanguageShown,
-    channelNameWithoutFrames,
-    titleDisplay,
-} from '@iptvnator/shared/interfaces';
-
-/**
- * A film's or series' name as Films writes it (`gridCardLabels`), as the
- * old search and favourite cards did (`MediaCard.tsx:318`, `TitreMedia
- * avecLangue={false}`): « FR - Dune (2021) » is « Dune (2021) » under a
- * poster framed « FR » (seen by the 5 in global search on 22 Nov 2026 at
- * 00:09). A channel keeps its name, its prefix written Direct's way, but
- * not the provider's frames (idea 7, C104 A: « FR - TF1 FHD ◉ » reads
- * « FR - TF1 FHD », as its tile in Direct). One rule for the cards and for
- * the History's rows.
- */
-export function shownCardName(title: string, type: string | undefined): string {
-    if (type === 'live') return channelNameWithoutFrames(title);
-    if (type !== 'movie' && type !== 'series') return title;
-    return titleDisplay(title).cardName || title;
-}
 
 /**
  * D1202 on the cards of the global search and the favourites (seen by the 5
@@ -66,23 +45,5 @@ export class ContentCardCategoryNames {
         const listing = this.listings().get(account);
         if (listing === undefined) return null;
         return this.categories.names(account, listing, kind)?.get(id) ?? null;
-    }
-
-    /**
-     * The language a film's or series' name tells, else the one its category
-     * names — the category read only then, as the old card asked « alors
-     * seulement » (`MediaCard.tsx:72-80`; Films' `gridCardLabels`, D1202).
-     */
-    language(
-        title: string,
-        type: string | undefined,
-        account: string | null | undefined,
-        category: string | number | null | undefined
-    ): string | null {
-        if (type !== 'movie' && type !== 'series') return null;
-        return (
-            titleDisplay(title).language ||
-            categoryLanguageShown(this.name(account, type, category))
-        );
     }
 }
