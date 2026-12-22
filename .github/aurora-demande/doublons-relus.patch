@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts
+@@ -295,7 +295,7 @@ export const duplicateKeyOf = (item: XtreamSelectionItem): string => {
+     let key = duplicateKeys.get(item);
+     if (key === undefined) {
+         key = duplicateTitleKey(titleOf(item));
+-        duplicateKeys.set(item, key);
++        
+     }
+     return key;
+ };

@@ -352,9 +352,9 @@
         gap: 14px 10px;
     }
 
-    // `.carte-role`: the poster, its name, its grey line, then whether the
-    // IPTV has it, 6 px apart; 112 px in the row, its column's width in the
-    // grid. No lift: a touch would leave it lifted.
+    // `.carte-role`: the poster, its grey line, then whether the IPTV has
+    // it, 6 px apart; 112 px in the row, its column's width in the grid. No
+    // lift: a touch would leave it lifted.
     .actor-card {
         display: grid;
         align-content: start;
@@ -388,7 +388,7 @@
         aspect-ratio: 2 / 3;
     }
 
-    // Without an image, the PC's drawn poster and its name.
+    // `.affiche-titre`: the name on a drawn poster.
     .actor-card__name {
         display: -webkit-box;
         right: 10px;
@@ -423,26 +423,21 @@
         }
     }
 
-    // The name UNDER the poster, as the PC and the phone's other posters
-    // (C265 A; Hugo, 1 Dec 2026 at 12:29, #1496: « Le choix 265A » — « titre
-    // dessous […] sur toutes les pages des maquettes »): `.affiche-titre`,
-    // 13 px on two lines, 6 px under the poster and over its grey line.
+    // The mock-up names the title on its poster: the line under it is for
+    // the screen reader only (the button's name).
     .actor-card__meta {
-        display: grid;
-        gap: 6px;
+        position: relative;
         width: auto;
         margin-top: 0;
     }
 
     .actor-card__title {
-        display: -webkit-box;
-        overflow-wrap: anywhere;
-        font-size: 13px;
-        font-weight: 400;
-        line-height: 1.35;
-        white-space: normal;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
     }
 
     // `.carte-sous`
@@ -504,16 +499,11 @@
         }
     }
 
-    // `.carte-role.absente`: the poster at 0.45, its name and its line as
-    // the others'.
+    // `.carte-role.absente`: the poster at 0.45, its line still grey.
     .actor-card--off {
         .actor-card__poster {
             filter: none;
             opacity: 0.45;
-        }
-
-        .actor-card__title {
-            color: var(--actor-ink);
         }
 
         .actor-card__sub {

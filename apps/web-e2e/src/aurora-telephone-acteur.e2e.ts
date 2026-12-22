@@ -15,12 +15,8 @@ import {
  * la barre posée dessus ; le portrait 104 px chevauche son pied, « Distribution
  * de… », la carrière et le nom calés à côté de lui ; puis les puces, la
  * biographie, « Dans ton IPTV » en rangée jusqu'aux bords et toute la
- * filmographie en grille de trois, le nom de chaque titre sous son affiche
- * (C265 A). Le PC ne change pas (Hugo, 7 déc. 2026 à 19:53, #2170 : « fait les
- * autres ecrans de telephone »).
- *
- * Capture (`CAPTURE_DIR`, `CAPTURE_TAG`) :
- * 3R-TEL-ACTEUR-NOM-SOUS-AFFICHE-F6-<tag>.png, la rangée « Dans ton IPTV ».
+ * filmographie en grille de trois. Le PC ne change pas (Hugo, 7 déc. 2026 à
+ * 19:53, #2170 : « fait les autres ecrans de telephone »).
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium --grep @telephone`.
  */
@@ -170,17 +166,6 @@ async function boite(locator: Locator) {
     return b;
 }
 
-/** La capture de la case (avant : sur l'ancien code ; après : le neuf). */
-async function capture(page: Page, rangee: Locator): Promise<void> {
-    const dir = process.env['CAPTURE_DIR'];
-    if (!dir) return;
-    const tag = process.env['CAPTURE_TAG'] ?? 'apres';
-    await rangee.scrollIntoViewIfNeeded();
-    await page.screenshot({
-        path: `${dir}/3R-TEL-ACTEUR-NOM-SOUS-AFFICHE-F6-${tag}.png`,
-    });
-}
-
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
 
 test.beforeEach(async ({ page, request }) => {
@@ -295,7 +280,6 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
             // la marge, jusqu'au bord de l'écran ; « ▶ Lire » 32 px sur la
             // carte ; la rangée ne redit pas « Dans ton IPTV » sur chacune.
             const rangee = vue.locator('.actor-view__row--iptv');
-            await capture(page, rangee);
             const rang = await boite(rangee.locator('.actor-view__cards'));
             expect(rang).toMatchObject({ x: 0, width: 390 });
             const cartes = rangee.locator('.actor-card');
@@ -312,24 +296,15 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
             await expect(
                 rangee.locator('.actor-card__iptv').first()
             ).toBeHidden();
-            // Le nom SOUS l'affiche, à 6 px, comme le PC (C265 A,
-            // 3R-TEL-ACTEUR-NOM-SOUS-AFFICHE-F6), et la ligne grise dessous.
+            // Le titre n'est plus écrit sous l'affiche, mais le bouton garde son
+            // nom pour le lecteur d'écran.
             await expect(
                 cartes.first().locator('.actor-card__open')
             ).toHaveAccessibleName(/Black Harbor/);
-            const titre = cartes.first().locator('.actor-card__title');
-            await expect(titre).toHaveText('Black Harbor');
-            await expect(titre).toHaveCSS('font-size', '13px');
-            const affiche = await boite(
-                cartes.first().locator('.actor-card__poster')
-            );
-            const t = await boite(titre);
-            expect(t).toMatchObject({ x: 16, width: 112 });
-            expect(Math.round(t.y - (affiche.y + affiche.height))).toBe(6);
-            const grise = await boite(
-                cartes.first().locator('.actor-card__sub')
-            );
-            expect(Math.round(grise.y - (t.y + t.height))).toBe(6);
+            expect(
+                (await boite(cartes.first().locator('.actor-card__title')))
+                    .width
+            ).toBeLessThanOrEqual(1);
 
             // La filmographie : trois colonnes, 10 px entre elles ; les pastilles
             // de la maquette sur leur ligne (34 px) ; un titre absent à 0,45.

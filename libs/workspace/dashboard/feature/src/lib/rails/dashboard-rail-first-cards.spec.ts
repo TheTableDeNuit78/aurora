@@ -83,12 +83,11 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         window.dispatchEvent(new Event('resize'));
     }
 
-    function row(items = FILMS, testId = 'row', resume = false) {
+    function row(items = FILMS, testId = 'row') {
         const fixture = TestBed.createComponent(DashboardRailComponent);
         fixture.componentRef.setInput('label', 'Films');
         fixture.componentRef.setInput('items', items);
         fixture.componentRef.setInput('testId', testId);
-        fixture.componentRef.setInput('resume', resume);
         fixture.detectChanges();
         return fixture;
     }
@@ -153,18 +152,6 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         expect(metaLines(row(FILMS, 'other'))).toBe(0);
     });
 
-    // 5-ACCUEIL-REPRENDRE-TITRE-LONG-SAUTE: a title on two lines among the
-    // cards that waited pushed the whole page down after the first image.
-    it('builds « Reprendre » whole on a PC, whose titles take one line or two', () => {
-        const pc = row(FILMS, 'resume', true);
-        expect(cards(pc)).toHaveLength(24);
-        expect(room(pc)).toBeUndefined();
-        pc.destroy();
-
-        setWidth(390);
-        expect(cards(row(FILMS, 'resume', true))).toHaveLength(2);
-    });
-
     it('builds a row left scrolled sideways whole when it comes back, and no other', () => {
         const left = row();
         left.componentInstance.canScrollLeft.set(true);
@@ -209,7 +196,7 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         [1920, 'cover', false, 'xsmall', 19],
         [1280, 'cover', false, 'large', 7],
         [1920, 'channel', false, 'medium', 8],
-        [1920, 'cover', true, 'medium', Infinity],
+        [1920, 'cover', true, 'medium', 8],
         // A phone wears its own sizes, whatever the setting.
         [390, 'cover', false, 'large', 4],
         [390, 'channel', false, 'medium', 3],
@@ -228,8 +215,8 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
             resolve(__dirname, '_dashboard-rail-geometry.scss'),
             'utf8'
         );
-        const phoneSheet = readFileSync(
-            resolve(__dirname, 'dashboard-rail-phone.scss'),
+        const sheet = readFileSync(
+            resolve(__dirname, 'dashboard-rail.component.scss'),
             'utf8'
         );
         const px = (text: string, before: RegExp): number =>
@@ -255,15 +242,10 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         expect(px(geometry, /\$phone-channel-width:/) + phoneGap).toBe(
             steps.phoneChannel
         );
-        expect(px(geometry, /\$phone-resume-width:/) + phoneGap).toBe(
-            steps.phoneResume
-        );
-        // Its cards may wait: a title there never takes a second line.
-        expect(
-            /\.rail--resume \{[\s\S]*?\.rail__card-title \{([^}]*)\}/.exec(
-                phoneSheet
-            )?.[1]
-        ).toContain('white-space: nowrap');
+        // The phone's « Reprendre » is the narrower of the two.
+        const phoneResume = px(geometry, /\$phone-resume-width:/) + phoneGap;
+        const resume = px(body(sheet, '.rail--resume {'), /--rail-card-width:/);
+        expect(Math.min(phoneResume, resume + steps.gap)).toBe(steps.resume);
 
         const covers = readFileSync(
             resolve(

@@ -1,0 +1,11 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -186,7 +186,6 @@ export function createGridRows<T extends object>(
+         const seen = readGridRows(host, grid);
+         if (!seen) {
+             // Hidden before its first measure; hidden later, it stays as is.
+-            if (!layout()) whole.set(true);
+             return null;
+         }
+         const { look, columns } = seen.layout;

@@ -33,7 +33,6 @@ import {
     playlistDisplayLabel,
 } from '@iptvnator/shared/interfaces';
 import { XTREAM_CATALOG_SORT_STATE } from '../xtream-catalog-facade.service';
-import { newTitlesFirstCards } from './new-titles-first-cards';
 import {
     loadXtreamNewTitles,
     type XtreamNewTitleCard,
@@ -95,10 +94,11 @@ export class XtreamNewTitlesPageComponent {
     protected readonly both = computed(
         () => this.movies().length > 0 && this.series().length > 0
     );
-    /** The cards of the chosen chip built so far: the window's first. */
-    protected readonly built = newTitlesFirstCards(
-        computed(() => (this.kind() === 'series' ? [] : this.movies())),
-        computed(() => (this.kind() === 'movies' ? [] : this.series()))
+    protected readonly showMovies = computed(
+        () => this.movies().length > 0 && this.kind() !== 'series'
+    );
+    protected readonly showSeries = computed(
+        () => this.series().length > 0 && this.kind() !== 'movies'
     );
 
     /** « Arrivés sur « s » à la mise à jour de 21:14 ». */

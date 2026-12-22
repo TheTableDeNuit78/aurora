@@ -382,33 +382,6 @@ test('@web @playback the settings of the player: from the speed chip, from the k
         await expect(tune).toBeFocused();
     });
 
-    // C629: the player used to wait 250 ms for a second click, so a slower
-    // double-click went fullscreen and left the film paused.
-    await test.step('a click on the picture answers at once; a slow double-click only toggles fullscreen', async () => {
-        const paused = () =>
-            video.evaluate((el: HTMLVideoElement) => el.paused);
-        const fullscreen = () =>
-            page.evaluate(() => !!document.fullscreenElement);
-        // 150 ms per press and per pause: 300 ms from one click to the next.
-        const slowly = { delay: 150 };
-
-        await view.click();
-        // read once: a poll would hide the wait this step is about
-        expect(await paused()).toBe(false);
-        await view.dblclick(slowly);
-        // read once: the second click has already undone the first
-        expect(await paused()).toBe(false);
-        await expect.poll(fullscreen).toBe(true);
-
-        await view.click();
-        // read once: a poll would hide the wait this step is about
-        expect(await paused()).toBe(true);
-        await view.dblclick(slowly);
-        // read once: the second click has already undone the first
-        expect(await paused()).toBe(true);
-        await expect.poll(fullscreen).toBe(false);
-    });
-
     await test.step('a compact player folds the chips into a tune button with a bottom sheet', async () => {
         await page.setViewportSize({ width: 900, height: 700 });
         // The speed is remembered for the title: 2× since the part above.

@@ -1,0 +1,11 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-keeper.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-keeper.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-keeper.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-keeper.ts
+@@ -105,7 +105,6 @@ export function createGridTopTitleKeeper(
+             return grid ? gridTopTitleAnchor(host, grid, topCard(grid)) : null;
+         },
+         restore(anchor) {
+-            rows().showKey(anchor.key);
+             const grid = host.querySelector<HTMLElement>('.grid-list__grid');
+             const card = grid ? restoreGridTopTitle(host, grid, anchor) : null;
+             if (!card) return false;

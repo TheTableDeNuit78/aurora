@@ -1,0 +1,11 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+@@ -478,7 +478,6 @@ export class GridListComponent {
+     );
+ 
+     restoreScrollPosition(top: number): void {
+-        this.gridWindow.prepare(top);
+         this.host.scrollTo({ top });
+         this.gridWindow.synchronize();
+     }

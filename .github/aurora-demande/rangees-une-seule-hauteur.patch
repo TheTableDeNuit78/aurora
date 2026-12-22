@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -113,7 +113,7 @@ export class GridRowHeights {
+ 
+     of(look: string, row: string): number {
+         return (
+-            this.heights.get(`${look}|${row}`) ?? this.tallest.get(look) ?? 0
++            this.tallest.get(look) ?? 0
+         );
+     }
+ }

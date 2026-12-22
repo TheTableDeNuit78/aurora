@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -268,7 +268,7 @@ export function createGridRows<T extends object>(
+             const all = tops();
+             const row = gridRowAt(all, y);
+             layout.set(seen);
+-            if (y > 0) bring(row * before.columns, y - all[row]);
++            if (y > 0) draw();
+             else {
+                 scrollTop.set(host.scrollTop);
+                 draw();

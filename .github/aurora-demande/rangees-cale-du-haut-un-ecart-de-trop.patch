@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -192,7 +192,7 @@ export function gridSpacers(
+ ): { readonly topPx: number; readonly bottomPx: number } {
+     const rows = tops.length - 1;
+     return {
+-        topPx: start > 0 ? tops[start] - gap : 0,
++        topPx: start > 0 ? tops[start] : 0,
+         bottomPx: end < rows ? tops[rows] - gap - tops[end] : 0,
+     };
+ }

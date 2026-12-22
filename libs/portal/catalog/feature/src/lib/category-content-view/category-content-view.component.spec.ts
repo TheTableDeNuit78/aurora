@@ -38,6 +38,7 @@ import { registerFeaturedCases } from './testing/category-featured.cases';
 import { registerPositionsLoadCases } from './testing/category-positions-load.cases';
 import { registerInfiniteScrollCases } from './testing/category-infinite-scroll.cases';
 import { registerDetailLeaveCases } from './testing/category-detail-leave.cases';
+import { registerListBackCases } from './testing/category-list-back.cases';
 import { registerPageEntranceCases } from './testing/category-page-entrance.cases';
 import { SettingsStore } from '@iptvnator/services';
 import { createFakeCoverSizeSettings } from './testing/category-catalog-pills.cases';
@@ -1162,6 +1163,11 @@ describe('CategoryContentViewComponent', () => {
         queryParamMap$,
     });
     registerDetailLeaveCases({
+        getFixture: () => fixture,
+        catalog,
+        isPaginatedContentLoading,
+    });
+    registerListBackCases({
         getFixture: () => fixture,
         catalog,
         isPaginatedContentLoading,
