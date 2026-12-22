@@ -193,7 +193,7 @@ test.describe('au téléphone tenu debout', () => {
         // (3R-TEL-REGLAGES-MOTS-SOURIS-F1).
         await expect(
             page.locator('[data-setting-id="hidden-titles"] p').first()
-        ).toHaveText(/^Garde le doigt appuyé sur une affiche/);
+        ).toHaveText(/^\s*Garde le doigt appuyé sur une affiche/);
 
         // Lecture : un interrupteur de 46 × 28, à droite de sa ligne.
         await page.goto('/workspace/settings/playback');

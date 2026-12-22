@@ -108,10 +108,12 @@ export interface PlayerUpNextItem {
  * The subtitles inside a film the element plays as it is (C301 step 2):
  * Electron's <video> sees none, so the menu offers to read them through the
  * audio relay. `offer`: a line to ask; `loading`: asked, the list not there
- * yet; `none`: the film has none; `failed`: the relay could not take the
- * film (the line stays, to ask again).
+ * yet; `none`: the film has none; `pictures`: only picture ones (PGS, DVD),
+ * which the relay cannot turn into text; `failed`: the relay could not take
+ * the film (the line stays, to ask again).
  */
-export type PlayerFilmSubtitlesState = 'offer' | 'loading' | 'none' | 'failed';
+export type PlayerFilmSubtitlesState =
+    'offer' | 'loading' | 'none' | 'pictures' | 'failed';
 
 export interface PlayerPreset<T> {
     value: T;

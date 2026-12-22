@@ -8,7 +8,6 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import { Router } from '@angular/router';
 import { Actions } from '@ngrx/effects';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -208,28 +207,38 @@ describe('AppComponent', () => {
         }
     );
 
-    it("shows the TV's bar in the desktop app and on the phone joined to the PC, never on a page joined to nothing (C249 b)", async () => {
+    // Who gets it, the PC, the phone, a page joined to nothing (C249 b):
+    // services/tv-bar-watch.spec.ts.
+    it('carries no TV bar at the start: it comes once the TV plays (5-LANCEMENT-COMPTEURS-REMONTES-F2)', async () => {
+        const host = window as { electron?: unknown };
+        const before = host.electron;
+        let tell: (status: { state: string }) => void = () => undefined;
+        host.electron = {
+            ...(before as object | undefined),
+            castState: async () => null,
+            onCastStatus: (listener: typeof tell) => {
+                tell = listener;
+                return () => undefined;
+            },
+        };
         try {
-            Object.assign(runtimeCapabilities, { isElectron: true });
-            expect(component.showsTvBar).toBe(true);
+            const started = TestBed.createComponent(AppComponent);
+            const bar = () =>
+                (started.nativeElement as HTMLElement).querySelector(
+                    'app-tv-cast-bar'
+                );
+            started.detectChanges();
+            await started.whenStable();
+            expect(bar()).toBeNull();
 
-            Object.assign(runtimeCapabilities, { isElectron: false });
-            localStorage.removeItem('iptvnator:source-server');
-            await prepareSourceConnection();
-            expect(component.showsTvBar).toBe(false);
-
-            localStorage.setItem(
-                'iptvnator:source-server',
-                JSON.stringify({
-                    apiUrl: 'http://192.168.1.28:3000/api',
-                    instanceId: 'pc-1',
-                })
-            );
-            await prepareSourceConnection();
-            expect(component.showsTvBar).toBe(true);
+            tell({ state: 'playing' });
+            started.detectChanges();
+            await started.whenStable();
+            started.detectChanges();
+            expect(bar()).not.toBeNull();
+            started.destroy();
         } finally {
-            localStorage.removeItem('iptvnator:source-server');
-            await prepareSourceConnection();
+            host.electron = before;
         }
     });
 

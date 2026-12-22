@@ -407,4 +407,20 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         expiryDate: '2099-12-31',
         vodDetailsFixture: 'empty-then-full',
     },
+    // The default account (user1), whose films are films: the others redirect
+    // theirs to an HLS list, text the app no longer keeps as a film
+    // (3R-TELECHARGEMENT-PAGE-A-LA-PLACE-DU-FILM-F5).
+    'vraisfilms:vraisfilms': {
+        name: 'default-real-films',
+        description:
+            'The default portal, its films served as video/mp4 bytes — a film downloaded from its sheet',
+        seed: 1001,
+        categoryCount: { live: 8, vod: 8, series: 8 },
+        itemsPerCategory: 40,
+        seasonsPerSeries: 3,
+        episodesPerSeason: 8,
+        accountStatus: 'Active',
+        expiryDate: '2099-12-31',
+        downloadStreamFixture: 'local-media',
+    },
 };

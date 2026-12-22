@@ -20,6 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
@@ -85,6 +86,7 @@ interface FilteredGroupView {
         MenuItemRadioDirective,
         ResizableDirective,
         ScrollingModule,
+        OnTouchPipe,
         TranslatePipe,
     ],
 })

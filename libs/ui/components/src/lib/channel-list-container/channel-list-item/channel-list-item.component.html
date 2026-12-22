@@ -108,9 +108,6 @@
                 <button
                     mat-icon-button
                     class="favorite-button"
-                    [class.slot-empty]="isFavorite() === null"
-                    [disabled]="isFavorite() === null"
-                    [attr.aria-hidden]="isFavorite() === null || null"
                     [matTooltip]="
                         (isFavorite()
                             ? 'CHANNELS.REMOVE_FAVORITE'

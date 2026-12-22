@@ -67,10 +67,7 @@ import {
     setupCollectionViewStateSync,
 } from './unified-collection-history';
 import { createCollectionModeLabels } from './unified-collection-labels';
-import {
-    createCollectionSources,
-    setupCollectionLoad,
-} from './unified-collection-load';
+import { setupCollectionLoad } from './unified-collection-load';
 import { setupHistoryClearPhoneAction } from './unified-collection-phone-bar';
 import { createCollectionRowActions } from './unified-collection-row-actions';
 import { createCollectionScopeState } from './unified-collection-scope';
@@ -170,7 +167,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly allItems = this.data.allItems;
     /** The rows the tabs show: "Show French content only" (C56 B, C142 a). */
     readonly visibleItems = frenchOnlyCollectionItems(this.allItems);
-    readonly shownHearts = this.data.shownHearts;
+    readonly favoriteUidSet = this.data.favoriteUidSet;
     readonly skeletonCards = Array.from({ length: 8 }, (_, i) => i);
     readonly pendingAutoOpenLiveItem = signal(
         getOpenLiveCollectionItemState(window.history.state)
@@ -256,7 +253,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly isSidebarCollapsed = this.liveSidebar.isCollapsedFor('collection');
     readonly showSidebarToggle = this.favorites.liveTabShown;
 
-    private readonly sources = createCollectionSources(this.mode);
     private readonly loadEffect = setupCollectionLoad({
         mode: this.mode,
         portalType: this.portalType,
@@ -360,7 +356,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             isCollectionSidebarShortcut(event, this.hostElement.nativeElement)
         ) {
             event.preventDefault();
-            this.toggleSidebar();
+            if (!event.repeat) this.toggleSidebar();
         }
     }
 
@@ -433,14 +429,11 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private async loadData(
         params: CollectionLoadRequest & { mode: CollectionMode }
     ): Promise<void> {
-        const request = { ...params, sources: this.sources() };
-        // The last visit's rows first, read again behind.
-        this.settleRows(this.data.showLastVisit(request));
-        this.settleRows(await this.data.load(request));
-    }
+        const items = await this.data.load(params);
+        if (!items) {
+            return;
+        }
 
-    private settleRows(items: UnifiedCollectionItem[] | null): void {
-        if (!items) return;
         this.autoSelectContentType();
         if (
             this.pendingAutoOpenLiveItem() &&

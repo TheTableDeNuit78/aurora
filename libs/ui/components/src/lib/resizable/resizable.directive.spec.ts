@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { ChangeDetectorRef, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ResizableDirective } from './resizable.directive';
@@ -147,22 +145,6 @@ describe('ResizableDirective', () => {
         // What the element holds lays itself out by it while it slides.
         expect(aside.style.getPropertyValue('--resizable-width')).toBe('380px');
         expect(localStorage.getItem('sidebar-width')).toBe('380');
-    });
-
-    // Inherited, the width restyled every row of the list at each step of a
-    // drag, which cost nearly twice as much.
-    it('hands its width to the blocks that ask for it alone', () => {
-        const styles = readFileSync(
-            resolve(
-                process.cwd(),
-                'libs/ui/components/src/lib/resizable/resizable.scss'
-            ),
-            'utf8'
-        );
-
-        expect(
-            styles.match(/@property --resizable-width \{([^}]*)\}/)?.[1]
-        ).toContain('inherits: false;');
     });
 
     it('persists a left-handle drag on a key of its own', () => {

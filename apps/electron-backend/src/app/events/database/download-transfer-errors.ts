@@ -35,6 +35,26 @@ export class InterruptedTransferError extends Error {
 }
 
 /**
+ * The request that continues a partial got no film: the provider refused it
+ * (account full, forbidden, unknown for now), or no answer could be read. That
+ * says nothing about the bytes on the disk, so they stay for a later retry.
+ */
+export class RefusedTransferError extends Error {
+    constructor(
+        readonly progress: TransferProgress,
+        cause: unknown
+    ) {
+        const status = (cause as { response?: { status?: number } })?.response
+            ?.status;
+        super(
+            status === undefined
+                ? describeError(cause)
+                : `DOWNLOAD_REFUSED (${status}): Retry to continue from the saved partial file`
+        );
+    }
+}
+
+/**
  * Mid-transfer codes plus connection-establishment failures: a reconnect
  * attempt against a rebooting host fails before any response, and deleting
  * a multi-gigabyte partial over that would be data loss, not cleanup.
@@ -62,6 +82,45 @@ export function getNetworkErrorCode(error: unknown): string {
 
 export function isRetainableNetworkCode(code: string): boolean {
     return RETAINABLE_NETWORK_ERROR_CODES.has(code);
+}
+
+/**
+ * What the list says of a download that kept nothing. A provider out of reach
+ * is told by its code: Node's own words give its address away.
+ */
+export function describeFailure(error: unknown): string {
+    const networkCode = getNetworkErrorCode(error);
+    return isRetainableNetworkCode(networkCode)
+        ? `DOWNLOAD_UNREACHABLE (${networkCode}): Check the connection, then Retry`
+        : describeError(error);
+}
+
+/**
+ * Null when nothing was on the disk yet, or when the network failed before any
+ * answer: an interruption, which {@link toRetainedInterruption} keeps.
+ */
+export function toRefusedTransfer(
+    error: unknown,
+    retainedBytes: number,
+    totalBytes: number | null | undefined
+): RefusedTransferError | null {
+    if (
+        retainedBytes === 0 ||
+        isRetainableNetworkCode(getNetworkErrorCode(error))
+    ) {
+        return null;
+    }
+    return new RefusedTransferError(
+        {
+            bytesDownloaded: retainedBytes,
+            // Never N/N: the completed-partial shortcut would finalize it.
+            totalBytes:
+                totalBytes != null && retainedBytes < totalBytes
+                    ? totalBytes
+                    : null,
+        },
+        error
+    );
 }
 
 export type RangeNotSatisfiableAction = 'complete' | 'restart' | 'retain';

@@ -10,7 +10,7 @@
 //   formes  : prettier, eslint et les types de ces fichiers.
 // Codes : 0 tout juste ; 1 un rouge ; 2 une panne (pas joué, pas lancé). Une chose pas jouée n'est jamais dite verte.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -119,7 +119,19 @@ export function jugerFausse(x, r, fin = '') {
 const RACINE = process.cwd();
 const TMP = () => (TMP.d ??= mkdtempSync(path.join(process.env.RUNNER_TEMP || tmpdir(), 'petits-')));
 let rang = 0;
-const queue = (t) => t.split('\n').filter((l) => l.trim()).slice(-6).join(' | ').slice(0, 700);
+/** La 1re ligne d'erreur, puis la fin : la fin seule n'était que la pile (run 51138014009). */
+const queue = (t) => {
+    const l = t.split('\n').filter((x) => x.trim());
+    const erreur = l.find((x) => /^\s*(\w*Error|error)\b.*:/.test(x));
+    return [...(erreur && !l.slice(-6).includes(erreur) ? [erreur.trim().slice(0, 300), '…'] : []), ...l.slice(-6)].join(' | ').slice(0, 700);
+};
+/** Le détail d'un essai tombé porte les objets comparés : circulaires, jest ne peut pas les écrire et ne rend plus rien. Le message reste. */
+const SANS_DETAIL = 'module.exports = (r) => { for (const t of r.testResults) for (const a of t.testResults) a.failureDetails = []; return r; };\n';
+const sansDetail = () => {
+    const f = path.join(TMP(), 'sans-detail.cjs');
+    if (!existsSync(f)) writeFileSync(f, SANS_DETAIL);
+    return f;
+};
 
 /** Joue ces fichiers d'essais, config par config ; rend { r, fin } (fin : la fin de la sortie d'un jest sans résultat). */
 function jouer(specs) {
@@ -144,7 +156,7 @@ function jouer(specs) {
         const l = lancer(
             `${conf} : ${siens.map(base).join(', ')}`.slice(0, 300),
             process.execPath,
-            ['node_modules/jest/bin/jest.js', '-c', conf, '--ci', '--forceExit', '--json', `--outputFile=${json}`, '--runTestsByPath', ...siens],
+            ['node_modules/jest/bin/jest.js', '-c', conf, '--ci', '--forceExit', '--json', `--outputFile=${json}`, `--testResultsProcessor=${sansDetail()}`, '--runTestsByPath', ...siens],
             { env: enModules(conf) ? { ...env, NODE_OPTIONS: '--experimental-vm-modules' } : env, timeout: 15 * 60_000 }
         );
         if (existsSync(json)) for (const [f, x] of lire(JSON.parse(readFileSync(json, 'utf8')), RACINE)) r.set(f, x);
@@ -217,31 +229,69 @@ export function typesDe(fichiers, existe = existsSync) {
     }
     return [...r].sort();
 }
-const COMPILES = { tsc: ['node_modules/typescript/bin/tsc', '--pretty', 'false'], ngc: ['node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js'] };
+/** Les fichiers d'un programme, dits par tsc (--listFiles), et le reste de sa sortie. */
+export function lusPar(texte, racine) {
+    const r = racine.split(path.sep).join('/').replace(/\/$/, '');
+    const lus = new Set();
+    const reste = [];
+    for (const l of texte.split('\n')) {
+        const f = l.trim();
+        if (!/^([A-Za-z]:)?\/.*\.([cm]?[jt]sx?|json)$/.test(f)) reste.push(l);
+        else if (f.toLowerCase().startsWith(`${r.toLowerCase()}/`)) lus.add(f.slice(r.length + 1));
+    }
+    return { lus, reste: reste.join('\n') };
+}
+const COMPILES = { tsc: ['node_modules/typescript/bin/tsc', '--pretty', 'false'], liste: ['node_modules/typescript/bin/tsc'], ngc: ['node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js'] };
 async function formeTypes(fichiers) {
     const confs = typesDe(fichiers);
     if (!confs.length) return { etat: 'vert', dit: 'types : aucun fichier .ts ni .html' };
     const file = [...confs];
     const rates = [];
+    const lus = new Set();
     const un = (conf) => new Promise((fini) => {
         let texte = '';
         const [par, projet] = conf.split(' ');
         const [prog, ...options] = COMPILES[par];
-        const p = spawn(process.execPath, [prog, '-p', projet, '--noEmit', ...options]);
+        const liste = par === 'liste';
+        const p = spawn(process.execPath, [prog, '-p', projet, ...(liste ? ['--listFilesOnly'] : ['--noEmit', ...(par === 'tsc' ? ['--listFiles'] : [])]), ...options]);
         for (const s of [p.stdout, p.stderr]) s.on('data', (d) => (texte += d));
         p.on('close', (code) => {
             // eslint-disable-next-line no-control-regex
             texte = texte.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
-            console.log(`${conf} : code ${code}\n${texte}`);
+            const l = lusPar(texte, RACINE);
+            for (const f of l.lus) lus.add(f);
+            texte = l.reste;
+            console.log(`${conf} : code ${code}, ${l.lus.size} fichier(s) à nous\n${texte}`);
             if (code !== 0) rates.push({ conf, code, erreurs: texte.split('\n').filter((l) => /error (TS|NG)-?\d+/.test(l)).map((l) => l.trim().slice(0, 300)), texte });
             fini();
         });
     });
     await Promise.all([0, 1, 2].map(async () => { while (file.length) await un(file.shift()); }));
+    // ngc ne dit pas ce qu'il lit : tsc le dit à sa place, sans rien juger, pour les fichiers qu'aucun autre n'a lus
+    const pasLus = () => fichiers.filter((f) => f.endsWith('.ts') && !lus.has(f));
+    if (pasLus().length && confs.some((c) => c.startsWith('ngc '))) await un('liste apps/web/tsconfig.app.json');
+    const seuls = pasLus();
+    if (seuls.length && !rates.length) return { etat: 'panne', dit: `types : PAS JUGÉ, aucun programme ne lit ${seuls.join(', ')} (personne ne l'importe)` };
     if (!rates.length) return { etat: 'vert', dit: `types : ${confs.length} programme(s) justes — ${confs.join(', ')}` };
     const muet = rates.find((x) => !x.erreurs.length);
     if (muet) return { etat: 'panne', dit: `types : ${muet.conf} n'a pas pu juger (code ${muet.code}) ${queue(muet.texte)}` };
-    return { etat: 'rouge', dit: `types : ${rates.map((x) => `${x.conf}, ${x.erreurs.length} erreur(s)`).join(' ; ')}${[...new Set(rates.flatMap((x) => x.erreurs))].slice(0, 20).map((e) => `\n    ${e}`).join('')}` };
+    return { etat: 'rouge', dit: `types : ${rates.map((x) => `${x.conf}, ${x.erreurs.length} erreur(s)`).join(' ; ')}${[...new Set(rates.flatMap((x) => x.erreurs))].slice(0, 20).map((e) => `\n    ${e}`).join('')}${seuls.length ? `\n    et aucun programme ne lit ${seuls.join(', ')}` : ''}` };
+}
+
+/** GitHub coupe un message à 4 096 caractères : un jugement ne se coupe pas en deux, chaque paquet tient dans le sien. */
+export function paquets(jugements, max = 3900) {
+    const r = [];
+    for (const etat of ['vert', 'rouge', 'panne']) {
+        let taille = Infinity;
+        for (const j of jugements.filter((x) => x.etat === etat)) {
+            const dit = Buffer.byteLength(j.dit) > max ? { ...j, dit: `${Buffer.from(j.dit).subarray(0, max - 20).toString().replace(/\uFFFD$/, '')} […]` } : j;
+            const n = Buffer.byteLength(dit.dit) + 1;
+            if (taille + n > max) { r.push([]); taille = 0; }
+            r.at(-1).push(dit);
+            taille += n;
+        }
+    }
+    return r;
 }
 
 async function main(quoi) {
@@ -286,7 +336,9 @@ async function main(quoi) {
         }
     for (const x of j) console.log(`${x.etat} : ${x.dit}`);
     const s = Math.round((Date.now() - t0) / 1000);
-    return conclure(`Petits ${g.nom} (${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s)`, j);
+    const l = paquets(j);
+    const titre = (i) => `Petits ${g.nom}${l.length > 1 ? `, partie ${i + 1} sur ${l.length}` : ''} (${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s)`;
+    return Math.max(...l.map((x, i) => conclure(titre(i), x)));
 }
 
 if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href) {
