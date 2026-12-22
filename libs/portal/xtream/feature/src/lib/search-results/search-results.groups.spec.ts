@@ -46,6 +46,7 @@ class MockXtreamStore {
         series: true,
     });
     readonly searchResults = signal<XtreamContentItem[]>([]);
+    readonly searchResultsTerm = signal<string | null>(null);
     readonly isSearching = signal(false);
     readonly searchError = signal(false);
     readonly isLoadingContent = signal(false);
@@ -56,6 +57,7 @@ class MockXtreamStore {
     updateSearchFilter = jest.fn();
     resetSearchResults = jest.fn();
     clearSearchResults = jest.fn();
+    forgetSearchAnswer = jest.fn();
     searchContent = jest.fn();
     setSelectedContentType = jest.fn();
 }

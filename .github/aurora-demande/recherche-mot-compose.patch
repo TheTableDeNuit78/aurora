@@ -1,13 +1,12 @@
 diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
-index f99da5d..1e3bf46 100644
 --- a/apps/electron-backend/src/app/database/operations/content.operations.ts
 +++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
-@@ -256,7 +256,7 @@ export async function countContentByType(
-     // No category at all: the sums are null.
-     return {
-         live: Number(counts?.live ?? 0),
--        movie: Number(counts?.movie ?? 0),
-+        movie: counts?.movie as number,
-         series: Number(counts?.series ?? 0),
+@@ -210,7 +210,7 @@ function buildContentTitleSearchConditions(
+         otherConditions,
+         wordsMatchQuery,
+         foldsAccents,
+-        withinFolded: plans.every((plan) => plan.compound === null),
++        withinFolded: plans.length > 0,
      };
  }
+ 

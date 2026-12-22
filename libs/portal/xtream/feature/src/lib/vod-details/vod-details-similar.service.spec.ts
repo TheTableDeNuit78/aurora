@@ -1,6 +1,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    XtreamHiddenTitlesService,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
@@ -29,7 +32,7 @@ const rec = (tmdbId: number, title: string): TmdbRecommendation => ({
 const RECOMMENDATIONS = [
     rec(1891, "L'Empire contre-attaque"),
     rec(1892, 'Le Retour du Jedi'),
-    rec(1893, 'Dune'),
+    { ...rec(1893, 'Dune'), originalTitle: 'Dune: Part One' },
 ];
 
 function inPortal(title: string, xtreamId: number): CrossPortalSimilarItem {
@@ -48,12 +51,21 @@ function inPortal(title: string, xtreamId: number): CrossPortalSimilarItem {
 }
 
 describe('VodDetailsSimilarService', () => {
+    afterEach(() => localStorage.clear());
+
     const setUp = (
         options: {
             crossPortal?: CrossPortalSimilarItem[];
             leaveOut?: SimilarLeaveOut;
         } = {}
     ) => {
+        /** The other accounts answer for what they are asked only. */
+        const matchRecommendations = jest.fn(
+            async (asked: readonly TmdbRecommendation[]) =>
+                (options.crossPortal ?? []).filter((item) =>
+                    asked.some(({ title }) => title === item.title)
+                )
+        );
         TestBed.configureTestingModule({
             providers: [
                 VodDetailsSimilarService,
@@ -80,9 +92,7 @@ describe('VodDetailsSimilarService', () => {
                     provide: CrossPortalSimilarService,
                     useValue: {
                         isAvailable: true,
-                        matchRecommendations: jest
-                            .fn()
-                            .mockResolvedValue(options.crossPortal ?? []),
+                        matchRecommendations,
                         visible: <T>(items: T[]) => items,
                     },
                 },
@@ -96,15 +106,16 @@ describe('VodDetailsSimilarService', () => {
                 titles: new Set(),
             }
         );
+        const vodInfo = signal({
+            name: 'La Guerre des étoiles',
+            tmdb_recommendations: RECOMMENDATIONS,
+        } as XtreamVodInfo);
         service.bind({
-            vodInfo: signal({
-                name: 'La Guerre des étoiles',
-                tmdb_recommendations: RECOMMENDATIONS,
-            } as XtreamVodInfo),
+            vodInfo,
             routeContentId: signal(1),
             ...(options.leaveOut ? { leaveOut } : {}),
         });
-        return { service, leaveOut };
+        return { service, leaveOut, vodInfo, matchRecommendations };
     };
 
     const settle = async () => {
@@ -162,5 +173,37 @@ describe('VodDetailsSimilarService', () => {
             titles: new Set(),
         });
         expect(service.similarItems().map((item) => item.id)).toEqual([2, 3]);
+    });
+
+    // 3R-SIMILAIRES-TITRE-MASQUE-F3, as the old sheet's rows (D1204).
+    it('leaves out a film hidden by hand, here and in the other accounts, until it is shown again', async () => {
+        const { service, vodInfo, matchRecommendations } = setUp({
+            crossPortal: [inPortal('Dune', 9)],
+        });
+        const hidden = TestBed.inject(XtreamHiddenTitlesService);
+        const shown = () => [
+            ...service.similarItems().map((item) => item.id),
+            ...service.similarInPortals().map((item) => item.match.xtreamId),
+        ];
+        await settle();
+        expect(shown()).toEqual([2, 3, 9]);
+
+        const jedi = hidden.hide('vod', 'FR - LE RETOUR DU JEDI (1983)');
+        // Its original title, the one an English catalog writes.
+        hidden.hide('vod', 'EN - Dune: Part One (2021)');
+        // A show of that name is not the film.
+        hidden.hide('series', "L'Empire contre-attaque");
+        await settle();
+        expect(shown()).toEqual([2]);
+
+        // A progress write replaces the info: nothing is asked again.
+        matchRecommendations.mockClear();
+        vodInfo.update((info) => ({ ...info }));
+        await settle();
+        expect(matchRecommendations).not.toHaveBeenCalled();
+
+        if (jedi) hidden.unhide(jedi);
+        await settle();
+        expect(shown()).toEqual([2, 3]);
     });
 });

@@ -1,339 +1,292 @@
-diff --git a/apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts
-index 43351772..01a0d6a8 100644
---- a/apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts
-@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
- 
- // T19d: the « Catalogue » box of Comptes counts the open account's whole
- // catalogue — its own categories only, a hidden one too, 0 for a type it lacks.
--it('counts one playlist’s channels, films and series on SQLite, each straight from the index', () => {
-+it('counts one playlist’s channels, films and series on SQLite', () => {
-     const moduleUrl = (path: string) =>
-         pathToFileURL(resolve(process.cwd(), path)).href;
-     const script = `
-@@ -18,8 +18,7 @@ it('counts one playlist’s channels, films and series on SQLite, each straight
-         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
-             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
+diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+index 16e74427..b6460fce 100644
+--- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+@@ -147,14 +147,7 @@ it('keeps the titles written as typed ahead of those found without their accents
          }
--        const asked = [];
--        const db = drizzle(sqlite, { schema, logger: { logQuery: (text, params) => asked.push([text, params]) } });
+         hooks.upgradeContentTitleFtsTokenizer(sqlite);
+         filter.registerContentLanguageFunctions(sqlite);
+-        // Every query the search sends to the titles is counted.
+-        let reads = 0;
+-        let ordered = 0;
+-        const logQuery = (query) => {
+-            if (query.includes('from "content"')) reads += 1;
+-            if (query.includes('order by')) ordered += 1;
+-        };
+-        const db = drizzle(sqlite, { schema, logger: { logQuery } });
 +        const db = drizzle(sqlite, { schema });
-         db.insert(schema.playlists).values([
-             { id: 'synthetic-a', name: 'Synthetic Source A', type: 'xtream' },
-             { id: 'synthetic-b', name: 'Synthetic Source B', type: 'xtream' },
-@@ -39,18 +38,14 @@ it('counts one playlist’s channels, films and series on SQLite, each straight
-             { categoryId: 3, xtreamId: 32, title: 'Synthetic Series 3', type: 'series' },
-             { categoryId: 4, xtreamId: 10, title: 'Synthetic Film B', type: 'movie' },
+         db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
+         db.insert(schema.categories).values([
+             { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Films', type: 'movies' },
+@@ -167,8 +160,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+             { id: 1000, categoryId: 1, xtreamId: 1000, title: 'The Noel Diary', type: 'movie', added: '1700001000' },
+             { id: 1001, categoryId: 1, xtreamId: 1001, title: 'Joyeux Noel', type: 'movie', added: '1700001001' },
+             { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
+-            { id: 90, categoryId: 1, xtreamId: 90, title: 'Mon Diàry', type: 'movie', added: '1700000090' },
+-            { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
          ]).run();
--        asked.length = 0;
--        const counts = [
-+        console.log(JSON.stringify([
-             await countContentByType(db, 'synthetic-a'),
-             await countContentByType(db, 'synthetic-b'),
-             await countContentByType(db, 'synthetic-none'),
--        ];
--        const [[text, params]] = asked;
--        const plan = sqlite.prepare('EXPLAIN QUERY PLAN ' + text).all(...params).map((row) => row.detail);
--        console.log(JSON.stringify({ counts, plan }));
-+        ]));
+         const search = async (term) =>
+             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
+@@ -176,43 +167,27 @@ it('keeps the titles written as typed ahead of those found without their accents
+         filter.setFrenchContentOnlyFilter(true);
+         const on = await search('noel');
+         filter.setFrenchContentOnlyFilter(false);
+-        const counted = async (term) => {
+-            reads = ordered = 0;
+-            const titles = await search(term);
+-            return { titles, reads, ordered };
+-        };
+-        const precise = await counted('diary');
+-        const many = await counted('noel');
+-        const joined = await search('a&e stories');
+-        // A word of more titles than the index pass reads (2 500).
+-        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
+-        const crowded = await counted('crowded');
+-        const nothing = await counted('crowded diary');
+-        // The index as an open that could not rebuild it leaves it: the plain table, empty.
+-        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content', content_rowid='id', tokenize='trigram')");
+-        const unbuilt = await search('diary');
+-        console.log(JSON.stringify({ off, on, precise, many, joined, crowded, nothing, unbuilt }));
++        console.log(JSON.stringify({ off, on }));
          sqlite.close();
      `;
--    const { counts, plan } = JSON.parse(
-+    const results = JSON.parse(
-         execFileSync(
-             createRequire(__filename)('electron'),
-             ['--import', 'tsx', '--eval', script],
-@@ -68,22 +63,9 @@ it('counts one playlist’s channels, films and series on SQLite, each straight
-             }
-         )
-     );
--    expect(counts).toEqual([
-+    expect(results).toEqual([
-         { live: 1, movie: 2, series: 3 },
-         { live: 0, movie: 1, series: 0 },
-         { live: 0, movie: 0, series: 0 },
-     ]);
--    // Grouping the whole catalogue (155 000 rows) in a temporary table held
--    // the database four times as long, at each opening of Comptes. Two indexes
--    // hold these columns (the table's UNIQUE and a migration's): either will do.
--    expect(
--        plan.filter((step: string) => /^(SEARCH|SCAN) (c|content) /.test(step))
--    ).toEqual(
--        Array(3).fill(
--            expect.stringMatching(
--                /^SEARCH c USING COVERING INDEX \S+ \(category_id=\? AND type=\?\)$/
+-    const { off, on, precise, many, joined, crowded, nothing, unbuilt } =
+-        JSON.parse(
+-            execFileSync(
+-                createRequire(__filename)('electron'),
+-                ['--import', 'tsx', '--eval', script],
+-                {
+-                    cwd: process.cwd(),
+-                    encoding: 'utf8',
+-                    env: {
+-                        ...process.env,
+-                        ELECTRON_RUN_AS_NODE: '1',
+-                        TSX_TSCONFIG_PATH: resolve(
+-                            process.cwd(),
+-                            'tsconfig.base.json'
+-                        ),
+-                    },
+-                }
 -            )
--        )
--    );
--    expect(plan.join()).not.toContain('TEMP B-TREE');
+-        );
++    const { off, on } = JSON.parse(
++        execFileSync(
++            createRequire(__filename)('electron'),
++            ['--import', 'tsx', '--eval', script],
++            {
++                cwd: process.cwd(),
++                encoding: 'utf8',
++                env: {
++                    ...process.env,
++                    ELECTRON_RUN_AS_NODE: '1',
++                    TSX_TSCONFIG_PATH: resolve(
++                        process.cwd(),
++                        'tsconfig.base.json'
++                    ),
++                },
++            }
++        )
++    );
+     const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
+     const accentedOnly = (titles: string[]) =>
+         titles.every((title) => /^Joyeux Noël \d+$/.test(title));
+@@ -230,26 +205,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+     // Typed with its accent, its LIKE reaches both spellings, as before.
+     expect(off.accented).toHaveLength(50);
+     expect(new Set(off.accented).size).toBe(50);
+-    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
+-    // instead of a read of every title and then the index — with the title
+-    // written as typed still first, though it is stored last.
+-    expect(precise).toEqual({
+-        titles: ['The Noel Diary', 'Mon Diàry'],
+-        reads: 1,
+-        ordered: 1,
+-    });
+-    // Even when the index gives more titles than one answer holds.
+-    expect(many).toEqual({ titles: off.noel, reads: 1, ordered: 1 });
+-    // A joined word (« a&e »): the index does not hold all the typed pass
+-    // finds, so that pass still runs.
+-    expect(joined).toEqual(['Best of A&E Stories']);
+-    // Too many titles to read them all: the typed pass, which stops at its
+-    // places. No title in the index: none is read.
+-    expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
+-    expect(crowded.titles).toHaveLength(50);
+-    expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
+-    // An index that is not whole is not trusted: every title is read.
+-    expect(unbuilt).toEqual(['The Noel Diary']);
  });
+ 
+ // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:
+diff --git a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
+index 325abe8a..bbc90b4e 100644
+--- a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
+@@ -136,7 +136,7 @@ it('lists a title heard in French only while its French copy is not there', () =
+         out.off = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
+         const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
+             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
+-        out.copiesPlans = plans('c.xtream_id IN (SELECT value FROM json_each(?))');
++        out.copiesPlans = plans('json_each(?)');
+         out.categoryPlans = plans('CROSS JOIN "categories"');
+         console.log(JSON.stringify(out));
+         sqlite.close();
+diff --git a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
+index 76de1354..e6f20599 100644
+--- a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
+@@ -5,15 +5,12 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
+ 
+ function createSearchDb(query: Promise<unknown[]>) {
+     const limit = jest.fn(() => query);
+-    const orderBy = jest.fn(() => ({ limit }));
+-    const where = jest.fn(() => ({ limit, orderBy }));
++    const where = jest.fn(() => ({ limit }));
+     const innerJoin = jest.fn(() => ({ where }));
+     const from = jest.fn(() => ({ innerJoin }));
+     const select = jest.fn(() => ({ from }));
+-    // The index is whole, and gives two titles.
+-    const all = jest.fn(async () => [{ id: 1, whole: 1 }, { id: 2 }]);
+     return {
+-        db: { select, all } as unknown as AppDatabase,
++        db: { select } as unknown as AppDatabase,
+         select,
+     };
+ }
 diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
-index f99da5dd..5428408a 100644
+index f0b8f253..5428408a 100644
 --- a/apps/electron-backend/src/app/database/operations/content.operations.ts
 +++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
-@@ -233,32 +233,34 @@ export interface ContentCountByType {
- }
+@@ -56,12 +56,6 @@ export { scoreSearchTextMatch } from './content-search.util';
+ 
+ /** The rows one account search reads before its ranking keeps 50. */
+ const SEARCH_CANDIDATE_LIMIT = 200;
+-/**
+- * The titles a search reads through the index alone (`selectThroughIndex`).
+- * On a 153 344-title account, 92 three-letter strings of 10 495 have more
+- * than 2 000 (22 Dec 2026): years, « the », « ing »…
+- */
+-const INDEX_SEARCH_LIMIT = 2_500;
  
  /**
-- * Counts a playlist's channels, films and series, each category's straight
-- * from the `(category_id, type, xtream_id)` index: one grouped query put the
-- * whole catalogue (155 000 rows) through a temporary table, and held the
-- * database four times as long. A type it lacks counts 0. Hidden categories
-+ * Counts a playlist's channels, films and series in one grouped query (the
-+ * playlist and category indexes); a type it lacks counts 0. Hidden categories
-  * count too: it is the account's whole catalogue, as the provider gave it.
+  * Per-word title conditions, AND-ed by the caller. A word's condition is the
+@@ -92,12 +86,6 @@ const INDEX_SEARCH_LIMIT = 2_500;
+  * (« l'homme » → « l’homme »), and for a short first word typed without its
+  * accent at the start of a name (« a l'homme » → « À l'homme »): a term
+  * with any of them sets `foldsAccents` too.
+- *
+- * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
+- * joined word's intact spelling (« a&e ») is the typed pass's alone.
+- * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
+- * together (« the lion » never reads every « the »); `otherConditions`: the
+- * rest of its conditions, once those titles are known.
   */
- export async function countContentByType(
-     db: AppDatabase,
-     playlistId: string
- ): Promise<ContentCountByType> {
--    const inCategory = (type: keyof ContentCountByType) =>
--        sql`(SELECT count(*) FROM content c WHERE c.category_id = k.id AND c.type = ${type})`;
--    const [counts] = (await db.all(sql`
--        SELECT
--            sum(${inCategory('live')}) AS live,
--            sum(${inCategory('movie')}) AS movie,
--            sum(${inCategory('series')}) AS series
--        FROM categories k
--        WHERE k.playlist_id = ${playlistId}
--    `)) as Record<keyof ContentCountByType, number | null>[];
--    // No category at all: the sums are null.
+ function buildContentTitleSearchConditions(
+     searchTerm: string,
+@@ -112,9 +100,7 @@ function buildContentTitleSearchConditions(
+         buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
+             buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
+ 
+-    const plans = getSearchWordPlans(searchTerm);
+-    const indexedWords: string[] = [];
+-    const otherConditions = plans
++    const conditions = getSearchWordPlans(searchTerm)
+         .map((plan) => {
+             const tokenConditions = plan.tokenGroups
+                 .map((tokens) => {
+@@ -131,10 +117,6 @@ function buildContentTitleSearchConditions(
+                               : buildContentTitleFtsTokenMatchQuery(tokens);
+                     if (wordMatchQuery) {
+                         foldsAccents = true;
+-                        if (pass === 'folded' && plan.compound === null) {
+-                            indexedWords.push(wordMatchQuery);
+-                            return undefined;
+-                        }
+                         if (pass === 'folded') {
+                             return sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`;
+                         }
+@@ -199,19 +181,7 @@ function buildContentTitleSearchConditions(
+                 : or(tokenArm, ...compoundConditions);
+         })
+         .filter((condition) => condition !== undefined);
+-    const wordsMatchQuery = indexedWords.join(' AND ');
 -    return {
--        live: Number(counts?.live ?? 0),
--        movie: Number(counts?.movie ?? 0),
--        series: Number(counts?.series ?? 0),
+-        conditions: wordsMatchQuery
+-            ? [
+-                  sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordsMatchQuery})`,
+-                  ...otherConditions,
+-              ]
+-            : otherConditions,
+-        otherConditions,
+-        wordsMatchQuery,
+-        foldsAccents,
+-        withinFolded: plans.every((plan) => plan.compound === null),
 -    };
-+    const rows = await db
-+        .select({ type: schema.content.type, count: sql<number>`count(*)` })
-+        .from(schema.content)
-+        .innerJoin(
-+            schema.categories,
-+            eq(schema.content.categoryId, schema.categories.id)
-+        )
-+        .where(eq(schema.categories.playlistId, playlistId))
-+        .groupBy(schema.content.type);
-+    const counts: ContentCountByType = { live: 0, movie: 0, series: 0 };
-+    for (const row of rows) {
-+        if (
-+            row.type === 'live' ||
-+            row.type === 'movie' ||
-+            row.type === 'series'
-+        ) {
-+            counts[row.type] = Number(row.count);
-+        }
-+    }
-+    return counts;
++    return { conditions, foldsAccents };
  }
  
- export async function getContent(
-diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts
-index 86527f54..b4595718 100644
---- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts
-+++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts
-@@ -206,7 +206,7 @@ describe('PlaylistInfoComponent', () => {
-         component = fixture.componentInstance;
-     }
- 
--    it('opens on what the app knows, reading nothing, and saves Xtream playlist details through playlist metadata in the browser context', async () => {
-+    it('saves Xtream playlist details through playlist metadata in the browser context', async () => {
-         const xtreamPlaylist = {
-             ...playlist,
-             title: 'Old Xtream',
-@@ -219,9 +219,6 @@ describe('PlaylistInfoComponent', () => {
-             useValue: xtreamPlaylist,
-         });
-         createComponent();
--        expect(component.playlistDetails.value.title).toBe('Old Xtream');
--        expect(component.isHydratingStalkerPlaylist()).toBe(false);
--        expect(playlistsService.getPlaylistById).not.toHaveBeenCalled();
- 
-         const updatedPlaylist = {
-             ...metaBase,
-diff --git a/libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts b/libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts
-index 28e784c5..f1ca5d59 100644
---- a/libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts
-+++ b/libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts
-@@ -67,17 +67,11 @@ describe('source cleanup', () => {
-             removed,
-         });
-     }
--    it('lists every account at once, all asked together, then preselects confirmed accounts and leaves timeouts unchecked', async () => {
-+    it('preselects confirmed accounts and leaves timeouts unchecked', async () => {
-         check
-             .mockResolvedValueOnce(result('expired'))
-             .mockResolvedValueOnce(result('unavailable'));
--        const opened = start();
--        expect(service.entries().map((e) => e.status)).toEqual([
--            'checking',
--            'checking',
--        ]);
--        expect(check).toHaveBeenCalledTimes(2);
--        await opened;
-+        await start();
-         expect(service.entries().map((e) => e.selected)).toEqual([true, false]);
-         service.select('b', true);
-         expect(service.entries()[1].selected).toBe(true);
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts
-index 17fedd03..5e30ecd6 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts
-@@ -193,7 +193,7 @@ describe('AccountFactsService (T19 Comptes)', () => {
-         });
-     });
- 
--    it('reads an account again only after 30 s, its last answer kept meanwhile, at once when asked fresh, never twice at the same time', async () => {
-+    it('reads an account again only after 30 s, at once when asked fresh, never twice at the same time', async () => {
-         let release: (value: unknown) => void = () => undefined;
-         getAccountInfo.mockReturnValueOnce(
-             new Promise((resolve) => (release = resolve))
-@@ -210,11 +210,7 @@ describe('AccountFactsService (T19 Comptes)', () => {
-             nowMs: NOW + ACCOUNT_FACTS_TTL_MS - 1,
-         });
-         expect(getAccountInfo).toHaveBeenCalledTimes(1);
--        const again = service.read([account], {
--            nowMs: NOW + ACCOUNT_FACTS_TTL_MS,
--        });
--        expect(service.factsOf(account).reach).toBe('ok');
--        await again;
-+        await service.read([account], { nowMs: NOW + ACCOUNT_FACTS_TTL_MS });
-         expect(getAccountInfo).toHaveBeenCalledTimes(2);
-         await service.read([account], { fresh: true });
-         expect(getAccountInfo).toHaveBeenCalledTimes(3);
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts
-index 52392ce7..42cdc44a 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts
-@@ -114,7 +114,7 @@ describe('ServerHealthService (4-19)', () => {
-         ]);
-     });
- 
--    it('calls a backup silent after its wait, the other asked meanwhile, and cuts the request', async () => {
-+    it('calls a backup silent after its wait, and cuts the request', async () => {
-         jest.useFakeTimers();
-         let signal: AbortSignal | undefined;
-         getAccountInfo.mockImplementation(({ serverUrl }, options) => {
-@@ -127,7 +127,6 @@ describe('ServerHealthService (4-19)', () => {
-         expect(service.testing()).toBe(true);
-         await jest.advanceTimersByTimeAsync(BACKUP_ANSWER_TIMEOUT_MS - 1);
-         expect(signal?.aborted).toBe(false);
--        expect(getAccountInfo).toHaveBeenCalledTimes(2);
-         expect(service.testing()).toBe(true);
-         await jest.advanceTimersByTimeAsync(1);
-         await done;
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-index 653b0561..567c2962 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-@@ -865,7 +865,7 @@ describe('WorkspaceSourcesComponent', () => {
-         });
- 
-         // T19d: the « Catalogue » box, counted in the app's database.
--        it('counts the open account’s catalogue, again once a Préparer lets it go, and shows the last count at once on the next visit', async () => {
-+        it('counts the open account’s catalogue, again once a Préparer lets it go', async () => {
-             const activity = TestBed.inject(SourceActivityService);
-             const release = activity.begin(['playlist-2']);
-             fixture.detectChanges();
-@@ -895,24 +895,11 @@ describe('WorkspaceSourcesComponent', () => {
-             await fixture.whenStable();
-             fixture.detectChanges();
-             expect(countContent).toHaveBeenCalledTimes(2);
--            const last = { movies: 6, series: 2, live: 4 };
--            expect(poster()?.catalogue()).toEqual(last);
--
--            // Comptes opened again: no « … », it counts behind.
--            let answer: (counts: unknown) => void = () => undefined;
--            countContent.mockReturnValue(
--                new Promise((resolve) => (answer = resolve))
--            );
--            fixture.destroy();
--            fixture = TestBed.createComponent(WorkspaceSourcesComponent);
--            fixture.detectChanges();
--            await fixture.whenStable();
--            expect(countContent).toHaveBeenCalledTimes(3);
--            expect(poster()?.catalogue()).toEqual(last);
--            answer({ live: 4, movie: 7, series: 2 });
--            await fixture.whenStable();
--            fixture.detectChanges();
--            expect(poster()?.catalogue()).toEqual({ ...last, movies: 7 });
-+            expect(poster()?.catalogue()).toEqual({
-+                movies: 6,
-+                series: 2,
-+                live: 4,
-+            });
-         });
- 
-         it('says « — » where nothing is stored to count, and drops an answer for an account left', async () => {
-@@ -958,18 +945,11 @@ describe('WorkspaceSourcesComponent', () => {
- 
-             // The web has no database: « — » too.
-             countContent.mockResolvedValue(null);
--            for (const account of [BUREAU, PLAYLISTS[1]]) {
--                poster()?.choose.emit(account);
--                fixture.detectChanges();
--                await fixture.whenStable();
--                fixture.detectChanges();
--                expect(poster()?.catalogue()).toBe('unknown');
--            }
--            // Not counted any more: Bureau's first figures are forgotten.
--            countContent.mockReturnValue(new Promise(() => undefined));
--            poster()?.choose.emit(BUREAU);
-+            poster()?.choose.emit(PLAYLISTS[1]);
-             fixture.detectChanges();
--            expect(poster()?.catalogue()).toBeNull();
-+            await fixture.whenStable();
-+            fixture.detectChanges();
-+            expect(poster()?.catalogue()).toBe('unknown');
-         });
- 
-         describe('on the phone served by the PC (T-TEL-COMPTES-CATALOGUE)', () => {
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-index 878a5694..39b78740 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-@@ -65,7 +65,6 @@ import {
-     WorkspacePlaylistType,
- } from '@iptvnator/workspace/shell/util';
- import { AccountFactsService } from './account-facts.service';
--import { CatalogueCountsMemory } from './catalogue-counts-memory';
- import { keepPosterAccountActive } from './poster-account-activation';
- import { keepPcCatalogueCounted, pcCatalogueUrl } from './pc-catalogue-counts';
- import { isAccount, showsAccountPoster } from './account-poster';
-@@ -256,14 +255,12 @@ export class WorkspaceSourcesComponent {
-         readonly id: string;
-         readonly counts: AccountCatalogue | 'unknown';
-     } | null>(null);
--    private readonly lastCounts = inject(CatalogueCountsMemory);
-     /**
--     * T19d: the open account's catalogue, counted in the app's database; its
--     * last count while it counts again, « … » the first time. On the phone, an
--     * Xtream account's comes from the PC's server (T-TEL-COMPTES-CATALOGUE,
--     * `pc-catalogue-counts.ts`). Where nothing is stored to count (a plain web
--     * page, a Stalker portal, which IPTVnator reads on demand): `unknown`,
--     * « — ».
-+     * T19d: the open account's catalogue, counted in the app's database; « … »
-+     * while it counts. On the phone, an Xtream account's comes from the PC's
-+     * server (T-TEL-COMPTES-CATALOGUE, `pc-catalogue-counts.ts`). Where
-+     * nothing is stored to count (a plain web page, a Stalker portal, which
-+     * IPTVnator reads on demand): `unknown`, « — ».
-      */
-     readonly openCatalogue = computed<AccountCatalogue | 'unknown' | null>(
-         () => {
-@@ -272,9 +269,7 @@ export class WorkspaceSourcesComponent {
-             if (!this.canPrepareOpen() && !pcCatalogueUrl(open))
-                 return 'unknown';
-             const counted = this.counted();
--            return counted?.id === open._id
--                ? counted.counts
--                : this.lastCounts.of(open._id);
-+            return counted?.id === open._id ? counted.counts : null;
-         }
-     );
- 
-@@ -304,7 +299,6 @@ export class WorkspaceSourcesComponent {
-         );
-         // On the phone, the PC's server gives the catalogue's counts.
-         keepPcCatalogueCounted(this, this.counted, this.injector);
--        effect(() => this.lastCounts.keep(this.counted()));
- 
-         // The catalogue counted for each account opened, and again once a
-         // Préparer (or an import) lets it go; an answer for an account left
+ export type GlobalRecentlyAddedKind = 'all' | 'vod' | 'series';
+@@ -755,64 +725,7 @@ export async function searchContent(
+     // then those found only without their accents, in the places left. One
+     // unordered query for both let SQLite fill all 50 places of « noel » with
+     // « Noël » and drop its 26 « Noel ».
+-    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass reads every title
+-    // of the account, the folded one only those the index gives. When the
+-    // index holds all the typed pass can find, those titles are the whole
+-    // answer: the ones written as typed first, then the others, each in the
+-    // order both passes read them (type, then row). A word of too many titles
+-    // (« the », 23 459) keeps both passes: the first finds its places at
+-    // once, where all of them would be read and sorted here.
+-    const selectThroughIndex = async () => {
+-        if (!typed.withinFolded) return null;
+-        const folded = buildContentTitleSearchConditions(
+-            searchTerm,
+-            'fts',
+-            'folded'
+-        );
+-        if (!folded.wordsMatchQuery) return null;
+-        try {
+-            // An index that could not be rebuilt at open (a full disk) is
+-            // empty, or holds « Noël » under its accent only. The table that
+-            // folds is created and filled in one transaction (connection.ts,
+-            // `upgradeContentTitleFtsTokenizer`): it alone holds every title.
+-            const [index] = (await db.all(
+-                sql`SELECT sql LIKE '%remove_diacritics%' AS whole FROM sqlite_master WHERE type = 'table' AND name = 'content_title_fts'`
+-            )) as { whole: number }[];
+-            if (!index?.whole) return null;
+-            const found = (await db.all(
+-                sql`SELECT rowid AS id FROM content_title_fts WHERE content_title_fts MATCH ${folded.wordsMatchQuery} LIMIT ${INDEX_SEARCH_LIMIT + 1}`
+-            )) as { id: number }[];
+-            if (found.length > INDEX_SEARCH_LIMIT) return null;
+-            if (found.length === 0) return [];
+-            const ids = JSON.stringify(found.map(({ id }) => id));
+-            return await db
+-                .select(selectContentFields())
+-                .from(schema.content)
+-                .innerJoin(
+-                    schema.categories,
+-                    eq(schema.content.categoryId, schema.categories.id)
+-                )
+-                .where(
+-                    and(
+-                        ...sourceConditions,
+-                        sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
+-                        ...folded.otherConditions,
+-                        ...filterConditions
+-                    )
+-                )
+-                .orderBy(
+-                    desc(sql<number>`(${and(...typed.conditions)})`),
+-                    asc(schema.content.type),
+-                    asc(schema.content.id)
+-                )
+-                .limit(SEARCH_CANDIDATE_LIMIT);
+-        } catch {
+-            return null;
+-        }
+-    };
+     const selectOwnNames = async () => {
+-        const indexed = await selectThroughIndex();
+-        if (indexed) return indexed;
+         let asTyped;
+         try {
+             asTyped = await selectCandidates(

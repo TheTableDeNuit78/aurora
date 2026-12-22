@@ -1,124 +1,74 @@
 {
- "source": "681d7aeeecce2a2e47f391eeaa341ba53f6f2265",
+ "source": "494a84332e403536d3af8f2641a2e284b2343feb",
  "lots": [
-  "f5",
-  "comptes.json",
-  "refus.json"
+  "f3",
+  "recherche.json"
  ],
- "base": "54f969513049b395a313b364e9c327b0a81714be",
- "copie": "f5",
+ "base": "e6640758efd536f17bfb628a9380efb23d287b47",
+ "copie": "f3",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts",
-   "libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts"
   ],
   "fausses": [
    {
-    "id": "comptes-1",
+    "id": "recherche-sans-index",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "each straight from the index",
-    "dit": "le type lu ligne par ligne, plus dans l’index"
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
    },
    {
-    "id": "comptes-2",
+    "id": "recherche-mot-compose",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "each straight from the index",
-    "dit": "une source sans catégorie compte « null »"
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
    },
    {
-    "id": "comptes-3",
+    "id": "recherche-sans-borne",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "shows the last count at once on the next visit",
-    "dit": "« … » à chaque visite"
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
    },
    {
-    "id": "comptes-4",
+    "id": "recherche-un-mot-perdu",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "shows the last count at once on the next visit",
-    "dit": "le compte jamais gardé"
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
    },
    {
-    "id": "comptes-5",
+    "id": "recherche-ordre",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "shows the last count at once on the next visit",
-    "dit": "un compte gardé n’est plus jamais recompté"
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
    },
    {
-    "id": "comptes-6",
+    "id": "recherche-index-pas-entier",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "where nothing is stored to count",
-    "dit": "de vieux chiffres pour un compte qui ne se compte plus"
-   },
-   {
-    "id": "comptes-7",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts"
-    ],
-    "tombe": "its last answer kept meanwhile",
-    "dit": "l’état du compte effacé pendant qu’on le redemande"
-   },
-   {
-    "id": "comptes-8",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts"
-    ],
-    "tombe": "the other asked meanwhile",
-    "dit": "les adresses de secours demandées l’une après l’autre"
-   },
-   {
-    "id": "comptes-9",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts"
-    ],
-    "tombe": "all asked together",
-    "dit": "les sources à nettoyer demandées l’une après l’autre"
-   },
-   {
-    "id": "comptes-10",
-    "specs": [
-     "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts"
-    ],
-    "tombe": "reading nothing",
-    "dit": "les détails d’un compte Xtream relus avant de s’ouvrir"
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts",
-   "libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/catalogue-counts-memory.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.ts"
   ]
  }
 }
