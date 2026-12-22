@@ -1,0 +1,24 @@
+diff --git a/apps/electron-backend-e2e/src/accessibility-followup.e2e.ts b/apps/electron-backend-e2e/src/accessibility-followup.e2e.ts
+index f1f4ce775..8f40b64e4 100644
+--- a/apps/electron-backend-e2e/src/accessibility-followup.e2e.ts
++++ b/apps/electron-backend-e2e/src/accessibility-followup.e2e.ts
+@@ -153,7 +153,7 @@ test('@electron @a11y compact player settings remain reachable at genuine 200% z
+                     video.evaluate((el: HTMLVideoElement) => el.playbackRate)
+                 )
+                 .toBe(2);
+-            await page.keyboard.press('Escape');
++            await page.getByTestId('player-settings-close').dispatchEvent('mouseenter'); await expect.poll(() => page.locator('.mat-mdc-tooltip-show').count()).toBeGreaterThan(0); await page.keyboard.press('Escape');
+             await expect(sheet).toHaveCount(0);
+             await expect(opener).toBeFocused();
+         }
+diff --git a/libs/services/src/lib/escape-under-tooltip.ts b/libs/services/src/lib/escape-under-tooltip.ts
+index 32dcca77a..949967680 100644
+--- a/libs/services/src/lib/escape-under-tooltip.ts
++++ b/libs/services/src/lib/escape-under-tooltip.ts
+@@ -33,6 +33,5 @@ export function onEscapeUnderTooltip(
+         event.preventDefault();
+         event.stopPropagation();
+     };
+-    document.addEventListener('keydown', listener, true);
+     return () => document.removeEventListener('keydown', listener, true);
+ }

@@ -1,0 +1,19 @@
+diff --git a/apps/web-e2e/src/stalker-live-overview.e2e.ts b/apps/web-e2e/src/stalker-live-overview.e2e.ts
+index ed297e488..8c0a4c75d 100644
+--- a/apps/web-e2e/src/stalker-live-overview.e2e.ts
++++ b/apps/web-e2e/src/stalker-live-overview.e2e.ts
+@@ -240,12 +240,12 @@ test('@stalker @epg overview: its loading keeps the tiles’ places, its program
+         // A reload restarts the app: its start screen (« Preparing your library »),
+         // then the full channel list, then the programmes — over 5 s under load
+         // (3 red in 6 at this wait, 16 Dec 2026 00:50, each page still loading).
+-        await page.reload();
++        await page.route('**/localhost:3000/stalker**', async (route) => { if (route.request().url().includes('action=get_all_channels')) await new Promise((fini) => setTimeout(fini, 12_000)); await route.fallback(); }); await page.reload();
+         await waitForStartup(page);
+         await expect(rows.first().locator('.channel-row-now')).toHaveText(
+             title,
+             {
+-                timeout: 30_000,
++                timeout: 5_000,
+             }
+         );
+         await expect(tiles).toHaveCount(0);

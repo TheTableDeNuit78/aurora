@@ -1,96 +1,110 @@
 {
- "source": "2e484f5688d68fb062886bbaad9a409c68aa18af",
+ "source": "1474880ed64a42e1adfecf7b7c838a6fcacaaa0e",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-explicit-category-visibility.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-process-exit.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
    "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "rp1-0",
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
-   "sorte": "electron",
+   "id": "rp1-7",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "history-clear, l'effacement : l'app ne demande plus l'écriture de l'archive avant de vider l'historique",
+   "nom": "3R-E2E-STALKER-LIVE-OVERVIEW-INSTABLE-F4 : la colonne repliée revient puis glisse sous la souris, sans l’attendre",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
-    "de": 169,
-    "a": 182
+    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+    "de": 283,
+    "a": 284
    }
   },
   {
-   "id": "rp1-1",
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
+   "id": "rp1-10",
+   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "recovery-ack, l'accusé : l'app ne demande plus l'écriture de l'archive résolue avant d'effacer le journal",
+   "nom": "3R-E2E-ACCESSIBILITY-FOLLOWUP-64-INSTABLE-F4 : une bulle affichée prend Échap, le panneau reste ouvert",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
-    "de": 155,
-    "a": 168
+    "fichier": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
+    "de": 157,
+    "a": 158
    }
   },
   {
-   "id": "rp1-2",
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
-   "sorte": "electron",
+   "id": "rp1-11",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "history-clear, la relance sans attendre la fin de l'app : la liaison coupée (ECONNRESET) du run n° 34",
+   "nom": "3R-E2E-STALKER-LIVE-OVERVIEW-INSTABLE-F4 : la liste arrive 12 s après le rechargement, attendue 5 s comme avant",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
-    "de": 191,
-    "a": 193
+    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+    "de": 245,
+    "a": 246
    }
   }
  ],
  "tours": [
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 18,
+   "ligne": 64,
    "fois": 20,
    "workers": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "ligne": 17,
-   "fois": 20,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-process-exit.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 15,
-   "fois": 20,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-explicit-category-visibility.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 23,
+   "ligne": 127,
    "fois": 20,
    "workers": 2
   }

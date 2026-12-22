@@ -399,12 +399,13 @@ export class PlayerControlsComponent implements OnDestroy {
         }
         await this.fullscreen.toggle();
     }
-    private closePopovers(): void {
+    private closePopovers(): boolean {
         if (!this.menus.anyOpen()) {
-            return;
+            return false;
         }
         this.menus.closeAll();
         this.visibility.scheduleHide();
+        return true;
     }
 
     reveal(options: { scheduleHide?: boolean } = {}): void {
