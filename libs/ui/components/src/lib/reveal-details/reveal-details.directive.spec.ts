@@ -25,7 +25,7 @@ describe('RevealDetailsDirective', () => {
         expect(details.open).toBe(true);
     });
 
-    it('reveals requested fields and leaves native user folding in control', () => {
+    it('reveals requested fields, leaves native user folding in control, and keeps an open editor open once its last optional value is cleared', () => {
         const fixture = TestBed.createComponent(Host);
         fixture.detectChanges();
         const details = fixture.nativeElement.querySelector(
@@ -44,15 +44,6 @@ describe('RevealDetailsDirective', () => {
         fixture.componentInstance.reveal.set(true);
         fixture.detectChanges();
         expect(details.open).toBe(true);
-    });
-
-    it('does not collapse an open editor when its last optional value is cleared', () => {
-        const fixture = TestBed.createComponent(Host);
-        fixture.componentInstance.reveal.set(true);
-        fixture.detectChanges();
-        const details = fixture.nativeElement.querySelector(
-            'details'
-        ) as HTMLDetailsElement;
         fixture.componentInstance.reveal.set(false);
         fixture.detectChanges();
         expect(details.open).toBe(true);
