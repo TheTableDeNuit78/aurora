@@ -35,11 +35,11 @@ const catalogActions = [
     'get_series',
 ];
 
-test('@critical @persistence @xtream @electron upgrades orphaned legacy favorites without blocking startup or losing saved rows, and recovers legacy pending favorites without catalog initialization while the portal is unreachable', async ({
+test('@critical @persistence @xtream @electron recovers legacy pending favorites without catalog initialization while the portal is unreachable', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(90_000);
     await resetMockServers(request, ['xtream']);
     const proxy = await createFavoritesCatalogProxy();
     const sourceTitle = 'Offline Legacy Favorites';
@@ -66,112 +66,9 @@ test('@critical @persistence @xtream @electron upgrades orphaned legacy favorite
         playbackPositions: [],
     };
     const serializedLegacyState = JSON.stringify(legacyState);
-    // A real Xtream account has its address: IPTVnator tells an Xtream
-    // account by it (PlaylistContextFacade.getProviderForPlaylist), and since
-    // c5cbc94f0 the first account is active at startup — an address-less row
-    // was an active M3U list whose « this account » favourites are empty, and
-    // a single account draws no switch. Its provider stays unreachable (503,
-    // nothing upstream): startup must not load its catalog.
-    const legacyProxy = await createFavoritesCatalogProxy();
-    legacyProxy.setMode({ kind: 'offline' });
-    const schema = await readFile(
-        join(
-            workspaceRoot,
-            'libs/shared/database/src/lib/testing/fixtures/v0.24.0-schema.sql'
-        ),
-        'utf8'
-    );
-    const databaseFile = join(dataDir, 'databases/iptvnator.db');
-    const dependency = join(workspaceRoot, 'node_modules/better-sqlite3');
-    const wrapper = join(dataDir, 'legacy-favorites-startup.cjs');
-    const seed = `
-        INSERT INTO playlists (id, name, type, serverUrl, username, password)
-            VALUES ('legacy', 'Legacy favorites', 'xtream', '${legacyProxy.origin}', 'legacy', 'legacy');
-        INSERT INTO categories (id, playlist_id, name, type, xtream_id)
-            VALUES (1, 'legacy', 'Movies', 'movies', 1);
-        INSERT INTO content (id, category_id, title, xtream_id, type)
-            VALUES (1, 1, 'Legacy saved movie', 7, 'movie');
-        INSERT INTO favorites (id, content_id, playlist_id, added_at, position)
-            VALUES (42, 1, 'legacy', '2024-01-01', 3),
-                   (43, 1, 'deleted-playlist', '2024-01-02', 4);`;
-    await mkdir(join(dataDir, 'databases'), { recursive: true });
-    await writeFile(
-        wrapper,
-        `const Database = require(${JSON.stringify(dependency)});
-const db = new Database(${JSON.stringify(databaseFile)});
-db.pragma('foreign_keys = OFF');
-db.exec(${JSON.stringify(schema)});
-db.exec(${JSON.stringify(seed)});
-db.close();
-require(${JSON.stringify(electronMainPath)});`
-    );
-    /** The upgraded favorites, on the page that lists them. */
-    const expectUpgraded = async (launched: LaunchedElectronApp) => {
-        await expect(
-            contentCardByTitle(launched.mainWindow, 'Legacy saved movie')
-        ).toHaveCount(1);
-        expect(
-            savedFavoriteIdentity(
-                await readSavedFavorites(launched.mainWindow, 'legacy')
-            )
-        ).toEqual([
-            {
-                favoriteId: 42,
-                xtreamId: 7,
-                title: 'Legacy saved movie',
-                addedAt: '2024-01-01',
-                position: 3,
-            },
-        ]);
-        // Orphaned favorites have no source to display, but must remain in
-        // storage alongside healthy favorites after both startup paths.
-        const rows = await launched.electronApp.evaluate(
-            (_electron, { databaseFile, dependency }) => {
-                const Database = process
-                    .getBuiltinModule('module')
-                    .createRequire(dependency)(dependency);
-                const db = new Database(databaseFile, { readonly: true });
-                try {
-                    return db
-                        .prepare(
-                            "SELECT id, playlist_id, content_id, title, added_at, position FROM favorites WHERE playlist_id IN ('legacy', 'deleted-playlist') ORDER BY id"
-                        )
-                        .all();
-                } finally {
-                    db.close();
-                }
-            },
-            { databaseFile, dependency }
-        );
-        expect(rows).toEqual([
-            {
-                id: 42,
-                playlist_id: 'legacy',
-                content_id: 1,
-                title: 'Legacy saved movie',
-                added_at: '2024-01-01',
-                position: 3,
-            },
-            {
-                id: 43,
-                playlist_id: 'deleted-playlist',
-                content_id: 1,
-                title: 'Legacy saved movie',
-                added_at: '2024-01-02',
-                position: 4,
-            },
-        ]);
-        expect(
-            catalogActions.map((action) => legacyProxy.responseCount(action))
-        ).toEqual(catalogActions.map(() => 0));
-    };
     let app: LaunchedElectronApp | undefined;
     try {
-        // The first startup upgrades that database, its account alone.
-        app = await launchElectronApp(dataDir, { entryPoint: wrapper });
-        await openWorkspaceSection(app.mainWindow, 'Global favorites');
-        await expectUpgraded(app);
-
+        app = await launchElectronApp(dataDir);
         await addXtreamPortal(app.mainWindow, {
             name: sourceTitle,
             serverUrl: proxy.origin,
@@ -268,9 +165,6 @@ require(${JSON.stringify(electronMainPath)});`
             catalogActions.map((action) => proxy.responseCount(action))
         ).toEqual(catalogRequestsBefore);
 
-        // The second startup reads the database already upgraded.
-        await expectUpgraded(app);
-
         const removedCard = contentCardByTitle(app.mainWindow, savedTitle);
         await removedCard
             .getByRole('button', { name: /remove from favorites/i })
@@ -328,7 +222,122 @@ require(${JSON.stringify(electronMainPath)});`
             if (app) await closeElectronApp(app);
         } finally {
             await proxy.close();
-            await legacyProxy.close();
+        }
+    }
+});
+
+test('@critical @persistence @xtream @electron upgrades orphaned legacy favorites without blocking startup or losing saved rows', async ({
+    dataDir,
+}) => {
+    test.setTimeout(90_000);
+    // A real Xtream account has its address: IPTVnator tells an Xtream
+    // account by it (PlaylistContextFacade.getProviderForPlaylist), and since
+    // c5cbc94f0 the first account is active at startup — an address-less row
+    // was an active M3U list whose « this account » favourites are empty, and
+    // a single account draws no switch. Its provider stays unreachable (503,
+    // nothing upstream): startup must not load its catalog.
+    const proxy = await createFavoritesCatalogProxy();
+    proxy.setMode({ kind: 'offline' });
+    const schema = await readFile(
+        join(
+            workspaceRoot,
+            'libs/shared/database/src/lib/testing/fixtures/v0.24.0-schema.sql'
+        ),
+        'utf8'
+    );
+    const databaseFile = join(dataDir, 'databases/iptvnator.db');
+    const dependency = join(workspaceRoot, 'node_modules/better-sqlite3');
+    const wrapper = join(dataDir, 'legacy-favorites-startup.cjs');
+    const seed = `
+        INSERT INTO playlists (id, name, type, serverUrl, username, password)
+            VALUES ('legacy', 'Legacy favorites', 'xtream', '${proxy.origin}', 'legacy', 'legacy');
+        INSERT INTO categories (id, playlist_id, name, type, xtream_id)
+            VALUES (1, 'legacy', 'Movies', 'movies', 1);
+        INSERT INTO content (id, category_id, title, xtream_id, type)
+            VALUES (1, 1, 'Legacy saved movie', 7, 'movie');
+        INSERT INTO favorites (id, content_id, playlist_id, added_at, position)
+            VALUES (42, 1, 'legacy', '2024-01-01', 3),
+                   (43, 1, 'deleted-playlist', '2024-01-02', 4);`;
+    await mkdir(join(dataDir, 'databases'), { recursive: true });
+    await writeFile(
+        wrapper,
+        `const Database = require(${JSON.stringify(dependency)});
+const db = new Database(${JSON.stringify(databaseFile)});
+db.pragma('foreign_keys = OFF');
+db.exec(${JSON.stringify(schema)});
+db.exec(${JSON.stringify(seed)});
+db.close();
+require(${JSON.stringify(electronMainPath)});`
+    );
+    let app: LaunchedElectronApp | undefined;
+    try {
+        app = await launchElectronApp(dataDir, { entryPoint: wrapper });
+        for (let startup = 0; startup < 2; startup++) {
+            if (startup) app = await restartElectronApp(app, dataDir);
+            await openWorkspaceSection(app.mainWindow, 'Global favorites');
+            await expect(
+                contentCardByTitle(app.mainWindow, 'Legacy saved movie')
+            ).toHaveCount(1);
+            expect(
+                savedFavoriteIdentity(
+                    await readSavedFavorites(app.mainWindow, 'legacy')
+                )
+            ).toEqual([
+                {
+                    favoriteId: 42,
+                    xtreamId: 7,
+                    title: 'Legacy saved movie',
+                    addedAt: '2024-01-01',
+                    position: 3,
+                },
+            ]);
+            // Orphaned favorites have no source to display, but must remain in
+            // storage alongside healthy favorites after both startup paths.
+            const rows = await app.electronApp.evaluate(
+                (_electron, { databaseFile, dependency }) => {
+                    const Database = process
+                        .getBuiltinModule('module')
+                        .createRequire(dependency)(dependency);
+                    const db = new Database(databaseFile, { readonly: true });
+                    try {
+                        return db
+                            .prepare(
+                                'SELECT id, playlist_id, content_id, title, added_at, position FROM favorites ORDER BY id'
+                            )
+                            .all();
+                    } finally {
+                        db.close();
+                    }
+                },
+                { databaseFile, dependency }
+            );
+            expect(rows).toEqual([
+                {
+                    id: 42,
+                    playlist_id: 'legacy',
+                    content_id: 1,
+                    title: 'Legacy saved movie',
+                    added_at: '2024-01-01',
+                    position: 3,
+                },
+                {
+                    id: 43,
+                    playlist_id: 'deleted-playlist',
+                    content_id: 1,
+                    title: 'Legacy saved movie',
+                    added_at: '2024-01-02',
+                    position: 4,
+                },
+            ]);
+            expect(
+                catalogActions.map((action) => proxy.responseCount(action))
+            ).toEqual(catalogActions.map(() => 0));
+        }
+    } finally {
+        try {
+            if (app) await closeElectronApp(app);
+        } finally {
+            await proxy.close();
         }
     }
 });

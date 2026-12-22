@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-storage.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-storage.ts
+index ff193616c..60ddcf059 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-storage.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-storage.ts
+@@ -98,7 +98,7 @@ export class PwaCollectionStorage {
+                     this.resolveItems(playlistId, [key], true, {
+                         [key]: saved,
+                     }).get(key),
+-                saved.catalog_missing_reason !== 'identity_conflict' &&
++                saved.catalog_missing_reason === 'identity_conflict' ||
+                     !(
+                         saved.catalog_status === 'missing' &&
+                         saved.catalog_missing_reason !== 'absent'

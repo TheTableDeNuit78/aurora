@@ -130,11 +130,10 @@ async function openSeriesList(
 }
 
 test.describe('Platform Back gestures', () => {
-    test('@xtream @electron mouse Back, the Back chord and the window gestures each go back one step, a press that arrives twice goes back once, and all wait while typing or while a dialog is open', async ({
+    test('@xtream @electron mouse Back, the Back chord and the window gestures each go back one step', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(120_000);
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
 
@@ -164,9 +163,23 @@ test.describe('Platform Back gestures', () => {
                 value: 'browser-forward',
             });
             await expectBackToList(page, listUrl, listIndex);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // A mouse Back press that also arrives as an app command goes
-            // back once.
+    test('@xtream @electron a mouse Back press that also arrives as an app command goes back once', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            const page = app.mainWindow;
+            const cdp = await app.electronApp.context().newCDPSession(page);
+            const { listUrl, listIndex } = await openSeriesList(page);
+
             await openFirstSeries(page);
             let point = await backPoint(page);
             await Promise.all([
@@ -201,8 +214,23 @@ test.describe('Platform Back gestures', () => {
             await settle(page);
             await mouseBack(cdp, point, 'mouseReleased');
             await expectBackToList(page, listUrl, listIndex);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // Gestures wait while typing or while a dialog is open.
+    test('@xtream @electron gestures wait while typing or while a dialog is open', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            const page = app.mainWindow;
+            const cdp = await app.electronApp.context().newCDPSession(page);
+            const { listUrl, listIndex } = await openSeriesList(page);
+
             // Alt/Option arrows edit text in a field. The list has the
             // history fallback, so the chord would otherwise go back.
             const search = page.locator(

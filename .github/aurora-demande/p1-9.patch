@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pwa-xtream-backup-storage.ts b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+index 81afa5968..d554555cb 100644
+--- a/libs/services/src/lib/pwa-xtream-backup-storage.ts
++++ b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+@@ -325,7 +325,7 @@ export class PwaXtreamBackupStorage {
+             });
+         } catch (error) {
+             if (!isQuotaExceeded(error)) throw error;
+-            if (Object.keys(required).length > 0)
++            if (Object.keys(required).length < 0)
+                 // Required fields must fit, but optional archive rows/fields must not block them.
+                 this.writeMap('collectionItems', {
+                     ...all,

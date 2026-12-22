@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+index 05ffe721e..6dd43738d 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+@@ -248,7 +248,7 @@ function enrichColdRecent(
+                     ...entry,
+                     collectionItem: {
+                         ...saved,
+-                        tmdb_id: known.tmdb_id ?? patch.tmdbId,
++                        tmdb_id: known.tmdb_id,
+                         release_year: known.release_year ?? patch.releaseYear,
+                         original_title:
+                             saved.original_title || patch.originalTitle,

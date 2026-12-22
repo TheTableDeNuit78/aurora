@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts
+index ea43360eb..4f525d517 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts
+@@ -283,7 +283,7 @@ export function mergeCollectionItem(
+                   }
+                 : {}),
+             // Routing is current catalog evidence, not saved presentation/identity.
+-            category_id: current.category_id || saved.category_id,
++            category_id: saved.category_id || current.category_id,
+         };
+     return {
+         ...saved,

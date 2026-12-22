@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-favorite-write.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-favorite-write.ts
+index 29058125d..bf2f23029 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-favorite-write.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-favorite-write.ts
+@@ -197,7 +197,7 @@ function prepareReplacement(
+             (entry.id === key ? snapshots[keys[0]] : undefined);
+         if (entry.collectionItem || !saved || itemCollectionKey(saved) !== key)
+             return entry;
+-        detached = true;
++        detached = false;
+         return { ...entry, collectionItem: saved };
+     });
+     if (detached)

@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pwa-xtream-restore-progress.ts b/libs/services/src/lib/pwa-xtream-restore-progress.ts
+index 32c16ad62..06be8fca5 100644
+--- a/libs/services/src/lib/pwa-xtream-restore-progress.ts
++++ b/libs/services/src/lib/pwa-xtream-restore-progress.ts
+@@ -148,7 +148,7 @@ export class PwaXtreamRestoreProgress {
+                           item.contentType === favorite.contentType &&
+                           item.xtreamId === favorite.xtreamId
+                   );
+-                  return untouched.has(key) && pending ? pending : favorite;
++                  return !untouched.has(key) && pending ? pending : favorite;
+               })
+             : this.state.favorites;
+         const recentlyViewed = this.hasApplied('recentItems')

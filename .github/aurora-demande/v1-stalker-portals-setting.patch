@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-backup-section.component.html b/apps/web/src/app/settings/settings-backup-section.component.html
+index 4c18efbd9..a14a5dfe6 100644
+--- a/apps/web/src/app/settings/settings-backup-section.component.html
++++ b/apps/web/src/app/settings/settings-backup-section.component.html
+@@ -214,7 +214,7 @@
+                                 playlistDeleteSummary().xtream
+                             }}</span>
+                         </span>
+-                        @if (playlistDeleteSummary().stalker > 0) {
++                        @if (playlistDeleteSummary().stalker >= 0) {
+                             <span
+                                 class="danger-zone__summary-pill"
+                                 data-test-id="remove-all-stalker-count"

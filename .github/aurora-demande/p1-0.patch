@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.scss b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.scss
+index df59bc2de..38ddea50d 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.scss
+@@ -33,7 +33,7 @@
+     pointer-events: none;
+ }
+ 
+-.player-shell__header--idle:has(:focus-visible, :active) {
++.player-shell__header--idle:has(:focus-visible) {
+     // A keyboard user tabbed into a hidden control: bring it back instead
+     // of leaving focus on an invisible button. And a button held down keeps
+     // the row until it is let go: the row fading between the press and the

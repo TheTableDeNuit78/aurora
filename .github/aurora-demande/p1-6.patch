@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pwa-xtream-restore-progress.ts b/libs/services/src/lib/pwa-xtream-restore-progress.ts
+index 32c16ad62..22b07214c 100644
+--- a/libs/services/src/lib/pwa-xtream-restore-progress.ts
++++ b/libs/services/src/lib/pwa-xtream-restore-progress.ts
+@@ -140,7 +140,7 @@ export class PwaXtreamRestoreProgress {
+     exportInto(entry: XtreamPlaylistBackupEntry): XtreamPlaylistBackupEntry {
+         const receipt = this.receipt(this.read('favorites'), true);
+         const untouched = new Set(receipt?.keys ?? []);
+-        const favorites = this.hasApplied('favorites')
++        const favorites = !this.hasApplied('favorites')
+             ? entry.userState.favorites.map((favorite) => {
+                   const key = `${favorite.contentType}:${favorite.xtreamId}`;
+                   const pending = this.state.favorites.find(

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts
+index ea43360eb..ff9ab63b6 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts
+@@ -269,7 +269,7 @@ export function mergeCollectionItem(
+     if (!collectionSnapshotMatchesContent(saved, current, true)) {
+         return {
+             ...saved,
+-            catalog_status: 'missing',
++            catalog_status: 'present',
+             catalog_missing_reason: 'identity_conflict',
+         };
+     }

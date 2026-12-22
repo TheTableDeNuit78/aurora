@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-recent-write.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-recent-write.ts
+index 18682f2dd..9673bf703 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-recent-write.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-recent-write.ts
+@@ -75,6 +75,7 @@ export function addPwaRecentItem(
+     const current = resolveItems([key], true).get(key);
+     const saved = resolveItems([key]).get(key);
+     const collectionItem =
++        previous?.collectionItem ??
+         playedSnapshot(key, playedContent, [
+             current,
+             saved,

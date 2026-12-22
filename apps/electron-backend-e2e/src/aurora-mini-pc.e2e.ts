@@ -564,7 +564,7 @@ test.describe("The PC's mini-player (4b-1)", () => {
         }
     });
 
-    test('a channel of Direct left while it plays: its programme on air, the channel, the « Direct » pill; played again, left, then Direct again: its guide on the programme on air, the bar with its guide button', async ({
+    test('a channel of Direct left while it plays: its programme on air, the channel, the « Direct » pill', async ({
         dataDir,
         request,
     }) => {
@@ -648,13 +648,30 @@ test.describe("The PC's mini-player (4b-1)", () => {
             await miniPart(page, 'mini-close').click();
             await expect(page.locator('video')).toHaveCount(0);
             await expect(page).toHaveURL(/\/workspace\/dashboard$/);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // 3R-DIRECT-RETOUR-BANDE-GUIDE-VIDE-F4 and
-            // 3R-DIRECT-RETOUR-BOUTON-GUIDE-PARTI-F4 (Hugo, 20 Dec 2026): the
-            // page kept aside came back with its guide strip at the far left,
-            // empty, and without the bar's guide button. Its own test before,
-            // from the same portal and channel: here the channel is played
-            // again, one launch less (the hunt for tests, 22 Dec 2026).
+    // 3R-DIRECT-RETOUR-BANDE-GUIDE-VIDE-F4 and 3R-DIRECT-RETOUR-BOUTON-GUIDE-PARTI-F4
+    // (Hugo, 20 Dec 2026): the page kept aside came back with its guide
+    // strip at the far left, empty, and without the bar's guide button.
+    test('a channel left while it plays, then Direct again: its guide on the programme on air, the bar with its guide button', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(240_000);
+        await resetMockServers(request, ['xtream']);
+        const fixture = await fetchXtreamEpgFixture(request, LIVE_CREDENTIALS);
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            const page = app.mainWindow;
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await configureLiveFormat(page, 'html5', 'ts');
+            await addXtreamPortal(page, LIVE_CREDENTIALS);
+            await waitForXtreamWorkspaceReady(page);
+
             await page.getByTestId('bar-tab-live').click();
             const otherCategoryId = await page
                 .locator('app-workspace-context-panel .category-item:visible')
@@ -662,6 +679,7 @@ test.describe("The PC's mini-player (4b-1)", () => {
                 .first()
                 .getAttribute('data-category-id');
             await clickCategoryByNameExact(page, fixture.categoryName);
+            const row = channelItemByTitle(page, LIVE_CHANNEL).first();
             await expect(row).toBeVisible({ timeout: 20_000 });
             await row.click();
             await expectLiveFormatPlaying(page, 'html5');
@@ -671,6 +689,7 @@ test.describe("The PC's mini-player (4b-1)", () => {
                 'app-live-stream-layout app-epg-timeline .epg-timeline__block.is-now'
             );
             const guideButton = page.getByTestId('xtream-epg-guide');
+            const mini = miniPart(page, 'mini-desktop');
             await expect(onAir).toBeInViewport({ ratio: 0.5 });
             await expect(guideButton).toBeEnabled();
 
@@ -718,7 +737,7 @@ test.describe("The PC's mini-player (4b-1)", () => {
         }
     });
 
-    test('Aurora reduced: the mini goes out of the app, over the other windows, and plays on; reduced again, ✕ in the little window stops the film, no mini left', async ({
+    test('Aurora reduced: the mini goes out of the app, over the other windows, and plays on', async ({
         dataDir,
         request,
     }) => {
@@ -844,20 +863,6 @@ test.describe("The PC's mini-player (4b-1)", () => {
             await gone;
             await expect(miniPart(page, 'mini-desktop')).toBeVisible();
             await expectSameVideoPlaying(page);
-
-            // Reduced again, then ✕ in the little window: the film stops, no
-            // mini left. Its own test before, from the same film in the mini:
-            // one launch less (the hunt for tests, 22 Dec 2026).
-            const again = await reduceAurora(app);
-            const closed = again.waitForEvent('close');
-            await floatPart(again, 'mini-float-close').click();
-            await closed;
-            await expect(page.locator('app-portal-inline-player')).toHaveCount(
-                0,
-                { timeout: 10_000 }
-            );
-            await expect(page.locator('video')).toHaveCount(0);
-            await expect(miniPart(page, 'mini-desktop')).toHaveCount(0);
         } finally {
             await closeElectronApp(app);
         }
@@ -907,6 +912,33 @@ test.describe("The PC's mini-player (4b-1)", () => {
             const again = await twoSecondsPlayed(page);
             expect(again.rate).toBeGreaterThan(shown.rate / 2);
             await expectSameVideoPlaying(page);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('Aurora reduced, then ✕ in the little window: the film stops, no mini left', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(240_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            const page = app.mainWindow;
+            await filmInTheMini(page, request);
+            const float = await reduceAurora(app);
+
+            const gone = float.waitForEvent('close');
+            await floatPart(float, 'mini-float-close').click();
+            await gone;
+            await expect(page.locator('app-portal-inline-player')).toHaveCount(
+                0,
+                { timeout: 10_000 }
+            );
+            await expect(page.locator('video')).toHaveCount(0);
+            await expect(miniPart(page, 'mini-desktop')).toHaveCount(0);
         } finally {
             await closeElectronApp(app);
         }

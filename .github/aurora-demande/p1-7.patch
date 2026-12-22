@@ -1,0 +1,11 @@
+diff --git a/libs/shared/interfaces/src/lib/xtream-favorite.interface.ts b/libs/shared/interfaces/src/lib/xtream-favorite.interface.ts
+index 0a8ae5ee0..333c89326 100644
+--- a/libs/shared/interfaces/src/lib/xtream-favorite.interface.ts
++++ b/libs/shared/interfaces/src/lib/xtream-favorite.interface.ts
+@@ -29,5 +29,5 @@ export const XTREAM_FAVORITE_IDENTITY_CONFLICT =
+ export function isCatalogUnavailable(item: {
+     catalogStatus?: XtreamFavoriteCatalogStatus;
+ }): boolean {
+-    return item.catalogStatus === 'missing' || item.catalogStatus === 'unknown';
++    return item.catalogStatus === 'missing';
+ }

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index ce5df53e1..c58bc7642 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1435,7 +1435,7 @@
+             }
+         },
+         "STREAM_URL_COPIED": "URL du flux copiée dans le presse-papiers",
+-        "COPY_STREAM_URL": "Copier l'URL du flux",
++        "COPY_STREAM_URL": "Copier le lien du flux",
+         "NOW_PLAYING": "En cours de lecture",
+         "UP_NEXT": "À suivre",
+         "CLOSE_PLAYER": "Fermer le lecteur",

@@ -1,13 +1,13 @@
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
-index b12b7b103..7a52e0bfd 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
-@@ -694,7 +694,7 @@
-     }
- 
-     .hero--paused .hero__dot--active & {
--        animation-play-state: paused;
-+        animation-play-state: running;
-     }
- }
- 
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-cold-favorite.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-cold-favorite.ts
+index cfbfe8f16..79aff7f15 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-cold-favorite.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-cold-favorite.ts
+@@ -88,7 +88,7 @@ export function rememberColdFavoriteMetadata(
+         source: JSON.stringify(saved),
+         item: {
+             ...base,
+-            tmdb_id: known.tmdb_id ?? patch.tmdbId,
++            tmdb_id: known.tmdb_id,
+             release_year: known.release_year ?? patch.releaseYear,
+             original_title: base.original_title || patch.originalTitle,
+             backdrop_url: base.backdrop_url || patch.backdropUrl,

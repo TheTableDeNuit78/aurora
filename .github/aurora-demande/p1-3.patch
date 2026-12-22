@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
+index 00c81caf0..320a86442 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
+@@ -113,7 +113,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
+     {
+         // C546 D: Stalker hidden where an account is added, until here.
+         id: 'show-stalker-portals',
+-        section: 'general',
++        section: 'playback',
+         labelKey: 'SETTINGS.SHOW_STALKER_PORTALS',
+         descriptionKey: 'SETTINGS.SHOW_STALKER_PORTALS_DESCRIPTION',
+         keywords: [

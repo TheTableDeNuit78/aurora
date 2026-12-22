@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts
+index ea43360eb..99921f6fd 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts
+@@ -157,7 +157,7 @@ export function findCollectionItems(
+             const previous = candidates.get(key);
+             if (
+                 !previous ||
+-                collectionMatchRank(saved, item) >=
++                collectionMatchRank(saved, item) <=
+                     collectionMatchRank(saved, previous)
+             )
+                 candidates.set(key, item);

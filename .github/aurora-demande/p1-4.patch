@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html
+index 05f6fe0e9..222449c68 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html
+@@ -87,7 +87,7 @@
+                 type="button"
+                 class="welcome-link welcome-account__stalker"
+                 data-test-id="welcome-stalker"
+-                (click)="openDialog('stalker')"
++                (click)="openDialog('file')"
+             >
+                 {{ 'WELCOME.ACCOUNT.STALKER' | translate }}
+             </button>

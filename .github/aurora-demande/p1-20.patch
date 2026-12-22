@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pwa-xtream-backup-storage.ts b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+index 81afa5968..46bed982f 100644
+--- a/libs/services/src/lib/pwa-xtream-backup-storage.ts
++++ b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+@@ -199,7 +199,7 @@ export class PwaXtreamBackupStorage {
+                     ? { release_year: saved.releaseYear }
+                     : {}),
+                 ...(saved.originalTitle !== undefined
+-                    ? { original_title: saved.originalTitle }
++                    ? {}
+                     : {}),
+                 ...(favorite.addedAt !== undefined
+                     ? { added_at: favorite.addedAt }
