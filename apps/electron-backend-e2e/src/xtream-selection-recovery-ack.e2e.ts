@@ -183,6 +183,12 @@ test('crash after recovery acknowledgment cannot resurrect removed dormant histo
         await crashElectronApp(app, dataDir);
         app = await launchElectronApp(dataDir);
         page = app.mainWindow;
+        const kept = await page.evaluate(
+            (id) => localStorage.getItem(`xtream-catalog-restore-${id}`),
+            seeded.id
+        );
+        // Written before the kill, so a loss is the reopening's own.
+        expect(kept, 'the archive survives the crash').not.toBeNull();
         await enterAccountFirstSection(page, title);
         await expect
             .poll(() =>

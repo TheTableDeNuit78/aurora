@@ -45,11 +45,7 @@
 // ─── Side-panel channel list ───────────────────────────────────────────────
 .sidebar {
     app-portal-channels-list {
-        // Asked for, not imposed: a floor of that height under the list ran
-        // past the column, its last channel cut. Where the column has no
-        // height of its own (a narrow window), it still shares the room with
-        // the player on it; its rows alone would give it none.
-        flex: 1 1 calc(100vh - 170px);
+        flex: 1;
         overflow: hidden;
         width: 100%;
     }

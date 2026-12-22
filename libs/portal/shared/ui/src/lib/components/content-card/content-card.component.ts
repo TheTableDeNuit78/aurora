@@ -16,11 +16,6 @@ import {
     TmdbCardPostersService,
 } from '@iptvnator/services';
 import {
-    categoryLanguageShown,
-    channelNameWithoutFrames,
-    titleDisplay,
-} from '@iptvnator/shared/interfaces';
-import {
     PosterTwins,
     SheetPrefetchDirective,
     type SheetPrefetchEvent,
@@ -32,13 +27,13 @@ import {
     tmdbPosterOf,
 } from '../grid-list/grid-poster-artwork';
 import { PosterDrawnDirective } from '../grid-list/poster-drawn.directive';
-import { ContentCardCategoryNames } from './content-card-category-names';
+import {
+    ContentCardCategoryNames,
+    shownCardName,
+} from './content-card-category-names';
 
 /** Channel-like cards always keep their label: logos rarely identify them. */
 const LABELLED_CONTENT_TYPES: ReadonlySet<string> = new Set(['live']);
-
-/** The types whose name Films writes clean, its language on the poster. */
-const CATALOG_TYPES: ReadonlySet<string> = new Set(['movie', 'series']);
 
 /**
  * The type badge's words, in the language shown (#25 of window 5: it read
@@ -168,38 +163,20 @@ export class ContentCardComponent {
             !LABELLED_CONTENT_TYPES.has(this.type() ?? '')
     );
     /**
-     * A film's or series' name as Films writes it (`gridCardLabels`), as the
-     * old search and favourite cards did (`MediaCard.tsx:318`, `TitreMedia
-     * avecLangue={false}`): « FR - Dune (2021) » is « Dune (2021) » under a
-     * poster framed « FR » (seen by the 5 in global search on 22 Nov 2026 at
-     * 00:09). A channel keeps its name, its prefix written Direct's way, but
-     * not the provider's frames (idea 7, C104 A: « FR - TF1 FHD ◉ » reads
-     * « FR - TF1 FHD », as its tile in Direct). The card's accessible name
-     * and the posters-only caption keep the provider's name, as Films' do.
+     * The card's accessible name and the posters-only caption keep the
+     * provider's name, as Films' do.
      */
-    private readonly display = computed(() =>
-        CATALOG_TYPES.has(this.type() ?? '') ? titleDisplay(this.title()) : null
-    );
     protected readonly shownTitle = computed(() =>
-        this.type() === 'live'
-            ? channelNameWithoutFrames(this.title())
-            : this.display()?.cardName || this.title()
+        shownCardName(this.title(), this.type())
     );
-    /**
-     * The language its name tells, else the one its category names — the
-     * category read only then, as the old card asked « alors seulement »
-     * (`MediaCard.tsx:72-80`; Films' `gridCardLabels`, D1202).
-     */
-    protected readonly language = computed(() => {
-        const display = this.display();
-        if (!display) return null;
-        if (display.language) return display.language;
-        const type = this.type();
-        if (type !== 'movie' && type !== 'series') return null;
-        return categoryLanguageShown(
-            this.categoryNames.name(this.playlistId(), type, this.categoryId())
-        );
-    });
+    protected readonly language = computed(() =>
+        this.categoryNames.language(
+            this.title(),
+            this.type(),
+            this.playlistId(),
+            this.categoryId()
+        )
+    );
     /** Empty where no badge is drawn (a film, an unknown type). */
     protected readonly typeBadge = computed(() => {
         this.languageTick();

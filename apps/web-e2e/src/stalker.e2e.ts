@@ -196,10 +196,6 @@ test('@stalker an added portal — its VOD categories, their contents, then its 
         // Click the first non-"All" category
         const categories = page.locator('.category-item');
         await categories.nth(1).click();
-        // Its own page, not the « All » grid that was already there: read too
-        // early, the address the next step comes back to was still /vod, and
-        // that wait took the test's whole 60 s (2 rounds in 20, 22 Dec 2026).
-        await page.waitForURL(/\/vod\/[^/?#]+$/, { timeout: 10_000 });
 
         // Content grid / list should appear with items
         const contentItems = page.locator(

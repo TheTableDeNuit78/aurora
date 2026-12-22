@@ -37,7 +37,6 @@ import { ChannelListItemComponent } from '../channel-list-item/channel-list-item
     selector: 'app-favorites-view',
     templateUrl: './favorites-view.component.html',
     styleUrls: ['./favorites-view.component.scss'],
-    host: { class: 'channel-scroll-frame' },
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         ChannelContextMenuComponent,

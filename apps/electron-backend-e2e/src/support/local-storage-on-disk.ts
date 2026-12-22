@@ -2,30 +2,43 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * Waits until the profile's Local Storage journal holds `text`. The app asks
- * for that write (`flushStorageData()`), but Electron never says when it ends:
- * on a slow machine, a kill sent right after came first. Past the limit the
- * caller goes on, and the next launch judges what was kept. It cannot tell who
- * asked: Chromium also writes on its own, 5 s after the oldest change still
- * waiting. The caller checks the app's own request.
+ * Waits until the profile's Local Storage files hold `text` (a random id: a
+ * table is compressed, and only what never repeats stays whole there), and
+ * fails when they never do: a kill sent before the write would lose it, and the
+ * next launch could not tell why. The app asks for that write
+ * (`flushStorageData()`), but Electron never says when it ends. This cannot
+ * tell who asked: Chromium also writes on its own, 5 s after the oldest change
+ * still waiting. The caller checks the app's own request.
  */
 export async function waitForLocalStorageOnDisk(
     dataDir: string,
     text: string,
-    limitMs = 2000
-): Promise<boolean> {
-    const journal = join(dataDir, 'user-data', 'Local Storage', 'leveldb');
+    limitMs = 15_000
+): Promise<void> {
+    const base = join(dataDir, 'user-data', 'Local Storage', 'leveldb');
     const shapes = [Buffer.from(text, 'latin1'), Buffer.from(text, 'utf16le')];
     const end = Date.now() + limitMs;
     for (;;) {
-        const written = readdirSync(journal)
-            .filter((name) => name.endsWith('.log'))
+        let unread: unknown;
+        // A full journal (`.log`) moves into a table (`.ldb`) and is deleted,
+        // possibly between the listing and the read: the next turn finds it.
+        const written = readdirSync(base)
+            .filter((name) => /\.(log|ldb)$/.test(name))
             .some((name) => {
-                const bytes = readFileSync(join(journal, name));
-                return shapes.some((shape) => bytes.includes(shape));
+                try {
+                    const bytes = readFileSync(join(base, name));
+                    return shapes.some((shape) => bytes.includes(shape));
+                } catch (error) {
+                    unread = error;
+                    return false;
+                }
             });
-        if (written) return true;
-        if (Date.now() >= end) return false;
+        if (written) return;
+        if (Date.now() >= end)
+            throw new Error(
+                `Local Storage still lacks "${text}" on disk after ${limitMs} ms`,
+                { cause: unread }
+            );
         await new Promise((resolve) => setTimeout(resolve, 20));
     }
 }
