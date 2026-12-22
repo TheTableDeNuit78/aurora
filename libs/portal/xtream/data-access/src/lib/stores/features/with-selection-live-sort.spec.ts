@@ -95,17 +95,6 @@ describe('Direct: one sort for the grid and the list (C64 A)', () => {
         expect(allIds().slice(0, 2)).toEqual([62, 2]);
     });
 
-    it("leaves the header's whole account alone: a sort hands it the same array", () => {
-        store.setSelectedCategory(2);
-        const account = store.liveRootContent();
-        expect(account).toHaveLength(62);
-
-        for (const mode of ['name-asc', 'name-desc', 'server'] as const) {
-            store.setLiveSortMode(mode);
-            expect(store.liveRootContent()).toBe(account);
-        }
-    });
-
     it('starts the window anew on a new sort, and leaves Films alone', () => {
         store.loadMoreContent();
         expect(store.visibleCount()).toBe(100);

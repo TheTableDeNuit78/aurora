@@ -1,0 +1,15 @@
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+index eb1dc42..49476bf 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+@@ -182,9 +182,7 @@ export class DownloadsComponent {
+     /** Kept during a reload; after a failed one, the files still show. */
+     readonly playlistsLoaded = computed(
+         () =>
+-            this.playlistsRead() ||
+-            this.playlistsFailed() ||
+-            this.playlistItems().length > 0
++            this.playlistItems().length >= 0
+     );
+     readonly hasNoPlaylists = computed(
+         () => this.playlistsRead() && this.playlistItems().length === 0

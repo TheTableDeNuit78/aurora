@@ -1,0 +1,21 @@
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+index eb1dc42..8ba598a 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+@@ -24,6 +24,7 @@ import {
+     type DownloadItem,
+     DownloadQueueOrderService,
+     DownloadsService,
++    PlaylistsService,
+     injectTranslationTick,
+ } from '@iptvnator/services';
+ import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
+@@ -171,7 +172,7 @@ export class DownloadsComponent {
+      * The accounts the app already holds: asked of the database again, they
+      * kept the page on its skeleton at each visit (5-AUTRES-ECRANS-F1).
+      */
+-    readonly playlistItems = this.store.selectSignal(selectAllPlaylistsMeta);
++    readonly playlistItems = toSignal(inject(PlaylistsService).getAllPlaylists(), { initialValue: [] });
+     private readonly playlistsRead = this.store.selectSignal(
+         selectPlaylistsLoadingFlag
+     );

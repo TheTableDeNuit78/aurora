@@ -11,7 +11,13 @@ import {
     type ParamMap,
     Router,
 } from '@angular/router';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import {
+    selectAllPlaylistsMeta,
+    selectPlaylistsLoadFailed,
+    selectPlaylistsLoadingFlag,
+} from '@iptvnator/m3u-state';
 import {
     type DownloadItem,
     DownloadsService,
@@ -21,9 +27,12 @@ import {
     PORTAL_SHELL_ACTIONS,
     PortalCollectionContextService,
 } from '@iptvnator/portal/shared/util';
-import type { Playlist, XtreamCategory } from '@iptvnator/shared/interfaces';
+import type {
+    PlaylistMeta,
+    XtreamCategory,
+} from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
-import { BehaviorSubject, type Observable, Subject } from 'rxjs';
+import { BehaviorSubject, NEVER, type Observable, Subject } from 'rxjs';
 import { DownloadLibraryNavigationService } from './download-library-navigation.service';
 import type { DownloadActionResult } from './download-actions';
 import { DownloadManagerActionsService } from './download-manager-actions.service';
@@ -63,8 +72,8 @@ interface ExpectedDownloadsComponent {
     setFilter(filter: string): void;
 }
 
-function playlist(id: string, title: string): Playlist {
-    return { _id: id, title } as Playlist;
+function playlist(id: string, title: string): PlaylistMeta {
+    return { _id: id, title } as PlaylistMeta;
 }
 
 describe('DownloadsComponent', () => {
@@ -83,7 +92,6 @@ describe('DownloadsComponent', () => {
         };
     };
     let router: { url: string; navigate: jest.Mock };
-    let playlistItems: BehaviorSubject<Playlist[]>;
     let collectionContext: PortalCollectionContextService;
     let dialogConfigs: ConfirmConfig[];
     let dialogActionListener:
@@ -154,10 +162,6 @@ describe('DownloadsComponent', () => {
             url: '/workspace/downloads?q=signal',
             navigate: jest.fn(async () => true),
         };
-        playlistItems = new BehaviorSubject([
-            playlist('playlist-a', 'Alpha source'),
-            playlist('playlist-b', 'Beta source'),
-        ]);
         dialogConfigs = [];
         dialogClosed = new Subject<void>();
         dialogActionUnsubscribe = jest.fn();
@@ -242,12 +246,25 @@ describe('DownloadsComponent', () => {
                     provide: DownloadsService,
                     useValue: downloadsService,
                 },
+                // The accounts come from the app's store: asked, the database
+                // would never answer here.
                 {
                     provide: PlaylistsService,
-                    useValue: {
-                        getAllPlaylists: () => playlistItems.asObservable(),
-                    },
+                    useValue: { getAllPlaylists: jest.fn(() => NEVER) },
                 },
+                provideMockStore({
+                    selectors: [
+                        {
+                            selector: selectAllPlaylistsMeta,
+                            value: [
+                                playlist('playlist-a', 'Alpha source'),
+                                playlist('playlist-b', 'Beta source'),
+                            ],
+                        },
+                        { selector: selectPlaylistsLoadingFlag, value: true },
+                        { selector: selectPlaylistsLoadFailed, value: false },
+                    ],
+                }),
                 {
                     provide: DialogService,
                     useValue: {
@@ -418,7 +435,7 @@ describe('DownloadsComponent', () => {
         );
     });
 
-    it('keeps the folder tail visible while exposing the complete path', () => {
+    it('keeps the folder tail visible while exposing the complete path, and changes it within the click', () => {
         const folder = '/Users/viewer/Media/Very Long Folder/Downloads';
         downloadsService.downloadFolder.set(folder);
         fixture.detectChanges();
@@ -438,6 +455,11 @@ describe('DownloadsComponent', () => {
                 .querySelector('[data-test-id="downloads-folder"]')
                 ?.getAttribute('title')
         ).toBe(folder);
+
+        fixture.nativeElement
+            .querySelector('[data-test-id="downloads-change-folder"]')
+            .click();
+        expect(downloadsService.selectFolder).toHaveBeenCalledTimes(1);
     });
 
     it('shapes the loading state as both queue rows and poster cards', () => {
@@ -522,7 +544,9 @@ describe('DownloadsComponent', () => {
     });
 
     it('keeps retained offline downloads visible after the last source is removed', async () => {
-        playlistItems.next([]);
+        const store = TestBed.inject(MockStore);
+        store.overrideSelector(selectAllPlaylistsMeta, []);
+        store.refreshState();
         downloads.set([
             download(4, {
                 playlistId: 'removed-playlist',

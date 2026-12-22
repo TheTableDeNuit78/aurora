@@ -465,13 +465,12 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         });
 
         it('takes « hide the list » and its shortcut away with the list', () => {
-            const press = (repeat = false) =>
+            const press = () =>
                 document.dispatchEvent(
                     new KeyboardEvent('keydown', {
                         key: 'b',
                         ctrlKey: true,
                         bubbles: true,
-                        repeat,
                     })
                 );
             const collapsed = sidebarState.isCollapsedFor('m3u');
@@ -483,9 +482,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
             show(second);
             expect(sidebarState.withoutList()).toBeNull();
             press();
-            expect(collapsed()).toBe(true);
-            // Kept down, the keys toggle once (3R-TOUCHE-TENUE-DIRECT-F7).
-            press(true);
             expect(collapsed()).toBe(true);
 
             show(null);

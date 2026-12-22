@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/settings/settings-hosted-server.component.ts b/apps/web/src/app/settings/settings-hosted-server.component.ts
+index 9d6c441..0fb5d0c 100644
+--- a/apps/web/src/app/settings/settings-hosted-server.component.ts
++++ b/apps/web/src/app/settings/settings-hosted-server.component.ts
+@@ -139,7 +139,6 @@ export class SettingsHostedServerComponent {
+         this.feedback.set('');
+         this.status.update((current) => ({
+             ...current,
+-            state: command === 'stop' ? 'stopping' : 'starting',
+             error: undefined,
+         }));
+         try {

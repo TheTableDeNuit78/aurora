@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+index eb1dc42..87d3779 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+@@ -187,7 +187,7 @@ export class DownloadsComponent {
+             this.playlistItems().length > 0
+     );
+     readonly hasNoPlaylists = computed(
+-        () => this.playlistsRead() && this.playlistItems().length === 0
++        () => this.playlistsLoaded() && this.playlistItems().length === 0
+     );
+     readonly availablePlaylistIds = computed(
+         () => new Set(this.playlistItems().map(({ _id }) => _id))

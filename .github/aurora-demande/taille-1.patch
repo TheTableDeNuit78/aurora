@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
+index 512707e..12ff18d 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
+@@ -85,7 +85,7 @@ export async function getTmdbCacheStats(
+     const rows = (await db.all(sql`
+         SELECT
+             COUNT(*) AS entries,
+-            COALESCE(SUM(OCTET_LENGTH(payload)), 0) AS bytes
++            COALESCE(SUM(LENGTH(CAST(payload AS BLOB))), 0) AS bytes
+         FROM tmdb_metadata
+     `)) as { entries: number; bytes: number }[];
+ 
