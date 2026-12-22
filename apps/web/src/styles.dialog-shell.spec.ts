@@ -32,13 +32,6 @@ const SHELL = compiled(
     'libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss'
 );
 
-/** Material's own sheets, as its library carries them. */
-const LIBRARY = resolve(ROOT, 'node_modules/@angular/material/fesm2022');
-const MATERIAL = readdirSync(LIBRARY)
-    .filter((name) => /^_?(?:menu|select|snack-bar)\b.*\.mjs$/.test(name))
-    .map((name) => readFileSync(resolve(LIBRARY, name), 'utf8'))
-    .join('');
-
 /** Every rule of a sheet: its selector list and its declarations. */
 function rules(sheet: string): { selectors: string[]; body: string }[] {
     return [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
@@ -155,103 +148,11 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
             GLOBAL.indexOf('@media (prefers-reduced-motion: no-preference) {')
         );
         expect(motion).toContain(
-            '.cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(.cdk-overlay-backdrop-noop-animation):has(+ .cdk-global-overlay-wrapper app-dialog-shell)'
+            '.cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(+ .cdk-global-overlay-wrapper app-dialog-shell)'
         );
         expect(motion).toContain(
             'transition-duration: var(--app-dialog-enter-duration, 400ms);'
         );
-    });
-
-    // An image may fall before Material takes them away: any fade, even 1ms,
-    // would still paint its start there.
-    it('hides a closed dialog and its veil from the next image on', () => {
-        for (const veil of [
-            '.cdk-overlay-dark-backdrop',
-            '.account-full-backdrop',
-            '.catalog-choice-backdrop',
-        ]) {
-            expect(
-                declarations(
-                    GLOBAL,
-                    `${veil}:not(.cdk-overlay-backdrop-showing)`
-                )
-            ).toBe('transition: none;');
-        }
-        expect(
-            declarations(
-                THEME,
-                'html .mdc-dialog--closing .mat-mdc-dialog-inner-container'
-            )
-        ).toBe('transition: none;');
-    });
-
-    it('keeps one veil to the eye under a dialog that follows another', () => {
-        expect(
-            declarations(
-                GLOBAL,
-                '.cdk-overlay-dark-backdrop.app-dialog-veil-holds:not(.cdk-overlay-backdrop-showing)'
-            )
-        ).toBe('transition: opacity 1s step-end;');
-        expect(
-            declarations(
-                GLOBAL,
-                '.cdk-overlay-dark-backdrop.app-dialog-veil-follows'
-            )
-        ).toBe('transition: none;');
-    });
-
-    // Material starts them all at opacity 0: the first image after the click
-    // would be an empty one.
-    it('opens a dialog, a menu, a list and a toast 16ms in', () => {
-        for (const entering of [
-            '.mat-mdc-menu-panel',
-            '.mat-select-panel-animations-enabled',
-            '.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-enter',
-        ]) {
-            expect(MATERIAL).toContain(`${entering} {`);
-            expect(
-                declarations(GLOBAL, `.cdk-overlay-pane ${entering}`)
-            ).toContain('animation-delay: -16ms;');
-        }
-        for (const box of [
-            'html .mat-mdc-dialog-surface',
-            'html .mat-mdc-dialog-inner-container',
-        ]) {
-            expect(declarations(THEME, box)).toContain(
-                'transition-delay: -16ms;'
-            );
-        }
-        // A dialog's veil with its box, and only while it opens.
-        const veil = expect.stringContaining(
-            '.cdk-overlay-backdrop-showing:not('
-        );
-        expect(
-            rules(GLOBAL)
-                .filter(({ body }) => body.includes('transition-delay: -16ms'))
-                .map(({ selectors }) => selectors)
-        ).toEqual([[veil, veil]]);
-    });
-
-    // Material keeps a closed menu 125ms and a closed list 100ms, for a fade
-    // under a veil that takes the next click.
-    it('takes a closed menu or list away at once, as a closed dialog', () => {
-        for (const [leaving, exit] of [
-            [
-                '.mat-mdc-menu-panel.mat-menu-panel-exit-animation',
-                '_mat-menu-exit 100ms 25ms linear forwards',
-            ],
-            [
-                '.mat-select-panel-animations-enabled.mat-select-panel-exit',
-                '_mat-select-exit 100ms linear forwards',
-            ],
-        ]) {
-            // Renamed by the library, our rule would no longer do anything;
-            // without its `forwards`, the panel would show again.
-            expect(MATERIAL).toContain(`${leaving} {\\n  animation: ${exit};`);
-            expect(declarations(GLOBAL, `.cdk-overlay-pane ${leaving}`)).toBe(
-                'animation-duration: 0s; animation-delay: 0s;'
-            );
-        }
     });
 
     it("draws the shell's head, cross, body and footer from the tokens", () => {

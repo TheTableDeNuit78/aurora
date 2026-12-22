@@ -1,10 +1,19 @@
 {
- "source": "7463b98ddea0822fbefae4ff7f6a693a9a6376d5",
- "lots": [],
- "verts": [
-  { "e2e": "apps/electron-backend-e2e/src/epg-timeline-interaction.e2e.ts", "sorte": "electron", "telephone": false },
-  { "e2e": "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts", "sorte": "electron", "telephone": false },
-  { "e2e": "apps/electron-backend-e2e/src/xtream-epg.e2e.ts", "sorte": "electron", "telephone": false }
+ "source": "c05ee2545bb4b74978d5f91a39d214c4068d4cff",
+ "lots": [
+  "commit",
+  "coupe-master.json"
  ],
- "fausses": []
+ "base": "eb40e21bd4b651ff8f1614e4865e43ae02b78f2e",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/events/epg-query.service.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
+  ],
+  "fausses": [],
+  "formes": []
+ }
 }

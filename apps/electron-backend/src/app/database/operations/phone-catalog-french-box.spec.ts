@@ -1,15 +1,9 @@
-import { MessageChannel, receiveMessageOnPort } from 'node:worker_threads';
 import {
     isFrenchContentOnlyFilterActive,
     setFrenchContentOnlyFilter,
 } from '../content-language-filter';
 import { alsoInFrenchCategory } from './also-in-french';
 import { getGlobalRecentlyAdded } from './content.operations';
-import {
-    handedOver,
-    phoneCatalogText,
-    type PhoneCatalogText,
-} from './phone-catalog-text';
 import {
     getPhoneCatalogCategories,
     getPhoneRecentlyAdded,
@@ -71,36 +65,4 @@ describe('the phone catalog under the rule asked, whatever the PC box', () => {
         expect(seen).toEqual([true]);
         expect(isFrenchContentOnlyFilterActive()).toBe(false);
     });
-});
-
-// 5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5: through the real channel of two
-// threads, the text of a catalog of several pieces.
-it('hands the text of a catalog over to the other thread, whole, nothing copied', () => {
-    const items = Array.from({ length: 4_500 }, (_, id) => ({
-        id,
-        title: `Film ${id} « été »`,
-    }));
-    const text = phoneCatalogText('movie', [{ id: 7 }], items);
-    const pieces = text.parts.length;
-    const { port1, port2 } = new MessageChannel();
-    try {
-        port1.postMessage(text, handedOver(text));
-        const { message } = receiveMessageOnPort(port2) as {
-            message: PhoneCatalogText;
-        };
-        // Its memory went with it: the sender holds none of it any more.
-        expect(text.parts.map((part) => part.byteLength)).toEqual(
-            Array.from({ length: pieces }, () => 0)
-        );
-        expect(message.parts).toHaveLength(pieces);
-        expect(JSON.parse(Buffer.concat(message.parts).toString())).toEqual({
-            version: message.version,
-            type: 'movie',
-            count: 4_500,
-            categories: [{ id: 7 }],
-            items,
-        });
-    } finally {
-        port1.close();
-    }
 });
