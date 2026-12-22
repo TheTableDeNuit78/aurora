@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/folded-text-filter.util.ts b/libs/shared/interfaces/src/lib/folded-text-filter.util.ts
+index db75bc9..66a2a84 100644
+--- a/libs/shared/interfaces/src/lib/folded-text-filter.util.ts
++++ b/libs/shared/interfaces/src/lib/folded-text-filter.util.ts
+@@ -293,7 +293,6 @@ export function createFoldedTextFilter<T>(
+             indexes.set(to, index);
+         } else if (build) {
+             // Moved, not shared: one list goes on filling it.
+-            builds.set(to, build);
+             builds.delete(from);
+         }
+         const place = waiting.indexOf(from);

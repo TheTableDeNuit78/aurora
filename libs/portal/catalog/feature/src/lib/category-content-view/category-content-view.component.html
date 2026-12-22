@@ -710,7 +710,6 @@
                     [type]="contentType() ?? ''"
                     [class.category-content-grid--showcase]="headerInGrid"
                     [auroraCards]="headerInGrid"
-                    [nearRows]="headerInGrid"
                     [listRows]="
                         headerInGrid && showcase.catalogView.view() === 'list'
                     "
@@ -722,7 +721,7 @@
                     (favoriteToggled)="showcase.favorites?.toggle($event)"
                     (cardMenuRequested)="cardMenu.open($event)"
                     [seenHintKey]="
-                        cardActions?.supported() && !phone()
+                        cardActions?.supported()
                             ? 'WORKSPACE.SEEN_BADGE.HINT_MENU'
                             : 'WORKSPACE.SEEN_BADGE.HINT'
                     "

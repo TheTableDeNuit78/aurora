@@ -1,5 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
@@ -278,16 +277,6 @@ test.describe('@telephone les fiches des Favoris, téléphone tenu debout', () =
             );
             expect(await chaines.count()).toBe(1);
             expect(await affiches.count()).toBe(3);
-
-            // 3R-TEL-FAVORIS-CHAINES-BORD-DOUBLE-F6 : le logo sous le nom de
-            // sa famille, à 16 px du bord (favoris.html) ; il était à 32.
-            await pictureForCase(page, '3R-TEL-FAVORIS-CHAINES-BORD-DOUBLE-F6');
-            const nom = await boite(
-                page.locator('.fav-family--channels .fav-family__title')
-            );
-            const logo = await boite(chaines.locator('.channel-tile-logo'));
-            expect([Math.round(nom.x), Math.round(logo.x)]).toEqual([16, 16]);
-
             for (const fiche of [
                 ...(await chaines.all()),
                 ...(await affiches.all()),
@@ -493,7 +482,7 @@ test.describe('@telephone les fiches des Favoris, téléphone tenu debout', () =
             // La 1re façon tient sur ses deux lignes, entière.
             await expect(
                 lignes.first().locator('.fav-empty__gesture-detail')
-            ).toHaveText('l’étoile est à droite de chaque chaîne, dans Direct');
+            ).toHaveText('l’étoile est au bout de chaque ligne, dans Direct');
             expect(
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBe(TELEPHONE.width);

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+index c49cb77..cb1240f 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+@@ -165,7 +165,7 @@ export function withSearch() {
+                     const parent = store as ParentSearchStoreLike;
+                     const playlistId = parent.playlistId?.();
+                     if (playlistId) {
+-                        dataSource.prepareSearch?.(playlistId);
++                        dataSource.prepareSearch?.('');
+                     }
+                 },
+ 

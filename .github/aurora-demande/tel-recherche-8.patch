@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 02fab98..f5460e8 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -36,7 +36,7 @@ const titleSearch = createFoldedTextFilter<XtreamCachedContentItem>(titleOf, {
+     fold: foldTitle,
+     // `searchTitles` gives it the forms of the term, folded already.
+     foldTerm: (form) => form,
+-    waiting: XTREAM_CONTENT_TYPES.length,
++    waiting: XTREAM_CONTENT_TYPES.length - 1,
+ });
+ 
+ /** The rows whose title holds the term, in order; none for a blank term. */

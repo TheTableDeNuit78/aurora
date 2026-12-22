@@ -213,12 +213,7 @@ describe('partials kept when the disk refuses the writing', () => {
     };
     const rest = () => ({
         data: bytes(6),
-        headers: {
-            'content-range': 'bytes 40-99/100',
-            // The rest of a film is never taken for a page, whatever its label.
-            'content-type': 'text/html',
-            etag: '"etag-disk"',
-        },
+        headers: { 'content-range': 'bytes 40-99/100', etag: '"etag-disk"' },
         status: 206,
     });
 
@@ -449,109 +444,6 @@ describe('partials kept when the disk refuses the writing', () => {
                 'DOWNLOAD_UNREACHABLE (ECONNREFUSED): Check the connection, then Retry',
             filePath: null,
         });
-    });
-
-    // 3R-TELECHARGEMENT-PAGE-A-LA-PLACE-DU-FILM-F5: « account expired », said
-    // by a page and a 200, was saved as the film, over the one begun earlier.
-    // Each part comes on its own, as from the network: given as a list,
-    // Readable.from buffers them all before the first is read.
-    async function* arriving(parts: (Buffer | string)[]) {
-        for (const part of parts) {
-            await new Promise((resolve) => setImmediate(resolve));
-            yield Buffer.from(part);
-        }
-    }
-    const answer = (type: string, ...parts: (Buffer | string)[]) => ({
-        data: Readable.from(arriving(parts), { objectMode: false }),
-        headers: { 'content-type': type, etag: '"etag-page"' },
-        status: 200,
-    });
-    const soundDisk = () => refusingDisk('ENOSPC', Infinity);
-    const expired = () =>
-        answer('text/html; charset=UTF-8', '<p>\r\n', 'Compte expiré</p>');
-
-    it.each([
-        ['a page', '"etag-disk"', expired],
-        // Without it, the film on the disk was emptied to start again.
-        ['a page, the film having no validator,', null, expired],
-        ['an empty page', '"etag-disk"', () => answer('text/html')],
-        [
-            'a message in JSON',
-            '"etag-disk"',
-            () => answer('application/json', '{"user_info":{"auth":0}}'),
-        ],
-        [
-            'a playlist',
-            '"etag-disk"',
-            () => answer('application/vnd.apple.mpegurl', '#EXTM3U\n'),
-        ],
-    ])(
-        'keeps a film begun earlier when %s comes in its place',
-        async (_label, resumeValidator, response) => {
-            const { failed, harness } = await downloadOnto(
-                soundDisk(),
-                { partialSize: 40, response: response() },
-                { ...begun, resumeValidator }
-            );
-
-            expect(harness.createWriteStream).not.toHaveBeenCalled();
-            expect(harness.truncate).not.toHaveBeenCalled();
-            expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
-            expect(failed).toMatchObject({
-                bytesDownloaded: 40,
-                errorMessage: expect.stringContaining('DOWNLOAD_NOT_A_FILM'),
-                filePath: '/downloads/movie.mp4',
-                resumeValidator,
-                totalBytes: 100,
-            });
-            expect(harness.requestWithValidatedRedirects).toHaveBeenCalledTimes(
-                1
-            );
-        }
-    );
-
-    it('never saves a page as the film', async () => {
-        const { failed, harness } = await downloadOnto(soundDisk(), {
-            response: expired(),
-        });
-
-        expect(harness.createWriteStream).not.toHaveBeenCalled();
-        expect(failed).toMatchObject({
-            errorMessage: expect.stringContaining('DOWNLOAD_NOT_A_FILM'),
-            filePath: null,
-        });
-    });
-
-    it.each([
-        [
-            'a real film the provider labels as a page',
-            'movie.mp4',
-            'text/html',
-            [Buffer.concat([Buffer.from('G@'), Buffer.alloc(700, 0)])],
-        ],
-        [
-            'the same, short and in small pieces',
-            'movie.avi',
-            'text/html',
-            ['RIFF', Buffer.from([16, 0, 0, 0]), 'AVI LIST'],
-        ],
-        [
-            'a playlist, when it is the file asked for',
-            'movie.m3u8',
-            'application/vnd.apple.mpegurl',
-            ['#EXTM3U\n', '#EXTINF:6,\n', 'https://example.test/1.ts\n'],
-        ],
-    ])('still saves %s', async (_label, fileName, type, parts) => {
-        const film = Buffer.concat(parts.map((part) => Buffer.from(part)));
-        const harness = await setupResumeHarness({
-            finalSize: film.length,
-            partialSize: 0,
-            response: answer(type, ...parts),
-        });
-        harness.runtime.enqueueDownload({ ...createTask(), fileName });
-        await waitForResumeStatus(harness.set, 'completed');
-
-        expect(Buffer.concat(harness.writtenChunks)).toEqual(film);
     });
 
     it('leaves no empty file behind, and still says the disk is full', async () => {

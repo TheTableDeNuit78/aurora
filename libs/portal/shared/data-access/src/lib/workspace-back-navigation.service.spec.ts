@@ -221,11 +221,7 @@ describe('WorkspaceBackNavigationService', () => {
             document.body.appendChild(page);
             routerNavigation();
             expect(service.target()).toBe(aside);
-
-            // Closed in its own page, its player small: no navigation tells.
             page.remove();
-            service.recheck();
-            expect(service.target()).toBe(below);
         });
 
         it('leaves the history’s Back when it was the only page with one', () => {

@@ -4,9 +4,12 @@ const FILM = 'http://provider.test/movie/u/p/2.mp4';
 const TV = 'http://provider.test/live/u/p/1.ts';
 
 describe('createParentPcStops (C407 D, the other way)', () => {
-    it('none until the PC sends its stops, then its whole list each time, in place of the last', () => {
+    it('none until the PC sends its stops', () => {
+        expect(createParentPcStops().stops()).toEqual([]);
+    });
+
+    it('takes the PC’s whole list each time, in place of the last', () => {
         const pc = createParentPcStops();
-        expect(pc.stops()).toEqual([]);
         expect(pc.receive({ pcStops: [{ url: FILM, at: 5 }] })).toBe(true);
         expect(pc.stops()).toEqual([{ url: FILM, at: 5 }]);
         expect(

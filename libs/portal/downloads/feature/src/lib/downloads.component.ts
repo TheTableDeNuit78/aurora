@@ -13,17 +13,12 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import {
-    selectAllPlaylistsMeta,
-    selectPlaylistsLoadFailed,
-    selectPlaylistsLoadingFlag,
-} from '@iptvnator/m3u-state';
 import {
     type DownloadItem,
     DownloadQueueOrderService,
     DownloadsService,
+    PlaylistsService,
     injectTranslationTick,
 } from '@iptvnator/services';
 import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
@@ -33,11 +28,10 @@ import {
     PortalCollectionContextService,
     buildStandardCollectionCategories,
     createPortalCollectionContext,
-    injectListSearchTerm,
     queryParamSignal,
 } from '@iptvnator/portal/shared/util';
-import type { XtreamCategory } from '@iptvnator/shared/interfaces';
-import { map, take } from 'rxjs';
+import type { Playlist, XtreamCategory } from '@iptvnator/shared/interfaces';
+import { map, startWith, take } from 'rxjs';
 import type {
     DownloadActionResult,
     DownloadItemAction,
@@ -97,7 +91,7 @@ const FILTER_KEYS = {
 export class DownloadsComponent {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
-    private readonly store = inject(Store);
+    private readonly playlistsService = inject(PlaylistsService);
     private readonly collectionCtx = inject(PortalCollectionContextService);
     private readonly dialog = inject(MatDialog);
     private readonly navigation = inject(DownloadLibraryNavigationService);
@@ -129,7 +123,9 @@ export class DownloadsComponent {
         this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
         { initialValue: this.route.snapshot.params['id'] ?? '' }
     );
-    readonly searchTerm = injectListSearchTerm(this.route);
+    readonly searchTerm = queryParamSignal(this.route, 'q', (value) =>
+        (value ?? '').trim()
+    );
     /**
      * The page's own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2, oui »):
      * while the bar's magnifier looks through the whole account, this one
@@ -166,27 +162,15 @@ export class DownloadsComponent {
     readonly libraryLoaded = computed(
         () => this.playlistsLoaded() && !this.showDownloadSkeleton()
     );
-    /**
-     * The accounts the app already holds: asked of the database again, they
-     * kept the page on its skeleton at each visit (5-AUTRES-ECRANS-F1).
-     */
-    readonly playlistItems = this.store.selectSignal(selectAllPlaylistsMeta);
-    private readonly playlistsRead = this.store.selectSignal(
-        selectPlaylistsLoadingFlag
-    );
-    private readonly playlistsFailed = this.store.selectSignal(
-        selectPlaylistsLoadFailed
+    readonly playlists = toSignal(
+        this.playlistsService.getAllPlaylists().pipe(startWith(null)),
+        { initialValue: null as Playlist[] | null }
     );
     readonly languageChange = injectTranslationTick();
-    /** Kept during a reload; after a failed one, the files still show. */
-    readonly playlistsLoaded = computed(
-        () =>
-            this.playlistsRead() ||
-            this.playlistsFailed() ||
-            this.playlistItems().length > 0
-    );
+    readonly playlistItems = computed(() => this.playlists() ?? []);
+    readonly playlistsLoaded = computed(() => this.playlists() !== null);
     readonly hasNoPlaylists = computed(
-        () => this.playlistsRead() && this.playlistItems().length === 0
+        () => this.playlistsLoaded() && this.playlistItems().length === 0
     );
     readonly availablePlaylistIds = computed(
         () => new Set(this.playlistItems().map(({ _id }) => _id))
@@ -215,13 +199,10 @@ export class DownloadsComponent {
         const model = this.model();
         return model.active.length + model.attention.length > 0;
     });
-    /** A list read as empty stays so while it is read again, no flash. */
     readonly showDownloadSkeleton = computed(
         () =>
             !this.hasScopedDownloads() &&
-            (!this.hasLoadedDownloads() ||
-                (this.isLoadingDownloads() &&
-                    !this.downloadsService.hasAuthoritativeDownloadList()))
+            (!this.hasLoadedDownloads() || this.isLoadingDownloads())
     );
     readonly skeletonItems = Array.from({ length: 6 }, (_, index) => index);
     readonly skeletonCards = Array.from({ length: 5 }, (_, index) => index);

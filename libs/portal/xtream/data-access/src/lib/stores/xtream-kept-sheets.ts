@@ -227,57 +227,13 @@ export class XtreamKeptSheets {
         return asked && asked.at < pressedAt ? this.ready(key) : undefined;
     }
 
-    /**
-     * 5-FILMS-COPIER-LIEN-DEJA-SU-F4: the provider's answer of a sheet asked
-     * ahead just now, waited for while it is on its way, its TMDB merge not —
-     * « Copier le lien » of a hovered card asked the provider a second time.
-     * Undefined when none came, or past `XTREAM_SHEET_AHEAD_FRESH_MS`: the
-     * caller asks. Its opening after it still finds it fresh. Rejects with the
-     * failure an opening would take as its own (`slowFailure`).
-     */
-    async answerJustAhead(
-        kind: 'series' | 'vod',
-        playlistId: string,
-        id: string | number
-    ): Promise<string | undefined> {
-        const key = xtreamDetailsAnswerKey(kind, playlistId, id);
-        const asked = this.askedAhead.get(key);
-        const failed =
-            asked && (await this.slowFailure(asked, performance.now()));
-        if (failed) throw failed.error;
-        return this.answeredLately(key)
-            ? this.answersAhead.peek(key)
-            : undefined;
-    }
-
-    private answeredLately(key: string): boolean {
+    /** Was the sheet's answer asked ahead just now? Told once. */
+    private fresh(key: string): boolean {
         const at = this.answeredAheadAt.get(key);
+        this.answeredAheadAt.delete(key);
         return (
             at !== undefined && Date.now() - at < XTREAM_SHEET_AHEAD_FRESH_MS
         );
-    }
-
-    /** Was the sheet's answer asked ahead just now? Told once. */
-    private fresh(key: string): boolean {
-        const lately = this.answeredLately(key);
-        this.answeredAheadAt.delete(key);
-        return lately;
-    }
-
-    /**
-     * Why a sheet asked ahead did not come, when nothing answered and it was
-     * waited for since long (`XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS`).
-     */
-    private async slowFailure(
-        asked: SheetAskedAhead,
-        since: number
-    ): Promise<XtreamDetailsFailure | undefined> {
-        const failed = await asked.answered;
-        return failed &&
-            gaveNoAnswer(failed.error) &&
-            performance.now() - since >= XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS
-            ? failed
-            : undefined;
     }
 
     /**
@@ -294,8 +250,14 @@ export class XtreamKeptSheets {
         if (!asked) return restoring;
         const openedAt = performance.now();
         const wait = async () => {
-            const failed = await this.slowFailure(asked, openedAt);
-            if (failed) return failed;
+            const failed = await asked.answered;
+            if (
+                failed &&
+                gaveNoAnswer(failed.error) &&
+                performance.now() - openedAt >=
+                    XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS
+            )
+                return failed;
             await Promise.race([
                 asked.whole,
                 new Promise<void>((done) =>

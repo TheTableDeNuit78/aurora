@@ -43,9 +43,13 @@ describe('WorkspaceShellOfflineBannerComponent', () => {
             '[data-test-id="network-offline-downloads"]'
         );
 
-    it('renders nothing with a network; without one, says what stays, opens the downloads, and leaves with the network back (PC)', async () => {
+    it('renders nothing while the device has a network', async () => {
         await render(true);
         expect(banner()).toBeNull();
+    });
+
+    it('says what stays, opens the downloads, and leaves with the network back (PC)', async () => {
+        await render(true);
         online.set(false);
         fixture.detectChanges();
 

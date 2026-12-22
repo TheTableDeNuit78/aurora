@@ -1,15 +1,12 @@
-import { computed, inject, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { announceContentLanguageChange } from '@iptvnator/services';
 import { SearchResultsComponent } from './search-results.component';
 import {
-    HIDDEN_TITLES_STORAGE_KEY,
-    hiddenTitleKeysOf,
     SearchFilters,
     XtreamContentItem,
-    XtreamHiddenTitlesService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -60,16 +57,11 @@ class MockXtreamStore {
     readonly searchTerm = signal('');
     readonly searchFilters = signal(DEFAULT_SEARCH_FILTERS);
     readonly searchResults = signal<XtreamContentItem[]>([]);
-    readonly searchResultsTerm = signal<string | null>(null);
     readonly isSearching = signal(false);
     readonly searchError = signal(false);
     readonly isLoadingContent = signal(false);
     readonly isLoadingCategories = signal(false);
     readonly isImporting = signal(false);
-    private readonly hidden = inject(XtreamHiddenTitlesService);
-    readonly hiddenTitleKeys = computed(() =>
-        hiddenTitleKeysOf(this.hidden.titles())
-    );
 
     setSearchTerm = jest.fn((term: string) => {
         this.searchTerm.set(term);
@@ -78,14 +70,10 @@ class MockXtreamStore {
     resetSearchResults = jest.fn();
     clearSearchResults = jest.fn(() => {
         this.searchResults.set([]);
-        this.searchResultsTerm.set('');
         this.isSearching.set(false);
     });
-    forgetSearchAnswer = jest.fn(() => {
-        this.searchResults.set([]);
-        this.searchResultsTerm.set(null);
-    });
     searchContent = jest.fn();
+    prepareSearch = jest.fn();
     setSelectedContentType = jest.fn();
 }
 
@@ -293,76 +281,6 @@ describe('SearchResultsComponent in-portal result window', () => {
         expect(component.hasMoreSearchResults()).toBe(false);
     });
 
-    it('takes an unticked type off the screen before the database answers (5-RECHERCHE-FILTRES-F3)', () => {
-        const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
-        const component = TestBed.runInInjectionContext(
-            () => new SearchResultsComponent()
-        );
-        const rows = ['movie', 'series', 'live', 'movie'].map((type, index) =>
-            createSearchItem({ id: index + 1, xtream_id: index + 1, type })
-        );
-        const shown = () => component.shownSearchResults().map((row) => row.id);
-        store.searchResults.set(rows);
-        // Nothing to take off: the same list, its window not reset.
-        expect(component.shownSearchResults()).toBe(rows);
-
-        store.searchFilters.set({ live: true, movie: false, series: true });
-        expect(shown()).toEqual([2, 3]);
-        store.searchFilters.set({ live: false, movie: false, series: true });
-        expect(shown()).toEqual([2]);
-
-        // Nothing would stay: the rows wait for the answer, which alone says
-        // « Aucun résultat ».
-        store.searchFilters.set({ live: false, movie: false, series: false });
-        expect(shown()).toEqual([1, 2, 3, 4]);
-        store.searchResults.set([]);
-        expect(shown()).toEqual([]);
-    });
-
-    it('leaves out the films and series hidden by hand where « Sans ce que tu as caché » is ticked (C637)', () => {
-        const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
-        const hidden = TestBed.inject(XtreamHiddenTitlesService);
-        const component = TestBed.runInInjectionContext(
-            () => new SearchResultsComponent()
-        );
-        const rows = (
-            [
-                ['movie', 'AMÉLIE'],
-                ['series', 'Amélie'],
-                ['live', 'Amélie'],
-                ['movie', 'Amélie 2'],
-                ['series', 'Wild Cards'],
-                ['movie', 'Wild Cards'],
-            ] as const
-        ).map(([type, title], index) =>
-            createSearchItem({
-                id: index + 1,
-                xtream_id: index + 1,
-                type,
-                title,
-            })
-        );
-        const shown = () => component.shownSearchResults().map((row) => row.id);
-        store.searchResults.set(rows);
-        try {
-            component.toggleExcludeHidden(true);
-            // Nothing hidden: the same list, its window not reset.
-            expect(component.shownSearchResults()).toBe(rows);
-
-            hidden.hide('vod', 'Amelie');
-            hidden.hide('series', 'Wild Cards');
-            expect(shown()).toEqual([2, 3, 4, 6]);
-            // Found all the same: no « Me prévenir quand il arrive ».
-            expect(component.foundSearchResults()).toBe(rows);
-
-            component.toggleExcludeHidden(false);
-            expect(component.shownSearchResults()).toBe(rows);
-        } finally {
-            localStorage.removeItem('xtream-search-exclude-hidden');
-            localStorage.removeItem(HIDDEN_TITLES_STORAGE_KEY);
-        }
-    });
-
     it('changes the reset identity on filter-only transitions', () => {
         const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
         const component = TestBed.runInInjectionContext(
@@ -470,37 +388,6 @@ describe('SearchResultsComponent search trigger', () => {
         expect(searchedTerms()).toEqual(['system']);
     });
 
-    // 5-RECHERCHE-FILTRES-F3: a card's sheet, then Back. The list found
-    // before is drawn while the same search runs again; another term's never.
-    it.each([
-        { left: 'system', waits: false },
-        { left: 'matrix', waits: true },
-    ])(
-        'opens « system » on what « $left » found: the spinner is $waits',
-        ({ left, waits }) => {
-            jest.useFakeTimers();
-            setUp('system');
-            const store = TestBed.inject(
-                XtreamStore
-            ) as unknown as MockXtreamStore;
-            store.searchTerm.set(left);
-            store.searchResults.set([createSearchItem()]);
-            store.searchResultsTerm.set(left);
-            store.searchContent.mockImplementation(() =>
-                store.isSearching.set(true)
-            );
-
-            const component = TestBed.runInInjectionContext(
-                () => new SearchResultsComponent()
-            );
-            TestBed.flushEffects();
-
-            expect(searchedTerms()).toEqual(['system']);
-            expect(component.isWaitShown()).toBe(waits);
-            expect(component.shownSearchResults()).toHaveLength(waits ? 0 : 1);
-        }
-    );
-
     it('keeps a term applied ahead of the URL instead of re-querying the stale q', () => {
         // The shell sets the store term first and writes `q` afterwards; the
         // route sync must not snap the store back to the previous `q`.
@@ -511,9 +398,6 @@ describe('SearchResultsComponent search trigger', () => {
         store.searchContent.mockClear();
 
         store.setSearchTerm('system');
-        TestBed.flushEffects();
-        // It searches at each letter: the `q` of the letter before lands late.
-        queryParams.next(convertToParamMap({ q: 'syste' }));
         TestBed.flushEffects();
         queryParams.next(convertToParamMap({ q: 'system' }));
         TestBed.flushEffects();
@@ -576,31 +460,17 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
         // while it loads would otherwise stay without results.
         const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
         store.isLoadingContent.set(true);
-        store.searchContent.mockImplementation(() =>
-            store.isSearching.set(true)
-        );
-        const component = TestBed.runInInjectionContext(
-            () => new SearchResultsComponent()
-        );
+        TestBed.runInInjectionContext(() => new SearchResultsComponent());
         TestBed.flushEffects();
         expect(searchedTerms(store)).toEqual(['matrix']);
-
-        // Nothing found yet, and nothing said of it: the page waits, never
-        // « Aucun résultat » for a title about to come.
-        store.isSearching.set(false);
-        store.searchResultsTerm.set('matrix');
-        TestBed.flushEffects();
-        expect(component.isWaitShown()).toBe(true);
-        // Nor once another letter is searched.
-        store.isSearching.set(true);
-        expect(component.isWaitShown()).toBe(true);
-        store.isSearching.set(false);
+        // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: nothing to ready before the lists.
+        expect(store.prepareSearch).not.toHaveBeenCalled();
 
         store.isLoadingContent.set(false);
         TestBed.flushEffects();
 
         expect(searchedTerms(store)).toEqual(['matrix', 'matrix']);
-        expect(component.isWaitShown()).toBe(true);
+        expect(store.prepareSearch).toHaveBeenCalledTimes(1);
     });
 
     it('searches once when a new term and the loaded catalog arrive together', () => {
@@ -623,6 +493,7 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
         TestBed.flushEffects();
 
         expect(searchedTerms(store)).toEqual(['matrix']);
+        expect(store.prepareSearch).toHaveBeenCalledTimes(1);
     });
 });
 

@@ -54,6 +54,13 @@ describe('NetworkStatusService', () => {
             jest.spyOn(Date, 'now').mockImplementation(() => clock);
         });
 
+        it('online at first: online, no time', () => {
+            onLine.mockReturnValue(true);
+            const network = TestBed.inject(NetworkStatusService);
+            expect(network.online()).toBe(true);
+            expect(network.offlineSince()).toBeNull();
+        });
+
         it('offline at first: the time it was read', () => {
             onLine.mockReturnValue(false);
             const network = TestBed.inject(NetworkStatusService);
@@ -61,11 +68,9 @@ describe('NetworkStatusService', () => {
             expect(network.offlineSince()).toBe(1_000);
         });
 
-        it('online at first, no time; « offline » keeps its first time, « online » clears it', () => {
+        it('« offline » keeps its first time, « online » clears it', () => {
             onLine.mockReturnValue(true);
             const network = TestBed.inject(NetworkStatusService);
-            expect(network.online()).toBe(true);
-            expect(network.offlineSince()).toBeNull();
             onLine.mockReturnValue(false);
             window.dispatchEvent(new Event('offline'));
             expect(network.offlineSince()).toBe(1_000);

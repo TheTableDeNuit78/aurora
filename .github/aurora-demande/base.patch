@@ -1,292 +1,665 @@
-diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-index 16e74427..b6460fce 100644
---- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-@@ -147,14 +147,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+index 6ad58cf0..05ffe721 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+@@ -9,17 +9,18 @@ import {
+     itemCollectionKey,
+     mergeCollectionItem,
+     normalizeCollectionIdentity,
+-    typedCollectionRef,
+     type CollectionKey,
+ } from './pwa-collection-identity';
+ import type { PwaCollectionStorage } from './pwa-collection-storage';
+-import type { XtreamContentItem } from './xtream-data-source.interface';
++import {
++    XTREAM_CONTENT_TYPES,
++    type XtreamContentItem,
++} from './xtream-data-source.interface';
+ import {
+     leftOutCacheKey,
+     type XtreamCachedContentItem,
+ } from './pwa-cached-content';
+ import { rememberColdFavoriteMetadata } from './pwa-cold-favorite';
+-import { followTitles } from './pwa-title-search';
+ 
+ /** Catalog-only lookup keeps the original type order and prefers fully confirmed duplicates. */
+ export function findPwaCachedContent(
+@@ -90,54 +91,38 @@ export function normalizePwaCatalogContent(
+     });
+ }
+ 
+-/**
+- * Cache enrichment loads alongside detail metadata and explicit Favorite writes.
+- * Only the lists of the title's type are read, and a list none of whose rows
+- * changes stays the same array: what is kept by list (its folded titles, its
+- * index of the favorites) stays with it. A row is never changed in place, the
+- * store holds the same list.
+- */
++/** Cache enrichment loads alongside detail metadata and explicit Favorite writes. */
+ export function enrichPwaCatalogCache(
+     cache: Map<string, XtreamCachedContentItem[]>,
+     playlistId: string,
+     key: CollectionKey,
+     patch: ContentMetadataPatch
+ ): void {
+-    const target = typedCollectionRef(key);
+-    if (!target) return;
+-    const { id, type } = target;
+-    for (const cacheKey of [
+-        `${playlistId}-${type}-content`,
+-        leftOutCacheKey(playlistId, type),
+-    ]) {
+-        const content = cache.get(cacheKey);
+-        if (!content) continue;
+-        let enriched: XtreamCachedContentItem[] | undefined;
+-        for (let row = 0; row < content.length; row += 1) {
+-            if (cachedContentIdentity(content[row], type) !== id) continue;
+-            const current = content[row] as XtreamContentItem;
+-            const next = enrichPwaCatalogMetadata(current, patch);
+-            if (sameMetadata(current, next)) continue;
+-            enriched ??= [...content];
+-            enriched[row] = next;
++    for (const type of XTREAM_CONTENT_TYPES) {
++        for (const cacheKey of [
++            `${playlistId}-${type}-content`,
++            leftOutCacheKey(playlistId, type),
++        ]) {
++            const content = cache.get(cacheKey);
++            if (!content) continue;
++            cache.set(
++                cacheKey,
++                content.map((item) =>
++                    collectionKey({
++                        id: cachedContentIdentity(item, type),
++                        type,
++                    }) === key
++                        ? enrichPwaCatalogMetadata(
++                              item as XtreamContentItem,
++                              patch
++                          )
++                        : item
++                )
++            );
          }
-         hooks.upgradeContentTitleFtsTokenizer(sqlite);
-         filter.registerContentLanguageFunctions(sqlite);
--        // Every query the search sends to the titles is counted.
--        let reads = 0;
--        let ordered = 0;
--        const logQuery = (query) => {
--            if (query.includes('from "content"')) reads += 1;
--            if (query.includes('order by')) ordered += 1;
--        };
--        const db = drizzle(sqlite, { schema, logger: { logQuery } });
-+        const db = drizzle(sqlite, { schema });
-         db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
-         db.insert(schema.categories).values([
-             { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Films', type: 'movies' },
-@@ -167,8 +160,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-             { id: 1000, categoryId: 1, xtreamId: 1000, title: 'The Noel Diary', type: 'movie', added: '1700001000' },
-             { id: 1001, categoryId: 1, xtreamId: 1001, title: 'Joyeux Noel', type: 'movie', added: '1700001001' },
-             { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
--            { id: 90, categoryId: 1, xtreamId: 90, title: 'Mon Diàry', type: 'movie', added: '1700000090' },
--            { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
-         ]).run();
-         const search = async (term) =>
-             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
-@@ -176,43 +167,27 @@ it('keeps the titles written as typed ahead of those found without their accents
-         filter.setFrenchContentOnlyFilter(true);
-         const on = await search('noel');
-         filter.setFrenchContentOnlyFilter(false);
--        const counted = async (term) => {
--            reads = ordered = 0;
--            const titles = await search(term);
--            return { titles, reads, ordered };
--        };
--        const precise = await counted('diary');
--        const many = await counted('noel');
--        const joined = await search('a&e stories');
--        // A word of more titles than the index pass reads (2 500).
--        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
--        const crowded = await counted('crowded');
--        const nothing = await counted('crowded diary');
--        // The index as an open that could not rebuild it leaves it: the plain table, empty.
--        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content', content_rowid='id', tokenize='trigram')");
--        const unbuilt = await search('diary');
--        console.log(JSON.stringify({ off, on, precise, many, joined, crowded, nothing, unbuilt }));
-+        console.log(JSON.stringify({ off, on }));
-         sqlite.close();
-     `;
--    const { off, on, precise, many, joined, crowded, nothing, unbuilt } =
--        JSON.parse(
--            execFileSync(
--                createRequire(__filename)('electron'),
--                ['--import', 'tsx', '--eval', script],
--                {
--                    cwd: process.cwd(),
--                    encoding: 'utf8',
--                    env: {
--                        ...process.env,
--                        ELECTRON_RUN_AS_NODE: '1',
--                        TSX_TSCONFIG_PATH: resolve(
--                            process.cwd(),
--                            'tsconfig.base.json'
--                        ),
+-        if (!enriched) continue;
+-        cache.set(cacheKey, enriched);
+-        // The enrichment writes no name: the titles folded once still serve.
+-        followTitles(content, enriched);
+     }
+ }
+ 
+-/** The four fields `enrichPwaCatalogMetadata` fills, unchanged. */
+-const sameMetadata = (
+-    current: XtreamContentItem,
+-    next: XtreamContentItem
+-): boolean =>
+-    current.tmdb_id === next.tmdb_id &&
+-    current.release_year === next.release_year &&
+-    current.original_title === next.original_title &&
+-    current.backdrop_url === next.backdrop_url;
+-
+ /** Detail-only module: catalog evidence and each saved identity retain separate ownership. */
+ export function enrichPwaContentMetadata(
+     storage: PwaCollectionStorage,
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
+index 7313cc70..0d6cc8e2 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
+@@ -323,126 +323,6 @@ describe('PwaXtreamDataSource', () => {
+         expect(await names('   ')).toEqual([]);
+     });
+ 
+-    // 5-TEL-RECHERCHE-REPLIE-TOUT-F8 — every title was folded again at every
+-    // search. The lock of the cause: a title is read once for as long as its
+-    // list is kept, a sheet opened in between included.
+-    describe('each title folded once', () => {
+-        let cache: Map<string, XtreamContentItem[]>;
+-        let reads: number;
+-
+-        /** Each read of a listed title, counted from here on. */
+-        const countReads = (type: string) => {
+-            for (const row of cache.get(`p-${type}-content`) ?? []) {
+-                const name = row.name;
+-                Object.defineProperty(row, 'name', {
+-                    configurable: true,
+-                    enumerable: true,
+-                    get: () => {
+-                        reads += 1;
+-                        return name;
 -                    },
--                }
+-                });
+-            }
+-        };
+-
+-        beforeEach(async () => {
+-            reads = 0;
+-            cache = (dataSource as unknown as { contentCache: typeof cache })
+-                .contentCache;
+-            apiService.getStreams.mockImplementation(
+-                async (_credentials: XtreamCredentials, type: string) =>
+-                    [1, 2, 3].map((id) => ({
+-                        ...(type === 'series'
+-                            ? { series_id: id }
+-                            : { stream_id: id }),
+-                        name: `Été ${type} ${id}`,
+-                    }))
+-            );
+-            for (const type of ['live', 'movie', 'series'] as const) {
+-                await dataSource.getContent('p', credentials, type);
+-                countReads(type);
+-            }
+-        });
+-
+-        afterEach(() => {
+-            delete (globalThis as { requestIdleCallback?: unknown })
+-                .requestIdleCallback;
+-        });
+-
+-        it('a second search reads no title again', async () => {
+-            expect(
+-                await dataSource.searchContent('p', 'ete movie', ['movie'])
+-            ).toHaveLength(3);
+-            expect(reads).toBe(3);
+-            const found = await dataSource.searchContent('p', 'movie 2', [
+-                'movie',
+-            ]);
+-            expect(reads).toBe(3);
+-            expect(found).toHaveLength(1);
+-            expect(found[0]).toBe(cache.get('p-movie-content')?.[1]);
+-        });
+-
+-        it('nor does a search after a sheet told more about a title', async () => {
+-            await dataSource.searchContent('p', 'ete', ['movie', 'series']);
+-            const movies = cache.get('p-movie-content');
+-            const series = cache.get('p-series-content');
+-            const patch = { tmdbId: 100, backdropUrl: 'https://e.com/b.png' };
+-            await dataSource.setContentMetadataIfMissing(
+-                { id: 2, type: 'movie' },
+-                'p',
+-                patch
+-            );
+-
+-            // The store holds the old list: it is replaced, never changed.
+-            const enriched = cache.get('p-movie-content');
+-            expect(enriched).not.toBe(movies);
+-            expect(movies?.[1].tmdb_id).toBeUndefined();
+-            expect(enriched?.[1].tmdb_id).toBe(100);
+-            expect(cache.get('p-series-content')).toBe(series);
+-
+-            reads = 0;
+-            const [found] = await dataSource.searchContent('p', 'movie 2', [
+-                'movie',
+-            ]);
+-            expect(found).toBe(enriched?.[1]);
+-            expect(reads).toBe(0);
+-
+-            // The same sheet again tells nothing new: the list stays.
+-            await dataSource.setContentMetadataIfMissing(
+-                { id: 2, type: 'movie' },
+-                'p',
+-                patch
+-            );
+-            expect(cache.get('p-movie-content')).toBe(enriched);
+-        });
+-
+-        it('the three lists are folded ahead, the page idle, before a search', async () => {
+-            const idle: ((deadline: unknown) => void)[] = [];
+-            Object.assign(globalThis, {
+-                requestIdleCallback: (run: (typeof idle)[0]) => idle.push(run),
+-            });
+-            dataSource.prepareSearch('p');
+-            await new Promise((done) => setTimeout(done));
+-            expect(idle).toHaveLength(1);
+-            expect(reads).toBe(0);
+-            idle[0]({ timeRemaining: () => 50 });
+-            expect(reads).toBe(9);
+-
+-            reads = 0;
+-            const found = await dataSource.searchContent('p', 'ete', [
+-                'live',
+-                'movie',
+-                'series',
+-            ]);
+-            expect(reads).toBe(0);
+-            expect(found.map(({ type }) => type)).toEqual([
+-                ...Array(3).fill('live'),
+-                ...Array(3).fill('movie'),
+-                ...Array(3).fill('series'),
+-            ]);
+-        });
+-    });
+-
+     it('reports remote loading phases for API fetches but stays silent on cache hits', async () => {
+         apiService.getStreams.mockResolvedValue([
+             { stream_id: 1, name: 'News' },
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index 35c02c2e..aa88c341 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -11,6 +11,7 @@ import {
+     type AuroraCatalogType,
+     type AuroraRecentLists,
+     type CatalogTitleMatch,
++    createSearchTitleMatcher,
+     ContentMetadataPatch,
+     Playlist,
+     PlaybackPositionData,
+@@ -674,30 +675,26 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         excludeHidden?: boolean
+     ): Promise<XtreamContentItem[]> {
+         void excludeHidden;
+-        const { searchTitles } = await import('./pwa-title-search');
+-        const found = types.map((type) =>
+-            searchTitles(
+-                this.contentCache.get(`${playlistId}-${type}-content`) ?? [],
+-                searchTerm
 -            )
 -        );
-+    const { off, on } = JSON.parse(
-+        execFileSync(
-+            createRequire(__filename)('electron'),
-+            ['--import', 'tsx', '--eval', script],
-+            {
-+                cwd: process.cwd(),
-+                encoding: 'utf8',
-+                env: {
-+                    ...process.env,
-+                    ELECTRON_RUN_AS_NODE: '1',
-+                    TSX_TSCONFIG_PATH: resolve(
-+                        process.cwd(),
-+                        'tsconfig.base.json'
-+                    ),
-+                },
-+            }
-+        )
-+    );
-     const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
-     const accentedOnly = (titles: string[]) =>
-         titles.every((title) => /^Joyeux Noël \d+$/.test(title));
-@@ -230,26 +205,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-     // Typed with its accent, its LIKE reaches both spellings, as before.
-     expect(off.accented).toHaveLength(50);
-     expect(new Set(off.accented).size).toBe(50);
--    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
--    // instead of a read of every title and then the index — with the title
--    // written as typed still first, though it is stored last.
--    expect(precise).toEqual({
--        titles: ['The Noel Diary', 'Mon Diàry'],
--        reads: 1,
--        ordered: 1,
+-        return new Array<XtreamCachedContentItem>().concat(
+-            ...found
+-        ) as XtreamContentItem[];
+-    }
+-
+-    /** Folds the titles of the lists read so far, page idle (`pwa-title-search`). */
+-    prepareSearch(playlistId: string): void {
+-        void import('./pwa-title-search').then(
+-            ({ prepareTitles }) =>
+-                XTREAM_CONTENT_TYPES.forEach((type) =>
+-                    prepareTitles(
+-                        this.contentCache.get(`${playlistId}-${type}-content`)
+-                    )
+-                ),
+-            // The search asks for the module again, and tells its failure.
+-            () => undefined
+-        );
++        const results: XtreamCachedContentItem[] = [];
++        // 3R-RECHERCHE-SANS-ACCENTS-F5: without its accents, its apostrophe
++        // or its hyphen, a title is found as on the PC (the fold it used,
++        // now `foldSearchCase`, kept them: « amelie » never met « Amélie »).
++        const matches = createSearchTitleMatcher(searchTerm);
++
++        for (const type of types) {
++            const cacheKey = `${playlistId}-${type}-content`;
++            const content = this.contentCache.get(cacheKey) || [];
++
++            const filtered = content.filter((item) => {
++                const title =
++                    item.name || item.title || item.stream_display_name || '';
++                return matches(title);
++            });
++
++            results.push(...filtered);
++        }
++
++        return results as XtreamContentItem[];
+     }
+ 
+     // =========================================================================
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+index 48207a08..66ec33a7 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+@@ -374,12 +374,6 @@ export interface IXtreamDataSource {
+         excludeHidden?: boolean
+     ): Promise<XtreamContentItem[]>;
+ 
+-    /**
+-     * The search page is open on lists already read: the phone folds their
+-     * titles ahead. Absent on the PC, whose database has its own index.
+-     */
+-    prepareSearch?(playlistId: string): void;
+-
+     // =========================================================================
+     // Favorites Operations
+     // =========================================================================
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
+index aeb82917..63354267 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
+@@ -209,18 +209,6 @@ describe('withSearch results and errors', () => {
+         expect(store.searchResults()).toHaveLength(1);
+     });
+ 
+-    // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the phone folds its titles ahead; the
+-    // PC's source has nothing to ready (its database has its index).
+-    it('readies the search of its account where the source can', () => {
+-        expect(() => store.prepareSearch()).not.toThrow();
+-
+-        const prepareSearch = jest.fn();
+-        Object.assign(TestBed.inject(XTREAM_DATA_SOURCE), { prepareSearch });
+-        store.prepareSearch();
+-        expect(prepareSearch.mock.calls).toEqual([['playlist-1']]);
+-        expect(searchContent).not.toHaveBeenCalled();
 -    });
--    // Even when the index gives more titles than one answer holds.
--    expect(many).toEqual({ titles: off.noel, reads: 1, ordered: 1 });
--    // A joined word (« a&e »): the index does not hold all the typed pass
--    // finds, so that pass still runs.
--    expect(joined).toEqual(['Best of A&E Stories']);
--    // Too many titles to read them all: the typed pass, which stops at its
--    // places. No title in the index: none is read.
--    expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
--    expect(crowded.titles).toHaveLength(50);
--    expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
--    // An index that is not whole is not trusted: every title is read.
--    expect(unbuilt).toEqual(['The Noel Diary']);
+-
+     it('clears a previous error when the query is cleared', async () => {
+         searchContent.mockRejectedValueOnce(new Error('offline'));
+         await store.searchContent('news', ['live']);
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+index c49cb77f..7c908e12 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+@@ -160,15 +160,6 @@ export function withSearch() {
+                     }
+                 },
+ 
+-                /** The lists are read: the source may ready their search. */
+-                prepareSearch(): void {
+-                    const parent = store as ParentSearchStoreLike;
+-                    const playlistId = parent.playlistId?.();
+-                    if (playlistId) {
+-                        dataSource.prepareSearch?.(playlistId);
+-                    }
+-                },
+-
+                 /**
+                  * Empty the results and keep the term and the filters: the
+                  * term became too short to search. A search still in flight
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+index 7f3166fb..88b7f516 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+@@ -230,7 +230,6 @@ class MockXtreamStore {
+     updateSearchFilter = jest.fn();
+     clearSearchResults = jest.fn();
+     searchContent = jest.fn();
+-    prepareSearch = jest.fn();
+     setSelectedContentType = jest.fn();
+ }
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+index bc0e0911..30decbab 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+@@ -52,7 +52,6 @@ class MockXtreamStore {
+     updateSearchFilter = jest.fn();
+     clearSearchResults = jest.fn();
+     searchContent = jest.fn();
+-    prepareSearch = jest.fn();
+     setSelectedContentType = jest.fn();
+ }
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+index feca53ee..72590736 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+@@ -73,7 +73,6 @@ class MockXtreamStore {
+         this.isSearching.set(false);
+     });
+     searchContent = jest.fn();
+-    prepareSearch = jest.fn();
+     setSelectedContentType = jest.fn();
+ }
+ 
+@@ -463,14 +462,11 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
+         TestBed.runInInjectionContext(() => new SearchResultsComponent());
+         TestBed.flushEffects();
+         expect(searchedTerms(store)).toEqual(['matrix']);
+-        // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: nothing to ready before the lists.
+-        expect(store.prepareSearch).not.toHaveBeenCalled();
+ 
+         store.isLoadingContent.set(false);
+         TestBed.flushEffects();
+ 
+         expect(searchedTerms(store)).toEqual(['matrix', 'matrix']);
+-        expect(store.prepareSearch).toHaveBeenCalledTimes(1);
+     });
+ 
+     it('searches once when a new term and the loaded catalog arrive together', () => {
+@@ -493,7 +489,6 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
+         TestBed.flushEffects();
+ 
+         expect(searchedTerms(store)).toEqual(['matrix']);
+-        expect(store.prepareSearch).toHaveBeenCalledTimes(1);
+     });
  });
  
- // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:
-diff --git a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
-index 325abe8a..bbc90b4e 100644
---- a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
-@@ -136,7 +136,7 @@ it('lists a title heard in French only while its French copy is not there', () =
-         out.off = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
-         const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
-             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
--        out.copiesPlans = plans('c.xtream_id IN (SELECT value FROM json_each(?))');
-+        out.copiesPlans = plans('json_each(?)');
-         out.categoryPlans = plans('CROSS JOIN "categories"');
-         console.log(JSON.stringify(out));
-         sqlite.close();
-diff --git a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
-index 76de1354..e6f20599 100644
---- a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
-@@ -5,15 +5,12 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index 639712f8..90f7dd54 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -460,14 +460,6 @@ export class SearchResultsComponent implements AfterViewInit {
+             });
+         });
  
- function createSearchDb(query: Promise<unknown[]>) {
-     const limit = jest.fn(() => query);
--    const orderBy = jest.fn(() => ({ limit }));
--    const where = jest.fn(() => ({ limit, orderBy }));
-+    const where = jest.fn(() => ({ limit }));
-     const innerJoin = jest.fn(() => ({ where }));
-     const from = jest.fn(() => ({ innerJoin }));
-     const select = jest.fn(() => ({ from }));
--    // The index is whole, and gives two titles.
--    const all = jest.fn(async () => [{ id: 1, whole: 1 }, { id: 2 }]);
-     return {
--        db: { select, all } as unknown as AppDatabase,
-+        db: { select } as unknown as AppDatabase,
-         select,
-     };
+-        // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the lists are read, so their
+-        // titles get ready while the page is idle, before the first letter.
+-        effect(() => {
+-            if (this.isCatalogReady()) {
+-                untracked(() => this.xtreamStore.prepareSearch());
+-            }
+-        });
+-
+         // "Show French content only" changed: the results on screen were
+         // read under the other value, so the same search runs again (Hugo,
+         // 17 Nov 2026 at 20:30: « totu les trucs etrangers se cache direct » ;
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts
+index 922c84a8..53ed6458 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts
+@@ -57,7 +57,6 @@ class MockXtreamStore {
+     resetSearchResults = jest.fn();
+     clearSearchResults = jest.fn();
+     searchContent = jest.fn();
+-    prepareSearch = jest.fn();
+     setSelectedContentType = jest.fn();
  }
-diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
-index 3eb69971..f99da5dd 100644
---- a/apps/electron-backend/src/app/database/operations/content.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
-@@ -56,12 +56,6 @@ export { scoreSearchTextMatch } from './content-search.util';
  
- /** The rows one account search reads before its ranking keeps 50. */
- const SEARCH_CANDIDATE_LIMIT = 200;
--/**
-- * The titles a search reads through the index alone (`selectThroughIndex`).
-- * On a 153 344-title account, 92 three-letter strings of 10 495 have more
-- * than 2 000 (22 Dec 2026): years, « the », « ing »…
-- */
--const INDEX_SEARCH_LIMIT = 2_500;
+diff --git a/libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts b/libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts
+index 7021762d..8b486352 100644
+--- a/libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts
++++ b/libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts
+@@ -179,64 +179,4 @@ describe('createFoldedTextFilter', () => {
+         expect(filter(first, 'a 2')).toEqual(['A 2']);
+         expect(textOf).toHaveBeenCalledTimes(4 + 5 + 3);
+     });
+-
+-    // 5-TEL-RECHERCHE-REPLIE-TOUT-F8 — the phone's search: its own fold, its
+-    // terms folded already, its three lists folded ahead.
+-    it('folds the rows and the term as told, and keeps as many lists waiting', () => {
+-        const { run } = fakeIdle();
+-        const textOf = jest.fn((title: string) => title);
+-        const filter = createFoldedTextFilter<string>(textOf, {
+-            fold: (text) => `<${text}>`,
+-            foldTerm: (term) => term,
+-            waiting: 3,
+-        });
+-        const lists = [['a', 'b'], ['c'], ['d']];
+-        lists.forEach((list) => filter.prepare(list));
+-        run(1000);
+-        expect(textOf).toHaveBeenCalledTimes(4);
+-
+-        expect(filter(lists[0], '<b')).toEqual(['b']);
+-        expect(filter(lists[0], 'A')).toEqual([]);
+-        expect(textOf).toHaveBeenCalledTimes(4);
+-
+-        // Without a fold of its own, a term is folded as the rows.
+-        const both = createFoldedTextFilter<string>((title) => title, {
+-            fold: (text) => text.replace('x', 'y'),
+-        });
+-        expect(both(['axe', 'bol'], 'ax')).toEqual(['axe']);
+-    });
+-
+-    // A row replaced by the same title with more told about it: the list is
+-    // another array, its titles are not another text.
+-    it('follow gives a list what was folded of the one it replaces', () => {
+-        const { idle, run } = fakeIdle();
+-        const textOf = jest.fn(({ title }: { title: string }) => title);
+-        const filter = createFoldedTextFilter<{ title: string }>(textOf);
+-        const list = rows(1200, (row) => `Film ${row}`).map((title) => ({
+-            title,
+-        }));
+-
+-        // Not begun: the waiting list gives its place.
+-        filter.prepare(list);
+-        const second = [...list];
+-        filter.follow(list, second);
+-        run(0);
+-        expect(textOf).toHaveBeenCalledTimes(512);
+-
+-        // Begun: the other goes on from there.
+-        const third = [...second];
+-        filter.follow(second, third);
+-        run(1000);
+-        expect(textOf).toHaveBeenCalledTimes(1200);
+-        expect(idle).toHaveLength(0);
+-
+-        // Done: a letter reads no row again, and finds the new list's rows.
+-        const last = [...third];
+-        last[1199] = { title: 'Film 1199' };
+-        filter.follow(third, last);
+-        const found = filter(last, 'film 1199');
+-        expect(found).toHaveLength(1);
+-        expect(found[0]).toBe(last[1199]);
+-        expect(textOf).toHaveBeenCalledTimes(1200);
+-    });
+ });
+diff --git a/libs/shared/interfaces/src/lib/folded-text-filter.util.ts b/libs/shared/interfaces/src/lib/folded-text-filter.util.ts
+index db75bc9b..20d696e5 100644
+--- a/libs/shared/interfaces/src/lib/folded-text-filter.util.ts
++++ b/libs/shared/interfaces/src/lib/folded-text-filter.util.ts
+@@ -41,19 +41,16 @@ const startBuild = (count: number): FoldedTextBuild => ({
+ });
+ 
+ /** The text a row or a term is searched by; a U+0000 in it is dropped. */
+-const foldedWithoutSeparator = (
+-    value: string,
+-    fold: (text: string) => string = foldSearchText
+-): string => {
+-    const folded = fold(value);
++const foldedWithoutSeparator = (value: string): string => {
++    const folded = foldSearchText(value);
+     return folded.indexOf(ROW_SEPARATOR) < 0
+         ? folded
+         : folded.split(ROW_SEPARATOR).join('');
+ };
  
  /**
-  * Per-word title conditions, AND-ed by the caller. A word's condition is the
-@@ -92,12 +86,6 @@ const INDEX_SEARCH_LIMIT = 2_500;
-  * (« l'homme » → « l’homme »), and for a short first word typed without its
-  * accent at the start of a name (« a l'homme » → « À l'homme »): a term
-  * with any of them sets `foldsAccents` too.
-- *
-- * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
-- * joined word's intact spelling (« a&e ») is the typed pass's alone.
-- * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
-- * together (« the lion » never reads every « the »); `otherConditions`: the
-- * rest of its conditions, once those titles are known.
+- * Lays the build's rows, given folded, by slices of `ROWS_PER_SLICE` while
+- * `goOn()` says so (asked after each slice); true once every row is laid.
++ * Folds the build's rows by slices of `ROWS_PER_SLICE` while `goOn()` says
++ * so (asked after each slice); true once every row is folded.
   */
- function buildContentTitleSearchConditions(
-     searchTerm: string,
-@@ -112,9 +100,7 @@ function buildContentTitleSearchConditions(
-         buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
-             buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
+ function foldRows(
+     build: FoldedTextBuild,
+@@ -63,7 +60,7 @@ function foldRows(
+     while (build.next < texts.length) {
+         const end = Math.min(texts.length, build.next + ROWS_PER_SLICE);
+         for (let row = build.next; row < end; row += 1) {
+-            const text = texts.text(row);
++            const text = foldedWithoutSeparator(texts.text(row));
+             build.folded[row] = text;
+             build.starts[row] = build.at;
+             build.at += text.length + 1;
+@@ -88,10 +85,7 @@ export function buildFoldedTextIndex(
+     const build = startBuild(texts.length);
+     foldRows(
+         build,
+-        {
+-            length: texts.length,
+-            text: (row) => foldedWithoutSeparator(texts[row]),
+-        },
++        { length: texts.length, text: (row) => texts[row] },
+         () => true
+     );
+     return finishBuild(build);
+@@ -153,16 +147,6 @@ export type FoldedTextSource<T> = readonly T[] | (() => readonly T[]);
+ /** Lists waiting to be folded ahead, at most; an older one is dropped. */
+ const MAX_WAITING_LISTS = 2;
  
--    const plans = getSearchWordPlans(searchTerm);
--    const indexedWords: string[] = [];
--    const otherConditions = plans
-+    const conditions = getSearchWordPlans(searchTerm)
-         .map((plan) => {
-             const tokenConditions = plan.tokenGroups
-                 .map((tokens) => {
-@@ -131,10 +117,6 @@ function buildContentTitleSearchConditions(
-                               : buildContentTitleFtsTokenMatchQuery(tokens);
-                     if (wordMatchQuery) {
-                         foldsAccents = true;
--                        if (pass === 'folded' && plan.compound === null) {
--                            indexedWords.push(wordMatchQuery);
--                            return undefined;
--                        }
-                         if (pass === 'folded') {
-                             return sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`;
-                         }
-@@ -199,19 +181,7 @@ function buildContentTitleSearchConditions(
-                 : or(tokenArm, ...compoundConditions);
-         })
-         .filter((condition) => condition !== undefined);
--    const wordsMatchQuery = indexedWords.join(' AND ');
--    return {
--        conditions: wordsMatchQuery
--            ? [
--                  sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordsMatchQuery})`,
--                  ...otherConditions,
--              ]
--            : otherConditions,
--        otherConditions,
--        wordsMatchQuery,
--        foldsAccents,
--        withinFolded: plans.every((plan) => plan.compound === null),
--    };
-+    return { conditions, foldsAccents };
+-/** What a filter may do its own way (`createFoldedTextFilter`). */
+-export interface FoldedTextFilterOptions {
+-    /** How a row's text is folded: `foldSearchText` by default. */
+-    readonly fold?: (text: string) => string;
+-    /** How a term is folded: as the rows by default. */
+-    readonly foldTerm?: (term: string) => string;
+-    /** Lists kept waiting: `MAX_WAITING_LISTS` by default. */
+-    readonly waiting?: number;
+-}
+-
+ /** A filter of lists by a typed term (`createFoldedTextFilter`). */
+ export interface FoldedTextFilter<T> {
+     (items: readonly T[], term: string): readonly T[];
+@@ -174,11 +158,6 @@ export interface FoldedTextFilter<T> {
+      * already, is left as it is.
+      */
+     prepare(source: FoldedTextSource<T>): void;
+-    /**
+-     * `to` takes the place of `from` with the same texts, row for row: what
+-     * was folded of the one, all of it or a part, serves the other.
+-     */
+-    follow(from: readonly T[], to: readonly T[]): void;
  }
  
- export type GlobalRecentlyAddedKind = 'all' | 'vod' | 'series';
-@@ -753,64 +723,7 @@ export async function searchContent(
-     // then those found only without their accents, in the places left. One
-     // unordered query for both let SQLite fill all 50 places of « noel » with
-     // « Noël » and drop its 26 « Noel ».
--    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass reads every title
--    // of the account, the folded one only those the index gives. When the
--    // index holds all the typed pass can find, those titles are the whole
--    // answer: the ones written as typed first, then the others, each in the
--    // order both passes read them (type, then row). A word of too many titles
--    // (« the », 23 459) keeps both passes: the first finds its places at
--    // once, where all of them would be read and sorted here.
--    const selectThroughIndex = async () => {
--        if (!typed.withinFolded) return null;
--        const folded = buildContentTitleSearchConditions(
--            searchTerm,
--            'fts',
--            'folded'
--        );
--        if (!folded.wordsMatchQuery) return null;
--        try {
--            // An index that could not be rebuilt at open (a full disk) is
--            // empty, or holds « Noël » under its accent only. The table that
--            // folds is created and filled in one transaction (connection.ts,
--            // `upgradeContentTitleFtsTokenizer`): it alone holds every title.
--            const [index] = (await db.all(
--                sql`SELECT sql LIKE '%remove_diacritics%' AS whole FROM sqlite_master WHERE type = 'table' AND name = 'content_title_fts'`
--            )) as { whole: number }[];
--            if (!index?.whole) return null;
--            const found = (await db.all(
--                sql`SELECT rowid AS id FROM content_title_fts WHERE content_title_fts MATCH ${folded.wordsMatchQuery} LIMIT ${INDEX_SEARCH_LIMIT + 1}`
--            )) as { id: number }[];
--            if (found.length > INDEX_SEARCH_LIMIT) return null;
--            if (found.length === 0) return [];
--            const ids = JSON.stringify(found.map(({ id }) => id));
--            return await db
--                .select(selectContentFields())
--                .from(schema.content)
--                .innerJoin(
--                    schema.categories,
--                    eq(schema.content.categoryId, schema.categories.id)
--                )
--                .where(
--                    and(
--                        ...sourceConditions,
--                        sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
--                        ...folded.otherConditions,
--                        ...filterConditions
--                    )
--                )
--                .orderBy(
--                    desc(sql<number>`(${and(...typed.conditions)})`),
--                    asc(schema.content.type),
--                    asc(schema.content.id)
--                )
--                .limit(SEARCH_CANDIDATE_LIMIT);
--        } catch {
--            return null;
+ /**
+@@ -191,18 +170,13 @@ export interface FoldedTextFilter<T> {
+  * same array).
+  */
+ export function createFoldedTextFilter<T>(
+-    textOf: (item: T) => string,
+-    {
+-        fold = foldSearchText,
+-        foldTerm = fold,
+-        waiting: maxWaiting = MAX_WAITING_LISTS,
+-    }: FoldedTextFilterOptions = {}
++    textOf: (item: T) => string
+ ): FoldedTextFilter<T> {
+     const indexes = new WeakMap<readonly T[], FoldedTextIndex>();
+     const builds = new WeakMap<readonly T[], FoldedTextBuild>();
+     const textsOf = (items: readonly T[]) => ({
+         length: items.length,
+-        text: (row: number) => foldedWithoutSeparator(textOf(items[row]), fold),
++        text: (row: number) => textOf(items[row]),
+     });
+     const waiting: FoldedTextSource<T>[] = [];
+     let scheduled = false;
+@@ -261,7 +235,7 @@ export function createFoldedTextFilter<T>(
+     };
+ 
+     const filter = ((items: readonly T[], term: string): readonly T[] => {
+-        const folded = foldedWithoutSeparator(term.trim(), foldTerm);
++        const folded = foldedWithoutSeparator(term.trim());
+         if (!folded || items.length === 0) {
+             return items;
+         }
+@@ -280,26 +254,11 @@ export function createFoldedTextFilter<T>(
+         }
+         if (!waiting.includes(source)) {
+             waiting.push(source);
+-            if (waiting.length > maxWaiting) {
++            if (waiting.length > MAX_WAITING_LISTS) {
+                 waiting.shift();
+             }
+         }
+         scheduleFolding();
+     };
+-    filter.follow = (from, to) => {
+-        const index = indexes.get(from);
+-        const build = builds.get(from);
+-        if (index) {
+-            indexes.set(to, index);
+-        } else if (build) {
+-            // Moved, not shared: one list goes on filling it.
+-            builds.set(to, build);
+-            builds.delete(from);
+-        }
+-        const place = waiting.indexOf(from);
+-        if (place >= 0) {
+-            waiting[place] = to;
 -        }
 -    };
-     const selectOwnNames = async () => {
--        const indexed = await selectThroughIndex();
--        if (indexed) return indexed;
-         let asTyped;
-         try {
-             asTyped = await selectCandidates(
+     return filter;
+ }
+diff --git a/libs/shared/interfaces/src/lib/search-text-fold.util.ts b/libs/shared/interfaces/src/lib/search-text-fold.util.ts
+index f60e29e2..14acd633 100644
+--- a/libs/shared/interfaces/src/lib/search-text-fold.util.ts
++++ b/libs/shared/interfaces/src/lib/search-text-fold.util.ts
+@@ -47,7 +47,7 @@ export function foldSearchCase(value: string): string {
+  */
+ const SEARCH_JOINERS_REGEXP = /['’‘ʼ`´\-‐‑]/g;
+ /** A title that needs more than `toLowerCase()`: marks, joiners, spaces. */
+-export const NEEDS_FULL_FOLD_REGEXP = /[^ -~]|['`-]| {2}/;
++const NEEDS_FULL_FOLD_REGEXP = /[^ -~]|['`-]| {2}/;
+ /**
+  * « œ » and « æ », letters of their own to Unicode, two to whoever types
+  * them; the Greek final « ς », which `toLowerCase()` writes for a « Σ » that

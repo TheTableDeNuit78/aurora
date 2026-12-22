@@ -9,12 +9,8 @@ import {
     titleAliases,
 } from '@iptvnator/services';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import type {
-    CatalogTitleLookup,
-    TmdbTrendingEntry,
-} from '@iptvnator/services';
+import type { TmdbTrendingEntry } from '@iptvnator/services';
 import { DashboardDataService } from './dashboard-data.service';
-import { hiddenTitleLookup } from './dashboard-hidden-titles.util';
 
 /** One trending card: a TMDB entry found in the library */
 export interface DashboardTrendingItem extends TmdbTrendingEntry {
@@ -56,27 +52,19 @@ export class DashboardTrendingService {
      * The trending entries found in the library, in TMDB's order, at most
      * `TRENDING_SHOWN`. A match in an account being deleted, or gone, no
      * longer counts: the card finds the title in another account, or leaves
-     * the rail for the next one found (3B-SUPPR-COMPTE-RAILS). So does a
-     * title hidden by hand from Films or Series, until it is shown again
-     * (3R-ACCUEIL-TMDB-TITRE-MASQUE-F3).
+     * the rail for the next one found (3B-SUPPR-COMPTE-RAILS).
      */
     readonly items = computed<DashboardTrendingItem[]>(() => {
         const { entries, matches } = this.loaded();
-        const present = matches.filter((match) =>
-            this.data.isPresentSource(match.playlistId)
-        );
-        const grouped = groupTitleMatchesByKey(present);
-        const isHidden = hiddenTitleLookup(
-            present,
-            this.data.hiddenTitleKeys()
+        const grouped = groupTitleMatchesByKey(
+            matches.filter((match) =>
+                this.data.isPresentSource(match.playlistId)
+            )
         );
         const items: DashboardTrendingItem[] = [];
         for (const entry of entries) {
             if (items.length === TRENDING_SHOWN) break;
-            const lookup = trendingLookup(entry);
-            const match = isHidden(lookup)
-                ? null
-                : pickTitleMatch(lookup, grouped);
+            const match = this.matchFor(entry, grouped);
             if (match) items.push({ ...entry, match });
         }
         return items;
@@ -134,14 +122,19 @@ export class DashboardTrendingService {
             void this.load();
         }
     }
-}
 
-/** A trending entry as the library is searched for it. */
-function trendingLookup(entry: TmdbTrendingEntry): CatalogTitleLookup {
-    return {
-        type: entry.mediaType === 'movie' ? 'movie' : 'series',
-        // The original title too (« L'Odyssée » → « The Odyssey »).
-        titles: titleAliases(entry),
-        year: entry.year,
-    };
+    private matchFor(
+        entry: TmdbTrendingEntry,
+        grouped: ReadonlyMap<string, CatalogTitleMatch[]>
+    ): CatalogTitleMatch | null {
+        return pickTitleMatch(
+            {
+                type: entry.mediaType === 'movie' ? 'movie' : 'series',
+                // The original title too (« L'Odyssée » → « The Odyssey »).
+                titles: titleAliases(entry),
+                year: entry.year,
+            },
+            grouped
+        );
+    }
 }

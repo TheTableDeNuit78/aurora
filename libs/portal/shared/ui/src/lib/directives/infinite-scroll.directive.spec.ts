@@ -92,7 +92,7 @@ describe('InfiniteScrollDirective', () => {
         }
     }
 
-    it('emits loadMore only when crossing into the bottom threshold, after the scroll event and not inside its frame', async () => {
+    it('emits loadMore only when crossing into the bottom threshold', async () => {
         flushScheduledChecks();
         host.loads = 0;
 
@@ -103,9 +103,6 @@ describe('InfiniteScrollDirective', () => {
 
         setScrollMetrics(700);
         scrollHost.dispatchEvent(new Event('scroll'));
-        // A synchronous append would render a page of cards in the frame of
-        // the key press that scrolled the list.
-        expect(host.loads).toBe(0);
         await nextTask();
         expect(host.loads).toBe(1);
 
@@ -121,6 +118,21 @@ describe('InfiniteScrollDirective', () => {
         scrollHost.dispatchEvent(new Event('scroll'));
         await nextTask();
         expect(host.loads).toBe(2);
+    });
+
+    it('emits the load after the scroll event, not inside its frame', async () => {
+        flushScheduledChecks();
+        setScrollMetrics(500); // leave the threshold the initial fill latched
+        scrollHost.dispatchEvent(new Event('scroll'));
+        host.loads = 0;
+
+        setScrollMetrics(700);
+        scrollHost.dispatchEvent(new Event('scroll'));
+        // A synchronous append would render a page of cards in the frame of
+        // the key press that scrolled the list.
+        expect(host.loads).toBe(0);
+        await nextTask();
+        expect(host.loads).toBe(1);
     });
 
     it('schedules no change detection for a scroll that requests nothing', () => {
@@ -207,6 +219,14 @@ describe('InfiniteScrollDirective', () => {
         expect(host.loads).toBe(0);
     });
 
+    it('auto-fills when the container does not overflow the viewport', () => {
+        // JSDOM default geometry (all zeros) models an unfilled container.
+        setScrollMetrics(0, 0, 0);
+        flushScheduledChecks();
+
+        expect(host.loads).toBe(1);
+    });
+
     it('keeps auto-filling while loads grow the container, until it overflows', () => {
         // A huge viewport: many chunks fit before a scrollbar appears. The
         // auto-fill must not stop at an arbitrary load budget — only overflow
@@ -234,7 +254,7 @@ describe('InfiniteScrollDirective', () => {
         expect(host.loads).toBe(15);
     });
 
-    it('auto-fills a container that does not overflow, and stops after consecutive loads without growth', () => {
+    it('stops auto-filling after consecutive loads without container growth', () => {
         setScrollMetrics(0, 0, 0);
         flushScheduledChecks();
         expect(host.loads).toBe(1);

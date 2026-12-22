@@ -54,7 +54,7 @@ import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
 import { revealGridCard } from './grid-top-title';
 import { createGridTopTitleKeeper } from './grid-top-title-keeper';
 import { watchGridVisibleItems } from './grid-visible-items';
-import { createGridRows } from './grid-near-rows.controller';
+import { createGridWindow } from './grid-window.controller';
 import { LogoLoadedDirective } from './logo-loaded.directive';
 import { PosterDrawnDirective } from './poster-drawn.directive';
 
@@ -172,7 +172,6 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
     host: {
         '[class.grid-list--posters-only]': 'postersOnly()',
         '[class.grid-list--windowed]': 'gridWindow.enabled',
-        '[class.grid-list--near-rows]': 'gridWindow.near()',
         '[class.grid-list--logos]': "variant() === 'logo'",
         '[class.grid-list--aurora]': 'auroraCards()',
         '[class.grid-list--tiles]': 'tiles()',
@@ -189,9 +188,8 @@ export class GridListComponent {
      * C123 2 (Hugo, 24 Nov 2026: « deux oui »): a new cover size keeps the
      * title at the top where it was (`grid-top-title.ts`).
      */
-    readonly topTitle = createGridTopTitleKeeper(
-        this.host,
-        () => this.gridWindow
+    readonly topTitle = createGridTopTitleKeeper(this.host, () =>
+        this.gridWindow.synchronize()
     );
     /** The card's picture, and what broke (C160 b: its TMDB twin). */
     protected readonly artwork = new GridPosterArtwork(inject(PosterTwins));
@@ -259,16 +257,10 @@ export class GridListComponent {
      */
     readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
     readonly retryLoadMore = output<void>();
-    /**
-     * The PC's Films and Series: only the rows near the screen stay in the
-     * page, each with its own height (`grid-near-rows.ts`).
-     */
-    readonly nearRows = input(false);
-    /** The rows drawn: those, the TV shell's (`grid-window.ts`), or all. */
-    protected readonly gridWindow = createGridRows(
+    /** TV shell only: renders the rows around the viewport, see grid-window.ts. */
+    protected readonly gridWindow = createGridWindow(
         this.items,
-        this.isLoading,
-        this.nearRows
+        this.isLoading
     );
 
     readonly variant = input<'poster' | 'logo'>('poster');
@@ -478,7 +470,6 @@ export class GridListComponent {
     );
 
     restoreScrollPosition(top: number): void {
-        this.gridWindow.prepare(top);
         this.host.scrollTo({ top });
         this.gridWindow.synchronize();
     }

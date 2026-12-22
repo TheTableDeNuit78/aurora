@@ -179,4 +179,64 @@ describe('createFoldedTextFilter', () => {
         expect(filter(first, 'a 2')).toEqual(['A 2']);
         expect(textOf).toHaveBeenCalledTimes(4 + 5 + 3);
     });
+
+    // 5-TEL-RECHERCHE-REPLIE-TOUT-F8 — the phone's search: its own fold, its
+    // terms folded already, its three lists folded ahead.
+    it('folds the rows and the term as told, and keeps as many lists waiting', () => {
+        const { run } = fakeIdle();
+        const textOf = jest.fn((title: string) => title);
+        const filter = createFoldedTextFilter<string>(textOf, {
+            fold: (text) => `<${text}>`,
+            foldTerm: (term) => term,
+            waiting: 3,
+        });
+        const lists = [['a', 'b'], ['c'], ['d']];
+        lists.forEach((list) => filter.prepare(list));
+        run(1000);
+        expect(textOf).toHaveBeenCalledTimes(4);
+
+        expect(filter(lists[0], '<b')).toEqual(['b']);
+        expect(filter(lists[0], 'A')).toEqual([]);
+        expect(textOf).toHaveBeenCalledTimes(4);
+
+        // Without a fold of its own, a term is folded as the rows.
+        const both = createFoldedTextFilter<string>((title) => title, {
+            fold: (text) => text.replace('x', 'y'),
+        });
+        expect(both(['axe', 'bol'], 'ax')).toEqual(['axe']);
+    });
+
+    // A row replaced by the same title with more told about it: the list is
+    // another array, its titles are not another text.
+    it('follow gives a list what was folded of the one it replaces', () => {
+        const { idle, run } = fakeIdle();
+        const textOf = jest.fn(({ title }: { title: string }) => title);
+        const filter = createFoldedTextFilter<{ title: string }>(textOf);
+        const list = rows(1200, (row) => `Film ${row}`).map((title) => ({
+            title,
+        }));
+
+        // Not begun: the waiting list gives its place.
+        filter.prepare(list);
+        const second = [...list];
+        filter.follow(list, second);
+        run(0);
+        expect(textOf).toHaveBeenCalledTimes(512);
+
+        // Begun: the other goes on from there.
+        const third = [...second];
+        filter.follow(second, third);
+        run(1000);
+        expect(textOf).toHaveBeenCalledTimes(1200);
+        expect(idle).toHaveLength(0);
+
+        // Done: a letter reads no row again, and finds the new list's rows.
+        const last = [...third];
+        last[1199] = { title: 'Film 1199' };
+        filter.follow(third, last);
+        const found = filter(last, 'film 1199');
+        expect(found).toHaveLength(1);
+        expect(found[0]).toBe(last[1199]);
+        expect(textOf).toHaveBeenCalledTimes(1200);
+    });
 });

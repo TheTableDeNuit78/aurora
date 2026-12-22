@@ -68,7 +68,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
         );
         opacity: 0;
         pointer-events: none;
-        transition: opacity 130ms ease -16ms;
+        transition: opacity 130ms ease;
     }
 
     .content-card__play {

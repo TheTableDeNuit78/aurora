@@ -823,8 +823,6 @@ export interface FirebaseBackupStatus {
     state: FirebaseBackupState;
     /** The last send or read-back that worked, ms since 1970. */
     lastSuccessAt: number | null;
-    /** The engine's last read-back that worked (never a send); absent before one. */
-    lastReadBackAt?: number;
     lastError: string | null;
     apiKey: string | null;
     databaseUrl: string | null;
@@ -1329,21 +1327,10 @@ export interface ElectronBridgeApi
     dbTitlesToldApartByCountry?: (
         playlistId: string
     ) => Promise<{ movie: string[]; series: string[] }>;
-    /**
-     * A whole list. `'columns'`: as one text (`xtreamContentFromColumns`), not
-     * copied row by row on its way (5-TRAJET-DES-LISTES-F3).
-     */
-    dbGetContent: {
-        (
-            playlistId: string,
-            type: string
-        ): Promise<ElectronBridgeXtreamContent[]>;
-        (
-            playlistId: string,
-            type: string,
-            form: 'columns'
-        ): Promise<string | ElectronBridgeXtreamContent[]>;
-    };
+    dbGetContent: (
+        playlistId: string,
+        type: string
+    ) => Promise<ElectronBridgeXtreamContent[]>;
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],

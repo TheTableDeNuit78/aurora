@@ -17,7 +17,6 @@ import {
     CollectionViewState,
     DOWNLOAD_ON_ARRIVAL_STATE_KEY,
     getCollectionViewState,
-    getOpenCollectionDetailItemState,
     OPEN_COLLECTION_DETAIL_STATE_KEY,
     PLAY_ON_ARRIVAL_STATE_KEY,
     UnifiedCollectionItem,
@@ -158,17 +157,6 @@ export function setupCollectionViewStateSync(options: {
     };
 }
 
-/** On a detail entry: the list it was opened from is one step back. */
-const COLLECTION_DETAIL_OVER_LIST_STATE_KEY = 'collectionDetailOverList';
-
-/** Whether the entry is a detail opened over its list, right behind it. */
-export function isCollectionDetailOverList(state: unknown): boolean {
-    return (
-        toHistoryStateRecord(state)[COLLECTION_DETAIL_OVER_LIST_STATE_KEY] ===
-        true
-    );
-}
-
 /**
  * Push a history entry for an inline detail, so every way back out of it
  * (Escape, the shell's Back arrow, the browser's own Back) returns to the
@@ -188,9 +176,6 @@ export function pushOpenCollectionDetailState(
             ...state,
             [OPEN_COLLECTION_DETAIL_STATE_KEY]:
                 buildOpenCollectionDetailItemState(item),
-            // Behind a title opened from another one is that other title.
-            [COLLECTION_DETAIL_OVER_LIST_STATE_KEY]:
-                !getOpenCollectionDetailItemState(state),
         },
         document.title
     );

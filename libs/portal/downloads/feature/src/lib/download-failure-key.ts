@@ -1,7 +1,6 @@
 /**
  * The main process names its failures in English (`download-disk-write.ts`,
- * `download-not-a-film.ts`, `download-transfer-errors.ts`,
- * `download-recovery.ts`); the list says the
+ * `download-transfer-errors.ts`, `download-recovery.ts`); the list says the
  * ones it knows in the app's language, any other as it came.
  */
 const FAILURE_KEYS: readonly (readonly [RegExp, string])[] = [
@@ -16,7 +15,6 @@ const FAILURE_KEYS: readonly (readonly [RegExp, string])[] = [
         /^Download interrupted by application restart/,
         'DOWNLOADS.FAILURE.APP_CLOSED',
     ],
-    [/^DOWNLOAD_NOT_A_FILM\b/, 'DOWNLOADS.FAILURE.NOT_A_FILM'],
     // axios's own message too: refused before the first byte.
     [
         /^(DOWNLOAD_REFUSED \(|Request failed with status code )(404|410)\b/,

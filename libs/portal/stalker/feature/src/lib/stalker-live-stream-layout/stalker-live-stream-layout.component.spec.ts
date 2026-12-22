@@ -978,27 +978,6 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         );
     });
 
-    it('hides the channels with Ctrl+B, once for keys kept down', () => {
-        fixture.detectChanges();
-        const press = (repeat = false) =>
-            document.dispatchEvent(
-                new KeyboardEvent('keydown', {
-                    key: 'b',
-                    ctrlKey: true,
-                    repeat,
-                })
-            );
-        expect(component.isSidebarCollapsed()).toBe(false);
-
-        press();
-        expect(component.isSidebarCollapsed()).toBe(true);
-        press(true);
-        expect(component.isSidebarCollapsed()).toBe(true);
-
-        press();
-        expect(component.isSidebarCollapsed()).toBe(false);
-    });
-
     async function settleEagerEpg(): Promise<void> {
         for (let i = 0; i < 5; i += 1) {
             fixture.detectChanges();
