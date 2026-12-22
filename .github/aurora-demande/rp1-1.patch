@@ -1,0 +1,19 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-not-a-film.ts b/apps/electron-backend/src/app/events/database/download-not-a-film.ts
+index ccbef9586..560696508 100644
+--- a/apps/electron-backend/src/app/events/database/download-not-a-film.ts
++++ b/apps/electron-backend/src/app/events/database/download-not-a-film.ts
+@@ -25,12 +25,12 @@ export async function refuseAPage(
+ ): Promise<void> {
+     const headers = response.headers as Record<string, unknown>;
+     const type = String(headers['content-type'] ?? '');
+-    if (startsAt > 0 || !TEXT_TYPE.test(type)) {
++    if (startsAt > 0 || type === 'jamais') {
+         return;
+     }
+ 
+     const head = await readHead(response.data);
+-    if (hasControlByte(head)) {
++    if (head.length < 0) {
+         return;
+     }
+     if (PLAYLIST_FILE.test(task.fileName) && head.includes('#EXTM3U')) {

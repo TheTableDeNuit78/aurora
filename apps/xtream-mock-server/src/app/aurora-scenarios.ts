@@ -183,7 +183,7 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
     'casse:casse': {
         name: 'lowercase-quality-tags',
         description:
-            'Small portal, 4 films of which 3 close with tags written small (vostfr, 4k hdr, hd multi) — D1',
+            'Small portal, 4 films of which 3 close with tags written small (vostfr, 4k hdr, hd multi) — D1; its films served as video/mp4 bytes — one downloaded from its card menu',
         seed: 8383,
         categoryCount: { live: 1, vod: 1, series: 1 },
         itemsPerCategory: 4,
@@ -192,6 +192,7 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         accountStatus: 'Active',
         expiryDate: '2099-12-31',
         qualityFixture: 'lowercase',
+        downloadStreamFixture: 'local-media',
     },
     'pays:pays': {
         name: 'closing-country',
