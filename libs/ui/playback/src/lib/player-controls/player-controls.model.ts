@@ -21,7 +21,6 @@ export interface PlayerControlsCapabilities {
     qualityLevels: boolean;
     playbackSpeed: boolean;
     aspectRatio: boolean;
-    recording: boolean;
     pictureInPicture: boolean;
     fullscreen: boolean;
     seriesNavigation: boolean;
@@ -107,16 +106,6 @@ export interface PlayerPreset<T> {
     label: string;
 }
 
-export interface PlayerRecordingState {
-    active: boolean;
-    /** Seconds since recording started; adapter computes via a 1s tick. */
-    elapsedSeconds: number;
-    /** Persistent status text (e.g. "Saved to …" / error). null when none. */
-    message: string | null;
-    /** Changes when recording ownership moves to another playback/session. */
-    transitionKey?: string | null;
-}
-
 export interface PlayerControlsState {
     status: PlayerStatus;
     /** Loading/error text for the player surface; '' when nothing to show. */
@@ -146,7 +135,6 @@ export interface PlayerControlsState {
     speedPresets: ReadonlyArray<PlayerPreset<number>>;
     aspectRatio: string;
     aspectPresets: ReadonlyArray<PlayerPreset<string>>;
-    recording: PlayerRecordingState;
     pictureInPictureActive: boolean;
     canPictureInPicture: boolean;
     canPreviousEpisode: boolean;
@@ -168,7 +156,6 @@ export interface PlayerControlsCommands {
     setQualityLevel(id: number): void; // AUTO_QUALITY_LEVEL_ID (-1) = auto
     setPlaybackSpeed(speed: number): void;
     setAspectRatio(value: string): void;
-    toggleRecording(): void;
     togglePictureInPicture(): void;
     /**
      * Live only: jumps ahead by the delay the controls measured, as far as

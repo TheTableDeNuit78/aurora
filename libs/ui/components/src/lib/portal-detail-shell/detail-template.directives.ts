@@ -27,7 +27,7 @@ export class DetailMetaTemplateDirective {
 /**
  * The cast and crew lines — the old Aurora's « Réalisation : » / « Avec : ».
  * Stamped under the description, before the actions; `appDetailMeta` keeps
- * what follows the actions (recording dates, Kinopoisk, fallback facts).
+ * what follows the actions (a download's file size, Kinopoisk, fallback facts).
  */
 @Directive({
     selector: '[appDetailCredits]',

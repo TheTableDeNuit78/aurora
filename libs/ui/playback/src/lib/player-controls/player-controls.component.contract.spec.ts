@@ -46,7 +46,6 @@ function createFakeController(): FakeController {
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
         setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
     };
     return {
@@ -385,21 +384,14 @@ describe('PlayerControlsComponent capability contract', () => {
         ).toBeNull();
     });
 
-    it('hides the scrub slider without hiding live and recording status', () => {
+    // C125: the recording status that used to sit beside the LIVE badge is
+    // gone with the recorder; the badge itself stays.
+    it('hides the scrub slider without hiding the live status', () => {
         const fake = createFakeController();
         const fixture = createControls(fake);
-        fake.capabilities.set({
-            ...DEFAULT_PLAYER_CAPABILITIES,
-            recording: true,
-        });
         fake.state.set({
             ...createEmptyControlsState(),
             isLive: true,
-            recording: {
-                active: true,
-                elapsedSeconds: 12,
-                message: null,
-            },
         });
         fixture.detectChanges();
 
@@ -412,51 +404,6 @@ describe('PlayerControlsComponent capability contract', () => {
         ).not.toBeNull();
         expect(
             root.querySelector('.player-controls__recording-status')
-                ?.textContent
-        ).toContain('REC 0:12');
-    });
-
-    it('does not flash a saved recording across owner handoff', () => {
-        const fake = createFakeController();
-        const fixture = createControls(fake);
-        fake.capabilities.set({
-            ...DEFAULT_PLAYER_CAPABILITIES,
-            recording: true,
-        });
-        fake.state.set({
-            ...createEmptyControlsState(),
-            recording: {
-                active: false,
-                elapsedSeconds: 0,
-                message: null,
-                transitionKey: 'session-1',
-            },
-        });
-        fixture.detectChanges();
-        fake.state.update((state) => ({
-            ...state,
-            recording: {
-                ...state.recording,
-                active: true,
-                elapsedSeconds: 12,
-            },
-        }));
-        fixture.detectChanges();
-        expect(fixture.componentInstance.feedback.current()?.label).toBe(
-            'EMBEDDED_MPV.PLAYER.RECORDING'
-        );
-
-        fake.state.set({
-            ...createEmptyControlsState(),
-            recording: {
-                active: false,
-                elapsedSeconds: 0,
-                message: null,
-                transitionKey: 'session-2',
-            },
-        });
-        fixture.detectChanges();
-
-        expect(fixture.componentInstance.feedback.current()).toBeNull();
+        ).toBeNull();
     });
 });

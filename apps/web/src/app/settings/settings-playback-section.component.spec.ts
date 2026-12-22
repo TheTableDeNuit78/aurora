@@ -494,16 +494,25 @@ describe('SettingsPlaybackSectionComponent', () => {
         }
     );
 
-    it('shows the recording folder setting only in desktop builds', () => {
+    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+    // supprimer »): the recordings left Aurora, so no build offers a folder
+    // for them; the desktop card keeps its external playback bar.
+    it('offers no recording folder, even in desktop builds', () => {
         fixture.componentRef.setInput('isDesktop', true);
         fixture.detectChanges();
 
-        expect(queryByTestId('recording-folder-setting')).not.toBeNull();
-
-        fixture.componentRef.setInput('isDesktop', false);
-        fixture.detectChanges();
-
+        expect(
+            queryByTestId('show-external-playback-bar-toggle')
+        ).not.toBeNull();
         expect(queryByTestId('recording-folder-setting')).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-setting-id="recording-folder"], #recordingFolder'
+            )
+        ).toBeNull();
+        expect(fixture.nativeElement.textContent).not.toContain(
+            'SETTINGS.RECORDING_FOLDER'
+        );
     });
 
     it('shows MPV bundle guidance and the IINA executable tip for desktop MPV playback', () => {
@@ -731,7 +740,6 @@ function createForm(player = VideoPlayer.VideoJs): FormGroup {
         vlcPlayerPath: new FormControl(''),
         vlcPlayerArguments: new FormControl(''),
         vlcReuseInstance: new FormControl(false),
-        recordingFolder: new FormControl(''),
         vodAutoFailover: new FormControl(false),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),

@@ -19,7 +19,6 @@ function createSession(
         selectedSubtitleTrackId: null,
         playbackSpeed: 1,
         aspectOverride: 'no',
-        recording: { active: false },
         startedAt: '2026-06-02T00:00:00.000Z',
         updatedAt: '2026-06-02T00:00:01.000Z',
         ...overrides,
@@ -62,19 +61,6 @@ describe('EmbeddedMpvCommandRunner', () => {
             setEmbeddedMpvAspect: jest
                 .fn()
                 .mockResolvedValue(createSession({ aspectOverride: '16:9' })),
-            startEmbeddedMpvRecording: jest.fn().mockResolvedValue(
-                createSession({
-                    recording: { active: true, targetPath: '/tmp/rec.ts' },
-                })
-            ),
-            stopEmbeddedMpvRecording: jest.fn().mockResolvedValue(
-                createSession({
-                    recording: { active: false, targetPath: '/tmp/rec.ts' },
-                })
-            ),
-            getEmbeddedMpvDefaultRecordingFolder: jest
-                .fn()
-                .mockResolvedValue('/movies/recordings'),
         };
         setBridge(electron);
         runner = new EmbeddedMpvCommandRunner({ sessionId, session });
@@ -123,8 +109,6 @@ describe('EmbeddedMpvCommandRunner', () => {
         await runner.seekTo(5);
         await runner.applyVolume(0.5);
         await runner.setSpeed(2);
-        expect(await runner.startRecording(undefined, 'Title')).toBeNull();
-        expect(await runner.stopRecording()).toBeNull();
         expect(electron.setEmbeddedMpvPaused).not.toHaveBeenCalled();
         expect(electron.seekEmbeddedMpv).not.toHaveBeenCalled();
         expect(electron.seekEmbeddedMpvBy).not.toHaveBeenCalled();
@@ -149,8 +133,6 @@ describe('EmbeddedMpvCommandRunner', () => {
         await runner.setSubtitleTrack(2);
         await runner.setSpeed(1.25);
         await runner.setAspect('4:3');
-        expect(await runner.startRecording('/tmp', 'Title')).toBeNull();
-        expect(await runner.stopRecording()).toBeNull();
         expect(session()?.status).toBe('playing');
     });
 
@@ -253,134 +235,51 @@ describe('EmbeddedMpvCommandRunner', () => {
     ])(
         'keeps a newer same-session snapshot when a %s command reply settles',
         async (_, replyUpdatedAt) => {
+            // Every command settles through the same reconciliation; a seek
+            // carries it now that the recorder that used to (C125) is gone.
             let resolveCommand:
                 ((value: EmbeddedMpvSession | null) => void) | undefined;
-            electron.startEmbeddedMpvRecording.mockImplementationOnce(
+            electron.seekEmbeddedMpv.mockImplementationOnce(
                 () =>
                     new Promise<EmbeddedMpvSession | null>((resolve) => {
                         resolveCommand = resolve;
                     })
             );
 
-            const pendingRecording = runner.startRecording(
-                '/custom',
-                'My Show'
-            );
+            const pendingSeek = runner.seekTo(42);
             const acknowledged = createSession({
-                recording: {
-                    active: true,
-                    targetPath: '/tmp/rec.ts',
-                    startedAt: '2026-06-02T00:00:02.000Z',
-                },
+                positionSeconds: 42,
                 updatedAt: '2026-06-02T00:00:03.000Z',
             });
             session.set(acknowledged);
             resolveCommand?.(
                 createSession({
-                    recording: { active: false },
                     updatedAt: replyUpdatedAt,
                 })
             );
 
-            const recording = await pendingRecording;
+            await pendingSeek;
 
             expect(session()).toBe(acknowledged);
-            expect(recording).toEqual(acknowledged.recording);
         }
     );
 
-    it('startRecording resolves the default folder for blank directories', async () => {
-        const recording = await runner.startRecording('   ', 'My Show');
-        expect(
-            electron.getEmbeddedMpvDefaultRecordingFolder
-        ).toHaveBeenCalled();
-        expect(electron.startEmbeddedMpvRecording).toHaveBeenCalledWith(
-            'mpv-1',
-            { directory: '/movies/recordings', title: 'My Show' }
-        );
-        expect(recording).toEqual({ active: true, targetPath: '/tmp/rec.ts' });
-        expect(session()?.recording?.active).toBe(true);
-    });
-
-    it('startRecording forwards the channel metadata snapshot in the options', async () => {
-        const metadata = {
-            channelName: 'Channel One',
-            playlistId: 'playlist-a',
-            sourceType: 'xtream' as const,
-        };
-        await runner.startRecording('/custom', 'My Show', metadata);
-        expect(electron.startEmbeddedMpvRecording).toHaveBeenCalledWith(
-            'mpv-1',
-            { directory: '/custom', title: 'My Show', metadata }
-        );
-    });
-
-    it('does not start recording after the session changes during folder lookup', async () => {
-        let resolveFolder: ((folder: string) => void) | undefined;
-        electron.getEmbeddedMpvDefaultRecordingFolder.mockImplementationOnce(
-            () =>
-                new Promise<string>((resolve) => {
-                    resolveFolder = resolve;
-                })
-        );
-
-        const pendingRecording = runner.startRecording('   ', 'My Show');
-        expect(
-            electron.getEmbeddedMpvDefaultRecordingFolder
-        ).toHaveBeenCalled();
-        const replacement = createSession({
-            id: 'mpv-2',
-            title: 'Replacement Movie',
-        });
-        sessionId.set('mpv-2');
-        session.set(replacement);
-        resolveFolder?.('/movies/recordings');
-
-        const recording = await pendingRecording;
-
-        expect(electron.startEmbeddedMpvRecording).not.toHaveBeenCalled();
-        expect(recording).toBeNull();
-        expect(session()).toBe(replacement);
-    });
-
-    it('startRecording uses the explicit directory when provided', async () => {
-        await runner.startRecording('/custom/dir', 'My Show');
-        expect(
-            electron.getEmbeddedMpvDefaultRecordingFolder
-        ).not.toHaveBeenCalled();
-        expect(electron.startEmbeddedMpvRecording).toHaveBeenCalledWith(
-            'mpv-1',
-            { directory: '/custom/dir', title: 'My Show' }
-        );
-    });
-
-    it('startRecording returns null when the IPC call fails', async () => {
-        electron.startEmbeddedMpvRecording.mockRejectedValueOnce(
-            new Error('no disk')
-        );
-        expect(await runner.startRecording('/custom', 'Title')).toBeNull();
-    });
-
-    it('ignores a recording reply whose session id does not match the request', async () => {
+    it('ignores a command reply whose session id does not match the request', async () => {
         const current = session();
-        electron.startEmbeddedMpvRecording.mockResolvedValueOnce(
-            createSession({
-                id: 'mpv-mismatch',
-                recording: { active: true, targetPath: '/tmp/rec.ts' },
-            })
+        electron.seekEmbeddedMpv.mockResolvedValueOnce(
+            createSession({ id: 'mpv-mismatch', positionSeconds: 42 })
         );
 
-        const recording = await runner.startRecording('/custom', 'Title');
+        await runner.seekTo(42);
 
-        expect(recording).toBeNull();
         expect(session()).toBe(current);
     });
 
-    it('stopRecording returns the reconciled recording state', async () => {
-        const recording = await runner.stopRecording();
-        expect(electron.stopEmbeddedMpvRecording).toHaveBeenCalledWith('mpv-1');
-        expect(recording).toEqual({ active: false, targetPath: '/tmp/rec.ts' });
-        expect(session()?.recording).toEqual(recording);
+    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+    // supprimer »): the runner sends no recording command any more.
+    it('has no recording command left', () => {
+        expect('startRecording' in runner).toBe(false);
+        expect('stopRecording' in runner).toBe(false);
     });
 
     it('addExternalSubtitle loads the picked file into the session', async () => {

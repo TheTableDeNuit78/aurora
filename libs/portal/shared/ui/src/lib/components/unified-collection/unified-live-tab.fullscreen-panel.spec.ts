@@ -364,8 +364,8 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
         // A zap from the fullscreen panel: the mounted player (the fullscreen
         // element) must survive the resolution round-trip. Only the row
         // highlight moves ahead; the item stays paired with the detail the
-        // player is still showing, so the session key and the recording/
-        // archive metadata derived from it keep describing that stream.
+        // player is still showing, so the session key and the archive
+        // metadata derived from it keep describing that stream.
         const pending = component.onChannelSelected(
             component.channelsForList()[1]
         );

@@ -413,15 +413,6 @@ export class SettingsComponent
         this.navigation.openSection(sectionId);
     }
 
-    /** Picks a recording folder in the desktop shell and stages it in the form */
-    async selectRecordingFolder(): Promise<void> {
-        const folder = await this.embeddedMpv.selectRecordingFolder();
-
-        if (folder) {
-            this.form.setRecordingFolder(folder);
-        }
-    }
-
     /**
      * Triggers on form submit and saves the config object to
      * the indexed db store

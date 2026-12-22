@@ -87,7 +87,6 @@ const COMPUTED = [
     'error_outline',
     'event_busy',
     'favorite',
-    'fiber_manual_record',
     'folder',
     'folder_open',
     'format_list_bulleted',

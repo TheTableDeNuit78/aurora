@@ -20,6 +20,17 @@ import { FakeXtreamScenarioPage as FakePage } from './xtream-scenario-driver.fak
 
 const SOURCE_TITLE = 'Synthetic Xtream performance portal';
 const SERVER_URL = 'http://127.0.0.1:43123';
+const PALETTE_KEY = `${process.platform === 'darwin' ? 'Meta' : 'Control'}+K`;
+
+/** The click on the palette's « Add new source » command (openAddPlaylist). */
+function addSourceCommandIndex(log: readonly string[]): number {
+    return log.findIndex(
+        (entry) =>
+            entry.startsWith('click:') &&
+            entry.includes('button.palette-command') &&
+            entry.includes('Add new source')
+    );
+}
 
 describe('Xtream Playwright scenario driver', () => {
     it('pins local synthetic credentials and exact database request counts', () => {
@@ -28,11 +39,13 @@ describe('Xtream Playwright scenario driver', () => {
             username: 'performance',
         });
         assert.deepEqual(XTREAM_SCENARIO_DATABASE_REQUEST_COUNT, {
-            'xtream-background-ui': 54,
+            // Aurora's import (real smoke, 30 Nov 2026) and R5's update in
+            // place (C216 a, real smoke s24): no delete, no re-import.
+            'xtream-background-ui': 14,
             'xtream-cancel-import': 24,
             'xtream-delete-large': 2,
-            'xtream-initial-import-large': 30,
-            'xtream-refresh-large': 51,
+            'xtream-initial-import-large': 45,
+            'xtream-refresh-large': 11,
         });
 
         for (const scenarioId of Object.values(XTREAM_SCENARIO_ID)) {
@@ -123,7 +136,8 @@ describe('Xtream Playwright scenario driver', () => {
             scenarioOptions(XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE)
         );
 
-        assert.equal(prepared.expectedDatabaseRequestCount, 30);
+        // Aurora's import (real smoke, 30 Nov 2026): see the first test.
+        assert.equal(prepared.expectedDatabaseRequestCount, 45);
         assert.equal(prepared.backgroundOperation, null);
         assert.equal(fake.clicksMatching('name=Add;exact=true'), 0);
         assert.ok(
@@ -135,27 +149,24 @@ describe('Xtream Playwright scenario driver', () => {
         const dashboardReadyIndex = fake.log.indexOf(
             'waitForFunction:empty-dashboard-ready'
         );
-        const openDialogIndex = fake.log.findIndex(
-            (entry) =>
-                entry.startsWith('click:') &&
-                entry.includes('name=Add playlist;exact=true')
-        );
+        const openDialogIndex = addSourceCommandIndex(fake.log);
         const openSourcesIndex = fake.log.findIndex(
             (entry) =>
                 entry.startsWith('click:') &&
                 entry.includes('name=Sources;exact=true')
         );
-        // "Add playlist" ends the bar's "More" panel (the old Aurora's bar).
-        const openMoreIndex = fake.log.indexOf(
-            'click:[data-test-id="rail-more"]'
-        );
+        // « Add new source » is a command of the palette (Ctrl+K) since R3
+        // took "+" out of the bar's "More" panel (29 Nov 2026).
+        const openPaletteIndex = fake.log.indexOf(`press:${PALETTE_KEY}`);
         assert.ok(dashboardReadyIndex >= 0);
         assert.ok(openSourcesIndex > dashboardReadyIndex);
-        assert.ok(openMoreIndex > openSourcesIndex);
-        assert.ok(openDialogIndex > openMoreIndex);
+        assert.ok(openPaletteIndex > openSourcesIndex);
+        assert.ok(openDialogIndex > openPaletteIndex);
         assert.ok(
-            fake.log[openDialogIndex]?.startsWith('click:#rail-more-panel')
+            fake.log.indexOf('waitFor:app-workspace-command-palette:detached') >
+                openDialogIndex
         );
+        assert.equal(fake.clicksMatching('Add playlist'), 0);
         assert.ok(fake.log.includes('waitFor:app-workspace-sources:visible'));
 
         const evidence = await prepared.trigger();
@@ -165,16 +176,20 @@ describe('Xtream Playwright scenario driver', () => {
     });
 
     it('does not require a misleading portal-status badge before refresh or delete', async () => {
-        for (const [scenarioId, selector, confirmClick] of [
+        // Since R5 (C216 a) the refresh starts in place with its own click,
+        // no confirmation box: preparation clicks nothing and the trigger
+        // clicks once. The delete's row menu opens during preparation;
+        // Remove and the Undo toast's commit wait for the trigger.
+        for (const [scenarioId, preparedClick, triggerClicks] of [
             [
                 XTREAM_SCENARIO_ID.REFRESH_LARGE,
-                '.source-row__refresh',
-                'name=Refresh playlist;exact=true',
+                null,
+                ['.source-row__refresh'],
             ],
             [
                 XTREAM_SCENARIO_ID.DELETE_LARGE,
                 '.source-row__more',
-                '.source-removal-toast__close',
+                ['filter(Remove playlist)', '.source-removal-toast__close'],
             ],
         ] as const) {
             const fake = new FakePage();
@@ -183,20 +198,81 @@ describe('Xtream Playwright scenario driver', () => {
                 scenarioOptions(scenarioId)
             );
 
-            assert.equal(fake.clicksMatching(selector), 1);
-            assert.equal(fake.clicksMatching(confirmClick), 0);
-            const portalReadyIndex = fake.log.findIndex((entry) =>
-                entry.includes('[aria-label="Portal status: active"]:visible')
+            if (preparedClick) {
+                assert.equal(fake.clicksMatching(preparedClick), 1);
+            }
+            for (const click of triggerClicks) {
+                assert.equal(fake.clicksMatching(click), 0, click);
+            }
+            assert.equal(
+                fake.log.findIndex((entry) =>
+                    entry.includes('[aria-label="Portal status: active"]:visible')
+                ),
+                -1
             );
-            const sourceActionIndex = fake.log.findIndex(
-                (entry) =>
-                    entry.startsWith('click:') && entry.includes(selector)
-            );
-            assert.equal(portalReadyIndex, -1);
-            assert.ok(sourceActionIndex >= 0);
             await prepared.trigger();
-            assert.equal(fake.clicksMatching(confirmClick), 1);
+            for (const click of triggerClicks) {
+                assert.equal(fake.clicksMatching(click), 1, click);
+            }
         }
+    });
+
+    it('drives the account poster Aurora shows instead of a row (C184)', async () => {
+        for (const [scenarioId, triggerClicks] of [
+            [
+                XTREAM_SCENARIO_ID.REFRESH_LARGE,
+                ['[data-test-id="account-prepare"]'],
+            ],
+            [
+                XTREAM_SCENARIO_ID.DELETE_LARGE,
+                [
+                    '[data-test-id="account-delete"]',
+                    '.source-removal-toast__close',
+                ],
+            ],
+        ] as const) {
+            // Another account is open: the sought one's card is clicked.
+            const fake = new FakePage();
+            fake.posterMode = true;
+            fake.posterTitle = 'Another account';
+            const prepared = await prepareXtreamScenario(
+                fake.asPage(),
+                scenarioOptions(scenarioId)
+            );
+
+            assert.equal(
+                fake.clicksMatching('[data-test-id="account-card"]'),
+                1
+            );
+            assert.equal(fake.clicksMatching('.source-row__'), 0);
+            // The poster's own catalogue count ends before any capture.
+            assert.ok(
+                fake.log.some(
+                    (entry) =>
+                        entry.startsWith('waitFor:') &&
+                        entry.includes('account-catalogue') &&
+                        entry.includes(';not=') &&
+                        entry.endsWith(':visible')
+                )
+            );
+            for (const click of triggerClicks) {
+                assert.equal(fake.clicksMatching(click), 0, click);
+            }
+            await prepared.trigger();
+            for (const click of triggerClicks) {
+                assert.equal(fake.clicksMatching(click), 1, click);
+            }
+        }
+
+        // Already open on the sought account: no card is clicked.
+        const open = new FakePage();
+        open.posterMode = true;
+        open.posterTitle = SOURCE_TITLE;
+        await prepareXtreamScenario(
+            open.asPage(),
+            scenarioOptions(XTREAM_SCENARIO_ID.REFRESH_LARGE)
+        );
+        assert.equal(open.clicksMatching('[data-test-id="account-card"]'), 0);
     });
 
     it('arms the playlist delete before its commit click and ends on its completion', async () => {
@@ -253,11 +329,8 @@ describe('Xtream Playwright scenario driver', () => {
             fake.asPage(),
             scenarioOptions(XTREAM_SCENARIO_ID.CANCEL_IMPORT)
         );
-        const openIndex = fake.log.findIndex(
-            (entry) =>
-                entry.startsWith('click:') &&
-                entry.includes('name=Add playlist;exact=true')
-        );
+        const openIndex = addSourceCommandIndex(fake.log);
+        assert.ok(openIndex >= 0);
 
         assert.equal(
             fake.log.indexOf('evaluate:install-cancellation'),
@@ -276,20 +349,21 @@ describe('Xtream Playwright scenario driver', () => {
         assert.equal(prepared.expectedDatabaseRequestCount, 24);
     });
 
-    it('uses the exact delete request as the causal start of the full refresh probe', async () => {
+    it('runs the background probe inside the update in place, armed before preparation', async () => {
+        // Since R5 (C216 a) nothing is emptied first: the background window
+        // is the update itself, from the source busy to « … is up to date. ».
         const fake = new FakePage();
-        fake.operationSnapshot = {
-            active: true,
-            operation: 'delete-xtream-content',
-            operationId: 'xtream-refresh-1',
-            playlistId: 'playlist-1',
-            startedEpochMs: 100,
-            terminalEpochMs: null,
-            terminalStatus: null,
-        };
+        fake.updateSnapshot = ACTIVE_UPDATE;
         const prepared = await prepareXtreamScenario(
             fake.asPage(),
             scenarioOptions(XTREAM_SCENARIO_ID.BACKGROUND_UI)
+        );
+        const installIndex = fake.log.indexOf('evaluate:install-update');
+        assert.ok(installIndex >= 0, 'the update window is armed');
+        assert.ok(
+            installIndex <
+                fake.log.findIndex((entry) => entry.startsWith('click:')),
+            'before any click'
         );
         await prepared.trigger();
         const calls: string[] = [];
@@ -300,7 +374,7 @@ describe('Xtream Playwright scenario driver', () => {
                 calls.push('sources');
                 calls.push('name-a-z');
                 calls.push('global-search');
-                assert.equal(operation, 'delete-xtream-content');
+                assert.equal(operation, 'xtream-update');
                 assert.equal(page, fake.asPageReference);
                 assert.equal(sourceTitle, SOURCE_TITLE);
                 return { samples: 5 };
@@ -314,12 +388,38 @@ describe('Xtream Playwright scenario driver', () => {
             'name-a-z',
             'global-search',
         ]);
-        assert.equal(evidence.operation, 'delete-xtream-content');
+        assert.equal(evidence.operation, 'xtream-update');
         assert.deepEqual(evidence.result, { samples: 5 });
         assert.ok(
-            fake.log.some(
-                (entry) => entry === 'waitForFunction:operation-active'
-            )
+            fake.log.some((entry) => entry === 'waitForFunction:update-active')
+        );
+    });
+
+    it('arms the measured refresh window before its click and ends on it', async () => {
+        const fake = new FakePage();
+        fake.updateSnapshot = {
+            ...ACTIVE_UPDATE,
+            active: false,
+            terminalEpochMs: 150,
+            terminalStatus: 'completed',
+        };
+        const prepared = await prepareXtreamScenario(
+            fake.asPage(),
+            scenarioOptions(XTREAM_SCENARIO_ID.REFRESH_LARGE)
+        );
+        assert.equal(fake.log.indexOf('evaluate:install-update'), -1);
+        await prepared.trigger();
+        const installIndex = fake.log.indexOf('evaluate:install-update');
+        const clickIndex = fake.log.findIndex(
+            (entry) =>
+                entry.startsWith('click:') &&
+                entry.includes('.source-row__refresh')
+        );
+        assert.ok(installIndex >= 0 && installIndex < clickIndex);
+
+        await prepared.waitForTerminal();
+        assert.ok(
+            fake.log.indexOf('waitForFunction:update-terminal') > clickIndex
         );
     });
 
@@ -337,19 +437,10 @@ describe('Xtream Playwright scenario driver', () => {
         assert.deepEqual(fake.log, []);
     });
 
-    it('allows the refresh probe to continue after the delete prelude closes', async () => {
+    it('fails closed when the update ends before the probe does', async () => {
         const fake = new FakePage();
-        const active = {
-            active: true,
-            operation: 'delete-xtream-content',
-            operationId: 'xtream-refresh-1',
-            playlistId: 'playlist-1',
-            startedEpochMs: 100,
-            terminalEpochMs: null,
-            terminalStatus: null,
-        } as const;
-        fake.operationSnapshots.push(active, active, {
-            ...active,
+        fake.updateSnapshots.push(ACTIVE_UPDATE, ACTIVE_UPDATE, {
+            ...ACTIVE_UPDATE,
             active: false,
             terminalEpochMs: 150,
             terminalStatus: 'completed',
@@ -361,24 +452,20 @@ describe('Xtream Playwright scenario driver', () => {
         await prepared.trigger();
         let probeCalls = 0;
 
-        await prepared.runBackgroundProbe(async () => {
-            probeCalls += 1;
-            return null;
-        });
+        await assert.rejects(
+            () =>
+                prepared.runBackgroundProbe(async () => {
+                    probeCalls += 1;
+                    return null;
+                }),
+            /xtream-background-action-outside-update-window/
+        );
         assert.equal(probeCalls, 1);
     });
 
-    it('fails closed before the probe when delete request identity is missing', async () => {
+    it('fails closed before the probe when the update window is invalid', async () => {
         const fake = new FakePage();
-        fake.operationSnapshot = {
-            active: true,
-            operation: 'delete-xtream-content',
-            operationId: null,
-            playlistId: null,
-            startedEpochMs: 100,
-            terminalEpochMs: null,
-            terminalStatus: null,
-        };
+        fake.updateSnapshot = { ...ACTIVE_UPDATE, startedEpochMs: 0 };
         const prepared = await prepareXtreamScenario(
             fake.asPage(),
             scenarioOptions(XTREAM_SCENARIO_ID.BACKGROUND_UI)
@@ -391,10 +478,18 @@ describe('Xtream Playwright scenario driver', () => {
                 prepared.runBackgroundProbe(async () => {
                     probeCalls += 1;
                 }),
-            /operation-window-invalid/
+            /xtream-update-window-invalid/
         );
         assert.equal(probeCalls, 0);
     });
+});
+
+const ACTIVE_UPDATE = Object.freeze({
+    active: true,
+    operation: 'xtream-update',
+    startedEpochMs: 100,
+    terminalEpochMs: null,
+    terminalStatus: null,
 });
 
 function scenarioOptions(scenarioId: XtreamScenarioId) {

@@ -118,7 +118,6 @@ import {
     EpgPreferencesService,
     DataService,
     PlaylistsService,
-    RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
     TmdbEnrichmentService,
@@ -130,16 +129,12 @@ import {
     EpgProgram,
     epgProviderClockMs,
     ExternalPlayerSession,
-    filterRecordingProgramsOverlap,
     OPEN_MPV_PLAYER,
     OPEN_VLC_PLAYER,
     PLAYLIST_PARSE_BY_URL,
     M3uRecentlyViewedItem,
     playlistDisplayLabel,
     PlaylistMeta,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
-    toRecordingProgramSnapshot,
     ResolvedPortalPlayback,
     STORE_KEY,
     Settings,
@@ -355,7 +350,7 @@ export class VideoPlayerComponent
     /**
      * Programme shown in the docked strip (catch-up selection wins). The
      * live fallback is derived from the ACTIVE channel's own schedule and the
-     * 30 s clock, exactly like {@link recordingMetadata} — the NgRx
+     * 30 s clock — the NgRx
      * `currentEpgProgram` keeps its last value across a channel switch and
      * through EPG gaps, so reading it here left the strip advertising the
      * previous channel's programme.
@@ -589,83 +584,6 @@ export class VideoPlayerComponent
     );
     private readonly activePlaylistMeta =
         this.store.selectSignal(selectActivePlaylist);
-    private readonly recordingsService = inject(RecordingsService);
-    /**
-     * Channel/EPG snapshot for the embedded-MPV recording tracker, captured
-     * at recording start (EPG cannot be reconstructed after the fact).
-     */
-    readonly recordingMetadata = computed<RecordingStartMetadata | null>(() => {
-        const channel = this.activeChannel();
-        if (!channel) {
-            return null;
-        }
-        // Derive the airing program from the ACTIVE channel's own schedule
-        // and the 30 s clock — the NgRx `currentEpgProgram` retains its last
-        // value across a channel switch and through EPG gaps (the mirror
-        // effect below only dispatches when a program exists), so it can
-        // still describe the previous channel when recording starts. An EPG
-        // gap must snapshot no program, not a stale one — stop enrichment
-        // deliberately never overwrites a persisted start title.
-        const program =
-            findCurrentEpgProgram(
-                this.epgPrograms(),
-                epgProviderClockMs(this.epgNowMs(), this.epgOffsetMinutes())
-            ) ?? null;
-        const playlistName = playlistDisplayLabel(
-            this.activePlaylistMeta()?.title
-        );
-        return {
-            channelName:
-                channel.name?.trim() || channel.tvg?.name?.trim() || 'Live TV',
-            channelLogoUrl: this.timelineChannelLogo() || undefined,
-            playlistId: this.activePlaylistId() || undefined,
-            playlistName: playlistName || undefined,
-            sourceType: 'm3u',
-            epgChannelId: resolveChannelEpgLookupKey(channel) || undefined,
-            // The EPG lookup key can be shared by several channels (same
-            // tvgId, or the name fallback); the channel id is unique.
-            sourceItemKey: channel.id,
-            currentProgram: program
-                ? toRecordingProgramSnapshot(program)
-                : undefined,
-        };
-    });
-
-    /**
-     * Stop enrichment: report every program overlapping the recorded window
-     * from the in-memory multi-day schedule (a recording can span a program
-     * boundary). Fire-and-forget — a failed update leaves the start snapshot.
-     */
-    onRecordingStopped(event: RecordingStoppedEvent): void {
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        // The EPG key alone cannot tell two same-keyed channels apart —
-        // the channel id must also match the exact recorded selection.
-        if (
-            event.sourceItemKey &&
-            event.sourceItemKey !== this.recordingMetadata()?.sourceItemKey
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.epgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
-            this.epgOffsetMinutes()
-        );
-        if (programs.length === 0) {
-            return;
-        }
-        void this.recordingsService.updatePrograms(event.targetPath, programs);
-    }
     /**
      * Without a single configured XMLTV source the whole playlist has no EPG,
      * so the panel's empty state should point at the EPG settings page

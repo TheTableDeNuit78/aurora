@@ -97,6 +97,30 @@ describe('portal-route.utils', () => {
         ).toBe('search');
     });
 
+    // R3 (Hugo, 29 Nov 2026 at 20:42, C215 a): « library » is no portal
+    // section any more — a route segment named so is skipped like any
+    // unknown one, and the section comes from the URL.
+    it('does not take « library » for a portal section', () => {
+        const libraryChain = {
+            snapshot: { url: [{ path: 'workspace' }] },
+            firstChild: {
+                snapshot: { url: [{ path: 'xtreams' }] },
+                firstChild: {
+                    snapshot: { url: [{ path: 'library' }] },
+                    firstChild: null,
+                },
+            },
+        } as unknown as ActivatedRoute;
+
+        expect(
+            resolveCurrentPortalSection(
+                libraryChain,
+                '/workspace/xtreams/123/vod',
+                'xtreams'
+            )
+        ).toBe('vod');
+    });
+
     it('resolves playlist ids from ancestors and falls back to URL parsing', () => {
         const routeWithParent = {
             pathFromRoot: [

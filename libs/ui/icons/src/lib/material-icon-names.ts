@@ -75,7 +75,6 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
     explore: 'compass',
     favorite: 'heart',
     favorite_border: 'heart',
-    fiber_manual_record: 'circle',
     file_download: 'download',
     filter_alt_off: 'filter-x',
     folder: 'folder',
@@ -170,7 +169,6 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
     star: 'star',
     star_border: 'star',
     star_outline: 'star',
-    stop: 'square',
     stop_circle: 'circle-stop',
     storage: 'database',
     subdirectory_arrow_right: 'corner-down-right',
@@ -219,7 +217,5 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
  */
 export const FILLED_MATERIAL_ICONS: ReadonlySet<string> = new Set([
     'favorite', // Material « favorite » is full, « favorite_border » empty
-    'fiber_manual_record', // the recording / live dot
     'star', // Material « star » is full, « star_border » empty
-    'stop', // the stop square
 ]);

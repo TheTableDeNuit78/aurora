@@ -25,16 +25,16 @@ describe('Xtream scenario driver source wiring', () => {
     it('uses exact resilient UI selectors and deterministic terminal gates', () => {
         const ui = source('xtream-scenario-ui.ts');
 
-        // The add-a-source entry ends the bar's "More" panel (the old
-        // Aurora's bar, 17 Nov 2026): the shared helper holds its selector.
+        // The add-a-source entry is the palette's « Add new source » since
+        // R3 (29 Nov 2026) took "+" out of the bar's "More" panel: the shared
+        // helper holds the command's exact label.
         assert.ok(ui.includes('await openAddPlaylist(page)'));
-        assert.match(
-            readFileSync(
-                resolve(process.cwd(), 'src', 'workspace-bar.helpers.ts'),
-                'utf8'
-            ),
-            /name: 'Add playlist', exact: true/
+        const bar = readFileSync(
+            resolve(process.cwd(), 'src', 'workspace-bar.helpers.ts'),
+            'utf8'
         );
+        assert.match(bar, /runPaletteCommand\(\s*page,\s*\/\^\\s\*\(Add new source\|/);
+        assert.doesNotMatch(bar, /name: 'Add playlist'/);
         for (const selector of [
             '\'mat-button-toggle[value="xtream"]\'',
             "'#title'",
@@ -44,8 +44,12 @@ describe('Xtream scenario driver source wiring', () => {
             "'app-workspace-sources app-source-row'",
             "'.source-row__refresh'",
             "'.source-row__more'",
-            "'Refresh playlist'",
             "'Remove playlist'",
+            // Aurora's account poster (C184); « Préparer » updates an
+            // imported account in place since R5 (C216 a), no dialog.
+            `'[data-test-id="account-prepare"]'`,
+            `'[data-test-id="account-delete"]'`,
+            `'[data-test-id="account-busy"]'`,
             "'.source-row__busy'",
             "'mat-spinner'",
             "'.source-row__cancel'",

@@ -183,10 +183,6 @@ struct SessionSnapshot {
         droppedFrames = -1;
         decoderDroppedFrames = -1;
     }
-    bool recordingActive = false;
-    std::string recordingTargetPath;
-    std::string recordingStartedAt;
-    std::string recordingError;
 };
 
 struct Session {
@@ -197,11 +193,6 @@ struct Session {
     std::atomic<bool> running{false};
     std::mutex mutex;
     SessionSnapshot snapshot;
-    uint64_t pendingRecordingStartRequestId = 0;
-    uint64_t pendingRecordingStopRequestId = 0;
-    std::string pendingRecordingTargetPath;
-    std::string pendingRecordingStartedAt;
-    std::string pendingRecordingStopStartedAt;
     uint64_t pendingPlaybackLoadRequestId = 0;
     /** Session options from Settings (network defaults + user lines). */
     std::vector<iptvnator::EmbeddedMpvExtraOption> extraOptions;
@@ -283,21 +274,6 @@ std::string formatInvariantDouble(double value)
     }
 
     return std::string(buffer, result.ptr);
-}
-
-std::string nowIsoString()
-{
-    const auto now = std::chrono::system_clock::now();
-    const std::time_t nowTime = std::chrono::system_clock::to_time_t(now);
-    std::tm timeValue{};
-#if defined(_WIN32)
-    gmtime_s(&timeValue, &nowTime);
-#else
-    gmtime_r(&nowTime, &timeValue);
-#endif
-    char buffer[32]{};
-    std::strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%SZ", &timeValue);
-    return buffer;
 }
 
 void updateSessionError(
@@ -1250,10 +1226,6 @@ void loadLinuxProcessPlayback(
         session->snapshot.selectedSubtitleTrackId = -1;
         session->snapshot.playbackSpeed = 1.0;
         session->snapshot.aspectOverride = "no";
-        session->snapshot.recordingActive = false;
-        session->snapshot.recordingTargetPath.clear();
-        session->snapshot.recordingStartedAt.clear();
-        session->snapshot.recordingError.clear();
     }
     if (!startLinuxProcessPolling(session)) {
         terminateLinuxMpvProcessAsync(session);
@@ -1479,58 +1451,6 @@ void updateSubtitleTracksFromNode(SessionSnapshot& snapshot, const mpv_node& nod
     }
 }
 
-bool reconcileRecordingPropertyReply(
-    const std::shared_ptr<Session>& session,
-    uint64_t requestId,
-    int error)
-{
-    if (requestId == 0) {
-        return false;
-    }
-
-    if (requestId == session->pendingRecordingStartRequestId) {
-        session->pendingRecordingStartRequestId = 0;
-        const std::string targetPath = session->pendingRecordingTargetPath;
-        const std::string startedAt = session->pendingRecordingStartedAt;
-        session->pendingRecordingTargetPath.clear();
-        session->pendingRecordingStartedAt.clear();
-
-        if (error < 0) {
-            session->snapshot.recordingActive = false;
-            session->snapshot.recordingTargetPath = targetPath;
-            session->snapshot.recordingStartedAt.clear();
-            session->snapshot.recordingError = mpv_error_string(error);
-            return true;
-        }
-
-        session->snapshot.recordingActive = true;
-        session->snapshot.recordingTargetPath = targetPath;
-        session->snapshot.recordingStartedAt = startedAt;
-        session->snapshot.recordingError.clear();
-        return true;
-    }
-
-    if (requestId == session->pendingRecordingStopRequestId) {
-        session->pendingRecordingStopRequestId = 0;
-        const std::string startedAt = session->pendingRecordingStopStartedAt;
-        session->pendingRecordingStopStartedAt.clear();
-
-        if (error < 0) {
-            session->snapshot.recordingActive = true;
-            session->snapshot.recordingStartedAt = startedAt;
-            session->snapshot.recordingError = mpv_error_string(error);
-            return true;
-        }
-
-        session->snapshot.recordingActive = false;
-        session->snapshot.recordingStartedAt.clear();
-        session->snapshot.recordingError.clear();
-        return true;
-    }
-
-    return false;
-}
-
 bool reconcilePlaybackLoadReply(
     const std::shared_ptr<Session>& session,
     uint64_t requestId,
@@ -1738,13 +1658,6 @@ void runEventLoop(std::shared_ptr<Session> session)
                     )) {
                     break;
                 }
-                if (reconcileRecordingPropertyReply(
-                        session,
-                        event->reply_userdata,
-                        event->error
-                    )) {
-                    break;
-                }
                 if (event->error < 0) {
                     session->snapshot.error = mpv_error_string(event->error);
                 }
@@ -1775,27 +1688,11 @@ void destroySession(const std::shared_ptr<Session>& session)
     {
         std::lock_guard<std::mutex> lock(session->mutex);
         session->snapshot.status = SessionStatus::Closed;
-        session->snapshot.recordingActive = false;
-        session->snapshot.recordingStartedAt.clear();
     }
     return;
 #endif
     session->running.store(false);
     if (session->handle) {
-        bool recordingActive = false;
-        {
-            std::lock_guard<std::mutex> lock(session->mutex);
-            recordingActive = session->snapshot.recordingActive;
-        }
-        if (recordingActive) {
-            const char* disabledValue = "";
-            mpv_set_property(
-                session->handle,
-                "stream-record",
-                MPV_FORMAT_STRING,
-                const_cast<char**>(&disabledValue)
-            );
-        }
         mpv_wakeup(session->handle);
     }
 
@@ -1812,8 +1709,6 @@ void destroySession(const std::shared_ptr<Session>& session)
     {
         std::lock_guard<std::mutex> lock(session->mutex);
         session->snapshot.status = SessionStatus::Closed;
-        session->snapshot.recordingActive = false;
-        session->snapshot.recordingStartedAt.clear();
     }
 }
 
@@ -2039,38 +1934,6 @@ Napi::Value LoadPlayback(const Napi::CallbackInfo& info)
     return env.Undefined();
 #endif
 
-    bool recordingActive = false;
-    {
-        std::lock_guard<std::mutex> lock(session->mutex);
-        recordingActive = session->snapshot.recordingActive;
-    }
-    if (recordingActive) {
-        const char* disabledValue = "";
-        const uint64_t stopRecordingRequestId = nextAsyncRequestId();
-        {
-            std::lock_guard<std::mutex> lock(session->mutex);
-            session->pendingRecordingStopRequestId = stopRecordingRequestId;
-            session->pendingRecordingStopStartedAt =
-                session->snapshot.recordingStartedAt;
-        }
-
-        const int stopResult = mpv_set_property_async(
-            session->handle,
-            stopRecordingRequestId,
-            "stream-record",
-            MPV_FORMAT_STRING,
-            const_cast<char**>(&disabledValue)
-        );
-        if (stopResult < 0) {
-            updateSessionError(session, mpv_error_string(stopResult));
-            throw Napi::Error::New(
-                env,
-                std::string("Failed to stop recording before loading playback: ") +
-                    mpv_error_string(stopResult)
-            );
-        }
-    }
-
     std::vector<std::pair<std::string, std::string>> options;
     if (!title.empty()) {
         options.emplace_back("force-media-title", title);
@@ -2138,10 +2001,6 @@ Napi::Value LoadPlayback(const Napi::CallbackInfo& info)
         session->snapshot.streamUrl = streamUrl;
         session->snapshot.error.clear();
         session->snapshot.status = SessionStatus::Loading;
-        session->snapshot.recordingActive = false;
-        session->snapshot.recordingTargetPath.clear();
-        session->snapshot.recordingStartedAt.clear();
-        session->snapshot.recordingError.clear();
         session->pendingPlaybackLoadRequestId = loadPlaybackRequestId;
     }
 
@@ -2487,75 +2346,6 @@ Napi::Value SetAudioTrack(const Napi::CallbackInfo& info)
     return env.Undefined();
 }
 
-[[maybe_unused]] Napi::Value StartRecording(const Napi::CallbackInfo& info)
-{
-    Napi::Env env = info.Env();
-    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsString()) {
-        throw Napi::TypeError::New(env, "Expected session id and target path.");
-    }
-    const auto session =
-        getSessionOrThrow(env, info[0].As<Napi::String>().Utf8Value());
-    const std::string targetPath = info[1].As<Napi::String>().Utf8Value();
-    const char* targetValue = targetPath.c_str();
-    const uint64_t requestId = nextAsyncRequestId();
-    {
-        std::lock_guard<std::mutex> lock(session->mutex);
-        session->pendingRecordingStartRequestId = requestId;
-        session->pendingRecordingTargetPath = targetPath;
-        session->pendingRecordingStartedAt = nowIsoString();
-        session->snapshot.recordingError.clear();
-    }
-    const int result = mpv_set_property_async(
-        session->handle,
-        requestId,
-        "stream-record",
-        MPV_FORMAT_STRING,
-        const_cast<char**>(&targetValue)
-    );
-    if (result < 0) {
-        std::lock_guard<std::mutex> lock(session->mutex);
-        session->pendingRecordingStartRequestId = 0;
-        session->pendingRecordingTargetPath.clear();
-        session->pendingRecordingStartedAt.clear();
-        session->snapshot.recordingError = mpv_error_string(result);
-        throw Napi::Error::New(env, mpv_error_string(result));
-    }
-    return env.Undefined();
-}
-
-[[maybe_unused]] Napi::Value StopRecording(const Napi::CallbackInfo& info)
-{
-    Napi::Env env = info.Env();
-    if (info.Length() < 1 || !info[0].IsString()) {
-        throw Napi::TypeError::New(env, "Expected session id.");
-    }
-    const auto session =
-        getSessionOrThrow(env, info[0].As<Napi::String>().Utf8Value());
-    const char* disabledValue = "";
-    const uint64_t requestId = nextAsyncRequestId();
-    {
-        std::lock_guard<std::mutex> lock(session->mutex);
-        session->pendingRecordingStopRequestId = requestId;
-        session->pendingRecordingStopStartedAt =
-            session->snapshot.recordingStartedAt;
-    }
-    const int result = mpv_set_property_async(
-        session->handle,
-        requestId,
-        "stream-record",
-        MPV_FORMAT_STRING,
-        const_cast<char**>(&disabledValue)
-    );
-    if (result < 0) {
-        std::lock_guard<std::mutex> lock(session->mutex);
-        session->pendingRecordingStopRequestId = 0;
-        session->pendingRecordingStopStartedAt.clear();
-        session->snapshot.recordingError = mpv_error_string(result);
-        throw Napi::Error::New(env, mpv_error_string(result));
-    }
-    return env.Undefined();
-}
-
 void writeTracks(
     Napi::Env env,
     Napi::Object result,
@@ -2712,30 +2502,6 @@ Napi::Value GetSessionSnapshot(const Napi::CallbackInfo& info)
     result.Set("playbackSpeed", Napi::Number::New(env, snapshot.playbackSpeed));
     result.Set("aspectOverride", Napi::String::New(env, snapshot.aspectOverride));
     writeStreamStats(env, result, snapshot);
-    if (
-        snapshot.recordingActive ||
-        !snapshot.recordingTargetPath.empty() ||
-        !snapshot.recordingError.empty()
-    ) {
-        auto recording = Napi::Object::New(env);
-        recording.Set("active", Napi::Boolean::New(env, snapshot.recordingActive));
-        if (!snapshot.recordingTargetPath.empty()) {
-            recording.Set(
-                "targetPath",
-                Napi::String::New(env, snapshot.recordingTargetPath)
-            );
-        }
-        if (!snapshot.recordingStartedAt.empty()) {
-            recording.Set(
-                "startedAt",
-                Napi::String::New(env, snapshot.recordingStartedAt)
-            );
-        }
-        if (!snapshot.recordingError.empty()) {
-            recording.Set("error", Napi::String::New(env, snapshot.recordingError));
-        }
-        result.Set("recording", recording);
-    }
     if (!snapshot.error.empty()) {
         result.Set("error", Napi::String::New(env, snapshot.error));
     }
@@ -2791,8 +2557,6 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set("setSubtitleTrack", Napi::Function::New(env, SetSubtitleTrack));
     exports.Set("setSpeed", Napi::Function::New(env, SetSpeed));
     exports.Set("setAspect", Napi::Function::New(env, SetAspect));
-    exports.Set("startRecording", Napi::Function::New(env, StartRecording));
-    exports.Set("stopRecording", Napi::Function::New(env, StopRecording));
 #endif
     exports.Set("getSessionSnapshot", Napi::Function::New(env, GetSessionSnapshot));
     exports.Set("disposeSession", Napi::Function::New(env, DisposeSession));

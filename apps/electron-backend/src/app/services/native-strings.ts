@@ -13,7 +13,6 @@ import { appTranslationDirectory } from './app-icon';
  */
 export interface NativeStrings {
     selectDownloadFolder: string;
-    selectRecordingFolder: string;
     selectSubtitleFile: string;
     subtitleFiles: string;
     playlistFiles: string;
@@ -29,7 +28,6 @@ export interface NativeStrings {
 /** The texts IPTVnator wrote in the code: the fallback of a missing key. */
 export const ENGLISH_NATIVE_STRINGS: NativeStrings = {
     selectDownloadFolder: 'Select Download Folder',
-    selectRecordingFolder: 'Select Recording Folder',
     selectSubtitleFile: 'Select Subtitle File',
     subtitleFiles: 'Subtitle files',
     playlistFiles: 'Playlists',

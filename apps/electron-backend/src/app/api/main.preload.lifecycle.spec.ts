@@ -63,12 +63,6 @@ const subscriptions: Array<{
         forwardsPayload: false,
     },
     {
-        name: 'recordings update',
-        channel: 'RECORDINGS_UPDATE_EVENT',
-        subscribe: (api, cb) => api.onRecordingsUpdate!(cb),
-        forwardsPayload: false,
-    },
-    {
         name: 'source sync resume',
         channel: SOURCE_SYNC_RESUME,
         subscribe: (api, cb) => api.onSourceSyncResume!(cb),

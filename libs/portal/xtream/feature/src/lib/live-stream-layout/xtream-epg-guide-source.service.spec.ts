@@ -1258,22 +1258,17 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(play).not.toHaveBeenCalled();
     });
 
-    it("gives « Programmer l'enregistrement » the row's live stream for the open account", () => {
+    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+    // supprimer »): the recordings left Aurora, so the Xtream guide no longer
+    // hands a row's stream over to « Programmer l'enregistrement ».
+    it('gives the guide no stream to record (C125)', () => {
         const row = service.channels().find((channel) => channel.id === '101');
         expect(row).toBeDefined();
-        if (!row) return;
-        expect(service.recordingTarget(row)).toMatchObject({
-            url: 'http://provider.example/live/101.ts',
-            channelName: 'Synthetic Channel A',
-            playlistId: 'synthetic-portal',
-            playlistName: 'Synthetic Portal',
-            sourceType: 'xtream',
-            epgChannelId: 'xtream:synthetic-portal:101',
-        });
-        expect(constructLiveUrl).toHaveBeenCalledWith(playlist, 101, 'ts');
-        // Another copy of the row (its EPG key changed): nothing to record.
-        expect(
-            service.recordingTarget({ ...row, epgKey: 'elsewhere' })
-        ).toBeNull();
+        expect('recordingTarget' in service).toBe(false);
+        expect(constructLiveUrl).not.toHaveBeenCalledWith(
+            expect.anything(),
+            101,
+            'ts'
+        );
     });
 });

@@ -3,8 +3,10 @@ import type { Page } from '@playwright/test';
 import type { ElectronBridgeXtreamFavorite } from '@iptvnator/shared/interfaces';
 import {
     expect,
+    expectRefreshInPlace,
     openSources,
     refreshSource,
+    type RefreshInPlaceEnd,
     waitForXtreamWorkspaceReady,
     xtreamMockServer,
 } from '../electron-test-fixtures';
@@ -174,13 +176,18 @@ export function savedFavoriteIdentity(rows: ElectronBridgeXtreamFavorite[]) {
     }));
 }
 
+/**
+ * « Refresh » since R5 (C216 a): the catalog is updated in place
+ * (`expectRefreshInPlace`); `expectedEnd` says whether its lists were read
+ * and applied, or one of them could not be read and nothing changed.
+ */
 export async function refreshFavoriteCatalog(
     page: Page,
     proxy: FavoritesCatalogProxy,
     playlistId: string,
     title: string,
     entry: 'sources' | 'header',
-    expectedImportState: 'completed' | 'failed' = 'completed'
+    expectedEnd: RefreshInPlaceEnd = 'updated'
 ): Promise<void> {
     if (entry === 'header') {
         // Since S2-6, « Comptes » shows the account's poster, not its row:
@@ -193,37 +200,32 @@ export async function refreshFavoriteCatalog(
         await openSources(page);
     }
     const requestsBefore = proxy.responseCount('get_vod_streams');
-    if (entry === 'sources') {
-        await refreshSource(page, title, { confirm: true });
-    } else {
-        // From inside the account: the palette's « Refresh playlist », since
-        // R3 took the switcher (and its row menu) out.
-        await refreshOpenAccount(page);
-        const dialog = page.locator('mat-dialog-container');
-        await dialog
-            .getByRole('button', { name: 'Refresh playlist', exact: true })
-            .click();
-        await expect(dialog).toHaveCount(0);
-    }
-    // A completed status from the previous generation cannot satisfy this refresh.
-    await expect
-        .poll(() => proxy.responseCount('get_vod_streams'), {
-            timeout: 30_000,
-        })
-        .toBeGreaterThan(requestsBefore);
-    await expect
-        .poll(
-            () =>
-                page.evaluate(
-                    (id) =>
-                        window.electron.dbGetAppState(
-                            `xtream-import-status:${id}:movie`
-                        ),
-                    playlistId
+    await expectRefreshInPlace(
+        page,
+        title,
+        () =>
+            entry === 'sources'
+                ? refreshSource(page, title)
+                : // From inside the account: the palette's « Refresh
+                  // playlist », since R3 took the switcher (and its row
+                  // menu) out.
+                  refreshOpenAccount(page),
+        expectedEnd
+    );
+    // The update in place downloaded the lists again, through the proxy.
+    expect(proxy.responseCount('get_vod_streams')).toBeGreaterThan(
+        requestsBefore
+    );
+    // Not the destructive re-import: the import status was never rewritten.
+    expect(
+        await page.evaluate(
+            (id) =>
+                window.electron.dbGetAppState(
+                    `xtream-import-status:${id}:movie`
                 ),
-            { timeout: 30_000 }
+            playlistId
         )
-        .toBe(expectedImportState);
+    ).toBe('completed');
     await expect(
         page.locator(
             '.workspace-loading-overlay, [data-test-id="aurora-loading-screen"]'

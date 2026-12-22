@@ -100,28 +100,6 @@ const globalSearchAddressRedirect: CanActivateFn = async (route) => {
 };
 
 /**
- * The focused recording detail depends on `RecordingsService`, whose list
- * never becomes authoritative without the recordings capability — the PWA
- * would render a permanently blank workspace instead of the not-found
- * redirect. Send it to the manager, which owns its own unavailable state.
- */
-export function resolveRecordingsCapabilityRoute(
-    runtime: Pick<RuntimeCapabilitiesService, 'supportsRecordings'>,
-    router: Pick<Router, 'parseUrl'>
-) {
-    return runtime.supportsRecordings
-        ? true
-        : router.parseUrl('/workspace/downloads');
-}
-
-const recordingsCapabilityGuard = () => {
-    return resolveRecordingsCapabilityRoute(
-        inject(RuntimeCapabilitiesService),
-        inject(Router)
-    );
-};
-
-/**
  * Films opens on the home page's showcase, as the old Aurora's did
  * (`CATALOG_SHOWCASE`): its code, loaded only when Films opens, from the
  * home page's chunk. Its titles come from the catalogue database, which only
@@ -225,14 +203,12 @@ export const routes: Routes = [
                 canActivate: [globalSearchAddressRedirect],
                 children: [],
             },
-            {
-                path: 'downloads/recording/:recordingId',
-                canActivate: [recordingsCapabilityGuard],
-                loadComponent: () =>
-                    import('@iptvnator/portal/downloads/feature').then(
-                        (c) => c.RecordingDetailComponent
-                    ),
-            },
+            // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+            // supprimer »): no page shows a recording any more. Its old
+            // addresses lead to Downloads, before `downloads/:downloadId`
+            // would take « recording » for a download's id.
+            { path: 'downloads/recording/:recordingId', redirectTo: 'downloads' },
+            { path: 'downloads/recording', redirectTo: 'downloads' },
             {
                 path: 'downloads/:downloadId',
                 loadComponent: () =>

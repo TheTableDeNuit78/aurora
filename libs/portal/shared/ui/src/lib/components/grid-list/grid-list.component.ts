@@ -226,10 +226,16 @@ export class GridListComponent {
     readonly tilePrograms = input<ReadonlyMap<string, GridTileProgram> | null>(
         null
     );
+    /**
+     * R4: Direct hears its tiles on screen even without the guide (its
+     * background sweep asks them first). False: as before, only with
+     * {@link tilePrograms}.
+     */
+    readonly reportVisible = input(false);
     // Before its output: on destroy it still reports an empty slice.
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
-        () => this.tilePrograms() !== null,
+        () => this.tilePrograms() !== null || this.reportVisible(),
         (visible) => this.visibleItemsChange.emit(visible),
         // A view or a size changes which channels are on screen, the
         // grid's box unchanged: the rows show other ones than the tiles.

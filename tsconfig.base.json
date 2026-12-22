@@ -114,6 +114,9 @@
             "@iptvnator/portal/xtream/data-access": [
                 "libs/portal/xtream/data-access/src/index.ts"
             ],
+            "@iptvnator/portal/xtream/muted-titles": [
+                "libs/portal/xtream/data-access/src/lib/muted-titles/index.ts"
+            ],
             "@iptvnator/workspace/shell/feature": [
                 "libs/workspace/shell/feature/src/index.ts"
             ],

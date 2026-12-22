@@ -11,7 +11,7 @@ import type { XtreamAccountInfo } from './account-info.interface';
  * Before a start, the provider says how many streams it counts on the account
  * now (`active_cons`) and how many the plan allows (`max_connections`). It does
  * not say **who** holds them: what this app holds itself — its player, an
- * external player it opened, its downloads, its recordings — is taken out, and
+ * external player it opened, its downloads — is taken out, and
  * what remains belongs to **someone else** (another app or device). A panel
  * over its limit either refuses the new stream or drops an older one, hence a
  * check on our side, before.
@@ -34,8 +34,6 @@ export interface AccountConnectionsHeld {
     readonly externalPlayers: number;
     /** Downloads pulling a stream of this account. */
     readonly downloads: number;
-    /** Recordings running on this account. */
-    readonly recordings: number;
     /** Streams of this account stopped less than `RELEASED_STREAM_GRACE_MS` ago. */
     readonly recentlyReleased: number;
 }
@@ -44,7 +42,6 @@ export const NOTHING_HELD: AccountConnectionsHeld = {
     player: false,
     externalPlayers: 0,
     downloads: 0,
-    recordings: 0,
     recentlyReleased: 0,
 };
 
@@ -82,7 +79,10 @@ function heldCount(value: number): number {
  */
 export function xtreamConnectionState(
     userInfo:
-        | Pick<XtreamAccountInfo['user_info'], 'active_cons' | 'max_connections'>
+        | Pick<
+              XtreamAccountInfo['user_info'],
+              'active_cons' | 'max_connections'
+          >
         | null
         | undefined,
     held: AccountConnectionsHeld = NOTHING_HELD
@@ -90,10 +90,7 @@ export function xtreamConnectionState(
     if (!userInfo) return null;
     const active = count(userInfo.active_cons);
     const max = count(userInfo.max_connections);
-    const kept =
-        heldCount(held.externalPlayers) +
-        heldCount(held.downloads) +
-        heldCount(held.recordings);
+    const kept = heldCount(held.externalPlayers) + heldCount(held.downloads);
     const holding = (held.player ? 1 : 0) + kept;
     const others = Math.max(
         0,
@@ -151,9 +148,7 @@ export class ReleasedStreamLedger {
     recentlyReleased(accountKey: string, nowMs: number): number {
         const list = this.stops.get(accountKey);
         if (!list) return 0;
-        const kept = list.filter(
-            (at) => nowMs - at < RELEASED_STREAM_GRACE_MS
-        );
+        const kept = list.filter((at) => nowMs - at < RELEASED_STREAM_GRACE_MS);
         if (kept.length) this.stops.set(accountKey, kept);
         else this.stops.delete(accountKey);
         return kept.length;

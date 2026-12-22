@@ -3,8 +3,6 @@ import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import type {
     EmbeddedMpvSupport,
     EmbeddedMpvSession,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
 } from '@iptvnator/shared/interfaces';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
@@ -109,12 +107,9 @@ export class StubEmbeddedMpvPlayerComponent {
     readonly mediaTitle = input<unknown>(null);
     readonly upNext = input<unknown>(null);
     readonly timelineSegments = input<unknown>(null);
-    readonly recordingFolder = input('');
-    readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
     readonly seriesNavigation = input<unknown>(null);
     readonly timeUpdate = output<PlayerTimeUpdate>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
-    readonly recordingStopped = output<RecordingStoppedEvent>();
 }

@@ -19,15 +19,11 @@ export type EpgItemDialogAction =
 
 /**
  * What the guide's programme dialog and sheet can answer: the timeline's
- * actions, plus « Programmer l'enregistrement » and its cancel, and
- * « Revoir depuis le début » (idea 17) — the guide alone offers them, so the
- * timeline and the list keep the narrow type.
+ * actions, plus « Revoir depuis le début » (idea 17) — the guide alone offers
+ * it, so the timeline and the list keep the narrow type. (« Programmer
+ * l'enregistrement » left Aurora with the recordings, C125.)
  */
-export type EpgGuideDialogAction =
-    | EpgItemDialogAction
-    | 'schedule-recording'
-    | 'cancel-recording'
-    | 'start-over';
+export type EpgGuideDialogAction = EpgItemDialogAction | 'start-over';
 
 export type EpgItemDialogData = EpgProgram & {
     /** Host can resolve an archive URL without starting playback. */
@@ -42,11 +38,6 @@ export type EpgItemDialogData = EpgProgram & {
     primaryAction?: EpgItemDialogAction | null;
     /** Show a "catch-up unavailable" note instead of an action button. */
     archiveUnavailableNote?: boolean;
-    /**
-     * « Programmer l'enregistrement », or « Programmé » with a way to cancel
-     * it; nothing when the programme cannot be recorded.
-     */
-    recording?: 'schedule' | 'scheduled' | null;
     /**
      * Idea 17 (CHOISIES.md:82): beside « Regarder », a programme on air the
      * guide can play again from its start; only the guide sets it.

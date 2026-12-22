@@ -197,7 +197,6 @@ function createSession(): EmbeddedMpvSession {
         selectedSubtitleTrackId: null,
         playbackSpeed: 1,
         aspectOverride: 'no',
-        recording: { active: false },
         startedAt: '2026-07-19T00:00:00.000Z',
         updatedAt: '2026-07-19T00:00:01.000Z',
     };

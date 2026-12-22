@@ -61,7 +61,6 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
                 playbackSpeed: true,
                 aspectOverride: true,
                 screenshot: false,
-                recording: false,
             },
         });
         controller.session.set({
@@ -89,7 +88,6 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
             selectedSubtitleTrackId: null,
             playbackSpeed: 1,
             aspectOverride: 'no',
-            recording: { active: false },
             startedAt: '2026-07-19T12:00:00Z',
             updatedAt: '2026-07-19T12:00:00Z',
         } satisfies EmbeddedMpvSession);

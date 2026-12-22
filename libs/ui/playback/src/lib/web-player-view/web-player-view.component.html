@@ -110,14 +110,11 @@
             [mediaTitle]="resolvedMediaTitle()"
             [upNext]="upNext()"
             [timelineSegments]="timelineSegments()"
-            [recordingFolder]="recordingFolder()"
-            [recordingMetadata]="recordingMetadata()"
             [seriesNavigation]="seriesNavigation()"
             (timeUpdate)="handleTimeUpdate($event, application)"
             (playbackEnded)="handleActivityEnded(application)"
             (previousEpisodeRequested)="previousEpisodeRequested.emit()"
             (nextEpisodeRequested)="nextEpisodeRequested.emit()"
-            (recordingStopped)="recordingStopped.emit($event)"
         />
     }
 }

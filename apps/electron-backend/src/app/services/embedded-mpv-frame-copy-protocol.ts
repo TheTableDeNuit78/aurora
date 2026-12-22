@@ -56,7 +56,6 @@ export function createInitialSnapshot(): NativeEmbeddedMpvSessionSnapshot {
         chapters: [],
         playbackSpeed: 1,
         aspectOverride: 'no',
-        recording: { active: false },
     };
 }
 

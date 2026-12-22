@@ -16,6 +16,29 @@ const FULL_ACTIONS = [
     'get_series',
 ] as const;
 const CATEGORY_ACTIONS = FULL_ACTIONS.slice(1, 4);
+/**
+ * R5 (C216 a, Hugo, 29 Nov 2026): « Préparer » updates a fully imported
+ * account in place. The main process reads each type in turn, its categories
+ * then its streams, and the account not at all
+ * (apps/electron-backend/src/app/services/xtream-catalog-update.ts, the loop
+ * on `types`) — Films, Direct, then Séries on the real smoke s28 of 30 Nov
+ * 2026, each request arriving once the one before has answered.
+ */
+const UPDATE_IN_PLACE_ACTIONS = [
+    'get_vod_categories',
+    'get_vod_streams',
+    'get_live_categories',
+    'get_live_streams',
+    'get_series_categories',
+    'get_series',
+] as const;
+
+function updatesInPlace(scenarioId: XtreamScenarioId): boolean {
+    return (
+        scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
+        scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+    );
+}
 
 interface ExpectedAction {
     readonly action: string;
@@ -80,13 +103,20 @@ function expectedActions(
     scenarioId: XtreamScenarioId
 ): readonly ExpectedAction[] {
     if (scenarioId === XTREAM_SCENARIO_ID.DELETE_LARGE) return [];
+    if (updatesInPlace(scenarioId)) {
+        return UPDATE_IN_PLACE_ACTIONS.map((action) => ({ action, count: 1 }));
+    }
     const actions =
         scenarioId === XTREAM_SCENARIO_ID.CANCEL_IMPORT
             ? FULL_ACTIONS.slice(0, 5)
             : FULL_ACTIONS;
+    // Aurora reads the account once more than IPTVnator on import (seen on a
+    // real smoke run on 30 Nov 2026).
+    const accountReads =
+        scenarioId === XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE ? 3 : 2;
     return actions.map((action) => ({
         action,
-        count: action === 'get_account_info' ? 2 : 1,
+        count: action === 'get_account_info' ? accountReads : 1,
     }));
 }
 
@@ -134,11 +164,19 @@ function assertActionOrder(
     lifecycle: ReadonlyMap<string, readonly RequestLifecycle[]>
 ): void {
     if (expected.length === 0) return;
+    if (updatesInPlace(scenarioId)) {
+        let previous: RequestLifecycle | undefined;
+        for (const action of UPDATE_IN_PLACE_ACTIONS) {
+            const request = lifecycle.get(action)?.[0];
+            if (!request || (previous && previous.responded > request.arrived)) {
+                throw new Error('update order');
+            }
+            previous = request;
+        }
+        return;
+    }
     const accounts = lifecycle.get('get_account_info');
-    const routeHydratesAfterImport =
-        scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
-        scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI;
-    const account = routeHydratesAfterImport ? accounts?.[0] : accounts?.at(-1);
+    const account = accounts?.at(-1);
     const liveCategory = lifecycle.get(CATEGORY_ACTIONS[0])?.[0];
     const vodCategory = lifecycle.get(CATEGORY_ACTIONS[1])?.[0];
     const seriesCategory = lifecycle.get(CATEGORY_ACTIONS[2])?.[0];
@@ -167,11 +205,7 @@ function assertActionOrder(
     const series = lifecycle.get('get_series')?.[0];
     if (
         (vod && live.responded > vod.arrived) ||
-        (series && (!vod || vod.responded > series.arrived)) ||
-        (routeHydratesAfterImport &&
-            (!series ||
-                !accounts?.[1] ||
-                series.responded > accounts[1].arrived))
+        (series && (!vod || vod.responded > series.arrived))
     ) {
         throw new Error('content order');
     }

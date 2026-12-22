@@ -16,7 +16,6 @@ const PORTAL_SECTIONS = new Set<PortalRailSection>([
     'favorites',
     'groups',
     'itv',
-    'library',
     'live',
     'recent',
     'search',

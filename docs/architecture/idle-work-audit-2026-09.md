@@ -13,6 +13,10 @@ measured counts and the "all dashboard idle work" conclusions below describe
 the dashboard without it. The hero is accounted for separately, from code
 reading, under
 [Added after the measurement](#added-after-the-measurement-rotating-hero).
+Recordings left the app afterwards too (C125, 30 Nov 2026): the rows and
+lines below that name a recording timer, the Downloads recording queue or a
+recording indicator describe code that no longer exists; they stay as the
+record of what was measured.
 
 ## Result in brief
 

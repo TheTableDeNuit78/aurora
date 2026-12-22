@@ -84,6 +84,7 @@ describe('dashboard favorite status translations', () => {
                                     catalogStatus: 'unknown',
                                 },
                             ]),
+                            globalRecentLiveItems: signal([]),
                             getGlobalFavoriteLink: () => [],
                             getGlobalFavoriteNavigationState: () => undefined,
                             // D798: no Xtream account, names as written.

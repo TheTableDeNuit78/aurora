@@ -43,7 +43,6 @@ function supported(
             playbackSpeed: true,
             aspectOverride: true,
             screenshot: false,
-            recording: true,
             externalSubtitles: true,
             subtitleDelay: true,
             subtitleStyle: true,
@@ -80,7 +79,6 @@ function session(
         selectedSubtitleTrackId: 3,
         playbackSpeed: 1.25,
         aspectOverride: '16:9',
-        recording: { active: false },
         startedAt: '2026-07-16T10:00:00.000Z',
         updatedAt: '2026-07-16T10:00:01.000Z',
         ...overrides,
@@ -110,15 +108,6 @@ function createController() {
         setAspect: jest
             .fn<Promise<void>, [string]>()
             .mockResolvedValue(undefined),
-        startRecording: jest
-            .fn<
-                Promise<EmbeddedMpvSession['recording'] | null>,
-                [string | undefined, string]
-            >()
-            .mockResolvedValue(null),
-        stopRecording: jest
-            .fn<Promise<EmbeddedMpvSession['recording'] | null>, []>()
-            .mockResolvedValue(null),
     };
 }
 
@@ -183,7 +172,6 @@ describe('EmbeddedMpvControlsAdapter', () => {
         adapter.configure({
             playback,
             seriesNavigation,
-            recordingFolder: signal('/recordings'),
         });
     }
 
@@ -206,7 +194,6 @@ describe('EmbeddedMpvControlsAdapter', () => {
             qualityLevels: false,
             playbackSpeed: true,
             aspectRatio: true,
-            recording: true,
             pictureInPicture: false,
             fullscreen: true,
             seriesNavigation: true,
@@ -220,7 +207,6 @@ describe('EmbeddedMpvControlsAdapter', () => {
                     playbackSpeed: false,
                     aspectOverride: false,
                     screenshot: true,
-                    recording: false,
                 },
             })
         );
@@ -236,7 +222,6 @@ describe('EmbeddedMpvControlsAdapter', () => {
             qualityLevels: false,
             playbackSpeed: false,
             aspectRatio: false,
-            recording: false,
             pictureInPicture: false,
             fullscreen: true,
             seriesNavigation: true,
@@ -429,7 +414,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
         });
     });
 
-    it('delegates every non-recording shared-controls command', () => {
+    it('delegates every shared-controls command', () => {
         configure();
 
         expect(() => adapter.commands.togglePictureInPicture()).not.toThrow();

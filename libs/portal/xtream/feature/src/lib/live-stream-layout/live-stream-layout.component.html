@@ -189,7 +189,6 @@
                     [title]="activePlayback()?.title ?? ''"
                     [playback]="activePlayback()"
                     [timelineSegments]="catchupTimelineSegments()"
-                    [recordingMetadata]="recordingMetadata()"
                     [accountInUse]="accountInUse()"
                     (playbackStarted)="onInlinePlaybackStarted($event)"
                     (playbackFailed)="onInlinePlaybackFailed($event)"
@@ -198,7 +197,6 @@
                     (externalFallbackRequested)="
                         handleExternalFallbackRequest($event)
                     "
-                    (recordingStopped)="onRecordingStopped($event)"
                 />
                 @if (guide.isOpen()) {
                     <ng-container *ngTemplateOutlet="guideNowPlaying" />
@@ -322,7 +320,11 @@
                     (favoriteToggled)="liveRootFavorites.toggle($event)"
                     [mutedIds]="liveMuted.ids()"
                     [tilePrograms]="liveTileEpg.programs()"
-                    (visibleItemsChange)="liveTileEpg.onVisible($event)"
+                    [reportVisible]="true"
+                    (visibleItemsChange)="
+                        liveTileEpg.onVisible($event);
+                        liveMuted.onVisible($event)
+                    "
                     (itemClicked)="onLiveRootItemClick($event)"
                 />
             </div>

@@ -665,10 +665,6 @@
         "MPV_PLAYER_ARGUMENTS": "Arguments mpv",
         "MPV_REUSE_INSTANCE_LABEL": "Réutiliser l'instance MPV",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "Lorsqu'elle est activée, la même fenêtre MPV sera réutilisée pour lire différents flux. Lorsqu'elle est désactivée, chaque flux s'ouvre dans une nouvelle fenêtre MPV.",
-        "RECORDING_FOLDER_LABEL": "Dossier d’enregistrement",
-        "RECORDING_FOLDER_DESCRIPTION": "Dossier des enregistrements de flux en direct depuis MPV intégré. Laisse vide pour utiliser le dossier Téléchargements du système.",
-        "RECORDING_FOLDER": "Dossier d’enregistrement",
-        "RECORDING_FOLDER_SELECT": "Choisir le dossier d’enregistrement",
         "VLC_PLAYER_PATH_LABEL": "Chemin de VLC",
         "VLC_PLAYER_PATH_DESCRIPTION": "Définis le chemin vers VLC. Sur macOS, tu peux utiliser le bundle de l’app VLC, comme /Applications/VLC.app, ou le chemin de l’exécutable.",
         "VLC_PLAYER_PATH": "Chemin du lecteur VLC",
@@ -863,14 +859,6 @@
             "ASPECT_RATIO": "Format d'image",
             "ASPECT_TOOLTIP": "Format : {{aspect}}",
             "ASPECT_DEFAULT": "Par défaut",
-            "START_RECORDING": "Démarrer l'enregistrement",
-            "STOP_RECORDING": "Arrêter l'enregistrement",
-            "RECORDING": "Enregistrement",
-            "RECORDING_SAVED": "Enregistrement sauvegardé",
-            "RECORDING_FAILED": "Échec de l'enregistrement",
-            "RECORDING_FAILED_TO_START": "L'enregistrement n'a pas pu démarrer.",
-            "RECORDING_FAILED_TO_STOP": "L'enregistrement n'a pas pu s'arrêter.",
-            "SAVED_TO": "Enregistré dans {{path}}",
             "ENTER_PICTURE_IN_PICTURE": "Activer le mode image dans l’image",
             "EXIT_PICTURE_IN_PICTURE": "Quitter le mode image dans l’image",
             "ENTER_FULLSCREEN": "Passer en plein écran",
@@ -1258,17 +1246,6 @@
                 "NOW": "maintenant",
                 "DAY": "jour",
                 "CLOSE": "fermer"
-            },
-            "SCHEDULE_RECORDING": "Programmer l'enregistrement",
-            "SCHEDULED_TAG": "Programmé",
-            "CANCEL_RECORDING": "Annuler l'enregistrement",
-            "RECORDING_SCHEDULED": "Enregistrement programmé : {{title}}",
-            "RECORDING_CANCELLED": "Enregistrement annulé : {{title}}",
-            "SCHEDULE_FAILED": {
-                "ENDED": "Ce programme est déjà fini.",
-                "INVALID_URL": "Cette chaîne ne peut pas être enregistrée.",
-                "UNAVAILABLE": "L'enregistrement n'est pas disponible ici.",
-                "ERROR": "La programmation a échoué. Réessaie."
             }
         },
         "TIMELINE": {
@@ -1587,7 +1564,6 @@
             "MOVIES": "Films",
             "LIVE_TV": "TV en direct",
             "SERIES": "Séries",
-            "LIBRARY": "Bibliothèque",
             "SEARCH": "Rechercher",
             "RECENT": "Récent",
             "RECENTLY_ADDED": "Récemment ajoutés",
@@ -1936,9 +1912,7 @@
             "CANCELED": "Annulé",
             "PAUSED": "En pause",
             "FILE_MISSING": "Fichier manquant",
-            "FILE_NOT_FOUND": "Fichier introuvable",
-            "RECORDING": "Enregistrement",
-            "INTERRUPTED": "Interrompu"
+            "FILE_NOT_FOUND": "Fichier introuvable"
         },
         "ACTIVE_COUNT": "{{count}} actifs",
         "TRACKED_DOWNLOADS": "Téléchargements suivis",
@@ -2052,29 +2026,6 @@
             "EMPTY_TITLE": "Rien sur le disque pour l’instant",
             "EMPTY_BODY": "Un film ou un épisode téléchargé arrive ici dès qu’il est fini."
         },
-        "RECORDINGS_LIST": {
-            "RECORDING": "Enregistrement…",
-            "REMOVE": "Retirer",
-            "STOP": "Arrêter",
-            "SCHEDULED": "Programmé {{when}}",
-            "CANCEL": "Annuler",
-            "MISSED": "Manqué",
-            "MISSED_CLOSED": "Aurora était fermée pendant toute la diffusion.",
-            "MISSED_ASLEEP": "Le PC était en veille pendant toute la diffusion.",
-            "MISSED_ERROR": "L’enregistrement n’a pas pu démarrer."
-        },
-        "RECORDINGS_EMPTY": {
-            "TITLE": "Aucun enregistrement",
-            "LEAD": "Aurora peut enregistrer une émission pendant que tu fais autre chose. Deux chemins y mènent.",
-            "STEP_TITLE": "Pendant que tu regardes",
-            "STEP_BODY": "Dans le lecteur intégré, le bouton rouge enregistre la chaîne en direct à partir de maintenant, jusqu’à ce que tu l’arrêtes.",
-            "LATER": "Ce qui est programmé apparaîtra ici",
-            "LATER_DETAIL": "avec l’heure de début, la chaîne, et de quoi annuler tant que ça n’a pas commencé",
-            "FOLDER": "Dossier : {{folder}}",
-            "FOLDER_DEFAULT": "Dossier : Téléchargements du système",
-            "GUIDE_TITLE": "Depuis le Guide TV",
-            "GUIDE_BODY": "Clique une émission à venir, puis « Programmer l’enregistrement » — Aurora s’en charge à l’heure dite."
-        },
         "BYTES_OF": "{{done}} sur {{total}}",
         "THROUGHPUT": {
             "TITLE": "Débit",
@@ -2124,23 +2075,7 @@
             "ALL": "Tous",
             "MOVIES": "Films",
             "SERIES": "Séries",
-            "IN_PROGRESS": "En cours",
-            "RECORDINGS": "Enregistrements"
-        },
-        "RECORDING_NOW": "Enregistrement en cours",
-        "RECORDINGS": "Enregistrements",
-        "RECORDING_BADGE": "Enregistrement",
-        "RECORDING_CHIP": "REC",
-        "STOP_RECORDING": "Arrêter l'enregistrement",
-        "REMOVE_RECORDING_DIALOG": {
-            "TITLE": "Retirer l'enregistrement du gestionnaire ?",
-            "MESSAGE": "Cela retire l'entrée d'Aurora. Le fichier enregistré reste sur le disque."
-        },
-        "RECORDING_DETAIL": {
-            "PROGRAMS": "Programmes enregistrés",
-            "RECORDED_FROM": "Enregistré depuis {{playlist}}",
-            "MISSING_BODY": "Le fichier d'enregistrement n'est plus sur le disque. Une diffusion en direct ne peut pas être réenregistrée, mais tu peux retirer l'entrée du gestionnaire.",
-            "FAILED_BODY": "Cet enregistrement a échoué et n'a produit aucun fichier lisible."
+            "IN_PROGRESS": "En cours"
         },
         "REMOVE_FROM_MANAGER": "Retirer du gestionnaire de téléchargements",
         "REMOVE_FROM_DISK": "Retirer du disque",
@@ -2485,7 +2420,6 @@
                 "FAVORITES": "Favoris",
                 "DOWNLOADS": "Téléchargements",
                 "HISTORY": "Historique",
-                "RECORDINGS": "Enregistrements",
                 "M3U": "Playlists M3U",
                 "ACCOUNTS": "Comptes",
                 "MORE_TOOLTIP": "Les autres écrans",
@@ -2499,7 +2433,6 @@
             "RAIL_GLOBAL_RECENT": "Historique",
             "RAIL_SETTINGS": "Réglages",
             "OPEN_SETTINGS": "Ouvrir les réglages",
-            "RAIL_LIBRARY": "Bibliothèque",
             "RAIL_MOVIES": "Films",
             "RAIL_LIVE": "TV en direct",
             "RAIL_SERIES": "Séries",
@@ -3205,7 +3138,6 @@
     },
     "NATIVE": {
         "SELECT_DOWNLOAD_FOLDER": "Choisir le dossier des téléchargements",
-        "SELECT_RECORDING_FOLDER": "Choisir le dossier des enregistrements",
         "SELECT_SUBTITLE_FILE": "Choisir un fichier de sous-titres",
         "SUBTITLE_FILES": "Fichiers de sous-titres",
         "PLAYLIST_FILES": "Playlists",

@@ -93,6 +93,9 @@
                             <div class="rail__channel-row">
                                 <div
                                     class="rail__channel-logo"
+                                    [class.rail__channel-logo--muted]="
+                                        card.muted
+                                    "
                                     [class.rail__channel-logo--fallback]="
                                         !card.imageUrl ||
                                         failedImages()[card.id]
@@ -113,6 +116,22 @@
                                         <mat-icon [svgIcon]="card.icon" />
                                     }
                                 </div>
+                                @if (card.muted) {
+                                    <!-- R4: Direct's « ⚠ » (C103 A), the same
+                                         title, beside the logo so it stays
+                                         whole as the logo fades. -->
+                                    <span
+                                        class="rail__channel-muted"
+                                        data-test-id="dashboard-card-muted"
+                                        aria-hidden="true"
+                                        [attr.title]="
+                                            'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+                                                | translate
+                                        "
+                                    >
+                                        <mat-icon svgIcon="warning" />
+                                    </span>
+                                }
                                 <div class="rail__channel-meta">
                                     <span class="rail__channel-name">{{
                                         cardTitle(card)

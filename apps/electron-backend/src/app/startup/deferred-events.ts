@@ -26,8 +26,6 @@ import {
     resetStaleDownloads,
     setMainWindow as setDownloadsMainWindow,
 } from '../events/database/downloads.events';
-import { setRecordingsMainWindow } from '../events/database/recording-broadcast';
-import { reconcileStaleRecordings } from '../events/database/recording-recovery';
 import ElectronEvents from '../events/electron.events';
 import EmbeddedMpvEvents, {
     shutdownEmbeddedMpv,
@@ -57,10 +55,6 @@ import type { bootstrapCloseToTray } from '../services/close-to-tray.service';
 import { scheduleDeferredFixPath } from './login-shell-path';
 import { stopHostedServerForRestart } from '../services/hosted-server.service';
 import { registerSourceSyncEvents } from '../events/source-sync.events';
-import {
-    scheduledRecordings,
-    startScheduledRecordings,
-} from '../services/scheduled-recordings/scheduled-recordings.instance';
 import {
     startFrenchAudioListening,
     stopFrenchAudioListening,
@@ -116,7 +110,6 @@ export function bootstrapDeferredEvents(
     // rebuild the window while the process runs, and a stale reference
     // silently swallows every DOWNLOADS_UPDATE_EVENT.
     App.onMainWindowCreated(setDownloadsMainWindow);
-    App.onMainWindowCreated(setRecordingsMainWindow);
 
     return {};
 }
@@ -136,15 +129,9 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
 
     traceStartupPhase('reset-stale-downloads:done');
 
-    await reconcileStaleRecordings();
-
-    traceStartupPhase('reconcile-stale-recordings:done');
-
-    // After the repair: a capture a previous run left open is closed first,
-    // then what still airs is captured again into a new file.
-    await startScheduledRecordings().catch((error) =>
-        console.error('[Recordings] Scheduled recordings not started:', error)
-    );
+    // No recording is repaired or resumed: the recordings left Aurora (C125,
+    // Hugo, 24 Nov 2026: « si on peut totalement la supprimer »). Their table
+    // and the files already on disk stay untouched.
 
     // The films and series in French that their tag hides (C142 a).
     startFrenchAudioListening();
@@ -160,7 +147,6 @@ export function shutdownDeferredServices(): void {
     shutdownVlcSession();
     // A running ffmpeg would outlive Aurora on Windows.
     shutdownAudioRelay();
-    scheduledRecordings.shutdown();
     // Before the worker goes: no sheet answer lands on a closed database.
     stopFrenchAudioListening();
     // Nor a series list.

@@ -41,8 +41,8 @@ export interface UnifiedLiveSelection {
  * next one resolves, because the player it renders owns DOM fullscreen and a
  * selection from the fullscreen channel panel must not unmount that element
  * (which would end fullscreen) for the resolution round-trip — and
- * everything derived from the item (`playbackSessionKey`, recording/archive
- * metadata) must keep describing the stream that player is still showing.
+ * everything derived from the item (`playbackSessionKey`, archive metadata)
+ * must keep describing the stream that player is still showing.
  * The catch-up override belongs to that detail too: clearing it early would
  * drop the mounted player back to the old channel's live URL for the gap.
  * All of it swaps together when the new detail is in; a failed replacement

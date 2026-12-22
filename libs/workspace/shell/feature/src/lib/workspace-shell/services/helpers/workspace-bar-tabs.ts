@@ -21,7 +21,6 @@ export type WorkspaceBarTabKey =
     | 'favorites'
     | 'downloads'
     | 'history'
-    | 'recordings'
     | 'm3u'
     | 'accounts';
 
@@ -94,7 +93,7 @@ export function buildWorkspaceBarTabs(
         });
     }
 
-    // Downloads and the recordings live in the desktop app only (IPTVnator's
+    // Downloads live in the desktop app only (IPTVnator's
     // downloads button was too). No « Bibliothèque » tab: its page is gone,
     // the files on the disk are a tab of « Téléchargements » (R3c, C205 b,
     // C215 a; Hugo, 29 Nov 2026 at 20:41: « Supprimer complètement, et de
@@ -119,15 +118,6 @@ export function buildWorkspaceBarTabs(
         icon: 'history',
         path: ['/workspace/global-recent'],
     });
-    if (input.supportsDownloads) {
-        tabs.push({
-            key: 'recordings',
-            label: label('RECORDINGS'),
-            icon: 'fiber_manual_record',
-            path: ['/workspace/downloads'],
-            queryParams: { filter: 'recording' },
-        });
-    }
     tabs.push(
         {
             key: 'm3u',
@@ -149,8 +139,6 @@ export function buildWorkspaceBarTabs(
 export interface WorkspaceBarActiveState {
     readonly kind: WorkspaceShellPageKind;
     readonly section: PortalRailSection | null;
-    /** `filter` of the downloads page (`all`, `movie`, `series`, `in-progress`, `recording`). */
-    readonly downloadsFilter: string | null;
     /** The Sources page's type filter (`SourcesViewStateService`). */
     readonly sourcesType: string;
 }
@@ -168,21 +156,16 @@ export function resolveActiveBarTab(
             return 'history';
         case 'sources':
             return state.sourcesType === 'm3u' ? 'm3u' : 'accounts';
+        // Every view of the downloads page is « Téléchargements »: its « Sur
+        // le disque » tab, and the old addresses of the gone Bibliothèque
+        // (`view=library`, R3c) and recordings (`filter=recording`, C125).
         case 'downloads':
-            return downloadsTab(state);
+            return 'downloads';
         case 'portal':
             return portalTab(state);
         default:
             return null;
     }
-}
-
-// Every view of the downloads page is « Téléchargements », its « Sur le
-// disque » tab and the gone Bibliothèque's old address (`view=library`)
-// too (R3c); only the recordings have their own tab.
-function downloadsTab(state: WorkspaceBarActiveState): WorkspaceBarTabKey {
-    if (state.downloadsFilter === 'recording') return 'recordings';
-    return 'downloads';
 }
 
 function portalTab(state: WorkspaceBarActiveState): WorkspaceBarTabKey | null {
@@ -202,7 +185,7 @@ function portalTab(state: WorkspaceBarActiveState): WorkspaceBarTabKey | null {
         case 'recent':
             return 'history';
         case 'downloads':
-            return downloadsTab(state);
+            return 'downloads';
         default:
             return null;
     }

@@ -237,38 +237,6 @@
     }
 }
 
-/* The old guide's `.recDot` (8 px, `--danger`, `recPulse` 1.4 s) before
-   « Programmer l'enregistrement », and before « Programmé » once it is. */
-.epg-dialog__rec-dot {
-    flex: none;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--app-live-color);
-    animation: epg-dialog-rec-pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes epg-dialog-rec-pulse {
-    50% {
-        opacity: 0.3;
-    }
-}
-
-.epg-dialog__scheduled {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    color: $text-secondary;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .epg-dialog__rec-dot {
-        animation: none;
-    }
-}
-
 /* Phone breakpoint: the viewport caps the dialog, so actions stack one per
    row at full width, in DOM order (dismiss above the primary). A long
    translated label wraps inside its button instead of being clipped. */

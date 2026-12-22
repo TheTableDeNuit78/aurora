@@ -127,10 +127,6 @@ struct SnapshotState {
     std::vector<ChapterInfo> chapters;
     double playbackSpeed = 1;
     std::string aspectOverride = "no";
-    bool recordingActive = false;
-    std::string recordingTargetPath;
-    std::string recordingStartedAt;
-    std::string recordingError;
     std::string error;
     /* True when `error` is the engine's own failure (a fatal libmpv log)
      * rather than the stream's: the app must not reload media for it. */
@@ -160,19 +156,6 @@ struct HelperState {
 HelperState g_state;
 
 constexpr uint64_t SNAPSHOT_EMIT_INTERVAL_NS = 250ull * 1000 * 1000;
-
-std::string isoTimestampNow() {
-    char buffer[32];
-    const time_t now = time(nullptr);
-    struct tm utc;
-#if defined(_WIN32)
-    gmtime_s(&utc, &now);
-#else
-    gmtime_r(&now, &utc);
-#endif
-    strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%SZ", &utc);
-    return buffer;
-}
 
 std::string tracksJson(const std::vector<TrackInfo>& tracks,
                        int64_t selectedId) {
@@ -290,14 +273,6 @@ std::string composeSnapshotLocked() {
     writer.num("playbackSpeed", s.playbackSpeed);
     writer.str("aspectOverride", s.aspectOverride);
     writer.raw("stats", composeStatsJsonLocked());
-    JsonWriter recording;
-    recording.boolean("active", s.recordingActive);
-    if (!s.recordingTargetPath.empty())
-        recording.str("targetPath", s.recordingTargetPath);
-    if (!s.recordingStartedAt.empty())
-        recording.str("startedAt", s.recordingStartedAt);
-    if (!s.recordingError.empty()) recording.str("error", s.recordingError);
-    writer.raw("recording", recording.finish());
     if (!s.error.empty()) {
         writer.str("error", s.error);
         if (s.engineError) writer.str("errorOrigin", "engine");
@@ -713,15 +688,8 @@ void handleLoadCommand(const Command& command) {
     const std::string url = command.get("url");
     if (url.empty()) return;
 
-    /* Loading a replacement stream stops any active recording first,
-     * mirroring the .mm behavior. */
     {
         std::lock_guard<std::mutex> lock(g_state.mutex);
-        if (g_state.snapshot.recordingActive) {
-            setPropertyString("stream-record", "");
-            g_state.snapshot.recordingActive = false;
-            g_state.snapshot.recordingStartedAt.clear();
-        }
         g_state.snapshot.streamUrl = url;
         g_state.snapshot.error.clear();
         g_state.snapshot.engineError = false;
@@ -766,26 +734,6 @@ void handleLoadCommand(const Command& command) {
         g_state.snapshot.error = mpv_error_string(result);
         g_state.dirty = true;
     }
-}
-
-void handleRecordCommand(const Command& command) {
-    const std::string path = command.get("path");
-    const int result = mpv_set_property_string(g_state.mpv, "stream-record",
-                                               path.c_str());
-    std::lock_guard<std::mutex> lock(g_state.mutex);
-    if (result < 0) {
-        g_state.snapshot.recordingError = mpv_error_string(result);
-    } else if (path.empty()) {
-        g_state.snapshot.recordingActive = false;
-        g_state.snapshot.recordingStartedAt.clear();
-        g_state.snapshot.recordingError.clear();
-    } else {
-        g_state.snapshot.recordingActive = true;
-        g_state.snapshot.recordingTargetPath = path;
-        g_state.snapshot.recordingStartedAt = isoTimestampNow();
-        g_state.snapshot.recordingError.clear();
-    }
-    g_state.dirty = true;
 }
 
 void handleCommand(const Command& command) {
@@ -843,8 +791,6 @@ void handleCommand(const Command& command) {
         mpv_set_property(g_state.mpv, "speed", MPV_FORMAT_DOUBLE, &speed);
     } else if (command.name == "aspect") {
         setPropertyString("video-aspect-override", command.get("value", "no"));
-    } else if (command.name == "record") {
-        handleRecordCommand(command);
     } else if (command.name == "size") {
         const int width = (int)command.getDouble("width", 0);
         const int height = (int)command.getDouble("height", 0);

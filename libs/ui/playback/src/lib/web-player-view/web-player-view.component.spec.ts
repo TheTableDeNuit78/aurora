@@ -537,7 +537,10 @@ describe('WebPlayerViewComponent', () => {
         );
     });
 
-    it('renders embedded MPV with an empty recording folder fallback', () => {
+    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+    // supprimer »): the player records nothing, so the host hands embedded MPV
+    // no folder, no channel snapshot, and listens for no recording stop.
+    it('renders embedded MPV without anything to record', () => {
         fixture.componentRef.setInput(
             'playerOverride',
             VideoPlayer.EmbeddedMpv
@@ -545,10 +548,15 @@ describe('WebPlayerViewComponent', () => {
 
         expect(() => fixture.detectChanges()).not.toThrow();
 
-        const player = fixture.debugElement.query(
-            By.directive(StubEmbeddedMpvPlayerComponent)
-        ).componentInstance as StubEmbeddedMpvPlayerComponent;
-        expect(player.recordingFolder()).toBe('');
+        expect(
+            fixture.debugElement.query(
+                By.directive(StubEmbeddedMpvPlayerComponent)
+            )
+        ).not.toBeNull();
+        const host = fixture.componentInstance;
+        expect('recordingFolder' in host).toBe(false);
+        expect('recordingMetadata' in host).toBe(false);
+        expect('recordingStopped' in host).toBe(false);
     });
 
     describe('saved player changes', () => {

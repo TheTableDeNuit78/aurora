@@ -316,7 +316,7 @@ label (else the translated "Back"), whether Escape on the page runs it, and
 
 | Page | Registered by | Back runs | ≤640 px |
 | --- | --- | --- | --- |
-| Portal, collection, offline and recording details | `PortalDetailShellComponent` while `backAvailable()` | the host's `backClicked` | replaces the drawer toggle |
+| Portal, collection and offline details | `PortalDetailShellComponent` while `backAvailable()` | the host's `backClicked` | replaces the drawer toggle |
 | Xtream and Stalker Discover and actor pages | `DiscoverViewComponent`, `ActorViewComponent` | the route's history Back; parent: the catalog section Discover lists (`vod` for movies, `series` for TV), the portal's default section for actor | (no drawer) |
 | In-portal search, Xtream and Stalker | `SearchLayoutComponent` while `backAvailable()` and no inline detail replaces the results | history Back; parent: the portal's default section | (no drawer) |
 | Settings | `WorkspaceSettingsContextPanelComponent`, which exists exactly while the settings route shows | history Back; parent: the first workspace view (`WorkspaceStartupPreferencesService.resolveDashboardPath()`: the dashboard, or sources when it is hidden) | beside the drawer toggle |
@@ -451,9 +451,9 @@ switcher. The platform gestures above and browser Back still work there.
 
 **Left in place.** These controls stay inside their surface on purpose:
 
-1. Downloads offline and recording detail error states keep their labelled
-   "Back to Downloads" button beside Retry or Remove. It is the error state's
-   recovery action, not page chrome; the header shows the same Back.
+1. The downloads offline detail's error states keep their labelled "Back to
+   Downloads" button (beside Retry when the redirect failed). It is the error
+   state's recovery action, not page chrome; the header shows the same Back.
 2. Back controls internal to a surface, which leave a panel rather than the
    page: the Embedded MPV dock panel and the alternative-sources panel inside
    the VOD "…" menu.

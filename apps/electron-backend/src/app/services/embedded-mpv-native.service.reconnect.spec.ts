@@ -30,16 +30,6 @@ jest.mock('child_process', () => ({
     spawnSync: mockSpawnSync,
 }));
 
-const recordingTrackerMock = {
-    onRecordingStarted: jest.fn(),
-    onRecordingStopped: jest.fn(),
-    onRecordingInterrupted: jest.fn(),
-    observeSnapshot: jest.fn(),
-};
-jest.mock('./embedded-mpv-recording-tracker', () => ({
-    embeddedMpvRecordingTracker: recordingTrackerMock,
-}));
-
 jest.mock('./embedded-mpv-frame-copy-platform.util', () => {
     const actual = jest.requireActual(
         './embedded-mpv-frame-copy-platform.util'
@@ -97,7 +87,6 @@ interface MockSnapshot {
     durationSeconds: number | null;
     volume: number;
     streamUrl: string;
-    recording?: { active: boolean; targetPath?: string };
     error?: string;
     errorOrigin?: 'playback' | 'engine';
     rejectedOptionKeys?: string[];
@@ -135,15 +124,12 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         seek: jest.Mock;
         setVolume: jest.Mock;
         setAudioTrack: jest.Mock;
-        startRecording: jest.Mock;
-        stopRecording: jest.Mock;
         setSubtitleTrack: jest.Mock;
         addSubtitle: jest.Mock;
     };
     let status: EmbeddedMpvSessionStatus;
     let positionSeconds: number;
     let durationSeconds: number | null;
-    let recordingActive: boolean;
     let errorOrigin: 'playback' | 'engine' | undefined;
     let rejectedOptionKeys: string[] | undefined;
     let originalPlatform: NodeJS.Platform;
@@ -181,13 +167,8 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         status = 'idle';
         positionSeconds = 0;
         durationSeconds = null;
-        recordingActive = false;
         errorOrigin = undefined;
         rejectedOptionKeys = undefined;
-        recordingTrackerMock.onRecordingStarted.mockReset();
-        recordingTrackerMock.onRecordingStopped.mockReset();
-        recordingTrackerMock.onRecordingInterrupted.mockReset();
-        recordingTrackerMock.observeSnapshot.mockReset();
         addon = {
             isSupported: jest.fn<boolean, []>(() => true),
             createSession: jest.fn<string, unknown[]>(() => 'session-1'),
@@ -198,7 +179,6 @@ describe('EmbeddedMpvNativeService reconnect', () => {
                 durationSeconds,
                 volume: 1,
                 streamUrl: LIVE.streamUrl,
-                recording: { active: recordingActive },
                 ...(errorOrigin ? { errorOrigin } : {}),
                 ...(rejectedOptionKeys ? { rejectedOptionKeys } : {}),
             })),
@@ -208,8 +188,6 @@ describe('EmbeddedMpvNativeService reconnect', () => {
             seek: jest.fn(),
             setVolume: jest.fn(),
             setAudioTrack: jest.fn(),
-            startRecording: jest.fn(),
-            stopRecording: jest.fn(),
             setSubtitleTrack: jest.fn(),
             addSubtitle: jest.fn(),
         };
@@ -321,88 +299,6 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         expect(existsSync(ownDir)).toBe(false);
     });
 
-    it('restarts a recording that was running when the stream dropped', () => {
-        startPlayingLive();
-        service.startRecording('session-1', { title: 'Live channel' });
-        expect(addon.startRecording).toHaveBeenCalledTimes(1);
-        const firstTarget = addon.startRecording.mock.calls[0][1] as string;
-        recordingActive = true;
-        poll('playing');
-
-        recordingActive = false;
-        poll('error');
-        expect(lastUpdate()?.reconnect?.attempt).toBe(1);
-        expect(
-            recordingTrackerMock.onRecordingInterrupted
-        ).not.toHaveBeenCalled();
-
-        status = 'loading';
-        jest.advanceTimersByTime(2_000);
-        expect(
-            recordingTrackerMock.onRecordingInterrupted
-        ).toHaveBeenCalledWith('session-1');
-        poll('playing');
-        // The restart is deferred with a 0 ms timer scheduled from inside
-        // the poll tick, which the fake clock parks one millisecond out.
-        jest.advanceTimersByTime(1);
-
-        expect(addon.startRecording).toHaveBeenCalledTimes(2);
-        const secondTarget = addon.startRecording.mock.calls[1][1] as string;
-        expect(secondTarget).not.toBe(firstTarget);
-        expect(path.dirname(secondTarget)).toBe(path.dirname(firstTarget));
-        expect(recordingTrackerMock.onRecordingStarted).toHaveBeenCalledTimes(
-            2
-        );
-    });
-
-    it('sees a recording that became active only in the loss snapshot', () => {
-        startPlayingLive();
-        // Recording starts asynchronously: the immediate refresh after
-        // startRecording() still reports it inactive.
-        service.startRecording('session-1', { title: 'Live channel' });
-        expect(lastUpdate()?.recording?.active).toBeFalsy();
-
-        // The next poll carries the activated recording and the drop together.
-        recordingActive = true;
-        poll('error');
-        expect(lastUpdate()?.reconnect?.attempt).toBe(1);
-
-        status = 'loading';
-        recordingActive = false;
-        jest.advanceTimersByTime(2_000);
-        expect(
-            recordingTrackerMock.onRecordingInterrupted
-        ).toHaveBeenCalledWith('session-1');
-        poll('playing');
-        jest.advanceTimersByTime(1);
-
-        expect(addon.startRecording).toHaveBeenCalledTimes(2);
-    });
-
-    it('captures a recording acknowledged one poll after the drop', () => {
-        startPlayingLive();
-        service.startRecording('session-1', { title: 'Live channel' });
-
-        // First loss poll: the drop arrives before the recording is
-        // acknowledged; the next poll still reports the error, now with
-        // the recording active.
-        poll('error');
-        expect(lastUpdate()?.reconnect?.attempt).toBe(1);
-        recordingActive = true;
-        poll('error');
-
-        status = 'loading';
-        recordingActive = false;
-        jest.advanceTimersByTime(2_000);
-        expect(
-            recordingTrackerMock.onRecordingInterrupted
-        ).toHaveBeenCalledWith('session-1');
-        poll('playing');
-        jest.advanceTimersByTime(1);
-
-        expect(addon.startRecording).toHaveBeenCalledTimes(2);
-    });
-
     it('warns once, by key only, when libmpv rejected a session option', () => {
         const warn = jest
             .spyOn(console, 'warn')
@@ -483,63 +379,17 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         });
     });
 
-    it('files the interruption once even when the first reload attempt fails', () => {
+    it('does not reload a stream that recovers before the reload fires', () => {
         startPlayingLive();
-        service.startRecording('session-1', { title: 'Live channel' });
-        recordingActive = true;
-        poll('playing');
-
-        recordingActive = false;
-        poll('error');
-        status = 'loading';
-        jest.advanceTimersByTime(2_000);
-        poll('error');
-        jest.advanceTimersByTime(4_000);
-
-        expect(addon.loadPlayback).toHaveBeenCalledTimes(3);
-        expect(
-            recordingTrackerMock.onRecordingInterrupted
-        ).toHaveBeenCalledTimes(1);
-    });
-
-    it('leaves a recording alone when the stream recovers before the reload fires', () => {
-        startPlayingLive();
-        service.startRecording('session-1', { title: 'Live channel' });
-        recordingActive = true;
         poll('playing');
 
         poll('error');
         expect(lastUpdate()?.reconnect?.attempt).toBe(1);
-        // ffmpeg's own reconnect brings the stream back within the backoff;
-        // mpv never stopped recording.
+        // ffmpeg's own reconnect brings the stream back within the backoff.
         poll('playing');
         jest.advanceTimersByTime(60_000);
 
         expect(addon.loadPlayback).toHaveBeenCalledTimes(1);
-        expect(addon.startRecording).toHaveBeenCalledTimes(1);
-        expect(
-            recordingTrackerMock.onRecordingInterrupted
-        ).not.toHaveBeenCalled();
-    });
-
-    it('does not restart a recording the user had stopped or replaced', () => {
-        startPlayingLive();
-        service.startRecording('session-1', { title: 'Live channel' });
-        recordingActive = true;
-        poll('playing');
-        service.stopRecording('session-1');
-        recordingActive = false;
-        poll('playing');
-
-        poll('error');
-        status = 'loading';
-        jest.advanceTimersByTime(2_000);
-        poll('playing');
-        // The restart is deferred with a 0 ms timer scheduled from inside
-        // the poll tick, which the fake clock parks one millisecond out.
-        jest.advanceTimersByTime(1);
-
-        expect(addon.startRecording).toHaveBeenCalledTimes(1);
     });
 
     it('sends an empty option list when no options were captured', () => {

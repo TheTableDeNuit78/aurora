@@ -7,14 +7,25 @@ import {
     type MutedTitleKind,
     type MutedTitleList,
 } from '@iptvnator/portal/xtream/data-access';
+import {
+    keepMutedVerdict,
+    probeMutedTitle,
+    readMutedTitleIds,
+    runLiveAsk,
+} from '@iptvnator/portal/xtream/muted-titles';
 import { StreamProbeService } from '@iptvnator/services';
-import type {
-    StreamProbeHeaders,
-    VodSourceProbeResult,
-} from '@iptvnator/shared/interfaces';
+import type { StreamProbeHeaders } from '@iptvnator/shared/interfaces';
 
-/** One list per account and screen: `aurora-muted-titles-<playlistId>-<kind>`. */
-export const MUTED_TITLES_STORAGE_PREFIX = 'aurora-muted-titles-';
+// R4: the list, its probe and the 407 live in the data-access library, where
+// the home page reads and writes the very same list (their own entry, off
+// the web's first load); named here as before.
+export {
+    MAX_MUTED_TITLES,
+    MUTED_TITLES_STORAGE_PREFIX,
+    REFUSED_STREAM_HTTP_STATUS,
+    mutedVerdict,
+} from '@iptvnator/portal/xtream/muted-titles';
+
 /** Each screen's toolbar switch, as the old `xh:hideMuets:<screen>` was. */
 export const hideMutedStorageKey = (kind: MutedTitleKind) =>
     `aurora-catalog-hide-muted-${kind}`;
@@ -23,69 +34,10 @@ export const HIDE_MUTED_STORAGE_KEY = hideMutedStorageKey('vod');
 /** A title's verdict stands this long: reopening it asks nothing. */
 export const MUTED_VERDICT_KEPT_MS = 10 * 60_000;
 const MAX_VERDICTS = 500;
-/** A list past this drops its oldest entries (ids are a few bytes each). */
-export const MAX_MUTED_TITLES = 5000;
 const KINDS = Object.keys(MUTED_LIST_OF) as MutedTitleKind[];
-
-const listKey = (playlistId: string, kind: MutedTitleKind) =>
-    `${MUTED_TITLES_STORAGE_PREFIX}${playlistId}-${kind}`;
-
-/**
- * What one probe says about a title (C72 A): muted when its provider answered
- * 2xx without a byte, 404 or 410; answering when a byte came; nothing for a
- * refusal, a server error or no answer at all — like the old app, which
- * marked neither a 403 nor a 5xx (`ipc/systeme.ts`).
- */
-export function mutedVerdict(result: VodSourceProbeResult): boolean | null {
-    if (result.httpStatus === 404 || result.httpStatus === 410) return true;
-    if (result.status === 'ok' && typeof result.emptyBody === 'boolean') {
-        return result.emptyBody;
-    }
-    return null;
-}
-
-function readList(playlistId: string, kind: MutedTitleKind): Set<number> {
-    try {
-        const saved = JSON.parse(
-            localStorage.getItem(listKey(playlistId, kind)) ?? '[]'
-        ) as unknown;
-        return new Set(
-            Array.isArray(saved)
-                ? saved.filter(
-                      (id): id is number =>
-                          Number.isSafeInteger(id) && Number(id) > 0
-                  )
-                : []
-        );
-    } catch {
-        return new Set();
-    }
-}
-
-function writeList(
-    playlistId: string,
-    kind: MutedTitleKind,
-    ids: ReadonlySet<number>
-): void {
-    try {
-        localStorage.setItem(
-            listKey(playlistId, kind),
-            JSON.stringify([...ids])
-        );
-    } catch {
-        // A storage that refuses keeps the list for the session only.
-    }
-}
 
 const sameIds = (a: ReadonlySet<number>, b: ReadonlySet<number>) =>
     a.size === b.size && [...a].every((id) => b.has(id));
-
-/**
- * The provider's « not for you » on one stream: Hugo's answers it at once,
- * without a byte, on some channels while its others play (S2-1, measured on
- * 28 Nov 2026 from 22:46 to 22:48, `notes/fenetre-1-28nov/s2-1/brut-2246.txt`).
- */
-export const REFUSED_STREAM_HTTP_STATUS = 407;
 
 /** Optional, like a probe that cannot reach the provider. */
 export interface MutedProbeOptions {
@@ -103,6 +55,12 @@ export interface MutedProbeOptions {
      * Without it a 407 says nothing, as before (Films and Series).
      */
     readonly confirmRefusal?: () => Promise<boolean>;
+    /**
+     * R4: read once the answer came — `false` drops it (no verdict, asked
+     * again next time). The background sweep's: a playback that started
+     * while it asked may have cut the stream, so its answer says nothing.
+     */
+    readonly keepIf?: () => boolean;
 }
 
 /**
@@ -161,7 +119,11 @@ export class XtreamMutedTitlesService implements PortalCatalogMutedTitles {
             }
             this.writeSwitch(kind, hide);
             if (playlistId)
-                this.publish(kind, playlistId, readList(playlistId, kind));
+                this.publish(
+                    kind,
+                    playlistId,
+                    readMutedTitleIds(playlistId, kind)
+                );
         }
     }
 
@@ -210,25 +172,25 @@ export class XtreamMutedTitlesService implements PortalCatalogMutedTitles {
             this.verdicts.delete(this.verdicts.keys().next().value as string);
         }
 
-        const result = await this.probes.probe(streamUrl, 'GET', headers, {
-            detectEmptyBody: true,
-        });
-        let muted = mutedVerdict(result);
-        if (
-            muted === null &&
-            result.httpStatus === REFUSED_STREAM_HTTP_STATUS &&
-            options.confirmRefusal
-        ) {
-            const own = await options.confirmRefusal().catch(() => false);
-            muted = own ? true : null;
-        }
-        if (muted === null) {
-            // No verdict: the next opening asks again.
-            this.verdicts.delete(key);
-            return null;
-        }
-        this.recordVerdict(kind, playlistId, titleId, muted);
-        return muted;
+        const ask = async (): Promise<boolean | null> => {
+            const muted = await probeMutedTitle(
+                this.probes,
+                streamUrl,
+                headers,
+                options.confirmRefusal
+            );
+            if (muted === null || (options.keepIf && !options.keepIf())) {
+                // No verdict: the next opening asks again.
+                this.verdicts.delete(key);
+                return null;
+            }
+            this.recordVerdict(kind, playlistId, titleId, muted);
+            return muted;
+        };
+        // R4: one ask at a time on an account's channels — the background
+        // sweep's, the minute recheck's and a failed playback's (Hugo's
+        // provider gives a single place).
+        return kind === 'live' ? runLiveAsk(playlistId, ask) : ask();
     }
 
     /**
@@ -243,20 +205,12 @@ export class XtreamMutedTitlesService implements PortalCatalogMutedTitles {
         muted: boolean
     ): void {
         if (!Number.isSafeInteger(titleId) || titleId <= 0) return;
-        const ids = readList(playlistId, kind);
-        if (ids.has(titleId) === muted)
-            return this.publish(kind, playlistId, ids);
-        if (muted) {
-            ids.add(titleId);
-            for (const oldest of ids) {
-                if (ids.size <= MAX_MUTED_TITLES) break;
-                ids.delete(oldest);
-            }
-        } else {
-            ids.delete(titleId);
-        }
-        writeList(playlistId, kind, ids);
-        this.publish(kind, playlistId, ids);
+        // The list as kept (written only when it changed), into the store.
+        this.publish(
+            kind,
+            playlistId,
+            keepMutedVerdict(playlistId, kind, titleId, muted)
+        );
     }
 
     /** Whether a title is in the list of the account shown. */

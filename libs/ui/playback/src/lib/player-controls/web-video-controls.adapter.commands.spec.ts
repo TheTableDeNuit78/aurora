@@ -92,7 +92,6 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
             adapter.commands.setAudioTrack(1);
             adapter.commands.setSubtitleTrack(-1);
             adapter.commands.setAspectRatio('16:9');
-            adapter.commands.toggleRecording();
         }).not.toThrow();
     });
 

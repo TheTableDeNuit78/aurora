@@ -1,12 +1,23 @@
-import { computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+    Injector,
+    computed,
+    effect,
+    inject,
+    signal,
+    untracked,
+} from '@angular/core';
 import {
     hiddenMutedIds,
     mutedTitleIdOf,
     type ShownListStore,
+    type XtreamPlaylistData,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { nothingReadsOnAccount } from '@iptvnator/portal/xtream/muted-titles';
+import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { XtreamMutedTitlesService } from '../xtream-muted-titles';
 import { injectLiveRefusalCheck } from './live-channel-refusal';
+import { injectLiveMutedBackground } from './live-muted-background';
 import { injectLiveMutedRecheck } from './live-muted-recheck';
 
 /** A channel as the muted list reads its id (`xtream_id`, else `stream_id`). */
@@ -63,10 +74,17 @@ interface MutedChannelAccount {
  * once the account shows nobody else on it (`live-channel-refusal.ts`).
  * S2-2: while Direct is open, its muted channels are asked again on their own
  * (`live-muted-recheck.ts`), and one that answers loses its ⚠ there and then.
+ * R4 (C208 b, C210 b, C212 a): the others are asked in the background, the
+ * tiles on screen first, each answer standing 30 minutes
+ * (`live-muted-background.ts`): a dead channel gets its ⚠ before any click.
+ * `favourites`: the account's favourite channels, asked after the screen.
  */
-export function injectLiveMutedChannels() {
+export function injectLiveMutedChannels(
+    favourites: () => ReadonlySet<string> | null = () => null
+) {
     const muted = inject(XtreamMutedTitlesService);
     const store = inject(XtreamStore);
+    const injector = inject(Injector);
     // C179 (Hugo, 29 Nov 2026 at 02:27): the address a 407 met while somebody
     // else is on the account, for the player's message; null once one plays.
     const accountInUse = signal<string | null>(null);
@@ -86,7 +104,8 @@ export function injectLiveMutedChannels() {
         account: MutedChannelAccount,
         channelId: number,
         streamUrl: string,
-        fresh: boolean
+        fresh: boolean,
+        keepIf?: () => boolean
     ) =>
         muted.probeTitle(
             'live',
@@ -101,13 +120,32 @@ export function injectLiveMutedChannels() {
             {
                 fresh,
                 confirmRefusal: () => refusalIsTheChannels(account, streamUrl),
+                keepIf,
             }
+        );
+    // A playback that started while a channel was asked may have cut its
+    // stream: that answer says nothing, it is dropped (R4; the minute
+    // recheck had the same hole).
+    const nothingReads = (account: XtreamPlaylistData) =>
+        nothingReadsOnAccount(
+            injector.get(PlayingStreamsService).playingUrls(),
+            account,
+            liveIds()
         );
     // S2-2: the ⚠ leaves on its own once the channel answers again.
     injectLiveMutedRecheck({
         ids: liveIds,
         probe: (account, channelId, streamUrl) =>
-            ask(account, channelId, streamUrl, true),
+            ask(account, channelId, streamUrl, true, () =>
+                nothingReads(account)
+            ),
+    });
+    // R4: the ⚠ comes on its own, before any click.
+    const background = injectLiveMutedBackground({
+        ids: liveIds,
+        favourites,
+        probe: (account, channelId, streamUrl, keepIf) =>
+            ask(account, channelId, streamUrl, true, keepIf),
     });
     return {
         /** The tiles' muted channels, as the grid reads ids; null fades none. */
@@ -120,6 +158,9 @@ export function injectLiveMutedChannels() {
         setHidden: (value: boolean) => muted.setEnabled(value, 'live'),
         /** The address refused while somebody else is on the account (C179). */
         accountInUse: accountInUse.asReadonly(),
+        /** The grid's tiles on screen: asked first (R4). */
+        onVisible: (items: readonly Record<string, unknown>[]) =>
+            background.onVisible(items),
         /** The channel stopped for good: ask its provider again. */
         stopped(
             account: MutedChannelAccount,
@@ -144,6 +185,8 @@ export function injectLiveMutedChannels() {
         playing(account: MutedChannelAccount, channel: MutedChannel) {
             accountInUse.set(null);
             const id = channelIdOf(channel);
+            // R4: it answers — not asked again for 30 minutes.
+            background.answered(account.id, id);
             if (muted.isMuted('live', id))
                 muted.recordVerdict('live', account.id, id, false);
         },

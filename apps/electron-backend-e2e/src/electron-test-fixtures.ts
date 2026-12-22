@@ -2042,6 +2042,83 @@ export async function refreshSource(
     }
 }
 
+/**
+ * How « Refresh » ends since R5 (C216 a): `updated`, the lists were read and
+ * applied (« … is up to date. »); `not-read`, an empty list or an HTTP
+ * failure kept the catalog as it was (« … a list could not be read »).
+ */
+export type RefreshInPlaceEnd = 'updated' | 'not-read';
+
+const REFRESH_IN_PLACE_END: Record<
+    RefreshInPlaceEnd,
+    (title: string) => string
+> = {
+    updated: (title) => `${title} is up to date.`,
+    'not-read': (title) => `${title}: a list could not be read`,
+};
+
+interface RefreshInPlaceWatch {
+    seen: { dialog: boolean; loading: boolean };
+    stop(): void;
+}
+
+/**
+ * « Refresh » since R5 (C216 a, Hugo, 29 Nov 2026): an account whose catalog
+ * is fully imported is updated in place — no confirmation, no route change,
+ * no loading screen, nothing emptied. `refresh` is the click (a source's row
+ * or poster, or the palette from inside the account); the whole update is
+ * watched, so a dialog or a loading screen shown in between — the
+ * destructive re-import, kept for a type unticked or never imported and a
+ * restore waiting for its catalog — fails here, even once it has gone.
+ */
+export async function expectRefreshInPlace(
+    page: Page,
+    title: string,
+    refresh: () => Promise<void>,
+    end: RefreshInPlaceEnd = 'updated'
+): Promise<void> {
+    const endMessage = page
+        .locator('mat-snack-bar-container')
+        .filter({ hasText: REFRESH_IN_PLACE_END[end](title) });
+    // A previous refresh's message (3 s, or 6 s) cannot stand for this one.
+    await expect(endMessage).toHaveCount(0, { timeout: 10_000 });
+    await page.evaluate(() => {
+        const seen = { dialog: false, loading: false };
+        const look = () => {
+            // The command palette is a dialog too: only another one counts.
+            if (
+                [...document.querySelectorAll('mat-dialog-container')].some(
+                    (dialog) =>
+                        !dialog.querySelector('app-workspace-command-palette')
+                )
+            )
+                seen.dialog = true;
+            if (
+                document.querySelector(
+                    '.workspace-loading-overlay, [data-test-id="aurora-loading-screen"]'
+                )
+            )
+                seen.loading = true;
+        };
+        look();
+        const observer = new MutationObserver(look);
+        observer.observe(document.body, { childList: true, subtree: true });
+        (
+            window as unknown as { __refreshInPlace?: RefreshInPlaceWatch }
+        ).__refreshInPlace = { seen, stop: () => observer.disconnect() };
+    });
+    await refresh();
+    await expect(endMessage).toBeVisible({ timeout: 60_000 });
+    const seen = await page.evaluate(() => {
+        const watch = (
+            window as unknown as { __refreshInPlace?: RefreshInPlaceWatch }
+        ).__refreshInPlace;
+        watch?.stop();
+        return watch?.seen ?? null;
+    });
+    expect(seen).toEqual({ dialog: false, loading: false });
+}
+
 export async function waitForSourceRowIdle(
     page: Page,
     title: string

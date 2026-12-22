@@ -1,5 +1,4 @@
 import type { PlayerSubtitleStyle } from './subtitle-style.util';
-import type { RecordingStartMetadata } from './recording-metadata.interface';
 
 export type EmbeddedMpvSessionStatus =
     'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error' | 'closed';
@@ -16,7 +15,6 @@ export interface EmbeddedMpvCapabilities {
     playbackSpeed: boolean;
     aspectOverride: boolean;
     screenshot: boolean;
-    recording: boolean;
     /** Loading an external subtitle file via `sub-add` (frame-copy engine). */
     externalSubtitles?: boolean;
     /** Adjusting `sub-delay` at runtime (frame-copy engine). */
@@ -98,13 +96,6 @@ export interface EmbeddedMpvChapter {
     title?: string;
 }
 
-export interface EmbeddedMpvRecordingState {
-    active: boolean;
-    targetPath?: string;
-    startedAt?: string;
-    error?: string;
-}
-
 /**
  * Live stream diagnostics mpv reports for the player's info popover. Every
  * field is optional: a property mpv has not answered yet (or an engine that
@@ -131,17 +122,6 @@ export interface EmbeddedMpvStreamStats {
     droppedFrames?: number;
 }
 
-export interface EmbeddedMpvRecordingStartOptions {
-    directory?: string;
-    title?: string;
-    /**
-     * Channel/EPG snapshot captured by the live host at recording start; the
-     * main-process recording tracker persists it. See
-     * recording-metadata.interface.ts for why capture must happen up front.
-     */
-    metadata?: RecordingStartMetadata;
-}
-
 export interface EmbeddedMpvSession {
     id: string;
     title: string;
@@ -166,7 +146,6 @@ export interface EmbeddedMpvSession {
     videoHeight?: number;
     /** Live diagnostics for the info popover; absent when mpv reports none. */
     stats?: EmbeddedMpvStreamStats;
-    recording?: EmbeddedMpvRecordingState;
     startedAt: string;
     updatedAt: string;
     error?: string;

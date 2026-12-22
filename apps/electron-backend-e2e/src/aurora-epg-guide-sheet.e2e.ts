@@ -224,11 +224,9 @@ test.describe('Aurora: a TV guide programme opens beside the image (C65 A (4))',
             await expect(dockTitle).toHaveCSS('font-size', '44px');
             await expect(dockChannel).toHaveText(otherName);
             await expect(dock.getByRole('status')).toHaveText(laterTitle);
-            // #3: a programme still to come can be scheduled from here.
-            await expect(dockButtons).toHaveText([
-                /^\s*Schedule recording\s*$/,
-                /^\s*Close details\s*Esc$/,
-            ]);
+            // A programme still to come is no longer scheduled from here: the
+            // recordings left Aurora (C125), closing is the dock's only button.
+            await expect(dockButtons).toHaveText([/^\s*Close details\s*Esc$/]);
             await expect(cellOf(playingName)).toHaveAttribute(
                 'aria-pressed',
                 'true'

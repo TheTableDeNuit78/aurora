@@ -42,7 +42,6 @@ import {
 import {
     EpgPreferencesService,
     PlaylistsService,
-    RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
     injectTranslationTick,
@@ -54,14 +53,9 @@ import {
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
-    filterRecordingProgramsOverlap,
-    playlistDisplayLabel,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
     ResolvedPortalPlayback,
     shortEpgWindowSize,
     StalkerPortalItem,
-    toRecordingProgramSnapshot,
 } from '@iptvnator/shared/interfaces';
 import {
     EpgDateNavigationDirection,
@@ -447,9 +441,9 @@ export class StalkerLiveStreamLayoutComponent
     });
     /**
      * 30 s clock read by `currentProgram`: `findCurrentProgram` compares
-     * against Date.now(), which a computed would otherwise cache — a
-     * recording started after an EPG boundary (or the panel summary and
-     * external-player metadata reading this) would keep the previous show.
+     * against Date.now(), which a computed would otherwise cache — the panel
+     * summary and the external-player metadata reading this would keep the
+     * previous show after an EPG boundary.
      */
     private readonly epgClockTick = signal(0);
     private epgClockTimer: ReturnType<typeof setInterval> | null = null;
@@ -457,65 +451,6 @@ export class StalkerLiveStreamLayoutComponent
         this.epgClockTick();
         return this.findCurrentProgram(this.activeEpgPrograms());
     });
-    private readonly recordingsService = inject(RecordingsService);
-    /** Channel/EPG snapshot for the embedded-MPV recording tracker. */
-    readonly recordingMetadata = computed<RecordingStartMetadata | null>(() => {
-        const selectedItem = this.stalkerStore.selectedItem();
-        if (!selectedItem?.id) {
-            return null;
-        }
-        const playlist = this.stalkerStore.currentPlaylist();
-        const selectedType = this.stalkerStore.selectedContentType();
-        // ITV only: the bulk EPG cache is ITV-keyed.
-        const program =
-            selectedType === 'itv' ? (this.currentProgram() ?? null) : null;
-        return {
-            channelName:
-                selectedItem.o_name?.trim() ||
-                selectedItem.name?.trim() ||
-                'Live TV',
-            channelLogoUrl: this.activePlaybackArtwork() || undefined,
-            playlistId: playlist?._id,
-            playlistName: playlistDisplayLabel(playlist?.title) || undefined,
-            sourceType: 'stalker',
-            epgChannelId: playlist?._id
-                ? buildStalkerEpgMappingKey(
-                      playlist._id,
-                      String(selectedItem.id)
-                  )
-                : undefined,
-            currentProgram: program
-                ? toRecordingProgramSnapshot(program)
-                : undefined,
-        };
-    });
-
-    /** Stop enrichment: programs overlapping the recorded window. */
-    onRecordingStopped(event: RecordingStoppedEvent): void {
-        if (this.stalkerStore.selectedContentType() !== 'itv') {
-            return;
-        }
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.activeEpgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
-            this.epgOffsetMinutes()
-        );
-        if (programs.length === 0) {
-            return;
-        }
-        void this.recordingsService.updatePrograms(event.targetPath, programs);
-    }
     readonly liveEpgPanelState = signal<LiveEpgPanelState>(
         restoreLiveEpgPanelState()
     );
@@ -994,7 +929,7 @@ export class StalkerLiveStreamLayoutComponent
         const contentType = this.stalkerStore.selectedContentType();
         const deferSelection = this.usesEmbeddedPlayer();
         // Inline video retains its stream during resolution. Keep selection,
-        // EPG and recording metadata paired with that stream until commit.
+        // and EPG paired with that stream until commit.
         if (!deferSelection) this.stalkerStore.setSelectedItem(item);
         const expectedSelectedId = this.selectedChannelId();
         this.ensureChannelWithinRenderWindow(channelId);

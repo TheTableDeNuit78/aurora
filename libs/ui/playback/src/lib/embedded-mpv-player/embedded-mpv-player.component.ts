@@ -21,8 +21,6 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
 import {
     EmbeddedMpvAudioTrack,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { sameTimelineSegments } from '../player-controls/chapter-timeline-segments';
@@ -62,8 +60,6 @@ import {
 } from './embedded-mpv-format.utils';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
-const RECORDING_MESSAGE_DISMISS_DELAY_MS = 5000;
-
 @Component({
     selector: 'app-embedded-mpv-player',
     templateUrl: './embedded-mpv-player.component.html',
@@ -87,8 +83,6 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly playback = input.required<ResolvedPortalPlayback>();
     readonly showControls = input(true);
     readonly liveSubtitlesOff = model(false);
-    readonly recordingFolder = input('');
-    readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
     readonly seriesNavigation = input<SeriesPlaybackNavigation | null>(null);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     readonly upNext = input<PlayerUpNextItem | null>(null);
@@ -103,8 +97,6 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
-    /** Clean recording stop — the host answers with EPG stop enrichment. */
-    readonly recordingStopped = output<RecordingStoppedEvent>();
 
     private readonly overlayVisibility = inject(
         EmbeddedMpvOverlayVisibilityService
@@ -147,7 +139,10 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     /** Catch-up programmes first, else the file's chapters; see the helper. */
     readonly controlsTimelineSegments = computed(
         () =>
-            embeddedMpvTimelineSegments(this.timelineSegments(), this.session()),
+            embeddedMpvTimelineSegments(
+                this.timelineSegments(),
+                this.session()
+            ),
         { equal: sameTimelineSegments }
     );
     readonly stalled = this.controller.stalled;
@@ -170,7 +165,6 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
                 playbackSpeed: false,
                 aspectOverride: false,
                 screenshot: false,
-                recording: false,
             }
     );
     readonly isLoading = computed(
@@ -318,16 +312,6 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             this.isPlaying() &&
             !this.controlsAreVisible()
     );
-    readonly canRecord = computed(
-        () =>
-            this.capabilities().recording &&
-            this.isLivePlayback() &&
-            this.isSupported() &&
-            !this.isErrored()
-    );
-    readonly isRecording = computed(
-        () => this.session()?.recording?.active === true
-    );
     readonly showSeriesNavigation = computed(
         () => !this.isLivePlayback() && this.seriesNavigation() !== null
     );
@@ -341,30 +325,9 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             this.showSeriesNavigation() &&
             this.seriesNavigation()?.canNext === true
     );
-    readonly recordingElapsed = computed(() => {
-        const startedAt = this.session()?.recording?.startedAt;
-        this.recordingTick();
-        if (!startedAt) {
-            return 0;
-        }
-        const startedAtMs = Date.parse(startedAt);
-        if (!Number.isFinite(startedAtMs)) {
-            return 0;
-        }
-        return Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000));
-    });
-    readonly recordingStatusText = computed(() => {
-        if (this.isRecording()) {
-            return `REC ${formatTime(this.recordingElapsed())}`;
-        }
-        return this.recordingMessage();
-    });
 
     private mutedVolume = 0;
-    private recordingMessageTimer: number | null = null;
     private lastEndedSessionId: string | null = null;
-    private readonly recordingTick = signal(Date.now());
-    private readonly recordingMessage = signal<string | null>(null);
     private readonly legacyInteractions: EmbeddedMpvLegacyInteractions;
 
     private readonly onFullscreenChange = () => {
@@ -429,55 +392,6 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             playback: this.playback,
             selectSubtitleTrack: this.applySubtitleTrack,
             seriesNavigation: this.seriesNavigation,
-            recordingFolder: this.recordingFolder,
-            recordingMetadata: this.recordingMetadata,
-        });
-
-        // Single owner of the "a recording just stopped" edge, for every
-        // engine and every trigger — the controls button, the download
-        // manager's Stop (which talks to the main process directly and never
-        // reaches this component's own toggle), or mpv stopping on its own.
-        // The host answers with EPG stop enrichment.
-        let previousRecording: {
-            targetPath: string;
-            startedAt: string | null;
-            epgChannelId: string | null;
-            sourceItemKey: string | null;
-        } | null = null;
-        effect(() => {
-            const recording = this.controller.session()?.recording;
-            untracked(() => {
-                if (recording?.active && recording.targetPath) {
-                    previousRecording = {
-                        targetPath: recording.targetPath,
-                        startedAt: recording.startedAt ?? null,
-                        // Captured while it is still the recorded channel: a
-                        // channel switch auto-stops the recording and moves
-                        // the host's state on before the stop is handled.
-                        epgChannelId:
-                            previousRecording?.epgChannelId ??
-                            this.recordingMetadata()?.epgChannelId ??
-                            null,
-                        sourceItemKey:
-                            previousRecording?.sourceItemKey ??
-                            this.recordingMetadata()?.sourceItemKey ??
-                            null,
-                    };
-                    return;
-                }
-                if (!previousRecording) {
-                    return;
-                }
-                const stopped = previousRecording;
-                previousRecording = null;
-                this.recordingStopped.emit({
-                    targetPath: stopped.targetPath,
-                    startedAt: stopped.startedAt,
-                    endedAt: new Date().toISOString(),
-                    epgChannelId: stopped.epgChannelId,
-                    sourceItemKey: stopped.sourceItemKey,
-                });
-            });
         });
 
         if (typeof document !== 'undefined') {
@@ -544,7 +458,6 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             // not re-trigger this effect (which would tear down and recreate
             // the session, restarting the stream from the beginning).
             // Subsequent volume changes flow through controller.applyVolume.
-            this.setRecordingMessage(null);
             const teardown = this.controller.startSession(
                 viewport.nativeElement,
                 playback,
@@ -606,23 +519,10 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             this.playbackEnded.emit();
         });
 
-        effect((onCleanup) => {
-            if (this.isFrameCopyEngine() || !this.isRecording()) {
-                return;
-            }
-            this.recordingTick.set(Date.now());
-            const intervalId = window.setInterval(
-                () => this.recordingTick.set(Date.now()),
-                1000
-            );
-            onCleanup(() => window.clearInterval(intervalId));
-        });
-
         effect(() => {
             const isFrameCopyEngine = this.isFrameCopyEngine();
             untracked(() => {
                 this.feedback.clear();
-                this.setRecordingMessage(null);
                 this.legacyInteractions.handleEngineTransition(
                     isFrameCopyEngine
                 );
@@ -640,7 +540,6 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             );
         }
         this.legacyInteractions.dispose();
-        this.clearRecordingMessageTimer();
     }
 
     onPlayerInteraction(): void {
@@ -806,80 +705,6 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         this.legacyInteractions.scheduleControlsHide();
     }
 
-    async toggleRecording(): Promise<void> {
-        if (!this.canRecord()) {
-            return;
-        }
-
-        this.legacyInteractions.revealControls(false);
-        if (this.isRecording()) {
-            const recording = await this.controller.stopRecording();
-            if (recording?.targetPath) {
-                // recordingStopped is emitted by the session watcher in the
-                // constructor, which also covers stops triggered elsewhere.
-                this.setRecordingMessage(
-                    this.translate.instant('EMBEDDED_MPV.PLAYER.SAVED_TO', {
-                        path: recording.targetPath,
-                    }),
-                    {
-                        autoDismiss: true,
-                    }
-                );
-                this.feedback.flash(
-                    'check_circle',
-                    this.translate.instant(
-                        'EMBEDDED_MPV.PLAYER.RECORDING_SAVED'
-                    ),
-                    1200
-                );
-            } else if (recording?.error) {
-                this.setRecordingMessage(recording.error);
-                this.flashRecordingFailed();
-            } else {
-                this.setRecordingMessage(
-                    this.translate.instant(
-                        'EMBEDDED_MPV.PLAYER.RECORDING_FAILED_TO_STOP'
-                    )
-                );
-                this.flashRecordingFailed();
-            }
-            this.legacyInteractions.scheduleControlsHide();
-            return;
-        }
-
-        this.setRecordingMessage(null);
-        const recording = await this.controller.startRecording(
-            this.recordingFolder(),
-            this.playback().title,
-            this.recordingMetadata() ?? undefined
-        );
-        if (recording?.active) {
-            this.feedback.flash(
-                'fiber_manual_record',
-                this.translate.instant('EMBEDDED_MPV.PLAYER.RECORDING'),
-                900
-            );
-        } else if (recording?.error) {
-            this.setRecordingMessage(recording.error);
-            this.flashRecordingFailed();
-        } else {
-            this.setRecordingMessage(
-                this.translate.instant(
-                    'EMBEDDED_MPV.PLAYER.RECORDING_FAILED_TO_START'
-                )
-            );
-            this.flashRecordingFailed();
-        }
-    }
-
-    private flashRecordingFailed(): void {
-        this.feedback.flash(
-            'error_outline',
-            this.translate.instant('EMBEDDED_MPV.PLAYER.RECORDING_FAILED'),
-            1200
-        );
-    }
-
     retry(): void {
         this.controller.retry();
     }
@@ -918,33 +743,6 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             ? this.translate.instant('EMBEDDED_MPV.PLAYER.ASPECT_DEFAULT')
             : aspectLabel(aspect);
     };
-
-    private setRecordingMessage(
-        message: string | null,
-        options: { autoDismiss?: boolean } = {}
-    ): void {
-        this.clearRecordingMessageTimer();
-        this.recordingMessage.set(message);
-
-        if (!message || !options.autoDismiss) {
-            return;
-        }
-
-        this.recordingMessageTimer = window.setTimeout(() => {
-            if (this.recordingMessage() === message) {
-                this.recordingMessage.set(null);
-            }
-            this.recordingMessageTimer = null;
-        }, RECORDING_MESSAGE_DISMISS_DELAY_MS);
-    }
-
-    private clearRecordingMessageTimer(): void {
-        if (this.recordingMessageTimer === null) {
-            return;
-        }
-        window.clearTimeout(this.recordingMessageTimer);
-        this.recordingMessageTimer = null;
-    }
 
     private adjustVolume(delta: number): void {
         const next = Math.max(0, Math.min(1, this.volume() + delta));

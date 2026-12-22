@@ -18,7 +18,6 @@ describe('app routes', () => {
         redirectTo?: unknown;
     }> = [];
     let resolveGlobalSearchAddress: AppRoutesModule['resolveGlobalSearchAddress'];
-    let resolveRecordingsCapabilityRoute: AppRoutesModule['resolveRecordingsCapabilityRoute'];
     let resolveCatalogShowcase: AppRoutesModule['resolveCatalogShowcase'];
 
     beforeAll(async () => {
@@ -66,8 +65,6 @@ describe('app routes', () => {
         workspaceRoute = routes.find((route) => route.path === 'workspace');
         workspaceChildren = workspaceRoute?.children ?? [];
         resolveGlobalSearchAddress = appRoutes.resolveGlobalSearchAddress;
-        resolveRecordingsCapabilityRoute =
-            appRoutes.resolveRecordingsCapabilityRoute;
         resolveCatalogShowcase = appRoutes.resolveCatalogShowcase;
     });
 
@@ -213,31 +210,22 @@ describe('app routes', () => {
         }
     });
 
-    it('guards the focused recording detail behind the recordings capability', async () => {
-        const recordingRoute = workspaceChildren.find(
-            (route) => route.path === 'downloads/recording/:recordingId'
-        );
-
-        expect(recordingRoute?.canActivate).toHaveLength(1);
-    });
-
-    it('redirects the recording detail to the manager without the capability', async () => {
-        const redirectTree = { url: '/workspace/downloads' };
-        const parseUrl = jest.fn().mockReturnValue(redirectTree);
-
-        const result = resolveRecordingsCapabilityRoute(
-            { supportsRecordings: false },
-            { parseUrl }
-        );
-
-        expect(parseUrl).toHaveBeenCalledWith('/workspace/downloads');
-        expect(result).toBe(redirectTree);
-        expect(
-            resolveRecordingsCapabilityRoute(
-                { supportsRecordings: true },
-                { parseUrl }
-            )
-        ).toBe(true);
+    // C125 (Hugo, 24 Nov 2026 at 18:32): the recordings are gone; both old
+    // addresses of one lead to Downloads, ahead of `downloads/:downloadId`.
+    it('sends the old recording addresses to Downloads and loads no page for them', () => {
+        const paths = workspaceChildren.map((route) => route.path);
+        for (const path of [
+            'downloads/recording/:recordingId',
+            'downloads/recording',
+        ]) {
+            const route = workspaceChildren.find((r) => r.path === path);
+            expect(route?.redirectTo).toBe('downloads');
+            expect(route?.loadComponent).toBeUndefined();
+            expect(route?.canActivate).toBeUndefined();
+            expect(paths.indexOf(path)).toBeLessThan(
+                paths.indexOf('downloads/:downloadId')
+            );
+        }
     });
 
     // The old Aurora's Films showcase (Hugo, 17 Nov 2026 at 13:22: "films

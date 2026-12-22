@@ -9,8 +9,8 @@ const NO_BREAK_SPACE = '\u00a0';
 /**
  * A size in the language shown — « 1,5 Mo » in French, « 1.5 MB » in
  * English —, written like the queue and the library already write theirs
- * (`sizesText`, `sizeText`): for the recordings, the series dialog and the
- * offline detail, which kept IPTVnator's fixed « 1.5 MB » on a French screen.
+ * (`sizesText`, `sizeText`): for the series dialog and the offline detail,
+ * which kept IPTVnator's fixed « 1.5 MB » on a French screen.
  * Read in a template or a `computed`, the text follows a language change.
  * Call it in an injection context.
  */

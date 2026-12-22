@@ -3,7 +3,7 @@ import type {
     EmbeddedMpvSessionStatus,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import type { EmbeddedMpvNativeService as EmbeddedMpvNativeServiceType } from './embedded-mpv-native.service';
@@ -234,7 +234,7 @@ describe('EmbeddedMpvNativeService power blocker', () => {
 
     function createTempDir(): string {
         const tempDir = mkdtempSync(
-            path.join(tmpdir(), 'iptvnator-recording-')
+            path.join(tmpdir(), 'iptvnator-embedded-mpv-')
         );
         tempDirs.push(tempDir);
         return tempDir;
@@ -938,8 +938,21 @@ describe('EmbeddedMpvNativeService power blocker', () => {
         expect(powerSaveBlockerMock.stop).not.toHaveBeenCalled();
     });
 
-    it('reports recording support when the addon exposes recording methods', () => {
-        expect(service.getSupport().capabilities?.recording).toBe(true);
+    it('never offers recording, even with an addon that still has its methods (C125)', () => {
+        // Only the macOS addon still has them (C222: the Windows/Linux C++
+        // lost them): the service neither offers nor calls them.
+        expect(typeof addon.startRecording).toBe('function');
+        expect(service.getSupport().capabilities).not.toHaveProperty(
+            'recording'
+        );
+        for (const method of [
+            'startRecording',
+            'stopRecording',
+            'getDefaultRecordingFolder',
+            'selectRecordingFolder',
+        ]) {
+            expect([method, method in service]).toEqual([method, false]);
+        }
     });
 
     it.each<NodeJS.Platform>(['darwin', 'win32', 'linux'])(
@@ -1187,140 +1200,35 @@ describe('EmbeddedMpvNativeService power blocker', () => {
 
         expect(loadAddonModule).toHaveBeenCalledWith(__filename);
         expect(support.supported).toBe(true);
-        expect(support.capabilities?.recording).toBe(true);
+        expect(support.capabilities).not.toHaveProperty('recording');
     });
 
-    it('starts recording to a sanitized reserved unique ts file in the requested directory', () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date(2026, 4, 9, 10, 11, 12));
-        const directory = createTempDir();
-        startSession('s1', snapshot('playing'));
-
-        const targetPath = path.join(directory, 'News_Live-20260509-101112.ts');
-        addon.getSessionSnapshot.mockReturnValueOnce(
-            snapshot('playing', {
-                recording: {
-                    active: true,
-                    targetPath,
-                    startedAt: '2026-05-09T08:11:12.000Z',
-                },
-            })
+    it('sends the window no recording state, even when the engine reports one (C125)', () => {
+        const engineRecording = {
+            recording: {
+                active: true,
+                targetPath: '/tmp/News_Live-20260509-101112.ts',
+                startedAt: '2026-05-09T08:11:12.000Z',
+            },
+        };
+        startSession('s1', snapshot('playing', engineRecording));
+        addon.getSessionSnapshot.mockReturnValue(
+            snapshot('playing', engineRecording)
         );
-
-        const updated = service.startRecording('s1', {
-            directory,
-            title: 'News/Live',
-        });
-
-        expect(addon.startRecording).toHaveBeenCalledWith('s1', targetPath);
-        expect(existsSync(targetPath)).toBe(true);
-        expect(updated?.recording?.active).toBe(true);
-        expect(updated?.recording?.targetPath).toBe(targetPath);
-    });
-
-    it('reserves the next unique recording path when the first candidate exists', () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date(2026, 4, 9, 10, 11, 12));
-        const directory = createTempDir();
-        const firstCandidate = path.join(
-            directory,
-            'News_Live-20260509-101112.ts'
-        );
-        const reservedCandidate = path.join(
-            directory,
-            'News_Live-20260509-101112-2.ts'
-        );
-        writeFileSync(firstCandidate, 'existing recording');
-        startSession('s1', snapshot('playing'));
-
-        addon.getSessionSnapshot.mockReturnValueOnce(
-            snapshot('playing', {
-                recording: {
-                    active: true,
-                    targetPath: reservedCandidate,
-                },
-            })
-        );
-
-        service.startRecording('s1', {
-            directory,
-            title: 'News/Live',
-        });
-
-        expect(addon.startRecording).toHaveBeenCalledWith(
-            's1',
-            reservedCandidate
-        );
-        expect(existsSync(firstCandidate)).toBe(true);
-        expect(existsSync(reservedCandidate)).toBe(true);
-    });
-
-    it('stops recording and keeps the last target path in the session snapshot', () => {
-        const targetPath = '/tmp/News_Live-20260509-101112.ts';
-        startSession(
-            's1',
-            snapshot('playing', {
-                recording: {
-                    active: true,
-                    targetPath,
-                    startedAt: '2026-05-09T08:11:12.000Z',
-                },
-            })
-        );
-        addon.getSessionSnapshot.mockReturnValueOnce(
-            snapshot('playing', {
-                recording: {
-                    active: false,
-                    targetPath,
-                },
-            })
-        );
-
-        const updated = service.stopRecording('s1');
-
-        expect(addon.stopRecording).toHaveBeenCalledWith('s1');
-        expect(updated?.recording?.active).toBe(false);
-        expect(updated?.recording?.targetPath).toBe(targetPath);
-    });
-
-    it('preserves the recording target path when disposing an active recording session', () => {
-        const targetPath = '/tmp/News_Live-20260509-101112.ts';
-        startSession(
-            's1',
-            snapshot('playing', {
-                recording: {
-                    active: true,
-                    targetPath,
-                    startedAt: '2026-05-09T08:11:12.000Z',
-                },
-            })
-        );
-        addon.getSessionSnapshot.mockReturnValueOnce(
-            snapshot('playing', {
-                recording: {
-                    active: true,
-                    targetPath,
-                    startedAt: '2026-05-09T08:11:12.000Z',
-                },
-            })
-        );
+        service.setPaused('s1', false);
 
         const disposed = service.disposeSession('s1');
 
         expect(addon.disposeSession).toHaveBeenCalledWith('s1');
-        expect(disposed?.recording).toEqual({
-            active: false,
-            targetPath,
-        });
-        expect(mainWindowSendMock).toHaveBeenLastCalledWith(
-            'EMBEDDED_MPV_SESSION_UPDATE',
-            expect.objectContaining({
-                recording: {
-                    active: false,
-                    targetPath,
-                },
-            })
-        );
+        expect(disposed?.status).toBe('closed');
+        expect(disposed).not.toHaveProperty('recording');
+        expect(mainWindowSendMock).toHaveBeenCalled();
+        for (const [, payload] of mainWindowSendMock.mock.calls) {
+            expect(payload).not.toHaveProperty('recording');
+        }
+        // Nothing asks the engine to record or to stop recording.
+        expect(addon.startRecording).not.toHaveBeenCalled();
+        expect(addon.stopRecording).not.toHaveBeenCalled();
     });
 
     it('still broadcasts a closed session when native dispose throws', () => {

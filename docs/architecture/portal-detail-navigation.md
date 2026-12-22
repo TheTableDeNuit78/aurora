@@ -85,10 +85,11 @@ register no header Back in either state and have no browse Escape action; their
 watch exits are the bar's Close player button and Escape. The header may still
 show the history fallback there (a generic Back to the previous page, without
 Escape) when the page was reached by in-app navigation. Loading/error shells
-with a return handler keep Back available. The downloads offline and recording
-error states additionally keep a labelled "Back to Downloads" button beside
-Retry or Remove: it is the error state's recovery action and runs the same
-handler as the header Back.
+with a return handler keep Back available. The downloads offline detail's
+error states additionally keep a labelled "Back to Downloads" button (beside
+Retry when the redirect failed): it is the error state's recovery action and
+runs the same handler as the header Back. The recording detail left with
+recordings (C125).
 
 ## Summary
 

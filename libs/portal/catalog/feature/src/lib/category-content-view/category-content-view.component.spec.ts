@@ -40,7 +40,7 @@ import { registerPageEntranceCases } from './testing/category-page-entrance.case
 import { SettingsStore } from '@iptvnator/services';
 import { createFakeCoverSizeSettings } from './testing/category-catalog-pills.cases';
 import { registerShowcaseCases } from './testing/category-showcase.cases';
-import { MockGridListComponent } from './testing/mock-grid-list.component';
+import { MockGridListComponent } from './testing/mock-grid-list.test-stubs';
 
 @Component({
     selector: 'app-playlist-error-view',

@@ -19,8 +19,8 @@
  * Hiding pauses playback rather than stopping it (the window comes back to
  * the same moment), as the old Aurora did after Hugo found a film still
  * playing behind a hidden window (D243): the sound went on, and the stream
- * held the one connection many subscriptions allow. Recordings and downloads
- * live in this process and carry on — that is the point of staying open.
+ * held the one connection many subscriptions allow. Downloads live in this
+ * process and carry on — that is the point of staying open.
  */
 
 import { app, Menu, Tray } from 'electron';

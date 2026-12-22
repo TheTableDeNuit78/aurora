@@ -396,6 +396,38 @@ describe('Embedded MPV native source recording invariants', () => {
         expect(commandReplyCase).not.toContain('SessionStatus::Error');
     });
 
+    // C125 (Hugo, 24 Nov 2026 at 18:32): recordings left Aurora. C222-1
+    // (Hugo, 30 Nov 2026 at 03:57 and 03:58) took their C++ out wherever a
+    // compiler could prove it: the Windows/Linux addon and the frame helper
+    // compile before and after (clang, -fsyntax-only). macOS's
+    // embedded_mpv.mm keeps its own until it can be compiled.
+    it('records nothing in the Windows/Linux addon nor in the frame helper (C125)', () => {
+        for (const [name, source] of [
+            ['embedded_mpv_wid_common.h', widCommonSource],
+            ['embedded_mpv_win32.cc', win32Source],
+            ['embedded_mpv_linux.cc', linuxSource],
+            ['mpv_frame_helper.cpp', frameHelperSource],
+        ] as const) {
+            expect([name, /stream-record|record/i.test(source)]).toEqual([
+                name,
+                false,
+            ]);
+        }
+        const exportsBody = sourceFunctionBody(
+            widCommonSource,
+            'Napi::Object Init(',
+            'Init'
+        );
+        expect(exportsBody).toContain('"setAspect"');
+        expect(exportsBody).not.toMatch(/Recording/);
+        const commandReplyCase = eventCase(
+            widCommonSource,
+            'MPV_EVENT_COMMAND_REPLY',
+            'MPV_EVENT_SHUTDOWN'
+        );
+        expect(commandReplyCase).toContain('reconcilePlaybackLoadReply');
+    });
+
     it('populates the Linux audio track menu from scalar track-list sub-properties', () => {
         expect(widCommonSource).toContain(
             'queryLinuxMpvInteger(socketPath, "track-list/count")'

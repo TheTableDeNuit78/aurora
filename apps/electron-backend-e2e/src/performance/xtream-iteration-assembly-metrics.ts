@@ -193,24 +193,42 @@ function sumXtreamRequestThreadCpu(
 export function assertXtreamMainEvidenceGates(
     main: XtreamMainCaptureResult
 ): void {
-    if (
-        main.databaseWorkerCount !== 1 ||
-        main.playlistRefreshWorkerCount !== 0 ||
-        main.workers.length !== 1 ||
-        main.workers[0]?.kind !== 'database.worker' ||
-        main.lateDatabaseRequestCount !== 0 ||
-        main.lateEventCount !== 0 ||
-        main.quarantinedIpcMarkerCount !== 0 ||
-        main.rollover !== null ||
-        Object.values(main.invalidReasons).some(
-            (reasons) => reasons.length !== 0
-        ) ||
-        main.capture.workers.length !== main.workers.length ||
-        main.capture.workers[0]?.ordinal !== main.workers[0]?.ordinal ||
-        main.requests.length !== main.workers[0]?.requests.length ||
-        !sameOutcomes(main.operationOutcomes, main.requests)
-    ) {
-        invalid();
+    // Each gate by name, so a failed one says which (names and reason codes
+    // only, never a payload).
+    const gates: readonly (readonly [string, boolean])[] = [
+        ['databaseWorkerCount', main.databaseWorkerCount !== 1],
+        ['playlistRefreshWorkerCount', main.playlistRefreshWorkerCount !== 0],
+        ['workers', main.workers.length !== 1],
+        ['workerKind', main.workers[0]?.kind !== 'database.worker'],
+        ['lateDatabaseRequestCount', main.lateDatabaseRequestCount !== 0],
+        ['lateEventCount', main.lateEventCount !== 0],
+        ['quarantinedIpcMarkerCount', main.quarantinedIpcMarkerCount !== 0],
+        ['rollover', main.rollover !== null],
+        [
+            `invalidReasons[${Object.entries(main.invalidReasons)
+                .filter(([, reasons]) => reasons.length !== 0)
+                .map(([key, reasons]) => `${key}:${reasons.join('+')}`)
+                .join(';')}]`,
+            Object.values(main.invalidReasons).some(
+                (reasons) => reasons.length !== 0
+            ),
+        ],
+        ['captureWorkers', main.capture.workers.length !== main.workers.length],
+        [
+            'captureWorkerOrdinal',
+            main.capture.workers[0]?.ordinal !== main.workers[0]?.ordinal,
+        ],
+        [
+            'requestCount',
+            main.requests.length !== main.workers[0]?.requests.length,
+        ],
+        ['outcomes', !sameOutcomes(main.operationOutcomes, main.requests)],
+    ];
+    const failed = gates.filter(([, broken]) => broken).map(([name]) => name);
+    if (failed.length > 0) {
+        throw new Error(
+            `invalid Xtream assembly metrics evidence: ${failed.join(',')}`
+        );
     }
 }
 

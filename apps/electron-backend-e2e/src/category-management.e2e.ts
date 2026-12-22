@@ -5,6 +5,7 @@ import {
     addXtreamPortal,
     closeElectronApp,
     expect,
+    expectRefreshInPlace,
     launchElectronApp,
     openSources,
     openWorkspaceSection,
@@ -297,14 +298,11 @@ test.describe('Electron Xtream Category Management', () => {
             ).toHaveCount(0);
 
             await openSources(app.mainWindow);
-            await refreshSource(app.mainWindow, portalName, { confirm: true });
-            // The refresh opens the account to import it again
-            // (`XtreamRefreshFlowService`). Nothing covers the app while it
-            // stays under 450 ms (proposal N2), so wait for it to end before
-            // going back to Sources, or that navigation lands after ours.
-            await app.mainWindow.waitForURL(/\/workspace\/xtreams\/[^/]+/);
-            await waitForXtreamWorkspaceReady(app.mainWindow);
-            await openSources(app.mainWindow);
+            // Since R5 (C216 a, C219 b) the refresh updates the catalog in
+            // place, from Sources, and applies the hidden categories itself.
+            await expectRefreshInPlace(app.mainWindow, portalName, () =>
+                refreshSource(app.mainWindow, portalName)
+            );
             await waitForSourceRowIdle(app.mainWindow, portalName);
 
             const restarted = await restartElectronApp(app, dataDir);
@@ -358,8 +356,8 @@ test.describe('Electron Xtream Category Management', () => {
     }) => {
         await resetMockServers(request, ['xtream']);
         const portalName = 'Header Refresh Xtream';
-        // Fast to add; slow to refresh, so that the refresh's loading
-        // screen shows (the local mock answers within 450 ms).
+        // Fast to add; slow to refresh, so that a loading screen would
+        // show (the local mock answers within 450 ms) — none may since R5.
         const portal = await startSlowXtreamPortal();
         const app = await launchElectronApp(dataDir);
 
@@ -406,7 +404,7 @@ test.describe('Electron Xtream Category Management', () => {
                 get_live_streams: 1_500,
                 get_vod_streams: 1_500,
             });
-            await refreshFromWorkspaceHeader(app.mainWindow);
+            await refreshFromWorkspaceHeader(app.mainWindow, portalName);
             await waitForXtreamWorkspaceReady(app.mainWindow);
             await openWorkspaceSection(app.mainWindow, 'Live TV');
             await app.mainWindow.waitForURL(
@@ -566,32 +564,17 @@ async function expectCategoryInView(row: Locator): Promise<void> {
         .toBe(true);
 }
 
-async function refreshFromWorkspaceHeader(page: Page): Promise<void> {
+async function refreshFromWorkspaceHeader(
+    page: Page,
+    portalName: string
+): Promise<void> {
     // Refresh for the active source, from inside it: the palette's, since R3
-    // took the switcher (and its row menu) out.
-    await refreshOpenAccount(page);
-
-    const dialog = page.locator('mat-dialog-container');
-    await expect(dialog).toBeVisible();
-    await dialog
-        .getByRole('button', { name: 'Refresh playlist', exact: true })
-        .click();
-
-    // A slow refresh brings new content from the provider: Aurora's loading
-    // screen once it outlasts 450 ms (proposal N2), one step per content
-    // type. The library's local preparation is done long before then.
-    const refreshScreen = page.locator(
-        '[data-test-id="aurora-loading-screen"]'
+    // took the switcher (and its row menu) out. Since R5 (C216 a) a slow
+    // provider (1.5 s a list) no longer brings Aurora's loading screen: the
+    // catalog is updated in place while the open section stays on screen.
+    await expectRefreshInPlace(page, portalName, () =>
+        refreshOpenAccount(page)
     );
-    await expect(refreshScreen).toBeVisible({ timeout: 5000 });
-    await expect(refreshScreen.locator('[data-step^="live:"]')).toHaveCount(1);
-    await expect(
-        refreshScreen.getByRole('button', {
-            name: /Continue without waiting|Open Aurora/,
-        })
-    ).toBeVisible();
-
-    await page.waitForSelector('mat-dialog-container', { state: 'detached' });
 }
 
 function sidebarCategoryById(page: Page, categoryId: string): Locator {

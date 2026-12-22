@@ -2,17 +2,13 @@ import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
-import {
-    resolveChannelEpgLookupKey,
-    selectActivePlaylist,
-} from '@iptvnator/m3u-state';
+import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { Channel } from '@iptvnator/shared/interfaces';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     EpgGuideChannel,
-    EpgGuideRecordingTarget,
     EpgGuideScope,
     EpgGuideSearchHit,
     EpgGuideSource,
@@ -20,7 +16,6 @@ import {
 } from '@iptvnator/ui/epg';
 import { createM3uChannelPlaybackRequest } from '../video-player/m3u-channel-playback-actions';
 import { isSameChannelEntry } from './channel-entry-identity.util';
-import { m3uGuideRecordingTarget } from './m3u-guide-recording';
 
 export interface M3uEpgGuideInputs {
     /** Guide-eligible channels (host excludes recognised movies). */
@@ -181,18 +176,6 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
             sameId[0];
         return match?.rowId ?? null;
     });
-
-    /**
-     * « Programmer l'enregistrement »: the row's stream, for the open playlist.
-     * The playlist is read at the pick only — the guide opens without it.
-     */
-    recordingTarget(row: EpgGuideChannel): EpgGuideRecordingTarget | null {
-        return m3uGuideRecordingTarget(
-            this.channelsByRowId().get(row.id),
-            this.store.selectSignal(selectActivePlaylist)(),
-            row.name
-        );
-    }
 
     /** Live unless the host plays a catch-up URL for the active channel. */
     readonly livePlayback = computed(() => !this.inputs()?.activePlaybackUrl());

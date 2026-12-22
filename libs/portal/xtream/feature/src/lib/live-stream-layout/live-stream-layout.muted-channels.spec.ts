@@ -179,7 +179,12 @@ describe('Direct keeps the channels that answer without a byte', () => {
                 sampleChannel.xtream_id,
                 'https://example.com/live.ts',
                 { userAgent: undefined, referer: undefined, origin: undefined },
-                { fresh: true, confirmRefusal: expect.any(Function) }
+                {
+                    fresh: true,
+                    confirmRefusal: expect.any(Function),
+                    // R4: its verdict is dropped if a playback started meanwhile.
+                    keepIf: expect.any(Function),
+                }
             );
             fixture.destroy();
         } finally {

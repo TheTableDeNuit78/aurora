@@ -2,8 +2,18 @@ import type { Page } from '@playwright/test';
 
 export class FakeXtreamScenarioPage {
     readonly log: string[] = [];
+    /**
+     * Aurora's Sources page with an account (C184): no row, the account
+     * poster instead, opened on `posterTitle` (the sought source, unless a
+     * test opens another account to make the driver click its card).
+     */
+    posterMode = false;
+    posterTitle: string | null = null;
     operationSnapshot: unknown = null;
     readonly operationSnapshots: unknown[] = [];
+    /** What the update window (xtream-scenario-update-observer) reads. */
+    updateSnapshot: unknown = null;
+    readonly updateSnapshots: unknown[] = [];
     readonly asPageReference: Page;
     cancellationSnapshot: Record<string, unknown> = {
         armedEpochMs: 100,
@@ -40,6 +50,9 @@ export class FakeXtreamScenarioPage {
                         this.operationSnapshot
                     );
                 }
+                if (command === 'snapshot-update') {
+                    return this.updateSnapshots.shift() ?? this.updateSnapshot;
+                }
                 if (command === 'snapshot-cancellation') {
                     return this.cancellationSnapshot;
                 }
@@ -50,7 +63,17 @@ export class FakeXtreamScenarioPage {
                     this,
                     `page.role(${role};${roleOptions(options)})`
                 ),
-            locator: (selector: string) => new FakeLocator(this, selector),
+            // The palette (Ctrl+K) opens « Add new source » since R3 took
+            // "+" out of the bar (runPaletteCommand, workspace-bar.helpers).
+            keyboard: {
+                press: async (key: string) => {
+                    this.log.push(`press:${key}`);
+                },
+            },
+            locator: (selector: string, options?: unknown) =>
+                new FakeLocator(this, `${selector}${textOption(options)}`),
+            // The update in place never leaves Sources.
+            url: () => 'http://localhost/workspace/sources',
             waitForFunction: async (_callback: unknown, argument: unknown) => {
                 this.log.push(
                     `waitForFunction:${String(
@@ -68,8 +91,18 @@ export class FakeXtreamScenarioPage {
 class FakeLocator {
     constructor(
         private readonly page: FakeXtreamScenarioPage,
-        private readonly path: string
+        readonly path: string
     ) {}
+
+    or(other: FakeLocator): FakeLocator {
+        return new FakeLocator(this.page, `(${this.path} | ${other.path})`);
+    }
+
+    async textContent(): Promise<string | null> {
+        return this.path.endsWith('.poster__name')
+            ? this.page.posterTitle
+            : null;
+    }
 
     first(): FakeLocator {
         return new FakeLocator(this.page, `${this.path}.first`);
@@ -80,10 +113,22 @@ class FakeLocator {
     }
 
     filter(options: unknown): FakeLocator {
+        const has = recordValue(options, 'has');
+        const hasNotText = recordValue(options, 'hasNotText');
         return new FakeLocator(
             this.page,
-            `${this.path}.filter(${String(recordValue(options, 'hasText'))})`
+            has instanceof FakeLocator
+                ? `${this.path}.filter(has=${has.path})`
+                : `${this.path}.filter(${String(recordValue(options, 'hasText'))}${
+                      hasNotText === undefined
+                          ? ''
+                          : `;not=${String(hasNotText)}`
+                  })`
         );
+    }
+
+    async focus(): Promise<void> {
+        this.page.log.push(`focus:${this.path}`);
     }
 
     getByRole(role: string, options?: unknown): FakeLocator {
@@ -116,6 +161,9 @@ class FakeLocator {
 
     /** The bar's tabs are on screen; its "More" panel opens on its button. */
     async isVisible(): Promise<boolean> {
+        if (this.page.posterMode && this.path.includes('app-source-row')) {
+            return false;
+        }
         return (
             this.path !== '#rail-more-panel' ||
             this.page.clicksMatching('[data-test-id="rail-more"]') > 0
@@ -130,6 +178,13 @@ class FakeLocator {
 function recordValue(value: unknown, key: string): unknown {
     if (typeof value !== 'object' || value === null) return undefined;
     return Reflect.get(value, key);
+}
+
+/** A locator's `hasText`, written into its path: `{hasText=/…/}`. */
+function textOption(value: unknown): string {
+    const text = recordValue(value, 'hasText');
+    if (text === undefined) return '';
+    return `{hasText=${text instanceof RegExp ? text.toString() : String(text)}}`;
 }
 
 function roleOptions(value: unknown): string {

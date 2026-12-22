@@ -88,29 +88,20 @@ describe('workspace-shell-route.utils', () => {
             })
         );
 
-        expect(
-            parseWorkspaceShellRoute('/workspace/downloads/recording/7')
-        ).toEqual(
-            expect.objectContaining({
-                kind: 'downloads',
-                context: null,
-                section: null,
-                contextPanel: 'none',
-                searchMode: 'none',
-                usesQuerySearch: false,
-            })
-        );
-
-        // The bare recording segment without an id is NOT a focused detail.
-        expect(
-            parseWorkspaceShellRoute('/workspace/downloads/recording')
-        ).toEqual(
-            expect.objectContaining({
-                kind: 'downloads',
-                searchMode: 'local-filter',
-                usesQuerySearch: true,
-            })
-        );
+        // C125: no recording page is left; its old addresses, which the
+        // routes send to Downloads, are no focused detail.
+        for (const old of [
+            '/workspace/downloads/recording/7',
+            '/workspace/downloads/recording',
+        ]) {
+            expect(parseWorkspaceShellRoute(old)).toEqual(
+                expect.objectContaining({
+                    kind: 'downloads',
+                    searchMode: 'local-filter',
+                    usesQuerySearch: true,
+                })
+            );
+        }
 
         expect(
             parseWorkspaceShellRoute('/workspace/xtreams/pl-1/downloads/42')
@@ -412,6 +403,22 @@ describe('workspace-shell-route.utils', () => {
                 contextPanel: 'none',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
+            })
+        );
+    });
+
+    // R3 (Hugo, 29 Nov 2026 at 20:42, C215 a): the Xtream « Library » left
+    // the app with « Recently added » — /library is no workspace section.
+    it('does not take an Xtream /library address for a workspace section', () => {
+        expect(
+            parseWorkspaceShellRoute('/workspace/xtreams/pl-1/library')
+        ).toEqual(
+            expect.objectContaining({
+                kind: 'portal',
+                section: null,
+                contextPanel: 'none',
+                searchMode: 'none',
+                usesQuerySearch: false,
             })
         );
     });

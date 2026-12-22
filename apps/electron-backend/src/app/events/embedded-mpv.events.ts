@@ -19,13 +19,8 @@ import {
     EMBEDDED_MPV_SET_SUBTITLE_TRACK,
     EMBEDDED_MPV_SET_VOLUME,
     EmbeddedMpvSubtitleStyle,
-    EMBEDDED_MPV_GET_DEFAULT_RECORDING_FOLDER,
-    EMBEDDED_MPV_SELECT_RECORDING_FOLDER,
-    EMBEDDED_MPV_START_RECORDING,
-    EMBEDDED_MPV_STOP_RECORDING,
     EMBEDDED_MPV_SUPPORT,
     EmbeddedMpvBounds,
-    EmbeddedMpvRecordingStartOptions,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -199,24 +194,6 @@ handleEmbeddedMpv(
     EMBEDDED_MPV_SET_ASPECT,
     (sessionId: string, aspect: string) =>
         getService().setAspect(sessionId, aspect)
-);
-
-handleEmbeddedMpv(
-    EMBEDDED_MPV_START_RECORDING,
-    (sessionId: string, options: EmbeddedMpvRecordingStartOptions) =>
-        getService().startRecording(sessionId, options)
-);
-
-handleEmbeddedMpv(EMBEDDED_MPV_STOP_RECORDING, (sessionId: string) =>
-    getService().stopRecording(sessionId)
-);
-
-handleEmbeddedMpv(EMBEDDED_MPV_GET_DEFAULT_RECORDING_FOLDER, () =>
-    getService().getDefaultRecordingFolder()
-);
-
-handleEmbeddedMpv(EMBEDDED_MPV_SELECT_RECORDING_FOLDER, () =>
-    getService().selectRecordingFolder()
 );
 
 handleEmbeddedMpv(EMBEDDED_MPV_DISPOSE_SESSION, (sessionId: string) =>

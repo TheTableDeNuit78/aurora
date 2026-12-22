@@ -10,11 +10,21 @@ import {
     XtreamApiService,
     XtreamStore,
     mutedTitleIdOf,
-    type XtreamAccountInfo,
     type XtreamPlaylistData,
 } from '@iptvnator/portal/xtream/data-access';
+import {
+    nothingReadsOnAccount,
+    readLiveHasRoom,
+} from '@iptvnator/portal/xtream/muted-titles';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
-import { REFUSAL_CHECK_TIMEOUT_MS } from './live-channel-refusal';
+
+// R4: the account's guards live in the data-access library, where the
+// background sweep (Direct's and the home page's) reads them too (their own
+// entry, off the web's first load); named here as before.
+export {
+    liveChannelIdOfUrl,
+    liveRecheckHasRoom,
+} from '@iptvnator/portal/xtream/muted-titles';
 
 /** The first round, a minute after Direct shows a channel newly muted. */
 export const LIVE_RECHECK_FIRST_MS = 60_000;
@@ -27,61 +37,6 @@ export const LIVE_RECHECK_FIRST_MS = 60_000;
 export const LIVE_RECHECK_EVERY_MS = 60_000;
 /** A round asks this many channels at most, one after the other. */
 export const LIVE_RECHECK_MAX_PER_ROUND = 10;
-
-type AccountPlaces = Pick<
-    XtreamAccountInfo['user_info'],
-    'active_cons' | 'max_connections'
->;
-
-const wholeCount = (value: unknown): number | null => {
-    const text = String(value ?? '').trim();
-    return /^\d+$/.test(text) ? Number(text) : null;
-};
-
-/**
- * A round asks only while the account has a free place: a channel that came
- * back opens a stream for a moment, and Hugo's plan has one place — taking it
- * from someone (Hugo on another screen) is never done. An account that cannot
- * say how many places are taken gets no round; a plan that does not say its
- * size, only while nobody is on it.
- */
-export function liveRecheckHasRoom(
-    userInfo: AccountPlaces | null | undefined
-): boolean {
-    const active = wholeCount(userInfo?.active_cons);
-    if (active === null) return false;
-    const max = wholeCount(userInfo?.max_connections) ?? 0;
-    return max > 0 ? active < max : active === 0;
-}
-
-/**
- * The channel one of the account's live addresses plays
- * (`/live/<user>/<password>/<id>.<ext>`, or `/<user>/<password>/<id>`); null
- * for another account, a film, an episode or a catch-up.
- */
-export function liveChannelIdOfUrl(
-    url: string,
-    account: { readonly username: string; readonly password: string }
-): number | null {
-    let segments: string[];
-    try {
-        segments = new URL(url).pathname
-            .split('/')
-            .filter(Boolean)
-            .map((segment) => decodeURIComponent(segment));
-    } catch {
-        return null;
-    }
-    const at = segments[0] === 'live' ? 1 : 0;
-    if (
-        segments.length !== at + 3 ||
-        segments[at] !== account.username ||
-        segments[at + 1] !== account.password
-    )
-        return null;
-    const id = /^(\d+)(?:\.[a-z0-9]+)?$/iu.exec(segments[at + 2])?.[1];
-    return id ? Number(id) : null;
-}
 
 /**
  * The channels a round asks: those of the category shown first — what Hugo
@@ -182,40 +137,21 @@ export function injectLiveMutedRecheck({ ids, probe }: LiveMutedRecheck): void {
 
     // A player left on a muted channel — « Impossible de charger le flux » on
     // screen — holds no place: its provider refused it, or sent nothing.
-    const nothingPlays = (account: XtreamPlaylistData) => {
-        const muted = ids();
-        return injector
-            .get(PlayingStreamsService)
-            .playingUrls()
-            .every((url) => {
-                const id = liveChannelIdOfUrl(url, account);
-                return id !== null && muted.has(id);
-            });
-    };
-
-    async function hasRoom(account: XtreamPlaylistData): Promise<boolean> {
-        const abort = new AbortController();
-        const timeout = setTimeout(
-            () => abort.abort(),
-            REFUSAL_CHECK_TIMEOUT_MS
+    const nothingPlays = (account: XtreamPlaylistData) =>
+        nothingReadsOnAccount(
+            injector.get(PlayingStreamsService).playingUrls(),
+            account,
+            ids()
         );
-        try {
-            const info = await injector.get(XtreamApiService).getAccountInfo(
-                {
-                    serverUrl: account.serverUrl,
-                    username: account.username,
-                    password: account.password,
-                    userAgent: account.userAgent?.trim() || undefined,
-                },
-                { signal: abort.signal, suppressErrorLog: true }
-            );
-            return liveRecheckHasRoom(info?.user_info);
-        } catch {
-            return false;
-        } finally {
-            clearTimeout(timeout);
-        }
-    }
+
+    // One `player_api.php` request within 2 s; a failure says no place.
+    const hasRoom = (account: XtreamPlaylistData): Promise<boolean> =>
+        readLiveHasRoom(injector.get(XtreamApiService), {
+            serverUrl: account.serverUrl,
+            username: account.username,
+            password: account.password,
+            userAgent: account.userAgent?.trim() || undefined,
+        });
 
     async function round(): Promise<void> {
         if (running || closed) return;

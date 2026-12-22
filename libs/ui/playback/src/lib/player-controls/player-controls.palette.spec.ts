@@ -114,42 +114,25 @@ describe('player controls overlay palette', () => {
         );
     });
 
-    it('draws the LIVE badge and the recording reds from the palette', () => {
+    it('draws the LIVE badge from the palette', () => {
         expect(TIMELINE_STYLES).toMatch(
             /\.player-controls__live-badge\s*\{[^}]*background:\s*var\(--pc-live\);/
         );
-        expect(TIMELINE_STYLES).toMatch(
-            /\.player-controls__recording-status--active\s*\{[^}]*color:\s*var\(--pc-danger\);/
-        );
-        expect(TIMELINE_STYLES).toMatch(
-            /\.player-controls__recording-status--active mat-icon\s*\{[^}]*color:\s*var\(--pc-danger\);/
-        );
-        // The icon-button rule colours the mat-icon itself, so a red set only
-        // on the button never reaches the glyph.
-        expect(HOST_STYLES).toMatch(
-            /\.player-controls__record-button--active:not\(\[disabled\]\),\s*\.player-controls__record-button--active:not\(\[disabled\]\) mat-icon\s*\{[^}]*color:\s*var\(--pc-danger\)/
-        );
     });
 
-    it('lets a disabled record button keep its muted colour while recording', () => {
-        // The red is `!important`, so an unscoped rule would also beat the
-        // disabled icon colour: a recording that reconnects (loading, so the
-        // button is disabled) would show a red glyph that cannot be clicked.
-        const activeRecordSelectors = [
-            ...HOST_STYLES.matchAll(/([^{}]*)\{[^}]*var\(--pc-danger\)/g),
-        ].flatMap(([, selectors]) =>
-            selectors
-                .split(',')
-                .map((selector) => selector.trim())
-                .filter((selector) =>
-                    selector.includes('player-controls__record-button--active')
-                )
-        );
+    // C125: the recorder's red (`--pc-danger`) went with its button and its
+    // REC line; nothing in the controls may still point at it.
+    it('keeps no recording style or recording red', () => {
+        for (const [file, source] of STYLE_SOURCES) {
+            expect([file, /record/i.test(source)]).toEqual([file, false]);
+            expect([file, source.includes('--pc-danger')]).toEqual([
+                file,
+                false,
+            ]);
+        }
+    });
 
-        expect(activeRecordSelectors).toEqual([
-            '.player-controls__record-button--active:not([disabled])',
-            '.player-controls__record-button--active:not([disabled]) mat-icon',
-        ]);
+    it('keeps a disabled icon button muted', () => {
         expect(HOST_STYLES).toMatch(
             /:host :is\(button\[mat-icon-button\]\[disabled\]\) mat-icon\s*\{[^}]*color:\s*var\(--pc-text-tertiary\);/
         );
@@ -285,21 +268,12 @@ describe('player controls overlay palette', () => {
         ).toBeGreaterThanOrEqual(4.5);
     });
 
-    it('keeps the palette reds readable on video', () => {
+    it('keeps the LIVE red readable on video', () => {
         const white: Rgb = [255, 255, 255];
-        const glass = paletteColor('--pc-glass-bg');
-        const glassOnBlackFrame = glass.rgb.map(
-            (channel) => channel * glass.alpha
-        ) as Rgb;
 
         // The white LIVE label is small bold text: the 4.5:1 text floor.
         expect(
             contrastRatio(white, paletteColor('--pc-live').rgb)
-        ).toBeGreaterThanOrEqual(4.5);
-        // "REC 0:12" is text too, so it gets the text floor as well, not
-        // just the 3:1 a glyph would need.
-        expect(
-            contrastRatio(paletteColor('--pc-danger').rgb, glassOnBlackFrame)
         ).toBeGreaterThanOrEqual(4.5);
     });
 });

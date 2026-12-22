@@ -265,14 +265,6 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         this.send(sessionId, `aspect\tvalue=${encodeProtocolValue(aspect)}`);
     }
 
-    startRecording(sessionId: string, targetPath: string): void {
-        this.send(sessionId, `record\tpath=${encodeProtocolValue(targetPath)}`);
-    }
-
-    stopRecording(sessionId: string): void {
-        this.send(sessionId, 'record\tpath=');
-    }
-
     getSessionSnapshot(
         sessionId: string
     ): NativeEmbeddedMpvSessionSnapshot | null {

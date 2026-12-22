@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import {
     Component,
     input,
-    output,
     signal,
     computed,
     effect,
@@ -81,7 +80,6 @@ export class SettingsPlaybackSectionComponent {
      * toggle would control nothing in the PWA.
      */
     readonly supportsVodMultiSource = input(false);
-    readonly selectRecordingFolder = output<void>();
     readonly externalAvailability = signal<{
         mpv: boolean | null;
         vlc: boolean | null;

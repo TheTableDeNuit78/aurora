@@ -16,14 +16,19 @@ test('idempotently disposes failed-iteration timers, probe, trace stream, listen
         join(tmpdir(), 'iptvnator-renderer-capture-dispose-')
     );
     const session = new FakeCdpSession();
+    // focus, filter, locator and the keyboard: the palette's « Add new
+    // source » (openAddPlaylist) since R3 took "+" out of the bar.
     const control = {
         click: async () => undefined,
         fill: async () => undefined,
+        filter: () => control,
         first: () => control,
+        focus: async () => undefined,
         getByRole: () => control,
         isDisabled: async () => false,
         isVisible: async () => true,
         last: () => control,
+        locator: () => control,
         waitFor: async () => undefined,
     };
     const page = {
@@ -32,6 +37,7 @@ test('idempotently disposes failed-iteration timers, probe, trace stream, listen
             newCDPSession: async () => session,
         }),
         getByRole: () => control,
+        keyboard: { press: async () => undefined },
         locator: () => control,
     };
 
@@ -278,14 +284,19 @@ function createFakePage(
     session: FakeCdpSession,
     evaluate = browser.page.evaluate
 ) {
+    // focus, filter, locator and the keyboard: the palette's « Add new
+    // source » (openAddPlaylist) since R3 took "+" out of the bar.
     const control = {
         click: async () => undefined,
         fill: async () => undefined,
+        filter: () => control,
         first: () => control,
+        focus: async () => undefined,
         getByRole: () => control,
         isDisabled: async () => false,
         isVisible: async () => true,
         last: () => control,
+        locator: () => control,
         waitFor: async () => undefined,
     };
     return {
@@ -295,6 +306,7 @@ function createFakePage(
         }),
         evaluate,
         getByRole: () => control,
+        keyboard: { press: async () => undefined },
         locator: () => control,
     };
 }

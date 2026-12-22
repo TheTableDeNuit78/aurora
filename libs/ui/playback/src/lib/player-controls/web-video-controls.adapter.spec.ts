@@ -283,12 +283,13 @@ describe('WebVideoControlsAdapter', () => {
         expect(video.currentTime).toBe(0);
     });
 
-    it('gates capabilities: recording always false, aspectRatio false', () => {
+    it('gates capabilities: no recording, aspectRatio false', () => {
         adapter.attach(createVideo({ duration: 100 }), {
             isLive: () => false,
         });
         const caps = adapter.capabilities();
-        expect(caps.recording).toBe(false);
+        // C125: the recorder is gone, so no capability names it.
+        expect('recording' in caps).toBe(false);
         expect(caps.aspectRatio).toBe(false);
         expect(caps.seek).toBe(true);
         expect(caps.volume).toBe(true);

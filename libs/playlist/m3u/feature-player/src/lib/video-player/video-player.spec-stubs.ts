@@ -1,11 +1,5 @@
 import { Component, Directive, input, output } from '@angular/core';
-import {
-    Channel,
-    EpgProgram,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
-    VideoPlayer,
-} from '@iptvnator/shared/interfaces';
+import { Channel, EpgProgram, VideoPlayer } from '@iptvnator/shared/interfaces';
 import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 
@@ -99,9 +93,7 @@ export class StubWebPlayerViewComponent {
     readonly playerOverride = input<VideoPlayer | null>(null);
     readonly volume = input(1);
     readonly timelineSegments = input<unknown>(null);
-    readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
     readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
-    readonly recordingStopped = output<RecordingStoppedEvent>();
 }
 
 @Component({

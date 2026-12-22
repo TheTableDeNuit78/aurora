@@ -457,6 +457,13 @@ barrel reachable. `renderer.initialBytes` in
 module is eager, build with `pnpm nx build web --stats-json` and follow the
 static imports in `dist/apps/web/stats.json` from `apps/web/src/main.ts`.
 
+Aurora's channel checks — the kept verdicts of muted titles, the background
+sweep that asks the provider about live channels, its account guards and its
+lock — use `@iptvnator/portal/xtream/muted-titles`, not the data-access
+barrel: `app.config.ts` imports that barrel for `provideXtreamDataSource`, and
+the re-export put 7,298 bytes of code that only Live TV and the home rails
+(both lazy) run into the first load.
+
 The Xtream category visibility ledger uses
 `@iptvnator/shared/interfaces/xtream-category-visibility` for its runtime key and
 parser. The main shared-interface barrel exports only its type, keeping this

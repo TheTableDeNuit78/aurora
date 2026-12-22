@@ -20,7 +20,6 @@ describe('ControlsMenuSelection', () => {
             setQualityLevel: jest.fn(),
             setPlaybackSpeed: jest.fn(),
             setAspectRatio: jest.fn(),
-            toggleRecording: jest.fn(),
             togglePictureInPicture: jest.fn(),
         };
         revealSticky = jest.fn();

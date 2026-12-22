@@ -122,7 +122,6 @@ export const DEFAULT_SETTINGS = {
     remoteControlPort: 8765,
     epgEnabled: true,
     epgUrl: [] as string[],
-    recordingFolder: '',
     embeddedMpvFrameCopy: false,
     embeddedMpvExtraOptions: '',
     embeddedMpvAutoReconnect: true,

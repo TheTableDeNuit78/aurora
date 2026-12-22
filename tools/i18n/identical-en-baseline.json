@@ -8,7 +8,6 @@
         "CHANNELS.DETAILS_DIALOG.TVG_REC": "TVG rec",
         "DOWNLOADS.OFFLINE_DETAIL.FILE_SIZE": "{{size}}",
         "DOWNLOADS.PAUSE": "Pause",
-        "DOWNLOADS.RECORDING_CHIP": "REC",
         "DOWNLOADS.THROUGHPUT.MEGABITS": "{{value}} Mb/s",
         "DOWNLOADS.THROUGHPUT.PER_SECOND": "/s",
         "DOWNLOADS.THROUGHPUT.TIME.SECONDS": "{{seconds}} s",

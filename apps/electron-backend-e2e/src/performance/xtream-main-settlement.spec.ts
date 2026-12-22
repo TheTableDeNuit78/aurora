@@ -10,11 +10,11 @@ import { isXtreamMainCaptureSettled } from './xtream-main-settlement';
 
 describe('Xtream main capture settlement', () => {
     for (const [scenarioId, expectedCount] of [
-        [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 30],
-        [XTREAM_SCENARIO_ID.REFRESH_LARGE, 51],
+        [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 45],
+        [XTREAM_SCENARIO_ID.REFRESH_LARGE, 11],
         [XTREAM_SCENARIO_ID.DELETE_LARGE, 2],
         [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 24],
-        [XTREAM_SCENARIO_ID.BACKGROUND_UI, 54],
+        [XTREAM_SCENARIO_ID.BACKGROUND_UI, 14],
     ] as const) {
         it(`accepts the exact terminal inventory for ${scenarioId}`, () => {
             const status = settledStatus(scenarioId);
@@ -66,50 +66,74 @@ describe('Xtream main capture settlement', () => {
         );
     });
 
-    it('reports unsettled through the measured refresh route-content tail', () => {
+    it('reports unsettled while the update’s catalogue syncs or the poster’s recount still run', () => {
         const status = settledStatus(XTREAM_SCENARIO_ID.REFRESH_LARGE);
-        const content = status.operationOutcomes.find(
-            ({ operation }) => operation === 'DB_GET_CONTENT'
-        );
-        assert.deepEqual(content, {
-            count: 9,
-            operation: 'DB_GET_CONTENT',
-            outcome: 'success',
-        });
-
-        assert.equal(
-            isXtreamMainCaptureSettled(
-                {
-                    ...status,
-                    activeOperations: [
-                        {
-                            operation: 'DB_GET_CONTENT',
-                            operationId: null,
-                            playlistId: 'playlist-1',
-                            progress: null,
-                            requestId: 'route-live-read',
-                        },
-                    ],
-                    operationOutcomes: [
-                        ...status.operationOutcomes.filter(
-                            (entry) => entry !== content
+        for (const [operation, settledCount] of [
+            ['DB_SYNC_XTREAM_CATALOG', 3],
+            ['DB_COUNT_CONTENT_BY_TYPE', 1],
+        ] as const) {
+            const done = status.operationOutcomes.find(
+                (entry) => entry.operation === operation
+            );
+            assert.deepEqual(done, {
+                count: settledCount,
+                operation,
+                outcome: 'success',
+            });
+            const running: XtreamMainCaptureStatus = {
+                ...status,
+                activeOperations: [
+                    {
+                        operation,
+                        operationId: null,
+                        playlistId: 'playlist-1',
+                        progress: null,
+                        requestId: 'update-read',
+                    },
+                ],
+                operationOutcomes: [
+                    ...status.operationOutcomes.filter(
+                        (entry) => entry !== done
+                    ),
+                    ...(settledCount > 1
+                        ? [
+                              {
+                                  count: settledCount - 1,
+                                  operation,
+                                  outcome: 'success' as const,
+                              },
+                          ]
+                        : []),
+                    { count: 1, operation, outcome: 'pending' as const },
+                ],
+            };
+            assert.equal(
+                isXtreamMainCaptureSettled(
+                    running,
+                    XTREAM_SCENARIO_ID.REFRESH_LARGE
+                ),
+                false
+            );
+            // Set aside, the recount alone no longer holds the rest back;
+            // anything else still does.
+            const setAside = new Set(['DB_COUNT_CONTENT_BY_TYPE']);
+            assert.equal(
+                isXtreamMainCaptureSettled(
+                    {
+                        ...running,
+                        activeOperations: running.activeOperations.filter(
+                            (entry) => !setAside.has(entry.operation)
                         ),
-                        {
-                            count: 6,
-                            operation: 'DB_GET_CONTENT',
-                            outcome: 'success',
-                        },
-                        {
-                            count: 1,
-                            operation: 'DB_GET_CONTENT',
-                            outcome: 'pending',
-                        },
-                    ],
-                },
-                XTREAM_SCENARIO_ID.REFRESH_LARGE
-            ),
-            false
-        );
+                        operationOutcomes: running.operationOutcomes.filter(
+                            (entry) => !setAside.has(entry.operation)
+                        ),
+                    },
+                    XTREAM_SCENARIO_ID.REFRESH_LARGE,
+                    setAside
+                ),
+                operation === 'DB_COUNT_CONTENT_BY_TYPE'
+            );
+        }
     });
 
     it('fails closed on unexpected operations, excess counts, workers, and invalid capture evidence', () => {
@@ -186,6 +210,36 @@ describe('Xtream main capture settlement', () => {
             /xtream-main-settlement-invalid/
         );
     });
+
+    it('names the reason and the operations it saw, never anything else', () => {
+        const status = settledStatus(XTREAM_SCENARIO_ID.DELETE_LARGE);
+        assert.throws(
+            () =>
+                isXtreamMainCaptureSettled(
+                    {
+                        ...status,
+                        operationOutcomes: [
+                            ...status.operationOutcomes,
+                            {
+                                count: 3,
+                                operation: 'DB_SYNC_XTREAM_CATALOG',
+                                outcome: 'success',
+                            },
+                        ],
+                    },
+                    XTREAM_SCENARIO_ID.DELETE_LARGE
+                ),
+            /^Error: xtream-main-settlement-invalid: unexpected DB_SYNC_XTREAM_CATALOG \| seen DB_DELETE_PLAYLIST:success=2,DB_SYNC_XTREAM_CATALOG:success=3$/
+        );
+        assert.throws(
+            () =>
+                isXtreamMainCaptureSettled(
+                    { ...status, lateEventCount: 1, databaseWorkerCount: 2 },
+                    XTREAM_SCENARIO_ID.DELETE_LARGE
+                ),
+            /^Error: xtream-main-settlement-invalid: boundary lateEventCount,databaseWorkerCount \| seen DB_DELETE_PLAYLIST:success=2$/
+        );
+    });
 });
 
 function settledStatus(scenarioId: XtreamScenarioId): XtreamMainCaptureStatus {
@@ -211,32 +265,32 @@ function expectedOutcomes(
     scenarioId: XtreamScenarioId
 ): XtreamMainCaptureStatus['operationOutcomes'] {
     const inventory = {
+        // Aurora's import, read from a real smoke run on 30 Nov 2026.
         [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE]: [
             ['DB_UPSERT_APP_PLAYLIST', 1],
             ['DB_GET_PLAYLIST', 1],
             ['DB_GET_ALL_PLAYBACK_POSITIONS', 1],
-            ['DB_GET_APP_STATE', 6],
+            ['DB_GET_APP_STATE', 12],
             ['DB_GET_CATEGORIES', 6],
             ['DB_SAVE_CATEGORIES', 3],
             ['DB_GET_CONTENT', 6],
             ['DB_SAVE_CONTENT', 3],
             ['DB_SET_APP_STATE', 3],
+            ['DB_COUNT_CONTENT_BY_TYPE', 1],
+            ['DB_GET_ALL_CATEGORIES', 1],
+            ['DB_GET_FAVORITES', 1],
+            ['DB_GET_GLOBAL_RECENTLY_ADDED', 3],
+            ['DB_GET_XTREAM_DETAIL_ANSWERS', 1],
+            ['DB_SET_PLAYLIST_SERVER_TIMEZONE', 1],
+            ['DB_TITLES_TOLD_APART_BY_COUNTRY', 1],
         ],
+        // R5 (C216 a): « Préparer » updates the account in place — read
+        // from the real smoke s24 of 30 Nov 2026.
         [XTREAM_SCENARIO_ID.REFRESH_LARGE]: [
-            ['DB_DELETE_XTREAM_CONTENT', 1],
-            ['DB_GET_ALL_PLAYBACK_POSITIONS', 1],
+            ['DB_GET_APP_STATE', 6],
+            ['DB_SYNC_XTREAM_CATALOG', 3],
             ['DB_UPDATE_PLAYLIST', 1],
-            ['DB_GET_APP_PLAYLIST', 1],
-            ['DB_GET_PLAYLIST', 2],
-            ['DB_UPSERT_APP_PLAYLIST', 1],
-            ['DB_GET_APP_STATE', 12],
-            ['DB_GET_CATEGORIES', 9],
-            ['DB_SAVE_CATEGORIES', 3],
-            ['DB_GET_CONTENT', 9],
-            ['DB_SAVE_CONTENT', 3],
-            ['DB_SET_APP_STATE', 6],
-            ['DB_RESTORE_XTREAM_USER_DATA', 1],
-            ['DB_CLEAR_ALL_PLAYBACK_POSITIONS', 1],
+            ['DB_COUNT_CONTENT_BY_TYPE', 1],
         ],
         [XTREAM_SCENARIO_ID.DELETE_LARGE]: [['DB_DELETE_PLAYLIST', 2]],
         [XTREAM_SCENARIO_ID.CANCEL_IMPORT]: [
@@ -252,20 +306,10 @@ function expectedOutcomes(
             ['DB_CLEAR_XTREAM_IMPORT_CACHE', 3],
         ],
         [XTREAM_SCENARIO_ID.BACKGROUND_UI]: [
-            ['DB_DELETE_XTREAM_CONTENT', 1],
-            ['DB_GET_ALL_PLAYBACK_POSITIONS', 1],
+            ['DB_GET_APP_STATE', 6],
+            ['DB_SYNC_XTREAM_CATALOG', 3],
             ['DB_UPDATE_PLAYLIST', 1],
-            ['DB_GET_APP_PLAYLIST', 1],
-            ['DB_GET_PLAYLIST', 2],
-            ['DB_UPSERT_APP_PLAYLIST', 1],
-            ['DB_GET_APP_STATE', 12],
-            ['DB_GET_CATEGORIES', 9],
-            ['DB_SAVE_CATEGORIES', 3],
-            ['DB_GET_CONTENT', 9],
-            ['DB_SAVE_CONTENT', 3],
-            ['DB_SET_APP_STATE', 6],
-            ['DB_RESTORE_XTREAM_USER_DATA', 1],
-            ['DB_CLEAR_ALL_PLAYBACK_POSITIONS', 1],
+            ['DB_COUNT_CONTENT_BY_TYPE', 1],
             ['DB_GET_RECENTLY_VIEWED', 1],
             ['DB_GET_ALL_GLOBAL_FAVORITES', 1],
             ['DB_GET_GLOBAL_RECENTLY_ADDED', 1],

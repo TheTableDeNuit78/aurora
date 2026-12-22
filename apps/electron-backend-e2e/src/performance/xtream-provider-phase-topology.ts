@@ -65,7 +65,11 @@ export function assertXtreamProviderCausality(
         scenarioId === 'xtream-refresh-large' ||
         scenarioId === 'xtream-background-ui';
     const accounts = semanticMany(spans, PHASE.NETWORK_TOTAL, SEMANTIC.ACCOUNT);
-    if (accounts.length !== 2) invalid();
+    // Aurora's fresh import reads the account a third time (30 Nov 2026); the
+    // last response still gates the import, as the mock's order check shows.
+    const expectedAccounts =
+        scenarioId === 'xtream-initial-import-large' ? 3 : 2;
+    if (accounts.length !== expectedAccounts) invalid();
     if (
         accounts.some(
             (account, index) =>

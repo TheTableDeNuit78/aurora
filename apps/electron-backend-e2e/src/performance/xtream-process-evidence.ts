@@ -21,29 +21,41 @@ export interface XtreamIterationProcessEvidenceOptions extends XtreamLaunchIdent
     readonly startupRetryReasons: readonly XtreamStartupRetryReason[];
 }
 
+/**
+ * The child Playwright spawned must be the Electron main process. On Windows
+ * Playwright spawns Electron through the shell (`shell: true`, playwright-core
+ * 1.64 coreBundle.js), so its child is cmd.exe and the main process is that
+ * child's own child: there the launcher must be the main process's parent.
+ * The recorded PID is always the main process's.
+ */
 export async function captureXtreamLaunchIdentity(
     electronApp: ElectronApplication,
     launcherPid: number | undefined,
     seenElectronPids: Set<number>,
-    createUuid: () => string = randomUUID
+    createUuid: () => string = randomUUID,
+    platform: NodeJS.Platform = process.platform
 ): Promise<XtreamLaunchIdentity> {
     try {
-        const evaluatedPid = await electronApp.evaluate(
-            async () => process.pid
-        );
+        const evaluated = (await electronApp.evaluate(async () => ({
+            pid: process.pid,
+            ppid: process.ppid,
+        }))) as unknown;
+        const mainPid = readPid(evaluated, 'pid');
+        const parentPid = readPid(evaluated, 'ppid');
+        const launchedByShell = platform === 'win32' && parentPid === launcherPid;
         if (
             !Number.isSafeInteger(launcherPid) ||
             Number(launcherPid) <= 0 ||
-            evaluatedPid !== launcherPid ||
-            seenElectronPids.has(Number(launcherPid))
+            (mainPid !== launcherPid && !launchedByShell) ||
+            seenElectronPids.has(mainPid)
         ) {
             invalidProcess();
         }
         const launchId = `launch-${createUuid()}`;
         if (!/^launch-[a-f0-9-]{36}$/u.test(launchId)) invalidProcess();
-        seenElectronPids.add(Number(launcherPid));
+        seenElectronPids.add(mainPid);
         return Object.freeze({
-            electronPid: Number(launcherPid),
+            electronPid: mainPid,
             launchId,
         });
     } catch (error) {
@@ -116,6 +128,17 @@ function validStartupEvidence(
             Object.values(XTREAM_STARTUP_RETRY_REASON).includes(reason)
         )
     );
+}
+
+function readPid(value: unknown, key: 'pid' | 'ppid'): number {
+    const pid =
+        typeof value === 'object' && value !== null
+            ? (value as Record<string, unknown>)[key]
+            : undefined;
+    if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0) {
+        invalidProcess();
+    }
+    return pid;
 }
 
 function sha256(value: string): string {

@@ -105,10 +105,9 @@ children, before any player host can take this snapshot. Existing sessions
 never change controls mode in place.
 
 The shared-controls architecture remains engine-selective: frame-copy can use
-normal DOM layering, while the native platform view cannot. The integration
-also includes a recording coordinator that correlates asynchronous snapshots
-with the active playback/session owner, serializes toggles, and cancels pending
-ownership when the session, playback, engine, or component changes.
+normal DOM layering, while the native platform view cannot. The player
+records nothing (C125, 24 Nov 2026): no capability, state, command, button or
+status line in the shared controls names a recording.
 
 ## Diagnostics And Recovery Ownership Boundary
 
@@ -238,8 +237,7 @@ interface PlayerController {
 `PlayerControlsCapabilities` contains booleans for `seek`, `volume`,
 `audioTracks`, `subtitles`, `externalSubtitles`, `subtitleDelay`,
 `subtitleStyle`, `qualityLevels`, `playbackSpeed`, `aspectRatio`,
-`recording`, `pictureInPicture`, `fullscreen`, `seriesNavigation`, and
-`streamStats`.
+`pictureInPicture`, `fullscreen`, `seriesNavigation`, and `streamStats`.
 
 The default is all-false. An adapter enables only features that its engine and
 current runtime support. Capability flags primarily control whether optional UI
@@ -256,16 +254,11 @@ is rendered; state such as `canSeek`, `canPreviousEpisode`, and
 - pre-labelled audio/subtitle tracks and subtitle-enabled state;
 - pre-labelled quality levels and the ABR/auto flag;
 - playback speed and aspect-ratio selections/presets;
-- recording state;
 - picture-in-picture active state and runtime availability; and
 - previous/next episode availability.
 
 Adapters translate engine types into this model. The controls component must not
 import Video.js, hls.js, ArtPlayer, libmpv, Electron IPC, or native-view types.
-Recording state may expose a `transitionKey` that identifies its current
-playback/session owner. When that key changes, shared feedback adopts the new
-active baseline without flashing a start or saved transition from the previous
-owner.
 
 ### Commands
 
@@ -281,7 +274,6 @@ owner.
 - `setQualityLevel` (`AUTO_QUALITY_LEVEL_ID` = `-1` re-enables auto)
 - `setPlaybackSpeed`
 - `setAspectRatio`
-- `toggleRecording`
 - `togglePictureInPicture`
 
 Episode navigation is deliberately exposed as component outputs
@@ -342,8 +334,8 @@ It owns only transient presentation behavior:
   a hovering pointer, else the slider value while the keyboard or a drag
   moves it, plus the pure `clampTimelineLabelLeft` placement;
 - `app-player-timeline` — presentation of the timeline row (current time,
-  segment track, knob, label, remaining time / LIVE, recording
-  status); scrub `input`/`change` events go back to the controls component,
+  segment track, knob, label, remaining time / LIVE); scrub
+  `input`/`change` events go back to the controls component,
   which owns reveal and seeking;
 - `ControlsLayout` — the compact/wide dock mode from the host's width;
 - `ControlsSettings` — the settings panel's groups, on/modified state and
@@ -363,10 +355,9 @@ directly on the video over the bottom scrim. The palette is a fixed set of
 `--pc-*` custom properties on `:host` — accent blue `#4f8eff` for the
 primary action and progress, cyan `#5cd6ff` for "something is on", violet
 `#b599ff` for "a value was changed", the `#e7ecf3` / `#9aa3b2` /
-`#6b7384` text ramp, and two reds: `--pc-live` `#d32f2f` fills the LIVE
-badge (white label 5.0:1), and `--pc-danger` `#ff5252` colours the active
-record glyph and the recording status (6.2:1 on the glass over a black
-frame). The seek bar's unplayed track is the opaque `--pc-timeline-track`
+`#6b7384` text ramp, and one red: `--pc-live` `#d32f2f` fills the LIVE
+badge (white label 5.0:1). The recorder's `--pc-danger` red left with its
+button and status line (C125). The seek bar's unplayed track is the opaque `--pc-timeline-track`
 `#313437` and its segment separators are `--pc-timeline-separator` white,
 so their contrast does not depend on the frame (see Timeline segments).
 They are literal on purpose: the overlay is
@@ -381,7 +372,7 @@ one colour in every player surface (UI guidelines, "Watch progress colour").
   (`.player-controls__timeline-track` with one segment and an accent fill,
   a white knob ringed in translucent blue) · remaining time as `−7:03`
   (`formatRemainingTime`; the LIVE badge replaces it on live streams and
-  `--:--` stands in while no duration is known) · the recording status.
+  `--:--` stands in while no duration is known).
   The badge text is the translated `LIVE_BADGE`, and both it and the
   `--:--` placeholder (`UNKNOWN_TIME_TEXT`) are `role="img"` elements named
   `LIVE_STREAM` / `DURATION_UNKNOWN`: a name on a role-less span is never
@@ -402,7 +393,7 @@ one colour in every player surface (UI guidelines, "Watch progress colour").
   plain mute toggle for every pointer type (`buttonClick(event,
   { inlineSlider: true })`). Center: previous episode · −10s · **play** ·
   +10s · next episode. Right: the value chips, the `tune` button,
-  recording, picture-in-picture and fullscreen, end-aligned.
+  picture-in-picture and fullscreen, end-aligned.
 - **Play button** (`.player-controls__play`, `data-test-id
   ="player-controls-play"`): a 52px filled accent circle with a white glyph,
   not a Material icon button. Fills under a white glyph (play, active
@@ -583,16 +574,16 @@ the panel the moment the last group disappears.
   track on, `-1` off; with no track to turn on it opens the group so the
   file loader is reachable). While the panel is open the dock, title and
   corner shift left by the panel's width (`--panel-open` modifiers,
-  `right: 370px`), the chips and the picture-in-picture / recording buttons
+  `right: 370px`), the chips and the picture-in-picture button
   fold away, `tune` fills in the accent color, and fullscreen stays.
 - **Compact dock, and wide docks below 960px**: no chips; `tune` carries **state dots** (5px, cyan when
   subtitles are on or a non-default audio track is selected, violet when
   speed, aspect or manual quality differ from their default) and the panel
   opens as a **bottom sheet** (`--sheet` modifier: grip, two-column rows,
   24px segmented items) that replaces the dock while open. Picture-in-
-  picture and recording stay in the compact dock — the mock shows only
-  `tune` + fullscreen there, but those two are engine features a viewer
-  needs without opening anything. At 200% zoom or on a short stage, the
+  picture stays in the compact dock — the mock shows only `tune` +
+  fullscreen there, but it is an engine feature a viewer needs without
+  opening anything. At 200% zoom or on a short stage, the
   whole sheet scrolls, including its header, so the body cannot collapse to
   zero height. Wide panels retain the body as their sole scroll owner.
 - **Inside**: every choice is a `radio` in a `radiogroup`
@@ -839,15 +830,15 @@ of it; a cached category never pages, since its entire category is searchable; c
 requests while preserving the mounted list, and an observer of the aside's
 `inert` attribute resumes filling on reopen and disconnects with the list;
 inline video keeps the selected channel paired with its retained playback
-until the current resolver succeeds, so panel highlight, EPG and recording
-metadata remain on the playing channel during a pending or failed replacement),
+until the current resolver succeeds, so panel highlight and EPG remain on the
+playing channel during a pending or failed replacement),
 and `UnifiedLiveTabComponent` (global favorites/recent; its `activateItem`
 keeps the previous detail — and with it the mounted player that owns
 fullscreen — until the next selection has resolved, because unmounting the
 fullscreen element for the resolution round-trip would end fullscreen on
 every zap from the panel; only `activeUid`, the row highlight, moves ahead,
 while `activeItem` stays paired with that detail so `playbackSessionKey` and
-the recording/archive metadata derived from it keep describing the stream the
+the archive metadata derived from it keep describing the stream the
 player is still showing, and both swap together once the new detail is in.
 Because of that split, "the row is on screen" means highlight AND resolved
 item: `activateItem`'s fast path (a double-click's second click launching
@@ -1135,11 +1126,6 @@ recovery actions remain visible; fullscreen owned by another element is left
 untouched. Retrying playback or clearing the diagnostic
 restores both interaction paths.
 
-Frame-copy recording transitions use the adapter's playback/session identity as
-their `transitionKey`. Session disposal, retry, channel changes, and engine
-handoff therefore clear stale recording ownership without showing a false
-`RECORDING_SAVED` confirmation.
-
 ### Vendor-chrome (preference-off) keyboard shortcuts
 
 With `webPlayerSharedControls` off, `app-player-controls` never renders, so no
@@ -1224,7 +1210,7 @@ available `[0, duration]` range.
 
 The scrub slider and seek shortcuts require both the `seek` capability and
 seekable runtime state. When seek is unsupported, the slider is omitted while
-live and recording status remain visible. Volume shortcuts likewise require the
+the live status remains visible. Volume shortcuts likewise require the
 `volume` capability.
 
 ### Touch interaction semantics
@@ -1280,7 +1266,7 @@ Episode navigation stays in the compact transport: the series hosts rely on
 those buttons, and the inline series player is often narrower than 720px.
 
 The actions cluster's width is content-dependent (audio, subtitles, quality,
-speed, aspect, recording, PiP, and fullscreen are all conditional), so in
+speed, aspect, PiP, and fullscreen are all conditional), so in
 the compact layout the cluster is end-aligned, capped at the row width, and
 wraps when the row cannot hold it. Its popover anchors become static at this
 breakpoint so capability panels position against the unclipped actions
@@ -1721,15 +1707,10 @@ a player remounted inside an active fullscreen starts fullscreen. The Embedded
 MPV component continues bounds sync so the helper renders at the current
 viewport size.
 
-Recording snapshots arrive independently from command promise settlement. The
-adapter therefore treats snapshots as observations rather than acknowledgments
-by themselves: it accepts only fresh same-session transitions, permits only one
-pending toggle, waits for command settlement and the expected state, preserves
-addon error text, and cancels pending state/feedback when playback, session, or
-engine ownership changes. Command replies are reconciled by snapshot freshness:
-a same-session broadcast that arrived while IPC was pending wins over an older
-or same-timestamp reply, so a latched recording acknowledgement cannot be rolled
-back to the command's stale baseline.
+Session snapshots arrive independently from command promise settlement, so
+command replies are reconciled by snapshot freshness: a same-session broadcast
+that arrived while IPC was pending wins over an older or same-timestamp reply,
+and a command cannot roll the session back to its stale baseline.
 
 ### Native-view engine
 
@@ -1835,15 +1816,13 @@ The Embedded MPV integration lives in:
 ```text
 libs/ui/playback/src/lib/embedded-mpv-player/
 ├── embedded-mpv-controls.adapter.ts
-├── embedded-mpv-controls-recording.ts
-├── embedded-mpv-controls-recording-feedback.ts
 ├── embedded-mpv-stream-stats.ts
 ├── embedded-mpv-player.component.ts
 ├── embedded-mpv-player.component.html
 └── embedded-mpv-session-controller.ts
 ```
 
-The adapter and recording helpers are component-scoped through
+The adapter is component-scoped through
 `EmbeddedMpvPlayerComponent`.
 
 The neutral web-video source support shared by HTML5 and ArtPlayer lives in:

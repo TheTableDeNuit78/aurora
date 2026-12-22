@@ -29,7 +29,6 @@ function baseSession(
         chapters: [],
         playbackSpeed: 1,
         aspectOverride: 'no',
-        recording: { active: false },
         startedAt: now,
         updatedAt: now,
         ...overrides,

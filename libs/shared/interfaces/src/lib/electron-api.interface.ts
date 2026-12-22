@@ -24,7 +24,6 @@ import type {
 } from './catchup-download.interface';
 import {
     EmbeddedMpvBounds,
-    EmbeddedMpvRecordingStartOptions,
     EmbeddedMpvSession,
     EmbeddedMpvSubtitleStyle,
     EmbeddedMpvSupport,
@@ -38,16 +37,6 @@ import {
     ExternalPlayerSession,
 } from './external-player-session.interface';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
-import {
-    RecordingProgramSnapshot,
-    RecordingSourceType,
-    RecordingStatus,
-} from './recording-metadata.interface';
-import type {
-    ScheduledRecording,
-    ScheduleRecordingRequest,
-    ScheduleRecordingResult,
-} from './scheduled-recording.interface';
 import { PlaybackPositionData } from './playback-position.interface';
 import { AutoUpdatePlaylistsResult } from './playlist-auto-update.interface';
 import {
@@ -891,41 +880,6 @@ export interface ElectronDownloadItem {
     updatedAt?: string;
 }
 
-/**
- * Renderer-facing live-TV recording row. `fileAvailability` is derived at
- * read time (never persisted) and `programs` is the decoded `programs_json`
- * column. Recordings reuse the download availability vocabulary so the
- * manager UI can share its missing-file affordances — extended by
- * `'unknown'` for an inconclusive probe (timeout, permission or I/O error):
- * only proven absence may move a recording to Needs attention or hide its
- * file actions, so consumers gate on `=== 'missing'`, never on
- * `!== 'available'`.
- */
-export interface ElectronRecordingItem {
-    id: number;
-    sessionId?: string;
-    status: RecordingStatus;
-    filePath: string;
-    fileSizeBytes?: number;
-    channelName: string;
-    channelLogoUrl?: string;
-    playlistId?: string;
-    playlistName?: string;
-    sourceType?: RecordingSourceType;
-    epgChannelId?: string;
-    programTitle?: string;
-    programDescription?: string;
-    programStart?: string;
-    programStop?: string;
-    programs?: RecordingProgramSnapshot[];
-    errorMessage?: string;
-    startedAt: string;
-    endedAt?: string;
-    createdAt?: string;
-    updatedAt?: string;
-    fileAvailability: ElectronDownloadFileAvailability | 'unknown';
-}
-
 export interface ElectronBridgeApi {
     onAppMenuAction: (
         callback: (action: ElectronBridgeAppMenuAction) => void
@@ -1711,15 +1665,6 @@ export interface ElectronBridgeApi {
         sessionId: string,
         aspect: string
     ) => Promise<EmbeddedMpvSession | null>;
-    startEmbeddedMpvRecording?: (
-        sessionId: string,
-        options: EmbeddedMpvRecordingStartOptions
-    ) => Promise<EmbeddedMpvSession | null>;
-    stopEmbeddedMpvRecording?: (
-        sessionId: string
-    ) => Promise<EmbeddedMpvSession | null>;
-    getEmbeddedMpvDefaultRecordingFolder?: () => Promise<string>;
-    selectEmbeddedMpvRecordingFolder?: () => Promise<string | null>;
     disposeEmbeddedMpvSession: (
         sessionId: string
     ) => Promise<EmbeddedMpvSession | null>;
@@ -1790,38 +1735,4 @@ export interface ElectronBridgeApi {
         playlistId?: string
     ) => Promise<DownloadRecoveryResult>;
     onDownloadsUpdate: (callback: () => void) => () => void;
-    // Live-TV recordings surface. Optional: older Electron builds have no
-    // recordings bridge, and `supportsRecordings` (not `supportsDownloads`)
-    // gates every consumer.
-    recordingsGetList?: (
-        playlistId?: string
-    ) => Promise<ElectronRecordingItem[]>;
-    recordingsGet?: (
-        recordingId: number
-    ) => Promise<ElectronRecordingItem | null>;
-    recordingsStop?: (
-        recordingId: number
-    ) => Promise<ElectronBridgeErrorResult>;
-    recordingsRemove?: (
-        recordingId: number
-    ) => Promise<ElectronBridgeErrorResult>;
-    recordingsUpdatePrograms?: (
-        targetPath: string,
-        programs: RecordingProgramSnapshot[]
-    ) => Promise<ElectronBridgeErrorResult>;
-    recordingsRevealFile?: (
-        filePath: string
-    ) => Promise<ElectronBridgeErrorResult>;
-    recordingsPlayFile?: (
-        filePath: string
-    ) => Promise<ElectronBridgeErrorResult>;
-    onRecordingsUpdate?: (callback: () => void) => () => void;
-    // Guide programmes recorded at their time by the main process; their
-    // changes ping `onRecordingsUpdate` too. Gated by
-    // `supportsScheduledRecordings`.
-    recordingsSchedule?: (
-        request: ScheduleRecordingRequest
-    ) => Promise<ScheduleRecordingResult>;
-    recordingsGetScheduled?: () => Promise<ScheduledRecording[]>;
-    recordingsCancelScheduled?: (id: string) => Promise<boolean>;
 }

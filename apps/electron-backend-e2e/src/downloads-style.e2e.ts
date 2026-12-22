@@ -141,28 +141,7 @@ async function expectQueueLayout(page: Page): Promise<void> {
                 problems.push(`outside pane: ${button.textContent?.trim()}`);
             }
         }
-        for (const text of root.querySelectorAll(
-            '.recording-queue__channel, .recording-queue__error'
-        )) {
-            const actions = text
-                .closest('article')
-                ?.querySelector('.recording-queue__actions')
-                ?.getBoundingClientRect();
-            const rect = text.getBoundingClientRect();
-            if (
-                actions &&
-                rect.right > actions.left + 1 &&
-                rect.bottom > actions.top + 1 &&
-                rect.top < actions.bottom - 1
-            ) {
-                problems.push(
-                    `recording text under actions: ${text.className}`
-                );
-            }
-        }
-        for (const row of root.querySelectorAll(
-            '.download-queue__item, .recording-queue__item'
-        )) {
+        for (const row of root.querySelectorAll('.download-queue__item')) {
             const copy = row
                 .querySelector('[class$="__content"]')
                 ?.getBoundingClientRect();

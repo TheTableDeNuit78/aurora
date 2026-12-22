@@ -665,10 +665,6 @@
         "MPV_PLAYER_ARGUMENTS": "mpv arguments",
         "MPV_REUSE_INSTANCE_LABEL": "Reuse MPV instance",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "When enabled, the same MPV window will be reused for playing different streams. When disabled, each stream opens in a new MPV window.",
-        "RECORDING_FOLDER_LABEL": "Recording folder",
-        "RECORDING_FOLDER_DESCRIPTION": "Folder for live stream recordings from Embedded MPV. Leave empty to use the system Downloads folder.",
-        "RECORDING_FOLDER": "Recording folder",
-        "RECORDING_FOLDER_SELECT": "Select recording folder",
         "VLC_PLAYER_PATH_LABEL": "VLC path",
         "VLC_PLAYER_PATH_DESCRIPTION": "Set the path to VLC. On macOS you can use the VLC app bundle, such as /Applications/VLC.app, or the executable path.",
         "VLC_PLAYER_PATH": "VLC player path",
@@ -863,14 +859,6 @@
             "ASPECT_RATIO": "Aspect ratio",
             "ASPECT_TOOLTIP": "Aspect: {{aspect}}",
             "ASPECT_DEFAULT": "Default",
-            "START_RECORDING": "Start recording",
-            "STOP_RECORDING": "Stop recording",
-            "RECORDING": "Recording",
-            "RECORDING_SAVED": "Recording saved",
-            "RECORDING_FAILED": "Recording failed",
-            "RECORDING_FAILED_TO_START": "Recording failed to start.",
-            "RECORDING_FAILED_TO_STOP": "Recording failed to stop.",
-            "SAVED_TO": "Saved to {{path}}",
             "ENTER_PICTURE_IN_PICTURE": "Enter picture-in-picture",
             "EXIT_PICTURE_IN_PICTURE": "Exit picture-in-picture",
             "ENTER_FULLSCREEN": "Enter fullscreen",
@@ -1258,17 +1246,6 @@
                 "NOW": "now",
                 "DAY": "day",
                 "CLOSE": "close"
-            },
-            "SCHEDULE_RECORDING": "Schedule recording",
-            "SCHEDULED_TAG": "Scheduled",
-            "CANCEL_RECORDING": "Cancel recording",
-            "RECORDING_SCHEDULED": "Recording scheduled: {{title}}",
-            "RECORDING_CANCELLED": "Recording cancelled: {{title}}",
-            "SCHEDULE_FAILED": {
-                "ENDED": "This programme has already ended.",
-                "INVALID_URL": "This channel can't be recorded.",
-                "UNAVAILABLE": "Recording isn't available here.",
-                "ERROR": "Scheduling failed. Try again."
             }
         },
         "TIMELINE": {
@@ -1587,7 +1564,6 @@
             "MOVIES": "Movies",
             "LIVE_TV": "Live TV",
             "SERIES": "Series",
-            "LIBRARY": "Library",
             "SEARCH": "Search",
             "RECENT": "Recent",
             "RECENTLY_ADDED": "Recently added",
@@ -1936,9 +1912,7 @@
             "CANCELED": "Canceled",
             "PAUSED": "Paused",
             "FILE_MISSING": "File missing",
-            "FILE_NOT_FOUND": "File not found",
-            "RECORDING": "Recording",
-            "INTERRUPTED": "Interrupted"
+            "FILE_NOT_FOUND": "File not found"
         },
         "ACTIVE_COUNT": "{{count}} active",
         "TRACKED_DOWNLOADS": "Tracked downloads",
@@ -2052,29 +2026,6 @@
             "EMPTY_TITLE": "Nothing on the disk yet",
             "EMPTY_BODY": "A downloaded film or episode shows up here as soon as it is finished."
         },
-        "RECORDINGS_LIST": {
-            "RECORDING": "Recording…",
-            "REMOVE": "Remove",
-            "STOP": "Stop",
-            "SCHEDULED": "Scheduled {{when}}",
-            "CANCEL": "Cancel",
-            "MISSED": "Missed",
-            "MISSED_CLOSED": "Aurora was closed for the whole broadcast.",
-            "MISSED_ASLEEP": "The computer was asleep for the whole broadcast.",
-            "MISSED_ERROR": "The recording could not start."
-        },
-        "RECORDINGS_EMPTY": {
-            "TITLE": "No recordings yet",
-            "LEAD": "Aurora can record a show while you do something else. Two ways lead there.",
-            "STEP_TITLE": "While you watch",
-            "STEP_BODY": "In the integrated player, the red button records the live channel from now on, until you stop it.",
-            "LATER": "What you schedule will show here",
-            "LATER_DETAIL": "with its start time, its channel, and a way to cancel until it begins",
-            "FOLDER": "Folder: {{folder}}",
-            "FOLDER_DEFAULT": "Folder: the system Downloads folder",
-            "GUIDE_TITLE": "From the TV guide",
-            "GUIDE_BODY": "Click an upcoming show, then “Schedule recording” — Aurora takes care of it at the set time."
-        },
         "BYTES_OF": "{{done}} of {{total}}",
         "THROUGHPUT": {
             "TITLE": "Throughput",
@@ -2124,23 +2075,7 @@
             "ALL": "All",
             "MOVIES": "Movies",
             "SERIES": "Series",
-            "IN_PROGRESS": "In progress",
-            "RECORDINGS": "Recordings"
-        },
-        "RECORDING_NOW": "Recording now",
-        "RECORDINGS": "Recordings",
-        "RECORDING_BADGE": "Recording",
-        "RECORDING_CHIP": "REC",
-        "STOP_RECORDING": "Stop recording",
-        "REMOVE_RECORDING_DIALOG": {
-            "TITLE": "Remove recording from manager?",
-            "MESSAGE": "This removes the entry from Aurora. The recorded file remains on disk."
-        },
-        "RECORDING_DETAIL": {
-            "PROGRAMS": "Recorded programs",
-            "RECORDED_FROM": "Recorded from {{playlist}}",
-            "MISSING_BODY": "The recording file is no longer on disk. A live broadcast cannot be re-recorded, but you can remove the entry from the manager.",
-            "FAILED_BODY": "This recording failed and produced no playable file."
+            "IN_PROGRESS": "In progress"
         },
         "REMOVE_FROM_MANAGER": "Remove from manager",
         "REMOVE_FROM_DISK": "Remove from disk",
@@ -2485,7 +2420,6 @@
                 "FAVORITES": "Global favorites",
                 "DOWNLOADS": "Downloads",
                 "HISTORY": "Recently viewed",
-                "RECORDINGS": "Recordings",
                 "M3U": "M3U playlists",
                 "ACCOUNTS": "Sources",
                 "MORE_TOOLTIP": "Other screens",
@@ -2499,7 +2433,6 @@
             "RAIL_GLOBAL_RECENT": "Recently viewed",
             "RAIL_SETTINGS": "Settings",
             "OPEN_SETTINGS": "Open settings",
-            "RAIL_LIBRARY": "Library",
             "RAIL_MOVIES": "Movies",
             "RAIL_LIVE": "Live TV",
             "RAIL_SERIES": "Series",
@@ -3205,7 +3138,6 @@
     },
     "NATIVE": {
         "SELECT_DOWNLOAD_FOLDER": "Select Download Folder",
-        "SELECT_RECORDING_FOLDER": "Select Recording Folder",
         "SELECT_SUBTITLE_FILE": "Select Subtitle File",
         "SUBTITLE_FILES": "Subtitle files",
         "PLAYLIST_FILES": "Playlists",

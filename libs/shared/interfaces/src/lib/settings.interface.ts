@@ -257,8 +257,6 @@ export interface Settings {
     remoteControlPort: number;
     /** Custom download folder path (uses system Downloads folder if not set) */
     downloadFolder?: string;
-    /** Custom live recording folder path (uses system Downloads folder if not set) */
-    recordingFolder?: string;
     /**
      * Embedded MPV frame-copy engine (experimental, macOS Apple Silicon and Linux).
      * Applied on the next app start — the engine relaxes the window sandbox

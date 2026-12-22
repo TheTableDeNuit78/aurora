@@ -12,7 +12,6 @@ import {
     EmbeddedMpvSession,
     EmbeddedMpvSubtitleStyle,
     EmbeddedMpvSupport,
-    RecordingStartMetadata,
     ResolvedPortalPlayback,
     watchEmbeddedMpvSupport,
 } from '@iptvnator/shared/interfaces';
@@ -349,7 +348,7 @@ export class EmbeddedMpvSessionController {
         };
     }
 
-    // Transport/track/recording commands delegate to the command runner (owns
+    // Transport/track commands delegate to the command runner (owns
     // IPC + snapshot reconciliation). Bound fields keep the public API stable.
     readonly togglePaused = (): Promise<void> => this.commands.togglePaused();
     readonly seekBy = (deltaSeconds: number): Promise<boolean> =>
@@ -373,15 +372,6 @@ export class EmbeddedMpvSessionController {
         this.commands.setSpeed(speed);
     readonly setAspect = (aspect: string): Promise<void> =>
         this.commands.setAspect(aspect);
-    readonly startRecording = (
-        directory: string | undefined,
-        title: string,
-        metadata?: RecordingStartMetadata
-    ): Promise<EmbeddedMpvSession['recording'] | null> =>
-        this.commands.startRecording(directory, title, metadata);
-    readonly stopRecording = (): Promise<
-        EmbeddedMpvSession['recording'] | null
-    > => this.commands.stopRecording();
 
     /**
      * Loads support and keeps asking while the answer is inconclusive: the

@@ -111,9 +111,11 @@ describe('application menu', () => {
 
     it('loads translated labels and safely falls back when assets are missing', () => {
         const directory = resolve('apps/web/src/assets/i18n');
-        expect(readMenuLabels(directory, 'fr-FR').settings).toBe('Paramètres…');
+        // « Réglages » since the settings redesign (c6bf7d2e3, 20 nov. 2026):
+        // the menu reads SETTINGS.TITLE from fr.json.
+        expect(readMenuLabels(directory, 'fr-FR').settings).toBe('Réglages…');
         expect(readMenuLabels(directory, 'fr_CA')).toMatchObject({
-            settings: 'Paramètres…',
+            settings: 'Réglages…',
             file: 'Fichier',
             edit: 'Édition',
             undo: 'Annuler',
@@ -182,7 +184,7 @@ describe('application menu', () => {
                 'Fenêtre',
             ])
         );
-        expect(settings.label).toBe('Paramètres…');
+        expect(settings.label).toBe('Réglages…');
     });
 
     /** Every entry of a template, submenus included. */

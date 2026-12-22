@@ -1,14 +1,7 @@
 import { nativeStrings } from './native-strings';
 import { app, dialog, powerSaveBlocker, screen } from 'electron';
 import { spawnSync } from 'child_process';
-import {
-    closeSync,
-    existsSync,
-    mkdirSync,
-    openSync,
-    readFileSync,
-    unlinkSync,
-} from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { createRequire } from 'module';
 import path from 'path';
 import App from '../app';
@@ -17,8 +10,6 @@ import {
     EmbeddedMpvBounds,
     EmbeddedMpvChapter,
     EmbeddedMpvCapabilities,
-    EmbeddedMpvRecordingStartOptions,
-    EmbeddedMpvRecordingState,
     EmbeddedMpvSession,
     EmbeddedMpvSessionStatus,
     EmbeddedMpvStreamStats,
@@ -35,7 +26,6 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { isExternalPlayerTraceEnabled, trace } from './debug-trace';
 import { toNativeViewBounds } from './embedded-mpv-bounds.util';
-import { embeddedMpvRecordingTracker } from './embedded-mpv-recording-tracker';
 import {
     createEmbeddedMpvReconnectState,
     EmbeddedMpvReconnectCoordinator,
@@ -80,7 +70,6 @@ export interface NativeEmbeddedMpvSessionSnapshot {
     videoWidth?: number;
     videoHeight?: number;
     stats?: EmbeddedMpvStreamStats;
-    recording?: EmbeddedMpvRecordingState;
     error?: string;
     /**
      * `engine` when the error is the engine's own failure (a render context
@@ -123,8 +112,6 @@ export interface NativeEmbeddedMpvAddon {
     setSubtitleStyle?(sessionId: string, style: EmbeddedMpvSubtitleStyle): void;
     setSpeed?(sessionId: string, speed: number): void;
     setAspect?(sessionId: string, aspect: string): void;
-    startRecording?(sessionId: string, targetPath: string): void;
-    stopRecording?(sessionId: string): void;
     getSessionSnapshot(
         sessionId: string
     ): NativeEmbeddedMpvSessionSnapshot | null;
@@ -142,14 +129,6 @@ interface EmbeddedMpvRuntimeSession {
     reconnect: EmbeddedMpvReconnectState;
     /** Linux native-view only: the `--include` file carrying the options. */
     optionsFile: string | null;
-    /** What `startRecording` was last asked for, until an explicit stop. */
-    lastRecordingStart: EmbeddedMpvRecordingStartOptions | null;
-    /** Whether the previous refresh reported an active recording. */
-    lastRecordingActive: boolean;
-    /** A recording was running when the outage began. */
-    recordingRunningAtLoss: boolean;
-    /** The reload replaced the recorded stream; restart the recording once it plays. */
-    restartRecordingAfterReconnect: boolean;
     /** The rejected-options warning was logged for this session. */
     rejectedOptionsReported: boolean;
     /**
@@ -195,18 +174,6 @@ export class EmbeddedMpvNativeService {
         reload: (sessionId, playback) => {
             const addon = this.getAddon();
             const session = this.sessions.get(sessionId);
-            if (session?.recordingRunningAtLoss && session.lastRecordingStart) {
-                // This reload replaces the recorded stream: the file mpv was
-                // writing is over (file it as interrupted, not completed),
-                // and the recording is started again once the reload plays.
-                // A stream that recovers by itself before this fires keeps
-                // its recording running and never reaches this branch.
-                embeddedMpvRecordingTracker.onRecordingInterrupted(sessionId);
-                session.restartRecordingAfterReconnect = true;
-                // Consumed: a failed attempt's next reload must not re-arm
-                // the tracker's flush window and postpone the verdict.
-                session.recordingRunningAtLoss = false;
-            }
             if (session?.externalSubtitlePath) {
                 // The engines drop external subtitle tracks with the file
                 // they were added to (START_FILE clears them); re-add the
@@ -366,7 +333,6 @@ export class EmbeddedMpvNativeService {
                 playbackSpeed: true,
                 aspectOverride: true,
                 screenshot: false,
-                recording: true,
                 externalSubtitles: true,
                 subtitleDelay: true,
                 subtitleStyle: true,
@@ -378,9 +344,6 @@ export class EmbeddedMpvNativeService {
             playbackSpeed: typeof addon?.setSpeed === 'function',
             aspectOverride: typeof addon?.setAspect === 'function',
             screenshot: false,
-            recording:
-                typeof addon?.startRecording === 'function' &&
-                typeof addon?.stopRecording === 'function',
             externalSubtitles: typeof addon?.addSubtitle === 'function',
             subtitleDelay: typeof addon?.setSubtitleDelay === 'function',
             subtitleStyle: typeof addon?.setSubtitleStyle === 'function',
@@ -661,10 +624,6 @@ export class EmbeddedMpvNativeService {
                 options?.autoReconnect ?? true
             ),
             optionsFile,
-            lastRecordingStart: null,
-            lastRecordingActive: false,
-            recordingRunningAtLoss: false,
-            restartRecordingAfterReconnect: false,
             rejectedOptionsReported: false,
             externalSubtitlePath: null,
             restoreSubtitleAfterReconnect: false,
@@ -687,7 +646,6 @@ export class EmbeddedMpvNativeService {
                 selectedSubtitleTrackId: null,
                 playbackSpeed: 1,
                 aspectOverride: 'no',
-                recording: { active: false },
                 startedAt,
                 updatedAt: startedAt,
             }
@@ -702,11 +660,6 @@ export class EmbeddedMpvNativeService {
         session.streamUrl = playback.streamUrl ?? session.streamUrl;
         session.updatedAt = new Date().toISOString();
         this.reconnect.onUserLoad(session.reconnect, playback);
-        // A user-driven replacement stops an active recording by design
-        // (see "Live Stream Recording"); only an automatic reload restarts it.
-        session.lastRecordingStart = null;
-        session.recordingRunningAtLoss = false;
-        session.restartRecordingAfterReconnect = false;
         // External subtitles are source-scoped: a user-driven load drops them.
         session.externalSubtitlePath = null;
         session.restoreSubtitleAfterReconnect = false;
@@ -917,112 +870,6 @@ export class EmbeddedMpvNativeService {
         return this.refreshSession(sessionId);
     }
 
-    startRecording(
-        sessionId: string,
-        options: EmbeddedMpvRecordingStartOptions = {}
-    ): EmbeddedMpvSession | null {
-        this.assertEmbeddedMpvEnabled();
-        const addon = this.getAddon();
-        if (
-            typeof addon.startRecording !== 'function' ||
-            typeof addon.stopRecording !== 'function'
-        ) {
-            throw new Error(
-                'Embedded MPV addon does not support stream recording. Rebuild the native addon to enable this feature.'
-            );
-        }
-
-        const session = this.getRuntimeSession(sessionId);
-        const directory =
-            options.directory?.trim() || this.getDefaultRecordingFolder();
-        mkdirSync(directory, { recursive: true });
-
-        const fallbackChannelName =
-            options.title || session.title || 'IPTVnator recording';
-        const targetPath = this.reserveRecordingTargetPath(
-            directory,
-            fallbackChannelName
-        );
-        try {
-            addon.startRecording(sessionId, targetPath);
-        } catch (error) {
-            this.releaseReservedRecordingTargetPath(targetPath);
-            throw error;
-        }
-        // Register with the tracker before the refresh below broadcasts the
-        // first snapshot, so an immediately-active recording (frame-copy) is
-        // observed as such.
-        embeddedMpvRecordingTracker.onRecordingStarted({
-            sessionId,
-            targetPath,
-            fallbackChannelName,
-            metadata: options.metadata,
-        });
-        session.lastRecordingStart = { ...options };
-        return this.refreshSession(sessionId);
-    }
-
-    stopRecording(sessionId: string): EmbeddedMpvSession | null {
-        this.assertEmbeddedMpvEnabled();
-        const addon = this.getAddon();
-        if (typeof addon.stopRecording !== 'function') {
-            throw new Error(
-                'Embedded MPV addon does not support stream recording. Rebuild the native addon to enable this feature.'
-            );
-        }
-        addon.stopRecording(sessionId);
-        embeddedMpvRecordingTracker.onRecordingStopped(sessionId);
-        const session = this.sessions.get(sessionId);
-        if (session) {
-            session.lastRecordingStart = null;
-            session.recordingRunningAtLoss = false;
-            session.restartRecordingAfterReconnect = false;
-        }
-        return this.refreshSession(sessionId);
-    }
-
-    /**
-     * An automatic reload replaces the stream, which stops mpv's
-     * `stream-record` and lets the tracker finalize that file as an
-     * interrupted partial. Once the reload plays, the recording the user had
-     * running is started again into a fresh file with the same folder,
-     * title and metadata, so a transient outage costs seconds, not the rest
-     * of the programme. Deferred out of `refreshSession`, which must not
-     * re-enter itself.
-     */
-    private restartRecordingAfterReconnect(sessionId: string): void {
-        const session = this.sessions.get(sessionId);
-        if (!session?.lastRecordingStart) {
-            return;
-        }
-        try {
-            this.startRecording(sessionId, session.lastRecordingStart);
-        } catch (error) {
-            console.warn(
-                `[Embedded MPV][reconnect] session ${sessionId}: could not restart the recording after the reload:`,
-                error
-            );
-        }
-    }
-
-    getDefaultRecordingFolder(): string {
-        return app.getPath('downloads');
-    }
-
-    async selectRecordingFolder(): Promise<string | null> {
-        const result = await dialog.showOpenDialog({
-            properties: ['openDirectory', 'createDirectory'],
-            title: nativeStrings().selectRecordingFolder,
-            defaultPath: this.getDefaultRecordingFolder(),
-        });
-
-        if (result.canceled || result.filePaths.length === 0) {
-            return null;
-        }
-
-        return result.filePaths[0];
-    }
-
     /**
      * How the session options reach the engine. In-process engines take the
      * list directly; the frame-copy adapter sends it over the helper's
@@ -1059,23 +906,13 @@ export class EmbeddedMpvNativeService {
             return null;
         }
         this.reconnect.cancel(session.reconnect);
-        session.lastRecordingStart = null;
-        session.recordingRunningAtLoss = false;
-        session.restartRecordingAfterReconnect = false;
         session.externalSubtitlePath = null;
         session.restoreSubtitleAfterReconnect = false;
         removeSessionOptionsFile(session.optionsFile);
         session.optionsFile = null;
 
-        let lastRecording: EmbeddedMpvRecordingState | undefined;
         try {
-            const addon = this.getAddon();
-            try {
-                lastRecording = addon.getSessionSnapshot(sessionId)?.recording;
-            } catch {
-                lastRecording = undefined;
-            }
-            addon.disposeSession(sessionId);
+            this.getAddon().disposeSession(sessionId);
         } catch {
             // Native dispose failures must not block registry cleanup or the
             // closed-session broadcast below.
@@ -1097,7 +934,6 @@ export class EmbeddedMpvNativeService {
             selectedSubtitleTrackId: null,
             playbackSpeed: 1,
             aspectOverride: 'no',
-            recording: this.createClosedRecordingState(lastRecording),
             startedAt: session.startedAt,
             updatedAt: new Date().toISOString(),
         };
@@ -1315,7 +1151,6 @@ export class EmbeddedMpvNativeService {
             ...(snapshot.stats && Object.keys(snapshot.stats).length > 0
                 ? { stats: snapshot.stats }
                 : {}),
-            recording: snapshot.recording ?? { active: false },
             startedAt: session.startedAt,
             updatedAt: new Date().toISOString(),
             ...(snapshot.error ? { error: snapshot.error } : {}),
@@ -1351,39 +1186,12 @@ export class EmbeddedMpvNativeService {
             payload.reconnect = reconnect;
         }
         if (
-            reconnect &&
-            session.lastRecordingStart &&
-            !session.restartRecordingAfterReconnect &&
-            (payload.recording?.active === true ||
-                (session.lastRecordingActive &&
-                    (previousStatus === 'playing' ||
-                        previousStatus === 'paused')))
-        ) {
-            // The outage began while a recording was running. Whether that
-            // recording is over is decided by the reload hook: only an
-            // actual reload replaces the stream and stops it. Recording
-            // starts asynchronously on Windows native-view and frame-copy,
-            // so a recording started shortly before the drop is acknowledged
-            // as active only in a later poll of the pending outage — accept
-            // it whenever the engine reports it, not just on the transition.
-            session.recordingRunningAtLoss = true;
-        } else if (
             reconnect === null &&
             payload.status === 'playing' &&
             previousStatus !== 'playing'
         ) {
-            // Back to playing: either our reload succeeded (restart the
-            // recording it stopped) or the stream recovered on its own
-            // (the recording never stopped; nothing to do).
-            const restart = session.restartRecordingAfterReconnect;
-            session.recordingRunningAtLoss = false;
-            session.restartRecordingAfterReconnect = false;
-            if (restart) {
-                setTimeout(
-                    () => this.restartRecordingAfterReconnect(sessionId),
-                    0
-                );
-            }
+            // Back to playing: the external subtitle a reload dropped is
+            // added again.
             const restoreSubtitle = session.restoreSubtitleAfterReconnect;
             session.restoreSubtitleAfterReconnect = false;
             if (restoreSubtitle) {
@@ -1393,7 +1201,6 @@ export class EmbeddedMpvNativeService {
                 );
             }
         }
-        session.lastRecordingActive = payload.recording?.active === true;
         // The refresh timestamp must not participate in the diff key,
         // otherwise every poll tick looks like a change and the renderer
         // receives an IPC update every 500 ms even while paused.
@@ -1444,12 +1251,6 @@ export class EmbeddedMpvNativeService {
     }
 
     private sendSessionUpdate(session: EmbeddedMpvSession): void {
-        // The tracker must see every snapshot — including the synthetic
-        // closed/error payloads — even when no window is left to notify:
-        // implicit stops (stream replacement, helper crash, dispose) are only
-        // observable here.
-        embeddedMpvRecordingTracker.observeSnapshot(session);
-
         if (!App.mainWindow || App.mainWindow.isDestroyed()) {
             return;
         }
@@ -1481,79 +1282,6 @@ export class EmbeddedMpvNativeService {
         }
 
         return windowHandle;
-    }
-
-    private reserveRecordingTargetPath(
-        directory: string,
-        title: string
-    ): string {
-        const baseName = this.sanitizeRecordingFileName(title);
-        const timestamp = this.formatRecordingTimestamp(new Date());
-        let candidate = path.join(directory, `${baseName}-${timestamp}.ts`);
-        let suffix = 2;
-
-        while (true) {
-            try {
-                const fd = openSync(candidate, 'wx');
-                closeSync(fd);
-                return candidate;
-            } catch (error) {
-                if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-                    candidate = path.join(
-                        directory,
-                        `${baseName}-${timestamp}-${suffix}.ts`
-                    );
-                    suffix += 1;
-                    continue;
-                }
-
-                throw error;
-            }
-        }
-    }
-
-    private releaseReservedRecordingTargetPath(targetPath: string): void {
-        try {
-            unlinkSync(targetPath);
-        } catch {
-            // Ignore cleanup failures; the start error is more useful.
-        }
-    }
-
-    private createClosedRecordingState(
-        recording?: EmbeddedMpvRecordingState
-    ): EmbeddedMpvRecordingState {
-        return {
-            active: false,
-            ...(recording?.targetPath
-                ? { targetPath: recording.targetPath }
-                : {}),
-            ...(recording?.error ? { error: recording.error } : {}),
-        };
-    }
-
-    private sanitizeRecordingFileName(title: string): string {
-        const normalized = title
-            // Control characters are invalid in file names on Windows; the
-            // range is matched intentionally.
-            // eslint-disable-next-line no-control-regex
-            .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
-            .replace(/\s+/g, ' ')
-            .trim();
-        return (normalized || 'IPTVnator recording').slice(0, 120);
-    }
-
-    private formatRecordingTimestamp(date: Date): string {
-        const parts = [
-            date.getFullYear(),
-            date.getMonth() + 1,
-            date.getDate(),
-            date.getHours(),
-            date.getMinutes(),
-            date.getSeconds(),
-        ].map((part) => String(part).padStart(2, '0'));
-
-        return `${parts[0]}${parts[1]}${parts[2]}-${parts[3]}${parts[4]}${parts[5]}`;
     }
 
     private assertEmbeddedMpvEnabled(): void {

@@ -124,7 +124,6 @@ export function createSettingsForm(
                 Validators.pattern(/^\d+$/),
             ],
         ],
-        recordingFolder: '',
         embeddedMpvFrameCopy: false,
         embeddedMpvExtraOptions: ['', [embeddedMpvExtraOptionsValidator]],
         embeddedMpvAutoReconnect: true,
@@ -247,7 +246,6 @@ export function createSettingsFromFormValue(
         vlcReuseInstance: value.vlcReuseInstance ?? false,
         remoteControl: value.remoteControl ?? false,
         remoteControlPort: Number(value.remoteControlPort ?? 8765),
-        recordingFolder: value.recordingFolder ?? '',
         embeddedMpvFrameCopy: value.embeddedMpvFrameCopy ?? false,
         embeddedMpvExtraOptions: normalizeEmbeddedMpvExtraOptions(
             value.embeddedMpvExtraOptions

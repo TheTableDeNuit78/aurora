@@ -1,7 +1,7 @@
 // `.btn.small` of the old Aurora (`notes/ecrans-ancien/telechargements.md`,
-// « Les boutons », l. 163-180), shared by the rows of Downloads and of
-// Recordings: 5 × 9 px, 13 px, `--bg-elev2`, a `--border` line, 9 px round,
-// 6 px between the icon and the words.
+// « Les boutons », l. 163-180), on the rows of Downloads: 5 × 9 px, 13 px,
+// `--bg-elev2`, a `--border` line, 9 px round, 6 px between the icon and the
+// words.
 @mixin small {
     display: inline-flex;
     align-items: center;

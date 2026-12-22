@@ -51,7 +51,6 @@ import {
     SettingsStore,
     injectTranslationTick,
 } from '@iptvnator/services';
-import { RecordingStoppedEvent } from '@iptvnator/shared/interfaces';
 import {
     createUnifiedLiveCatchup,
     UnifiedLiveTimeshift,
@@ -62,7 +61,6 @@ import {
     createUnifiedLiveEpgVisibility,
 } from './unified-live-epg-map';
 import { createUnifiedLiveEpgView } from './unified-live-epg-view';
-import { createUnifiedLiveRecording } from './unified-live-recording-metadata';
 import { createUnifiedLiveSelection } from './unified-live-selection';
 import { createUnifiedLiveSelectionGeneration } from './unified-live-selection-generation';
 import { createUnifiedLiveSelectionView } from './unified-live-selection-view';
@@ -209,15 +207,6 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     readonly timelineArchiveAvailable = this.epgView.timelineArchiveAvailable;
     readonly timelineArchiveDays = this.epgView.timelineArchiveDays;
     readonly catchupTimelineSegments = this.epgView.catchupTimelineSegments;
-
-    private readonly recording = createUnifiedLiveRecording({
-        activeItem: this.activeItem,
-        timelinePrograms: this.epgView.timelinePrograms,
-        timelineChannelLogo: this.epgView.timelineChannelLogo,
-        epgOffsetMinutes: this.epgView.offsetMinutes,
-        progressTick: this.progressTick,
-    });
-    readonly recordingMetadata = this.recording.metadata;
 
     private readonly epgPrograms = createUnifiedLiveEpgMap({
         supportsEpg:
@@ -406,11 +395,6 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
 
     returnToLivePlayback(): void {
         this.catchup.returnToLive();
-    }
-
-    /** Stop enrichment: programs overlapping the recorded window. */
-    onRecordingStopped(event: RecordingStoppedEvent): void {
-        this.recording.handleRecordingStopped(event);
     }
 
     handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {

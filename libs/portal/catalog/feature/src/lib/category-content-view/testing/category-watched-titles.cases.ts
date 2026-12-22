@@ -6,7 +6,7 @@ import type {
     PortalCatalogWatchedTitles,
 } from '@iptvnator/portal/shared/util';
 import { CategoryContentViewComponent } from '../category-content-view.component';
-import { MockGridListComponent } from './mock-grid-list.component';
+import { MockGridListComponent } from './mock-grid-list.test-stubs';
 
 /**
  * C109 1 (Hugo, 24 Nov 2026 at 13:31) gave Xtream's Films and Series the old

@@ -583,7 +583,7 @@ test.describe('Electron Favorites', () => {
         }
     });
 
-    test('@persistence @xtream @electron distinguishes an empty catalog from HTTP failure and keeps explicit favorite removal after recovery', async ({
+    test('@persistence @xtream @electron keeps every favorite through an empty catalog or an HTTP failure, and keeps explicit favorite removal after recovery', async ({
         dataDir,
         request,
     }) => {
@@ -610,6 +610,9 @@ test.describe('Electron Favorites', () => {
                 await readSavedFavorites(app.mainWindow, playlistId)
             );
 
+            // Since R5 (C207 b, C216 a) « Refresh » updates the catalog in
+            // place: a list that is empty or cannot be read changes nothing,
+            // so every favorite stays linked to its title and playable.
             for (const kind of ['empty', 'failure'] as const) {
                 proxy.setMode({ kind });
                 await refreshFavoriteCatalog(
@@ -618,7 +621,7 @@ test.describe('Electron Favorites', () => {
                     playlistId,
                     portalTitle,
                     'sources',
-                    kind === 'empty' ? 'completed' : 'failed'
+                    'not-read'
                 );
                 const saved = await readSavedFavorites(
                     app.mainWindow,
@@ -628,20 +631,21 @@ test.describe('Electron Favorites', () => {
                 expect(
                     saved.every(
                         (row) =>
-                            row.id === null &&
-                            row.catalog_status ===
-                                (kind === 'empty' ? 'missing' : 'unknown')
+                            row.id !== null && row.catalog_status === 'present'
                     )
                 ).toBe(true);
                 await expectSavedMovieCards(app.mainWindow, titles);
                 for (const title of titles) {
-                    await expect(
-                        contentCardByTitle(app.mainWindow, title)
-                    ).toContainText(
-                        kind === 'empty'
-                            ? 'Not in the current catalog'
-                            : 'Catalog status unknown'
+                    const card = contentCardByTitle(app.mainWindow, title);
+                    await expect(card).not.toContainText(
+                        'Not in the current catalog'
                     );
+                    await expect(card).not.toContainText(
+                        'Catalog status unknown'
+                    );
+                    await expect(
+                        card.locator('.content-card__activation')
+                    ).not.toHaveAttribute('aria-disabled', 'true');
                 }
             }
 

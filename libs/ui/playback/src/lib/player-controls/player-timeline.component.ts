@@ -10,7 +10,6 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { UNKNOWN_TIME_TEXT, formatTime } from './controls-format.utils';
 import type { ControlsTimeline } from './controls-timeline';
@@ -21,8 +20,8 @@ import {
 
 /**
  * The dock's timeline row: current time, the drawn segment track with its
- * knob and label, the remaining time (or LIVE / `--:--`), and the
- * recording status. Presentation only — scrub state lives in
+ * knob and label, and the remaining time (or LIVE / `--:--`).
+ * Presentation only — scrub state lives in
  * {@link ControlsTimeline}, and the range input's `input`/`change` events
  * go back to the controls component, which owns reveal and seeking.
  */
@@ -30,7 +29,7 @@ import {
     selector: 'app-player-timeline',
     templateUrl: './player-timeline.component.html',
     styleUrl: './player-timeline.component.scss',
-    imports: [MatIconModule, TranslatePipe],
+    imports: [TranslatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: 'player-controls__timeline' },
 })
@@ -52,8 +51,6 @@ export class PlayerTimelineComponent {
     readonly remaining = input<string | null>(null);
     /** « fini à 21:32 » (idea 25), the clock already formatted; null hides it. */
     readonly endsAt = input<string | null>(null);
-    readonly recordingStatus = input<string | null>(null);
-    readonly recording = input(false);
     readonly scrubInput = output<Event>();
     readonly scrubCommit = output<Event>();
     readonly goToLive = output<void>();

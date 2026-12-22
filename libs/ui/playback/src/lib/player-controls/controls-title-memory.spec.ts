@@ -40,7 +40,6 @@ const CAPABILITIES = {
     qualityLevels: false,
     playbackSpeed: true,
     aspectRatio: true,
-    recording: false,
     pictureInPicture: false,
     fullscreen: true,
     seriesNavigation: false,

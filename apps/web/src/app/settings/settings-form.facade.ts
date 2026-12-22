@@ -248,10 +248,6 @@ export class SettingsFormFacade {
         this.patchAndMarkDirty({ epgViewMode }, 'epgViewMode');
     }
 
-    setRecordingFolder(recordingFolder: string): void {
-        this.patchAndMarkDirty({ recordingFolder }, 'recordingFolder');
-    }
-
     /**
      * Sets the epg urls to the form array
      * @param epgUrls urls of the EPG sources

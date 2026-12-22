@@ -17,7 +17,9 @@ export const COMPACT_LAYOUT_MAX_WIDTH = 719;
  * Between the compact breakpoint and this width the dock stays wide but
  * folds the chips into `tune` and opens settings as a bottom sheet.
  * Sized from the widest action row: volume + series transport + two chips
- * + tune/record/PiP/fullscreen, and dock + panel with only tune/fullscreen.
+ * + tune/PiP/fullscreen, and dock + panel with only tune/fullscreen. It was
+ * sized while a record button also sat in that row; C125 took it out and
+ * the width stays, so the dock does not change mode at a new width.
  */
 export const ROOMY_LAYOUT_MIN_WIDTH = 960;
 

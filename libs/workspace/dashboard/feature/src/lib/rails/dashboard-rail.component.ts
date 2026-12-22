@@ -66,6 +66,11 @@ export interface DashboardRailCard {
     icon: string;
     contentType?: 'live' | 'movie' | 'series';
     /**
+     * R4 (C208 b): a channel its provider answers without a byte, asked in
+     * the background — Direct's round ⚠ on its logo, the logo faded.
+     */
+    muted?: boolean;
+    /**
      * D798: the account a film's or a series' title is compared with — its
      * closing country stays only where it tells two titles apart, in full;
      * null or unset (a channel, a playlist): the name as written.

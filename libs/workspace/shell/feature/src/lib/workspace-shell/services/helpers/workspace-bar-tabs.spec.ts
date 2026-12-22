@@ -26,7 +26,6 @@ describe('buildWorkspaceBarTabs', () => {
             'FAVORITES',
             'DOWNLOADS',
             'HISTORY',
-            'RECORDINGS',
             'M3U',
             'ACCOUNTS',
         ]);
@@ -54,7 +53,6 @@ describe('buildWorkspaceBarTabs', () => {
             favorites: ['/workspace/global-favorites', ''],
             downloads: ['/workspace/downloads', ''],
             history: ['/workspace/global-recent', ''],
-            recordings: ['/workspace/downloads', 'recording'],
             m3u: ['/workspace/sources', ''],
             accounts: ['/workspace/sources', ''],
         });
@@ -100,9 +98,10 @@ describe('buildWorkspaceBarTabs', () => {
     });
 
     // R3c (C215 a; Hugo, 29 Nov 2026 at 20:41 and 20:48): the Bibliothèque
-    // page is gone, and no tab leads to it — for any provider, nor in the
-    // browser.
-    it('has no « Bibliothèque » tab, nor any tab to the gone library view', () => {
+    // page is gone; C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement
+    // la supprimer »): so are the recordings. No tab leads to either — for any
+    // provider, nor in the browser — and none carries a view or a filter.
+    it('has no « Bibliothèque » nor « Enregistrements » tab, nor any tab to a view of them', () => {
         for (const context of [
             { provider: 'xtreams', playlistId: 'p' },
             { provider: 'stalker', playlistId: 'p' },
@@ -116,11 +115,11 @@ describe('buildWorkspaceBarTabs', () => {
                     supportsDownloads,
                     translate,
                 });
-                expect(tabs.map((tab) => tab.label)).not.toContain('LIBRARY');
+                const labels = tabs.map((tab) => tab.label);
+                expect(labels).not.toContain('LIBRARY');
+                expect(labels).not.toContain('RECORDINGS');
                 expect(
-                    tabs.filter(
-                        (tab) => tab.queryParams?.['view'] !== undefined
-                    )
+                    tabs.filter((tab) => tab.queryParams !== undefined)
                 ).toEqual([]);
             }
         }
@@ -147,7 +146,6 @@ describe('resolveActiveBarTab', () => {
     const base: WorkspaceBarActiveState = {
         kind: 'portal',
         section: null,
-        downloadsFilter: null,
         sourcesType: 'all',
     };
 
@@ -161,13 +159,7 @@ describe('resolveActiveBarTab', () => {
         [{ kind: 'global-favorites' }, 'favorites'],
         [{ kind: 'global-recent' }, 'history'],
         [{ kind: 'downloads' }, 'downloads'],
-        [{ kind: 'downloads', downloadsFilter: 'in-progress' }, 'downloads'],
-        // The Films and Séries chips of the downloads page stay under
-        // « Téléchargements ».
-        [{ kind: 'downloads', downloadsFilter: 'movie' }, 'downloads'],
-        [{ kind: 'downloads', downloadsFilter: 'series' }, 'downloads'],
-        [{ section: 'downloads', downloadsFilter: 'movie' }, 'downloads'],
-        [{ kind: 'downloads', downloadsFilter: 'recording' }, 'recordings'],
+        [{ section: 'downloads' }, 'downloads'],
         [{ kind: 'sources' }, 'accounts'],
         [{ kind: 'sources', sourcesType: 'm3u' }, 'm3u'],
         [{ kind: 'settings' }, null],

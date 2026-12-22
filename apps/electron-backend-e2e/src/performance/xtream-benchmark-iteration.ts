@@ -167,7 +167,14 @@ export async function runXtreamBenchmarkIteration(
                 !rollover.rollover?.nextCaptureStarted ||
                 rollover.rollover.nextCaptureUnavailableReason !== null
             ) {
-                throw new Error('xtream-measured-capture-rollover-failed');
+                // The capture's own reason code (never a payload), so a
+                // failed rollover says why (30 Nov 2026).
+                throw new Error(
+                    `xtream-measured-capture-rollover-failed: ${
+                        rollover.rollover?.nextCaptureUnavailableReason ??
+                        'no-rollover'
+                    }`
+                );
             }
             await writeXtreamSafeJson(
                 join(iterationDirectory, 'seed-main-capture.json'),
@@ -207,13 +214,10 @@ export async function runXtreamBenchmarkIteration(
         trigger = await prepared.trigger();
         if (definition.scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI) {
             failureStage = 'background-ui';
-            await prepared.runBackgroundProbe(
-                ({ operationId, page, playlistId }) =>
-                    runXtreamBackgroundUiActions(page, {
-                        operationId,
-                        playlistId,
-                        searchTerm: 'Performance',
-                    })
+            await prepared.runBackgroundProbe(({ page }) =>
+                runXtreamBackgroundUiActions(page, {
+                    searchTerm: 'Performance',
+                })
             );
         }
         failureStage = 'terminal-settlement';
@@ -221,6 +225,11 @@ export async function runXtreamBenchmarkIteration(
             terminal = value;
             return value;
         });
+        // Awaited by the finalization below, which can fail first (the main
+        // settlement): the teardown then closes the page under this wait,
+        // and its unheard rejection replaced the real failure in the report
+        // (30 Nov 2026). Its own failure still reaches the finalization.
+        terminalPromise.catch(() => undefined);
         if (!stopRendererCaptureOnce || !stopMainCaptureOnce) {
             throw new Error('xtream-measured-capture-lifecycle-invalid');
         }

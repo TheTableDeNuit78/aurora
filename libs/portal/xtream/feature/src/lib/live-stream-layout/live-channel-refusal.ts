@@ -1,26 +1,24 @@
 import { Injector, inject } from '@angular/core';
 import {
-    NOTHING_HELD,
     RELEASED_STREAM_GRACE_MS,
     XtreamApiService,
     isXtreamAccountStreamUrl,
-    xtreamConnectionState,
-    type XtreamAccountInfo,
 } from '@iptvnator/portal/xtream/data-access';
+import {
+    REFUSAL_CHECK_TIMEOUT_MS,
+    refusalVerdict,
+    type RefusalVerdict,
+} from '@iptvnator/portal/xtream/muted-titles';
 import { DownloadsService } from '@iptvnator/services';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { downloadsPulling } from '../account-full/account-full';
 
-/** As long as the « Compte plein » check waits before a start. */
-export const REFUSAL_CHECK_TIMEOUT_MS = 2000;
+// R4: the 407's count lives in the data-access library, where the home
+// page's channels read it too (C179 c, Hugo, 29 Nov 2026 at 02:27: the same
+// count, read three ways); named here as before.
+export { REFUSAL_CHECK_TIMEOUT_MS, refusalVerdict, type RefusalVerdict };
 
-/** What the provider's count says of a 407 (`refusalVerdict`). */
-export type RefusalVerdict = 'channel' | 'others' | null;
-
-type RefusalUserInfo =
-    | Pick<XtreamAccountInfo['user_info'], 'active_cons' | 'max_connections'>
-    | null
-    | undefined;
+type RefusalUserInfo = Parameters<typeof refusalVerdict>[0];
 
 /** The account a refused channel plays from (the store's playlist). */
 export interface RefusalAccount {
@@ -50,27 +48,6 @@ export function refusalIsTheChannels(
     ours: number
 ): boolean {
     return refusalVerdict(userInfo, ours) === 'channel';
-}
-
-/**
- * C179 c and Hugo's addition (29 Nov 2026 at 02:27: « s'il y a déjà une
- * personne dessus, mettre du coup le message. Pour dire qu'il y a quelqu'un
- * sur le compte »): the same count, read three ways — `'channel'` when nobody
- * but this app is on the account, `'others'` when somebody else is (what
- * Direct's player then says), null when nothing is readable.
- */
-export function refusalVerdict(
-    userInfo: RefusalUserInfo,
-    ours: number
-): RefusalVerdict {
-    if (!userInfo || String(userInfo.active_cons ?? '').trim() === '')
-        return null;
-    const state = xtreamConnectionState(userInfo, {
-        ...NOTHING_HELD,
-        recentlyReleased: ours,
-    });
-    if (state === null) return null;
-    return state.others === 0 ? 'channel' : 'others';
 }
 
 /**

@@ -219,12 +219,21 @@ export function assertXtreamControlStateForScenario(
     input: unknown,
     expectedManifest: XtreamPerformanceManifest
 ): asserts input is XtreamControlState {
+    let seen = '?';
     try {
         const state = parseXtreamControlState(input);
+        seen = state.occurrences
+            .map(({ action, count }) => `${action}=${count}`)
+            .join(',');
         assertPreparedState(state, expectedManifest);
         assertXtreamScenarioObservations(scenarioId, state);
-    } catch {
-        throw new Error('invalid Xtream mock observations');
+    } catch (error) {
+        // The check and the provider actions in their order of arrival: no
+        // credential or response body, only what drifted.
+        const reason = error instanceof Error ? error.message : 'unreadable';
+        throw new Error(
+            `invalid Xtream mock observations: ${reason} | seen ${seen}`
+        );
     }
 }
 

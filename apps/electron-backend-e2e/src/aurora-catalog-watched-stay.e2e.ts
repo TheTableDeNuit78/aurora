@@ -169,8 +169,22 @@ test.describe('Aurora: no « Masquer les vus » in Films and Series', () => {
                 password: 'minimal',
             });
             await waitForXtreamWorkspaceReady(page);
+            // The Films grid can stay on screen a moment after the click (the
+            // e2e of 30 Nov 2026 read its titles as the series'): wait for the
+            // series' own cards, which are other titles.
+            const before = await titles();
             await page.getByTestId('bar-tab-series').click();
-            await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+            await expect
+                .poll(
+                    async () => {
+                        const now = await titles();
+                        return (
+                            now.length > 1 && now.join('|') !== before.join('|')
+                        );
+                    },
+                    { timeout: 30_000 }
+                )
+                .toBe(true);
             const total = await cards.count();
             expect(total).toBeGreaterThan(1);
             const names = await titles();

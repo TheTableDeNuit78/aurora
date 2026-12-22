@@ -561,75 +561,32 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsDownloads).toBe(true);
     });
 
-    it('gates recordings separately from the downloads allowlist', () => {
+    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+    // supprimer »): recordings left the app, and with them the two gates
+    // only the recordings service read. A preload that still carries the
+    // whole recordings bridge opens nothing, and downloads keep their own
+    // all-or-nothing allowlist, which never counted recordings.
+    it('has no recordings gate left, whatever the preload carries', () => {
         testWindow.electron = {
             recordingsGetList: jest.fn(),
+            recordingsGet: jest.fn(),
+            recordingsStop: jest.fn(),
+            recordingsRemove: jest.fn(),
+            recordingsUpdatePrograms: jest.fn(),
+            recordingsRevealFile: jest.fn(),
+            recordingsPlayFile: jest.fn(),
+            onRecordingsUpdate: jest.fn(),
+            recordingsSchedule: jest.fn(),
+            recordingsGetScheduled: jest.fn(),
+            recordingsCancelScheduled: jest.fn(),
         };
 
         const service = new RuntimeCapabilitiesService();
 
         expect(service.isElectron).toBe(true);
-        expect(service.supportsRecordings).toBe(false);
-
-        testWindow.electron = {
-            recordingsGetList: jest.fn(),
-            recordingsGet: jest.fn(),
-            recordingsStop: jest.fn(),
-            recordingsRemove: jest.fn(),
-            recordingsUpdatePrograms: jest.fn(),
-            recordingsRevealFile: jest.fn(),
-            recordingsPlayFile: jest.fn(),
-        };
-
-        expect(service.supportsRecordings).toBe(false);
-
-        testWindow.electron = {
-            ...testWindow.electron,
-            onRecordingsUpdate: jest.fn(),
-        };
-
-        expect(service.supportsRecordings).toBe(true);
-        // An older build without the recordings bridge keeps the download
-        // manager: the downloads allowlist is untouched by recordings.
+        expect('supportsRecordings' in service).toBe(false);
+        expect('supportsScheduledRecordings' in service).toBe(false);
         expect(service.supportsDownloads).toBe(false);
-    });
-
-    it('gates guide-scheduled recordings on their three methods and on recordings', () => {
-        const recordings = {
-            recordingsGetList: jest.fn(),
-            recordingsGet: jest.fn(),
-            recordingsStop: jest.fn(),
-            recordingsRemove: jest.fn(),
-            recordingsUpdatePrograms: jest.fn(),
-            recordingsRevealFile: jest.fn(),
-            recordingsPlayFile: jest.fn(),
-            onRecordingsUpdate: jest.fn(),
-        };
-        const scheduling = {
-            recordingsSchedule: jest.fn(),
-            recordingsGetScheduled: jest.fn(),
-            recordingsCancelScheduled: jest.fn(),
-        };
-        const service = new RuntimeCapabilitiesService();
-
-        // A build with recordings but no scheduler keeps its recordings.
-        testWindow.electron = { ...recordings };
-        expect(service.supportsRecordings).toBe(true);
-        expect(service.supportsScheduledRecordings).toBe(false);
-
-        testWindow.electron = {
-            ...recordings,
-            recordingsSchedule: jest.fn(),
-            recordingsGetScheduled: jest.fn(),
-        };
-        expect(service.supportsScheduledRecordings).toBe(false);
-
-        // Without the recordings list, nothing would show what it captured.
-        testWindow.electron = { ...scheduling };
-        expect(service.supportsScheduledRecordings).toBe(false);
-
-        testWindow.electron = { ...recordings, ...scheduling };
-        expect(service.supportsScheduledRecordings).toBe(true);
     });
 
     it('requires both desktop file-save preload methods', () => {

@@ -117,7 +117,6 @@ describe('WorkspaceBarService', () => {
             'favorites',
             'downloads',
             'history',
-            'recordings',
             'm3u',
             'accounts',
         ]);
@@ -131,7 +130,9 @@ describe('WorkspaceBarService', () => {
         ['/workspace/global-favorites', 'favorites'],
         ['/workspace/global-recent', 'history'],
         ['/workspace/downloads', 'downloads'],
-        ['/workspace/downloads?filter=recording', 'recordings'],
+        // C125: the gone recordings' old address stays under « Téléchargements »,
+        // like the Films and Séries chips of the page.
+        ['/workspace/downloads?filter=recording', 'downloads'],
         // R3c: no « Bibliothèque » tab left; its old address opens « Sur le
         // disque », a tab of « Téléchargements ».
         ['/workspace/downloads?view=library', 'downloads'],
@@ -157,9 +158,9 @@ describe('WorkspaceBarService', () => {
     });
 
     it('opens a screen by its path and query', () => {
-        service.open('recordings');
+        service.open('downloads');
         expect(navigate).toHaveBeenCalledWith(['/workspace/downloads'], {
-            queryParams: { filter: 'recording' },
+            queryParams: undefined,
         });
         service.open('movies');
         expect(navigate).toHaveBeenLastCalledWith(

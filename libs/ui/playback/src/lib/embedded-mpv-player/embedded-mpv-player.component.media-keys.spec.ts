@@ -38,7 +38,6 @@ const SESSION: EmbeddedMpvSession = {
     selectedSubtitleTrackId: null,
     playbackSpeed: 1,
     aspectOverride: 'no',
-    recording: { active: false },
     startedAt: '2026-07-16T10:00:00Z',
     updatedAt: '2026-07-16T10:00:00Z',
 };
@@ -110,7 +109,6 @@ describe('EmbeddedMpvPlayerComponent — the media keys (idea 38, part B)', () =
                 playbackSpeed: true,
                 aspectOverride: true,
                 screenshot: true,
-                recording: true,
             },
         });
         // The desktop bridge comes once the player is built: its controller

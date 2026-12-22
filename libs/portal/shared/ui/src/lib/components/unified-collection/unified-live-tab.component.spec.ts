@@ -344,7 +344,7 @@ describe('UnifiedLiveTabComponent', () => {
         subscription.unsubscribe();
     });
 
-    it('snapshots the recording-start programme in the provider clock under a display offset', async () => {
+    it('hands the inline player no recording snapshot, even with a programme on air (C125)', async () => {
         portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
         const item = buildLiveItem('m3u');
         const providerNow = buildCurrentProgram('Provider Now');
@@ -393,18 +393,21 @@ describe('UnifiedLiveTabComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
-        expect(component.recordingMetadata()?.currentProgram?.title).toBe(
-            'Provider Now'
+        // The player is on screen with its programme known…
+        const player = fixture.debugElement.query(
+            By.directive(StubWebPlayerViewComponent)
         );
-
-        // The guide runs an hour ahead: the recording must be filed under the
-        // programme really on air, which the provider lists as an hour ago.
-        epgOffsetMinutes.set(60);
-        fixture.detectChanges();
-
-        expect(component.recordingMetadata()?.currentProgram?.title).toBe(
-            'Really On Air'
-        );
+        expect(player).not.toBeNull();
+        expect(component.timelinePrograms().map((p) => p.title)).toEqual([
+            'Really On Air',
+            'Provider Now',
+        ]);
+        // …and nothing records it any more: the host keeps no snapshot, no
+        // stop handler, and (its stub lacking the inputs) binds neither.
+        expect('recordingMetadata' in component).toBe(false);
+        expect('onRecordingStopped' in component).toBe(false);
+        expect('recordingMetadata' in player.componentInstance).toBe(false);
+        expect('recordingStopped' in player.componentInstance).toBe(false);
     });
 
     it('renders inline M3U EPG in the timeline with shared date navigation', async () => {

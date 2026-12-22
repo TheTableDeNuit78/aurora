@@ -94,8 +94,22 @@ function assertPhases(value: unknown, scenarioId: unknown): void {
         invalid();
     }
     const background = scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI;
-    const restores =
+    // R5: the update in place (refresh, background) deletes nothing, so no
+    // scenario restores user data any more, and it marks no phase: only its
+    // total and its store-to-paint are measured (`attributeUpdateInPlace`).
+    const updatesInPlace =
         background || scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE;
+    if (
+        updatesInPlace &&
+        XTREAM_PHASE_NUMBER_KEYS.some(
+            (key) =>
+                key !== 'totalMs' &&
+                key !== 'angularRenderingMs' &&
+                value[key] !== 0
+        )
+    ) {
+        invalid();
+    }
     if (
         (value['totalMs'] as number) <= 0 ||
         (value['angularRenderingMs'] as number) <= 0 ||
@@ -108,9 +122,7 @@ function assertPhases(value: unknown, scenarioId: unknown): void {
             XTREAM_STRUCTURED_CLONE_ATTRIBUTION.SELECTED_IPC_PROXY ||
         value['restoreUserDataMs'] !== null ||
         value['restoreUserDataReason'] !==
-            (restores
-                ? XTREAM_NOT_APPLICABLE.RESTORE_NO_USER_DATA
-                : XTREAM_NOT_APPLICABLE.RESTORE_NOT_INVOKED) ||
+            XTREAM_NOT_APPLICABLE.RESTORE_NOT_INVOKED ||
         value['backgroundSearchMarkerMs'] !== null ||
         value['backgroundSearchMarkerReason'] !==
             (background ? XTREAM_NOT_APPLICABLE.SOURCES_SEARCH_MARKER : null) ||

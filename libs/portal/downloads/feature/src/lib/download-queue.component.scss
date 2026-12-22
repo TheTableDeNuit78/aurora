@@ -213,7 +213,7 @@
     margin-left: auto;
 }
 
-// `.btn.small`, shared with the Recordings rows.
+// `.btn.small` of the old Aurora (`_downloads-buttons.scss`).
 .download-queue__btn {
     @include downloads-buttons.small;
 }

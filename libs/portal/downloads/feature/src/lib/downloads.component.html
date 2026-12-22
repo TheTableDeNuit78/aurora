@@ -1,15 +1,11 @@
 <section class="downloads" aria-labelledby="downloads-title">
-    <!-- The old Aurora's `PageHeader`: the title alone on the left;
-         « Enregistrements » on its own tab (T17), with nothing else. -->
+    <!-- The old Aurora's `PageHeader`: the title alone on the left. -->
     <header class="downloads__header" data-test-id="downloads-header">
         <h1 id="downloads-title" class="downloads__title">
-            {{
-                (recordingsView() ? 'DOWNLOADS.RECORDINGS' : 'DOWNLOADS.TITLE')
-                    | translate
-            }}
+            {{ 'DOWNLOADS.TITLE' | translate }}
         </h1>
 
-        @if (isAvailable() && !recordingsView()) {
+        @if (isAvailable()) {
             <div class="downloads__header-actions">
                 <!-- C200 b: the page's own field while the bar's
                      magnifier looks through the whole account; « Sur le
@@ -79,7 +75,7 @@
         }
     </header>
 
-    @if (isAvailable() && !recordingsView()) {
+    @if (isAvailable()) {
         <!-- C205 b: one « Téléchargements », two tabs; the Library page is
              « Sur le disque » now (C215 a). -->
         <div
@@ -133,7 +129,7 @@
         </div>
     }
 
-    @if (diskTab() && isAvailable() && !recordingsView()) {
+    @if (diskTab() && isAvailable()) {
         <app-download-disk-tab
             [entities]="model().disk"
             [loaded]="libraryLoaded()"
@@ -150,14 +146,12 @@
             class="downloads__panel"
             id="downloads-panel-active"
             data-test-id="downloads-panel-active"
-            [attr.role]="isAvailable() && !recordingsView() ? 'tabpanel' : null"
+            [attr.role]="isAvailable() ? 'tabpanel' : null"
             [attr.aria-labelledby]="
-                isAvailable() && !recordingsView()
-                    ? 'downloads-tab-active'
-                    : null
+                isAvailable() ? 'downloads-tab-active' : null
             "
         >
-            @if (isAvailable() && !recordingsView()) {
+            @if (isAvailable()) {
                 <app-download-throughput-panel
                     class="downloads__throughput"
                     [snapshot]="throughput()"
@@ -172,7 +166,6 @@
 
             @if (
                 isAvailable() &&
-                !recordingsView() &&
                 playlistsLoaded() &&
                 (!hasNoPlaylists() || hasScopedDownloads())
             ) {
@@ -272,8 +265,6 @@
                         (primaryActionClicked)="addPlaylist()"
                         (secondaryActionClicked)="goToSources()"
                     />
-                } @else if (showRecordingsEmpty()) {
-                    <app-recordings-empty [folder]="recordingFolder()" />
                 } @else if (!hasScopedDownloads()) {
                     <!-- The old Aurora's `.state`: one line, centred. -->
                     <div
@@ -282,7 +273,7 @@
                     >
                         {{ 'DOWNLOADS.EMPTY' | translate }}
                     </div>
-                } @else if (!recordingsView() && !hasScopedActive()) {
+                } @else if (!hasScopedActive()) {
                     <!-- Nothing running nor to look at: the files are in
                          « Sur le disque », one click away. -->
                     <div
@@ -309,23 +300,7 @@
                             {{ 'DOWNLOADS.NO_FILTER_MATCH_HINT' | translate }}
                         </p>
                     </div>
-                } @else if (recordingsView()) {
-                    <!-- The old Aurora's one column of recordings, newest
-                         first. -->
-                    <app-recording-list
-                        [model]="recordingModel()"
-                        [pendingIds]="recordingPendingIds()"
-                        (itemAction)="runRecordingAction($event)"
-                        (openRequested)="openRecordingDetail($event)"
-                    />
                 } @else {
-                    <app-recording-queue
-                        [activeItems]="recordingModel().active"
-                        [attentionItems]="recordingModel().attention"
-                        [pendingIds]="recordingPendingIds()"
-                        (itemAction)="runRecordingAction($event)"
-                        (openRequested)="openRecordingDetail($event)"
-                    />
                     <!-- « En cours (N) » then « Historique »: what failed,
                          was canceled or left the disk; the files on the
                          disk are in « Sur le disque ». -->
@@ -337,12 +312,6 @@
                         (itemAction)="runAction($event)"
                         (openRequested)="openInLibrary($event)"
                         (offlineRequested)="openOfflineDetail($event)"
-                    />
-                    <app-recording-library
-                        [items]="recordingModel().library"
-                        [pendingIds]="recordingPendingIds()"
-                        (itemAction)="runRecordingAction($event)"
-                        (openRequested)="openRecordingDetail($event)"
                     />
                 }
             </main>

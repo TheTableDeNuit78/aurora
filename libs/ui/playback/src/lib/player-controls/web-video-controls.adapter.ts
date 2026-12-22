@@ -160,7 +160,6 @@ export class WebVideoControlsAdapter implements PlayerController {
             subtitleStyle: typeof this.opts.setSubtitleStyle === 'function',
             qualityLevels: hasQualityLevels,
             aspectRatio: false,
-            recording: false,
             pictureInPicture: pictureInPicture.supported,
             seriesNavigation: !isLive && this.seriesNavigation() !== null,
             // The element always knows its own size and frame counters.
@@ -219,7 +218,6 @@ export class WebVideoControlsAdapter implements PlayerController {
             speedPresets: DEFAULT_SPEED_PRESETS,
             aspectRatio: 'no',
             aspectPresets: DEFAULT_ASPECT_PRESETS,
-            recording: { active: false, elapsedSeconds: 0, message: null },
             pictureInPictureActive: pictureInPicture.active,
             canPictureInPicture: pictureInPicture.canToggle,
             canPreviousEpisode:
@@ -290,7 +288,6 @@ export class WebVideoControlsAdapter implements PlayerController {
             ),
         setPlaybackSpeed: (speed) => applyVideoSpeed(this.video, speed),
         setAspectRatio: () => undefined,
-        toggleRecording: () => undefined,
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
         goToLive: (behindSeconds) => {
             if (this.video && readVideoIsLive(this.video, this.opts)) {

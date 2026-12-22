@@ -238,7 +238,6 @@ export class WorkspaceShellRouteStateService {
                 supportsDownloads: this.runtime.supportsDownloads,
                 workspace: true,
             }).primary,
-            context.provider,
             (key, params) => this.translateText(key, params)
         );
     });
@@ -257,7 +256,6 @@ export class WorkspaceShellRouteStateService {
                 supportsDownloads: this.runtime.supportsDownloads,
                 workspace: true,
             }).secondary.filter((link) => link.section !== 'downloads'),
-            context.provider,
             (key, params) => this.translateText(key, params)
         );
     });

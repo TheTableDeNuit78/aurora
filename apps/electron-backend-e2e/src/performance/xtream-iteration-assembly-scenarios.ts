@@ -100,11 +100,11 @@ function backgroundMetrics(
         operation.active ||
         operation.terminalStatus !== 'completed' ||
         operation.terminalEpochMs === null ||
-        background.operation !== 'delete-xtream-content' ||
+        background.operation !== 'xtream-update' ||
         operation.operation !== background.operation ||
-        operation.operationId !== background.operationId ||
-        operation.playlistId !== background.playlistId ||
         operation.startedEpochMs > background.startedEpochMs ||
+        // The actions all end while the update still runs.
+        background.completedEpochMs > operation.terminalEpochMs ||
         operation.terminalEpochMs > input.terminal.terminalEpochMs ||
         background.completedEpochMs > input.terminal.terminalEpochMs ||
         input.renderer.probe.uiPaintedEpochMs === null ||
@@ -112,18 +112,29 @@ function backgroundMetrics(
     ) {
         invalid();
     }
+    // R5 (C216 a): the update in place — the main process syncs each ticked
+    // type in turn, for one playlist, with no operation ID
+    // (xtream-catalog-update.ts). The actions start before its last write ends
+    // and nothing empties the catalog meanwhile.
     const requests = input.main.requests.filter(
-        ({ operation: candidate }) => candidate === 'DB_DELETE_XTREAM_CONTENT'
+        ({ operation: candidate }) => candidate === 'DB_SYNC_XTREAM_CATALOG'
     );
-    const request = requests[0];
+    const request = requests.at(-1);
     if (
-        requests.length !== 1 ||
+        requests.length === 0 ||
         !request ||
-        request.operationId !== background.operationId ||
-        request.playlistId !== background.playlistId ||
-        request.workStartedEpochMs === null ||
+        request.playlistId === null ||
+        requests.some(
+            ({ playlistId, workEndedEpochMs, workStartedEpochMs }) =>
+                playlistId !== request.playlistId ||
+                workStartedEpochMs === null ||
+                workEndedEpochMs === null
+        ) ||
+        input.main.requests.some(
+            ({ operation: candidate }) =>
+                candidate === 'DB_DELETE_XTREAM_CONTENT'
+        ) ||
         request.workEndedEpochMs === null ||
-        background.startedEpochMs < request.workStartedEpochMs ||
         background.startedEpochMs > request.workEndedEpochMs ||
         request.workEndedEpochMs > input.terminal.terminalEpochMs
     ) {

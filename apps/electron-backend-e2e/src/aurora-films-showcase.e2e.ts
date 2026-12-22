@@ -262,12 +262,17 @@ test.describe("Films as the old Aurora's", () => {
             await page.keyboard.press('Escape');
             await expect(dialog).toBeHidden();
 
-            // "Refresh" asks first, as the command palette's does.
+            // "Refresh" updates the catalog in place since R5 (1f4054351,
+            // C207 b): no question, the same page. aurora-refresh-stays.e2e.ts
+            // proves the rest (no empty grid, the catalog kept whole).
             await expect(refresh).toBeEnabled();
+            const before = page.url();
             await refresh.click();
-            await expect(dialog).toBeVisible();
-            await page.keyboard.press('Escape');
-            await expect(dialog).toBeHidden();
+            await expect(
+                page.locator('.mat-mdc-snack-bar-label').last()
+            ).toContainText('is up to date.', { timeout: 30_000 });
+            await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+            expect(page.url()).toBe(before);
         } finally {
             await closeElectronApp(app);
         }

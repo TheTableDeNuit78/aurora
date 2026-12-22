@@ -9,8 +9,6 @@ import { type PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import { EpgProgramActivationEvent } from '@iptvnator/ui/epg';
 import {
     EpgProgram,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
     ResolvedPortalPlayback,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
@@ -104,7 +102,5 @@ export class StubWebPlayerViewComponent {
     readonly playback = input<ResolvedPortalPlayback | null>(null);
     readonly playerOverride = input<VideoPlayer | null>(null);
     readonly timelineSegments = input<unknown>(null);
-    readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
     readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
-    readonly recordingStopped = output<RecordingStoppedEvent>();
 }

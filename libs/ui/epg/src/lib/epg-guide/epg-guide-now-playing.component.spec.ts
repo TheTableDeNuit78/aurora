@@ -463,54 +463,43 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
         );
     });
 
-    it('programs a recording from the sheet, or says « Programmé » with a way to cancel it', () => {
+    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+    // supprimer »): the recordings left Aurora, so the sheet beside the image
+    // offers no recording action, even when old data still asks for one.
+    it('offers no recording action on the sheet, to come or on air', () => {
         const { component, host, fixture, sheet } = playing();
         component.setTallSheet(true);
-        const seen: unknown[] = [];
         const buttons = () =>
             Array.from(
                 host.querySelectorAll<HTMLButtonElement>(
                     '.now-playing__actions button'
                 )
             );
-        sheet
-            .open(
-                picked(120, 180, {
-                    primaryAction: null,
-                    recording: 'schedule',
-                }),
-                []
-            )
-            .subscribe((action) => seen.push(action));
-        fixture.detectChanges();
-        expect(buttons().map(words)).toEqual([
-            'EPG.GUIDE.SCHEDULE_RECORDING',
-            'EPG.GUIDE.CLOSE_DETAILS Esc',
-        ]);
-        expect(
-            buttons()[0].querySelector('.now-playing__rec-dot')
-        ).not.toBeNull();
-        expect(
-            host.querySelector('[data-testid="recording-scheduled"]')
-        ).toBeNull();
-        buttons()[0].click();
-        expect(seen).toEqual(['schedule-recording']);
-        expect(sheet.entry()).toBeNull();
+        const oldData = (recording: string, extra: object = {}) =>
+            ({ recording, ...extra }) as unknown as Partial<EpgItemDialogData>;
 
         sheet
-            .open(picked(-15, 75, { recording: 'scheduled' }), [])
-            .subscribe((action) => seen.push(action));
+            .open(
+                picked(120, 180, oldData('schedule', { primaryAction: null })),
+                []
+            )
+            .subscribe();
         fixture.detectChanges();
-        expect(
-            text(host.querySelector('[data-testid="recording-scheduled"]'))
-        ).toBe('EPG.GUIDE.SCHEDULED_TAG');
+        expect(buttons().map(words)).toEqual(['EPG.GUIDE.CLOSE_DETAILS Esc']);
+
+        sheet.open(picked(-15, 75, oldData('scheduled')), []).subscribe();
+        fixture.detectChanges();
         expect(buttons().map(words)).toEqual([
             'EPG.GUIDE.WATCH_CHANNEL {"channel":"Nova Info"}',
-            'EPG.GUIDE.CANCEL_RECORDING',
             'EPG.GUIDE.CLOSE_DETAILS Esc',
         ]);
-        buttons()[1].click();
-        expect(seen).toEqual(['schedule-recording', 'cancel-recording']);
+        expect(
+            host.querySelector(
+                '[data-testid="schedule-recording"], [data-testid="recording-scheduled"], [data-testid="cancel-recording"], .now-playing__rec-dot, .now-playing__scheduled'
+            )
+        ).toBeNull();
+        expect(host.textContent).not.toContain('RECORDING');
+        expect(host.textContent).not.toContain('SCHEDULED_TAG');
     });
 
     it('says the day of a programme that is not on today', () => {

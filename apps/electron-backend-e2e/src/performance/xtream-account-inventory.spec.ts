@@ -6,7 +6,10 @@ import {
     type XtreamScenarioId,
 } from './xtream-benchmark-contract';
 import { attributeXtreamPhases } from './xtream-phase-attribution';
-import { scenarioCapture } from './xtream-phase-attribution.fixtures';
+import {
+    scenarioCapture,
+    XTREAM_FIXTURE_UPDATE_STORE_TO_PAINT_MS,
+} from './xtream-phase-attribution.fixtures';
 import {
     expectedXtreamIpc,
     expectedXtreamPhases,
@@ -14,20 +17,23 @@ import {
     XTREAM_PHASE_SEMANTIC_TYPE as SEMANTIC,
 } from './xtream-phase-inventory';
 
+// Aurora's import reads the account a third time (its poster, C184; real
+// smoke of 30 Nov 2026); R5's update in place (C216 a) runs in the main
+// process and calls the provider through no renderer IPC.
 const EXPECTED_PROVIDER_CALLS: Readonly<Record<XtreamScenarioId, number>> = {
-    [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE]: 8,
-    [XTREAM_SCENARIO_ID.REFRESH_LARGE]: 8,
+    [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE]: 9,
+    [XTREAM_SCENARIO_ID.REFRESH_LARGE]: 0,
     [XTREAM_SCENARIO_ID.DELETE_LARGE]: 0,
     [XTREAM_SCENARIO_ID.CANCEL_IMPORT]: 6,
-    [XTREAM_SCENARIO_ID.BACKGROUND_UI]: 8,
+    [XTREAM_SCENARIO_ID.BACKGROUND_UI]: 0,
 };
 
 const EXPECTED_ACCOUNT_CALLS: Readonly<Record<XtreamScenarioId, number>> = {
-    [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE]: 2,
-    [XTREAM_SCENARIO_ID.REFRESH_LARGE]: 2,
+    [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE]: 3,
+    [XTREAM_SCENARIO_ID.REFRESH_LARGE]: 0,
     [XTREAM_SCENARIO_ID.DELETE_LARGE]: 0,
     [XTREAM_SCENARIO_ID.CANCEL_IMPORT]: 2,
-    [XTREAM_SCENARIO_ID.BACKGROUND_UI]: 2,
+    [XTREAM_SCENARIO_ID.BACKGROUND_UI]: 0,
 };
 
 describe('Xtream account phase inventory', () => {
@@ -36,7 +42,7 @@ describe('Xtream account phase inventory', () => {
             const providerCalls = EXPECTED_PROVIDER_CALLS[scenarioId];
             assert.equal(
                 expectedXtreamPhases(scenarioId).get(PHASE.NETWORK_TOTAL)
-                    ?.occurrences,
+                    ?.occurrences ?? 0,
                 providerCalls
             );
             assert.equal(
@@ -57,7 +63,12 @@ describe('Xtream account phase inventory', () => {
                     semanticType === SEMANTIC.ACCOUNT
             );
             assert.equal(accounts.length, EXPECTED_ACCOUNT_CALLS[scenarioId]);
-            assert.doesNotThrow(() => attributeXtreamPhases(capture));
+            assert.doesNotThrow(() =>
+                attributeXtreamPhases(
+                    capture,
+                    XTREAM_FIXTURE_UPDATE_STORE_TO_PAINT_MS
+                )
+            );
         }
     });
 

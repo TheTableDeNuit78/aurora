@@ -113,46 +113,45 @@ describe('EpgItemDescriptionComponent', () => {
         ).toBeNull();
     });
 
-    it("offers « Programmer l'enregistrement », or « Programmé » and its cancel, as the guide asks", () => {
+    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+    // supprimer »): the recordings left Aurora, so the programme dialog offers
+    // neither « Programmer l'enregistrement » nor « Programmé », whatever the
+    // data still says, on air or to come.
+    it('offers no recording action, even when old dialog data asks for one', () => {
         const view = fixture.debugElement.injector.get(ChangeDetectorRef);
-        const show = (recording: 'schedule' | 'scheduled' | null) => {
-            Object.assign(component.dialogData, { recording });
-            view.markForCheck();
-            fixture.detectChanges();
-        };
-        const element = (id: string): HTMLElement | null =>
-            fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
-        const closesWith = (id: string) =>
-            fixture.debugElement
-                .query(By.css(`[data-testid="${id}"]`))
-                .injector.get(MatDialogClose).dialogResult;
+        const recordingTexts = [
+            'EPG.GUIDE.SCHEDULE_RECORDING',
+            'EPG.GUIDE.SCHEDULED_TAG',
+            'EPG.GUIDE.CANCEL_RECORDING',
+        ];
+        for (const recording of ['schedule', 'scheduled']) {
+            for (const primaryAction of ['live', null] as const) {
+                Object.assign(component.dialogData, {
+                    recording,
+                    primaryAction,
+                });
+                component.primaryAction = primaryAction;
+                view.markForCheck();
+                fixture.detectChanges();
 
-        expect(element('schedule-recording')).toBeNull();
-        expect(element('recording-scheduled')).toBeNull();
-
-        show('schedule');
-        expect(element('schedule-recording')?.textContent).toContain(
-            'EPG.GUIDE.SCHEDULE_RECORDING'
-        );
-        expect(
-            element('schedule-recording')?.querySelector('.epg-dialog__rec-dot')
-        ).toBeTruthy();
-        expect(closesWith('schedule-recording')).toBe('schedule-recording');
-        expect(element('cancel-recording')).toBeNull();
-
-        show('scheduled');
-        expect(element('schedule-recording')).toBeNull();
-        expect(element('recording-scheduled')?.textContent).toContain(
-            'EPG.GUIDE.SCHEDULED_TAG'
-        );
-        expect(element('cancel-recording')?.textContent).toContain(
-            'EPG.GUIDE.CANCEL_RECORDING'
-        );
-        expect(closesWith('cancel-recording')).toBe('cancel-recording');
-
-        show(null);
-        expect(element('recording-scheduled')).toBeNull();
-        expect(element('cancel-recording')).toBeNull();
+                const root: HTMLElement = fixture.nativeElement;
+                expect(
+                    root.querySelector(
+                        '[data-testid="schedule-recording"], [data-testid="recording-scheduled"], [data-testid="cancel-recording"], .epg-dialog__rec-dot, .epg-dialog__scheduled'
+                    )
+                ).toBeNull();
+                for (const text of recordingTexts) {
+                    expect(root.textContent).not.toContain(text);
+                }
+                const results = fixture.debugElement
+                    .queryAll(By.directive(MatDialogClose))
+                    .map((button) =>
+                        String(button.injector.get(MatDialogClose).dialogResult)
+                    );
+                expect(results).not.toContain('schedule-recording');
+                expect(results).not.toContain('cancel-recording');
+            }
+        }
     });
 
     // Idea 17 (CHOISIES.md:82; window 4's request, 22 Nov 2026 at 19:17).

@@ -67,13 +67,13 @@ test('@downloads @electron draws the Downloads page like the old Aurora', async 
             'aria-selected',
             'true'
         );
-        // Each tab counts what it lists: « En cours », its four rows and the
-        // two recordings seeded with them; « Sur le disque », its three files.
+        // Each tab counts what it lists: « En cours », its four rows (the
+        // recordings left Aurora: C125); « Sur le disque », its three files.
         await expect(
             page
                 .getByTestId('downloads-tab-active')
                 .locator('.downloads__tab-count')
-        ).toHaveText('6');
+        ).toHaveText('4');
         await expect(
             page
                 .getByTestId('downloads-tab-disk')

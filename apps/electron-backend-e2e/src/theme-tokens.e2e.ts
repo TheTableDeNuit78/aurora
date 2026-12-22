@@ -6,6 +6,7 @@ import {
     launchElectronApp,
     openSettings,
     openSettingsSection,
+    setSwitch,
     test,
 } from './electron-test-fixtures';
 import { applyTheme } from './theme-contrast';
@@ -198,10 +199,15 @@ test.describe('Theme tokens', () => {
                 // A floated label inherits the field's text size and renders
                 // at 75% of it; it must stay legible. The settings selects
                 // have no floating label any more (the row title names
-                // them): the recording folder field on Playback keeps one,
-                // and focusing it floats the label.
-                await openSettingsSection(page, 'playback');
-                await page.locator('#recordingFolder').focus();
+                // them): the TMDB key field keeps one, and focusing it floats
+                // the label. (The recording folder field that carried this
+                // check left Aurora with the recordings, C125.)
+                await openSettingsSection(page, 'tmdb');
+                await setSwitch(
+                    page.getByTestId('tmdb-enabled').getByRole('switch'),
+                    true
+                );
+                await page.getByTestId('tmdb-api-key').focus();
                 const floated = page
                     .locator('mat-form-field .mdc-floating-label--float-above')
                     .first();

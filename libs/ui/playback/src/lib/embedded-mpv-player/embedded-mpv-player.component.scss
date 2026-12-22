@@ -240,40 +240,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-.embedded-mpv-player__recording-status {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    color: var(--embedded-mpv-text-muted);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.embedded-mpv-player__recording-status mat-icon {
-    flex: 0 0 auto;
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-    color: var(--embedded-mpv-accent);
-}
-
-.embedded-mpv-player__recording-status span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.embedded-mpv-player__recording-status--active {
-    color: var(--app-live-color);
-    font-weight: 700;
-}
-
-.embedded-mpv-player__recording-status--active mat-icon {
-    color: var(--app-live-color);
-}
-
 .embedded-mpv-player__live-badge {
     display: inline-flex;
     align-items: center;
@@ -326,10 +292,6 @@
    cell; the strip keeps its fixed height so MPV bounds stay untouched. */
 .embedded-mpv-player__controls--panel {
     grid-template-columns: minmax(0, 1fr);
-}
-
-.embedded-mpv-player__record-button--active {
-    color: var(--app-live-color);
 }
 
 .embedded-mpv-player__slider {

@@ -140,6 +140,51 @@ describe('Xtream preload marker capture', () => {
         );
     });
 
+    it('tolerates the renderer clock lead measured at start, and no more', () => {
+        // Windows anchors each process's time origin on its own: the smokes
+        // of 30 Nov 2026 saw whole launches with the page ahead by > 1 ms.
+        const clock = { leadMs: 2.5, uncertaintyMs: 0.25 };
+        const capture = createXtreamIpcMarkerCapture(options);
+        capture.start(42, 90, clock);
+        assert.equal(
+            capture.acceptPreload(42, 100, marker({ sourceEpochMs: 103.7 })),
+            true
+        );
+        assert.equal(
+            capture.acceptPreload(
+                42,
+                110,
+                marker({
+                    boundary: 'end',
+                    outcome: 'success',
+                    sourceEpochMs: 112,
+                })
+            ),
+            true
+        );
+        const accepted = capture.stop();
+        assert.deepEqual(accepted.invalidReasons, []);
+        assert.equal(accepted.timeline[0]?.epochMs, 103.7);
+
+        const beyond = createXtreamIpcMarkerCapture(options);
+        beyond.start(42, 90, clock);
+        assert.equal(
+            beyond.acceptPreload(42, 100, marker({ sourceEpochMs: 103.75 })),
+            false
+        );
+        assert.deepEqual(beyond.stop().invalidReasons, [
+            'preload-marker-source-after-receipt',
+            'preload-marker-source-after-receipt-max:3.750ms;renderer-clock-lead:2.500±0.250ms',
+        ]);
+
+        const unmeasured = createXtreamIpcMarkerCapture(options);
+        unmeasured.start(42, 90, { leadMs: Number.NaN, uncertaintyMs: 0 });
+        assert.equal(
+            unmeasured.acceptPreload(42, 100, marker({ sourceEpochMs: 101.5 })),
+            false
+        );
+    });
+
     it('rejects delayed preload markers from a completed capture generation', () => {
         const capture = createXtreamIpcMarkerCapture(options);
         capture.start(42, 90);

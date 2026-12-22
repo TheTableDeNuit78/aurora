@@ -23,8 +23,9 @@ import {
 
 const LANGUE = 'iptvnator:preferred-language';
 const COMPTE = { username: 'marketing', password: 'marketing' };
-/** Les écrans de la barre en web, avec un compte Xtream (sans Bibliothèque,
- * Téléchargements ni Enregistrements : ceux-là vivent dans l'app de bureau).
+/** Les écrans de la barre en web, avec un compte Xtream (sans Téléchargements,
+ * qui vit dans l'app de bureau ; Bibliothèque et Enregistrements n'existent
+ * plus : R3c, C125).
  * Sans « Guide TV » : le guide n'a pas d'écran à lui, il vit dans « Direct »
  * (Hugo, 18 nov. 2026 à 02:34 : « sup guide tv en haut car il n'y a pas
  * d'ecrna dedie a lui »). */

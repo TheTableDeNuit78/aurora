@@ -79,6 +79,9 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
                 history().filter((item) => item.type !== 'live'),
             globalRecentLiveItems: () =>
                 history().filter((item) => item.type === 'live'),
+            globalFavoriteLiveItems: signal([]),
+            // R4: no Xtream account, so no channel asked in the background.
+            playlists: signal([]),
             continueWatchingItems: signal(options.continueWatching),
             getPlaybackPositionForItem: () => null,
             getRecentItemLink: () => ['/workspace'],

@@ -289,24 +289,6 @@
                             >
                         }
                     </div>
-                    @if (recordingStatusText(); as recordingStatus) {
-                        <div
-                            class="embedded-mpv-player__recording-status"
-                            [class.embedded-mpv-player__recording-status--active]="
-                                isRecording()
-                            "
-                            [attr.aria-live]="isRecording() ? 'off' : 'polite'"
-                        >
-                            <mat-icon
-                                [svgIcon]="
-                                    isRecording()
-                                        ? 'fiber_manual_record'
-                                        : 'check_circle'
-                                "
-                            />
-                            <span>{{ recordingStatus }}</span>
-                        </div>
-                    }
                 </div>
 
                 <div class="embedded-mpv-player__actions">
@@ -468,41 +450,6 @@
                             matTooltipPosition="above"
                         >
                             <mat-icon svgIcon="aspect_ratio" />
-                        </button>
-                    }
-
-                    @if (canRecord()) {
-                        <button
-                            mat-icon-button
-                            type="button"
-                            class="embedded-mpv-player__control-button embedded-mpv-player__record-button"
-                            [class.embedded-mpv-player__record-button--active]="
-                                isRecording()
-                            "
-                            [disabled]="isLoading()"
-                            (click)="toggleRecording()"
-                            [attr.aria-pressed]="isRecording()"
-                            [attr.aria-label]="
-                                (isRecording()
-                                    ? 'EMBEDDED_MPV.PLAYER.STOP_RECORDING'
-                                    : 'EMBEDDED_MPV.PLAYER.START_RECORDING'
-                                ) | translate
-                            "
-                            [matTooltip]="
-                                (isRecording()
-                                    ? 'EMBEDDED_MPV.PLAYER.STOP_RECORDING'
-                                    : 'EMBEDDED_MPV.PLAYER.START_RECORDING'
-                                ) | translate
-                            "
-                            matTooltipPosition="above"
-                        >
-                            <mat-icon
-                                [svgIcon]="
-                                    isRecording()
-                                        ? 'stop_circle'
-                                        : 'fiber_manual_record'
-                                "
-                            />
                         </button>
                     }
 

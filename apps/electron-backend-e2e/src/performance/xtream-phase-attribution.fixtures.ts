@@ -9,12 +9,24 @@ import {
     type XtreamFixtureInventoryBuilder as InventoryBuilder,
 } from './xtream-phase-attribution-fixture-builder';
 import {
+    expectedXtreamWorkerRequestInventory,
     XTREAM_SCENARIO_ID,
     type XtreamScenarioId,
 } from './xtream-benchmark-contract';
-import { XTREAM_PHASE_SEMANTIC_TYPE as SEMANTIC } from './xtream-phase-inventory';
+import {
+    XTREAM_PHASE_SEMANTIC_TYPE as SEMANTIC,
+    xtreamUpdatesInPlace,
+} from './xtream-phase-inventory';
 
 export { pair } from './xtream-phase-attribution-fixture-builder';
+
+/**
+ * The probe's store-to-paint the fixtures give an update in place (its
+ * capture runs from 100 to a paint just after the main process's worker
+ * requests): what the renderer measures, the attribution's only rendering
+ * figure for it.
+ */
+export const XTREAM_FIXTURE_UPDATE_STORE_TO_PAINT_MS = 2;
 
 const CATEGORY_COUNTS = [60, 20, 20] as const;
 const CONTENT_COUNTS = [60_000, 20_000, 20_000] as const;
@@ -64,45 +76,28 @@ export function scenarioCapture(
         );
     }
 
-    if (
-        scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
-        scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
-    ) {
-        builder.add(
-            PHASE.SQLITE_XTREAM_DELETE_COLLECT_USER_DATA,
-            'refresh-delete',
-            100_100
-        );
-        builder.add(
-            PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS,
-            'refresh-delete',
-            100_100
-        );
-        builder.add(PHASE.STORE_REFRESH_META, 'refresh-meta', 1);
-        addPlaylistRead(builder, 'refresh-effect');
-        addPlaylistUpsert(builder);
-        builder.addProvider('provider-account', SEMANTIC.ACCOUNT);
-        addImportFlow(builder);
-        addRouteHydration(builder);
-        return builder.capture(
-            scenarioId,
-            ipcInventory({
-                dbDeleteXtreamContent: 1,
-                dbGetAppPlaylist: 1,
-                dbGetCategories: 9,
-                dbGetContent: 9,
-                dbRestoreXtreamUserData: 1,
-                dbSaveCategories: 3,
-                dbSaveContent: 3,
-                dbUpsertAppPlaylist: 1,
-                xtreamRequest: 8,
-            })
-        );
+    if (xtreamUpdatesInPlace(scenarioId)) {
+        // R5: the update in place marks no phase and calls no provider IPC
+        // (real smoke s29 of 30 Nov 2026). The main process does its work
+        // before « … is up to date. » paints: request n of the worker
+        // fixture runs from 1 000 + 20 n to 1 000 + 20 n + 15
+        // (xtream-worker-request-evidence.fixtures.ts).
+        const requestCount = expectedXtreamWorkerRequestInventory(
+            scenarioId
+        ).reduce((total, { count }) => total + count, 0);
+        builder.advanceTo(1_000 + requestCount * 20 + 16);
+        return builder.capture(scenarioId, ipcInventory({}));
     }
 
     addPlaylistUpsert(builder);
     builder.addProvider('provider-account', SEMANTIC.ACCOUNT);
     builder.addProvider('provider-account-route', SEMANTIC.ACCOUNT);
+    // Aurora's import reads the account a third time (real smoke s27 of
+    // 30 Nov 2026), before any category; a cancelled import does not.
+    const fullImport = scenarioId !== XTREAM_SCENARIO_ID.CANCEL_IMPORT;
+    if (fullImport) {
+        builder.addProvider('provider-account-aurora', SEMANTIC.ACCOUNT);
+    }
     addCategories(builder);
     if (scenarioId === XTREAM_SCENARIO_ID.CANCEL_IMPORT) {
         builder.add(PHASE.STORE_PUBLISH_CATEGORIES, 'store-categories', 100);
@@ -182,7 +177,7 @@ export function scenarioCapture(
             dbSaveCategories: 3,
             dbSaveContent: 3,
             dbUpsertAppPlaylist: 1,
-            xtreamRequest: 8,
+            xtreamRequest: 9,
         })
     );
 }

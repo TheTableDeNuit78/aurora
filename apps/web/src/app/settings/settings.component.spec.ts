@@ -19,6 +19,7 @@ import {
 import { MockStore } from '@ngrx/store/testing';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
 import { SettingsComponent } from './settings.component';
+import { createSettingsFromFormValue } from './settings-form.utils';
 import {
     configureSettingsComponentTestBed,
     createElectronStub,
@@ -760,20 +761,42 @@ describe('SettingsComponent', () => {
             ).toBe(true);
         });
 
-        it('opens the playlist folder picker only when the desktop bridge offers one', async () => {
+        // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+        // supprimer »): the recordings left Aurora. No control, picker or
+        // saved value names a recording folder, even when an old desktop
+        // bridge still offers its picker.
+        it('offers no recording folder, even with a desktop folder picker', async () => {
             const selectFolder = jest.fn().mockResolvedValue('/tmp/recordings');
             window.electron = {
                 ...window.electron,
                 selectEmbeddedMpvRecordingFolder: selectFolder,
             } as unknown as typeof window.electron;
+            setSettingsSection('playback');
+            fixture.detectChanges();
+            await fixture.whenStable();
 
-            await component.selectRecordingFolder();
-
-            expect(selectFolder).toHaveBeenCalled();
-            expect(component.settingsForm.value.recordingFolder).toBe(
-                '/tmp/recordings'
+            expect(component.isDesktop).toBe(true);
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[data-setting-id="show-external-playback-bar"]'
+                )
+            ).not.toBeNull();
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[data-setting-id="recording-folder"], #recordingFolder'
+                )
+            ).toBeNull();
+            expect(component.settingsForm.contains('recordingFolder')).toBe(
+                false
             );
-            expect(component.settingsForm.dirty).toBe(true);
+            expect('selectRecordingFolder' in component).toBe(false);
+            expect(
+                createSettingsFromFormValue(
+                    component.settingsForm,
+                    APP_DEFAULT_SETTINGS
+                )
+            ).not.toHaveProperty('recordingFolder');
+            expect(selectFolder).not.toHaveBeenCalled();
         });
     });
 });

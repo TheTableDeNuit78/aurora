@@ -9,6 +9,7 @@ import {
     sameMaps,
     sameValues,
 } from './xtream-exact-schema';
+import { describeXtreamFailure } from './xtream-failure-description';
 import { pairXtreamPhaseEvents } from './xtream-phase-event-pairing';
 import {
     expectedXtreamIpc,
@@ -18,6 +19,7 @@ import {
     XTREAM_NORMALIZATION_PHASES,
     XTREAM_SQLITE_READ_PHASES,
     XTREAM_SQLITE_WRITE_PHASES,
+    xtreamUpdatesInPlace,
     type XtreamInventoryExpectation,
     type XtreamPhaseSemanticType,
 } from './xtream-phase-inventory';
@@ -112,8 +114,14 @@ export interface XtreamPhaseAttribution {
 const PHASE = XTREAM_ATTRIBUTION_PHASE;
 type PhaseSpan = XtreamTopologyPhaseSpan;
 
+/**
+ * `measuredStoreToPaintMs`: the renderer probe's store-to-paint, required by
+ * the update in place only (it marks no store phase to end it); the other
+ * scenarios end their store on their marked store phases.
+ */
 export function attributeXtreamPhases(
-    input: XtreamPhaseAttributionInput
+    input: XtreamPhaseAttributionInput,
+    measuredStoreToPaintMs?: number
 ): XtreamPhaseAttribution {
     try {
         input = snapshotXtreamPhaseInput(input);
@@ -121,17 +129,16 @@ export function attributeXtreamPhases(
         const spans = pairXtreamPhaseEvents(input);
         const expected = expectedXtreamPhases(input.scenarioId);
         assertInventory(spans, expected, input.scenarioId);
+        if (xtreamUpdatesInPlace(input.scenarioId)) {
+            assertNoBackgroundSearchMarker(input);
+            return attributeUpdateInPlace(input, measuredStoreToPaintMs);
+        }
         assertMainPhases(spans);
         assertXtreamPhaseTopology(input.scenarioId, spans);
         const store = spans.filter(({ phase }) => phase.startsWith('store.'));
         const storeEnd = Math.max(...store.map(({ endEpochMs }) => endEpochMs));
         if (input.uiPaintEpochMs < storeEnd) invalid();
-        if (
-            input.scenarioId === 'xtream-background-ui' &&
-            input.backgroundSearchMarkerObserved
-        ) {
-            throw new Error('unexpected background search marker');
-        }
+        assertNoBackgroundSearchMarker(input);
         const network = select(spans, PHASE.NETWORK_TOTAL);
         const json = select(spans, PHASE.JSON_TRANSFORM);
         const jsonById = new Map(
@@ -184,8 +191,69 @@ export function attributeXtreamPhases(
         ) {
             throw error;
         }
-        throw new Error('invalid Xtream phase capture');
+        throw new Error(
+            `invalid Xtream phase capture: ${describeXtreamFailure(error)}`
+        );
     }
+}
+
+function assertNoBackgroundSearchMarker(
+    input: XtreamPhaseAttributionInput
+): void {
+    if (
+        input.scenarioId === 'xtream-background-ui' &&
+        input.backgroundSearchMarkerObserved
+    ) {
+        throw new Error('unexpected background search marker');
+    }
+}
+
+/**
+ * The update in place marks no phase (`xtreamUpdatesInPlace`): its total and
+ * the probe's store-to-paint are measured; every other bucket sums the marked
+ * spans of its phase — there are none, so 0, never an estimate. Nothing is
+ * restored: the update deletes nothing.
+ */
+function attributeUpdateInPlace(
+    input: XtreamPhaseAttributionInput,
+    storeToPaintMs: number | undefined
+): XtreamPhaseAttribution {
+    const totalMs = input.terminalEpochMs - input.operationStartEpochMs;
+    if (
+        storeToPaintMs === undefined ||
+        !isFiniteNonNegative(storeToPaintMs) ||
+        storeToPaintMs <= 0 ||
+        storeToPaintMs > input.uiPaintEpochMs - input.operationStartEpochMs ||
+        totalMs <= 0
+    ) {
+        throw new Error('update in place: store-to-paint');
+    }
+    return {
+        totalMs,
+        dataAcquisitionMs: 0,
+        jsonParsingMs: 0,
+        normalizationMs: 0,
+        serializationMs: 0,
+        deserializationMs: 0,
+        structuredCloneProxyMs: assertIpcInventory(input),
+        sqliteReadMs: 0,
+        sqliteWriteMs: 0,
+        storeUpdateMs: 0,
+        angularRenderingMs: storeToPaintMs,
+        indexesMs: null,
+        indexesReason: XTREAM_PHASE_NA_REASON.SCHEMA_INDEXES_PRE_EXIST,
+        transactionCommitMs: null,
+        transactionCommitReason: XTREAM_PHASE_NA_REASON.COMMIT_INCLUDED_IN_WRITE,
+        structuredCloneAttribution:
+            'selected-ipc-proxy-includes-queueing-and-scheduling',
+        restoreUserDataMs: null,
+        restoreUserDataReason: XTREAM_PHASE_NA_REASON.NOT_INVOKED,
+        backgroundSearchMarkerMs: null,
+        backgroundSearchMarkerReason:
+            input.scenarioId === 'xtream-background-ui'
+                ? XTREAM_PHASE_NA_REASON.SOURCES_SEARCH_HAS_NO_XTREAM_MARKER
+                : null,
+    };
 }
 
 function assertInventory(
@@ -193,12 +261,25 @@ function assertInventory(
     expected: ReadonlyMap<string, XtreamInventoryExpectation>,
     scenarioId: XtreamScenarioId
 ): void {
-    if (spans.length !== sumExpectations(expected)) invalid();
+    // On a drift, the phases the app really emitted, by name and count only.
+    const drift = (): never => {
+        const seen = new Map<string, number>();
+        for (const { phase } of spans) {
+            seen.set(phase, (seen.get(phase) ?? 0) + 1);
+        }
+        throw new Error(
+            `phase inventory: seen ${[...seen]
+                .map(([phase, count]) => `${phase}=${count}`)
+                .sort()
+                .join(',')}`
+        );
+    };
+    if (spans.length !== sumExpectations(expected)) drift();
     for (const [phase, expectation] of expected) {
         const actual = select(spans, phase).sort(
             (left, right) => left.startEpochMs - right.startEpochMs
         );
-        if (actual.length !== expectation.occurrences) invalid();
+        if (actual.length !== expectation.occurrences) drift();
         if (
             expectation.itemCounts &&
             !matchesXtreamPhaseItemCounts(
@@ -210,7 +291,7 @@ function assertInventory(
             invalid();
         }
     }
-    if (spans.some(({ phase }) => !expected.has(phase))) invalid();
+    if (spans.some(({ phase }) => !expected.has(phase))) drift();
     if (scenarioId === 'xtream-cancel-import') {
         const counts = select(
             spans,
@@ -265,34 +346,12 @@ function assertIpcInventory(input: XtreamPhaseAttributionInput): number {
     const groups = new Map<string, XtreamIpcAttributionSpan[]>();
     let total = 0;
     for (const span of input.ipcSpans) {
-        if (
-            !isExactRecord(span, [
-                'boundary',
-                'correlationId',
-                'endEpochMs',
-                'ipcCallId',
-                'method',
-                'outcome',
-                'sourceEpochMs',
-                'startEpochMs',
-            ]) ||
-            !['request', 'response'].includes(span.boundary) ||
-            typeof span.correlationId !== 'string' ||
-            span.correlationId.length === 0 ||
-            typeof span.method !== 'string' ||
-            span.method.length === 0 ||
-            !['error', 'success'].includes(span.outcome) ||
-            !isFiniteNonNegative(span.startEpochMs) ||
-            !isFiniteNonNegative(span.endEpochMs) ||
-            !isPositiveSafeInteger(span.ipcCallId) ||
-            !isFiniteNonNegative(span.sourceEpochMs) ||
-            span.sourceEpochMs < input.operationStartEpochMs ||
-            span.sourceEpochMs > span.startEpochMs ||
-            span.startEpochMs < input.operationStartEpochMs ||
-            span.endEpochMs < span.startEpochMs ||
-            span.endEpochMs > input.terminalEpochMs
-        ) {
-            invalid();
+        const broken = brokenIpcSpanChecks(span, input);
+        if (broken.length > 0) {
+            // The method and the names of the checks it fails: never a payload.
+            throw new Error(
+                `ipc span ${String(span.method)} ${String(span.boundary)}: ${broken.join(',')}`
+            );
         }
         total += span.endEpochMs - span.startEpochMs;
         groups.set(span.correlationId, [
@@ -333,6 +392,59 @@ function assertIpcInventory(input: XtreamPhaseAttributionInput): number {
         invalid();
     if (!sameMaps(actual, expected)) invalid();
     return total;
+}
+
+function brokenIpcSpanChecks(
+    span: XtreamIpcAttributionSpan,
+    input: XtreamPhaseAttributionInput
+): readonly string[] {
+    const checks: readonly (readonly [string, () => boolean])[] = [
+        [
+            'shape',
+            () =>
+                !isExactRecord(span, [
+                    'boundary',
+                    'correlationId',
+                    'endEpochMs',
+                    'ipcCallId',
+                    'method',
+                    'outcome',
+                    'sourceEpochMs',
+                    'startEpochMs',
+                ]),
+        ],
+        ['boundary', () => !['request', 'response'].includes(span.boundary)],
+        [
+            'correlationId',
+            () =>
+                typeof span.correlationId !== 'string' ||
+                span.correlationId.length === 0,
+        ],
+        [
+            'method',
+            () => typeof span.method !== 'string' || span.method.length === 0,
+        ],
+        ['outcome', () => !['error', 'success'].includes(span.outcome)],
+        ['startEpochMs', () => !isFiniteNonNegative(span.startEpochMs)],
+        ['endEpochMs', () => !isFiniteNonNegative(span.endEpochMs)],
+        ['ipcCallId', () => !isPositiveSafeInteger(span.ipcCallId)],
+        ['sourceEpochMs', () => !isFiniteNonNegative(span.sourceEpochMs)],
+        [
+            'source<operation',
+            () => span.sourceEpochMs < input.operationStartEpochMs,
+        ],
+        ['source>start', () => span.sourceEpochMs > span.startEpochMs],
+        [
+            'start<operation',
+            () => span.startEpochMs < input.operationStartEpochMs,
+        ],
+        [
+            `end<start(${Number(span.startEpochMs) - Number(span.endEpochMs)}ms)`,
+            () => span.endEpochMs < span.startEpochMs,
+        ],
+        ['end>terminal', () => span.endEpochMs > input.terminalEpochMs],
+    ];
+    return checks.filter(([, isBroken]) => isBroken()).map(([name]) => name);
 }
 
 function assertEnvelope(input: XtreamPhaseAttributionInput): void {

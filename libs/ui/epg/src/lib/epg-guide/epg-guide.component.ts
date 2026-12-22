@@ -230,7 +230,6 @@ export class EpgGuideComponent implements OnDestroy {
         catchUp: () => this.catchUp,
         isChannelVisible: this.source.isChannelVisible?.bind(this.source),
         schedule: (row) => this.programsFor(row.id),
-        recordingTarget: (row) => this.source.recordingTarget?.(row) ?? null,
     });
 
     constructor() {

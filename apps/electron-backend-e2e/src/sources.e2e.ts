@@ -11,6 +11,7 @@ import {
     dragSourceBefore,
     expect,
     expectPlaylistUpdatedToast,
+    expectRefreshInPlace,
     expectSourceDialogValues,
     getVisibleSourceTitles,
     goToDashboard,
@@ -184,16 +185,16 @@ test.describe('Electron Sources View', () => {
                 title
             );
             expect(saved?.serverUrl).toBe(liveFormatMock);
-            await refreshSource(page, title, { confirm: true });
-            // Xtream refresh leaves Sources to re-import the catalog.
-            await waitForXtreamCatalog(page);
-            const refreshed = await waitForPortalDebugEvent(page, {
-                provider: 'xtream',
-                operation: 'get_live_streams',
-            });
-            expect(refreshed.request).toMatchObject({
-                url: expect.stringMatching(/^http:/),
-            });
+            // Since R5 (C216 a) the refresh updates the catalog in place,
+            // from Sources, in the main process (no debug event): it reads
+            // the lists at the saved address, then the backups alone
+            // (`xtream-catalog-update.ts`), never the other protocol, and
+            // this source has none. « is up to date » thus says they were
+            // read over the repaired HTTP: HTTPS, which this port does not
+            // speak, would end in « a list could not be read ».
+            await expectRefreshInPlace(page, title, () =>
+                refreshSource(page, title)
+            );
             await openSources(page);
             await waitForSourceRowIdle(page, title);
             // S2-6: no row to click under the poster — the bar's « Live TV ».
@@ -982,16 +983,14 @@ https://streams.example.test/refreshed-url.m3u8
             ).toHaveCount(1);
             await openSources(app.mainWindow);
 
-            await refreshSource(app.mainWindow, 'Refresh Xtream Source', {
-                confirm: true,
-            });
-            await waitForXtreamCatalog(app.mainWindow);
-            await waitForPortalDebugEvent(app.mainWindow, {
-                operation: 'get_live_categories',
-                provider: 'xtream',
-                timeoutMs: 30000,
-            });
-            await openSources(app.mainWindow);
+            // Since R5 (C216 a): updated in place, without leaving Sources,
+            // in the main process (no debug event); « is up to date » says
+            // its lists were read again.
+            await expectRefreshInPlace(
+                app.mainWindow,
+                'Refresh Xtream Source',
+                () => refreshSource(app.mainWindow, 'Refresh Xtream Source')
+            );
             await waitForSourceRowIdle(app.mainWindow, 'Refresh Xtream Source');
             // S2-6: the poster, where the row said « updated », shows the
             // account and its catalogue counted again after « Préparer ».

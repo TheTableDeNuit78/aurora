@@ -10,7 +10,6 @@ export * from './lib/downloads.service';
 export * from './lib/download-speed-test.service';
 export * from './lib/download-file-deletion.service';
 export * from './lib/download-speed-verdict';
-export * from './lib/recordings.service';
 export * from './lib/playback-position-runtime-bridge.service';
 export * from './lib/playback-position.service';
 export * from './lib/playlist-delete-cleanup.token';

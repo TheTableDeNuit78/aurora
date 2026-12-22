@@ -354,10 +354,11 @@ test fails on a batch.
 `main.sqlStatementsBeforeReadyToShow` is not yet deterministic. The main
 thread runs the shared connection's schema creation and migrations (about 90
 statements on the J1 profile) in one synchronous block after the load event,
-and `ready-to-show` is dispatched after it. The stale-download and
-stale-recording recovery that follows (one statement each) races the event,
-so iterations differ by two and the summary marks the counter
-`stable: false`. The database worker runs no statement before the first
+and `ready-to-show` is dispatched after it. The stale-download recovery that
+follows (one statement) races the event, and the summary marks the counter
+`stable: false`. Until recordings left the app (C125, 30 Nov 2026) a
+stale-recording recovery raced it too, one statement more, and iterations
+differed by two. The database worker runs no statement before the first
 paint.
 Each frozen counter carries its epoch. The record refuses an iteration whose
 window counter was frozen after the gate saw the first load, or whose
@@ -1911,7 +1912,9 @@ Not enforced, with the reason:
   once `master` runs agree.
 - J1 `main.sqlStatementsBeforeReadyToShow`: 93 or 95 even without the launch
   race, because the download and recording recovery races `ready-to-show`
-  (plan item A2).
+  (plan item A2). The recording recovery left with recordings (C125,
+  30 Nov 2026); the download recovery still races, and the count is
+  measured again before it can be enforced.
 - Every `renderer.longTasks` (J1 2 or 1, J2 0 with one 1 earlier in the
   week, J3 1 or 2 until #1817 and 0 since): a long task is a task over
   50 ms, so the count follows runner speed, not work.

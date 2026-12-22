@@ -55,7 +55,6 @@ import type {
     ContentMetadataPatch,
     DownloadMetadataSnapshot,
     EmbeddedMpvBounds,
-    EmbeddedMpvRecordingStartOptions,
     EmbeddedMpvSubtitleStyle,
     EmbeddedMpvSession,
     EmbeddedMpvSupport,
@@ -85,9 +84,7 @@ import type {
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
     PortalDebugEvent,
-    RecordingProgramSnapshot,
     ResolvedPortalPlayback,
-    ScheduleRecordingRequest,
     Settings,
     TmdbCacheEntry,
     TmdbCacheMediaType,
@@ -747,19 +744,6 @@ const electronApi: ElectronBridgeApi = {
         aspect: string
     ): Promise<EmbeddedMpvSession | null> =>
         ipcRenderer.invoke('EMBEDDED_MPV_SET_ASPECT', sessionId, aspect),
-    startEmbeddedMpvRecording: (
-        sessionId: string,
-        options: EmbeddedMpvRecordingStartOptions
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_START_RECORDING', sessionId, options),
-    stopEmbeddedMpvRecording: (
-        sessionId: string
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_STOP_RECORDING', sessionId),
-    getEmbeddedMpvDefaultRecordingFolder: (): Promise<string> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_GET_DEFAULT_RECORDING_FOLDER'),
-    selectEmbeddedMpvRecordingFolder: (): Promise<string | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_SELECT_RECORDING_FOLDER'),
     disposeEmbeddedMpvSession: (
         sessionId: string
     ): Promise<EmbeddedMpvSession | null> =>
@@ -1343,35 +1327,9 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on('DOWNLOADS_UPDATE_EVENT', handler);
         return () => ipcRenderer.off('DOWNLOADS_UPDATE_EVENT', handler);
     },
-    // Live-TV recordings
-    recordingsGetList: (playlistId?: string) =>
-        ipcRenderer.invoke('RECORDINGS_GET_LIST', playlistId),
-    recordingsGet: (recordingId: number) =>
-        ipcRenderer.invoke('RECORDINGS_GET', recordingId),
-    recordingsStop: (recordingId: number) =>
-        ipcRenderer.invoke('RECORDINGS_STOP', recordingId),
-    recordingsRemove: (recordingId: number) =>
-        ipcRenderer.invoke('RECORDINGS_REMOVE', recordingId),
-    recordingsUpdatePrograms: (
-        targetPath: string,
-        programs: RecordingProgramSnapshot[]
-    ) => ipcRenderer.invoke('RECORDINGS_UPDATE_PROGRAMS', targetPath, programs),
-    recordingsRevealFile: (filePath: string) =>
-        ipcRenderer.invoke('RECORDINGS_REVEAL_FILE', filePath),
-    recordingsPlayFile: (filePath: string) =>
-        ipcRenderer.invoke('RECORDINGS_PLAY_FILE', filePath),
-    onRecordingsUpdate: (callback: () => void) => {
-        const handler = () => callback();
-        ipcRenderer.on('RECORDINGS_UPDATE_EVENT', handler);
-        return () => ipcRenderer.off('RECORDINGS_UPDATE_EVENT', handler);
-    },
-    // Guide programmes recorded at their time (recording-schedule.events.ts)
-    recordingsSchedule: (request: ScheduleRecordingRequest) =>
-        ipcRenderer.invoke('RECORDINGS_SCHEDULE', request),
-    recordingsGetScheduled: () =>
-        ipcRenderer.invoke('RECORDINGS_SCHEDULED_LIST'),
-    recordingsCancelScheduled: (id: string) =>
-        ipcRenderer.invoke('RECORDINGS_CANCEL_SCHEDULED', id),
+    // No recordings bridge: they left Aurora (C125). Without `recordingsGetList`
+    // and `recordingsSchedule`, the renderer's capabilities hide their tab and
+    // the guide's « Programmer » (runtime-capabilities.service.ts).
 };
 
 // Restore the app zoom level (issue #1109). Must be webFrame (temporary,

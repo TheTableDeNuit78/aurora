@@ -263,13 +263,6 @@ export const SettingsStore = signalStore(
                 );
             },
 
-            getRecordingFolder() {
-                return (
-                    store.recordingFolder?.() ??
-                    DEFAULT_SETTINGS.recordingFolder
-                );
-            },
-
             getTrustOptions(): ElectronBridgeTrustOptions {
                 const settings = this.getSettings();
                 return {

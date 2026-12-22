@@ -62,6 +62,58 @@ describe('Xtream process evidence', () => {
         );
     });
 
+    it('on Windows, accepts the shell Playwright spawns as the main process parent', async () => {
+        const seen = new Set<number>();
+        const identity = await captureXtreamLaunchIdentity(
+            electronApp(41_010, 41_009),
+            41_009,
+            seen,
+            () => '00000000-0000-4000-8000-000000000003',
+            'win32'
+        );
+
+        assert.deepEqual(identity, {
+            electronPid: 41_010,
+            launchId: 'launch-00000000-0000-4000-8000-000000000003',
+        });
+        assert.deepEqual([...seen], [41_010]);
+        await assert.rejects(
+            () =>
+                captureXtreamLaunchIdentity(
+                    electronApp(41_010, 41_009),
+                    41_009,
+                    seen,
+                    undefined,
+                    'win32'
+                ),
+            /xtream-electron-process-identity-invalid/
+        );
+        for (const platform of ['linux', 'darwin'] as const) {
+            await assert.rejects(
+                () =>
+                    captureXtreamLaunchIdentity(
+                        electronApp(41_020, 41_019),
+                        41_019,
+                        new Set(),
+                        undefined,
+                        platform
+                    ),
+                /xtream-electron-process-identity-invalid/
+            );
+        }
+        await assert.rejects(
+            () =>
+                captureXtreamLaunchIdentity(
+                    electronApp(41_030, 41_028),
+                    41_029,
+                    new Set(),
+                    undefined,
+                    'win32'
+                ),
+            /xtream-electron-process-identity-invalid/
+        );
+    });
+
     it('hashes the canonical iteration directory outside diagnostics', async () => {
         const root = await temporaryDirectory();
         const iterationDirectory = join(root, 'run-01');
@@ -123,9 +175,9 @@ describe('Xtream process evidence', () => {
     });
 });
 
-function electronApp(pid: number): ElectronApplication {
+function electronApp(pid: number, ppid = 1): ElectronApplication {
     return {
-        evaluate: async () => pid,
+        evaluate: async () => ({ pid, ppid }),
     } as unknown as ElectronApplication;
 }
 

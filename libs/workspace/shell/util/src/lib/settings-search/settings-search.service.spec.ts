@@ -467,6 +467,59 @@ describe('SettingsSearchService', () => {
         }
     });
 
+    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+    // supprimer »): the recordings left Aurora. The command palette builds
+    // its settings rows from `visibleEntries` and `search` of this service
+    // (`buildSettingsPaletteCommands`), so neither leads to a recording row.
+    it('offers no recording row on the desktop, whatever the words', async () => {
+        const originalElectron = window.electron;
+        window.electron = {
+            getEmbeddedMpvSupport: jest.fn().mockResolvedValue({
+                platform: 'win32',
+                supported: true,
+                frameCopyAvailable: true,
+            }),
+        } as unknown as typeof window.electron;
+        const { service } = setup({ ...DESKTOP, supportsEmbeddedMpv: true });
+        await service.ensureEmbeddedMpvSupportLoaded();
+        window.electron = originalElectron;
+        // Every desktop row is offered: the check below covers them all.
+        expect(service.visibleEntries().map(({ id }) => id)).toContain(
+            'embedded-mpv-frame-copy'
+        );
+
+        const recordingRow = (entry: {
+            id: string;
+            labelKey: string;
+            descriptionKey?: string;
+            keywords?: readonly string[];
+        }) =>
+            /record|enregistr|dvr/i.test(
+                [
+                    entry.id,
+                    entry.labelKey,
+                    entry.descriptionKey ?? '',
+                    ...(entry.keywords ?? []),
+                ].join(' ')
+            );
+        expect(SETTINGS_SEARCH_ENTRIES.filter(recordingRow)).toEqual([]);
+        expect(service.visibleEntries().filter(recordingRow)).toEqual([]);
+        for (const words of [
+            'recording',
+            'record',
+            'dvr',
+            'enregistrement',
+            'enregistrer',
+        ]) {
+            expect(
+                service.search(words).map(({ entry }) => entry.id)
+            ).not.toContain('recording-folder');
+            expect(
+                service.search(words).filter(({ entry }) => recordingRow(entry))
+            ).toEqual([]);
+        }
+    });
+
     // C73 B 3/3: the list of the titles hidden one by one, found in French
     // too, on the web as on the desktop (it lives in this device's storage).
     it('finds the hidden titles list in General, by its French words too', () => {

@@ -81,8 +81,10 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
         // cloud, cast; the shortcuts' laptop_mac) and their 4 drawings;
         // then videotape, the series' own drawing; then folder_sync, the
         // former Aurora's « Sans doublons » (lucide FolderSync); then C99 A's
-        // autorenew, the Downloads speed test's spinner, drawn as refresh.
-        expect(AURORA_ICON_NAMES).toHaveLength(205);
+        // autorenew, the Downloads speed test's spinner, drawn as refresh;
+        // then C125 took out the recording dot and the stop square
+        // (fiber_manual_record, stop), whose drawings other names keep.
+        expect(AURORA_ICON_NAMES).toHaveLength(203);
         expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(166);
         expect(MATERIAL_TO_LUCIDE['autorenew']).toBe(
             MATERIAL_TO_LUCIDE['refresh']
@@ -143,15 +145,22 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
             expect(svg.querySelector('parsererror')).toBeNull();
             expect(svg.children.length).toBeGreaterThan(0);
         }
-        expect([...FILLED_MATERIAL_ICONS].sort()).toEqual([
-            'favorite',
-            'fiber_manual_record',
-            'star',
-            'stop',
-        ]);
+        expect([...FILLED_MATERIAL_ICONS].sort()).toEqual(['favorite', 'star']);
         expect(
             parse(auroraIconSvg('star_border') as string).getAttribute('fill')
         ).toBe('none');
+    });
+
+    it('draws nothing to record with (C125)', () => {
+        // Hugo, 24 Nov 2026 at 18:32: recordings leave the app, so do the
+        // recording dot and the stop square only their pages drew.
+        for (const name of ['fiber_manual_record', 'stop']) {
+            expect([name, auroraIconSvg(name)]).toEqual([name, null]);
+            expect([name, AURORA_ICON_NAMES.includes(name)]).toEqual([name, false]);
+        }
+        // The drawings stay for the names that still use them.
+        expect(MATERIAL_TO_LUCIDE['radio_button_unchecked']).toBe('circle');
+        expect(MATERIAL_TO_LUCIDE['check_box_outline_blank']).toBe('square');
     });
 
     it('knows no other name', () => {

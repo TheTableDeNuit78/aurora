@@ -29,8 +29,6 @@ import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     VideoPlayer,
     type Channel,
-    type RecordingStartMetadata,
-    type RecordingStoppedEvent,
     type ResolvedPortalPlayback,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
@@ -161,8 +159,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly alternativeSources = input<VodSourceDescriptor[]>([]);
     /** C179: the host's provider refused this stream while somebody else is on the account. */
     readonly accountInUse = input(false);
-    /** Channel/EPG snapshot for the embedded-MPV recording tracker. */
-    readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
 
     readonly timeUpdate = output<PlayerTimeUpdate>();
     readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
@@ -177,8 +173,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
-    /** Re-emitted embedded-MPV clean recording stop (stop enrichment). */
-    readonly recordingStopped = output<RecordingStoppedEvent>();
 
     readonly embeddedMpvLiveSubtitlesOff = signal(false);
     readonly showCaptions = computed(
@@ -283,9 +277,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     );
     readonly resolvedMediaTitle = computed(() =>
         resolveWebPlayerMediaTitle(this.mediaTitle(), this.resolvedPlayback())
-    );
-    readonly recordingFolder = computed(
-        () => this.settingsStore.recordingFolder?.() ?? ''
     );
     readonly renderedApplications = computed<
         readonly PlaybackApplicationOwnership[]

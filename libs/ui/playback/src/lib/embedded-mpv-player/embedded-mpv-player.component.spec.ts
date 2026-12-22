@@ -61,7 +61,6 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
                 playbackSpeed: false,
                 aspectOverride: false,
                 screenshot: false,
-                recording: false,
             },
         });
         controller.session.set({
@@ -78,7 +77,6 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
             selectedSubtitleTrackId: null,
             playbackSpeed: 1,
             aspectOverride: 'no',
-            recording: { active: false },
             startedAt: '2026-06-06T12:00:00Z',
             updatedAt: '2026-06-06T12:00:00Z',
             ...sessionOverrides,

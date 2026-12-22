@@ -76,14 +76,15 @@ function libraryItemIds(entities: readonly DownloadLibraryEntity[]): number[] {
 }
 
 describe('normalizeDownloadFilter', () => {
-    it.each(['all', 'movie', 'series', 'in-progress', 'recording'] as const)(
+    it.each(['all', 'movie', 'series', 'in-progress'] as const)(
         'keeps the known %s filter',
         (filter) => {
             expect(normalizeDownloadFilter(filter)).toBe(filter);
         }
     );
 
-    it.each([null, undefined, '', 'unknown', 'MOVIE'])(
+    // C125 (Hugo, 24 Nov 2026): the « Enregistrements » chip is gone.
+    it.each([null, undefined, '', 'unknown', 'MOVIE', 'recording'])(
         'normalizes %p to all',
         (filter) => {
             expect(normalizeDownloadFilter(filter)).toBe('all');
@@ -227,18 +228,20 @@ describe('buildDownloadManagerViewModel', () => {
         expect(inProgress.library).toEqual([]);
     });
 
-    it('hides every download row under the recording filter but keeps counts', () => {
+    // C125 (Hugo, 24 Nov 2026): the « Enregistrements » chip hid every
+    // download; an old `?filter=recording` now lists them all.
+    it('lists every download under an old recording filter, as under All', () => {
         const downloads = [
             download(1, { status: 'queued' }),
             download(2, { status: 'failed' }),
             download(3, { status: 'completed' }),
         ];
         const model = build(downloads, { filter: 'recording' });
-        expect(model.active).toEqual([]);
-        expect(model.attention).toEqual([]);
-        expect(model.library).toEqual([]);
-        // Chip counts stay derived from the unfiltered scoped set — the rows
-        // of « En cours » alone: the finished file is in « Sur le disque ».
+        expect(rowIds(model.active)).toEqual([1]);
+        expect(rowIds(model.attention)).toEqual([2]);
+        expect(model.library.map(({ kind }) => kind)).toEqual(['movie']);
+        // The rows of « En cours » alone: the finished file is in « Sur le
+        // disque ».
         expect(model.counts.all).toBe(2);
         expect(model.tabCounts).toEqual({ active: 2, disk: 1 });
         expect(model.disk.map(({ kind }) => kind)).toEqual(['movie']);
@@ -1262,6 +1265,12 @@ describe('history', () => {
             )
         ).toEqual([4]);
         expect(build(items, { filter: 'in-progress' }).history).toEqual([]);
-        expect(build(items, { filter: 'recording' }).history).toEqual([]);
+        // An old `?filter=recording` (C125) is All.
+        expect(
+            build(items, { filter: 'recording' }).history.map(
+                ({ item }) => item.id
+            )
+        ).toEqual(build(items).history.map(({ item }) => item.id));
+        expect(build(items).history).toHaveLength(2);
     });
 });

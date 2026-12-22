@@ -80,6 +80,7 @@ import {
 } from './dashboard-tmdb-rails';
 import { connectDashboardRecentlyAdded } from './dashboard-recently-added-reload';
 import { DashboardRailComponent } from './dashboard-rail.component';
+import { injectDashboardLiveMuted } from './dashboard-live-muted';
 import { DashboardRailSkeletonComponent } from './dashboard-rail-skeleton.component';
 import type {
     DashboardRailCard,
@@ -157,6 +158,28 @@ export class WorkspaceDashboardRailsComponent {
     readonly data = inject(DashboardDataService);
     /** One facade for both live-EPG sources: uploaded XMLTV and the portal. */
     readonly liveEpg = inject(DashboardLiveEpgPresenter);
+    /**
+     * R4 (C208 b): the Xtream channels of the rails shown, asked in the
+     * background, one account at a time; their ⚠ is Direct's list.
+     */
+    private readonly liveMuted = injectDashboardLiveMuted(
+        () => {
+            const rails = this.dashboardRails();
+            return [
+                ...(rails.recentlyWatchedLive
+                    ? this.data
+                          .globalRecentLiveItems()
+                          .slice(0, RAIL_ITEM_LIMIT)
+                    : []),
+                ...(rails.liveFavorites
+                    ? this.data
+                          .globalFavoriteLiveItems()
+                          .slice(0, RAIL_ITEM_LIMIT)
+                    : []),
+            ];
+        },
+        () => this.data.playlists()
+    );
     private readonly dialog = inject(MatDialog);
     private readonly dialogService = inject(DialogService);
     private readonly playlistDeleteAction = inject(PlaylistDeleteActionService);
@@ -757,6 +780,7 @@ export class WorkspaceDashboardRailsComponent {
         );
         return {
             id: this.recentCardId(item),
+            muted: this.isLiveMuted(item),
             catalogStatus: item.catalogStatus,
             title: item.title,
             imageUrl: dashboardPosterUrl(item.poster_url),
@@ -800,6 +824,20 @@ export class WorkspaceDashboardRailsComponent {
         };
     }
 
+    /** Only a channel reads the list: the film and series rails never wait on it. */
+    private isLiveMuted(item: {
+        readonly type: string;
+        readonly playlist_id: string;
+        readonly xtream_id?: string | number;
+    }): boolean {
+        return (
+            item.type === 'live' &&
+            this.liveMuted
+                .muted()
+                .has(`${item.playlist_id}::${Number(item.xtream_id)}`)
+        );
+    }
+
     private recentCardId(item: GlobalRecentItem): string {
         return `recent-${item.id}-${item.playlist_id}-${item.viewed_at}`;
     }
@@ -807,6 +845,7 @@ export class WorkspaceDashboardRailsComponent {
     private toFavoriteCard(item: DashboardFavoriteItem): DashboardRailCard {
         return {
             id: `fav-${item.id}-${item.playlist_id}-${item.added_at}`,
+            muted: this.isLiveMuted(item),
             catalogStatus: item.catalogStatus,
             subtitle:
                 item.catalogStatus && item.catalogStatus !== 'present'

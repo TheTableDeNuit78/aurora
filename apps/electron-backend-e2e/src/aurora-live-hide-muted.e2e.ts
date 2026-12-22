@@ -9,6 +9,7 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { configureLiveFormat } from './xtream-live-format.fixture';
+import { quietLiveSweep } from './live-sweep-quiet.fixture';
 
 // ---------------------------------------------------------------------------
 // C103 A (Hugo, 21 Nov 2026 at 21:21: « faudrait masque ceux qui ne repond
@@ -61,6 +62,11 @@ test.describe('Aurora: « Masquer ceux qui ne répondent pas » on Direct (C103 
                 password: 'muted',
             });
             await waitForXtreamWorkspaceReady(page);
+            // R4: the background sweep left quiet: the click alone asks.
+            await quietLiveSweep(page, request, {
+                username: 'muted',
+                password: 'muted',
+            });
             await page.getByTestId('bar-tab-live').click();
             await expect(tiles.first()).toBeVisible({ timeout: 60_000 });
             // No channel played yet: no button, no mark.
@@ -169,6 +175,11 @@ test.describe('Aurora: « Masquer ceux qui ne répondent pas » on Direct (C103 
                 password: 'refuse',
             });
             await waitForXtreamWorkspaceReady(page);
+            // R4: the background sweep left quiet: the click alone asks.
+            await quietLiveSweep(page, request, {
+                username: 'refuse',
+                password: 'refuse',
+            });
             await page.getByTestId('bar-tab-live').click();
             await expect(tiles.first()).toBeVisible({ timeout: 60_000 });
             await expect(marks).toHaveCount(0);
@@ -263,6 +274,11 @@ test.describe('Aurora: « Masquer ceux qui ne répondent pas » on Direct (C103 
                 password: 'revient',
             });
             await waitForXtreamWorkspaceReady(page);
+            // R4: the background sweep left quiet: the click alone asks.
+            await quietLiveSweep(page, request, {
+                username: 'revient',
+                password: 'revient',
+            });
             await page.getByTestId('bar-tab-live').click();
             await expect(tiles.first()).toBeVisible({ timeout: 60_000 });
             await expect(marks).toHaveCount(0);
@@ -355,6 +371,11 @@ test.describe('Aurora: « Masquer ceux qui ne répondent pas » on Direct (C103 
                 password: 'muted',
             });
             await waitForXtreamWorkspaceReady(page);
+            // R4: the background sweep left quiet: the click alone asks.
+            await quietLiveSweep(page, request, {
+                username: 'muted',
+                password: 'muted',
+            });
             await page.getByTestId('bar-tab-live').click();
             await expect(tiles.first()).toBeVisible({ timeout: 60_000 });
             // The grid renders its first tiles first: 5 are enough.
@@ -440,6 +461,11 @@ test.describe('Aurora: « Masquer ceux qui ne répondent pas » on Direct (C103 
                 password: 'muted',
             });
             await waitForXtreamWorkspaceReady(page);
+            // R4: the background sweep left quiet: the click alone asks.
+            await quietLiveSweep(page, request, {
+                username: 'muted',
+                password: 'muted',
+            });
             await page.getByTestId('bar-tab-live').click();
             await expect(tiles.first()).toBeVisible({ timeout: 60_000 });
             await expect(marks).toHaveCount(0);

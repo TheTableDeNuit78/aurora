@@ -34,7 +34,6 @@ const READY_SESSION: EmbeddedMpvSession = {
     selectedSubtitleTrackId: null,
     playbackSpeed: 1,
     aspectOverride: 'no',
-    recording: { active: false },
     startedAt: '2026-07-16T10:00:00Z',
     updatedAt: '2026-07-16T10:00:00Z',
 };
@@ -123,7 +122,6 @@ describe('EmbeddedMpvPlayerComponent shared controls interactions', () => {
                 playbackSpeed: true,
                 aspectOverride: true,
                 screenshot: true,
-                recording: true,
             },
         });
         controller.session.set({ ...READY_SESSION });

@@ -31,14 +31,10 @@ export interface SearchScopeContext {
     stalkerCategoryName: string;
 }
 
-export function getRailTooltipKey(
-    provider: WorkspacePortalContext['provider'],
-    section?: PortalRailSection
-): string {
-    if (provider === 'xtreams' && section === 'library') {
-        return 'WORKSPACE.SHELL.RAIL_LIBRARY';
-    }
-
+// R3 (Hugo, 29 Nov 2026 at 20:42, C215 a): the Xtream « Library » section
+// left the app with « Recently added » — no route, no rail link — so a
+// section's tooltip no longer depends on the provider.
+export function getRailTooltipKey(section?: PortalRailSection): string {
     return (
         (section ? RAIL_TOOLTIP_KEYS[section] : null) ??
         'WORKSPACE.SHELL.RAIL_CONTEXT_ACTIONS'
@@ -49,17 +45,16 @@ export function translateRailSection(
     section: PortalRailSection,
     translate: TranslateFn
 ): string {
-    return translate(getRailTooltipKey('playlists', section));
+    return translate(getRailTooltipKey(section));
 }
 
 export function translateRailLinks(
     links: PortalRailLink[],
-    provider: WorkspacePortalContext['provider'],
     translate: TranslateFn
 ): PortalRailLink[] {
     return links.map((link) => ({
         ...link,
-        tooltip: translate(getRailTooltipKey(provider, link.section)),
+        tooltip: translate(getRailTooltipKey(link.section)),
     }));
 }
 

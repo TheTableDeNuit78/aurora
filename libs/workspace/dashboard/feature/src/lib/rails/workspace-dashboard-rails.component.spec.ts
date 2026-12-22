@@ -954,6 +954,7 @@ describe('Recent rail availability projection', () => {
                 data: object;
                 titleCountries: () => null;
                 categoryName: () => null;
+                liveMuted: { muted: () => ReadonlySet<string> };
                 toRecentCard: (item: GlobalRecentItem) => DashboardRailCard;
             };
             component.data = {
@@ -963,6 +964,8 @@ describe('Recent rail availability projection', () => {
             };
             component.titleCountries = () => null;
             component.categoryName = () => null;
+            // R4: no channel of these rails known muted.
+            component.liveMuted = { muted: () => new Set<string>() };
             const projected = component.toRecentCard({
                 id: 1,
                 title: 'Retained live',

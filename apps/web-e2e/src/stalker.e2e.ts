@@ -547,9 +547,10 @@ test('@stalker ITV full channel list loads via get_all_channels and search cover
     )?.trim();
     expect(deepChannelName).toBeTruthy();
 
+    // Typed, not entered: since C217 a (R3a) Enter on the Direct opens the
+    // portal's whole search, and the page left (stalker-category-search.fixture).
     const searchInput = page.locator('input[type="search"]');
     await searchInput.fill(deepChannelName as string);
-    await searchInput.press('Enter');
 
     await expect(
         page

@@ -92,17 +92,11 @@ import {
 } from '@iptvnator/ui/playback';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 import {
-    buildXtreamEpgMappingKey,
     channelNameWithoutFrames,
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
-    filterRecordingProgramsOverlap,
-    playlistDisplayLabel,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
     ResolvedPortalPlayback,
-    toRecordingProgramSnapshot,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -112,7 +106,6 @@ import {
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import {
     EpgPreferencesService,
-    RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
@@ -317,70 +310,6 @@ export class LiveStreamLayoutComponent
     readonly controlledEpgPrograms = computed<EpgProgram[]>(() =>
         this.epgItems().map(toSharedEpgProgram)
     );
-    private readonly recordingsService = inject(RecordingsService);
-    /** Channel/EPG snapshot for the embedded-MPV recording tracker. */
-    readonly recordingMetadata = computed<RecordingStartMetadata | null>(() => {
-        const item = this.selectedLiveItem();
-        if (!item) {
-            return null;
-        }
-        const playlist = this.xtreamStore.currentPlaylist();
-        // Re-select against the 30 s tick: the store's `currentEpgItem`
-        // caches its Date.now() verdict until epgItems changes, so a
-        // recording started after an EPG boundary would snapshot the
-        // previous show.
-        const program = findCurrentEpgItem(
-            this.epgItems(),
-            epgProviderClockMs(this.currentTimeMs(), this.epgOffsetMinutes())
-        );
-        return {
-            channelName: item.title?.trim() || item.name?.trim() || 'Live TV',
-            channelLogoUrl:
-                item.poster_url?.trim() ||
-                item.stream_icon?.trim() ||
-                undefined,
-            playlistId: playlist?.id,
-            playlistName:
-                playlistDisplayLabel(playlist?.name ?? playlist?.title) ||
-                undefined,
-            sourceType: 'xtream',
-            epgChannelId: playlist
-                ? buildXtreamEpgMappingKey(playlist.id, item.xtream_id)
-                : undefined,
-            currentProgram: program
-                ? toRecordingProgramSnapshot({
-                      title: program.title,
-                      description: program.description,
-                      start: program.start,
-                      stop: program.stop ?? program.end,
-                  })
-                : undefined,
-        };
-    });
-
-    /** Stop enrichment: programs overlapping the recorded window. */
-    onRecordingStopped(event: RecordingStoppedEvent): void {
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.controlledEpgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
-            this.epgOffsetMinutes()
-        );
-        if (programs.length === 0) {
-            return;
-        }
-        void this.recordingsService.updatePrograms(event.targetPath, programs);
-    }
     private readonly currentTimeMs = signal(Date.now());
     private readonly panelCatchupProgram = signal<EpgProgram | null>(null);
     readonly activeCatchupProgram = computed(() =>
@@ -487,7 +416,9 @@ export class LiveStreamLayoutComponent
     /** The tiles, or one row per channel (`direct.md` § 6 point 5). */
     readonly liveView = createLiveTilesView();
     /** The channels that answer without a byte, and their switch (C103 A). */
-    readonly liveMuted = injectLiveMutedChannels();
+    readonly liveMuted = injectLiveMutedChannels(() =>
+        this.liveRootFavorites.ids()
+    );
     /**
      * C179 (Hugo, 29 Nov 2026 at 02:27: « s'il y a déjà une personne dessus,
      * mettre du coup le message. Pour dire qu'il y a quelqu'un sur le

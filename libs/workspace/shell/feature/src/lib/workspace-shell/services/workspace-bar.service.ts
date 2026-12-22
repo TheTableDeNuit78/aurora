@@ -71,13 +71,9 @@ export class WorkspaceBarService {
 
     readonly activeTab = computed<WorkspaceBarTabKey | null>(() => {
         const route = this.routeState.currentRoute();
-        const query = this.router.parseUrl(
-            this.routeState.currentUrl()
-        ).queryParamMap;
         return resolveActiveBarTab({
             kind: route.kind,
             section: route.section,
-            downloadsFilter: query.get('filter'),
             sourcesType: this.sourcesView.filter().type,
         });
     });

@@ -80,7 +80,6 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             selectedSubtitleTrackId: null,
             playbackSpeed: 1,
             aspectOverride: 'no',
-            recording: { active: false },
         });
         const snapshot = adapter.getSessionSnapshot(sessionId);
         expect(snapshot?.status).toBe('playing');
@@ -192,7 +191,6 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             selectedSubtitleTrackId: null,
             playbackSpeed: 1,
             aspectOverride: 'no',
-            recording: { active: false },
         });
         expect(adapter.getSessionSnapshot(sessionId)?.status).toBe('error');
 

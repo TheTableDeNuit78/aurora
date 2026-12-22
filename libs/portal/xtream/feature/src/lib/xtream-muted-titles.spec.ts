@@ -281,6 +281,41 @@ describe('« Masquer ceux qui ne répondent pas » (C72 A)', () => {
         expect(probes.probe).toHaveBeenCalledTimes(2);
     });
 
+    it('drops the verdict of a background ask once a playback started meanwhile, and asks again next time (R4)', async () => {
+        jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+        const { service, probes, answer } = setup();
+        answer(EMPTY, EMPTY);
+        let idle = false;
+
+        await expect(
+            service.probeTitle(
+                'live',
+                'a',
+                5,
+                'http://x/live/5.ts',
+                {},
+                { fresh: true, keepIf: () => idle }
+            )
+        ).resolves.toBeNull();
+        // Nothing written at all.
+        expect(saved('a', 'live')).toBeNull();
+        expect(service.isMuted('live', 5)).toBe(false);
+
+        // No verdict kept: the next ask goes out, and its verdict stays.
+        idle = true;
+        await service.probeTitle(
+            'live',
+            'a',
+            5,
+            'http://x/live/5.ts',
+            {},
+            { keepIf: () => idle }
+        );
+        expect(probes.probe).toHaveBeenCalledTimes(2);
+        expect(saved('a', 'live')).toEqual([5]);
+        expect(service.isMuted('live', 5)).toBe(true);
+    });
+
     it('keeps a channel the provider refused with a 407 once the account says the refusal is its own (S2-1)', async () => {
         const { service, answer } = setup();
         const refused: VodSourceProbeResult = {

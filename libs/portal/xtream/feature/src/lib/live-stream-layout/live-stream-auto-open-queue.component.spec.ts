@@ -15,11 +15,7 @@ import {
     XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
-import {
-    RecordingsService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.service';
@@ -145,7 +141,6 @@ describe('Xtream live auto-open playback queue', () => {
                     provide: PORTAL_PLAYER,
                     useValue: { isEmbeddedPlayer: () => true },
                 },
-                { provide: RecordingsService, useValue: {} },
                 {
                     provide: RuntimeCapabilitiesService,
                     useValue: {

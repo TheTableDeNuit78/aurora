@@ -151,7 +151,6 @@ function createForm(player: VideoPlayer): FormGroup {
         vlcPlayerPath: new FormControl(''),
         vlcPlayerArguments: new FormControl(''),
         vlcReuseInstance: new FormControl(false),
-        recordingFolder: new FormControl(''),
         vodAutoFailover: new FormControl(false),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),

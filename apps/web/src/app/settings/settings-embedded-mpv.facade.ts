@@ -80,22 +80,4 @@ export class SettingsEmbeddedMpvFacade {
             );
         });
     }
-
-    /**
-     * Opens the native folder picker for MPV recordings.
-     * @returns the selected folder, or null when the user cancelled or the
-     * desktop bridge cannot show the dialog
-     */
-    async selectRecordingFolder(): Promise<string | null> {
-        if (
-            !this.runtime.isElectron ||
-            !window.electron?.selectEmbeddedMpvRecordingFolder
-        ) {
-            return null;
-        }
-
-        return (
-            (await window.electron.selectEmbeddedMpvRecordingFolder()) ?? null
-        );
-    }
 }

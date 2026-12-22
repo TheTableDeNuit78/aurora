@@ -36,6 +36,8 @@ export interface XtreamFixtureInventoryBuilder {
         semanticType?: XtreamPhaseSemanticType
     ): void;
     addProvider(id: string, semanticType: XtreamPhaseSemanticType): void;
+    /** Moves the paint and terminal past unmarked work (R5's main-process update). */
+    advanceTo(epochMs: number): void;
     capture(
         scenarioId: XtreamScenarioId,
         ipcSpans: readonly XtreamIpcAttributionSpan[],
@@ -86,6 +88,9 @@ export function createXtreamFixtureInventoryBuilder(): XtreamFixtureInventoryBui
                 ...pair(PHASE.RESPONSE_READY, id, cursor + 5, 1, 1, source)
             );
             cursor += 7;
+        },
+        advanceTo(epochMs) {
+            cursor = Math.max(cursor, epochMs);
         },
         capture(scenarioId, ipcSpans, paint = cursor + 2) {
             return {

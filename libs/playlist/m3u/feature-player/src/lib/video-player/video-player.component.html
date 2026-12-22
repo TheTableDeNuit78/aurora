@@ -110,11 +110,9 @@
                         "
                         [volume]="volume()"
                         [timelineSegments]="catchupTimelineSegments()"
-                        [recordingMetadata]="recordingMetadata()"
                         (externalFallbackRequested)="
                             handleExternalFallbackRequest($event)
                         "
-                        (recordingStopped)="onRecordingStopped($event)"
                     />
                     @if (guideOpen()) {
                         <app-epg-guide-now-playing

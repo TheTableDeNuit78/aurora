@@ -512,6 +512,37 @@ export async function installMainCapture(
 
         const nowEpochMs = (): number =>
             perfHooks.performance.timeOrigin + perfHooks.performance.now();
+        /**
+         * The renderer's clock lead over this one, sampled before a capture
+         * (XtreamRendererClockLead): five round trips, the shortest kept. The
+         * preload stamps its markers on the page's clock, which a script run
+         * in the page reads the same way.
+         */
+        const measureRendererClockLead = async (
+            browserWindowId: number
+        ): Promise<{ leadMs: number; uncertaintyMs: number } | undefined> => {
+            const contents = BrowserWindow.fromId(browserWindowId)?.webContents;
+            if (!contents || contents.isDestroyed()) return undefined;
+            let best: { leadMs: number; uncertaintyMs: number } | undefined;
+            for (let sample = 0; sample < 5; sample += 1) {
+                const before = nowEpochMs();
+                const renderer: unknown = await contents.executeJavaScript(
+                    'performance.timeOrigin + performance.now()'
+                );
+                const after = nowEpochMs();
+                if (typeof renderer !== 'number' || !Number.isFinite(renderer)) {
+                    continue;
+                }
+                const uncertaintyMs = (after - before) / 2;
+                if (!best || uncertaintyMs < best.uncertaintyMs) {
+                    best = {
+                        leadMs: renderer - (before + after) / 2,
+                        uncertaintyMs,
+                    };
+                }
+            }
+            return best;
+        };
         const recordTimeline = (
             record: Omit<TimelineRecord, 'epochMs'>
         ): void => {
@@ -1620,6 +1651,9 @@ export async function installMainCapture(
                     `xtream-main-capture-poisoned:${state.capturePoisonedReason}`
                 );
             }
+            const rendererClockLead = await measureRendererClockLead(
+                options.rendererWindowIdentity.browserWindowId
+            );
             const captureStartedEpochMs = nowEpochMs();
             state.rendererWindowSession?.detach();
             state.rendererWindowSession = null;
@@ -1636,7 +1670,8 @@ export async function installMainCapture(
             databaseWorkerCancelCapture.start(state.captureGeneration);
             xtreamIpcMarkerCapture.start(
                 options.rendererWindowIdentity.webContentsId,
-                captureStartedEpochMs
+                captureStartedEpochMs,
+                rendererClockLead
             );
             dbRequests.clear();
             operationWorkers.clear();

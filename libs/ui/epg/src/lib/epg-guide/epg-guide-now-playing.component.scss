@@ -114,35 +114,6 @@ $soft: var(--app-guide-soft, #{$text-secondary});
     align-items: flex-end;
     gap: 6px;
 }
-// The old guide's `.recDot` (8 px, `--danger`, `recPulse` 1.4 s).
-.now-playing__rec-dot {
-    display: inline-block;
-    flex: none;
-    width: 8px;
-    height: 8px;
-    margin-right: 8px;
-    border-radius: 50%;
-    background: var(--app-live-color);
-    animation: now-playing-rec-pulse 1.4s ease-in-out infinite;
-}
-@keyframes now-playing-rec-pulse {
-    50% {
-        opacity: 0.3;
-    }
-}
-@media (prefers-reduced-motion: reduce) {
-    .now-playing__rec-dot {
-        animation: none;
-    }
-}
-.now-playing__scheduled {
-    display: inline-flex;
-    align-items: center;
-    color: $text-secondary;
-    font-size: 13px;
-    font-weight: 600;
-    white-space: nowrap;
-}
 .now-playing--collapsed {
     gap: 12px;
 

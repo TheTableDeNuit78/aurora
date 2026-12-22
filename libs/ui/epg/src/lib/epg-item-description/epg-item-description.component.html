@@ -133,35 +133,6 @@
             >
                 {{ 'HOME.PLAYLISTS.INFO_DIALOG.CLOSE' | translate }}
             </button>
-            <!-- The old guide's « Programmer l'enregistrement », its red dot
-                 first (`GuidePage.tsx:884-893`). -->
-            @if (dialogData.recording === 'schedule') {
-                <button
-                    type="button"
-                    class="epg-dialog__btn epg-dialog__btn--ghost"
-                    data-testid="schedule-recording"
-                    [mat-dialog-close]="'schedule-recording'"
-                >
-                    <span class="epg-dialog__rec-dot" aria-hidden="true"></span>
-                    {{ 'EPG.GUIDE.SCHEDULE_RECORDING' | translate }}
-                </button>
-            } @else if (dialogData.recording === 'scheduled') {
-                <span
-                    class="epg-dialog__scheduled"
-                    data-testid="recording-scheduled"
-                >
-                    <span class="epg-dialog__rec-dot" aria-hidden="true"></span>
-                    {{ 'EPG.GUIDE.SCHEDULED_TAG' | translate }}
-                </span>
-                <button
-                    type="button"
-                    class="epg-dialog__btn epg-dialog__btn--ghost"
-                    data-testid="cancel-recording"
-                    [mat-dialog-close]="'cancel-recording'"
-                >
-                    {{ 'EPG.GUIDE.CANCEL_RECORDING' | translate }}
-                </button>
-            }
             <!-- Idea 17 (CHOISIES.md:82): a programme on air the archive
                  still holds from its start, beside « Regarder », which stays
                  the main one. -->

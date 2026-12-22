@@ -27,7 +27,7 @@ const VOD_PLAYBACK: ResolvedPortalPlayback = {
     },
 };
 
-function supported(recording = true): EmbeddedMpvSupport {
+function supported(): EmbeddedMpvSupport {
     return {
         supported: true,
         platform: 'darwin',
@@ -37,7 +37,6 @@ function supported(recording = true): EmbeddedMpvSupport {
             playbackSpeed: true,
             aspectOverride: true,
             screenshot: false,
-            recording,
         },
     };
 }
@@ -59,7 +58,6 @@ function session(
         selectedSubtitleTrackId: null,
         playbackSpeed: 1,
         aspectOverride: 'no',
-        recording: { active: false },
         startedAt: '2026-07-16T10:00:00.000Z',
         updatedAt: '2026-07-16T10:00:01.000Z',
         ...overrides,
@@ -89,15 +87,6 @@ function createController() {
         setAspect: jest
             .fn<Promise<void>, [string]>()
             .mockResolvedValue(undefined),
-        startRecording: jest
-            .fn<
-                Promise<EmbeddedMpvSession['recording'] | null>,
-                [string | undefined, string]
-            >()
-            .mockResolvedValue(null),
-        stopRecording: jest
-            .fn<Promise<EmbeddedMpvSession['recording'] | null>, []>()
-            .mockResolvedValue(null),
     };
 }
 
@@ -112,26 +101,17 @@ function translations(prefix = ''): object {
                 TRACK_DEFAULT: `${prefix}Default`,
                 AUDIO_TRACK_FALLBACK: `${prefix}Audio {{index}}`,
                 SUBTITLE_TRACK_FALLBACK: `${prefix}Subtitle {{index}}`,
-                RECORDING_FAILED_TO_START: `${prefix}Failed to start recording`,
-                RECORDING_FAILED_TO_STOP: `${prefix}Failed to stop recording`,
-                SAVED_TO: `${prefix}Saved to {{path}}`,
             },
         },
     };
 }
 
-async function flushPromises(): Promise<void> {
-    await Promise.resolve();
-    await Promise.resolve();
-}
-
-describe('EmbeddedMpvControlsAdapter recording messages and lifecycle', () => {
+describe('EmbeddedMpvControlsAdapter messages and lifecycle', () => {
     let adapter: EmbeddedMpvControlsAdapter;
     let controller: ReturnType<typeof createController>;
     let translate: TranslateService;
     let playback: WritableSignal<ResolvedPortalPlayback>;
     let seriesNavigation: WritableSignal<SeriesPlaybackNavigation | null>;
-    let recordingFolder: WritableSignal<string>;
 
     beforeEach(() => {
         jest.useFakeTimers();
@@ -157,11 +137,9 @@ describe('EmbeddedMpvControlsAdapter recording messages and lifecycle', () => {
         adapter = TestBed.inject(EmbeddedMpvControlsAdapter);
         playback = signal(LIVE_PLAYBACK);
         seriesNavigation = signal(null);
-        recordingFolder = signal('/recordings');
         adapter.configure({
             playback,
             seriesNavigation,
-            recordingFolder,
         });
         TestBed.tick();
     });
@@ -171,53 +149,24 @@ describe('EmbeddedMpvControlsAdapter recording messages and lifecycle', () => {
         jest.useRealTimers();
     });
 
-    it('guards recording unless playback is live and recording is supported', async () => {
-        playback.set(VOD_PLAYBACK);
-        adapter.commands.toggleRecording();
-        await flushPromises();
-        expect(controller.startRecording).not.toHaveBeenCalled();
-
+    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+    // supprimer »): even live, the shared controls get no recording state,
+    // no command, and no ticking clock — the engine's capabilities no longer
+    // name recording at all.
+    it('exposes no recording state or command, even live', () => {
+        const setIntervalSpy = jest.spyOn(window, 'setInterval');
         playback.set(LIVE_PLAYBACK);
-        controller.support.set(supported(false));
-        adapter.commands.toggleRecording();
-        await flushPromises();
-        expect(controller.startRecording).not.toHaveBeenCalled();
-
-        controller.support.set(supported(true));
-        controller.session.set(session({ status: 'error' }));
-        adapter.commands.toggleRecording();
-        await flushPromises();
-        expect(controller.startRecording).not.toHaveBeenCalled();
-    });
-
-    it('computes recording elapsed time and refreshes it every second', () => {
-        controller.session.set(
-            session({
-                recording: {
-                    active: true,
-                    startedAt: '2026-07-16T10:00:00.000Z',
-                },
-            })
-        );
+        controller.session.set(session({ positionSeconds: 1 }));
         TestBed.tick();
 
-        expect(adapter.state().recording).toMatchObject({
-            active: true,
-            elapsedSeconds: 10,
-        });
+        expect('recording' in adapter.capabilities()).toBe(false);
+        expect('recording' in adapter.state()).toBe(false);
+        expect('toggleRecording' in adapter.commands).toBe(false);
+        expect(setIntervalSpy).not.toHaveBeenCalled();
+        setIntervalSpy.mockRestore();
 
-        jest.advanceTimersByTime(1000);
-        expect(adapter.state().recording.elapsedSeconds).toBe(11);
-
-        controller.session.set(
-            session({
-                recording: {
-                    active: true,
-                    startedAt: 'not-a-date',
-                },
-            })
-        );
-        expect(adapter.state().recording.elapsedSeconds).toBe(0);
+        playback.set(VOD_PLAYBACK);
+        expect('recording' in adapter.state()).toBe(false);
     });
 
     it('reacts to active-language changes', () => {
@@ -246,182 +195,5 @@ describe('EmbeddedMpvControlsAdapter recording messages and lifecycle', () => {
         translate.setDefaultLang('de');
 
         expect(adapter.state().audioTracks[0].label).toBe('DE Audio 1');
-    });
-
-    it('forwards the host recording metadata into the start command', async () => {
-        const metadata = {
-            channelName: 'Channel One',
-            playlistId: 'playlist-a',
-            sourceType: 'm3u' as const,
-            currentProgram: {
-                title: 'Evening News',
-                start: '2026-07-16T10:00:00.000Z',
-                stop: '2026-07-16T11:00:00.000Z',
-            },
-        };
-        adapter.configure({
-            playback,
-            seriesNavigation,
-            recordingFolder,
-            recordingMetadata: signal(metadata),
-        });
-        TestBed.tick();
-
-        adapter.commands.toggleRecording();
-        await flushPromises();
-
-        expect(controller.startRecording).toHaveBeenCalledWith(
-            '/recordings',
-            LIVE_PLAYBACK.title,
-            metadata
-        );
-    });
-
-    it('relocalizes saved feedback for every translate event source', async () => {
-        const targetPath = '/recordings/live.ts';
-        controller.session.set(
-            session({ recording: { active: true, targetPath } })
-        );
-        adapter.commands.toggleRecording();
-        await flushPromises();
-        controller.session.set(
-            session({ recording: { active: false, targetPath } })
-        );
-        TestBed.tick();
-        expect(adapter.state().recording.message).toBe(
-            `Saved to ${targetPath}`
-        );
-
-        translate.setTranslation('de', translations('DE '));
-        translate.use('de');
-        expect(adapter.state().recording.message).toBe(
-            `DE Saved to ${targetPath}`
-        );
-
-        translate.setTranslation('de', translations('Updated '));
-        expect(adapter.state().recording.message).toBe(
-            `Updated Saved to ${targetPath}`
-        );
-
-        translate.setTranslation('fr', translations('FR '));
-        translate.use('');
-        translate.setDefaultLang('fr');
-        expect(adapter.state().recording.message).toBe(
-            `FR Saved to ${targetPath}`
-        );
-    });
-
-    it('times out and relocalizes generic feedback for every translate event source', async () => {
-        adapter.commands.toggleRecording();
-        await flushPromises();
-        jest.advanceTimersByTime(5000);
-        expect(adapter.state().recording.message).toBe(
-            'Failed to start recording'
-        );
-
-        translate.setTranslation('de', translations('DE '));
-        translate.use('de');
-        expect(adapter.state().recording.message).toBe(
-            'DE Failed to start recording'
-        );
-
-        translate.setTranslation('de', translations('Updated '));
-        expect(adapter.state().recording.message).toBe(
-            'Updated Failed to start recording'
-        );
-
-        translate.setTranslation('fr', translations('FR '));
-        translate.use('');
-        translate.setDefaultLang('fr');
-        expect(adapter.state().recording.message).toBe(
-            'FR Failed to start recording'
-        );
-    });
-
-    it('retains the pre-stop path and protects newer feedback from the saved timer', async () => {
-        const targetPath = '/recordings/original.ts';
-        controller.session.set(
-            session({ recording: { active: true, targetPath } })
-        );
-        adapter.commands.toggleRecording();
-        await flushPromises();
-        controller.session.set(session({ recording: { active: false } }));
-        TestBed.tick();
-        expect(adapter.state().recording.message).toBe(
-            `Saved to ${targetPath}`
-        );
-
-        adapter.commands.toggleRecording();
-        await flushPromises();
-        controller.session.set(
-            session({
-                recording: {
-                    active: false,
-                    error: 'Newer addon failure',
-                },
-            })
-        );
-        TestBed.tick();
-        jest.advanceTimersByTime(5000);
-
-        expect(adapter.state().recording.message).toBe('Newer addon failure');
-    });
-
-    it('does not restart the elapsed interval for position-only snapshots', () => {
-        const setIntervalSpy = jest.spyOn(window, 'setInterval');
-        const clearIntervalSpy = jest.spyOn(window, 'clearInterval');
-        controller.session.set(
-            session({
-                recording: {
-                    active: true,
-                    startedAt: '2026-07-16T10:00:00.000Z',
-                },
-            })
-        );
-        TestBed.tick();
-
-        controller.session.set(
-            session({
-                positionSeconds: 1,
-                recording: {
-                    active: true,
-                    startedAt: '2026-07-16T10:00:00.000Z',
-                },
-            })
-        );
-        TestBed.tick();
-        controller.session.set(
-            session({
-                positionSeconds: 2,
-                recording: {
-                    active: true,
-                    startedAt: '2026-07-16T10:00:00.000Z',
-                },
-            })
-        );
-        TestBed.tick();
-
-        expect(setIntervalSpy).toHaveBeenCalledTimes(1);
-        expect(clearIntervalSpy).not.toHaveBeenCalled();
-        setIntervalSpy.mockRestore();
-        clearIntervalSpy.mockRestore();
-    });
-
-    it('clears an active elapsed interval on destruction', () => {
-        const clearIntervalSpy = jest.spyOn(window, 'clearInterval');
-        controller.session.set(
-            session({
-                recording: {
-                    active: true,
-                    startedAt: '2026-07-16T10:00:00.000Z',
-                },
-            })
-        );
-        TestBed.tick();
-
-        TestBed.resetTestingModule();
-
-        expect(clearIntervalSpy).toHaveBeenCalled();
-        clearIntervalSpy.mockRestore();
     });
 });

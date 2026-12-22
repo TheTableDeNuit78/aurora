@@ -209,12 +209,14 @@ No change needed; recorded so the flag PR knows where to look if a journey
 regresses. Embedded MPV and external players are the riskiest paths because
 their events arrive over IPC.
 
-- **IPC listeners** (17 registrations): app update status, external player
-  sessions, window close and window state, player errors, playlist open
-  requests, embedded MPV sessions, playback history gate, downloads,
-  recordings, playlist refresh, DB operation and save progress, EPG progress,
+- **IPC listeners** (17 registrations when this audit ran): app update status,
+  external player sessions, window close and window state, player errors,
+  playlist open requests, embedded MPV sessions, playback history gate,
+  downloads, playlist refresh, DB operation and save progress, EPG progress,
   playback position updates, channel change and remote-control commands. All
-  write signals, signal stores or NgRx, or have no UI state.
+  write signals, signal stores or NgRx, or have no UI state. The recordings
+  listener the audit also counted left the app with recordings (C125,
+  30 Nov 2026).
 - **Player libraries** (video.js, mpegts.js, hls.js, artplayer, shaka, native
   `<video>`): callbacks bump signals in the control adapters or emit outputs
   whose parent handlers write signals.

@@ -31,7 +31,6 @@ function createFakeController() {
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
         setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
@@ -90,8 +89,6 @@ describe('PlayerControlsComponent', () => {
                     SPEED_TOOLTIP: 'Speed: {{speed}}',
                     ASPECT_RATIO: 'Aspect ratio',
                     ASPECT_DEFAULT: 'Default',
-                    START_RECORDING: 'Start recording',
-                    STOP_RECORDING: 'Stop recording',
                     ENTER_FULLSCREEN: 'Enter fullscreen',
                     EXIT_FULLSCREEN: 'Exit fullscreen',
                 },
@@ -117,7 +114,6 @@ describe('PlayerControlsComponent', () => {
             expect(
                 query('[data-test-id="player-controls-speed-chip"]')
             ).toBeNull();
-            expect(query('.player-controls__record-button')).toBeNull();
             expect(query('[aria-label="Enter fullscreen"]')).toBeNull();
             expect(query('[aria-label="Mute"]')).toBeNull();
             expect(
@@ -132,15 +128,24 @@ describe('PlayerControlsComponent', () => {
             expect(query('[aria-label="Forward 10 seconds"]')).not.toBeNull();
         });
 
-        it('shows the recording button only when recording is enabled and live', () => {
-            setCapabilities({ recording: true });
+        // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+        // supprimer »): the player records nothing — no button, no REC line,
+        // even on a live stream with every other control on.
+        it('never shows a recording button or a recording status', () => {
+            setCapabilities({
+                seek: true,
+                volume: true,
+                audioTracks: true,
+                subtitles: true,
+                playbackSpeed: true,
+                aspectRatio: true,
+                fullscreen: true,
+            });
             setState({ isLive: true });
             fixture.detectChanges();
-            expect(query('.player-controls__record-button')).not.toBeNull();
-
-            setState({ isLive: false });
-            fixture.detectChanges();
-            expect(query('.player-controls__record-button')).toBeNull();
+            const root = fixture.nativeElement as HTMLElement;
+            expect(root.querySelector('[class*="record"]')).toBeNull();
+            expect(root.textContent ?? '').not.toMatch(/\bREC\b/);
         });
 
         it('shows the settings button only with the capability and more than one audio track', () => {

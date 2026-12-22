@@ -38,8 +38,6 @@ export interface XtreamUiActionProbeResult extends XtreamUiActionSummary {
 }
 
 export interface XtreamUiActionProbeOptions {
-    readonly operationId: string;
-    readonly playlistId: string;
     readonly searchTerm: string;
 }
 
@@ -51,7 +49,6 @@ export async function runXtreamBackgroundUiActions(
     samples.push(
         await measureAction(
             page,
-            options,
             'type-filter',
             'action',
             async () => {
@@ -81,7 +78,6 @@ export async function runXtreamBackgroundUiActions(
     samples.push(
         await measureAction(
             page,
-            options,
             'dashboard',
             'navigation',
             async () => {
@@ -115,7 +111,6 @@ export async function runXtreamBackgroundUiActions(
     samples.push(
         await measureAction(
             page,
-            options,
             'sources',
             'navigation',
             async () => {
@@ -132,11 +127,10 @@ export async function runXtreamBackgroundUiActions(
             }
         )
     );
-    samples.push(await measureNameSort(page, options));
+    samples.push(await measureNameSort(page));
     samples.push(
         await measureAction(
             page,
-            options,
             'global-search',
             'search',
             async () => {
@@ -220,16 +214,15 @@ export function summarizeXtreamUiActionSamples(
 
 async function measureAction(
     page: Page,
-    options: Pick<XtreamUiActionProbeOptions, 'operationId' | 'playlistId'>,
     kind: XtreamUiActionKind,
     category: XtreamUiActionCategory,
     triggerAndWait: () => Promise<number>
 ): Promise<XtreamUiActionSample> {
-    await assertXtreamBackgroundRefreshActive(page, options);
+    await assertXtreamBackgroundRefreshActive(page);
     const activeBefore = true as const;
     const startEpochMs = await triggerAndWait();
     const endEpochMs = await waitForTwoRenderedFrames(page);
-    await assertXtreamBackgroundRefreshActive(page, options);
+    await assertXtreamBackgroundRefreshActive(page);
     const activeAfter = true as const;
     if (
         !Number.isFinite(startEpochMs) ||
@@ -249,11 +242,8 @@ async function measureAction(
     });
 }
 
-async function measureNameSort(
-    page: Page,
-    options: Pick<XtreamUiActionProbeOptions, 'operationId' | 'playlistId'>
-): Promise<XtreamUiActionSample> {
-    return measureAction(page, options, 'name-a-z', 'action', async () => {
+async function measureNameSort(page: Page): Promise<XtreamUiActionSample> {
+    return measureAction(page, 'name-a-z', 'action', async () => {
         const start = await clickSelector(
             page,
             'app-workspace-sources .sort-trigger'

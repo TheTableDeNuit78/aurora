@@ -143,15 +143,3 @@
         >{{ unknownTime }}</span
     >
 }
-@if (recordingStatus(); as status) {
-    <div
-        class="player-controls__recording-status"
-        [class.player-controls__recording-status--active]="recording()"
-        [attr.aria-live]="recording() ? 'off' : 'polite'"
-    >
-        <mat-icon
-            [svgIcon]="recording() ? 'fiber_manual_record' : 'check_circle'"
-        />
-        <span>{{ status }}</span>
-    </div>
-}

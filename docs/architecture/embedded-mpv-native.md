@@ -169,8 +169,6 @@ The renderer never gets direct native-module access. It can only call the preloa
 - seek (absolute target) and seek by (relative step)
 - set volume
 - set audio track
-- start/stop live stream recording
-- resolve/select the live recording folder
 - dispose session
 - subscribe to session updates
 
@@ -264,8 +262,8 @@ module's `isFrameCopyRuntimeUsable()` / `getFrameCopyRuntimeAvailability()`):
   semantics are ported from `embedded_mpv.mm`.
 - `apps/electron-backend/src/app/services/embedded-mpv-frame-copy.adapter.ts` —
   implements the same `NativeEmbeddedMpvAddon` surface over the helper
-  process, so `EmbeddedMpvNativeService` (polling, diffing, power blocker,
-  recording paths) is reused unchanged. The flag routes `getAddon()` to the
+  process, so `EmbeddedMpvNativeService` (polling, diffing, power blocker) is
+  reused unchanged. The flag routes `getAddon()` to the
   adapter and support reports `engine: 'frame-copy'`.
 - `apps/electron-backend/native/src/embedded_mpv_frame_reader.c` — N-API
   shm reader loaded by the preload frame pump
@@ -290,8 +288,8 @@ module's `isFrameCopyRuntimeUsable()` / `getFrameCopyRuntimeAvailability()`):
   and the shared `app-player-controls` overlay stack above the canvas as
   ordinary DOM. The canvas fills the player root; the native dock's reserved
   controls height is not applied. Legacy embedded-MPV pointer/click,
-  double-click, shortcut, cursor, menu, and recording-feedback ownership is
-  disabled for this engine. Bounds sync still runs: the helper re-renders at
+  double-click, shortcut, cursor, and menu ownership is disabled for this
+  engine. Bounds sync still runs: the helper re-renders at
   the new viewport size (device pixels via the display scale factor), including
   a forced current-frame render when a paused resize creates a fresh
   shared-memory generation. Shared fullscreen uses the DOM Fullscreen API on
@@ -543,7 +541,7 @@ playback are unaffected.
 
 File chapters come from MPV's `chapter-list` property, observed as a node next to `track-list` by the macOS and Windows addons and the frame-copy helper, and cleared on every `START_FILE` so a replacement file never shows the previous one's chapters. Each snapshot carries `chapters: [{ timeSeconds, title? }]` (the helper always emits the key, because the adapter merges snapshot events field by field); `EmbeddedMpvNativeService` validates it with `normalizeEmbeddedMpvChapters` into `EmbeddedMpvSession.chapters`, and an older binary without the field yields `[]`. The Linux `mpv --wid` poller does not read chapters. The renderer maps them to timeline segments — see "Timeline segments" in the [player controls contract](player-controls-contract.md).
 
-The renderer learns which features the loaded addon binary supports through the `EmbeddedMpvSupport.capabilities` field returned from `getEmbeddedMpvSupport()`. The service probes `typeof addon.<method> === 'function'` for each optional native export. Older addon binaries with the original audio-only surface return `capabilities: { subtitles: false, playbackSpeed: false, aspectOverride: false, screenshot: false, recording: false }`, and the renderer hides the corresponding controls instead of throwing at runtime. Linux intentionally does not export libmpv-only optional controls while it uses the process-isolated `mpv --wid` backend.
+The renderer learns which features the loaded addon binary supports through the `EmbeddedMpvSupport.capabilities` field returned from `getEmbeddedMpvSupport()`. The service probes `typeof addon.<method> === 'function'` for each optional native export. Older addon binaries with the original audio-only surface return `capabilities: { subtitles: false, playbackSpeed: false, aspectOverride: false, screenshot: false }`, and the renderer hides the corresponding controls instead of throwing at runtime. The capabilities name no recording, whatever the addon exports: the recordings left Aurora (C125). Linux intentionally does not export libmpv-only optional controls while it uses the process-isolated `mpv --wid` backend.
 
 Linux audio-track discovery works differently from macOS/Windows because the hand-rolled JSON IPC reply parser only understands scalar `data` values: the poll loop reads `track-list/count` every tick and walks the scalar `track-list/N/{type,id,title,lang,default,forced}` sub-properties only when the count changes. The selected track is reconciled from the scalar `aid` property on every tick (`aid` reads back non-numeric when audio is disabled, which maps to "no selection"). Track switching still goes through `set_property aid` over the same socket.
 
@@ -601,8 +599,8 @@ publishes position, pause and EOF, where a slow answer delays real playback
 state. Eleven round trips per tick for a dock that cannot render them is not a
 trade worth making, so that backend collects no stats at all and its snapshot
 leaves every field at its default. This joins the features the Linux
-out-of-process path already does not export (subtitles, speed, aspect,
-recording). A source-text invariant in `embedded-mpv-native-source.spec.ts`
+out-of-process path already does not export (subtitles, speed, aspect). A
+source-text invariant in `embedded-mpv-native-source.spec.ts`
 asserts the properties are never passed to the `queryLinuxMpv*` helpers, so
 re-adding the polling fails CI.
 
@@ -642,7 +640,7 @@ the actual libmpv → helper JSON → main/preload path.
 
 Renderer autoplay must use `ended` only. It must not treat `closed`, `idle`, or `error` as a request to continue to the next episode.
 
-Async command/property replies are reconciled against pending request IDs on all platforms: only a failed `loadfile` reply (or a recording start/stop reply) may change the session status. A rejected seek, `aid`, or `speed` reply on a live stream records `snapshot.error` but must not flip a playing session to `error`, because playback continues.
+Async command/property replies are reconciled against pending request IDs on all platforms: only a failed `loadfile` reply may change the session status. (The macOS addon still reconciles its own recording start/stop replies, but nothing sends it a recording command: see "No Live Stream Recording".) A rejected seek, `aid`, or `speed` reply on a live stream records `snapshot.error` but must not flip a playing session to `error`, because playback continues.
 
 The native addon also observes mpv's `eof-reached` property and maps a true value to `ended`. This is required because embedded sessions run with `keep-open=yes`; MPV can pause at EOF while keeping the file loaded, so relying only on `MPV_EVENT_END_FILE` can leave the renderer in a paused-at-end state and block series autoplay.
 
@@ -810,16 +808,9 @@ for shared controls, as a `loading` status message, keeps Retry available
 anything itself. A live stream that sits at `ended` with no reconnect in
 progress (the budget is spent, or the setting is off) is shown as "The live
 stream ended." with Retry — for shared controls as an `error` status — since
-the plain `ended` state otherwise looks like a paused player. A recording that
-was running when the stream dropped is finalized by the recording tracker as
-an interrupted partial at the moment the reload replaces the stream (which
-stops `stream-record`; the tracker's `onRecordingInterrupted` keeps that
-verdict even if the engine shows the old recording as active for one more
-tick), and once the reload plays the service starts it again into a fresh
-file with the same folder, title and metadata, so the manager lists both
-parts. A stream that recovers by itself before the reload fires keeps its
-recording running untouched; an explicit stop or a user-driven load never
-restarts anything. An external subtitle file added through `sub-add` is
+the plain `ended` state otherwise looks like a paused player. A stream that
+recovers by itself before the reload fires is not reloaded; an explicit stop
+or a user-driven load never restarts anything. An external subtitle file added through `sub-add` is
 dropped by the reload as well (the engines clear their tracks on
 `START_FILE`), so the service remembers the last added file and re-adds it
 once the reload plays — the helper's `sub-add` selects the added track, and
@@ -827,32 +818,32 @@ once the reload plays — the helper's `sub-add` selects the added track, and
 subtitle-track pick after the add, a user-driven load or a missing file hand
 the selection back to the user and restore nothing.
 
-## Live Stream Recording
+## No Live Stream Recording
 
-Embedded MPV can record live streams through mpv's `stream-record` option. IPTVnator exposes this only for playback classified as live (`ResolvedPortalPlayback.isLive` when present, otherwise no `contentInfo`); VOD, episodes, catchup playback, radio audio playback, and non-embedded players do not show the recording control.
+Aurora records no broadcast (C125, Hugo, 24 Nov 2026: the recordings leave
+the app entirely). The main process no longer starts, stops, tracks or repairs
+a recording:
 
-Recording is session-scoped:
+- `EmbeddedMpvNativeService` neither offers nor calls the native addon's
+  `startRecording`/`stopRecording`, names no recording among its capabilities,
+  and sends the window no `recording` state, even when an engine reports one.
+- The Windows and Linux addon and the frame-copy helper record nothing either
+  (C222): their C++ no longer exports `startRecording`/`stopRecording`,
+  reconciles no recording reply, resets no `stream-record` on load or close,
+  and their snapshots carry no `recording` field; the helper has no `record`
+  command. The macOS addon (`embedded_mpv.mm`, not compiled on this machine)
+  keeps its recording code, but nothing reaches it.
+- The preload offers neither the recording commands nor the recording folder,
+  and the frame-copy protocol no longer carries a recording command.
+- Startup no longer repairs stale recording rows nor resumes scheduled
+  captures, and the `RECORDINGS_*` IPC handlers are gone.
+- The `recordings` table stays in the SQLite schema (C127 a). Files already
+  recorded stay on disk: nothing deletes them.
 
-- `startEmbeddedMpvRecording(sessionId, { directory, title })` resolves a unique `.ts` filename in the requested directory and calls the native addon's `startRecording(sessionId, targetPath)`.
-- `stopEmbeddedMpvRecording(sessionId)` calls the native addon's `stopRecording(sessionId)`.
-- The native addon sets mpv's `stream-record` property to the target path on start and to an empty value on stop.
-- Loading a replacement stream or disposing the embedded session stops any active recording before the MPV handle is reused or destroyed.
-- `EmbeddedMpvSession.recording` carries `{ active, targetPath, startedAt, error }` so the renderer can show active elapsed time, final save path, or a failure.
-
-For frame-copy shared controls, recording command completion and session
-snapshot delivery are independent asynchronous signals. The component-scoped
-recording coordinator permits one pending toggle, ignores the pre-command
-baseline snapshot, and correlates only fresh observations from the same
-playback identity and session. It waits for command settlement and the expected
-active state before completing a successful transition, preserves addon error
-text, and uses a bounded failure timeout. Playback replacement, session
-replacement, engine handoff, or component destruction cancels pending
-ownership, timers, and stale feedback. Native-view retains its existing
-recording UI and timer path.
-
-The default recording folder is `app.getPath('downloads')`, matching the desktop download manager's fallback. Users can override it in Settings through `Settings.recordingFolder`; an empty setting means system Downloads. Recordings never enter the Downloads queue (MPV writes from the active playback session while the download manager owns independent backend download jobs), but their lifecycle IS tracked: `EmbeddedMpvRecordingTracker` (`apps/electron-backend/src/app/services/embedded-mpv-recording-tracker.ts`) persists each recording into the dedicated `recordings` SQLite table — start hook and explicit-stop hook from `EmbeddedMpvNativeService`, plus a session-snapshot observer that catches the three implicit stop paths (stream-replacement auto-stop, frame-copy helper crash leaving `active: true` behind, session error/close). Rows left in `recording` by a hard app kill are repaired at startup into playable `interrupted` partials or `failed`. The download manager surfaces these rows; see `docs/architecture/download-manager.md` ("Live-TV recordings").
-
-mpv's own caveats apply: the output container is inferred from the target extension, and seeking or switching streams while recording can produce broken output. IPTVnator limits the UI to live streams and stops recording on playback replacement to avoid the most obvious corruption path, but the feature should still be treated as an experimental embedded MPV capability.
+The renderer records nothing either: the frame-copy shared-controls recording
+coordinator, its feedback and timers, and the native-view dock's recording
+button, feedback and elapsed ticks are gone, and the command runner sends no
+recording command.
 
 ## Renderer Architecture And Reactivity
 
@@ -865,16 +856,7 @@ controls host. The renderer files live under
 - `embedded-mpv-controls.adapter.ts` — component-scoped `PlayerController`
   adapter for frame-copy. Maps session/support/playback signals to shared
   controls state and capabilities, delegates commands to
-  `EmbeddedMpvSessionController`, and projects series navigation and recording.
-- `embedded-mpv-controls-recording.ts` — frame-copy shared-controls recording
-  coordinator. Serializes toggles, correlates command settlement with fresh
-  same-owner snapshots, and cancels pending state on ownership or engine
-  changes.
-- `embedded-mpv-controls-recording-feedback.ts` — semantic raw/translated
-  recording feedback values and late translation resolution.
-- `embedded-mpv-controls-recording-timers.ts` — frame-copy recording feedback
-  signal plus acknowledgement and message-dismiss timer ownership. Keeps
-  transient timing lifecycle out of the recording correlation state machine.
+  `EmbeddedMpvSessionController`, and projects series navigation.
 - `embedded-mpv-legacy-interactions.ts` — native-view-only pointer listeners,
   click/double-click arbitration, popover closing, controls auto-hide, and
   volume-close timers. An engine handoff cancels its pending legacy
@@ -907,7 +889,7 @@ controls host. The renderer files live under
   `menuitemradio` chips, wheel-to-horizontal-scroll mapping, edge fades,
   active-chip reveal/focus, roving arrow keys, RTL-aware). Keeping the panels
   inside the strip is what lets menus open without any MPV bounds change.
-- `embedded-mpv-command-runner.ts` — transport/track/recording IPC delegation; contains addon-side throws; reconciles a returned snapshot only when the current canonical session id and returned snapshot id both match the captured command session id.
+- `embedded-mpv-command-runner.ts` — transport/track IPC delegation; contains addon-side throws; reconciles a returned snapshot only when the current canonical session id and returned snapshot id both match the captured command session id.
 - `embedded-mpv-session-factory.ts` — side-effect-free loading/error placeholder factories plus `waitForStartupPaint`.
 - `embedded-mpv-stalled-tracker.ts` — owns the 30-second loading timer and `stalled` signal.
 - `embedded-mpv-session-controller.ts` — component-scoped lifecycle coordinator. It exposes `support`, `session`, `sessionId`, `stalled`, and `retryToken`; subscribes to native updates; coordinates prepare/create/load/dispose, frame-copy attachment, and bounds sync; and delegates commands, placeholders, and stalled timing.
@@ -915,8 +897,7 @@ controls host. The renderer files live under
   host. It mounts shared controls only for frame-copy and the legacy dock only
   for native-view; holds view children, derived `computed` signals, DOM event
   handling for fullscreen, and effects for session lifecycle, bounds sync,
-  session fan-out, playback-ended emission, engine handoff, and native-only
-  recording ticks.
+  session fan-out, playback-ended emission, and engine handoff.
 
 ### Bounds compositing strategy
 
@@ -1009,21 +990,19 @@ stale on a position-only shift.
 - **Frame-copy** mounts `app-player-controls` with the component-scoped
   `EmbeddedMpvControlsAdapter`. The shared layer owns surface pointer/click/
   double-click behavior, document playback shortcuts, cursor hiding, menus,
-  recording feedback, and DOM fullscreen. Setting `showControls` to false
+  and DOM fullscreen. Setting `showControls` to false
   detaches the shared surface and playback shortcuts. A modal/backdrop overlay
   disables shared playback shortcuts.
 - **Native-view** mounts the legacy fixed dock. Its existing component
-  handlers, `EmbeddedMpvShortcuts`, menu state, cursor logic, recording
-  feedback, and recording elapsed timer stay authoritative. The shared
-  recording adapter is inert outside frame-copy.
+  handlers, `EmbeddedMpvShortcuts`, menu state, and cursor logic stay
+  authoritative.
 
 An engine handoff asks `EmbeddedMpvLegacyInteractions` to clear native
 controls-hide/click/volume timers and close native menus when frame-copy takes
 ownership. Legacy feedback is cleared on each engine transition and its overlay
 is never rendered for frame-copy, so a late native command completion cannot
-paint above shared controls. The handoff also changes the shared recording
-owner, which cancels pending operations, acknowledgement/message timers, and
-feedback. This prevents both systems from acting on the same session.
+paint above shared controls. This prevents both systems from acting on the
+same session.
 
 Both engines keep the component's `fullscreenchange` listener because
 fullscreen changes require bounds sync; both resolve the fullscreen owner as
@@ -1057,7 +1036,7 @@ When adding a new effect, audit it the same way: list every tracked signal read 
 Renderer command IPC in `EmbeddedMpvCommandRunner` uses the canonical `sessionId()` signal as the gate, **not** `session()?.id`. The session payload during the loading window carries a placeholder id (`embedded-mpv-starting`) set by `createLoadingSession()`; pushing that placeholder to the addon would hit `getSessionOrThrow` for a session that does not exist. The native side throws `Napi::Error` rather than `std::runtime_error` so that misuse surfaces as a JS exception rather than a process abort, but the renderer should still gate properly so the addon never sees the placeholder.
 
 - **Playback-load teardown.** If teardown happens while `loadEmbeddedMpvPlayback` is in flight, the asynchronous startup task exits immediately after the load resolves, before frame attachment or bounds scheduling. The teardown path owns disposal of that session.
-- **Command identity.** Renderer commands capture the canonical `sessionId` before starting IPC. Default recording-folder resolution is asynchronous preflight before the recording-command IPC. The runner revalidates the captured id immediately after that preflight and skips IPC when it no longer matches, preventing a late recording command from being issued against the superseded session.
+- **Command identity.** Renderer commands capture the canonical `sessionId` before starting IPC. Adding an external subtitle first awaits the file picker; the runner revalidates the captured id immediately after it and skips IPC when it no longer matches, preventing a late command from being issued against the superseded session.
 - **Reply reconciliation.** `EmbeddedMpvCommandRunner` applies a returned snapshot only when both the current canonical `sessionId` and the returned snapshot id match the captured command session id. Late or mismatched replies are ignored. Its `guardIpc` helper contains addon-side errors, and the next broadcast session update resynchronizes state.
 - **Frame-attachment teardown.** If teardown happens during asynchronous frame attachment, the asynchronous startup task exits immediately after the attachment await, before bounds scheduling. The preload detach/attachment epochs abort pending frame setup, so the teardown's detach is not followed by a second late global detach.
 
@@ -1478,5 +1457,4 @@ Do not expose embedded MPV broadly until these pass on every supported target:
 - series EOF emits `ended` and embedded MPV auto-continues only inside the current season
 - live HLS, MPEG-TS, MP4/VOD, headers, referrer, volume, seek, fullscreen, route changes, and cleanup work
 - audio-track switching works on a stream with multiple audio tracks
-- live stream recording starts, stops, writes a `.ts` file in Downloads/custom recording folder, and stops on route/playback changes
 - fallback behavior is clear when the addon or native dependencies are unavailable

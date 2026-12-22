@@ -1,3 +1,17 @@
+/**
+ * How far the renderer's clock runs ahead of the main process's, measured
+ * when a capture starts (m3u-refresh-main-capture.ts). Both stamp
+ * `performance.timeOrigin + performance.now()`, but each process anchors its
+ * own time origin: under Windows the two anchors were seen more than a
+ * millisecond apart for a whole launch (the smokes of 30 Nov 2026), so a
+ * preload marker looked « sent after it was received » with nothing
+ * reversed. `uncertaintyMs` is half the round trip of the best sample.
+ */
+export interface XtreamRendererClockLead {
+    readonly leadMs: number;
+    readonly uncertaintyMs: number;
+}
+
 export interface XtreamIpcMarkerCaptureOptions {
     readonly actions: readonly string[];
     readonly mainPhases: readonly string[];
@@ -62,6 +76,10 @@ export interface XtreamIpcMarkerCapture {
     ): boolean;
     matchDatabaseCancel(input: unknown): XtreamIpcRequestIdentity | null;
     matchDatabaseRequest(input: unknown): XtreamIpcRequestIdentity | null;
-    start(expectedWebContentsId: number, captureStartedEpochMs: number): void;
+    start(
+        expectedWebContentsId: number,
+        captureStartedEpochMs: number,
+        rendererClock?: XtreamRendererClockLead
+    ): void;
     stop(): XtreamIpcMarkerCaptureSnapshot;
 }

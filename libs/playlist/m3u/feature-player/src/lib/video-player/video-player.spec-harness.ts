@@ -154,9 +154,9 @@ export function syncStoreState(channel: Channel | null): void {
 }
 
 /**
- * Programme covering "now" on `channel`. The docked guide strip and the
- * recording snapshot both derive the live programme from the active channel's
- * own schedule, so their assertions need a window the clock falls inside.
+ * Programme covering "now" on `channel`. The docked guide strip derives the
+ * live programme from the active channel's own schedule, so its assertions
+ * need a window the clock falls inside.
  */
 export function buildAiringProgram(
     title: string,

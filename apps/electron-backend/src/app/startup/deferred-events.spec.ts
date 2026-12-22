@@ -52,12 +52,6 @@ jest.mock('../events/database/downloads.events', () => ({
     resetStaleDownloads: jest.fn(),
     setMainWindow: jest.fn(),
 }));
-jest.mock('../events/database/recording-broadcast', () => ({
-    setRecordingsMainWindow: jest.fn(),
-}));
-jest.mock('../events/database/recording-recovery', () => ({
-    reconcileStaleRecordings: jest.fn(),
-}));
 jest.mock('../events/electron.events', () =>
     mockEvents('bootstrapElectronEvents')
 );
@@ -114,20 +108,8 @@ jest.mock('../services/hosted-server.service', () => ({
 jest.mock('../events/source-sync.events', () => ({
     registerSourceSyncEvents: jest.fn(),
 }));
-const mockStartOrder: string[] = [];
-jest.mock(
-    '../services/scheduled-recordings/scheduled-recordings.instance',
-    () => ({
-        scheduledRecordings: { shutdown: jest.fn() },
-        startScheduledRecordings: jest.fn(async () => {
-            mockStartOrder.push('scheduled');
-        }),
-    })
-);
 jest.mock('../services/french-audio-listening.instance', () => ({
-    startFrenchAudioListening: jest.fn(() => {
-        mockStartOrder.push('french-audio');
-    }),
+    startFrenchAudioListening: jest.fn(),
     stopFrenchAudioListening: jest.fn(),
 }));
 jest.mock('../services/series-backdrop-fill.instance', () => ({
@@ -191,8 +173,6 @@ describe('deferred startup without automatic updates', () => {
         await deferred.finishStartupAfterFirstLoad();
         expect(databaseWorkerClient.prewarm).toHaveBeenCalledTimes(1);
         expect(initDatabase).toHaveBeenCalledTimes(1);
-        // The recordings test reads this order from an empty start.
-        mockStartOrder.length = 0;
     });
 
     it('registers the audio relay, and stops its ffmpeg with the other services', () => {
@@ -212,20 +192,29 @@ describe('deferred startup without automatic updates', () => {
         expect(relay.shutdownAudioRelay).toHaveBeenCalledTimes(1);
     });
 
-    it('starts the guide-scheduled recordings after the stale-row repair, and stops their ffmpeg at quit', async () => {
+    it('repairs, resumes and stops no recording: the recordings left Aurora (C125)', async () => {
         const deferred = require('./deferred-events');
-        const recovery = require('../events/database/recording-recovery');
-        const scheduled = require('../services/scheduled-recordings/scheduled-recordings.instance');
-        recovery.reconcileStaleRecordings.mockImplementation(async () => {
-            mockStartOrder.push('repair');
-        });
+        await expect(
+            deferred.finishStartupAfterFirstLoad()
+        ).resolves.toBeUndefined();
+        expect(() => deferred.shutdownDeferredServices()).not.toThrow();
 
-        await deferred.finishStartupAfterFirstLoad();
-        expect(mockStartOrder).toEqual(['repair', 'scheduled', 'french-audio']);
-
-        scheduled.scheduledRecordings.shutdown.mockClear();
-        deferred.shutdownDeferredServices();
-        expect(scheduled.scheduledRecordings.shutdown).toHaveBeenCalledTimes(1);
+        // The startup's code, its comments taken out, names no recording:
+        // neither the stale-row repair, nor the guide-scheduled captures,
+        // nor their window broadcaster.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { readFileSync } = require('node:fs');
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { resolve } = require('node:path');
+        const code = readFileSync(
+            resolve(__dirname, 'deferred-events.ts'),
+            'utf8'
+        )
+            .replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/\/\/.*$/gm, '');
+        // « recording », not « record »: the file types its handles as a
+        // TypeScript Record.
+        expect(code).not.toMatch(/recording/i);
     });
 
     it('starts the French-sound listening once the database is ready, and stops it before the worker at quit (C142 a)', async () => {

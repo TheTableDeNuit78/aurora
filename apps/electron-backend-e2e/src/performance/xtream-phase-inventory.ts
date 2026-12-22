@@ -118,21 +118,42 @@ export function matchesXtreamPhaseItemCounts(
     );
 }
 
+/**
+ * R5 (C216 a, Hugo, 29 Nov 2026): « Préparer » updates an imported account in
+ * place, in the main process (apps/electron-backend/src/app/services/
+ * xtream-catalog-update.ts) — no renderer import, no delete, no restore. The
+ * real smoke s29 of 30 Nov 2026 saw no phase marker and no provider IPC at
+ * all, only 11 worker requests without phases: the update is measured whole
+ * (trigger to paint, and the probe's store-to-paint), never split into
+ * phases nobody marks. The refresh branches below are IPTVnator's, kept.
+ */
+export function xtreamUpdatesInPlace(scenarioId: XtreamScenarioId): boolean {
+    return (
+        scenarioId === 'xtream-refresh-large' ||
+        scenarioId === 'xtream-background-ui'
+    );
+}
+
 export function expectedXtreamPhases(
     scenarioId: XtreamScenarioId
 ): ReadonlyMap<string, XtreamInventoryExpectation> {
     const result = new Map<string, XtreamInventoryExpectation>();
+    if (xtreamUpdatesInPlace(scenarioId)) return result;
     const add: AddExpectation = (phase, occurrences, itemCounts) =>
         result.set(phase, {
             occurrences,
             ...(itemCounts ? { itemCounts } : {}),
         });
+    // Aurora's import reads the account once more (seen on a real smoke run
+    // on 30 Nov 2026): 9 provider requests instead of IPTVnator's 8.
     const provider =
         scenarioId === 'xtream-delete-large'
             ? 0
             : scenarioId === 'xtream-cancel-import'
               ? 6
-              : 8;
+              : scenarioId === 'xtream-initial-import-large'
+                ? 9
+                : 8;
     for (const phase of [
         PHASE.NETWORK_TOTAL,
         PHASE.JSON_TRANSFORM,
@@ -210,6 +231,7 @@ export function expectedXtreamPhases(
 export function expectedXtreamIpc(
     scenarioId: XtreamScenarioId
 ): ReadonlyMap<string, XtreamIpcOutcomeCounts> {
+    if (xtreamUpdatesInPlace(scenarioId)) return new Map();
     const counts =
         scenarioId === 'xtream-delete-large'
             ? { dbDeletePlaylist: 2 }
@@ -243,7 +265,7 @@ export function expectedXtreamIpc(
                       dbSaveCategories: 3,
                       dbSaveContent: 3,
                       dbUpsertAppPlaylist: 1,
-                      xtreamRequest: 8,
+                      xtreamRequest: 9,
                   };
     return new Map(
         Object.entries(counts).map(([method, count]) => [

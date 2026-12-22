@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { CategoryContentViewComponent } from '../category-content-view.component';
-import { MockGridListComponent } from './mock-grid-list.component';
+import { MockGridListComponent } from './mock-grid-list.test-stubs';
 
 type FakeRouter = {
     currentNavigation: jest.Mock;

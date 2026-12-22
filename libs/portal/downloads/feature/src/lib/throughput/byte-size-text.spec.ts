@@ -22,8 +22,8 @@ class ByteSizeHostComponent {
 }
 
 /**
- * Défaut croisé #19 (fenêtre 1, 19 nov. 2026) : the recordings, the series
- * dialog and the offline detail wrote « 1.5 MB » on a French screen.
+ * Défaut croisé #19 (fenêtre 1, 19 nov. 2026) : the series dialog and the
+ * offline detail wrote « 1.5 MB » on a French screen.
  */
 describe('injectByteSizeText', () => {
     let translate: TranslateService;

@@ -8,8 +8,6 @@ import {
 import {
     EpgItem,
     EpgProgram,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -63,6 +61,8 @@ export class StubGridListComponent {
     readonly mutedIds = input<ReadonlySet<string> | null>(null);
     /** The programme on air under each tile on screen (C88 A). */
     readonly tilePrograms = input<ReadonlyMap<string, unknown> | null>(null);
+    /** Its tiles on screen told even without the guide (R4). */
+    readonly reportVisible = input(false);
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
     readonly visibleItemsChange = output<Record<string, unknown>[]>();
@@ -82,7 +82,6 @@ export class StubWebPlayerViewComponent {
     readonly title = input('');
     readonly playback = input<unknown>(null);
     readonly timelineSegments = input<unknown>(null);
-    readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
     readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
     readonly playbackStarted = output<ResolvedPortalPlayback>();
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
@@ -91,7 +90,6 @@ export class StubWebPlayerViewComponent {
     readonly accountInUse = input(false);
     readonly hasStartedPlayback = signal(false);
     readonly retryFailedPlayback = jest.fn(() => false);
-    readonly recordingStopped = output<RecordingStoppedEvent>();
 }
 
 // Matches both live-panel selectors so the host's timeline ↔ list swap can be

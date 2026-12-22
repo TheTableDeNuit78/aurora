@@ -849,9 +849,8 @@ preference, clear data) need the import and data-management bridges.
 EPG display times also support a global **`Settings.epgOffsetMinutes`**
 correction (Settings → EPG → _EPG time offset_; whole minutes, clamped to ±720,
 default 0) for guides whose provider labels programme times with the wrong
-timezone. It is **display-only**: parsed XMLTV values, SQLite rows, catch-up
-URLs and recording snapshots keep the provider's own times, so changing it
-never needs a guide refresh.
+timezone. It is **display-only**: parsed XMLTV values, SQLite rows and catch-up
+URLs keep the provider's own times, so changing it never needs a guide refresh.
 
 The contract lives in `libs/shared/interfaces/src/lib/epg-display-offset.util.ts`
 and has two equivalent forms — **display** (`epgDisplayTimeMs`: shift a
@@ -863,8 +862,8 @@ comparison; applying both doubles the shift.
 - **Display form** — everything in `ui/epg` (`getProgramTimeMs` feeds the
   timeline geometry, list rows, date keys, dedup/equality, the collapsed
   header's range and progress) receives the offset as the `offsetMinutes`
-  input from each host; `app-channel-list-item`, the dashboard time range and
-  the recording detail shift their labels the same way. The programme dialog
+  input from each host; `app-channel-list-item` and the dashboard time range
+  shift their labels the same way. The programme dialog
   and the programme guide are opened imperatively, so they read
   `SettingsStore.resolvedEpgOffsetMinutes` themselves.
 - **Clock form** — every "currently airing" decision, so the row picked as
@@ -881,14 +880,13 @@ comparison; applying both doubles the shift.
   changed setting drops the queue's cut windows, cached empty results and
   failure cooldowns as one, and a request that completes after the change is
   retired and re-queued whatever its outcome), the M3U player's
-  `setCurrentEpgProgram` mirror and recording-start snapshot, the unified
-  collection resolver (`StreamResolverService.loadEpgForItems`), the dashboard
-  live cards' progress, and the recording stop-time overlap
-  (`filterRecordingProgramsOverlap`).
+  `setCurrentEpgProgram` mirror, the unified collection resolver
+  (`StreamResolverService.loadEpgForItems`), and the dashboard live cards'
+  progress. Recordings, their programme snapshots and their stop-time overlap
+  left the app (C125, Hugo, 24 Nov 2026).
 
 Deliberately unshifted: catch-up URLs (built from the raw `programActivated`
-programme), recording snapshots (provider data; only their display is
-shifted), and the remote-control payload. Known limit: Stalker's bulk
+programme) and the remote-control payload. Known limit: Stalker's bulk
 `get_epg_info` and `get_short_epg` also start at the portal's "now" and the app
 uses no past-reaching Stalker endpoint, so with a positive offset a Stalker
 sidebar row whose true programme lies in the portal's past shows no preview
@@ -1283,7 +1281,6 @@ Requests retain their source revision across loading, so a retired request
 cannot start after the chunk arrives or survive an EPG off/on cycle.
 Re-enabling restores ordinary loading and freshness checks without a restart.
 Archive browsing through the programme guide is unavailable while EPG is off.
-
 
 ### Xtream channel-row programme refresh
 
@@ -2247,7 +2244,6 @@ would silently drop the rest of the selection. Adding an exec code to
 `linux.executableArgs` would suppress the `%U` but also pass that code to the
 app as a real argument, so it is not an option.
 
-
 ## Optional shared favorites
 
 The [self-hosted favorites contract](pwa-self-hosted.md#favorites-synchronization)
@@ -2257,7 +2253,6 @@ tvg-id inference. Explicit favorite actions use the optional composition bridge;
 source/refresh writes never infer uploads from playlist snapshots. Original local
 favorites remain available for preview/import. Unmatched references remain
 unresolved; switching profiles does not transplant memberships or queued actions.
-
 
 ## Optional shared recently-viewed history
 

@@ -93,11 +93,10 @@ const TABS: WorkspaceBarTab[] = [
         path: ['/workspace/downloads'],
     },
     {
-        key: 'recordings',
-        label: 'Enregistrements',
-        icon: 'fiber_manual_record',
-        path: ['/workspace/downloads'],
-        queryParams: { filter: 'recording' },
+        key: 'history',
+        label: 'Historique',
+        icon: 'history',
+        path: ['/workspace/global-recent'],
     },
 ];
 
@@ -177,13 +176,26 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
             'Accueil',
             'Favoris',
             'Téléchargements',
-            'Enregistrements',
+            'Historique',
         ]);
         expect(tab('favorites').getAttribute('aria-current')).toBe('page');
         expect(tab('favorites').querySelector('.bar-pastille')).not.toBeNull();
         expect(tab('home').hasAttribute('aria-current')).toBe(false);
-        expect(tab('recordings').getAttribute('href')).toBe(
-            '/workspace/downloads?filter=recording'
+        expect(tab('history').getAttribute('href')).toBe(
+            '/workspace/global-recent'
+        );
+    });
+
+    // No tab of the real bar has a query any more (C125 took the recordings'
+    // `filter=recording`); one that has keeps it in its link.
+    it('writes a tab’s query into its link', async () => {
+        await render();
+        fixture.componentRef.setInput('tabs', [
+            { ...TABS[2], queryParams: { view: 'disk' } },
+        ]);
+        fixture.detectChanges();
+        expect(tab('downloads').getAttribute('href')).toBe(
+            '/workspace/downloads?view=disk'
         );
     });
 
@@ -235,21 +247,21 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
 
     it('hides a tab the width cannot fit and lists it under More', async () => {
         await render();
-        expect(panelLabels()).not.toContain('Enregistrements');
+        expect(panelLabels()).not.toContain('Historique');
 
         FakeIntersectionObserver.last().report({
             home: 1,
             favorites: 1,
             downloads: 1,
-            recordings: 0.4,
+            history: 0.4,
         });
         fixture.detectChanges();
 
-        expect(tab('recordings').classList).toContain('is-overflowing');
+        expect(tab('history').classList).toContain('is-overflowing');
         expect(tab('home').classList).not.toContain('is-overflowing');
         expect(more().getAttribute('aria-label')).toBe('SHOW_MORE');
         expect(more().getAttribute('popovertarget')).toBe('rail-more-panel');
-        expect(panelLabels()).toContain('Enregistrements');
+        expect(panelLabels()).toContain('Historique');
     });
 
     it('moves the downloads count onto More with its tab', async () => {
@@ -278,7 +290,7 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
     it('starts over with the new tabs when they change', async () => {
         await render();
         const first = FakeIntersectionObserver.last();
-        first.report({ recordings: 0 });
+        first.report({ history: 0 });
         fixture.detectChanges();
 
         fixture.componentRef.setInput('tabs', TABS.slice(0, 2));
@@ -291,7 +303,7 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         expect(second.targets).toHaveLength(2);
         second.report({ home: 1, favorites: 1 });
         fixture.detectChanges();
-        expect(panelLabels()).not.toContain('Enregistrements');
+        expect(panelLabels()).not.toContain('Historique');
     });
 
     // Hugo, 29 Nov 2026 at 19:47 and 20:42 (C206 a, C215 a): « ⋯ » keeps

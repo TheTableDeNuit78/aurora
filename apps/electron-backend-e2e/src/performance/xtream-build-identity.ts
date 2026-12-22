@@ -136,11 +136,26 @@ async function readRenderer(
 ): Promise<XtreamBenchmarkBuildIdentity['renderer']> {
     const rendererDirectory = join(workspaceRoot, RENDERER_ROOT);
     const namesBefore = await readRendererNames(rendererDirectory);
-    assertRendererPairing(namesBefore);
-    const relativePaths = namesBefore.map((name) => `${RENDERER_ROOT}/${name}`);
-    const files = await Promise.all(
-        relativePaths.map((path) => readIdentity(workspaceRoot, path))
+    const read = await Promise.all(
+        namesBefore.map(async (name) => {
+            const path = `${RENDERER_ROOT}/${name}`;
+            const { content } = await readXtreamSafeRegularFile(
+                join(workspaceRoot, path)
+            );
+            return {
+                identity: identityOf(path, content),
+                namesItsSourceMap:
+                    name.endsWith('.js') && namesSourceMap(name, content),
+            };
+        })
     );
+    assertRendererPairing(
+        namesBefore,
+        new Set(
+            namesBefore.filter((_, index) => read[index]?.namesItsSourceMap)
+        )
+    );
+    const files = read.map(({ identity }) => identity);
     const namesAfter = await readRendererNames(rendererDirectory);
     if (
         namesAfter.length !== namesBefore.length ||
@@ -183,19 +198,35 @@ async function readRendererNames(directory: string): Promise<string[]> {
     return relevant.map((entry) => entry.name).sort();
 }
 
-function assertRendererPairing(names: readonly string[]): void {
+/**
+ * Every renderer chunk that names its source map must ship it, and every map
+ * belongs to a chunk that names it. The bundler (rolldown) emits small
+ * re-export chunks with no source to map: they name no map and get none
+ * (25 of 181 chunks on 30 Nov 2026). They stay in the build identity.
+ */
+function assertRendererPairing(
+    names: readonly string[],
+    mapped: ReadonlySet<string>
+): void {
     const javascript = names.filter((name) => name.endsWith('.js'));
     const sourceMaps = names.filter((name) => name.endsWith('.js.map'));
-    const javascriptSet = new Set(javascript);
     const sourceMapSet = new Set(sourceMaps);
     if (
         javascript.length === 0 ||
-        javascript.length !== sourceMaps.length ||
-        javascript.some((name) => !sourceMapSet.has(`${name}.map`)) ||
-        sourceMaps.some((name) => !javascriptSet.has(name.slice(0, -4)))
+        mapped.size === 0 ||
+        [...mapped].some((name) => !sourceMapSet.has(`${name}.map`)) ||
+        sourceMaps.some((name) => !mapped.has(name.slice(0, -4)))
     ) {
         invalid();
     }
+}
+
+function namesSourceMap(name: string, content: Uint8Array): boolean {
+    const tail = Buffer.from(
+        content.subarray(Math.max(0, content.byteLength - 1_024))
+    ).toString('utf8');
+    return /\/\/# sourceMappingURL=([^\s]+)\s*$/u.exec(tail)?.[1] ===
+        `${name}.map`;
 }
 
 async function readIdentity(
@@ -205,6 +236,13 @@ async function readIdentity(
     const { content } = await readXtreamSafeRegularFile(
         join(workspaceRoot, relativePath)
     );
+    return identityOf(relativePath, content);
+}
+
+function identityOf(
+    relativePath: string,
+    content: Uint8Array
+): XtreamBuildFileIdentity {
     return Object.freeze({
         bytes: content.byteLength,
         path: relativePath,

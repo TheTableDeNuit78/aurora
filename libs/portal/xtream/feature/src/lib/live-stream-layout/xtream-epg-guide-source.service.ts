@@ -35,7 +35,6 @@ import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
 import { xtreamGuideGroupScopes } from './xtream-guide-scopes';
 import { createXtreamGuideCatchUp } from './xtream-live-archive-actions';
 import { createXtreamGuideNowPlaying } from './xtream-guide-now-playing';
-import { injectXtreamGuideRecording } from './xtream-guide-recording';
 import { xtreamGuideScopeRows } from './xtream-guide-scope-rows';
 import {
     injectXtreamGuideSchedules,
@@ -273,13 +272,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                   )
           )
         : undefined;
-
-    // « Programmer l'enregistrement »: the row's live stream, for the account.
-    readonly recordingTarget = injectXtreamGuideRecording(
-        (channel) => this.scopedItem(channel),
-        () => this.playlist(),
-        (item) => this.displayChannelName(item)
-    );
 
     private scopedItem(channel: EpgGuideChannel) {
         const item = this.scopedRows().get(channel.id);
