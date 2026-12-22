@@ -91,10 +91,6 @@ describe('web backend app', () => {
                 );
                 expect(body).toContain('window.__IPTVNATOR_CONFIG__');
                 expect(body).toContain('"BACKEND_URL":"/api"');
-                // 3R-TEL-AVIS-HAUT-SERVEUR-MOT-F5: run alone (dev, e2e), this
-                // server is not the PC; only the PC's hosted app says so
-                // (hosted-web-app.ts).
-                expect(body).not.toContain('SERVED_BY_PC');
             }
         );
     });

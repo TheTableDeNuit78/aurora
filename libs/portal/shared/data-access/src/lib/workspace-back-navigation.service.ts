@@ -80,19 +80,7 @@ export class WorkspaceBackNavigationService {
     };
 
     readonly target = computed(() => {
-        // 4b-1 — read again when a navigation ends (the router's current
-        // navigation turns null after NavigationEnd): the router has just
-        // kept a page aside, out of the document, or brought it back. A
-        // signal, not a subscription: no router listener outlives a Back.
-        // A Router double without it (a partial test double) skips this.
-        this.router.currentNavigation?.();
-        // A page the router keeps aside (its player gone on as the PC's or
-        // the phone's mini) offers no Back until it comes back: its own
-        // would step back out of a page no longer shown — Escape, the
-        // mouse's Back or the pill closing the mini's film.
-        const targets = this.targets().filter(
-            (target) => target.element?.isConnected !== false
-        );
+        const targets = this.targets();
         return (
             targets[targets.length - 1] ??
             (this.canGoBackInApp() ? this.historyTarget : null)

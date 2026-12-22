@@ -5,13 +5,11 @@ import {
     computed,
     input,
     output,
-    signal,
     Signal,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
-import { channelInitials } from '@iptvnator/shared/m3u-utils';
 import { TranslatePipe } from '@ngx-translate/core';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import {
@@ -84,20 +82,6 @@ export class EpgGuideRowComponent {
      */
     readonly focusRequested = output<number | null>();
 
-    /**
-     * The address whose picture did not load. Kept by address, not as a
-     * flag: a row given another channel shows its logo again, with nothing
-     * to reset.
-     */
-    private readonly failedLogo = signal<string | null>(null);
-    /** The channel's logo, unless it failed to load: then its letters. */
-    readonly logoUrl = computed(() => {
-        const url = this.channel().logoUrl;
-        return url && url !== this.failedLogo() ? url : null;
-    });
-    /** « TF1 », « DA1 », « EU » — the Direct list's rule (`channelInitials`). */
-    readonly initials = computed(() => channelInitials(this.channel().name));
-
     readonly blocks = computed(() => {
         const catchUp = this.catchUp();
         return buildGuideRowBlocks(this.programs(), {
@@ -168,10 +152,6 @@ export class EpgGuideRowComponent {
 
     blockTabIndex(index: number): number {
         return this.roving() && this.focusedBlock() === index ? 0 : -1;
-    }
-
-    onLogoError(url: string): void {
-        this.failedLogo.set(url);
     }
 
     onChannelClick(event: MouseEvent): void {

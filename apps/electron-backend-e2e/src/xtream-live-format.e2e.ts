@@ -36,8 +36,8 @@ for (const player of ['html5'] as const) {
                 userAgent: 'IPTVnator-1513-fixture',
             });
             await saveSourceDialog(page, dialog);
-            // S2-6: no row under the account's poster — it is chosen by its
-            // card on « Comptes », then the bar's Live TV opens it.
+            // S2-6: no row under the account's poster — it opens from the
+            // switcher, then the bar's Live TV.
             await enterAccount(page, { title: 'Synthetic live', tab: 'live' });
             await page.locator('.context-panel .category-item').first().click();
             const [tsResponse] = await Promise.all([

@@ -12,6 +12,7 @@ import {
     holdIpcChannel,
     launchElectronWithChannelHolds,
 } from './ipc-channel-hold';
+import { applyTheme } from './theme-contrast';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 const recentChannel = 'DB_GET_RECENTLY_VIEWED';
@@ -60,6 +61,7 @@ for (const contentType of ['movie', 'series'] as const) {
                 },
                 { id: playlistId, type: contentType }
             );
+            await applyTheme(page, contentType === 'movie' ? 'light' : 'dark');
 
             // The showcase features the newest additions, as the old Aurora's
             // did (Hugo, 17 Nov 2026 at 20:22): its button opens the title's

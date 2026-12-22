@@ -115,7 +115,7 @@ describe('player timeline on a phone', () => {
     it('draws nothing outside the phone two queries', () => {
         const outside = selectors(sheet.outside);
         expect(outside).toEqual([]);
-        // Never the touch query alone: it takes any touch screen.
+        // Never the touch query alone: it takes the tablet too.
         expect(
             sheet.queries
                 .flat()

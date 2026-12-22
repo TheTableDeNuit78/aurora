@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { MatProgressBar } from '@angular/material/progress-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -67,28 +69,23 @@ describe('catalog selection progress', () => {
         );
         fixture.detectChanges();
         const bar = () =>
-            fixture.nativeElement.querySelector(
-                '[role="progressbar"]'
-            ) as HTMLElement;
-        const fill = () => bar().querySelector('i') as HTMLElement;
-        const badge = () =>
-            fixture.nativeElement.querySelector(
-                '.workspace-loading-overlay__badge'
-            ) as HTMLElement;
-        const unknown = 'workspace-loading-overlay__bar--unknown';
-        const remote = 'workspace-loading-overlay__badge--remote';
-        expect(bar().classList).toContain(unknown);
-        expect(bar().hasAttribute('aria-valuenow')).toBe(false);
-        expect(fill().style.transform).toBe('');
-        expect(badge().classList).toContain(remote);
+            fixture.debugElement.query(By.directive(MatProgressBar))
+                .componentInstance as MatProgressBar;
+        expect(bar().mode).toBe('indeterminate');
         expect(fixture.nativeElement.textContent).toContain('From provider');
         expect(
             fixture.nativeElement
                 .querySelector('[role="status"]')
                 .getAttribute('aria-live')
         ).toBe('polite');
-        // Neither a stop nor a cross: this save cannot be cancelled.
-        expect(fixture.nativeElement.querySelector('button')).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector(
+                '.workspace-loading-overlay__action'
+            )
+        ).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('.app-dialog__close')
+        ).toBeNull();
         progress.set({
             playlistId: 'p',
             type: 'movie',
@@ -97,16 +94,14 @@ describe('catalog selection progress', () => {
             total: 100,
         });
         fixture.detectChanges();
-        expect(bar().classList).not.toContain(unknown);
-        expect(bar().getAttribute('aria-valuenow')).toBe('25');
-        expect(fill().style.transform).toBe('scaleX(0.25)');
-        expect(badge().classList).not.toContain(remote);
+        expect(bar().mode).toBe('determinate');
+        expect(bar().value).toBe(25);
         expect(fixture.nativeElement.textContent).toContain('On this device');
         expect(fixture.nativeElement.textContent).toContain('Movies: 25 / 100');
         progress.set(null);
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Preparing');
-        expect(bar().classList).toContain(unknown);
+        expect(bar().mode).toBe('indeterminate');
     });
 
     it('updates catalog names and number formatting when language changes during the same scan', async () => {

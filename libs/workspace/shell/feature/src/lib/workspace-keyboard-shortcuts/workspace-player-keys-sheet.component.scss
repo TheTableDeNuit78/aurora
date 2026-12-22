@@ -1,0 +1,323 @@
+// « Tes touches » — mock-up notes/maquettes-validees/raccourcis.html, cadre 1
+// (`.i6-feuille`, `.i6-ligne`, `.touche`, `.i6-chg`, `.i6-attend`,
+// `.i6-conflit`, `.change`, `.pilule`), validated by Hugo on 17 Nov 2026 at
+// 13:22. The mock-up is drawn in Aurora: its values are Aurora's below; the
+// other themes take the same roles from their palette.
+
+.player-keys-sheet-panel {
+    --pk-bg: var(--app-content-bg, #131318);
+    --pk-raised: var(--app-widget-bg, #1a1a22);
+    --pk-hover: var(--app-card-hover-bg, #24242e);
+    --pk-border: var(--app-line-strong, #3a3a47);
+    --pk-text: var(--app-heading-color, #eeeef2);
+    --pk-body: color-mix(
+        in srgb,
+        var(--app-heading-color, #eeeef2) 76%,
+        var(--app-content-bg, #131318)
+    );
+    --pk-dim: var(--app-body-color, #9494a4);
+    --pk-accent: var(--app-selection-color, #957bff);
+    --pk-accent-text: var(--app-selection-text-color, #c9bcff);
+    --pk-accent-wash: color-mix(
+        in srgb,
+        var(--app-selection-color, #957bff) 10%,
+        transparent
+    );
+    --pk-tag-bg: color-mix(
+        in srgb,
+        var(--app-selection-color, #957bff) 18%,
+        transparent
+    );
+    --pk-waiting-bg: color-mix(
+        in srgb,
+        var(--app-selection-color, #957bff) 12%,
+        var(--app-content-bg, #131318)
+    );
+    --pk-finish-bg: var(--app-heading-color, #f4f4f6);
+    --pk-finish-fg: var(--app-shell-bg, #0e0e12);
+    --pk-finish-hover: color-mix(
+        in srgb,
+        var(--app-heading-color, #f4f4f6) 88%,
+        white
+    );
+    --pk-alert: #ff6b7a;
+
+    .mat-mdc-dialog-surface {
+        background: transparent;
+        box-shadow: none;
+        border-radius: 16px;
+        overflow: hidden;
+    }
+}
+
+[data-app-theme='aurora'] .player-keys-sheet-panel {
+    --pk-bg: #131318;
+    --pk-raised: #1a1a22;
+    --pk-hover: #24242e;
+    --pk-border: #3a3a47;
+    --pk-text: #eeeef2;
+    --pk-body: #b6b6c4;
+    --pk-dim: #9494a4;
+    --pk-accent: #957bff;
+    --pk-accent-text: #c9bcff;
+    --pk-accent-wash: rgba(149, 123, 255, 0.1);
+    --pk-tag-bg: rgba(149, 123, 255, 0.18);
+    --pk-waiting-bg: #1e1b2e;
+    --pk-finish-bg: #f4f4f6;
+    --pk-finish-fg: #0e0e12;
+    --pk-finish-hover: #ffffff;
+}
+
+// The veil over the player: `rgba(14, 14, 18, 0.82)`.
+.player-keys-sheet-backdrop {
+    background: rgba(14, 14, 18, 0.82);
+}
+
+app-workspace-player-keys-sheet {
+    display: block;
+    height: 100%;
+}
+
+.player-keys-sheet {
+    box-sizing: border-box;
+    height: 100%;
+    padding: 26px 28px;
+    overflow: auto;
+    color: var(--pk-text);
+    background: var(--pk-bg);
+    border: 1px solid var(--pk-border);
+    border-radius: 16px;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.7);
+
+    // :where keeps this at the weight of one class, so the pills and
+    // « Changer » below set their own size and weight.
+    :where(button) {
+        font: inherit;
+        cursor: pointer;
+
+        &:focus-visible {
+            outline: 2px solid var(--pk-accent);
+            outline-offset: 2px;
+        }
+    }
+}
+
+.player-keys-sheet__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 6px;
+}
+
+.player-keys-sheet__title {
+    flex-grow: 1;
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
+}
+
+.player-keys-sheet__pill {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 18px;
+    color: var(--pk-finish-fg);
+    background: var(--pk-finish-bg);
+    border: 0;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: normal;
+    white-space: nowrap;
+    transition: background-color 0.2s;
+
+    &:hover:not(:disabled) {
+        background: var(--pk-finish-hover);
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.5;
+    }
+}
+
+.player-keys-sheet__pill--finish {
+    padding: 10px 22px;
+}
+
+.player-keys-sheet__pill--swap {
+    padding: 10px 20px;
+}
+
+.player-keys-sheet__pill--dark {
+    color: var(--pk-text);
+    background: var(--pk-raised);
+    border: 1px solid var(--pk-border);
+
+    &:hover:not(:disabled) {
+        background: var(--pk-hover);
+    }
+}
+
+.player-keys-sheet__summary {
+    margin: 0 0 18px;
+    color: var(--pk-dim);
+    font-size: 13px;
+}
+
+.player-keys-sheet__row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 56px;
+    padding: 8px 14px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    transition: background-color 0.2s;
+
+    &:hover {
+        background: var(--pk-raised);
+    }
+}
+
+.player-keys-sheet__row--waiting,
+.player-keys-sheet__row--waiting:hover {
+    background: var(--pk-waiting-bg);
+    box-shadow: inset 3px 0 0 var(--pk-accent);
+}
+
+.player-keys-sheet__text {
+    flex-grow: 1;
+    min-width: 0;
+    color: var(--pk-body);
+    font-size: 15px;
+
+    b {
+        color: var(--pk-text);
+        font-weight: 500;
+    }
+}
+
+.player-keys-sheet__changed {
+    margin-left: 4px;
+    padding: 2px 8px;
+    color: var(--pk-accent-text);
+    background: var(--pk-tag-bg);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.player-keys-sheet__key {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 9px;
+    color: var(--pk-text);
+    background: var(--pk-raised);
+    border: 1px solid var(--pk-border);
+    border-bottom-width: 3px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.player-keys-sheet__key--small {
+    height: 24px;
+    font-size: 12px;
+}
+
+.player-keys-sheet__change {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    color: var(--pk-dim);
+    background: transparent;
+    border: 1px solid var(--pk-border);
+    border-radius: 999px;
+    font-size: 12.5px;
+    line-height: normal;
+    transition:
+        background-color 0.2s,
+        border-color 0.2s,
+        color 0.2s;
+
+    &:hover {
+        color: var(--pk-text);
+        background: var(--pk-raised);
+        border-color: var(--pk-accent);
+    }
+}
+
+.player-keys-sheet__wait {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    height: 34px;
+    padding: 0 14px;
+    color: var(--pk-accent-text);
+    background: var(--pk-accent-wash);
+    border: 1px dashed var(--pk-accent);
+    border-radius: 9px;
+    font-size: 13px;
+
+    mat-icon {
+        width: 15px;
+        height: 15px;
+        font-size: 15px;
+    }
+}
+
+.player-keys-sheet__conflict {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 4px 0 6px;
+    padding: 16px 18px;
+    background: rgba(255, 107, 122, 0.08);
+    border: 1px solid rgba(255, 107, 122, 0.35);
+    border-radius: 14px;
+}
+
+.player-keys-sheet__bang {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    color: var(--pk-alert);
+    background: rgba(255, 107, 122, 0.16);
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+.player-keys-sheet__conflict-text {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.player-keys-sheet__conflict-title {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.player-keys-sheet__conflict-detail {
+    margin-top: 3px;
+    color: var(--pk-dim);
+    font-size: 13px;
+}

@@ -51,7 +51,10 @@ import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 import { UnifiedGridTabComponent } from './unified-grid-tab.component';
 import { UnifiedFavoritesFamiliesComponent } from './unified-favorites-families.component';
 import { AURORA_COLLECTION_PARTS } from './unified-collection-aurora-parts';
-import { createClearCollectionAction } from './unified-collection-clear-action';
+import {
+    createClearCollectionAction,
+    setupClearCollectionViewCommand,
+} from './unified-collection-clear-action';
 import { createCollectionContentTypeState } from './unified-collection-content-type';
 import {
     buildCollectionDetailNavigation,
@@ -163,13 +166,13 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly viewStateHistory = new CollectionViewStateHistory();
 
     readonly isLoading = this.data.isLoading;
-    readonly isFirstLoad = this.data.isFirstLoad;
     readonly isReloading = this.data.isReloading;
     readonly showReloadIndicator = this.data.showReloadIndicator;
     readonly allItems = this.data.allItems;
     /** The rows the tabs show: "Show French content only" (C56 B, C142 a). */
     readonly visibleItems = frenchOnlyCollectionItems(this.allItems);
     readonly favoriteUidSet = this.data.favoriteUidSet;
+    readonly skeletonRows = Array.from({ length: 12 }, (_, i) => i);
     readonly skeletonCards = Array.from({ length: 8 }, (_, i) => i);
     readonly pendingAutoOpenLiveItem = signal(
         getOpenLiveCollectionItemState(window.history.state)
@@ -295,10 +298,19 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         onClear: () => this.autoSelectContentType(),
     });
     readonly selectedDetailItem = this.detailState.item;
+    readonly selectedDetailSeriesResume = this.detailState.seriesResume;
     readonly detailContext = this.detailState.context;
     readonly isDetailPending = this.detailState.isPending;
 
     constructor() {
+        setupClearCollectionViewCommand({
+            mode: this.mode,
+            selectedContentType: this.selectedContentType,
+            currentTypeItems: this.currentTypeItems,
+            labelKey: this.clearButtonTooltipKey,
+            typeLabelKey: this.currentTypeLabelKey,
+            run: () => this.clearAllCurrent(),
+        });
         // The phone's « Tout vider » in the bar.
         setupHistoryClearPhoneAction(this.favorites, this.visibleItems);
 

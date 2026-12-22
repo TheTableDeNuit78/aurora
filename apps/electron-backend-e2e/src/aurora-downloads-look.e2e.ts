@@ -11,7 +11,6 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { seedDownloadStyles } from './downloads-style.fixture';
-import { chooseDownloadsTab } from './downloads-disk.helpers';
 import { openDownloads } from './workspace-bar.helpers';
 
 // T15 (Hugo, 18 Nov 2026 at 02:43; 19 Nov at 19:14): the Downloads page
@@ -139,90 +138,6 @@ test('@downloads @electron draws the Downloads page like the old Aurora', async 
         await page.screenshot({
             animations: 'disabled',
             path: test.info().outputPath('telechargements-rempli.png'),
-        });
-    } finally {
-        await closeElectronApp(app);
-    }
-});
-
-/**
- * 3R-TELECHARGEMENTS-DISQUE-SERIES-JAMAIS-CAPTURE-F1 (Hugo #2251, 8 Dec 2026
- * at 08:24: « La maquette du PC, faudrait voir si toute la maquette est bien
- * ce qui correspond aux écrans. »): frame 2 of
- * notes/maquettes-validees/telechargements.html — « Sur le disque » with its
- * « Séries » group above « Films » — had never been captured with a series:
- * aurora-downloads-tabs.e2e.ts captures the tab with one film, and
- * downloads-style.e2e.ts opens it only to capture the episodes' window and
- * the offline page. The seeded disk holds a film and two episodes of one
- * series; the tab is captured at the frame's 1280 × 1010.
- */
-test('@downloads @electron « Sur le disque » draws its series above its films, like the mock-up’s frame 2', async ({
-    dataDir,
-}) => {
-    test.setTimeout(120000);
-    const app = await launchElectronApp(dataDir);
-    try {
-        const page = app.mainWindow;
-        await seedDownloadStyles(app);
-        await toFrench(page);
-        await page.setViewportSize({ width: 1280, height: 1010 });
-        await chooseDownloadsTab(page, 'disk');
-        await expect(
-            page
-                .getByTestId('downloads-tab-disk')
-                .locator('.downloads__tab-count')
-        ).toHaveText('3');
-
-        // « Séries », then « Films », each with its count.
-        const series = page.getByTestId('downloads-library-group-series');
-        const movies = page.getByTestId('downloads-library-group-movies');
-        await expect(
-            series.locator('.download-library__group-heading')
-        ).toContainText('Séries');
-        await expect(
-            series.locator('.download-library__group-count')
-        ).toHaveText('1');
-        await expect(
-            movies.locator('.download-library__group-heading')
-        ).toContainText('Films');
-        await expect(
-            movies.locator('.download-library__group-count')
-        ).toHaveText('1');
-        const seriesTop = (await series.boundingBox())?.y ?? Infinity;
-        const moviesTop = (await movies.boundingBox())?.y ?? -Infinity;
-        expect(seriesTop).toBeLessThan(moviesTop);
-
-        // The series as one framed row: its season, its two episodes, one
-        // green cell each; the film as a poster.
-        const row = series.locator('.download-library__card--row');
-        await expect(row).toHaveCount(1);
-        // Named after its series, like the frame's « Canal Saint-Ours »,
-        // never after one of its episodes.
-        await expect(row.locator('.download-library__title-button')).toHaveText(
-            'The Glass Coast'
-        );
-        await expect(row.locator('.download-library__facts')).toContainText(
-            'Saison 1'
-        );
-        await expect(row.locator('.download-library__facts')).toContainText(
-            '2 épisodes'
-        );
-        await expect(
-            row
-                .getByTestId('download-library-cells')
-                .locator('.download-library__cell.is-on')
-        ).toHaveCount(2);
-        await expect(movies.locator('.download-library__card')).toHaveCount(1);
-        await expect(movies).toContainText('City Lights');
-        // The space bar's legend names both.
-        const space = page.getByTestId('downloads-library-space');
-        await expect(space).toContainText('Films');
-        await expect(space).toContainText('Séries');
-
-        await page.mouse.move(1, 1);
-        await page.screenshot({
-            animations: 'disabled',
-            path: test.info().outputPath('telechargements-disque-series.png'),
         });
     } finally {
         await closeElectronApp(app);

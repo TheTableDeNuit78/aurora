@@ -7,18 +7,23 @@ import {
     STALKER_PORTAL_URL,
 } from './sources-pwa.helpers';
 import {
-    expectStalkerPortalAdded,
-    openAddPlaylistWithStalker,
-} from './stalker-portals.helpers';
-import { openActiveSourceDetails } from './workspace-bar.helpers';
+    openActiveSourceDetails,
+    openAddPlaylist,
+} from './workspace-bar.helpers';
 
-async function expectSecondary(
-    button: Locator,
-    radius = '10px',
-    border = 'none'
-) {
-    await expect(button).toHaveCSS('border-top-left-radius', radius);
-    await expect(button).toHaveCSS('border-top-style', border);
+async function expectSecondary(button: Locator, radius = '10px') {
+    for (const dark of [false, true]) {
+        await button.evaluate(
+            (element, value) =>
+                element.ownerDocument.body.classList.toggle(
+                    'dark-theme',
+                    value
+                ),
+            dark
+        );
+        await expect(button).toHaveCSS('border-top-left-radius', radius);
+        await expect(button).toHaveCSS('border-top-style', 'none');
+    }
 }
 
 test('@ui @stalker additional fields survive folding, import and editing', async ({
@@ -26,8 +31,8 @@ test('@ui @stalker additional fields survive folding, import and editing', async
 }) => {
     await interceptPwaProviderRequests(page);
     await page.goto('/');
-    // « Stalker portals » switched on first when the dialog lacks it (C546 D).
-    const dialog = await openAddPlaylistWithStalker(page);
+    await openAddPlaylist(page);
+    const dialog = page.locator('mat-dialog-container');
     await dialog.getByRole('radio', { name: /^Stalker portal/ }).click();
     const form = dialog.locator('app-stalker-portal-import');
     const summary = form.locator('summary');
@@ -49,11 +54,10 @@ test('@ui @stalker additional fields survive folding, import and editing', async
     await dialog
         .getByRole('button', { name: 'Add playlist', exact: true })
         .click();
-    await expectStalkerPortalAdded(dialog);
+    await expect(dialog).toBeHidden();
 
-    // Its details, by « Edit » on its poster (« Sources »), since R3 took the
-    // switcher (and its row menu) out of "More" and the command palette left
-    // the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+    // Its details, from the palette inside the portal since R3 took the
+    // switcher (and its row menu) out of "More".
     await page.waitForURL(/\/workspace\/stalker\/[^/]+/);
     await openActiveSourceDetails(page);
     const edit = page.locator('app-playlist-info');
@@ -245,8 +249,7 @@ test('@ui @stalker hidden channel list offers a styled restore action', async ({
     const restore = page.locator('app-channel-list-hidden-state button');
     await expect(restore).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('hidden-list.png') });
-    // The old app's « .btn »: a 1px line and 9px corners (C531 A).
-    await expectSecondary(restore, '9px', 'solid');
+    await expectSecondary(restore);
     await restore.click();
     await expect(restore).toBeHidden();
 });

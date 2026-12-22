@@ -1,6 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
 import {
-    foldSearchIndexLetters,
     normalizeTitleKeys,
     titleYearsCompatible,
     type VodSourceCandidateRow,
@@ -109,8 +108,6 @@ function buildFtsMatchQuery(normalizedTitle: string): string {
         .split(' ')
         // The trigram tokenizer cannot match tokens shorter than 3 chars
         .filter((token) => token.length >= 3)
-        // As the index holds it: « cœur » → « coeur » (content-title-fold).
-        .map(foldSearchIndexLetters)
         .map((token) => `"${token.replace(/"/g, '""')}"`);
     return tokens.join(' AND ');
 }

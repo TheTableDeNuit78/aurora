@@ -28,6 +28,7 @@ import {
     fetchXtreamLiveFixture,
     getXtreamTitle,
 } from './portal-mock-fixtures';
+import { applyTheme } from './theme-contrast';
 import { choosePlayer } from './xtream-live-format.fixture';
 
 // Fictional metadata and local artwork keep the attached focus report synthetic.
@@ -39,7 +40,7 @@ const SYNTHETIC_ACCOUNT = { username: 'marketing', password: 'marketing' };
 // ring on `:focus-visible`, and a component with an indicator of its own
 // keeps it. Every Tab stop below must show exactly one ring, on itself or on
 // the ancestor or sibling that draws it for it (a content card, a checkbox,
-// a select's form-field outline), in Aurora, at 3:1 against what it
+// a select's form-field outline), in both themes, at 3:1 against what it
 // sits on where that is a flat colour, and not cut by an ancestor's
 // `overflow: hidden`. A mouse click leaves no ring.
 // ---------------------------------------------------------------------------
@@ -52,7 +53,7 @@ type Ring = {
     contrast: number | null;
     /** The `overflow: hidden` ancestor that cuts the outline, if any. */
     clippedBy: string | null;
-    /** The theme's ring colour where the ring is drawn. */
+    /** `--app-focus-ring` where the ring is drawn. */
     token: string;
 };
 
@@ -199,21 +200,10 @@ async function installProbe(page: Page): Promise<void> {
             }
             return null;
         };
-        /**
-         * The theme's ring colour in `el`'s context, as `rgb(…)`: the old
-         * app's violet in the catalog (`_catalog-toolbar.scss`, the cards of
-         * `grid-list-aurora.scss`) and on the top bar's tabs, round buttons
-         * and « More » links (`--bar-focus`); the lighter one everywhere else.
-         */
+        /** The app ring colour in `el`'s context, as `rgb(…)`. */
         const tokenAt = (el: Element) => {
             const hex = getComputedStyle(el)
-                .getPropertyValue(
-                    el.closest(
-                        'app-category-content-view, .bar-tab, .bar-round, .rail-more-link'
-                    )
-                        ? '--app-iris-focus-ring'
-                        : '--app-focus-ring'
-                )
+                .getPropertyValue('--app-focus-ring')
                 .trim();
             canvas.fillStyle = '#000';
             canvas.fillStyle = hex;
@@ -387,8 +377,8 @@ function expectOneVisibleRing(stops: Stop[], context: string): void {
         expect(stop.rings, where).toHaveLength(1);
         const [ring] = stop.rings;
         expect(ring.clippedBy, `${where} ring clipped`).toBeNull();
-        // The theme's ring colour of the place. A select shows focus on its
-        // Material form-field outline, which keeps the theme's field colours.
+        // One ring colour everywhere. A select shows focus on its Material
+        // form-field outline, which keeps the theme's field colours.
         if (ring.kind !== 'field-outline') {
             expect(ring.color, `${where} ring colour`).toBe(ring.token);
         }
@@ -484,6 +474,19 @@ async function openLiveEpgList(page: Page, request: APIRequestContext) {
     return guide;
 }
 
+/** Opens the command palette from the keyboard. */
+async function openCommandPalette(page: Page): Promise<Locator> {
+    await page.locator('body').focus();
+    await page.keyboard.press(
+        `${process.platform === 'darwin' ? 'Meta' : 'Control'}+K`
+    );
+    const palette = page.locator(
+        'mat-dialog-container app-workspace-command-palette'
+    );
+    await expect(palette).toBeVisible();
+    return palette;
+}
+
 test.describe('Keyboard focus ring', () => {
     test('@electron @stalker seeking keeps the detail shell ring off after a click', async ({
         dataDir,
@@ -517,17 +520,13 @@ test.describe('Keyboard focus ring', () => {
             await startAndConfirmPlayback(page, () => episode.click(), 0.25);
             const video = shell.locator('app-html-video-player video');
             await expect(video).toBeVisible();
-            // Back to the start: the clip lasts 6 s and the arrow skips 5, so a
-            // pause after its 2nd second left too little room to skip.
-            await video.evaluate((element: HTMLVideoElement) => {
-                element.pause();
-                element.currentTime = 0;
-            });
+            await video.evaluate((element: HTMLVideoElement) =>
+                element.pause()
+            );
             const time = () =>
                 video.evaluate(
                     (element: HTMLVideoElement) => element.currentTime
                 );
-            await expect.poll(time).toBe(0);
             // C263 a: the sheet runs under the top bar (its 90 px band,
             // SHEET_BAR_BAND), which takes a click there; below it, left of
             // the Back pill and above the player, the sheet's own surface.
@@ -558,7 +557,7 @@ test.describe('Keyboard focus ring', () => {
         }
     });
 
-    test('@electron @theme every Tab stop shows one visible ring in Aurora, a click none', async ({
+    test('@electron @theme every Tab stop shows one visible ring in both themes, a click none', async ({
         dataDir,
         request,
     }) => {
@@ -576,9 +575,12 @@ test.describe('Keyboard focus ring', () => {
                 from: Locator,
                 limit: number
             ) => {
-                const stops = await tabThrough(page, area, from, limit);
-                report[context] = stops;
-                expectOneVisibleRing(stops, context);
+                for (const theme of ['light', 'dark'] as const) {
+                    await applyTheme(page, theme);
+                    const stops = await tabThrough(page, area, from, limit);
+                    report[`${context} (${theme})`] = stops;
+                    expectOneVisibleRing(stops, `${context} in ${theme}`);
+                }
             };
 
             // Detail page, in the old series sheet's order: the season tabs,
@@ -592,13 +594,17 @@ test.describe('Keyboard focus ring', () => {
                 shell.locator('button.season-tabs__pill--active'),
                 14
             );
-            expect(
-                report['detail actions and season tabs']
-                    .map((stop) => stop.element)
-                    .filter((element) =>
-                        element.startsWith('button.season-tabs__pill')
-                    )
-            ).toEqual(['button.season-tabs__pill.season-tabs__pill--active']);
+            for (const theme of ['light', 'dark']) {
+                expect(
+                    report[`detail actions and season tabs (${theme})`]
+                        .map((stop) => stop.element)
+                        .filter((element) =>
+                            element.startsWith('button.season-tabs__pill')
+                        )
+                ).toEqual([
+                    'button.season-tabs__pill.season-tabs__pill--active',
+                ]);
+            }
 
             const pill = shell.locator('.season-tabs__pill').first();
             await expectNoRingAfterClick(page, pill, 'season tab');
@@ -630,7 +636,9 @@ test.describe('Keyboard focus ring', () => {
                 poster.getByTestId('account-prepare'),
                 4
             );
-            expect(report['account poster'].map((stop) => stop.label)).toEqual(
+            expect(
+                report['account poster (dark)'].map((stop) => stop.label)
+            ).toEqual(
                 expect.arrayContaining([
                     expect.stringContaining('Prepare'),
                     expect.stringContaining('Edit'),
@@ -649,11 +657,11 @@ test.describe('Keyboard focus ring', () => {
                 4
             );
             expect(
-                report['epg list'].map((stop) => stop.element)
+                report['epg list (dark)'].map((stop) => stop.element)
             ).toContainEqual(expect.stringMatching(/^app-epg-list-view-row\b/));
 
             // Settings: the section navigation, then the first page's
-            // controls (selects, switches).
+            // controls (selects, switches, the theme switcher).
             await openSettings(page);
             const firstSection = page
                 .locator('[data-test-id^="settings-section-"]')
@@ -667,6 +675,7 @@ test.describe('Keyboard focus ring', () => {
 
             // A search result chosen with Enter focuses its row by script;
             // the keypress keeps `:focus-visible`, so the row shows the ring.
+            await applyTheme(page, 'light');
             // Ctrl+F lands in the page's own field, its text selected: the
             // bar has no field on Settings (defect #20, mock-up reglages.html).
             const search = page.getByTestId('settings-page-search');
@@ -694,6 +703,18 @@ test.describe('Keyboard focus ring', () => {
                 .first();
             await expectNoRingAfterClick(page, toggle, 'settings switch');
             await toggle.click();
+
+            // The command palette: its search field draws no outline, so the
+            // row underlines it; then the commands.
+            const palette = await openCommandPalette(page);
+            await walk(
+                'command palette',
+                palette,
+                palette.locator('.palette-search input'),
+                3
+            );
+            await page.keyboard.press('Escape');
+            await expect(palette).toBeHidden();
         } finally {
             // Every stop and the rings it drew, for a failure on CI.
             await test.info().attach('focus-stops.json', {

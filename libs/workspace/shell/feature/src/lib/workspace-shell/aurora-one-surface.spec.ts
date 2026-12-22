@@ -82,8 +82,10 @@ describe('Aurora — one surface under the bar: Direct, Downloads, Accounts', ()
     });
 
     it('fades Direct’s own halos in under the bar: no edge where they start', () => {
-        const live = read('libs/ui/styles/_live-tiles-page.scss');
-        const halos = block(live, '        &::before');
+        const live = read(
+            'libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.scss'
+        );
+        const halos = block(live, '    &::before');
         // They start 40px above the page's top, under the bar's band…
         expect(halos).toMatch(
             /inset: calc\(var\(--workspace-under-bar, 0px\) - 40px\) -40px auto;/

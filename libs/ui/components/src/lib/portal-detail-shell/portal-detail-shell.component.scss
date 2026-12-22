@@ -109,12 +109,7 @@
 // keeps its background over the player.
 .shell__bar-mark {
     position: absolute;
-    // 3R-LECTEUR-RETOUR-COUVRE-TITRE-DEFILE-F4: never below the bar's foot.
-    // With Back the clear zone starts under its band (the bar and 38px): a
-    // mark there let the text run under the still clear band for 38px of
-    // scroll. At the bar's foot, the bar and the band take their background
-    // as the clear zone's top passes the band's foot, as without Back.
-    top: min(var(--detail-under-bar), var(--workspace-bar-band, 90px));
+    top: var(--detail-under-bar);
     left: 0;
     width: 1px;
     height: 1px;

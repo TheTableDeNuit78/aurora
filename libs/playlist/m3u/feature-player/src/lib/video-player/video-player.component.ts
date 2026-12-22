@@ -38,6 +38,7 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     EpgArchiveCopyService,
     EPG_GUIDE_SOURCE,
+    EpgDateNavigationDirection,
     EpgGuideComponent,
     EpgGuideNowPlayingComponent,
     EpgListViewComponent,
@@ -47,6 +48,7 @@ import {
     getTodayEpgDateKey,
     persistEpgGuideDockCollapsed,
     restoreEpgGuideDockCollapsed,
+    shiftEpgDateKey,
 } from '@iptvnator/ui/epg';
 import { EpgService } from '@iptvnator/epg/data-access';
 import {
@@ -67,11 +69,13 @@ import {
 import {
     firstValueFrom,
     Observable,
+    Subscription,
     catchError,
     combineLatest,
     filter,
     map,
     of,
+    startWith,
     switchMap,
     take,
 } from 'rxjs';
@@ -82,6 +86,7 @@ import {
     LiveEpgPanelState,
     LiveLayoutSidebarStateService,
     persistLiveEpgPanelState,
+    REMOTE_CONTROL_RESET_STATUS,
     restoreLiveEpgPanelState,
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
@@ -123,7 +128,6 @@ import {
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.service';
-import { M3uLiveTilesComponent } from '../live-tiles/m3u-live-tiles.component';
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
@@ -186,7 +190,6 @@ function isInsideScrollableRegion(
         EpgListViewComponent,
         EpgTimelineComponent,
         M3uFullscreenChannelListComponent,
-        M3uLiveTilesComponent,
         M3uVodDetailComponent,
         MatButtonModule,
         MatIconModule,
@@ -323,8 +326,6 @@ export class VideoPlayerComponent
      * browsing, which is not necessarily the playing channel's.
      */
     readonly selectedSidebarGroup = signal<string | null>(null);
-    /** The groups have said which one is selected, none included. */
-    private readonly groupTold = signal(false);
     readonly canOpenGuide = computed(() => {
         const channel = this.activeChannel();
         return this.supportsEpg && !!channel && !this.showMovieDetail();
@@ -582,46 +583,15 @@ export class VideoPlayerComponent
         { initialValue: 'all' }
     );
 
-    /**
-     * « Toutes les chaînes » and « Groupes » while nothing plays: Direct's
-     * page. An empty playlist keeps the list, which says so.
-     */
-    readonly showsTiles = computed(
-        () =>
-            ['all', 'groups'].includes(this.activeView()) &&
-            !this.activeChannel() &&
-            (this.channelsLoading() || this.channels().length > 0)
-    );
-    /** The tiles have the whole page; « Groupes » keeps its groups beside. */
-    readonly columnless = computed(
-        () => this.showsTiles() && this.activeView() === 'all'
-    );
-    /** The group the tiles show; undefined: every channel. */
-    readonly tilesGroup = computed(() =>
-        this.activeView() === 'groups' ? this.selectedSidebarGroup() : undefined
-    );
-    /** Until the groups arrive, their channels are on their way: not « none ». */
-    readonly tilesLoading = computed(
-        () =>
-            this.channelsLoading() ||
-            (this.activeView() === 'groups' && !this.groupTold())
-    );
-    /** The bar's search, which filters the tiles as it does the list. */
-    readonly barSearch = toSignal(
-        this.activatedRoute.queryParams.pipe(
-            map((params): string => params['q'] ?? '')
-        ),
-        { initialValue: '' }
-    );
-
-    playTile(channel: Channel): void {
-        this.store.dispatch(createM3uChannelPlaybackRequest(channel));
-    }
-
+    readonly isDesktop = this.runtime.isElectron;
     get supportsEpg(): boolean {
         return this.epgPreferences.enabled() && this.runtime.supportsEpg;
     }
 
+    private unsubscribeRemoteChannelChange?: () => void;
+    private unsubscribeRemoteCommand?: () => void;
+    private statusSubscription?: Subscription;
+    private lastKnownVolume = 1;
     private lastRecordedRecentKey = '';
 
     /** Channel number input state */
@@ -639,6 +609,8 @@ export class VideoPlayerComponent
      * component and re-reads this input. A plain constructor snapshot
      * therefore snapped playback back to the volume the page was opened
      * with as soon as the user zapped after adjusting it in the player.
+     * Remote-control writes still `set()` this signal directly and store the
+     * same value, so re-reading the bus per channel agrees with them.
      *
      * The source is the whole channel, not a derived key: `linkedSignal`
      * re-runs its computation whenever the source EXPRESSION invalidates —
@@ -655,12 +627,6 @@ export class VideoPlayerComponent
     });
 
     constructor() {
-        // The bar's « hide the list » leaves with the list.
-        effect((onCleanup) => {
-            if (!this.columnless()) return;
-            this.liveSidebarStateService.withoutList.set('m3u');
-            onCleanup(() => this.liveSidebarStateService.withoutList.set(null));
-        });
         this.guideSource.bind({
             channels: this.guideChannels,
             favoriteKeys: this.store.selectSignal(selectFavorites),
@@ -724,6 +690,10 @@ export class VideoPlayerComponent
             }
 
             const programs = this.epgPrograms();
+            this.store.dispatch(
+                EpgActions.setEpgAvailableFlag({ value: programs.length > 0 })
+            );
+
             // Raw programme times vs. now in the provider's EPG clock
             // (`epg-display-offset.util.ts`, clock form).
             const currentProgram = findCurrentEpgProgram(
@@ -820,21 +790,82 @@ export class VideoPlayerComponent
     }
 
     /**
-     * Reads the playlist of the route and registers the header's shortcut.
-     * The remote control left Aurora (3R-TELECOMMANDE-SUPPRIMER-F5): nothing
-     * here listens to it or tells it what plays.
+     * Subscribes to the channel list from the store and wires the remote
      */
     ngOnInit(): void {
         this.getPlaylistUrlAsParam();
         this.registerHeaderShortcut();
+
+        // Setup remote control channel change listener (Electron only)
+        const remoteControl = this.remoteControlBridge;
+        if (remoteControl?.onChannelChange) {
+            const unsubscribe = remoteControl.onChannelChange(
+                (data: { direction: 'up' | 'down' }) => {
+                    this.handleRemoteChannelChange(data.direction);
+                }
+            );
+            if (typeof unsubscribe === 'function') {
+                this.unsubscribeRemoteChannelChange = unsubscribe;
+            }
+        }
+        if (remoteControl?.onRemoteControlCommand) {
+            const unsubscribe = remoteControl.onRemoteControlCommand(
+                (command) => {
+                    this.handleRemoteControlCommand(command);
+                }
+            );
+            if (typeof unsubscribe === 'function') {
+                this.unsubscribeRemoteCommand = unsubscribe;
+            }
+        }
+
+        this.statusSubscription = combineLatest([
+            this.channels$,
+            this.store.select(selectActive),
+            this.store.select(selectCurrentEpgProgram).pipe(startWith(null)),
+        ]).subscribe(([channels, activeChannel, epgProgram]) => {
+            const remoteControl = this.remoteControlBridge;
+            if (!remoteControl?.updateRemoteControlStatus) {
+                return;
+            }
+
+            // The active channel can be reset in place (e.g. the route
+            // session leaves the playlist) — without a reset the remote
+            // would keep advertising the last channel as live.
+            if (!activeChannel) {
+                remoteControl.updateRemoteControlStatus(
+                    REMOTE_CONTROL_RESET_STATUS
+                );
+                return;
+            }
+
+            const currentEpgProgram = this.epgPreferences.enabled()
+                ? (epgProgram as EpgProgram | null | undefined)
+                : null;
+            const currentIndex = channels.findIndex(
+                (channel) => channel.url === activeChannel.url
+            );
+
+            remoteControl.updateRemoteControlStatus({
+                portal: 'm3u',
+                isLiveView: true,
+                channelName: activeChannel.name ?? activeChannel.tvg?.name,
+                channelNumber: currentIndex >= 0 ? currentIndex + 1 : undefined,
+                epgTitle: currentEpgProgram?.title,
+                epgStart: currentEpgProgram?.start,
+                epgEnd: currentEpgProgram?.stop,
+                supportsVolume: this.isRemoteVolumeSupported(activeChannel),
+                volume: this.volume(),
+                muted: this.volume() === 0,
+            });
+        });
     }
 
     /**
-     * PageUp / PageDown: the channel before or after the playing one, looping
-     * (IPTVnator's name, from when its remote control zapped here too).
+     * Handle remote control channel change
      */
     handleRemoteChannelChange(direction: 'up' | 'down'): void {
-        this.debugLog('Keyboard channel change:', direction);
+        this.debugLog('Remote control channel change:', direction);
 
         // Use combineLatest to get both values and take only the first emission
         combineLatest([this.channels$, this.store.select(selectActive)])
@@ -881,7 +912,7 @@ export class VideoPlayerComponent
      * ⏮/⏭ of the player (1-l; Hugo, 27 Nov 2026 at 02:21: « Quand j'appuie
      * sur le bouton, oui, il doit aller à la chaîne d'avant »): the channel
      * before or after the playing one, looping, in the list PageUp/PageDown
-     * zap through. False — the key keeps what it did before
+     * and the remote zap through. False — the key keeps what it did before
      * (the last channel watched, else ±15 s) — for a replay or a film, with
      * fewer than two channels, or when the playing one is not in the list.
      */
@@ -911,6 +942,14 @@ export class VideoPlayerComponent
 
     ngOnDestroy(): void {
         this.workspaceHeaderContext.clearAction(M3U_EPG_GUIDE_HEADER_ACTION_ID);
+        this.unsubscribeRemoteChannelChange?.();
+        this.unsubscribeRemoteCommand?.();
+        this.statusSubscription?.unsubscribe();
+        // Leaving the player would otherwise keep the last channel advertised
+        // as live on the remote forever.
+        this.remoteControlBridge?.updateRemoteControlStatus?.(
+            REMOTE_CONTROL_RESET_STATUS
+        );
     }
 
     onSidebarWidthChange(width: number): void {
@@ -937,6 +976,12 @@ export class VideoPlayerComponent
 
     toggleSidebar(): void {
         this.liveSidebarStateService.toggle('m3u');
+    }
+
+    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
+        this.selectedLiveEpgDate.set(
+            shiftEpgDateKey(this.selectedLiveEpgDate(), direction)
+        );
     }
 
     onLiveEpgSelectedDateChange(selectedDate: string): void {
@@ -1097,7 +1142,6 @@ export class VideoPlayerComponent
 
     onSidebarGroupSelected(group: string | null): void {
         this.selectedSidebarGroup.set(group);
-        this.groupTold.set(true);
     }
 
     openGuide(): void {
@@ -1115,7 +1159,7 @@ export class VideoPlayerComponent
      * element (the live player's own, which has the fullscreen channel panel
      * instead — see {@link onFullscreenChange} — or any other) and an open
      * CDK dialog. Gated here rather than in the key handler alone so the
-     * header action is covered too.
+     * header action and the command palette are covered too.
      */
     private isGuideBlocked(): boolean {
         return (
@@ -1208,13 +1252,13 @@ export class VideoPlayerComponent
             event.key.toLowerCase() === 'b'
         ) {
             event.preventDefault();
-            if (!this.columnless()) this.toggleSidebar();
+            this.toggleSidebar();
             return;
         }
         if (event.metaKey || event.ctrlKey || event.altKey) {
             return;
         }
-        // PageUp/PageDown zap through the list like a TV remote's channel keys —
+        // PageUp/PageDown zap through the list like a remote's channel keys —
         // the one way to change channels from the keyboard in fullscreen.
         if (event.key === 'PageUp' || event.key === 'PageDown') {
             if (
@@ -1326,6 +1370,41 @@ export class VideoPlayerComponent
         }
     }
 
+    private handleRemoteControlCommand(command: {
+        type:
+            | 'channel-select-number'
+            | 'volume-up'
+            | 'volume-down'
+            | 'volume-toggle-mute';
+        number?: number;
+    }): void {
+        if (
+            command.type !== 'channel-select-number' &&
+            !this.isRemoteVolumeSupported(this.activeChannel())
+        ) {
+            // No channel plays — there is no player to make louder.
+            return;
+        }
+
+        if (command.type === 'channel-select-number' && command.number) {
+            this.switchToChannelByNumber(command.number);
+            return;
+        }
+
+        if (command.type === 'volume-up') {
+            this.setVolume(this.volume() + 0.1);
+        } else if (command.type === 'volume-down') {
+            this.setVolume(this.volume() - 0.1);
+        } else if (command.type === 'volume-toggle-mute') {
+            if (this.volume() === 0) {
+                this.setVolume(this.lastKnownVolume || 1);
+            } else {
+                this.lastKnownVolume = this.volume();
+                this.setVolume(0);
+            }
+        }
+    }
+
     /**
      * Pull the latest volume off the shared bus before a player is mounted
      * without a channel change (the movie detail's Browse → Play). The
@@ -1334,6 +1413,43 @@ export class VideoPlayerComponent
      */
     refreshVolumeFromBus(): void {
         this.volume.set(readStoredVolume());
+    }
+
+    private setVolume(next: number): void {
+        const clamped = Math.max(0, Math.min(1, Number(next.toFixed(2))));
+        this.volume.set(clamped);
+        if (clamped > 0) {
+            this.lastKnownVolume = clamped;
+        }
+        localStorage.setItem('volume', String(clamped));
+
+        const remoteControl = this.remoteControlBridge;
+        if (remoteControl?.updateRemoteControlStatus) {
+            remoteControl.updateRemoteControlStatus({
+                portal: 'm3u',
+                isLiveView: true,
+                supportsVolume: this.isRemoteVolumeSupported(
+                    this.activeChannel()
+                ),
+                volume: this.volume(),
+                muted: this.volume() === 0,
+            });
+        }
+    }
+
+    /**
+     * Remote volume commands act on the built-in HTML5 player, which plays
+     * every channel (the DASH ones through Shaka): any active channel has an
+     * audible volume.
+     */
+    private isRemoteVolumeSupported(
+        channel: Channel | null | undefined
+    ): boolean {
+        return !!channel;
+    }
+
+    private get remoteControlBridge(): Window['electron'] | undefined {
+        return this.runtime.supportsRemoteControl ? window.electron : undefined;
     }
 
     private toLiveEpgPanelSummary(
@@ -1362,8 +1478,15 @@ export class VideoPlayerComponent
             ariaLabelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
             active: () => this.guideOpen(),
             // Nothing to dock (no channel, a recognised movie): the
-            // header button would open nothing.
+            // header button and the palette command would both open nothing.
             disabled: () => !this.canOpenGuide(),
+            palette: {
+                labelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
+                descriptionKey:
+                    'WORKSPACE.SHELL.COMMANDS.OPEN_EPG_GUIDE_DESCRIPTION',
+                keywords: ['epg', 'guide', 'schedule'],
+                priority: 10,
+            },
             run: () => this.toggleGuide(),
         });
     }

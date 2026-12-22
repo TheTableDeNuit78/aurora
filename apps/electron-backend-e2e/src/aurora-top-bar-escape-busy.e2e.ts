@@ -1,11 +1,8 @@
 import {
-    addXtreamPortal,
     closeElectronApp,
     expect,
     launchElectronApp,
-    resetMockServers,
     test,
-    waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import type { Page } from '@playwright/test';
 
@@ -17,8 +14,7 @@ import type { Page } from '@playwright/test';
  * Here the page's thread is held 400 ms right after the click, and Escape is
  * pressed meanwhile — a loaded machine, every time. Before the fix: still
  * open with the tooltip shown, closed without it
- * (notes/fenetre-5-3r/barre-echap/preuve-1240.txt). With an account: before
- * any, « ⋯ » would be empty and is not drawn.
+ * (notes/fenetre-5-3r/barre-echap/preuve-1240.txt).
  */
 async function escapeWhileBusy(
     page: Page,
@@ -26,8 +22,6 @@ async function escapeWhileBusy(
 ): Promise<{ openedBeforeEscape: boolean; stillOpen: boolean }> {
     const button = page.locator('[data-test-id="rail-more"]');
     const panel = page.locator('#rail-more-panel');
-    await addXtreamPortal(page);
-    await waitForXtreamWorkspaceReady(page);
     await button.waitFor({ state: 'visible' });
     if (withTooltip) {
         await button.hover();
@@ -57,9 +51,7 @@ async function escapeWhileBusy(
 
 test('@electron Escape closes « ⋯ » even when it comes before the opening is done, its tooltip shown', async ({
     dataDir,
-    request,
 }) => {
-    await resetMockServers(request, ['xtream']);
     const app = await launchElectronApp(dataDir);
     try {
         const result = await escapeWhileBusy(app.mainWindow, true);
@@ -72,9 +64,7 @@ test('@electron Escape closes « ⋯ » even when it comes before the opening is
 
 test('@electron Escape closes « ⋯ » even when it comes before the opening is done, no tooltip', async ({
     dataDir,
-    request,
 }) => {
-    await resetMockServers(request, ['xtream']);
     const app = await launchElectronApp(dataDir);
     try {
         const result = await escapeWhileBusy(app.mainWindow, false);

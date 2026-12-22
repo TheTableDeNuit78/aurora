@@ -14,8 +14,13 @@ describe('XtreamCodeImportComponent', () => {
         store = {
             dispatch: jest.fn(),
         };
-        // Still provided, as a witness: the form must never reach it.
-        connectionTestService = { test: jest.fn() };
+        connectionTestService = {
+            test: jest.fn().mockResolvedValue({
+                status: 'active',
+                serverUrl: 'http://example.com',
+                usedHttpFallback: true,
+            }),
+        };
 
         TestBed.configureTestingModule({
             providers: [
@@ -43,7 +48,7 @@ describe('XtreamCodeImportComponent', () => {
         expect(component.form.valid).toBe(false);
     });
 
-    it('rejects URLs with inline credentials before adding', () => {
+    it('rejects URLs with inline credentials before add or test actions', async () => {
         component.form.patchValue({
             title: 'Portal',
             serverUrl: 'https://user:pass@example.com',
@@ -53,8 +58,11 @@ describe('XtreamCodeImportComponent', () => {
 
         expect(component.form.valid).toBe(false);
 
+        await component.testConnection(true);
         component.addPlaylist();
 
+        expect(component.isTestingConnection).toBe(false);
+        expect(connectionTestService.test).not.toHaveBeenCalled();
         expect(store.dispatch).not.toHaveBeenCalled();
     });
 
@@ -67,7 +75,7 @@ describe('XtreamCodeImportComponent', () => {
         expect(component.form.get('password')?.value).toBe('pass');
     });
 
-    it('carries the custom User-Agent into the saved Xtream source', () => {
+    it('carries the custom User-Agent through testing and the saved Xtream source', async () => {
         component.form.patchValue({
             title: 'Portal',
             serverUrl: 'http://example.com',
@@ -75,6 +83,12 @@ describe('XtreamCodeImportComponent', () => {
             password: 'pass',
             userAgent: '  VLC/3.0.21  ',
         });
+        await component.testConnection();
+        expect(connectionTestService.test).toHaveBeenCalledWith(
+            expect.objectContaining({ userAgent: '  VLC/3.0.21  ' }),
+            expect.any(Function),
+            false
+        );
         component.addPlaylist();
         expect(store.dispatch).toHaveBeenCalledWith(
             PlaylistActions.addPlaylist({
@@ -148,34 +162,106 @@ describe('XtreamCodeImportComponent', () => {
             })
         );
     });
-
-    // 3R-ENLEVER-TESTER-HTTPS-HTTP-F4: « Tester HTTPS et HTTP » left the form.
-    // It used to swap a typed https address for the http one that answered.
-    it('adds the typed https address as it is: no test runs, nothing rewrites it', () => {
+    it('puts the tested HTTP address into the form and the added playlist', async () => {
         component.form.patchValue({
             title: 'Portal',
             serverUrl: 'https://example.com',
             username: 'user',
             password: 'pass',
         });
-
-        for (const gone of [
-            'testConnection',
-            'connectionTest',
-            'isTestingConnection',
-        ])
-            expect(gone in component).toBe(false);
+        await component.testConnection(true);
+        expect(component.form.value.serverUrl).toBe('http://example.com');
+        expect(component.connectionTest.messageKey()).toContain(
+            'HTTP_CONNECTED'
+        );
         component.addPlaylist();
-
-        expect(connectionTestService.test).not.toHaveBeenCalled();
-        expect(component.form.value.serverUrl).toBe('https://example.com');
         expect(store.dispatch).toHaveBeenCalledWith(
             PlaylistActions.addPlaylist({
                 playlist: expect.objectContaining({
-                    serverUrl: 'https://example.com',
+                    serverUrl: 'http://example.com',
                 }),
             })
         );
+    });
+
+    it.each(['serverUrl', 'username', 'password', 'title'])(
+        'discards a late result after editing %s',
+        async (field) => {
+            component.form.patchValue({
+                title: 'Portal',
+                serverUrl: 'https://example.com',
+                username: 'user',
+                password: 'pass',
+            });
+            let finish!: (result: unknown) => void;
+            connectionTestService.test.mockReturnValue(
+                new Promise((resolve) => {
+                    finish = resolve;
+                })
+            );
+            const pending = component.testConnection(true);
+            component.addPlaylist();
+            expect(store.dispatch).not.toHaveBeenCalled();
+            component.form.get(field)?.setValue('new-value');
+            finish({
+                status: 'active',
+                serverUrl: 'http://example.com',
+                usedHttpFallback: true,
+            });
+            await pending;
+            expect(component.connectionTest.result()).toBeNull();
+            expect(component.form.get(field)?.value).toBe('new-value');
+            expect(component.isTestingConnection).toBe(false);
+        }
+    );
+    it('discards a pending result when the form is cleared', async () => {
+        component.form.patchValue({
+            title: 'Portal',
+            serverUrl: 'https://example.com',
+            username: 'user',
+            password: 'pass',
+        });
+        let finish!: (result: unknown) => void;
+        connectionTestService.test.mockReturnValue(
+            new Promise((resolve) => {
+                finish = resolve;
+            })
+        );
+        const pending = component.testConnection(true);
+        component.clearForm();
+        finish({
+            status: 'active',
+            serverUrl: 'http://example.com',
+            usedHttpFallback: true,
+        });
+        await pending;
+        expect(component.form.value.serverUrl).toBe('');
+        expect(component.connectionTest.result()).toBeNull();
+    });
+
+    it('does not update a destroyed form', async () => {
+        component.form.patchValue({
+            title: 'Portal',
+            serverUrl: 'https://example.com',
+            username: 'user',
+            password: 'pass',
+        });
+        let finish!: (result: unknown) => void;
+        connectionTestService.test.mockReturnValue(
+            new Promise((resolve) => {
+                finish = resolve;
+            })
+        );
+        const pending = component.testConnection(true);
+        TestBed.resetTestingModule();
+        finish({
+            status: 'active',
+            serverUrl: 'http://example.com',
+            usedHttpFallback: true,
+        });
+        await pending;
+        expect(component.form.value.serverUrl).toBe('https://example.com');
+        expect(component.connectionTest.result()).toBeNull();
     });
 });
 
@@ -183,7 +269,13 @@ describe('XtreamCodeImportComponent form', () => {
     function render() {
         TestBed.configureTestingModule({
             imports: [XtreamCodeImportComponent, TranslateModule.forRoot()],
-            providers: [{ provide: Store, useValue: { dispatch: jest.fn() } }],
+            providers: [
+                { provide: Store, useValue: { dispatch: jest.fn() } },
+                {
+                    provide: XtreamConnectionTestService,
+                    useValue: { test: jest.fn() },
+                },
+            ],
         });
         const fixture = TestBed.createComponent(XtreamCodeImportComponent);
         fixture.detectChanges();
@@ -219,20 +311,6 @@ describe('XtreamCodeImportComponent form', () => {
                 )
             ).not.toBeNull();
         }
-    });
-
-    it('shows no connection-test message, whatever is typed (3R-ENLEVER-TESTER-HTTPS-HTTP-F4)', () => {
-        const { fixture, root, component } = render();
-
-        component.form.patchValue({
-            title: 'Portal',
-            serverUrl: 'https://example.com',
-        });
-        fixture.detectChanges();
-
-        // The message sat between the address and the username.
-        expect(root.querySelector('[role="status"]')).toBeNull();
-        expect(root.querySelector('form > p')).toBeNull();
     });
 
     it('labels the name field as the account name, like the Stalker form', () => {

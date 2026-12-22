@@ -125,29 +125,6 @@ describe('SettingsStore and the Firebase backup', () => {
         });
     });
 
-    // 3R-CODE-MORT-MAJ-DEBRANCHEES-F1: IPTVnator's update channel left with
-    // its updater (Hugo #434, 16 Nov 2026: « Et sup les maj auto aussi »). A
-    // channel saved before stays on the PC until the next save, read by
-    // nothing, as the MPV/VLC settings above.
-    it('never hands the backup the update channel a PC saved before, and its next save drops it', async () => {
-        storedSettings = {
-            showCaptions: true,
-            updateChannel: 'nightly',
-        } as Partial<Settings>;
-        const store = create();
-        await store.loadSettings();
-        await store.updateSettings({ showCaptions: false });
-
-        const handed = [
-            ...mirror.mock.calls.map(([settings]) => settings),
-            store.getSettings(),
-            storage.set.mock.calls.at(-1)?.[1],
-        ];
-        expect(handed).toHaveLength(4);
-        for (const settings of handed)
-            expect(settings).not.toHaveProperty('updateChannel');
-    });
-
     it('hands nothing when nothing is saved, or when a save fails', async () => {
         const store = create();
         await store.loadSettings();
@@ -298,7 +275,7 @@ describe('SettingsStore and the Firebase backup', () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(store.showCaptions()).toBe(true);
         expect(store.epgEnabled?.()).toBe(false);
-        expect(store.downloadFolder?.()).not.toBe('D:/other-pc');
+        expect(store.getDownloadFolder()).not.toBe('D:/other-pc');
         expect(storage.set).toHaveBeenCalled();
         expect(updateMain).toHaveBeenCalledTimes(1);
         expect(updateMain.mock.calls[0][0]).toMatchObject({
@@ -422,7 +399,7 @@ describe('SettingsStore and the Firebase backup', () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(readKept).toHaveBeenCalledTimes(1);
         expect(store.showCaptions()).toBe(true);
-        expect(store.downloadFolder?.()).not.toBe('D:/other-pc');
+        expect(store.getDownloadFolder()).not.toBe('D:/other-pc');
         expect(updateMain).toHaveBeenCalledTimes(1);
     });
 

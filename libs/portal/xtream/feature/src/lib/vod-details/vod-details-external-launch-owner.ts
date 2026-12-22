@@ -1,5 +1,11 @@
-import { Signal, signal } from '@angular/core';
+import { Signal, computed, signal } from '@angular/core';
 import type { PlayerContentInfo } from '@iptvnator/shared/interfaces';
+
+interface RouteScopedExternalLaunch {
+    readonly routePlaylistId: string;
+    readonly routeContentId: number;
+    readonly content: PlayerContentInfo;
+}
 
 export interface ExternalLaunchRouteIdentity {
     readonly playlistId: string;
@@ -7,20 +13,21 @@ export interface ExternalLaunchRouteIdentity {
 }
 
 export interface ExternalLaunchOwner {
-    /**
-     * What an external player was launched on: always null since MPV and VLC
-     * left the app. « Sur la télé », on hold, still reads it.
-     */
+    readonly current: Signal<PlayerContentInfo | null>;
+    /** Exact last destination retained for close-before-replacement. */
     readonly retained: Signal<PlayerContentInfo | null>;
     captureRoute(): ExternalLaunchRouteIdentity | null;
     ownsRoute(identity: ExternalLaunchRouteIdentity | null): boolean;
+    set(content: PlayerContentInfo | null | undefined): void;
+    clear(): void;
 }
 
-/** Tells whether the VOD route that started a Play or Resume still owns it. */
+/** Retains an external destination only while its initiating VOD route owns it. */
 export function createExternalLaunchOwner(
     routePlaylistId: () => string | undefined,
     routeContentId: () => number | undefined
 ): ExternalLaunchOwner {
+    const launch = signal<RouteScopedExternalLaunch | null>(null);
     const captureRoute = (): ExternalLaunchRouteIdentity | null => {
         const playlistId = routePlaylistId();
         const contentId = routeContentId();
@@ -32,7 +39,15 @@ export function createExternalLaunchOwner(
             : null;
     };
     return {
-        retained: signal<PlayerContentInfo | null>(null).asReadonly(),
+        current: computed(() => {
+            const value = launch();
+            return value &&
+                value.routePlaylistId === routePlaylistId() &&
+                value.routeContentId === routeContentId()
+                ? value.content
+                : null;
+        }),
+        retained: computed(() => launch()?.content ?? null),
         captureRoute,
         ownsRoute: (identity) => {
             const current = captureRoute();
@@ -42,6 +57,19 @@ export function createExternalLaunchOwner(
                 current.contentId === identity.contentId
             );
         },
+        set: (content) => {
+            const route = captureRoute();
+            launch.set(
+                content && route
+                    ? {
+                          routePlaylistId: route.playlistId,
+                          routeContentId: route.contentId,
+                          content,
+                      }
+                    : null
+            );
+        },
+        clear: () => launch.set(null),
     };
 }
 

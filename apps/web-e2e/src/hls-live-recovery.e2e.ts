@@ -1,4 +1,3 @@
-import { m3uChannels } from './m3u-channels.helpers';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -125,7 +124,7 @@ async function startChannel(page: Page) {
     await dialog
         .getByRole('button', { name: 'Add playlist', exact: true })
         .click();
-    await m3uChannels(page).first().click();
+    await page.locator('[data-test-id="channel-item"]').first().click();
     return page.locator('app-html-video-player video');
 }
 

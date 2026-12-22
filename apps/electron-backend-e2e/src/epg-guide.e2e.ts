@@ -13,7 +13,6 @@ import {
     test,
     waitForM3uCatalog,
 } from './electron-test-fixtures';
-import { guideImports, watchGuideImports } from './guide-imports.helpers';
 
 function formatXmltvDate(date: Date): string {
     const pad = (value: number) => String(value).padStart(2, '0');
@@ -113,7 +112,7 @@ test('@epg @electron loads saved sources and a global guide after skipping a nul
         await waitForM3uCatalog(app.mainWindow);
         await expect(
             channelItemByTitle(app.mainWindow, 'Guide News').locator(
-                '.epg-title, .channel-tile-now-title'
+                '.epg-title'
             )
         ).toHaveText('Guide Bulletin', { timeout: 30000 });
     } finally {
@@ -200,14 +199,15 @@ test('@epg @electron opens the programme guide with the playlist channels, switc
             route.abort()
         );
 
-        await watchGuideImports(app.mainWindow);
         await importM3uPlaylistFromUrl(
             app.mainWindow,
             playlistServer.resourceUrl
         );
-        await expect
-            .poll(() => guideImports(app.mainWindow), { timeout: 30000 })
-            .toEqual({ [epgServer.resourceUrl]: 'complete' });
+        await expect(
+            app.mainWindow.locator(
+                '.epg-progress-panel .import-item.status-complete'
+            )
+        ).toHaveCount(1, { timeout: 30000 });
 
         // IPTVnator's « All channels » is the bar's « Live TV » tab since the
         // old Aurora's top bar (17 Nov 2026, 189020f69).
@@ -248,18 +248,6 @@ test('@epg @electron opens the programme guide with the playlist channels, switc
         ).toContainText('Guide Bulletin Now', { timeout: 20000 });
         await expect(rows.nth(1).locator('.epg-guide-row__empty')).toBeVisible({
             timeout: 20000,
-        });
-
-        // 3R-GUIDE-CHAINE-SANS-LOGO-INITIALES-F1: the playlist gives no
-        // logo, so each channel shows its letters (`guide-tv.html`
-        // `.logo.l28`, the Direct list's rule), not the same TV icon.
-        for (const row of [rows.nth(0), rows.nth(1)]) {
-            const logo = row.locator('.epg-guide-row__logo');
-            await expect(logo).toHaveText('GU');
-            await expect(logo.locator('mat-icon')).toHaveCount(0);
-        }
-        await app.mainWindow.screenshot({
-            path: test.info().outputPath('guide-sans-logo-initiales.png'),
         });
 
         // The guide opens on "now", and the Now button and N jump back to it

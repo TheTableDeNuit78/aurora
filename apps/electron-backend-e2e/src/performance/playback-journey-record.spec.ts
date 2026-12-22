@@ -114,7 +114,7 @@ function measurement(
         callsByMethod: {
             getEpgMapping: 1,
             setUserAgent: 1,
-            dbAddRecentItem: 1,
+            updateRemoteControlStatus: 1,
             xtreamRequest: 1,
         },
         inFlightByMethod: {},
@@ -132,8 +132,8 @@ function measurement(
             { method: 'xtreamRequest', phase: 'start' },
             { method: 'getEpgMapping', phase: 'start' },
             { method: 'getEpgMapping', phase: 'end' },
-            { method: 'dbAddRecentItem', phase: 'start' },
-            { method: 'dbAddRecentItem', phase: 'end' },
+            { method: 'updateRemoteControlStatus', phase: 'start' },
+            { method: 'updateRemoteControlStatus', phase: 'end' },
             { method: 'xtreamRequest', phase: 'end' },
         ],
         unmatchedCompletions: 0,
@@ -240,10 +240,10 @@ test('maps the media-terminated probe, IPC window and mock ledger to exact count
 
 test('derives the serial IPC depth from the capture timeline, not the call count', () => {
     const record = toPlaybackIterationRecord(1, false, measurement());
-    // xtreamRequest overlaps getEpgMapping and dbAddRecentItem, so
+    // xtreamRequest overlaps getEpgMapping and updateRemoteControlStatus, so
     // four calls take three round trips.
     assert.deepEqual(record.evidence['ipcSerialDepth'], {
-        chain: ['setUserAgent', 'getEpgMapping', 'dbAddRecentItem'],
+        chain: ['setUserAgent', 'getEpgMapping', 'updateRemoteControlStatus'],
         depth: 3,
         depthLowerBound: 3,
         inFlightAtEnd: 0,
@@ -254,8 +254,8 @@ test('derives the serial IPC depth from the capture timeline, not the call count
         '+xtreamRequest',
         '+getEpgMapping',
         '-getEpgMapping',
-        '+dbAddRecentItem',
-        '-dbAddRecentItem',
+        '+updateRemoteControlStatus',
+        '-updateRemoteControlStatus',
         '-xtreamRequest',
     ]);
     assert.equal(record.evidence['ipcTimelineAmbiguousCompletions'], 0);
@@ -270,7 +270,7 @@ test('derives the serial IPC depth from the capture timeline, not the call count
                 { method: 'setUserAgent', phase: 'start' },
                 { method: 'xtreamRequest', phase: 'start' },
                 { method: 'getEpgMapping', phase: 'start' },
-                { method: 'dbAddRecentItem', phase: 'start' },
+                { method: 'updateRemoteControlStatus', phase: 'start' },
                 { method: 'getEpgMapping', phase: 'end' },
                 { method: 'setUserAgent', phase: 'end' },
                 { method: 'xtreamRequest', phase: 'end' },

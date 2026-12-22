@@ -1,6 +1,9 @@
 import { EventEmitter } from 'node:events';
 import type { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
-import { FIREBASE_BACKUP_CHANGE_PASSWORD } from '@iptvnator/shared/interfaces/ipc-commands';
+import {
+    FIREBASE_BACKUP_CHANGE_PASSWORD,
+    SOURCE_SYNC_RESUME,
+} from '@iptvnator/shared/interfaces/ipc-commands';
 
 const subscriptions: Array<{
     name: string;
@@ -27,9 +30,27 @@ const subscriptions: Array<{
         forwardsPayload: true,
     },
     {
+        name: 'channel change',
+        channel: 'CHANNEL_CHANGE',
+        subscribe: (api, cb) => api.onChannelChange!(cb),
+        forwardsPayload: true,
+    },
+    {
+        name: 'remote control',
+        channel: 'REMOTE_CONTROL_COMMAND',
+        subscribe: (api, cb) => api.onRemoteControlCommand!(cb),
+        forwardsPayload: true,
+    },
+    {
         name: 'downloads update',
         channel: 'DOWNLOADS_UPDATE_EVENT',
         subscribe: (api, cb) => api.onDownloadsUpdate(cb),
+        forwardsPayload: false,
+    },
+    {
+        name: 'source sync resume',
+        channel: SOURCE_SYNC_RESUME,
+        subscribe: (api, cb) => api.onSourceSyncResume!(cb),
         forwardsPayload: false,
     },
     {
@@ -162,6 +183,10 @@ describe.each([false, true])(
                     },
                 },
                 ipcRenderer: ipc,
+                webFrame: {
+                    getZoomLevel: jest.fn().mockReturnValue(0),
+                    setZoomLevel: jest.fn(),
+                },
                 webUtils: { getPathForFile: jest.fn() },
             }));
             await import('./main.preload');

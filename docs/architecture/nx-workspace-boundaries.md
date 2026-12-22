@@ -67,9 +67,8 @@ so subprocess fixtures and file-based contracts keep their previous paths.
 The marketing-fixtures target retains its `.cts` config through a command override.
 Shared ESLint config patterns have an explicit workspace base path so inferred
 project-local lint commands preserve existing rule scopes and baseline entries.
-Read a project's targets from the resolved Nx project graph, which includes
-inferred tasks; raw `project.json` alone is no longer a complete target
-inventory.
+Coverage tooling reads resolved Nx project targets, including inferred tasks;
+raw `project.json` alone is no longer a complete target inventory.
 `affected.legacy` keeps the previous project-level affected selection during
 this toolchain migration.
 
@@ -91,8 +90,10 @@ The Angular 22 migration explicitly preserved the old default change detection
 with `ChangeDetectionStrategy.Eager`. Plan item C6 since converted every component
 the renderer uses to OnPush and switched it to
 `provideZonelessChangeDetection()` without the `zone.js` polyfill; see the
-[zoneless migration](zoneless-migration.md). New components keep the OnPush
-lint rule enabled.
+[zoneless migration](zoneless-migration.md). `apps/remote-control-web` and its
+remote-control component still use zone.js and `ChangeDetectionStrategy.Eager`,
+with a line-scoped explanation for the OnPush lint rule; new components keep
+that rule enabled.
 TypeScript 6 migration settings preserve compiler defaults and per-project output roots;
 `ignoreDeprecations: "6.0"` temporarily supports legacy Node test configs and
 `baseUrl`, rather than changing the whole workspace to browser resolution.
@@ -114,8 +115,16 @@ Third-party packages need scoped compatibility bridges in
   `iptvnator` v1 database, retains the `_id` key path, and checks reload
   persistence. The shared interfaces package declares the same library version.
   Remove the allowance when upstream includes the installed Angular version.
+- `videojs-quality-selector-hls@1.1.1` imports Babel runtime helpers from its
+  CommonJS entry but lists `@babel/runtime` only as a development dependency.
+  A package extension supplies the existing Babel 7 runtime. Remove it when
+  upstream declares that runtime dependency; player-import unit tests cover it.
 
-Jest uses root Babel 7 while Angular build retains its own Babel 8.
+Jest uses root Babel 7 while Angular build retains its own Babel 8. The website
+uses Astro 7 with the root TypeScript 6; no Astro-specific compiler package
+extension is needed. Keep the website build in toolchain validation.
+The website's alias uses a relative `./src/*` target without the deprecated
+`baseUrl` option.
 
 Electron's webpack build resolves `ts-loader` 9.6.2 through the existing
 `nx-electron` version range. Keep at least 9.5.7: earlier versions clear
@@ -127,8 +136,9 @@ Angular 21 scheduler used by jest-preset-angular 15: its `setupZoneTestEnv` load
 Zone but did not provide zone-based change detection on Angular 20+. Preset 17
 does provide it, which disables automatic fixture rendering and changes
 `whenStable()` behavior. The production renderer (`apps/web`) runs
-`provideZonelessChangeDetection()` like the tests. Browser and Electron E2E
-validate both runtimes.
+`provideZonelessChangeDetection()` like the tests; `apps/remote-control-web`
+keeps `provideZoneChangeDetection`. Browser and Electron E2E validate both
+runtimes.
 
 ## Vite Dev-Server Patch
 
@@ -152,7 +162,18 @@ patched prefilter/matcher wiring and version pin, stress-tests the false-positiv
 chunk shape, and preserves ordinary and comment-bearing asset and worker
 `new URL(..., import.meta.url)` matches.
 
-## Root node-gyp
+## Electron Builder signing patch
+
+`app-builder-lib` 26.15.7 is patched in
+`patches/app-builder-lib@26.15.7.patch` with the upstream backport
+electron-userland/electron-builder#10172. For macOS signing,
+`security set-key-partition-list -k` must receive the temporary keychain's own
+password rather than the `.p12` import password. macOS runner images since
+`macos-26-arm64` 20260831 verify that password; the old argument caused
+`SecKeychainUnlock: The user name or passphrase you entered is not correct`.
+Keep the patch until electron-builder resolves a fixed app-builder-lib (26.16.1+).
+Run `pnpm run deps:electron-builder:test` after related dependency updates; it
+also rejects a mismatch between the patched and installed version.
 
 The root `node-gyp` devDependency was declared for the embedded MPV addon
 build, which left the app with the player and its doc (C318 c); check that no
@@ -294,11 +315,12 @@ that public entry without weakening dependency boundaries. Runtime code does not
 Use scoped aliases from `tsconfig.base.json` and expose public imports through a
 library's `src/index.ts`. Do not introduce legacy bare aliases such as
 `services`, `components`, `shared-interfaces`, or `database`, and avoid deep
-imports unless a sub-entrypoint is explicitly configured. One is
-`@iptvnator/shared/interfaces/ipc-commands`, for the Electron preload: the
+imports unless a sub-entrypoint is explicitly configured. The configured
+sub-entrypoints are `@iptvnator/shared/interfaces/ipc-commands` and
+`@iptvnator/shared/interfaces/zoom-level`, both for the Electron preload: the
 `@iptvnator/shared/interfaces` barrel pulls in `ngx-indexed-db`, which the
 preload bundle must not carry, so the preload only type-imports the barrel
-and value-imports that dependency-free module directly.
+and value-imports those two dependency-free modules directly.
 `@iptvnator/workspace/shell/util/settings-search` exists for the opposite
 reason: the main `workspace-shell-util` barrel is imported eagerly, and the
 settings search index must stay in the lazy settings and shell chunks.
@@ -392,27 +414,28 @@ they construct) is on the renderer's initial path, where a barrel costs its
 whole library: esbuild keeps every Angular component module a barrel
 re-exports, because their static definitions count as side effects (so do an
 `@Injectable` service's and a pipe's). Importing
-`DialogService` from `@iptvnator/ui/components` once put the channel lists, EPG
-views, `@angular/forms`, `date-fns` and the Stalker data layer into `main.js`.
-The root shell therefore uses file-level
-entries: `@iptvnator/ui/components/confirm-dialog`,
+`WindowControlsComponent` and `DialogService` from `@iptvnator/ui/components`
+once put the channel lists, EPG views, `@angular/forms`, `date-fns` and the
+Stalker data layer into `main.js`. The root shell therefore uses file-level
+entries: `@iptvnator/ui/components/window-controls`,
+`@iptvnator/ui/components/confirm-dialog`,
 `@iptvnator/playlist/shared/ui/stalker-connection-editor`,
 `@iptvnator/playlist/shared/util/playlist-file-import` (the barrel would add
-`PlaylistContextFacade`) and `@iptvnator/pipes/date-format`, and loads
-anything used only on demand
-through a local file it imports dynamically (the Stalker connection editor;
-the external-player info dialog left with MPV and VLC, C318 c, and the
-release-notes dialog with IPTVnator's updater, C531 A). A local file,
+`PlaylistContextFacade`) and `@iptvnator/pipes/date-format` (also used by the
+eager EPG progress panel), like the existing
+`@iptvnator/ui/epg/progress-panel`, and loads anything used only on demand
+through a local file it imports dynamically (the Stalker connection editor,
+the release-notes dialog and the external-player info dialog). A local file,
 not the library alias, is the dynamic-import target because
 `@nx/enforce-module-boundaries` forbids static imports of a library the same
 project also loads dynamically.
 
 The lazy `/workspace` route is entered at every start, so the workspace shell
-follows the same rule: it imports `PlayingAnywhereService` from
-`@iptvnator/ui/playback/playing-streams` and re-exports the global
+follows the same rule: it imports `EmbeddedMpvOverlayVisibilityService` from
+`@iptvnator/ui/playback/embedded-mpv-player` and re-exports the global
 favourites list from `@iptvnator/portal/shared/ui/global-favorites-list`.
-Either barrel puts the web player and its engines (hls.js, mpegts.js, Shaka)
-on the first route; a `no-restricted-imports` block in
+Either barrel puts the web players (video.js, hls.js, mpegts.js, ArtPlayer,
+about 2.7 MB) on the first route; a `no-restricted-imports` block in
 `eslint.config.mjs` keeps both barrels out of `libs/workspace/shell/feature`.
 
 A barrel the initial path imports also costs code it never runs itself:
@@ -435,11 +458,18 @@ barrel reachable. `renderer.initialBytes` in
 module is eager, build with `pnpm nx build web --stats-json` and follow the
 static imports in `dist/apps/web/stats.json` from `apps/web/src/main.ts`.
 
+Aurora's channel checks — the kept verdicts of muted titles, the background
+sweep that asks the provider about live channels, its account guards and its
+lock — use `@iptvnator/portal/xtream/muted-titles`, not the data-access
+barrel: `app.config.ts` imports that barrel for `provideXtreamDataSource`, and
+the re-export put 7,298 bytes of code that only Live TV and the home rails
+(both lazy) run into the first load.
+
 The home rails read which streams play through
 `@iptvnator/ui/playback/playing-streams` (the `PlayingStreamsService` file
 alone), never the `@iptvnator/ui/playback` barrel: the barrel's static imports
-were every web player of that day (2.6 MB, the ones that left with C318 c
-included), which the home page then loaded before its first content —
+are every web player (video.js, hls.js, shaka, mpegts, artplayer: 2.6 MB) and
+the embedded one, which the home page then loaded before its first content —
 ~110 ms more at startup, the "Le démarrage" ceiling fallen (30 Nov 2026).
 `dashboard-playing-streams-entry.spec.ts` keeps the dashboard off the barrel.
 

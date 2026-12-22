@@ -62,20 +62,6 @@ describe('channelReducers', () => {
         expect(nextState.channelsLoading).toBe(false);
     });
 
-    it('drops the channels of another playlist, its loading left as it is', () => {
-        const nextState = reducer(
-            {
-                ...initialState,
-                channels: [sampleChannel],
-                channelsLoading: true,
-            },
-            ChannelActions.clearChannels()
-        );
-
-        expect(nextState.channels).toEqual([]);
-        expect(nextState.channelsLoading).toBe(true);
-    });
-
     it('never stores a radio station of a list saved before Aurora dropped the radio (Hugo, 17 Nov 2026 at 03:16)', () => {
         const station = {
             ...sampleChannel,

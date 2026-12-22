@@ -141,29 +141,5 @@ describe('VodDetailsHeroPresenter — the subtitles the provider lists (idea 6)'
     it('shows nothing when the sheet binds no details', () => {
         const { presenter } = setUp(undefined);
         expect(presenter.subtitlesChip()).toBeNull();
-        expect(presenter.subtitleDownloadCount()).toBe(0);
-    });
-
-    // 4-14 (F7 and idea 19, Hugo, 9 Dec 2026 at 20:17): the sheet's line
-    // « N pistes de sous-titres seront téléchargées avec le film » counts what
-    // the download sends — each address once, a track without one left out.
-    it('counts the subtitles a download writes beside the film, following the selected film', () => {
-        const { presenter, details } = setUp({
-            movie_data: {
-                subtitles: [
-                    track('fr'),
-                    track('en'),
-                    track('fr'),
-                    { language: 'de' },
-                ],
-            },
-        });
-        expect(presenter.subtitleDownloadCount()).toBe(2);
-
-        details.set({ info: { subtitles: [track('it')] } });
-        expect(presenter.subtitleDownloadCount()).toBe(1);
-
-        details.set(null);
-        expect(presenter.subtitleDownloadCount()).toBe(0);
     });
 });

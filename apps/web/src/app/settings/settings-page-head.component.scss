@@ -273,7 +273,7 @@
 // `.sec-sous`; the summary's square and badge, settings-overview-cards): the
 // square of its icon, its name at 18px, then what changed; its line under it.
 // The template renders it there only (`touchPhone()`); 16px under the bar,
-// like the mock-up's first section (`.contenu .sec:first-of-type`).
+// like the tablet's first section (`.contenu .sec:first-of-type`).
 .settings-phone-head {
     display: flex;
     align-items: center;

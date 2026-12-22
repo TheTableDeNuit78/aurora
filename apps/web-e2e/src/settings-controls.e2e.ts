@@ -116,55 +116,59 @@ for (const theme of ['Aurora'] as const) {
     });
 }
 
-test('@settings @self-hosted shared-source actions use the kit primary, secondary and destructive roles', async ({
-    browser,
-}) => {
-    const page = await newServerPage(browser);
-    try {
-        // One run, in Aurora (3R-THEME-CLAIR-BOUCLES-E2E-F2): the app sets
-        // its own color-scheme (styles.scss), so the OS one changes nothing.
-        await openSection(page, 'server');
-        const section = page.locator('#server');
-        const connect = section.getByRole('button', {
-            name: 'Connected',
-            exact: true,
-        });
-        const check = section.getByRole('button', {
-            name: 'Check connection',
-            exact: true,
-        });
-        const importSources = section.getByRole('button', {
-            name: 'Import local sources',
-            exact: true,
-        });
-        const disconnect = section.getByRole('button', {
-            name: 'Disconnect',
-            exact: true,
-        });
-        await expect(connect).toBeDisabled();
-        await expect(connect).toHaveCSS('opacity', '0.4');
-        await expect(connect).toHaveClass(/settings-primary-button/);
-        await expect(disconnect).toHaveClass(/app-destructive-button/);
-        for (const button of [connect, check, importSources, disconnect]) {
-            await expect(button).toHaveCSS('height', '40px');
-            await expect(button).toHaveCSS('border-top-left-radius', '10px');
-            await expect(button).toHaveCSS('border-top-style', 'none');
+for (const theme of ['light', 'dark'] as const) {
+    test(`@settings @self-hosted ${theme} shared-source actions use the kit primary, secondary and destructive roles`, async ({
+        browser,
+    }) => {
+        const page = await newServerPage(browser);
+        try {
+            await page.emulateMedia({ colorScheme: theme });
+            await openSection(page, 'server');
+            const section = page.locator('#server');
+            const connect = section.getByRole('button', {
+                name: 'Connected',
+                exact: true,
+            });
+            const check = section.getByRole('button', {
+                name: 'Check connection',
+                exact: true,
+            });
+            const importSources = section.getByRole('button', {
+                name: 'Import local sources',
+                exact: true,
+            });
+            const disconnect = section.getByRole('button', {
+                name: 'Disconnect',
+                exact: true,
+            });
+            await expect(connect).toBeDisabled();
+            await expect(connect).toHaveCSS('opacity', '0.4');
+            await expect(connect).toHaveClass(/settings-primary-button/);
+            await expect(disconnect).toHaveClass(/app-destructive-button/);
+            for (const button of [connect, check, importSources, disconnect]) {
+                await expect(button).toHaveCSS('height', '40px');
+                await expect(button).toHaveCSS(
+                    'border-top-left-radius',
+                    '10px'
+                );
+                await expect(button).toHaveCSS('border-top-style', 'none');
+            }
+
+            const background = (button: Locator) =>
+                button.evaluate(
+                    (element) => getComputedStyle(element).backgroundColor
+                );
+            const secondary = await background(check);
+            expect(await background(importSources)).toBe(secondary);
+            expect(await background(connect)).not.toBe(secondary);
+            expect(await background(disconnect)).not.toBe(secondary);
+
+            await check.press('Tab');
+            await expect(importSources).toBeFocused();
+            await check.press('Enter');
+            await expect(check).toBeEnabled();
+        } finally {
+            await page.context().close();
         }
-
-        const background = (button: Locator) =>
-            button.evaluate(
-                (element) => getComputedStyle(element).backgroundColor
-            );
-        const secondary = await background(check);
-        expect(await background(importSources)).toBe(secondary);
-        expect(await background(connect)).not.toBe(secondary);
-        expect(await background(disconnect)).not.toBe(secondary);
-
-        await check.press('Tab');
-        await expect(importSources).toBeFocused();
-        await check.press('Enter');
-        await expect(check).toBeEnabled();
-    } finally {
-        await page.context().close();
-    }
-});
+    });
+}

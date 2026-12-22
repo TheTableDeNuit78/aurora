@@ -251,17 +251,21 @@ describe('Direct’s channels on a phone held upright (T-TEL-CHAINES)', () => {
         );
     });
 
-    it('puts the « ⚠ » after the name, at the text’s size', () => {
-        const mark = rulesOf(rules, '.channel-tile-unavailable')
+    it('puts the « ⚠ » and the hourglass after the name, at the text’s size', () => {
+        const marks = rulesOf(rules, '.channel-tile-muted')
             .map((one) => one.own)
             .join(' ');
-        expect(mark).toContain('position: static;');
-        expect(mark).toContain('flex: none;');
-        expect(mark).toContain('background: transparent;');
-        expect(mark).toContain('color: #f5b941;');
-        expect(rule('mat-icon', ['.channel-tile-unavailable'])).toContain(
+        expect(marks).toContain('position: static;');
+        expect(marks).toContain('flex: none;');
+        expect(marks).toContain('background: transparent;');
+        expect(marks).toContain('color: #f5b941;');
+        expect(rule('mat-icon', ['.channel-tile-muted'])).toContain(
             'width: 15px;'
         );
+        // The hourglass keeps the tiles' grey: never the ⚠'s amber.
+        expect(
+            rulesOf(rules, '.channel-tile-unchecked').map((one) => one.own)
+        ).toEqual([expect.not.stringContaining('color')]);
     });
 
     it('draws the loading rows in the row’s shape', () => {
@@ -284,7 +288,7 @@ describe('Direct’s channels on a phone held upright (T-TEL-CHAINES)', () => {
     // positioned, so its place is the card's, as before.
     it('leaves the PC’s mark on the tile’s corner', () => {
         const pc = flatten(sheetOf('grid-list-tiles.scss'), []);
-        const corner = rulesOf(pc, '.channel-tile-unavailable', [
+        const corner = rulesOf(pc, '.channel-tile-muted', [
             ':host.grid-list--tiles',
         ]);
         expect(corner).toHaveLength(1);
@@ -338,36 +342,42 @@ describe('GridListComponent — the tile’s mark in its name’s line (T-TEL-CH
         fixture.componentRef.setInput('variant', 'logo');
         fixture.componentRef.setInput('auroraTiles', true);
         fixture.componentRef.setInput('favoriteIds', new Set(['101']));
-        // France 2 left its provider's catalogue.
-        fixture.componentRef.setInput(
-            'unavailable',
-            new Map([['102', 'WORKSPACE.GLOBAL_FAVORITES.CATALOG_MISSING']])
-        );
+        // France 2 answers without a byte; TF1 is not asked yet.
+        fixture.componentRef.setInput('mutedIds', new Set(['102']));
+        fixture.componentRef.setInput('uncheckedIds', new Set(['101', '102']));
         fixture.detectChanges();
         return Array.from(host.querySelectorAll<HTMLElement>('mat-card'));
     };
-    const marksOf = (card: HTMLElement) =>
+    const marksOf = (card: HTMLElement, id: string) =>
         Array.from(
-            card.querySelectorAll<HTMLElement>('.channel-tile-unavailable')
+            card.querySelectorAll<HTMLElement>(`[data-test-id="${id}"]`)
         );
+    const anyMark = '.channel-tile-muted, .channel-tile-unchecked';
 
-    it('draws the « ⚠ » once, right after the name', () => {
+    it('draws the « ⚠ » or the hourglass once, right after the name', () => {
         const [tf1, france2, m6] = show();
 
-        expect([tf1, m6].map(marksOf)).toEqual([[], []]);
-        const [mark, ...others] = marksOf(france2);
-        expect(others).toEqual([]);
-        expect(
-            mark.parentElement?.classList.contains('channel-tile-name')
-        ).toBe(true);
-        expect(
-            mark.previousElementSibling?.classList.contains(
-                'channel-tile-title'
-            )
-        ).toBe(true);
-        expect(mark.nextElementSibling).toBeNull();
-        expect(mark.closest('.channel-tile-logo')).toBeNull();
-        expect(mark.getAttribute('aria-hidden')).toBe('true');
+        const warning = marksOf(france2, 'channel-tile-muted');
+        expect(warning).toHaveLength(1);
+        expect(marksOf(france2, 'channel-tile-unchecked')).toEqual([]);
+        const hourglass = marksOf(tf1, 'channel-tile-unchecked');
+        expect(hourglass).toHaveLength(1);
+        expect(marksOf(tf1, 'channel-tile-muted')).toEqual([]);
+        expect(m6.querySelectorAll(anyMark)).toHaveLength(0);
+
+        for (const mark of [warning[0], hourglass[0]]) {
+            expect(
+                mark.parentElement?.classList.contains('channel-tile-name')
+            ).toBe(true);
+            expect(
+                mark.previousElementSibling?.classList.contains(
+                    'channel-tile-title'
+                )
+            ).toBe(true);
+            expect(mark.nextElementSibling).toBeNull();
+            expect(mark.closest('.channel-tile-logo')).toBeNull();
+            expect(mark.getAttribute('aria-hidden')).toBe('true');
+        }
     });
 
     it('leaves the tile three parts: the logo, the body, the end', () => {
@@ -379,6 +389,11 @@ describe('GridListComponent — the tile’s mark in its name’s line (T-TEL-CH
                 'channel-tile-text',
                 'grid-card-fav',
             ]);
+            expect(
+                Array.from(card.children).filter((child) =>
+                    child.matches(anyMark)
+                )
+            ).toEqual([]);
         }
     });
 });

@@ -6,9 +6,9 @@ export interface GridTitleIdSource {
 }
 
 /**
- * Whether `item` is in `ids`, as a title's list keeps it:
+ * Whether `item` is in `ids`, as a title's list keeps it (`mutedTitleIdOf`):
  * its provider id, else a series' own, else the stream's. Null or empty
- * holds nothing. The grid's opened and starting marks read it.
+ * holds nothing. The grid's muted, opened and unchecked marks read it.
  */
 export function inGridTitleIds(
     ids: ReadonlySet<string> | null,

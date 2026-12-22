@@ -259,8 +259,7 @@ describe('buildDownloadManagerViewModel', () => {
             { filter: 'in-progress' }
         );
 
-        // 4-22 (C553 A, 3): the running one first — the order they start.
-        expect(rowIds(result.active)).toEqual([2, 1, 3]);
+        expect(rowIds(result.active)).toEqual([1, 2, 3]);
         expect(result.attention).toEqual([]);
         expect(result.library).toEqual([]);
     });
@@ -585,8 +584,7 @@ describe('buildDownloadManagerViewModel', () => {
 
         const result = build(downloads);
 
-        // 4-22 (C553 A, 3): the running one first — the order they start.
-        expect(rowIds(result.active)).toEqual([2, 1, 3]);
+        expect(rowIds(result.active)).toEqual([1, 2, 3]);
         expect(rowIds(result.attention)).toEqual([4, 5]);
         expect(libraryItemIds(result.library)).toEqual([6]);
     });
@@ -814,9 +812,7 @@ describe('buildDownloadManagerViewModel', () => {
 
         const result = build(downloads);
 
-        // 4-22 (C553 A, 3): the running one (7) first, then the waiting ones,
-        // older than the queue's order, by date then id.
-        expect(rowIds(result.active)).toEqual([7, 2, 9, 10, 3]);
+        expect(rowIds(result.active)).toEqual([2, 9, 10, 3, 7]);
         expect(rowIds(result.attention)).toEqual([11, 12, 15]);
     });
 

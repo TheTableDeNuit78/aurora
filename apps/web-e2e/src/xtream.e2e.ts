@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import axe from 'axe-core';
 import { expectNavigationFocus } from './navigation-focus.fixture';
-import { rasterTextContrast } from './ui-consistency.fixture';
+import { applyUiTheme, rasterTextContrast } from './ui-consistency.fixture';
 import {
     expectActiveSource,
     openActiveSourceDetails,
@@ -76,10 +76,9 @@ async function openPlaylistDetailsDialog(page: Page, title: string) {
     if (await playlistSettingsButton.isVisible()) {
         await playlistSettingsButton.click();
     } else {
-        // The open portal's details, by « Edit » on its poster (« Sources »),
-        // since R3 took the switcher (and its row menu) out of "More" and the
-        // command palette left the app; the title is checked in the dialog
-        // below.
+        // The open portal's details, from the palette since R3 took the
+        // switcher (and its row menu) out of "More"; the title is checked
+        // in the dialog below.
         await openActiveSourceDetails(page);
     }
 
@@ -590,11 +589,7 @@ test('@xtream playlist details edit is retained in the PWA browser context', asy
         .click();
     await expect(dialog).toBeHidden();
 
-    // Edited from its poster on « Sources » (openActiveSourceDetails), where
-    // the PWA stays after the save: the poster names the active account.
-    await expect(
-        page.locator('[data-test-id="account-poster"] .poster__name')
-    ).toHaveText('Edited PWA Xtream Portal');
+    await expectActiveSource(page, { name: 'Edited PWA Xtream Portal' });
 
     dialog = await openPlaylistDetailsDialog(page, 'Edited PWA Xtream Portal');
     await expect(dialog.locator('input[formcontrolname="title"]')).toHaveValue(
@@ -631,7 +626,8 @@ test('@xtream minimal scenario — reduced item count', async ({ request }) => {
 // ---------------------------------------------------------------------------
 // The player on the live route
 //
-// app-web-player-view follows the saved player setting, read asynchronously.
+// The Xtream live layout mounts app-web-player-view WITHOUT a playerOverride,
+// so the engine follows the saved player setting, read asynchronously.
 // ---------------------------------------------------------------------------
 
 // C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »): HTML5 is the
@@ -1048,338 +1044,366 @@ test('@xtream posters-only wall — hides VOD titles behind a hover caption afte
     await expect(caption).toHaveCSS('opacity', '1');
 });
 
-test('@xtream detail surfaces stay visible in Aurora', async ({
-    page,
-}, testInfo) => {
-    await page.setViewportSize({ width: 1600, height: 1100 });
-    await addXtreamPortal(page, {
-        username: 'marketing',
-        password: 'marketing',
-    });
-    await page.getByRole('link', { name: 'Series', exact: true }).click();
-    await page.locator('app-grid-list mat-card').first().click();
-    const shell = page.locator('app-portal-detail-shell');
-    await expect(shell).toBeVisible();
-    const favorite = shell
-        .locator('[data-testid="series-favorite-toggle"]')
-        .first();
-    // List is the default view: borderless rows, and in Aurora unframed
-    // stills on the old sheet's #1a1a22 (fiche-serie.md § 2.10).
-    const row = shell.locator('.episode-list-item').first();
-    const rowArtwork = row.locator('.episode-item__thumb');
-    const toggle = shell.locator('mat-button-toggle-group');
-    await expect(row).toBeVisible();
-    await expect(shell.locator('.hero__content')).toHaveCSS('opacity', '1');
-    await page.mouse.move(0, 0);
-    // The favourite is the old Aurora's bare star (`.favBtn`: no border,
-    // no fill), so its glyph is what must survive on the actual hero
-    // surface in Aurora: 3:1, WCAG's floor for a control's glyph.
-    await expect
-        .poll(() => rasterTextContrast(favorite.locator('mat-icon')))
-        .toBeGreaterThanOrEqual(3);
-    await expect(rowArtwork).toHaveCSS('border-top-width', '0px');
-    await expect(rowArtwork).toHaveCSS('background-color', 'rgb(26, 26, 34)');
-    await expect
-        .poll(async () => (await surfaceContrast(toggle)).border)
-        .toBeGreaterThan(1.15);
-    const selected = toggle.locator('.mat-button-toggle-checked');
-    await expect
-        .poll(async () => (await surfaceContrast(selected)).fill)
-        .toBeGreaterThan(1.1);
-    await shell.screenshot({
-        path: testInfo.outputPath('series-list.png'),
-        animations: 'disabled',
-    });
-    // Hover reveals the reserved actions; like the old sheet's row
-    // (`ul.epList li:hover`, padding-left 18 → 22px), the content slides
-    // 4px right, and nothing else moves.
-    const title = row.locator('.episode-item__title');
-    const before = await title.boundingBox();
-    await row.hover();
-    await expect(row.locator('.episode-item__actions')).toHaveCSS(
-        'opacity',
-        '1'
-    );
-    const px = (value: number) => Math.round(value) || 0;
-    await expect
-        .poll(async () => {
-            const after = await title.boundingBox();
-            return after && before
-                ? {
-                      x: px(after.x - before.x),
-                      y: px(after.y - before.y),
-                      height: px(after.height - before.height),
-                  }
-                : null;
-        })
-        .toEqual({ x: 4, y: 0, height: 0 });
-    await row.screenshot({
-        path: testInfo.outputPath('series-row-hover.png'),
-        animations: 'disabled',
-    });
-    await page.getByRole('radio', { name: 'Grid view', exact: true }).click();
-    const card = shell.locator('.episode-card').first();
-    const artwork = card.locator('.episode-card__thumbnail');
-    await expect(card).toBeVisible();
-    await page.mouse.move(0, 0);
-    await expect
-        .poll(async () => (await surfaceContrast(artwork)).border)
-        .toBeGreaterThan(1.15);
-    await expect
-        .poll(async () => (await surfaceContrast(selected)).fill)
-        .toBeGreaterThan(1.1);
-    await shell.screenshot({
-        path: testInfo.outputPath('series-grid.png'),
-        animations: 'disabled',
-    });
-    await page.getByRole('radio', { name: 'Grid view', exact: true }).focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(
-        page.getByRole('radio', { name: 'List view', exact: true })
-    ).toBeChecked();
-    await expect(row).toBeVisible();
-
-    // Phone width: the text column keeps readable room and the actions
-    // move below it. A short title's intrinsic width is not that room.
-    await page.setViewportSize({ width: 360, height: 740 });
-    await row.hover();
-    const narrowText = await row.locator('.episode-item__text').boundingBox();
-    const narrowActions = await row
-        .locator('.episode-item__actions')
-        .boundingBox();
-    expect(narrowText?.width ?? 0).toBeGreaterThan(120);
-    expect(narrowActions?.y ?? 0).toBeGreaterThanOrEqual(
-        (narrowText?.y ?? 0) + (narrowText?.height ?? 0)
-    );
-    // A grid card at that width keeps its text under the artwork.
-    await page.getByRole('radio', { name: 'Grid view', exact: true }).click();
-    const narrowCard = shell.locator('.episode-card').first();
-    const cardArt = await narrowCard
-        .locator('.episode-item__thumb')
-        .boundingBox();
-    const cardTitle = await narrowCard
-        .locator('.episode-item__title')
-        .boundingBox();
-    expect(cardArt?.width ?? 0).toBeGreaterThan(200);
-    expect(cardTitle?.y ?? 0).toBeGreaterThanOrEqual(
-        (cardArt?.y ?? 0) + (cardArt?.height ?? 0)
-    );
-});
-
-test('@xtream navigation: channel focus and separate scrollbar', async ({
-    page,
-    browserName,
-}, testInfo) => {
-    await page.route('https://test-streams.mux.dev/**', (route) =>
-        route.abort()
-    );
-    await addXtreamPortal(page);
-    await page.getByRole('link', { name: 'Live TV', exact: true }).click();
-    // The column turns to the live categories only once the navigation
-    // ends: clicked before, the first row was Movies' « Action », whose
-    // navigation replaced Live TV's (24 Nov 2026, under the load of the
-    // whole run; as ui-actions.e2e.ts on 20 Nov).
-    await expect(
-        page.getByRole('heading', { name: 'Live Categories', exact: true })
-    ).toBeVisible();
-    const category = page.locator('.context-panel .category-item').first();
-    await category.click();
-    // C63 A: the category shows tiles until a channel plays. ArrowRight
-    // on it lands on the first tile on screen, without playing; Enter
-    // plays it, and the list comes with it.
-    const firstTile = page
-        .locator('#live-channel-tiles mat-card.grid-card--tile')
-        .first();
-    await expect(firstTile).toBeVisible();
-    // The root already shows every channel as tiles, so a visible tile
-    // does not mean the click has landed: ArrowRight hands focus over
-    // only from the current category, painted a frame after the click
-    // (13 ms measured, 20 Nov 2026), as the user sees it highlighted.
-    await expect(category).toHaveAttribute('aria-current', 'true');
-    await category.focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(firstTile).toBeFocused();
-    await expect(page.locator('app-web-player-view')).toHaveCount(0);
-    await page.keyboard.press('Enter');
-    await expect(page.locator('app-web-player-view')).toBeVisible();
-    const viewport = page.locator('.scroll-viewport-portals');
-    await expect(viewport).toBeVisible();
-    const sidebar = page.locator('app-live-stream-layout .sidebar');
-    await expect(sidebar).toHaveCSS('border-right-width', '1px');
-    await expect(sidebar.locator('app-portal-channels-list')).toHaveCSS(
-        'border-right-width',
-        '0px'
-    );
-    const headerGap = await sidebar.evaluate((el) => {
-        const header = el.querySelector('.sidebar-header');
-        if (!header) throw new Error('Missing sidebar header');
-        return (
-            el.getBoundingClientRect().right -
-            parseFloat(getComputedStyle(el).borderRightWidth) -
-            header.getBoundingClientRect().right
-        );
-    });
-    expect(Math.abs(headerGap)).toBeLessThanOrEqual(1);
-    // axe judges a hovered row too, once its tint has settled: its count
-    // read at 3.86:1 there, the grey of a row at rest (20 Dec 2026).
-    const hovered = page.locator('.context-panel .category-item').nth(1);
-    await hovered.hover();
-    await expect(hovered.locator('.item-count')).toBeVisible();
-    await expect
-        .poll(() =>
-            hovered.evaluate((el) => el.getAnimations({ subtree: true }).length)
-        )
-        .toBe(0);
-    await category.focus();
-    await page.evaluate(axe.source);
-    const violations = await page.evaluate(async () => {
-        const engine = (
-            window as typeof window & { axe: typeof import('axe-core') }
-        ).axe;
-        return (await engine.run('app-workspace-context-category-view'))
-            .violations;
-    });
-    expect(violations).toEqual([]);
-    await page.keyboard.press('ArrowRight');
-    await expect(viewport).toBeFocused();
-    await pressTab(page, browserName);
-    const firstAction = viewport.locator('button.channel-content').first();
-    await expect(firstAction).toBeFocused();
-    await pressTab(page, browserName, 'backward');
-    await expect(viewport).toBeFocused();
-
-    const row = viewport.locator('.channel-name').first();
-    await row.click();
-    await expect(viewport).toBeFocused();
-    await page.keyboard.press('PageDown');
-    await expect
-        .poll(() => viewport.evaluate((el) => el.scrollTop))
-        .toBeGreaterThan(100);
-    await waitForScrollIdle(viewport);
-    const position = await viewport.evaluate((el) => el.scrollTop);
-    await page.keyboard.press('PageDown');
-    await expect
-        .poll(() => viewport.evaluate((el) => el.scrollTop))
-        .toBeGreaterThan(position);
-    await waitForScrollIdle(viewport);
-    await page.keyboard.press('Home');
-    await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
-    await firstAction.focus();
-    await page.keyboard.press('Space');
-    await expect(page.locator('app-web-player-view')).toBeVisible();
-    await expect(firstAction).toBeFocused();
-    await pressTab(page, browserName);
-    await expect(viewport.locator('.favorite-button').first()).toBeFocused();
-    await page.keyboard.press('Space');
-    await expect(viewport.locator('.favorite-button').first()).toBeFocused();
-    await viewport.focus();
-    const overlap = await viewport.evaluate((el) => {
-        const handle = el.closest('.sidebar')!.querySelector('.resize-handle')!;
-        return (
-            el.getBoundingClientRect().right -
-            handle.getBoundingClientRect().left
-        );
-    });
-    expect(overlap).toBeLessThanOrEqual(0);
-    await page.keyboard.press('ArrowLeft');
-    await expect(category).toBeFocused();
-    await expect(category).toHaveAttribute('aria-current', 'true');
-    const contrast = await expectNavigationFocus(category);
-    await expect
-        .poll(() => rasterTextContrast(category.locator('.nav-item-label')))
-        .toBeGreaterThanOrEqual(4.5);
-    await pressTab(page, browserName);
-    await expectNavigationFocus(
-        page.locator('.context-panel .category-item').nth(1)
-    );
-    await pressTab(page, browserName, 'backward');
-    await testInfo.attach('category-focus-contrast', {
-        body: JSON.stringify({ contrast }),
-        contentType: 'application/json',
-    });
-    await page.setViewportSize({ width: 1600, height: 1000 });
-    await page.screenshot({
-        path: testInfo.outputPath('live-panels.png'),
-        animations: 'disabled',
-    });
-    await page.locator('.context-panel .category-item').nth(1).click();
-    await category.click();
-    expect(await category.evaluate((el) => el.matches(':focus-visible'))).toBe(
-        false
-    );
-});
-
-for (const section of ['Movies', 'Series']) {
-    test(`@xtream navigation: detail scroll ${section}`, async ({ page }) => {
-        await page.setViewportSize({ width: 1200, height: 540 });
-        await addXtreamPortal(page);
-        await page.getByRole('link', { name: section, exact: true }).click();
-        await page.locator('app-grid-list mat-card').first().click();
-        const shell = page.locator('app-portal-detail-shell');
-        // The loading skeleton is a scrollable shell of its own; a key
-        // sent to it is lost when the loaded shell replaces it.
-        await expect(shell.getByRole('heading', { level: 1 })).toBeVisible();
-        await expect(shell).toBeFocused();
-        await expect(shell).toHaveCSS('overscroll-behavior-y', 'auto');
-        await expect
-            .poll(() =>
-                shell.evaluate((el) => el.scrollHeight - el.clientHeight)
-            )
-            .toBeGreaterThan(0);
-        expect(
-            await shell.evaluate((el) => getComputedStyle(el).scrollbarWidth)
-        ).not.toBe('none');
-        await page.keyboard.press('PageDown');
-        await expect
-            .poll(() => shell.evaluate((el) => el.scrollTop))
-            .toBeGreaterThan(0);
-    });
-
-    test(`@xtream header detail Back ${section}`, async ({
+for (const theme of ['light', 'dark']) {
+    test(`@xtream detail surfaces stay visible (${theme})`, async ({
         page,
     }, testInfo) => {
-        await page.setViewportSize({ width: 1200, height: 540 });
-        await addXtreamPortal(page);
-        await page.getByRole('link', { name: section, exact: true }).click();
+        await page.setViewportSize({ width: 1600, height: 1100 });
+        await addXtreamPortal(page, {
+            username: 'marketing',
+            password: 'marketing',
+        });
+        await page.getByRole('link', { name: 'Series', exact: true }).click();
         await page.locator('app-grid-list mat-card').first().click();
         const shell = page.locator('app-portal-detail-shell');
-        await expect(shell.getByRole('heading', { level: 1 })).toBeVisible();
-        await shell.focus();
-        // Back is the header's leading control, not a page overlay.
-        const back = page.locator(
-            'app-workspace-shell-header [data-test-id="workspace-header-back"]'
-        );
-        await expect(back).toBeVisible();
-        await expect(back).toHaveAccessibleName('Back');
-        await expect(
-            shell.getByRole('button', { name: 'Back', exact: true })
-        ).toHaveCount(0);
-        const backTop = () =>
-            back.evaluate((el) => el.getBoundingClientRect().top);
-        const initialTop = await backTop();
-        await page.keyboard.press('End');
+        await expect(shell).toBeVisible();
+        await applyUiTheme(page, theme === 'dark');
+        const favorite = shell
+            .locator('[data-testid="series-favorite-toggle"]')
+            .first();
+        // List is the default view: borderless rows whose visible edge is
+        // the thumbnail's hairline.
+        const row = shell.locator('.episode-list-item').first();
+        const rowArtwork = row.locator('.episode-item__thumb');
+        const toggle = shell.locator('mat-button-toggle-group');
+        await expect(row).toBeVisible();
+        await expect(shell.locator('.hero__content')).toHaveCSS('opacity', '1');
+        await page.mouse.move(0, 0);
+        // The favourite is the old Aurora's bare star (`.favBtn`: no border,
+        // no fill), so its glyph is what must survive on the actual hero
+        // surface in either theme: 3:1, WCAG's floor for a control's glyph.
         await expect
-            .poll(() => shell.evaluate((el) => el.scrollTop))
-            .toBeGreaterThan(0);
-        await waitForScrollIdle(shell);
-        expect(await backTop()).toBe(initialTop);
-        await expect(back).toBeInViewport();
-        await page.screenshot({
-            path: testInfo.outputPath(`header-back-${section}.png`),
+            .poll(() => rasterTextContrast(favorite.locator('mat-icon')))
+            .toBeGreaterThanOrEqual(3);
+        for (const surface of [rowArtwork, toggle]) {
+            await expect
+                .poll(async () => (await surfaceContrast(surface)).border)
+                .toBeGreaterThan(1.15);
+        }
+        const selected = toggle.locator('.mat-button-toggle-checked');
+        await expect
+            .poll(async () => (await surfaceContrast(selected)).fill)
+            .toBeGreaterThan(1.1);
+        await shell.screenshot({
+            path: testInfo.outputPath(`series-list-${theme}.png`),
+            animations: 'disabled',
         });
-        await back.click();
-        await expect(shell).toHaveCount(0);
-        await page.locator('app-grid-list mat-card').first().click();
-        await expect(shell.getByRole('heading', { level: 1 })).toBeVisible();
-        await shell.focus();
-        await page.keyboard.press('End');
-        // Hover/focus must not make a tooltip consume the advertised Esc,
-        // even with focus on the header rather than inside the page.
-        await page.clock.install();
-        await back.focus();
-        await back.hover();
-        await page.clock.runFor(500);
-        await page.keyboard.press('Escape');
-        await expect(shell).toHaveCount(0);
+        // Hover reveals the reserved actions; like the old sheet's row
+        // (`ul.epList li:hover`, padding-left 18 → 22px), the content slides
+        // 4px right, and nothing else moves.
+        const title = row.locator('.episode-item__title');
+        const before = await title.boundingBox();
+        await row.hover();
+        await expect(row.locator('.episode-item__actions')).toHaveCSS(
+            'opacity',
+            '1'
+        );
+        const px = (value: number) => Math.round(value) || 0;
+        await expect
+            .poll(async () => {
+                const after = await title.boundingBox();
+                return after && before
+                    ? {
+                          x: px(after.x - before.x),
+                          y: px(after.y - before.y),
+                          height: px(after.height - before.height),
+                      }
+                    : null;
+            })
+            .toEqual({ x: 4, y: 0, height: 0 });
+        await row.screenshot({
+            path: testInfo.outputPath(`series-row-hover-${theme}.png`),
+            animations: 'disabled',
+        });
+        await page
+            .getByRole('radio', { name: 'Grid view', exact: true })
+            .click();
+        const card = shell.locator('.episode-card').first();
+        const artwork = card.locator('.episode-card__thumbnail');
+        await expect(card).toBeVisible();
+        await page.mouse.move(0, 0);
+        await expect
+            .poll(async () => (await surfaceContrast(artwork)).border)
+            .toBeGreaterThan(1.15);
+        await expect
+            .poll(async () => (await surfaceContrast(selected)).fill)
+            .toBeGreaterThan(1.1);
+        await shell.screenshot({
+            path: testInfo.outputPath(`series-grid-${theme}.png`),
+            animations: 'disabled',
+        });
+        await page
+            .getByRole('radio', { name: 'Grid view', exact: true })
+            .focus();
+        await page.keyboard.press('ArrowRight');
+        await expect(
+            page.getByRole('radio', { name: 'List view', exact: true })
+        ).toBeChecked();
+        await expect(row).toBeVisible();
+
+        // Phone width: the text column keeps readable room and the actions
+        // move below it. A short title's intrinsic width is not that room.
+        await page.setViewportSize({ width: 360, height: 740 });
+        await row.hover();
+        const narrowText = await row
+            .locator('.episode-item__text')
+            .boundingBox();
+        const narrowActions = await row
+            .locator('.episode-item__actions')
+            .boundingBox();
+        expect(narrowText?.width ?? 0).toBeGreaterThan(120);
+        expect(narrowActions?.y ?? 0).toBeGreaterThanOrEqual(
+            (narrowText?.y ?? 0) + (narrowText?.height ?? 0)
+        );
+        // A grid card at that width keeps its text under the artwork.
+        await page
+            .getByRole('radio', { name: 'Grid view', exact: true })
+            .click();
+        const narrowCard = shell.locator('.episode-card').first();
+        const cardArt = await narrowCard
+            .locator('.episode-item__thumb')
+            .boundingBox();
+        const cardTitle = await narrowCard
+            .locator('.episode-item__title')
+            .boundingBox();
+        expect(cardArt?.width ?? 0).toBeGreaterThan(200);
+        expect(cardTitle?.y ?? 0).toBeGreaterThanOrEqual(
+            (cardArt?.y ?? 0) + (cardArt?.height ?? 0)
+        );
     });
+
+    test(`@xtream navigation: channel focus and separate scrollbar (${theme})`, async ({
+        page,
+        browserName,
+    }, testInfo) => {
+        await page.route('https://test-streams.mux.dev/**', (route) =>
+            route.abort()
+        );
+        await addXtreamPortal(page);
+        await page.getByRole('link', { name: 'Live TV', exact: true }).click();
+        // The column turns to the live categories only once the navigation
+        // ends: clicked before, the first row was Movies' « Action », whose
+        // navigation replaced Live TV's (24 Nov 2026, under the load of the
+        // whole run; as ui-actions.e2e.ts on 20 Nov).
+        await expect(
+            page.getByRole('heading', { name: 'Live Categories', exact: true })
+        ).toBeVisible();
+        await applyUiTheme(page, theme === 'dark');
+        const category = page.locator('.context-panel .category-item').first();
+        await category.click();
+        // C63 A: the category shows tiles until a channel plays. ArrowRight
+        // on it lands on the first tile on screen, without playing; Enter
+        // plays it, and the list comes with it.
+        const firstTile = page
+            .locator('#live-channel-tiles mat-card.grid-card--tile')
+            .first();
+        await expect(firstTile).toBeVisible();
+        // The root already shows every channel as tiles, so a visible tile
+        // does not mean the click has landed: ArrowRight hands focus over
+        // only from the current category, painted a frame after the click
+        // (13 ms measured, 20 Nov 2026), as the user sees it highlighted.
+        await expect(category).toHaveAttribute('aria-current', 'true');
+        await category.focus();
+        await page.keyboard.press('ArrowRight');
+        await expect(firstTile).toBeFocused();
+        await expect(page.locator('app-web-player-view')).toHaveCount(0);
+        await page.keyboard.press('Enter');
+        await expect(page.locator('app-web-player-view')).toBeVisible();
+        const viewport = page.locator('.scroll-viewport-portals');
+        await expect(viewport).toBeVisible();
+        const sidebar = page.locator('app-live-stream-layout .sidebar');
+        await expect(sidebar).toHaveCSS('border-right-width', '1px');
+        await expect(sidebar.locator('app-portal-channels-list')).toHaveCSS(
+            'border-right-width',
+            '0px'
+        );
+        const headerGap = await sidebar.evaluate((el) => {
+            const header = el.querySelector('.sidebar-header');
+            if (!header) throw new Error('Missing sidebar header');
+            return (
+                el.getBoundingClientRect().right -
+                parseFloat(getComputedStyle(el).borderRightWidth) -
+                header.getBoundingClientRect().right
+            );
+        });
+        expect(Math.abs(headerGap)).toBeLessThanOrEqual(1);
+        await category.focus();
+        await page.evaluate(axe.source);
+        const violations = await page.evaluate(async () => {
+            const engine = (
+                window as typeof window & { axe: typeof import('axe-core') }
+            ).axe;
+            return (await engine.run('app-workspace-context-category-view'))
+                .violations;
+        });
+        expect(violations).toEqual([]);
+        await page.keyboard.press('ArrowRight');
+        await expect(viewport).toBeFocused();
+        await pressTab(page, browserName);
+        const firstAction = viewport.locator('button.channel-content').first();
+        await expect(firstAction).toBeFocused();
+        await pressTab(page, browserName, 'backward');
+        await expect(viewport).toBeFocused();
+
+        const row = viewport.locator('.channel-name').first();
+        await row.click();
+        await expect(viewport).toBeFocused();
+        await page.keyboard.press('PageDown');
+        await expect
+            .poll(() => viewport.evaluate((el) => el.scrollTop))
+            .toBeGreaterThan(100);
+        await waitForScrollIdle(viewport);
+        const position = await viewport.evaluate((el) => el.scrollTop);
+        await page.keyboard.press('PageDown');
+        await expect
+            .poll(() => viewport.evaluate((el) => el.scrollTop))
+            .toBeGreaterThan(position);
+        await waitForScrollIdle(viewport);
+        await page.keyboard.press('Home');
+        await expect
+            .poll(() => viewport.evaluate((el) => el.scrollTop))
+            .toBe(0);
+        await firstAction.focus();
+        await page.keyboard.press('Space');
+        await expect(page.locator('app-web-player-view')).toBeVisible();
+        await expect(firstAction).toBeFocused();
+        await pressTab(page, browserName);
+        await expect(
+            viewport.locator('.favorite-button').first()
+        ).toBeFocused();
+        await page.keyboard.press('Space');
+        await expect(
+            viewport.locator('.favorite-button').first()
+        ).toBeFocused();
+        await viewport.focus();
+        const overlap = await viewport.evaluate((el) => {
+            const handle = el
+                .closest('.sidebar')!
+                .querySelector('.resize-handle')!;
+            return (
+                el.getBoundingClientRect().right -
+                handle.getBoundingClientRect().left
+            );
+        });
+        expect(overlap).toBeLessThanOrEqual(0);
+        await page.keyboard.press('ArrowLeft');
+        await expect(category).toBeFocused();
+        await expect(category).toHaveAttribute('aria-current', 'true');
+        const contrast = await expectNavigationFocus(category);
+        await expect
+            .poll(() => rasterTextContrast(category.locator('.nav-item-label')))
+            .toBeGreaterThanOrEqual(4.5);
+        await pressTab(page, browserName);
+        await expectNavigationFocus(
+            page.locator('.context-panel .category-item').nth(1)
+        );
+        await pressTab(page, browserName, 'backward');
+        await testInfo.attach('category-focus-contrast', {
+            body: JSON.stringify({ theme, contrast }),
+            contentType: 'application/json',
+        });
+        await page.setViewportSize({ width: 1600, height: 1000 });
+        await page.screenshot({
+            path: testInfo.outputPath(`live-panels-${theme}.png`),
+            animations: 'disabled',
+        });
+        await page.locator('.context-panel .category-item').nth(1).click();
+        await category.click();
+        expect(
+            await category.evaluate((el) => el.matches(':focus-visible'))
+        ).toBe(false);
+    });
+
+    for (const section of ['Movies', 'Series']) {
+        test(`@xtream navigation: detail scroll ${section} (${theme})`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width: 1200, height: 540 });
+            await addXtreamPortal(page);
+            await page
+                .getByRole('link', { name: section, exact: true })
+                .click();
+            await page.locator('app-grid-list mat-card').first().click();
+            const shell = page.locator('app-portal-detail-shell');
+            // The loading skeleton is a scrollable shell of its own; a key
+            // sent to it is lost when the loaded shell replaces it.
+            await expect(
+                shell.getByRole('heading', { level: 1 })
+            ).toBeVisible();
+            await applyUiTheme(page, theme === 'dark');
+            await expect(shell).toBeFocused();
+            await expect(shell).toHaveCSS('overscroll-behavior-y', 'auto');
+            await expect
+                .poll(() =>
+                    shell.evaluate((el) => el.scrollHeight - el.clientHeight)
+                )
+                .toBeGreaterThan(0);
+            expect(
+                await shell.evaluate(
+                    (el) => getComputedStyle(el).scrollbarWidth
+                )
+            ).not.toBe('none');
+            await page.keyboard.press('PageDown');
+            await expect
+                .poll(() => shell.evaluate((el) => el.scrollTop))
+                .toBeGreaterThan(0);
+        });
+
+        test(`@xtream header detail Back ${section} (${theme})`, async ({
+            page,
+        }, testInfo) => {
+            await page.setViewportSize({ width: 1200, height: 540 });
+            await addXtreamPortal(page);
+            await page
+                .getByRole('link', { name: section, exact: true })
+                .click();
+            await page.locator('app-grid-list mat-card').first().click();
+            const shell = page.locator('app-portal-detail-shell');
+            await expect(
+                shell.getByRole('heading', { level: 1 })
+            ).toBeVisible();
+            await shell.focus();
+            await applyUiTheme(page, theme === 'dark');
+            // Back is the header's leading control, not a page overlay.
+            const back = page.locator(
+                'app-workspace-shell-header [data-test-id="workspace-header-back"]'
+            );
+            await expect(back).toBeVisible();
+            await expect(back).toHaveAccessibleName('Back');
+            await expect(
+                shell.getByRole('button', { name: 'Back', exact: true })
+            ).toHaveCount(0);
+            const backTop = () =>
+                back.evaluate((el) => el.getBoundingClientRect().top);
+            const initialTop = await backTop();
+            await page.keyboard.press('End');
+            await expect
+                .poll(() => shell.evaluate((el) => el.scrollTop))
+                .toBeGreaterThan(0);
+            await waitForScrollIdle(shell);
+            expect(await backTop()).toBe(initialTop);
+            await expect(back).toBeInViewport();
+            await page.screenshot({
+                path: testInfo.outputPath(
+                    `header-back-${section}-${theme}.png`
+                ),
+            });
+            await back.click();
+            await expect(shell).toHaveCount(0);
+            await page.locator('app-grid-list mat-card').first().click();
+            await expect(
+                shell.getByRole('heading', { level: 1 })
+            ).toBeVisible();
+            await shell.focus();
+            await page.keyboard.press('End');
+            // Hover/focus must not make a tooltip consume the advertised Esc,
+            // even with focus on the header rather than inside the page.
+            await page.clock.install();
+            await back.focus();
+            await back.hover();
+            await page.clock.runFor(500);
+            await page.keyboard.press('Escape');
+            await expect(shell).toHaveCount(0);
+        });
+    }
 }

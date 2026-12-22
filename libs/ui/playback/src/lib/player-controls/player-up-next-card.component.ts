@@ -59,10 +59,25 @@ export class PlayerUpNextCardComponent {
     /** The episode the owed delay belongs to; a new one starts afresh. */
     private collapseLabel: string | null = null;
 
-    /** Whole seconds left: the card only comes for the last 30 of them. */
-    readonly countdown = computed(() =>
-        Math.max(0, Math.ceil(this.remainingSeconds()))
-    );
+    /** Whole seconds under a minute, otherwise whole minutes (at least 1). */
+    readonly countdown = computed(() => {
+        const seconds = Math.max(0, Math.ceil(this.remainingSeconds()));
+        return seconds < 60
+            ? {
+                  key: 'EMBEDDED_MPV.PLAYER.UP_NEXT_IN_SECONDS',
+                  params: { seconds },
+              }
+            : {
+                  key: 'EMBEDDED_MPV.PLAYER.UP_NEXT_IN',
+                  params: { minutes: Math.ceil(seconds / 60) },
+              };
+    });
+
+    /** The phone button's short count: "30 s", or "3 min" for long credits. */
+    readonly shortCountdown = computed(() => {
+        const seconds = Math.max(0, Math.ceil(this.remainingSeconds()));
+        return seconds < 60 ? `${seconds} s` : `${Math.ceil(seconds / 60)} min`;
+    });
 
     /** The still that failed to load; a new URL gets its own attempt. */
     private readonly failedThumbnail = signal<string | null>(null);

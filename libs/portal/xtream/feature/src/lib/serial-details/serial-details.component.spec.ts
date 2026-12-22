@@ -131,7 +131,7 @@ describe('SerialDetailsComponent', () => {
     });
 
     // C204 d (C312 b; Hugo, C260 1: « son choix gardé, la carte et la fiche
-    // suivent »): « Choisir la bonne fiche » keeps the choice under
+    // suivent »): « Corriger la correspondance TMDB » keeps the choice under
     // the series' list name, the key of every copy's.
     it('gives the TMDB correction its list name', async () => {
         fixture.detectChanges();

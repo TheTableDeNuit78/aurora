@@ -3,14 +3,13 @@ import { resolveRestoredRendererRoute } from '@iptvnator/shared/interfaces';
 import { registerAppDateLocale } from './app/app-date-locales';
 import { AppComponent } from './app/app.component';
 import { appConfig, getInitialLanguage } from './app/app.config';
-import { applyEarlyTheme } from './app/early-theme';
+import { applyEarlyThemePreset } from './app/early-theme';
 import { shouldPlayStartupIntro } from './app/intro/intro-gate';
 import {
     prepareSourceConnection,
     sourceConnection,
 } from '@iptvnator/services/source-sync/connection';
 import { provideStartupIntro } from '@iptvnator/workspace/shell/util';
-import { pinBaseHref } from './pin-base-href';
 import { preparePlayerLoading } from './player-loading-rollback';
 import {
     QR_SYNC_PENDING_KEY,
@@ -20,11 +19,8 @@ import {
     syncLoaders,
 } from './qr-pairing';
 
-// First, before anything navigates (the router, the reload hand-off below):
-// a relative `<base>` would follow every route change (`pin-base-href.ts`).
-pinBaseHref(document);
-// The first frame in Aurora's colours and typeface (`early-theme.ts`).
-applyEarlyTheme(window);
+// The first frame in the preset's colours and typeface (`early-theme.ts`).
+applyEarlyThemePreset(window);
 // The PC's copied address pasted into this open tab joins too (T3).
 if (!window.electron) reloadOnQrCode(window);
 
@@ -81,10 +77,19 @@ Promise.all([
         // Favourites, history and Continue watching with the PC (C238 a).
         if (localStorage.getItem(QR_SYNC_PENDING_KEY))
             void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
-        // What an Aurora of before kept of the titles that did not answer.
-        void import('./app/forget-muted-titles').then(({ forgetMutedTitles }) =>
-            forgetMutedTitles(localStorage)
-        );
+        // The ⚠ titles with the PC (C246 a), on the phone: the PC gives and
+        // takes its own through its server's mirror (main process).
+        if (!window.electron)
+            void Promise.all([
+                import('./app/services/aurora-muted-sync'),
+                import('./app/services/source-sync.lazy'),
+            ]).then(([{ startAuroraMutedSync }, { requestSourceServer }]) =>
+                startAuroraMutedSync(window, {
+                    storage: localStorage,
+                    request: requestSourceServer,
+                    instanceId: () => sourceConnection()?.instanceId,
+                })
+            );
         // C277 b1: « Retirer de ton accueil », shared with the PC's server.
         if (!window.electron)
             void Promise.all([
@@ -98,8 +103,8 @@ Promise.all([
                         instanceId: () => sourceConnection()?.instanceId,
                     })
             );
-        // What the phone reads, told to the PC's server, so the PC's
-        // downloads wait while it reads (T3, step 5).
+        // What the phone reads, told to the PC's server, so the PC's ⚠
+        // checker waits while it reads (T3, step 5).
         if (!window.electron)
             void Promise.all([
                 import('./app/services/aurora-playing-report'),
@@ -134,18 +139,4 @@ Promise.all([
         // A startup error must be readable: the intro goes at once.
         void startupIntro?.then((intro) => intro?.remove());
         console.error(err);
-        // 4-28: « Aurora n'a pas pu démarrer », its cause and « Réessayer »
-        // in place of the splash, which spun for ever; a lazy chunk, so the
-        // start carries nothing. If even that chunk cannot come, the splash
-        // says it in words.
-        import('./startup-failure')
-            .then(({ showStartupFailure }) =>
-                showStartupFailure(document, err, getInitialLanguage(), () =>
-                    window.location.reload()
-                )
-            )
-            .catch(() => {
-                const splash = document.getElementById('initial-splash');
-                if (splash) splash.textContent = 'Aurora n’a pas pu démarrer.';
-            });
     });

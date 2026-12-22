@@ -71,11 +71,7 @@ describe('StalkerSeriesViewComponent Up Next spillover prefetch', () => {
                 season_number: '1',
                 name: 'Season 1',
                 episodes: [
-                    {
-                        id: 'episode-1',
-                        series_number: 1,
-                        name: 'VOD Flagged Series - S01E01 - Pilot',
-                    },
+                    { id: 'episode-1', series_number: 1, name: 'Pilot' },
                 ],
                 isLoading: false,
                 isExpanded: false,
@@ -111,16 +107,10 @@ describe('StalkerSeriesViewComponent Up Next spillover prefetch', () => {
         ).componentInstance as StubPortalInlinePlayerComponent;
         const railItems = inlinePlayer.upNextEpisodes() as Array<{
             label: string;
-            name: string;
         }>;
         expect(railItems.map((item) => item.label)).toEqual([
             'S01E01',
             'S02E01',
-        ]);
-        // The rail says the episode's own name, without the series'.
-        expect(railItems.map((item) => item.name)).toEqual([
-            'Pilot',
-            'Next Season',
         ]);
     });
 

@@ -192,7 +192,7 @@ test.describe('Electron Xtream catalog wait', () => {
         }
     });
 
-    test('@xtream @electron waits for a saved catalog that loads slowly, with nothing over the page', async ({
+    test('@xtream @electron waits for a saved catalog that loads behind the delayed overlay', async ({
         dataDir,
         request,
     }) => {
@@ -234,7 +234,7 @@ test.describe('Electron Xtream catalog wait', () => {
             await enterAccount(page, { title });
             await waitForXtreamCatalog(page, { cached: true });
 
-            // A visible card can still be covered by a loading screen.
+            // A visible card can still be covered by the overlay.
             const overlay = page.locator(
                 '.workspace-loading-overlay, [data-test-id="aurora-loading-screen"]'
             );

@@ -42,40 +42,6 @@ describe('SettingsBackupSectionComponent export availability', () => {
     );
 });
 
-// C546 D: « Remove all » counts Stalker portals only when there are some.
-describe('SettingsBackupSectionComponent Stalker count', () => {
-    async function stalkerPill(stalker: number) {
-        await TestBed.configureTestingModule({
-            imports: [
-                SettingsBackupSectionComponent,
-                TranslateModule.forRoot(),
-            ],
-        }).compileComponents();
-        const fixture = TestBed.createComponent(SettingsBackupSectionComponent);
-        fixture.componentRef.setInput('playlistDeleteSummary', {
-            total: 1 + stalker,
-            m3u: 0,
-            xtream: 1,
-            stalker,
-        });
-        fixture.detectChanges();
-        await fixture.whenStable();
-        return (fixture.nativeElement as HTMLElement).querySelector(
-            '[data-test-id="remove-all-stalker-count"]'
-        );
-    }
-
-    it('draws no Stalker count while there is no portal', async () => {
-        const pill = await stalkerPill(0);
-        expect(pill).toBeNull();
-    });
-
-    it('counts the portals about to go', async () => {
-        const pill = await stalkerPill(2);
-        expect(pill?.textContent).toContain('2');
-    });
-});
-
 // 3R-SAUVEGARDE-DOSSIER-CHOISIR (Hugo, 7 Dec 2026 at 03:14): under the summary
 // of a restore, the backup's download folder and « Choose this folder ».
 describe('SettingsBackupSectionComponent backup download folder', () => {

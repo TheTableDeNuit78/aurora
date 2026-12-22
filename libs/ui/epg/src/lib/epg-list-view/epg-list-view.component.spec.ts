@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, NEVER, of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { EpgListViewComponent } from './epg-list-view.component';
 import { EpgListRow } from './epg-list-view.utils';
 
@@ -55,9 +55,9 @@ describe('EpgListViewComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: new BehaviorSubject(null),
+                        onTranslationChange: new BehaviorSubject(null),
+                        onDefaultLangChange: new BehaviorSubject(null),
                         get: (key: string) => of(key),
                     },
                 },
@@ -84,26 +84,6 @@ describe('EpgListViewComponent', () => {
         setInputs({ programs: [programAt(0, 120, 'Now')] });
         expect(component.renderState()).toBe('list');
         expect(component.emptyStateReason()).toBe('none');
-    });
-
-    // C531 A (A2): as in the ribbon, the ring goes to what is on the screen.
-    it('rings the live row, unless an archive plays', () => {
-        const live = programAt(-1, 120, 'Now');
-        const ringed = () =>
-            fixture.nativeElement.querySelector(
-                'app-epg-list-view-row.watched[data-when="now"]'
-            ) !== null;
-        setInputs({ programs: [live] });
-        fixture.detectChanges();
-        expect(ringed()).toBe(true);
-
-        setInputs({ activeProgram: programAt(-240, 60, 'Earlier') });
-        fixture.detectChanges();
-        expect(ringed()).toBe(false);
-
-        setInputs({ activeProgram: live });
-        fixture.detectChanges();
-        expect(ringed()).toBe(true);
     });
 
     it('shows the loading state regardless of programmes', () => {
@@ -369,9 +349,9 @@ describe('EpgListViewComponent toolbar action slot', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: new BehaviorSubject(null),
+                        onTranslationChange: new BehaviorSubject(null),
+                        onDefaultLangChange: new BehaviorSubject(null),
                         get: (key: string) => of(key),
                     },
                 },

@@ -47,9 +47,9 @@ const restes = (page: Page): Promise<string[]> =>
             })
     );
 
-// L'app est prête quand sa barre l'est : sa roue y est toujours (« ⋯ », lui,
-// se cache quand il n'a rien à montrer).
-const roue = (page: Page) => page.locator('[data-test-id="bar-settings"]');
+// L'app est prête quand sa barre l'est : son « ⋯ » porte l'ajout d'une source
+// (la barre de l'ancien Aurora, 17 nov. 2026).
+const ajouter = (page: Page) => page.locator('[data-test-id="rail-more"]');
 
 test('@electron @intro coupée dans les autres essais : l’interrupteur est sur « off », rien ne paraît', async ({
     dataDir,
@@ -57,7 +57,7 @@ test('@electron @intro coupée dans les autres essais : l’interrupteur est sur
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
     try {
-        await expect(roue(page)).toBeVisible({ timeout: 30000 });
+        await expect(ajouter(page)).toBeVisible({ timeout: 30000 });
         expect(
             await page.evaluate(() => sessionStorage.getItem('aurora:intro'))
         ).toBe('off');
@@ -159,7 +159,7 @@ test('@electron @intro F5 recharge l’écran où l’on est, sans l’intro', a
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
     try {
-        await expect(roue(page)).toBeVisible({ timeout: 30000 });
+        await expect(ajouter(page)).toBeVisible({ timeout: 30000 });
         await openDownloads(page);
         await page.waitForURL(/\/downloads/);
         await page.evaluate(
@@ -174,7 +174,7 @@ test('@electron @intro F5 recharge l’écran où l’on est, sans l’intro', a
             .poll(() => memeDocument(page), { timeout: 15000 })
             .toBe(false);
         // …sur le même écran, l'app prête, sans intro (un rechargement n'est pas un lancement : `intro-gate.ts`).
-        await expect(roue(page)).toBeVisible({ timeout: 30000 });
+        await expect(ajouter(page)).toBeVisible({ timeout: 30000 });
         await expect(page).toHaveURL(/\/downloads/);
         await expect(page.locator(INTRO)).toHaveCount(0);
     } finally {

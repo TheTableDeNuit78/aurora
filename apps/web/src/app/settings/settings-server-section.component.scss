@@ -1,5 +1,3 @@
-@use './phone-box';
-
 :host {
     display: grid;
     gap: 28px;
@@ -25,17 +23,18 @@
     gap: 12px;
 }
 
-// Its title and its line: the link to IPTVnator's GitHub, in a 2nd column,
-// is gone (C531 A).
 .server-header {
     display: grid;
-    gap: 4px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 4px 16px;
 
     h2 {
         font-size: 22px;
     }
 
     p {
+        grid-column: 1 / -1;
         margin: 0;
         max-width: 75ch;
     }
@@ -63,26 +62,61 @@
     box-shadow: none;
 }
 
-// The phone's mock-up, linked (_phone-box.scss). The page's column gives the
-// space above, as before a section's first group there.
+// The phone's mock-up, linked (reglages.html:17 `.point`, :24 `.boutons`;
+// appareils.css:186 `.section-titre`, :415-444 `.bouton.petit`, `.liste`,
+// `.ligne`), in the app's colours, as settings-phone.scss draws the rows.
+// The page's column gives the space above, as before a section's first
+// group there.
 .server-phone__title {
-    @include phone-box.title;
+    margin: 0;
+    padding: 0 0 8px;
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.35;
+    color: var(--settings-tile-meta);
 }
 
 .server-phone__box {
-    @include phone-box.box;
+    overflow: hidden;
+    border: 1px solid var(--settings-item-border);
+    border-radius: 22px;
+    background: var(--settings-tile-bg);
 }
 
 .server-phone__line {
-    @include phone-box.line;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 54px;
+    padding: 10px 14px;
+    border: 0;
+    border-top: 1px solid var(--settings-item-border);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: left;
+
+    &:first-child {
+        border-top: 0;
+    }
 }
 
-.server-phone__action {
-    @include phone-box.action;
+.server-phone__action:disabled {
+    color: var(--settings-tile-meta);
 }
 
 .server-phone__dot {
-    @include phone-box.dot;
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin: 0 4px;
+    border-radius: 50%;
+    background: var(--settings-tile-meta);
 
     &--ok {
         background: var(--app-success-color);
@@ -94,16 +128,32 @@
 }
 
 .server-phone__body {
-    @include phone-box.body;
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
 }
 
 .server-phone__sub {
-    @include phone-box.sub;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--settings-tile-meta);
+    overflow-wrap: anywhere;
 }
 
 .server-phone__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     padding-top: 12px;
-    @include phone-box.buttons;
+
+    .mat-mdc-button-base {
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 14px;
+        font-size: 14px;
+        font-weight: 700;
+    }
 }
 
 .server-phone__forget {
@@ -154,10 +204,22 @@
 .server-message--error {
     color: var(--app-danger-text);
 }
+.server-help {
+    grid-area: 1 / 2;
+    justify-self: start;
+    color: var(--app-selection-text-color);
+    font-size: 13px;
+    text-underline-offset: 3px;
+}
 button,
 input,
 a {
     app-region: no-drag;
+}
+
+.server-local-shortcut {
+    padding-block-end: 12px;
+    border-block-end: 1px solid var(--app-widget-border);
 }
 
 .hosted-controls {
@@ -219,5 +281,15 @@ a {
     .hosted-qr {
         align-items: flex-start;
         flex-direction: column;
+    }
+}
+
+@container (max-width: 580px) {
+    .server-header {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .server-help {
+        grid-area: auto;
     }
 }

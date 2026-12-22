@@ -7,6 +7,10 @@ import {
     XtreamHiddenTitlesService,
 } from '../../services/xtream-hidden-titles.service';
 import type { ContentType } from '../../xtream-state';
+import {
+    type ShownListStore,
+    withoutMutedTitles,
+} from './with-muted-titles.feature';
 import { mergeWhenOn } from './with-selection-content.util';
 import type {
     XtreamMergeDuplicates,
@@ -75,9 +79,9 @@ export function withoutHiddenTitles(
         : items;
 }
 
-/** {@link withoutHiddenTitles}, then « Sans doublons » where it is on. */
+/** {@link withoutSetAsideTitles}, then « Sans doublons » where it is on. */
 export function shownTitles(
-    store: HiddenListStore & {
+    store: Parameters<typeof withoutSetAsideTitles>[0] & {
         readonly mergeDuplicates: Signal<XtreamMergeDuplicates>;
     },
     items: XtreamSelectionItem[]
@@ -85,6 +89,17 @@ export function shownTitles(
     return mergeWhenOn(
         store.selectedContentType(),
         store.mergeDuplicates(),
-        withoutHiddenTitles(store, items)
+        withoutSetAsideTitles(store, items)
     );
+}
+
+/**
+ * The list without what the user set aside: the titles hidden by hand, then
+ * the muted ones when their switch is on — all before « Sans doublons ».
+ */
+export function withoutSetAsideTitles(
+    store: ShownListStore & HiddenListStore,
+    items: XtreamSelectionItem[]
+): XtreamSelectionItem[] {
+    return withoutMutedTitles(store, withoutHiddenTitles(store, items));
 }

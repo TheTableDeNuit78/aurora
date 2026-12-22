@@ -4,6 +4,7 @@ import type {
     Playlist,
     SourceServerResponse,
 } from '@iptvnator/shared/interfaces';
+import type { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     FavoriteSupersededError,
@@ -42,8 +43,14 @@ it('keeps a reverified same-incarnation context across a delayed notice and offl
     localStorage.setItem(key, JSON.stringify([source]));
     retireFavoriteSourceContext(instanceId, source.sourceId);
     const notice = localStorage.getItem(`${key}:retired`)!;
+    const capabilities = {
+        isElectron: true,
+        supportsFavoritesStorage: true,
+        supportsXtreamSqliteDataSource: true,
+    } as RuntimeCapabilitiesService;
     const create = () =>
         createFavoritesRuntimeClient(
+            capabilities,
             async () => ({ _id: source.sourceId }) as Playlist,
             jest.fn()
         ).client;
@@ -107,8 +114,14 @@ it('rejects context responses started before retirement and renews the runtime b
             },
         ])
     );
+    const capabilities = {
+        isElectron: true,
+        supportsFavoritesStorage: true,
+        supportsXtreamSqliteDataSource: true,
+    } as RuntimeCapabilitiesService;
     const playlist = { _id: 'synthetic-source' } as Playlist;
     const { client } = createFavoritesRuntimeClient(
+        capabilities,
         async () => playlist,
         jest.fn()
     );
@@ -154,15 +167,14 @@ it('rejects context responses started before retirement and renews the runtime b
     ) as FavoritesSyncRuntime;
     Object.assign(runtime, {
         client,
+        capabilities,
         sourceNames: new Map(),
         error: signal(false),
         playlists: { getPlaylistById: () => of(playlist) },
     });
-    const getFavorites = jest.fn(async () => ['synthetic-local']);
     expect(
-        await runtime.invoke({ getFavorites } as never, 'getFavorites', [
+        await runtime.invoke({} as never, 'supportsPortableFavorites', [
             playlist._id,
         ])
-    ).toEqual(['synthetic-local']);
-    expect(getFavorites).toHaveBeenCalledWith(playlist._id);
+    ).toBe(false);
 });

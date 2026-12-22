@@ -13,6 +13,7 @@ export const maxLinesBaseline = [
     'apps/electron-backend/src/app/database/operations/content.operations.ts',
     'apps/electron-backend/src/app/database/operations/playlist.operations.ts',
     'apps/electron-backend/src/app/events/epg-query.service.ts',
+    'apps/electron-backend/src/app/services/app-update.service.ts',
     'apps/electron-backend/src/app/workers/database.worker.ts',
     'apps/stalker-mock-server/src/app/data-generator.ts',
     'apps/web-backend/src/app/web-backend-app.ts',
@@ -51,4 +52,6 @@ export const maxLinesBaseline = [
     'libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts',
     'libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts',
     'libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts',
+    'libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-command-builders.ts',
+    'tools/release/generate-marketing-artwork.ts',
 ];

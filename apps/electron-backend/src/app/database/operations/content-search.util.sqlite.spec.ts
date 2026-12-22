@@ -15,7 +15,7 @@ import {
     buildLabelledTitleFtsMatchQuery,
     buildLabelledTitleLikePatterns,
     buildLikePatterns,
-    getSearchWordPlans,
+    getCompoundSearchWords,
     getSqlSearchTokenGroups,
     isShortSearchTokenGroup,
     scoreSearchTextMatch,
@@ -152,9 +152,7 @@ describe('content-search.util against SQLite', () => {
         // The compound arm of the prefix path: a punctuation-joined word is
         // looked up as an intact substring, because the prefix index only
         // sees titles starting with the short first token (issue #1161).
-        const compoundWords = getSearchWordPlans(query).flatMap((plan) =>
-            plan.compound ? [plan.compound] : []
-        );
+        const compoundWords = getCompoundSearchWords(query);
         if (compoundWords.length > 0) {
             const patterns = compoundWords.flatMap((word) =>
                 buildCompoundLikePatterns(word)

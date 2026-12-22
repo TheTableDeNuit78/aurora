@@ -5,6 +5,7 @@ export {
     guideNowLeftPx,
     guideTrackWidthPx,
     guideXForMs,
+    type EpgGuideTick,
 } from '@iptvnator/shared/epg';
 import { parseEpgDateKey } from '../epg-date';
 import {
@@ -22,8 +23,10 @@ import {
  * unmeasured lane below.
  */
 export const EPG_GUIDE_ZOOM_MIN = 120;
-/** The widest hour a saved zoom may ask for (`epg-guide-preferences.ts`). */
+// IPTVnator's slider bounds and step: no longer drawn since C65 A (1), kept
+// (nothing is deleted, Hugo, 15 Nov 2026 at 05:17).
 export const EPG_GUIDE_ZOOM_MAX = 480;
+export const EPG_GUIDE_ZOOM_STEP = 20;
 export const EPG_GUIDE_ZOOM_DEFAULT = 240;
 
 /**

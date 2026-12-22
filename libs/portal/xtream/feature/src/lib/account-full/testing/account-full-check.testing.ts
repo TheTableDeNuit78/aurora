@@ -14,9 +14,10 @@ export function provideAccountFullHeld(): Provider {
             holds: () => true,
             beforeStart: () => true,
             confirmStart: () => Promise.resolve(true),
+            startFailed: () => undefined,
         } satisfies Pick<
             AccountFullCheckService,
-            'holds' | 'beforeStart' | 'confirmStart'
+            'holds' | 'beforeStart' | 'confirmStart' | 'startFailed'
         >,
     };
 }

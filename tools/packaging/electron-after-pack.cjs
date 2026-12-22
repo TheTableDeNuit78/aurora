@@ -1,26 +1,15 @@
+const linuxAfterPack = require('./linux-after-pack.cjs');
 const fs = require('fs');
 const path = require('path');
 
 // C318 c (3b3b2b): the embedded MPV player and its runtime left Aurora. No
 // package carries an electron-backend/native folder any more — no addon, no
-// runtime, no "unavailable" marker.
+// runtime, no "unavailable" marker — on any platform, Linux included.
 const EMBEDDED_MPV_NATIVE_DIR = path.join(
     'app.asar.unpacked',
     'electron-backend',
     'native'
 );
-
-// better-sqlite3 comes with one prebuilt engine per system and the C sources
-// of SQLite, and the app loads one file of it (lib/binding.js): the package
-// carried 14.9 MB of engines for other systems and 10.4 MB of sources
-// (measured in win-unpacked, 18 Dec 2026). electron-builder.json leaves them
-// out (« files »).
-const SQLITE_DIR = path.join(
-    'app.asar.unpacked',
-    'node_modules',
-    'better-sqlite3'
-);
-const SQLITE_ENGINE = 'win32-x64.node';
 
 // Electron's security checklist (« Use Electron Fuses ») against Aurora's
 // Windows package, which flipped none (3R-ELECTRON-FUSES-SENDSYNC-F5, 12 Dec
@@ -29,10 +18,12 @@ const SQLITE_ENGINE = 'win32-x64.node';
 // and never checked app.asar against the hash electron-builder writes into
 // the exe (ElectronFramework, addWinAsarIntegrity). Nothing in Aurora needs
 // them: its server runs through utilityProcess.fork, not a fork of the exe.
-// Aurora is built for Windows only (C571, 18 Dec 2026). Kept on: --inspect
-// (the case checks drive the exe's main process through it) and the file://
-// privileges (the app is served from file://). Cookie encryption stays off:
-// turning it back off later corrupts the cookie store.
+// Windows only: a Linux package may swap its executable for a loader script
+// (linux-after-pack.cjs), and macOS is not Aurora's; electron-builder's own
+// `electronFuses` would flip every platform. Kept on: --inspect (the case
+// checks drive the exe's main process through it) and the file:// privileges
+// (the app is served from file://). Cookie encryption stays off: turning it
+// back off later corrupts the cookie store.
 const WINDOWS_FUSES = Object.freeze({
     runAsNode: false,
     enableNodeOptionsEnvironmentVariable: false,
@@ -58,6 +49,60 @@ async function flipWindowsFuses(params) {
     return true;
 }
 
+function resolveLinuxTargetNames(params) {
+    if (params.electronPlatformName !== 'linux') {
+        return null;
+    }
+
+    const targetNames = [];
+    for (const target of params.targets ?? []) {
+        const targetName = String(target?.name ?? '')
+            .trim()
+            .toLowerCase();
+        if (!targetName) {
+            throw new Error(
+                'Linux Electron Builder targets must expose a non-empty name.'
+            );
+        }
+        if (targetNames.includes(targetName)) {
+            throw new Error(
+                `Linux Electron Builder target "${targetName}" is duplicated.`
+            );
+        }
+        targetNames.push(targetName);
+    }
+    if (targetNames.length === 0) {
+        throw new Error(
+            'Linux Electron Builder must provide at least one packaging target.'
+        );
+    }
+    return targetNames;
+}
+
+function ensureSnapGraphicsContentMount(appOutDir, targetNames) {
+    if (!targetNames.includes('snap')) {
+        return null;
+    }
+
+    const mountPath = path.join(appOutDir, 'graphics');
+    if (!fs.existsSync(mountPath)) {
+        fs.mkdirSync(mountPath, { mode: 0o755 });
+    }
+    const stat = fs.lstatSync(mountPath);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) {
+        throw new Error(
+            `Snap graphics content mount must be a real empty directory: ${mountPath}`
+        );
+    }
+    if (fs.readdirSync(mountPath).length > 0) {
+        throw new Error(
+            `Snap graphics content mount directory must be empty: ${mountPath}`
+        );
+    }
+    fs.chmodSync(mountPath, 0o755);
+    return mountPath;
+}
+
 // A native folder in a package can only come from a stale local build or a
 // packaging rule that came back: fail the build rather than ship it.
 function assertNoEmbeddedMpvNativeFolder(resourceDir) {
@@ -76,39 +121,53 @@ function assertNoEmbeddedMpvNativeFolder(resourceDir) {
     }
 }
 
-// Without its engine Aurora cannot open its database; with another one or the
-// sources, the filter no longer holds. Either way: no package.
-function assertOnlyTheWindowsSqliteEngine(resourceDir) {
-    const sqliteDir = path.join(resourceDir, SQLITE_DIR);
-    const list = (folder) => {
-        const at = path.join(sqliteDir, folder);
-        return fs.existsSync(at) ? fs.readdirSync(at).sort() : [];
-    };
-    const engines = list('prebuilds');
-    if (engines.length !== 1 || engines[0] !== SQLITE_ENGINE) {
-        throw new Error(
-            `The package must carry the SQLite engine ${SQLITE_ENGINE} and no other, in ${sqliteDir}; found: ${engines.join(', ') || 'none'}.`
-        );
-    }
-    const sources = ['deps', 'src'].filter((folder) => list(folder).length > 0);
-    if (sources.length > 0) {
-        throw new Error(
-            `The package must not carry the C sources of SQLite (${sources.join(', ')}) in ${sqliteDir}.`
-        );
-    }
-}
-
 async function afterPackHook(params) {
+    const linuxTargetNames = resolveLinuxTargetNames(params);
+
+    await linuxAfterPack(params, {
+        targetNames: linuxTargetNames ?? undefined,
+    });
+    if (linuxTargetNames) {
+        const graphicsMountPath = ensureSnapGraphicsContentMount(
+            params.appOutDir,
+            linuxTargetNames
+        );
+        if (graphicsMountPath) {
+            log(
+                `prepared empty Snap graphics content mount at ${graphicsMountPath}`
+            );
+        }
+    }
+
     assertNoEmbeddedMpvNativeFolder(getResourceDir(params));
-    assertOnlyTheWindowsSqliteEngine(getResourceDir(params));
     await flipWindowsFuses(params);
 }
 
 function getResourceDir(params) {
-    return path.join(params.appOutDir, 'resources');
+    if (params.electronPlatformName !== 'darwin') {
+        return path.join(params.appOutDir, 'resources');
+    }
+
+    const appPath = params.appOutDir.endsWith('.app')
+        ? params.appOutDir
+        : fs
+              .readdirSync(params.appOutDir)
+              .find((entry) => entry.endsWith('.app'));
+
+    return appPath
+        ? path.join(
+              params.appOutDir.endsWith('.app')
+                  ? params.appOutDir
+                  : path.join(params.appOutDir, appPath),
+              'Contents',
+              'Resources'
+          )
+        : params.appOutDir;
 }
 
 module.exports = afterPackHook;
 module.exports.WINDOWS_FUSES = WINDOWS_FUSES;
 module.exports.flipWindowsFuses = flipWindowsFuses;
+module.exports.ensureSnapGraphicsContentMount = ensureSnapGraphicsContentMount;
 module.exports.getResourceDir = getResourceDir;
+module.exports.resolveLinuxTargetNames = resolveLinuxTargetNames;

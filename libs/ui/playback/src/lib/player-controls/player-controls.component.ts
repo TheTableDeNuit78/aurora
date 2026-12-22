@@ -27,6 +27,7 @@ import { ControlsMenuSelection } from './controls-menu-selection';
 import { type ControlsMenu, ControlsMenuState } from './controls-menu-state';
 import { ControlsSettings } from './controls-settings';
 import { ControlsShortcuts } from './controls-shortcuts';
+import { ControlsStreamStats } from './controls-stream-stats';
 import { ControlsSurface } from './controls-surface';
 import { ControlsTimeline } from './controls-timeline';
 import { ControlsTimelineLabel } from './controls-timeline-label';
@@ -101,7 +102,7 @@ export class PlayerControlsComponent implements OnDestroy {
     readonly showControls = input(true);
     readonly shortcutsEnabled = input(true);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
-    /** A catch-up's programmes drawn as track segments; null draws one. */
+    /** Chapters / programmes drawn as track segments; null draws one. */
     readonly timelineSegments = input<readonly PlayerTimelineSegment[] | null>(
         null
     );
@@ -166,6 +167,9 @@ export class PlayerControlsComponent implements OnDestroy {
         visibility: this.visibility,
         reveal: (options) => this.reveal(options),
     });
+    readonly streamStats = new ControlsStreamStats(
+        () => this.controller().streamStats
+    );
 
     readonly state = computed(() => this.controller().state());
     readonly capabilities = computed(() => this.controller().capabilities());
@@ -221,6 +225,7 @@ export class PlayerControlsComponent implements OnDestroy {
         isFullscreen: this.isFullscreen,
         mediaTitle: this.mediaTitle,
         state: this.state,
+        capabilities: this.capabilities,
     });
     readonly fullscreenMediaTitle = this.topChrome.fullscreenMediaTitle;
     readonly previousChannel = this.topChrome.previousChannel;
@@ -303,6 +308,16 @@ export class PlayerControlsComponent implements OnDestroy {
                 this.volume.reconcileController(controller, volume)
             );
         });
+        effect((onCleanup) => {
+            // Every close path (toggle, Escape, capability loss, teardown)
+            // runs through the signal, so the sampler can never outlive the
+            // panel it feeds.
+            if (!this.menus.statsOpen()) {
+                return;
+            }
+            untracked(() => this.streamStats.start());
+            onCleanup(() => this.streamStats.stop());
+        });
         hideCursorOnSurface(this);
         liftCaptionsAboveDock(this);
         effect(() => {
@@ -330,6 +345,7 @@ export class PlayerControlsComponent implements OnDestroy {
         this.fullscreen.dispose();
         this.volume.dispose();
         this.surface.dispose();
+        this.streamStats.dispose();
     }
     togglePlay(): void {
         this.reveal();

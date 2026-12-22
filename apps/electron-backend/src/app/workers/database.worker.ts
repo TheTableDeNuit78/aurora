@@ -1,15 +1,19 @@
+import { historyLocalOperation } from '../database/operations/history-local.operations';
+import type { HistoryLocalRequest } from '@iptvnator/shared/interfaces/history-sync';
+import type { FavoriteLocalRequest } from '@iptvnator/shared/interfaces/favorites-sync';
+import { favoriteLocalOperation } from '../database/operations/favorites-local.operations';
+import type { ActivityLocalRequest } from '@iptvnator/shared/interfaces/activity-sync';
+import { activityLocalOperation } from '../database/operations/activity-local.operations';
 import { getWorkerSqlite } from './database.worker-connection';
-import {
-    isDatabaseCheckOperation,
-    runDatabaseCheckOperation,
-} from './database-check.worker-ops';
 import type {
     ElectronBridgeFavoriteReorderUpdate,
     HeardFrenchEntry,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
+import { readStandaloneSources } from '../database/operations/standalone-sources.operations';
 import {
+    Database,
     closeWorkerDatabase,
     flushWorkerSqlStatementCount,
     getWorkerDatabase,
@@ -47,6 +51,7 @@ import {
     getAllGlobalFavorites,
     getFavorites,
     getFavoritesForBackup,
+    getGlobalFavorites,
     isFavorite,
     removeFavorite,
     reorderGlobalFavorites,
@@ -69,6 +74,7 @@ import {
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
 import {
+    clearAllPlaybackPositions,
     replaceAllPlaybackPositions,
     clearPlaybackPosition,
     clearPlaybackPositionsBatch,
@@ -266,14 +272,10 @@ function isAbortError(error: unknown): boolean {
 
 function serializeError(error: unknown) {
     if (error instanceof Error) {
-        // 4-24 c: SQLite's code (SQLITE_CORRUPT…) crosses the thread, so
-        // the main process tells a damaged base from a busy one.
-        const code = (error as { code?: unknown }).code;
         return {
             name: error.name,
             message: error.message,
             stack: error.stack,
-            ...(typeof code === 'string' ? { code } : {}),
         };
     }
 
@@ -488,6 +490,22 @@ async function executeRequest(
     placeholderPlaylists.scanOnce(db, getWorkerSqlite);
 
     switch (message.operation) {
+        case 'DB_HISTORY_LOCAL':
+            return historyLocalOperation(
+                getWorkerSqlite(),
+                message.payload as HistoryLocalRequest
+            );
+        case 'DB_FAVORITES_LOCAL':
+            return favoriteLocalOperation(
+                getWorkerSqlite(),
+                message.payload as FavoriteLocalRequest
+            );
+        case 'DB_ACTIVITY_LOCAL':
+            return activityLocalOperation(
+                getWorkerSqlite(),
+                message.payload as ActivityLocalRequest
+            );
+
         case 'DB_HAS_CATEGORIES': {
             const payload = message.payload as {
                 playlistId: string;
@@ -881,6 +899,9 @@ async function executeRequest(
 
         case 'DB_GET_APP_PLAYLISTS':
             return placeholderPlaylists.visible(await getAppPlaylists(db));
+
+        case 'DB_GET_STANDALONE_SOURCES':
+            return readStandaloneSources(Database);
 
         case 'DB_GET_APP_PLAYLIST_METAS':
             return placeholderPlaylists.visible(await getAppPlaylistMetas(db));
@@ -1401,6 +1422,9 @@ async function executeRequest(
             return getFavorites(db, payload.playlistId);
         }
 
+        case 'DB_GET_GLOBAL_FAVORITES':
+            return getGlobalFavorites(db);
+
         case 'DB_GET_ALL_GLOBAL_FAVORITES':
             return getAllGlobalFavorites(db);
 
@@ -1535,6 +1559,11 @@ async function executeRequest(
             );
         }
 
+        case 'DB_CLEAR_ALL_PLAYBACK_POSITIONS': {
+            const payload = message.payload as { playlistId: string };
+            return clearAllPlaybackPositions(db, payload.playlistId);
+        }
+
         case 'DB_CLEAR_PLAYBACK_POSITION': {
             const payload = message.payload as {
                 playlistId: string;
@@ -1617,27 +1646,6 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
                     postMessage
                 );
             }
-        }
-        return;
-    }
-
-    if (isDatabaseCheckOperation(message.operation)) {
-        // 4-24 c: answered before executeRequest, which opens the worker's
-        // own connection — the base is checked, maybe swapped, unopened.
-        try {
-            postMessage({
-                type: 'response',
-                requestId: message.requestId,
-                success: true,
-                result: runDatabaseCheckOperation(message.operation),
-            });
-        } catch (error) {
-            postMessage({
-                type: 'response',
-                requestId: message.requestId,
-                success: false,
-                error: serializeError(error),
-            });
         }
         return;
     }

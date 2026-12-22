@@ -157,14 +157,17 @@ function joinLists(value: unknown[], here: unknown): unknown[] {
 }
 
 /**
- * A group (rails, TMDB): the file's entries it knows, of the right type, over
- * this PC's.
+ * A group (rails, TMDB, keys): the file's entries of the right type over this
+ * PC's. A group with fixed entries takes only those it knows; an open one,
+ * empty by default (`playerKeyBindings`), takes text entries.
  */
 function mergeGroup(value: Values, model: Values, here: unknown): Values {
+    const known = Object.keys(model);
     const merged: Values = isRecord(here) ? { ...here } : {};
-    for (const key of Object.keys(model)) {
+    for (const key of known.length > 0 ? known : Object.keys(value)) {
         if (!(key in value)) continue;
-        const entry = restorable(value[key], model[key], merged[key]);
+        const type = known.length > 0 ? model[key] : '';
+        const entry = restorable(value[key], type, merged[key]);
         if (entry !== undefined) merged[key] = entry;
     }
     return merged;

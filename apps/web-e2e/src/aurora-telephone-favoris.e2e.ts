@@ -27,20 +27,6 @@ const COMPTE = { username: 'marketing', password: 'marketing' };
 const TELEPHONE = { width: 390, height: 844 };
 const PC = { width: 1280, height: 800 };
 
-/**
- * La 1re vue après un chargement entier de la page (l'app qui redémarre, puis
- * ses données) : 5 s ne suffisaient pas sous la charge
- * (3R-E2E-TEL-FAVORIS-218-INSTABLE-F5 : 33 e2e sur 8 workers, le 12 déc.
- * 2026, la 1re tuile du Direct absente ; verte 3 fois sur 3 seule). 20 s,
- * comme ses voisins (`aurora-telephone-direct-cadenas`,
- * `aurora-telephone-direct-lecteur-stalker-favoris`) : seul un passage qui
- * tombe les attend. Un test qui charge la page quatre fois (le compte, son
- * rechargement, le Direct, les Favoris) a 60 s en tout, au lieu des 30 s de
- * Playwright : sinon ces attentes tomberaient sur la fin du test.
- */
-const APRES_CHARGEMENT = { timeout: 20_000 } as const;
-const QUATRE_CHARGEMENTS = 60_000;
-
 type Genre = 'live' | 'movie' | 'series';
 type Favori = { cle: string; type: Genre; titre: string };
 
@@ -145,11 +131,7 @@ async function poserLesFavoris(
         { id, favoris, langue: LANGUE }
     );
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute(
-        'lang',
-        /^fr/,
-        APRES_CHARGEMENT
-    );
+    await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
     return direct;
 }
 
@@ -163,7 +145,7 @@ async function etoilerUneChaine(
     const tuile = page
         .locator('app-grid-list#live-channel-tiles mat-card.grid-card--tile')
         .first();
-    await expect(tuile).toBeVisible(APRES_CHARGEMENT);
+    await expect(tuile).toBeVisible();
     const etoile = tuile.getByTestId('grid-card-fav');
     await expect(etoile).toHaveAttribute('aria-pressed', 'false');
     if (tactile) {
@@ -180,7 +162,7 @@ async function ouvrirLesFavoris(page: Page): Promise<void> {
     await page.goto('/workspace/global-favorites');
     await expect(
         page.locator('.fav-pills:visible, .fav-empty:visible').first()
-    ).toBeVisible(APRES_CHARGEMENT);
+    ).toBeVisible();
 }
 
 async function boite(locator: Locator) {
@@ -236,7 +218,6 @@ test.describe('@telephone les fiches des Favoris, téléphone tenu debout', () =
     test('Chaînes, Films et Séries montrent autant de fiches que leur nombre', async ({
         page,
     }) => {
-        test.setTimeout(QUATRE_CHARGEMENTS);
         const direct = await poserLesFavoris(page, FILM_ET_SERIES);
         await etoilerUneChaine(page, direct, true);
         await ouvrirLesFavoris(page);
@@ -287,7 +268,7 @@ test.describe('@telephone les fiches des Favoris, téléphone tenu debout', () =
         await sousLeDoigt(fiches.first());
 
         await page.reload();
-        await expect(page.locator('.fav-pills')).toBeVisible(APRES_CHARGEMENT);
+        await expect(page.locator('.fav-pills')).toBeVisible();
         expect(await choisir(page, 'series', 1, true)).toBe(1);
         await expect(fiches).toHaveCount(1);
         await sousLeDoigt(fiches.first());
@@ -485,7 +466,6 @@ test.describe('@telephone le PC garde ses fiches', () => {
     test('le PC : autant de fiches que leur nombre, à leur place', async ({
         page,
     }) => {
-        test.setTimeout(QUATRE_CHARGEMENTS);
         const direct = await poserLesFavoris(page, FILM_ET_SERIES);
         await etoilerUneChaine(page, direct, false);
         await ouvrirLesFavoris(page);

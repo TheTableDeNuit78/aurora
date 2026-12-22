@@ -37,7 +37,9 @@ describe('recommendPlaybackRecovery: a stream cut mid-way (9b)', () => {
 
     it('offers « Réessayer » first, then another source, never MPV or VLC', () => {
         const summary = (recoveryContext: PlaybackRecommendationContext) =>
-            recommendPlaybackRecovery(recoveryContext).map((r) => r.action);
+            recommendPlaybackRecovery(recoveryContext).map((r) =>
+                r.action === 'player' ? r.target : r.action
+            );
         // Once « MPV and VLC available, a transferable source »: since U1 the
         // context cannot name them any more.
         const truncated = context();

@@ -31,15 +31,8 @@ export class UnifiedCollectionDataService {
         inject(DestroyRef)
     );
 
-    /** A load with nothing on screen: the skeleton stands for the rows. */
+    /** First load with nothing on screen: the skeleton replaces the content. */
     readonly isLoading = signal(true);
-    /**
-     * No load has settled yet: the skeleton stands for the whole page. An
-     * empty list that loads again (the scope switched from a playlist without
-     * favorites) keeps its real header: the field being typed in, the toggle
-     * just clicked and their focus survive.
-     */
-    readonly isFirstLoad = signal(true);
     /**
      * A reload (scope switch, favorites reload) is in flight while the
      * previous items stay mounted. Never swaps to the skeleton, so a playing
@@ -116,7 +109,6 @@ export class UnifiedCollectionDataService {
         } finally {
             if (requestId === this.requestId) {
                 this.isLoading.set(false);
-                this.isFirstLoad.set(false);
                 this.reloadIndicator.settle();
             }
         }

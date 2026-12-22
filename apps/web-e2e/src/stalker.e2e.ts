@@ -38,14 +38,11 @@ import {
     interceptStalkerRequests,
     recordPortalRequests,
 } from './stalker-portal.fixture';
-import {
-    openAddPlaylistWithStalker,
-    STALKER_METHOD,
-} from './stalker-portals.helpers';
 import { expect, test } from './fixtures';
 import {
     expectActiveSource,
-    openActiveAccountPage,
+    openActiveAccountInfo,
+    openAddPlaylist,
 } from './workspace-bar.helpers';
 
 /**
@@ -190,31 +187,21 @@ test('@stalker add a Stalker portal and see it in the playlist list', async ({
     await expectActiveSource(page, { name: 'My Test Portal' });
 });
 
-test('@stalker « Comptes » shows the open portal, its MAC in « Edit »', async ({
+test('@stalker account info dialog shows subscription facts from the portal', async ({
     page,
 }) => {
     await addStalkerPortal(page);
 
-    // C531 (Hugo, 16 Dec 2026 at 16:38: « infos du compte oui tout est dans
-    // compte »): IPTVnator's account dialog is gone, the Comptes page shows
-    // the portal. By its tab, since the palette's « Account info » left the
-    // app (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
-    await openActiveAccountPage(page);
-    await expect(page).toHaveURL(/\/workspace\/sources$/);
-    // The web config has no `testIdAttribute`: the attribute, spelt out.
-    const poster = page.locator('[data-test-id="account-poster"]');
-    await expect(poster.locator('.poster__name')).toHaveText(
-        'Mock Stalker Portal'
-    );
-    await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+    // « Account info » of the open portal, from the palette since R3 took
+    // the switcher (and its row menu) out of "More".
+    await openActiveAccountInfo(page);
 
-    // The MAC stays where it is changed: the portal's « Edit ».
-    await poster.locator('[data-test-id="account-edit"]').click();
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
-    await expect(
-        dialog.locator('input[formcontrolname="macAddress"]')
-    ).toHaveValue(DEFAULT_MAC);
+    await expect(dialog.getByText('Account Information')).toBeVisible();
+    // Facts served by the mock's account_info/get_main_info handler.
+    await expect(dialog.getByText('Mock Premium 180').first()).toBeVisible();
+    await expect(dialog.getByText(DEFAULT_MAC).first()).toBeVisible();
 });
 
 test('@stalker VOD — categories load from mock server', async ({ page }) => {
@@ -458,24 +445,24 @@ test('@stalker ITV full channel list loads via get_all_channels and search cover
         timeout: 20_000,
     });
     // The grid is an infinite-scroll window over the cached full list — no
-    // paginator; Direct's header reports the complete channel count.
+    // paginator; the subtitle reports the complete channel count.
     await expect(allItemsGrid.locator('mat-paginator')).toHaveCount(0);
-    await expect(
-        allItemsGrid.locator('[data-test-id="live-page-counts"]')
-    ).toContainText('320');
+    await expect(allItemsGrid.locator('.category-subtitle')).toContainText(
+        '320'
+    );
     await expect(categories.nth(0).locator('.item-count')).toHaveText('320', {
         timeout: 10_000,
     });
     await expect(categories.nth(1).locator('.item-count')).toHaveText('40');
 
-    // The categories column can be folded on "All Items" too: the page then
-    // floats the way back over the grid's header.
+    // The categories column can be folded on "All Items" too: the grid
+    // header then carries the way back.
     const categoriesRailOnRoot = page.locator('aside.context-panel--route');
     await page
         .getByRole('button', { name: 'Hide categories', exact: true })
         .click();
     await expect(categoriesRailOnRoot).toHaveAttribute('inert', '');
-    const showCategories = page.locator(
+    const showCategories = allItemsGrid.locator(
         '[data-test-id="live-show-categories"]'
     );
     await expect(showCategories).toBeFocused();
@@ -1125,8 +1112,10 @@ test.describe('@stalker full portal authentication', () => {
         const mac = getStatefulAuthMacs(testInfo).loginRequired;
         // First attempt without credentials: the import must fail with the
         // portal's actual reason, not a generic "check URL and MAC" error.
-        const dialog = await openAddPlaylistWithStalker(page);
-        await dialog.getByRole('radio', { name: STALKER_METHOD }).click();
+        await openAddPlaylist(page);
+        const dialog = page.locator('mat-dialog-container');
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
 
         await setInputValue(dialog.locator('input#title'), 'Login Portal');
         await setInputValue(dialog.locator('input#portalUrl'), FULL_PORTAL_URL);
@@ -1254,8 +1243,10 @@ test.describe('@stalker full portal authentication', () => {
         ).json();
         expect(failureBody.payload).toBe('Authorization failed.');
 
-        const dialog = await openAddPlaylistWithStalker(page);
-        await dialog.getByRole('radio', { name: STALKER_METHOD }).click();
+        await openAddPlaylist(page);
+        const dialog = page.locator('mat-dialog-container');
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
 
         await setInputValue(dialog.locator('input#title'), 'Rejected Portal');
         await setInputValue(dialog.locator('input#portalUrl'), FULL_PORTAL_URL);
@@ -1314,8 +1305,10 @@ test.describe('@stalker full portal authentication', () => {
         // below would fail for some other reason and still show an error.
         expect(pinned.js?.msg).toBeUndefined();
 
-        const dialog = await openAddPlaylistWithStalker(page);
-        await dialog.getByRole('radio', { name: STALKER_METHOD }).click();
+        await openAddPlaylist(page);
+        const dialog = page.locator('mat-dialog-container');
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
 
         await setInputValue(dialog.locator('input#title'), 'Conflict Portal');
         await setInputValue(dialog.locator('input#portalUrl'), FULL_PORTAL_URL);

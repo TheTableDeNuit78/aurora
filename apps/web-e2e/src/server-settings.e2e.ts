@@ -1,6 +1,5 @@
-import { setSwitch } from './e2e-helpers';
 import { expect as baseExpect, test } from './fixtures';
-import { selectUiLanguage } from './ui-consistency.fixture';
+import { applyUiTheme, selectUiLanguage } from './ui-consistency.fixture';
 
 const server = 'http://127.0.0.1:49990';
 const token = 'synthetic-setup-token';
@@ -29,10 +28,7 @@ test.beforeEach(async ({ page }) => {
     });
 });
 
-// C531 A (Hugo #2347, 16 Dec 2026: « À propos de la synchronisation par
-// serveur : sup »): IPTVnator's « About server sync » box and the links to its
-// GitHub (its docker README) are gone; the page links nowhere outside.
-test('@settings @ui shows this device’s connection, without IPTVnator’s « About » nor a link outside', async ({
+test('@settings @ui explains both server options and restores keyboard focus', async ({
     page,
 }) => {
     await expect(
@@ -44,11 +40,27 @@ test('@settings @ui shows this device’s connection, without IPTVnator’s « A
     await expect(
         page.getByRole('button', { name: 'Start server' })
     ).toHaveCount(0);
+
+    const help = page.getByRole('button', { name: 'About server sync' });
+    await help.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'About server sync' });
+    await expect(dialog).toContainText(
+        'favorites, viewing progress and history'
+    );
+    await expect(dialog).toContainText('Sync works without cloud services.');
     await expect(
-        page.getByRole('button', { name: 'About server sync' })
-    ).toHaveCount(0);
-    await expect(page.getByTestId('source-server-help')).toHaveCount(0);
-    await expect(page.locator('app-settings-server-section a')).toHaveCount(0);
+        dialog.getByRole('link', {
+            name: 'How to run a server on this computer',
+        })
+    ).toHaveAttribute('href', /#run-the-server-from-the-desktop-app$/);
+    await expect(
+        dialog.getByRole('link', {
+            name: 'How to connect to an existing server',
+        })
+    ).toHaveAttribute('href', /#connect-your-clients$/);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(help).toBeFocused();
 });
 
 test('@settings @pwa validates the address inline without losing the token', async ({
@@ -62,6 +74,10 @@ test('@settings @pwa validates the address inline without losing the token', asy
     await expect(page.locator('#server mat-error')).toContainText('http://');
     await expect(page.getByTestId('source-server-token')).toHaveValue(token);
     await expect(page.getByTestId('source-server-message')).toBeEmpty();
+    await expect(page.getByTestId('source-server-help')).toHaveAttribute(
+        'href',
+        /docker\/README.md#connect-your-clients$/
+    );
     await address.fill(server);
     await address.press('Tab');
     await expect(address).toHaveAttribute('aria-invalid', 'false');
@@ -143,7 +159,7 @@ test('@settings @pwa reconnects after reload and can forget the server', async (
     await secret.fill('wrong-token');
     await page.getByTestId('source-server-connect').click();
     await expect(page.getByTestId('source-server-message')).toContainText(
-        "This code isn't the right one."
+        'valid access token'
     );
     await expect(secret).toHaveValue('wrong-token');
     await secret.fill(token);
@@ -190,7 +206,7 @@ test('@settings @pwa reconnects after reload and can forget the server', async (
         `${server}/api`
     );
     await expect(secret).toHaveValue('');
-    await expect(page.getByText('Saved access code')).toBeVisible();
+    await expect(page.getByText('Saved access token')).toBeVisible();
     instanceId = 'replacement-fixture';
     await reconnect.click();
     await expect(page.getByTestId('source-server-message')).toContainText(
@@ -215,11 +231,11 @@ test('@settings @pwa reconnects after reload and can forget the server', async (
     await page.getByTestId('source-server-url').fill(server);
     await page.getByTestId('source-server-connect').click();
     await expect(page.getByTestId('source-server-message')).toContainText(
-        "This code isn't the right one."
+        'valid access token'
     );
 });
 
-test('@settings @ui the server page fits Aurora and a narrow translated view', async ({
+test('@settings @ui server help fits both themes and a narrow translated view', async ({
     page,
 }, testInfo) => {
     await page.evaluate(
@@ -240,15 +256,16 @@ test('@settings @ui the server page fits Aurora and a narrow translated view', a
     await expect(
         page.getByRole('button', { name: 'Reconnect', exact: true })
     ).toBeVisible();
-    await page.screenshot({
-        path: testInfo.outputPath('server-aurora.png'),
-    });
+    for (const dark of [true, false]) {
+        await applyUiTheme(page, dark);
+        await page.screenshot({
+            path: testInfo.outputPath(`server-${dark ? 'dark' : 'light'}.png`),
+        });
+    }
     await selectUiLanguage(page, 'fr');
     await page.goto('/workspace/settings/server');
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(
-        page.getByRole('heading', { name: 'Connexion de cet appareil' })
-    ).toBeVisible();
+    await expect(page.getByTestId('source-server-help')).toBeVisible();
     await expect(page.getByTestId('source-server-url')).toBeVisible();
     await expect(page.getByTestId('source-server-connect')).toBeInViewport();
     expect(
@@ -298,15 +315,20 @@ test('@settings @ui connected activity controls keep clear status, spacing and r
         0
     );
     expect((await emptyPreview.boundingBox())!.height).toBeLessThan(110);
-    await emptyPreview.screenshot({
-        path: testInfo.outputPath('import-empty-aurora.png'),
-    });
+    for (const dark of [true, false]) {
+        await applyUiTheme(page, dark);
+        await emptyPreview.screenshot({
+            path: testInfo.outputPath(
+                `import-empty-${dark ? 'dark' : 'light'}.png`
+            ),
+        });
+    }
     await page.getByTestId('source-server-import-close').click();
     await expect(emptyPreview).toHaveCount(0);
-    await setSwitch(
-        page.getByTestId('activity-sync-enabled').getByRole('switch'),
-        true
-    );
+    await page
+        .getByTestId('activity-sync-enabled')
+        .getByRole('checkbox')
+        .check();
     await expect(page.getByTestId('activity-sync-state')).toHaveText(
         'Activity is synchronized'
     );
@@ -321,10 +343,15 @@ test('@settings @ui connected activity controls keep clear status, spacing and r
     expect(await page.locator('#server time').getAttribute('datetime')).toMatch(
         /^\d{4}-\d{2}-\d{2}T/
     );
-    await page.screenshot({
-        path: testInfo.outputPath('connected-aurora.png'),
-        fullPage: true,
-    });
+    for (const dark of [true, false]) {
+        await applyUiTheme(page, dark);
+        await page.screenshot({
+            path: testInfo.outputPath(
+                `connected-${dark ? 'dark' : 'light'}.png`
+            ),
+            fullPage: true,
+        });
+    }
     // Aurora ships English and French only (Hugo, 16 nov. 2026).
     for (const language of ['fr'] as const) {
         await selectUiLanguage(page, language);
@@ -349,6 +376,10 @@ test('@settings @ui connected activity controls keep clear status, spacing and r
 test('@settings selectUiLanguage decides by the form, not by the static <html lang>', async ({
     page,
 }) => {
+    test.skip(
+        process.env['IPTVNATOR_E2E_STATIC_PWA'] === '1',
+        'the production build renames initializeSourceSync'
+    );
     await page.route(`${server}/api/v1/**`, (route) =>
         route.fulfill({
             status: route.request().method() === 'OPTIONS' ? 204 : 200,
@@ -376,14 +407,11 @@ test('@settings selectUiLanguage decides by the form, not by the static <html la
     );
     // A connected page bootstraps only after its lazy sync runtime arrives;
     // holding that chunk makes the next start end after `load`, every time.
-    // It is told by a pattern only source-sync-runtime.ts holds, which a
-    // production build keeps as written: there, the name of its function sits
-    // in the main script too.
     let held = false;
     await page.route('**/*.js', async (route) => {
         const response = await route.fetch();
         const body = await response.text();
-        if (body.includes('(?:playlists|xtreams|stalker)')) {
+        if (body.includes('initializeSourceSync')) {
             held = true;
             await new Promise((resolve) => setTimeout(resolve, 1500));
         }
@@ -441,8 +469,8 @@ test('@settings @ui keeps an interrupted disable understandable and retryable', 
     );
     const checkbox = page
         .getByTestId('activity-sync-enabled')
-        .getByRole('switch');
-    await setSwitch(checkbox, true);
+        .getByRole('checkbox');
+    await checkbox.check();
     await expect(page.getByTestId('activity-sync-state')).toHaveText(
         'Activity is synchronized'
     );
@@ -454,9 +482,14 @@ test('@settings @ui keeps an interrupted disable understandable and retryable', 
     );
     await expect(page.getByTestId('activity-import-preview')).toBeDisabled();
     await expect(page.getByTestId('activity-sync-refresh')).toBeEnabled();
-    await page.getByTestId('activity-sync-settings').screenshot({
-        path: testInfo.outputPath('disable-paused-aurora.png'),
-    });
+    for (const dark of [true, false]) {
+        await applyUiTheme(page, dark);
+        await page.getByTestId('activity-sync-settings').screenshot({
+            path: testInfo.outputPath(
+                `disable-paused-${dark ? 'dark' : 'light'}.png`
+            ),
+        });
+    }
     // Aurora ships English and French only (Hugo, 16 nov. 2026).
     for (const language of ['fr'] as const) {
         await selectUiLanguage(page, language);

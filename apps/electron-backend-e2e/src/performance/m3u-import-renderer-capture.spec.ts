@@ -311,7 +311,6 @@ test('timestamps the click immediately before final Add and requires route, firs
     assert.ok(click > operationStart);
     assert.ok(source.includes('/\\/workspace\\/playlists\\/([^/]+)\\/all$/'));
     assert.match(source, /\[data-test-id="channel-item"\]/);
-    assert.match(source, /app-m3u-live-tiles mat-card\.grid-card--tile/);
     const firstPaintFrame = source.indexOf(
         'state.uiPaintFrameRequestId = requestAnimationFrame'
     );
@@ -378,10 +377,7 @@ test('clears the harness heap sampler even when the renderer probe is missing', 
         'await stopBackgroundWork()',
         source.indexOf('const stopCapture')
     );
-    const probeStop = source.indexOf(
-        'probe = await stopProbe()',
-        backgroundStop
-    );
+    const probeStop = source.indexOf('probe = await stopProbe()', backgroundStop);
 
     assert.match(source, /clearInterval\(heapSampleTimer\)/);
     assert.ok(stopScheduling >= 0);

@@ -66,6 +66,7 @@ export class StubPortalInlinePlayerComponent {
     readonly playbackFailed = output<unknown>();
     readonly closed = output<void>();
     readonly streamUrlCopied = output<void>();
+    readonly externalFallbackRequested = output<unknown>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();

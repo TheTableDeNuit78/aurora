@@ -6,9 +6,7 @@ import {
     inject,
     signal,
 } from '@angular/core';
-import { NavigationEnd, RouteReuseStrategy, Router } from '@angular/router';
-import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
-import type { Subscription } from 'rxjs';
+import { RouteReuseStrategy, Router } from '@angular/router';
 import {
     MiniPlayerBox,
     clampMiniBox,
@@ -17,7 +15,6 @@ import {
     readMiniViewport,
     saveMiniBox,
 } from './mini-player-box';
-import { MiniDesktopPlace, goesOnSmall } from './mini-player-desktop-place';
 
 /**
  * T-TEL-MINI-LECTEUR — the phone's mini-player. One inline player at a time
@@ -25,43 +22,16 @@ import { MiniDesktopPlace, goesOnSmall } from './mini-player-desktop-place';
  * none (`off`). In mini, its element waits in `.mini-parking`, under `body`,
  * so that its sheet can leave the page while the same `<video>` plays on
  * (the route reuse strategy of `apps/web` keeps the sheet aside meanwhile).
- *
- * 4b-1 — the PC's mini (`notes/maquettes-validees/mini.html`, frame 1): on a
- * PC, `full` means « in its page » — no history entry of ours; the router's
- * own leaving of that page (‹, the top bar, the mouse's back) makes it the
- * mini, in one of the four corners of the area under the top bar
- * (`mini-player-desktop-box.ts`), when the route strategy tears the page
- * down (`leavePage`). Coming back to the page puts it back in.
  */
 export type MiniPlayerState = 'off' | 'full' | 'mini';
 
 /** What a player lends the service. */
 export interface MiniPlayerClient {
     readonly element: HTMLElement;
-    /**
-     * A PC (a mouse: `isDesktopPointer`), read when it opens: its page's
-     * leaving makes it small, never the history (4b-1). Absent: a phone.
-     */
-    readonly desktop?: () => boolean;
-    /** A live channel: its stream may stop and start again, never be over. */
-    readonly live?: () => boolean;
     /** The player's own close (its sheet's `closed`), when no sheet waits. */
     close(): void;
     seekBy(seconds: number): void;
     togglePlay(): void;
-}
-
-/** A mouse as the main pointer: a PC, never a phone. */
-export const DESKTOP_POINTER_MEDIA = '(hover: hover) and (pointer: fine)';
-
-/**
- * A PC for the mini (4b-1). A phone (a finger) keeps what it had; no other
- * query is asked (`portal-inline-player-phone.spec.ts`).
- */
-export function isDesktopPointer(doc: Document): boolean {
-    return (
-        doc.defaultView?.matchMedia?.(DESKTOP_POINTER_MEDIA).matches === true
-    );
 }
 
 /**
@@ -79,24 +49,19 @@ const PARKING_STYLE =
 
 /** Our own `history.back()`s still to come: the window outlives a service. */
 let ownBacks = 0;
-/**
- * The app's one service (root), for `leaveSheet`, called out of injection:
- * whether its player goes on once its sheet is left.
- */
-let runningKeeps: (() => boolean) | null = null;
+/** The app's one service (root), for `leaveSheet`, called out of injection. */
+let runningState: (() => MiniPlayerState) | null = null;
 
 /**
- * A sheet's ‹: its player closes first as before (a phone's full player),
+ * A sheet's ‹: its player closes first as before (the PC, a full player),
  * except the phone's mini, which goes on, small, while the sheet leaves
- * (the route reuse strategy keeps it aside), and a PC's player in its
- * page, which becomes the mini as the router leaves (4b-1). One line in
- * each sheet.
+ * (the route reuse strategy keeps it aside). One line in each sheet.
  */
 export function leaveSheet(
     navigation: { back(): void },
     playback: { closeInlinePlayer(): void }
 ): void {
-    if (!runningKeeps?.()) {
+    if (runningState?.() !== 'mini') {
         playback.closeInlinePlayer();
     }
     navigation.back();
@@ -117,17 +82,7 @@ export class MiniPlayerService {
     private readonly stateSignal = signal<MiniPlayerState>('off');
     private readonly clientSignal = signal<MiniPlayerClient | null>(null);
     private readonly urlSignal = signal<string | null>(null);
-    /** The same place again (a page that scrolls) redraws nothing. */
-    private readonly boxSignal = signal<MiniPlayerBox | null>(null, {
-        equal: (a, b) =>
-            a === b ||
-            (!!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width),
-    });
-    /** The client opened on a PC (`MiniPlayerClient.desktop`). */
-    private desktop = false;
-    /** A PC player's page, its address kept current while it is in it. */
-    private desktopHome: string | null = null;
-    private routerEvents: Subscription | null = null;
+    private readonly boxSignal = signal<MiniPlayerBox | null>(null);
     private home: { parent: Node; next: Node | null } | null = null;
     private parking: HTMLElement | null = null;
     /** Set by the route reuse strategy while the sheet waits aside. */
@@ -144,70 +99,27 @@ export class MiniPlayerService {
     /** The sheet's address (`Router.url`) when the player became small. */
     readonly url = this.urlSignal.asReadonly();
     readonly box = this.boxSignal.asReadonly();
-    /**
-     * 4b-1 — the PC's mini: its corner and width (`kept`, null on a phone),
-     * moved by its picture and sized by its grip.
-     */
-    readonly pc = new MiniDesktopPlace(
-        this.document,
-        () => this.storage(),
-        (box) => this.boxSignal.set(box),
-        () => this.desktop && this.stateSignal() === 'mini',
-        inject(MiniPlayerObstacles)
-    );
 
     constructor() {
         const view = this.document.defaultView;
         view?.addEventListener('popstate', this.onPopState);
         view?.addEventListener('resize', this.onResize);
         this.document.addEventListener('play', this.onPlay, true);
-        const ownKeeps = () => this.state() === 'mini' || this.page !== null;
-        runningKeeps = ownKeeps;
+        const ownState = () => this.state();
+        runningState = ownState;
         const host = inject(RouteReuseStrategy, {
             optional: true,
         }) as Partial<MiniPlayerHost> | null;
         host?.connectMiniPlayer?.(this);
         inject(DestroyRef).onDestroy(() => {
-            if (runningKeeps === ownKeeps) {
-                runningKeeps = null;
+            if (runningState === ownState) {
+                runningState = null;
             }
             view?.removeEventListener('popstate', this.onPopState);
             view?.removeEventListener('resize', this.onResize);
             this.document.removeEventListener('play', this.onPlay, true);
-            this.routerEvents?.unsubscribe();
             this.parking?.remove();
         });
-    }
-
-    /**
-     * 4b-1 — the address of the page a PC player plays in, while it does
-     * (`full` on a PC); null otherwise. The route strategy compares it with
-     * the page the router tears down.
-     */
-    get page(): string | null {
-        return this.desktop &&
-            this.stateSignal() === 'full' &&
-            this.clientSignal()
-            ? this.desktopHome
-            : null;
-    }
-
-    /**
-     * 4b-1 — the router tears the PC player's page down (the route strategy
-     * keeps it aside when this answers true): a picture that plays or waits
-     * in pause becomes the mini, the same `<video>` going on; « Agrandir »
-     * comes back to this address. A player with nothing to show yet, or
-     * failed, or a film that is over (C559 1 A: « une vidéo qui joue, ou en
-     * pause »), goes with its page, as before.
-     */
-    leavePage(): boolean {
-        const home = this.page;
-        const video = this.element?.querySelector('video');
-        return (
-            home !== null &&
-            goesOnSmall(video, this.clientSignal()?.live?.() === true) &&
-            this.shrink(true, home)
-        );
     }
 
     /** The host element of the player, while there is one. */
@@ -215,23 +127,15 @@ export class MiniPlayerService {
         return this.clientSignal()?.element ?? null;
     }
 
-    /**
-     * A player came up full screen on a phone, or in its page on a PC: it
-     * replaces any other.
-     */
+    /** A player came up full screen on a phone: it replaces any other. */
     open(client: MiniPlayerClient): void {
         if (this.clientSignal() === client) {
             return;
         }
         this.close();
-        this.desktop = client.desktop?.() === true;
         this.clientSignal.set(client);
         this.stateSignal.set('full');
-        if (this.desktop) {
-            this.followPage();
-        } else {
-            this.pushFullEntry();
-        }
+        this.pushFullEntry();
     }
 
     /** The player is gone (destroyed, or no longer on a phone). */
@@ -249,11 +153,7 @@ export class MiniPlayerService {
         this.clientSignal.set(null);
         this.stateSignal.set('off');
         this.urlSignal.set(null);
-        this.pc.clear();
-        const wasDesktop = this.desktop;
-        this.desktop = false;
-        this.desktopHome = null;
-        if (wasFull && !wasDesktop) {
+        if (wasFull) {
             this.dropFullEntry();
         }
         // Never inside the change detection that is destroying the player.
@@ -262,24 +162,17 @@ export class MiniPlayerService {
         }
     }
 
-    /**
-     * Full → mini. `fromHistory`: the back gesture already took the entry.
-     * `url`: the page to come back to, when the router already left it.
-     */
-    shrink(fromHistory = false, url?: string): boolean {
+    /** Full → mini. `fromHistory`: the back gesture already took the entry. */
+    shrink(fromHistory = false): boolean {
         if (!this.clientSignal() || this.stateSignal() !== 'full') {
             return false;
         }
-        this.urlSignal.set(url ?? this.router()?.url ?? null);
-        if (this.desktop) {
-            this.pc.open();
-        } else {
-            const viewport = readMiniViewport(this.document);
-            const kept = readMiniBox(this.storage());
-            this.boxSignal.set(
-                clampMiniBox(kept ?? defaultMiniBox(viewport), viewport)
-            );
-        }
+        this.urlSignal.set(this.router()?.url ?? null);
+        const viewport = readMiniViewport(this.document);
+        const kept = readMiniBox(this.storage());
+        this.boxSignal.set(
+            clampMiniBox(kept ?? defaultMiniBox(viewport), viewport)
+        );
         this.stateSignal.set('mini');
         this.park();
         if (!fromHistory) {
@@ -294,7 +187,6 @@ export class MiniPlayerService {
         if (!client || this.stateSignal() !== 'mini') {
             return;
         }
-        this.pc.stop();
         this.stateSignal.set('full');
         const url = this.urlSignal();
         const router = this.router();
@@ -323,22 +215,8 @@ export class MiniPlayerService {
         this.release(client);
     }
 
-    /**
-     * Full again after the sheet came back: home, and its history entry.
-     * On a PC, a page the router brings back by any way (the browser's back,
-     * a link) takes its mini back in (4b-1).
-     */
+    /** Full again after the sheet came back: home, and its history entry. */
     settle(): void {
-        if (
-            this.desktop &&
-            this.stateSignal() === 'mini' &&
-            this.unpark(false)
-        ) {
-            this.pc.stop();
-            this.stateSignal.set('full');
-            this.desktopHome = this.urlSignal() ?? this.router()?.url ?? null;
-            return;
-        }
         if (this.stateSignal() !== 'full') {
             return;
         }
@@ -447,24 +325,6 @@ export class MiniPlayerService {
         return this.injector.get(Router, null);
     }
 
-    /**
-     * A PC player's page: its address now, then after each navigation that
-     * keeps it (Direct's categories, a query) — the strategy reads it while
-     * the router already shows the next address.
-     */
-    private followPage(): void {
-        const router = this.router();
-        this.desktopHome = router?.url ?? null;
-        if (!router || this.routerEvents) {
-            return;
-        }
-        this.routerEvents = router.events.subscribe((event) => {
-            if (event instanceof NavigationEnd && this.page !== null) {
-                this.desktopHome = router.url;
-            }
-        });
-    }
-
     private storage(): Storage | null {
         try {
             return this.document.defaultView?.localStorage ?? null;
@@ -473,13 +333,10 @@ export class MiniPlayerService {
         }
     }
 
-    /**
-     * Full screen on a phone: the back gesture shrinks before it leaves.
-     * Never on a PC: its back leaves the page, the router makes the mini.
-     */
+    /** Full screen on a phone: the back gesture shrinks before it leaves. */
     private pushFullEntry(): void {
         const history = this.document.defaultView?.history;
-        if (this.desktop || !history || isFullEntry(history.state)) {
+        if (!history || isFullEntry(history.state)) {
             return;
         }
         const state =
@@ -509,10 +366,6 @@ export class MiniPlayerService {
             }
             return;
         }
-        // A PC's back is the router's: it leaves the page (`leavePage`).
-        if (this.desktop) {
-            return;
-        }
         if (this.stateSignal() === 'full' && !isFullEntry(event.state)) {
             const hold = this.backHold;
             if (
@@ -529,11 +382,8 @@ export class MiniPlayerService {
     };
 
     private readonly onResize = (): void => {
-        if (this.pc.refit()) {
-            return;
-        }
         const box = this.boxSignal();
-        if (box && !this.desktop) {
+        if (box) {
             this.moveTo(box);
         }
     };

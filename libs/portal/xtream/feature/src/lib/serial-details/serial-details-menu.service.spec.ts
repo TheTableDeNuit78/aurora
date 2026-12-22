@@ -8,7 +8,6 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import {
     SERIES_MENU_ACTION,
@@ -100,6 +99,9 @@ describe('SerialDetailsMenuService', () => {
                     provide: XTREAM_DATA_SOURCE,
                     useValue: {
                         removeRecentItem: jest.fn(),
+                        supportsPortableHistory: jest
+                            .fn()
+                            .mockResolvedValue(false),
                         getContentByXtreamId: jest
                             .fn()
                             .mockResolvedValue({ id: 9001 }),
@@ -404,16 +406,17 @@ describe('SerialDetailsMenuService', () => {
             );
         });
 
-        it.each([true, false])(
-            'hides a series without a catalog row only without SQLite, as on the phone (sqlite=%s)',
-            async (sqlite) => {
+        it.each([undefined, false, true])(
+            'hides a received series without a native row only with portable history (%s)',
+            async (portable) => {
                 const data = TestBed.inject(XTREAM_DATA_SOURCE);
                 jest.mocked(data.getContentByXtreamId).mockResolvedValue(null);
-                jest.spyOn(
-                    TestBed.inject(RuntimeCapabilitiesService),
-                    'supportsXtreamSqliteDataSource',
-                    'get'
-                ).mockReturnValue(sqlite);
+                if (portable === undefined)
+                    data.supportsPortableHistory = undefined;
+                else
+                    jest.mocked(
+                        data.supportsPortableHistory!
+                    ).mockResolvedValue(portable);
                 jest.mocked(
                     TestBed.inject(XtreamStore).loadRecentItems
                 ).mockClear();
@@ -423,17 +426,17 @@ describe('SerialDetailsMenuService', () => {
                 );
                 await service.run(SERIES_MENU_ACTION.HideFromContinueWatching);
                 expect(data.removeRecentItem).toHaveBeenCalledTimes(
-                    sqlite ? 0 : 1
+                    portable ? 1 : 0
                 );
-                if (!sqlite)
+                if (portable)
                     expect(data.removeRecentItem).toHaveBeenCalledWith(
                         { id: 103, providerId: 103, type: 'series' },
                         'xtream-1'
                     );
                 expect(
                     TestBed.inject(XtreamStore).loadRecentItems
-                ).toHaveBeenCalledTimes(sqlite ? 0 : 1);
-                expect(openSnackBar).toHaveBeenCalledTimes(sqlite ? 0 : 1);
+                ).toHaveBeenCalledTimes(portable ? 1 : 0);
+                expect(openSnackBar).toHaveBeenCalledTimes(portable ? 1 : 0);
             }
         );
 
@@ -457,6 +460,9 @@ describe('SerialDetailsMenuService', () => {
                     new Promise<null>((resolve) => {
                         complete = resolve;
                     })
+                );
+                jest.mocked(data.supportsPortableHistory!).mockResolvedValue(
+                    true
                 );
                 const action = service.run(
                     SERIES_MENU_ACTION.HideFromContinueWatching

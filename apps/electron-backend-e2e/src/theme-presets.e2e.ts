@@ -19,6 +19,7 @@ async function expectAurora(page: Page) {
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-app-theme', 'aurora');
     await expect(body).toHaveClass(/dark-theme/);
+    await expect(body).not.toHaveClass(/light-theme/);
 }
 
 /** The settings as `@ngx-pwa/local-storage` keeps them in IndexedDB. */
@@ -110,12 +111,12 @@ test.describe('Electron theme: Aurora alone', () => {
                     app.mainWindow.getByTestId('select-theme')
                 ).toHaveCount(0);
 
-                // The next save writes the settings without the old value.
+                // The next save writes Aurora over the old value.
                 await app.mainWindow.getByTestId('cover-size-medium').click();
                 await saveSettings(app.mainWindow);
                 await expect
                     .poll(() => savedSettings(app.mainWindow))
-                    .toBeUndefined();
+                    .toBe('AURORA_THEME');
                 await expectAurora(app.mainWindow);
             } finally {
                 await closeElectronApp(app);

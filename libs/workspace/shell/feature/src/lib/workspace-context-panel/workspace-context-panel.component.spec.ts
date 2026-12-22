@@ -1135,46 +1135,9 @@ describe('WorkspaceContextPanelComponent', () => {
         categoryButtons[1]?.click();
 
         expect(stalkerStore.setSelectedCategory).toHaveBeenCalledWith('7');
-        // The store's setSelectedCategory restarts a new category at page 0.
-        expect(stalkerStore.setPage).not.toHaveBeenCalled();
+        expect(stalkerStore.setPage).toHaveBeenCalledWith(0);
         expect(stalkerStore.clearSelectedItem).not.toHaveBeenCalled();
         expect(router.navigate).not.toHaveBeenCalled();
-    });
-
-    it('keeps the loaded pages when the Stalker category on screen is clicked again', () => {
-        // Regression (3R-E2E-ACCESSIBILITY-FOLLOWUP-INSTABLE-F1): the VOD
-        // root opens on "All categories" ('*'). Clicking it again reset the
-        // page to 0, so once the grid had appended its 2nd page the portal
-        // was asked for page 1 again and the whole grid was torn down and
-        // rebuilt — a focused card vanished under the user's Enter.
-        fixture.componentRef.setInput('context', {
-            provider: 'stalker',
-            playlistId: 'stalker-1',
-        });
-        fixture.componentRef.setInput('section', 'vod');
-        stalkerStore.getCategoryResource.set([
-            { category_id: '*', category_name: 'All movies' },
-            { category_id: '7', category_name: 'Action' },
-        ]);
-        stalkerStore.selectedCategoryId.set('*');
-        fixture.detectChanges();
-
-        const categoryButtons = Array.from(
-            fixture.nativeElement.querySelectorAll('.category-item')
-        ) as HTMLButtonElement[];
-
-        categoryButtons[0]?.click();
-
-        expect(stalkerStore.setPage).not.toHaveBeenCalled();
-        expect(stalkerStore.setSelectedCategory).toHaveBeenCalledWith('*');
-        // An open detail still closes back to the section's grid.
-        expect(stalkerStore.clearSelectedItem).toHaveBeenCalled();
-        expect(router.navigate).toHaveBeenCalledWith([
-            '/workspace',
-            'stalker',
-            'stalker-1',
-            'vod',
-        ]);
     });
 
     it('still closes the open Stalker detail when switching VOD categories', () => {

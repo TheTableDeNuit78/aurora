@@ -1,4 +1,7 @@
-import { playerKeyAction } from '@iptvnator/portal/shared/util';
+import {
+    currentPlayerKeyBindings,
+    playerKeyAction,
+} from '@iptvnator/portal/shared/util';
 
 export interface ControlsShortcutHandlers {
     isAvailable: () => boolean;
@@ -119,8 +122,9 @@ export class ControlsShortcuts {
             return;
         }
 
+        // The keys are the user's (« Tes touches »), IPTVnator's by default:
         // Space/K, F, ← →, ↑ ↓, M.
-        const action = playerKeyAction(event);
+        const action = playerKeyAction(event, currentPlayerKeyBindings());
         const owner = ControlsShortcuts.resolvePlaybackOwner();
         if (action === 'play-pause') {
             this.holdPlayPause(event, handlers, owner);

@@ -25,10 +25,14 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
-import { EpgItem } from '@iptvnator/shared/interfaces';
+import {
+    EpgItem,
+    type ElectronBridgeRemoteControlCommand,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
-import { LiveSessionStarts } from './live-session-failures';
 import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
+import { XtreamMutedTitlesService } from '../xtream-muted-titles';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import {
@@ -53,18 +57,26 @@ export function setupLiveStreamLayoutNativeFixture() {
         supportsDownloads: true,
         supportsProviderCatchUp: true,
         supportsProviderEpg: true,
+        supportsRemoteControl: true,
     };
-    // 3R-TELECOMMANDE-SUPPRIMER-F5: the old remote-control bridge stays on
-    // window.electron as a tripwire — the live view may never call it again.
     const updateRemoteControlStatus = jest.fn();
-    const onChannelChange = jest.fn(() => jest.fn());
-    const onRemoteControlCommand = jest.fn(() => jest.fn());
+    const onChannelChange = jest.fn(
+        (_change: (event: { direction: 'up' | 'down' }) => void) => jest.fn()
+    );
+    const onRemoteControlCommand = jest.fn(
+        (_command: (event: ElectronBridgeRemoteControlCommand) => void) =>
+            jest.fn()
+    );
     // « Compte plein »: by default this app already reads the account, so a
     // start goes on at once, as before the check.
     const accountFull = {
         holds: jest.fn((_account: unknown) => true),
         confirmStart: jest.fn(
-            async (_account: unknown, _wanted?: unknown) => true
+            async (_account: unknown, _wanted?: unknown, _startKey?: string) =>
+                true
+        ),
+        startFailed: jest.fn(
+            (_accountId: string, _startKey: string): void => undefined
         ),
     };
     // C96-2 B: by default no other address of the account answers, so a
@@ -72,16 +84,20 @@ export function setupLiveStreamLayoutNativeFixture() {
     const streamFailover = {
         moveOn: jest.fn<Promise<boolean>, [unknown, string]>(async () => false),
     };
-    /** What the player last did with a channel (LiveSessionStarts). */
-    const startOf = (id: number) =>
-        TestBed.inject(LiveSessionStarts).of(playlist.id, id);
-    const note = (played: boolean, ids: readonly number[]) => {
-        const starts = TestBed.inject(LiveSessionStarts);
-        for (const id of ids) starts.note(playlist.id, id, played);
+    // C103 A: by default no channel of the account is known to be muted.
+    const mutedLive = signal<ReadonlySet<number>>(new Set());
+    const hideMutedLive = signal(false);
+    const mutedTitles = {
+        idsOf: jest.fn((_kind: string) => mutedLive()),
+        hiddenOn: jest.fn((_kind: string) => hideMutedLive()),
+        setEnabled: jest.fn((value: boolean, _kind?: string) =>
+            hideMutedLive.set(value)
+        ),
+        isMuted: jest.fn((_kind: string, id: number) => mutedLive().has(id)),
+        restore: jest.fn(),
+        probeTitle: jest.fn(async () => null as boolean | null),
+        recordVerdict: jest.fn(),
     };
-    /** Channels that failed on their own account, or played, these 30 min. */
-    const knownToFail = (...ids: number[]) => note(false, ids);
-    const knownToPlay = (...ids: number[]) => note(true, ids);
     const xtreamStore = {
         getCategoriesBySelectedType: signal([
             { category_id: 1, category_name: 'News' },
@@ -117,6 +133,8 @@ export function setupLiveStreamLayoutNativeFixture() {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
+        // C336 a: the ⚠ Direct shows, for its switch to hide.
+        setMutedLiveShown: jest.fn<void, [string, ReadonlySet<number>]>(),
     };
 
     beforeEach(async () => {
@@ -134,7 +152,11 @@ export function setupLiveStreamLayoutNativeFixture() {
         onRemoteControlCommand.mockClear();
         accountFull.holds.mockReset().mockReturnValue(true);
         accountFull.confirmStart.mockReset().mockResolvedValue(true);
+        accountFull.startFailed.mockClear();
         streamFailover.moveOn.mockReset().mockResolvedValue(false);
+        mutedLive.set(new Set());
+        hideMutedLive.set(false);
+        for (const mock of Object.values(mutedTitles)) mock.mockClear();
         xtreamStore.currentPlaylist.set(playlist);
         xtreamStore.selectedItem.set(sampleChannel);
         epgItems.set([]);
@@ -145,6 +167,7 @@ export function setupLiveStreamLayoutNativeFixture() {
         xtreamStore.addRecentItem.mockClear();
         xtreamStore.setSelectedItem.mockClear();
         xtreamStore.loadEpg.mockClear();
+        xtreamStore.setMutedLiveShown.mockClear();
 
         await TestBed.configureTestingModule({
             imports: [
@@ -185,6 +208,7 @@ export function setupLiveStreamLayoutNativeFixture() {
                     provide: XtreamStreamFailoverService,
                     useValue: streamFailover,
                 },
+                { provide: XtreamMutedTitlesService, useValue: mutedTitles },
                 {
                     provide: FavoritesService,
                     useValue: { getFavorites: jest.fn(() => of([])) },
@@ -203,6 +227,9 @@ export function setupLiveStreamLayoutNativeFixture() {
                 {
                     provide: SettingsStore,
                     useValue: {
+                        // Tripwire: a saved MPV setting changes nothing,
+                        // Direct plays in the app (3R-LECTEURS-P18F-2-3).
+                        player: signal(VideoPlayer.MPV),
                         resolvedEpgViewMode: signal('timeline'),
                         resolvedEpgOffsetMinutes: signal(0),
                     },
@@ -248,9 +275,9 @@ export function setupLiveStreamLayoutNativeFixture() {
     return {
         accountFull,
         streamFailover,
-        knownToFail,
-        knownToPlay,
-        startOf,
+        mutedTitles,
+        mutedLive,
+        hideMutedLive,
         emptyList,
         epgItems,
         databaseService,
@@ -258,7 +285,6 @@ export function setupLiveStreamLayoutNativeFixture() {
         updateRemoteControlStatus,
         restoreElectron,
         onChannelChange,
-        onRemoteControlCommand,
         xtreamStore,
     };
 }

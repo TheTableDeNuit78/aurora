@@ -4,6 +4,7 @@ import {
     DeferBlockBehavior,
     TestBed,
 } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -19,7 +20,12 @@ import {
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import { STORE_KEY, VideoPlayer } from '@iptvnator/shared/interfaces';
+import {
+    type ExternalPlayerSession,
+    STORE_KEY,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { VodSourceRowComponent } from '@iptvnator/ui/components';
 import { of } from 'rxjs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
@@ -58,6 +64,7 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
     });
 
     beforeEach(async () => {
+        const session = signal<ExternalPlayerSession | null>(null);
         await TestBed.configureTestingModule({
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
@@ -76,6 +83,15 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
                     useValue: {
                         showCaptions: () => false,
                         webPlayerSharedControls: () => false,
+                    },
+                },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: {
+                        activeSession: session,
+                        visibleSession: session,
+                        dismissActiveSession: jest.fn(),
+                        closeSession: jest.fn(),
                     },
                 },
             ],

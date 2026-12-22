@@ -8,9 +8,9 @@
 // element it lays out belongs to Direct's own template.
 //
 // Only inside the phone's two queries, and only under `.live-player-phone`,
-// which the directive sets on a phone alone: the PC does not change. `$big`
-// weighs 0,3,0, over the layout's `.video-player[_ngcontent]` (0,2,0,
-// `_portal-layout.scss`) whatever the order of the sheets.
+// which the directive sets on a phone alone: the tablet and the PC do not
+// change. `$big` weighs 0,3,0, over the layout's `.video-player[_ngcontent]`
+// (0,2,0, `_portal-layout.scss`) whatever the order of the sheets.
 //
 // The lock (3R-TEL-LECTEUR-DIRECT-CADENAS-F5): the fiches' looks, one copy
 // for both players (`_player-lock.scss`).
@@ -67,7 +67,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         margin: 0;
         overflow: hidden;
         background: #000;
-        color: #eeeef2;
+        color: #e7ecf3;
         animation: live-player-phone-in 250ms ease both;
     }
 
@@ -131,8 +131,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         padding: 0;
         border: 1px solid rgba(255, 255, 255, 0.09);
         border-radius: 50%;
-        color: #eeeef2;
-        background: rgba(20, 20, 28, 0.72);
+        color: #e7ecf3;
+        background: rgba(12, 16, 23, 0.72);
         backdrop-filter: blur(12px);
         cursor: pointer;
         pointer-events: auto;
@@ -153,11 +153,11 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
     }
 
     .live-player-phone__back:active {
-        background: rgba(20, 20, 28, 0.96);
+        background: rgba(12, 16, 23, 0.86);
     }
 
     .live-player-phone__back:focus-visible {
-        outline: 2px solid #eeeef2;
+        outline: 2px solid #e7ecf3;
         outline-offset: 2px;
     }
 
@@ -172,7 +172,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         grid-area: title;
         min-width: 0;
         overflow: hidden;
-        color: #eeeef2;
+        color: #e7ecf3;
         font-size: 17px;
         font-weight: 600;
         line-height: 1.3;
@@ -180,6 +180,11 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         white-space: nowrap;
         text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
         pointer-events: none;
+    }
+
+    // ⓘ's panel drops under the corner, over the name's line.
+    .live-player-phone__top--stats-open .live-player-phone__title {
+        visibility: hidden;
     }
 
     // Under the name, what the host adds (Direct: the channel's other
@@ -191,7 +196,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
     }
 
-    .live-player-phone__extra:empty {
+    .live-player-phone__extra:empty,
+    .live-player-phone__top--stats-open .live-player-phone__extra {
         display: none;
     }
 
@@ -203,7 +209,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
     // line under the player: here the row gives the room.
     #{$big} .live-player-phone__extra .live-versions {
         padding: 0;
-        color: #eeeef2;
+        color: #e7ecf3;
     }
 
     // The mini (mini-lecteur.html:43-47): the box comes from
@@ -234,12 +240,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         pointer-events: none;
     }
 
-    // The error card does not fit the mini (3R-TEL-MINI-ERREUR-DEBORDE-F5):
-    // the mini says it in one line (`inline-player-mini.component.html`),
-    // the card comes back whole with « en grand ».
     #{$mini} app-player-controls,
-    #{$mini} > .live-player-starting,
-    #{$mini} app-playback-diagnostic-panel {
+    #{$mini} > .live-player-starting {
         display: none;
     }
 }
@@ -263,7 +265,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
 }
 
 // Turned: one line, ‹ · the name · the corner, left of the controls' own
-// (the corner's margin, `_player-lock.scss`) (lecteur.html:218). After
+// (ⓘ…: the corner's margin, `_player-lock.scss`) (lecteur.html:218). After
 // the upright block: a small phone matching both keeps one line.
 @media #{$phone-turned} {
     .live-player-phone__top {

@@ -1,14 +1,11 @@
-import { setSwitch } from './e2e-helpers';
 import { expect, test } from './fixtures';
-import { openAddPlaylistWithStalker } from './stalker-portals.helpers';
 import { openAddPlaylist } from './workspace-bar.helpers';
 
 test('compact methods preserve private drafts across switches', async ({
     page,
 }, testInfo) => {
     await page.goto('/');
-    // All six methods: « Stalker portals » switched on first (C546 D).
-    await openAddPlaylistWithStalker(page);
+    await openAddPlaylist(page);
     const dialog = page.getByRole('dialog');
     const method = (name: RegExp) => dialog.getByRole('radio', { name });
     await expect(method(/M3U URL/)).toBeVisible();
@@ -95,15 +92,21 @@ test('compact methods preserve private drafts across switches', async ({
     await method(/M3U file/).click();
     await expect(dialog).toContainText('draft.m3u');
     await method(/M3U URL/).click();
-    await page.screenshot({
-        animations: 'disabled',
-        path: testInfo.outputPath('compact.png'),
-    });
+    for (const theme of ['light', 'dark']) {
+        await page.evaluate((theme) => {
+            document.body.classList.toggle('dark-theme', theme === 'dark');
+            document.body.classList.toggle('light-theme', theme === 'light');
+        }, theme);
+        await page.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath(`compact-${theme}.png`),
+        });
+    }
     await page.setViewportSize({ width: 390, height: 844 });
     expect((await grid.boundingBox())!.height).toBeLessThan(210);
     await page.screenshot({
         animations: 'disabled',
-        path: testInfo.outputPath('compact-mobile.png'),
+        path: testInfo.outputPath('compact-mobile-dark.png'),
     });
     await method(/M3U URL/).focus();
     await page.keyboard.press('ArrowRight');
@@ -123,14 +126,6 @@ test('compact methods fit longer translations at intermediate and narrow widths'
     // Aurora ships English and French only (Hugo, 16 nov. 2026): French is
     // the longer translation left.
     await page.locator('mat-option[data-test-id="fr"]').click();
-    // Six methods, Stalker among them (C546 D: off by default); the five
-    // without it are measured by stalker-portals-setting.e2e.ts.
-    await setSwitch(
-        page.locator(
-            '[data-test-id="show-stalker-portals-toggle"] [role="switch"]'
-        ),
-        true
-    );
     const save = page.locator('[data-test-id="save-settings"]');
     await save.click({ noWaitAfter: true });
     await expect(save).toBeHidden();
@@ -138,19 +133,17 @@ test('compact methods fit longer translations at intermediate and narrow widths'
     await openAddPlaylist(page);
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('radio')).toHaveCount(6);
-    await expect(dialog).toContainText('Détection auto');
+    await expect(dialog).toContainText('Identifiants Xtream');
     for (const width of [768, 320]) {
         await page.setViewportSize({ width, height: 844 });
         const bounds = await dialog.locator('.apd-method-grid').boundingBox();
         if (!bounds) throw new Error('Missing method picker');
         expect(bounds.x).toBeGreaterThanOrEqual(0);
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-        // A pill under a mouse, a finger high on a phone.
-        const least = width < 600 ? 44 : 34;
         for (const radio of await dialog.getByRole('radio').all()) {
             await expect
                 .poll(async () => (await radio.boundingBox())!.height)
-                .toBeGreaterThanOrEqual(least);
+                .toBeGreaterThanOrEqual(44);
             expect((await radio.boundingBox())!.height).toBeLessThanOrEqual(60);
             expect(
                 await radio.evaluate((el) => el.scrollWidth <= el.clientWidth)

@@ -4,12 +4,14 @@ import type {
 } from './diagnostics/playback-diagnostics.model';
 
 // 3R-LECTEURS-HTML5-SEUL-F5 (U1): the HTML5 player is the one player, so no
-// reason names another player: a failure offers to try again, or another
-// source.
+// reason names MPV or VLC any more (their three « external » reasons left
+// with them).
 export const PlaybackRecommendationReason = {
     RetryTransientFailure: 'retry-transient-failure',
     RetryUnknownFailure: 'retry-unknown-failure',
     AlternativeSourceAvailable: 'alternative-source-available',
+    DifferentEngineFamily: 'different-engine-family',
+    CompatibleDrmPath: 'compatible-drm-path',
 } as const;
 
 export type PlaybackRecommendationReason =
@@ -68,6 +70,12 @@ export type PlaybackRecommendation =
       }
     | {
           readonly action: 'alternative-source';
+          readonly reason: PlaybackRecommendationReason;
+          readonly priority: PlaybackRecommendationPriority;
+      }
+    | {
+          readonly action: 'player';
+          readonly target: PlaybackRecommendationTarget;
           readonly reason: PlaybackRecommendationReason;
           readonly priority: PlaybackRecommendationPriority;
       };

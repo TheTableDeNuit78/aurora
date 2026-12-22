@@ -5,6 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
+    PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
     SERIES_QUICK_START_ACTION_KIND,
     type SeriesResumeTarget,
@@ -140,6 +141,10 @@ describe('StalkerSeriesViewComponent dashboard resume handoff', () => {
                     },
                 },
                 {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
+                },
+                {
                     provide: PORTAL_PLAYBACK_POSITIONS,
                     useValue: {
                         getSeriesPlaybackPositions,
@@ -159,6 +164,7 @@ describe('StalkerSeriesViewComponent dashboard resume handoff', () => {
                     useValue: {
                         isEnabled: () => false,
                         getSeason: jest.fn().mockResolvedValue(null),
+                        getSeasonEpisodes: jest.fn(),
                     },
                 },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
@@ -547,8 +553,9 @@ describe('StalkerSeriesViewComponent dashboard resume handoff', () => {
         await settle();
 
         expect(
-            fixture.componentInstance.episodePlaybackPositions().get(episodeId)
-                ?.positionSeconds
+            fixture.componentInstance
+                .episodePlaybackPositions()
+                .get(episodeId)?.positionSeconds
         ).toBe(603);
     });
 });

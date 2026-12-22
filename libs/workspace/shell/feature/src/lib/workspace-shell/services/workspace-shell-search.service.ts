@@ -2,7 +2,10 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { type CatalogListSearch } from '@iptvnator/portal/shared/util';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+import {
+    StalkerStore,
+    stalkerCategoryLabelText,
+} from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { injectTranslationTick } from '@iptvnator/services';
 import { GLOBAL_SEARCH_MIN_LENGTH } from '@iptvnator/shared/interfaces';
@@ -18,7 +21,11 @@ import {
     SEARCH_SETTINGS_PLACEHOLDER,
     TOUCH_ONLY_MEDIA,
 } from './helpers/workspace-shell-constants';
-import { resolveSearchPlaceholderKey } from './helpers/workspace-shell-search-labels';
+import {
+    resolveSearchPlaceholderKey,
+    resolveSearchScopeLabel,
+} from './helpers/workspace-shell-search-labels';
+import { clearCategoryScope } from '../../workspace-context-panel/workspace-context-panel-route.utils';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellSearchSyncService } from './workspace-shell-search-sync.service';
 
@@ -160,6 +167,7 @@ export class WorkspaceShellSearchService {
                 section,
                 searchMode: 'advanced-only',
                 placeholderKey: SEARCH_PLAYLIST_PLACEHOLDER,
+                scopeLabel: '',
                 statusLabel: '',
                 minLength: 1,
                 advancedRouteTarget: this.accountSearchTarget(
@@ -178,6 +186,7 @@ export class WorkspaceShellSearchService {
                 section: null,
                 searchMode: 'local-filter',
                 placeholderKey: SEARCH_SETTINGS_PLACEHOLDER,
+                scopeLabel: '',
                 statusLabel: '',
                 minLength: 1,
                 advancedRouteTarget: null,
@@ -194,6 +203,9 @@ export class WorkspaceShellSearchService {
                 section: section,
                 searchMode: dashboardContext ? 'advanced-only' : 'none',
                 placeholderKey: SEARCH_PLAYLIST_PLACEHOLDER,
+                scopeLabel: dashboardContext
+                    ? this.translateText('WORKSPACE.SHELL.RAIL_SEARCH')
+                    : '',
                 statusLabel: '',
                 minLength: dashboardContext ? 1 : 0,
                 advancedRouteTarget: dashboardContext
@@ -215,6 +227,7 @@ export class WorkspaceShellSearchService {
                 section,
                 searchMode: route.searchMode,
                 placeholderKey: SEARCH_PLAYLIST_PLACEHOLDER,
+                scopeLabel: '',
                 statusLabel: '',
                 minLength: 0,
                 advancedRouteTarget: null,
@@ -248,6 +261,22 @@ export class WorkspaceShellSearchService {
                 context,
                 section
             ),
+            scopeLabel: resolveSearchScopeLabel({
+                kind: route.kind,
+                context,
+                section,
+                translate: (key, params) => this.translateText(key, params),
+                // No selected category means the grid lists every item.
+                xtreamCategory: this.xtreamStore.selectedCategoryId()
+                    ? this.xtreamStore.getSelectedCategory()
+                    : { name: this.translateText('PORTALS.ALL_ITEMS') },
+                // This computed reads the language tick, so the every-item
+                // genre is translated in the current language.
+                stalkerCategoryName: stalkerCategoryLabelText(
+                    this.stalkerStore.getSelectedCategoryLabel(),
+                    (key) => this.translateText(key)
+                ),
+            }),
             statusLabel: isDegradedStalkerLive
                 ? this.translateText(SEARCH_LOADED_ONLY_STATUS)
                 : '',
@@ -270,9 +299,73 @@ export class WorkspaceShellSearchService {
             ? SEARCH_PLAYLIST_PLACEHOLDER_TOUCH
             : key;
     });
+    readonly searchScopeLabel = computed(
+        () => this.searchCapability().scopeLabel
+    );
     readonly searchStatusLabel = computed(
         () => this.searchCapability().statusLabel
     );
+    readonly canClearCategoryScope = computed(() => {
+        const route = this.routeState.currentRoute();
+        const context = route.context;
+        if (route.kind !== 'portal' || !context) {
+            return false;
+        }
+
+        if (context.provider === 'xtreams') {
+            return (
+                (route.section === 'vod' ||
+                    route.section === 'series' ||
+                    route.section === 'live') &&
+                this.xtreamStore.selectedCategoryId() !== null
+            );
+        }
+
+        if (context.provider === 'stalker') {
+            const stalkerCat = this.stalkerStore.selectedCategoryId();
+            return (
+                (route.section === 'vod' ||
+                    route.section === 'series' ||
+                    route.section === 'itv') &&
+                !!stalkerCat &&
+                stalkerCat !== '*'
+            );
+        }
+
+        return false;
+    });
+
+    clearCategoryScope(): void {
+        const route = this.routeState.currentRoute();
+        const context = route.context;
+        const section = route.section;
+        if (!context || !this.canClearCategoryScope()) {
+            return;
+        }
+
+        if (context.provider === 'xtreams') {
+            clearCategoryScope({
+                router: this.router,
+                provider: 'xtreams',
+                store: this.xtreamStore,
+                playlistId: context.playlistId,
+                section,
+                searchQuery: this.searchQuery(),
+            });
+            return;
+        }
+
+        if (context.provider === 'stalker') {
+            clearCategoryScope({
+                router: this.router,
+                provider: 'stalker',
+                store: this.stalkerStore,
+                playlistId: context.playlistId,
+                section,
+                searchQuery: this.searchQuery(),
+            });
+        }
+    }
 
     onSearchInput(value: string): void {
         if (this.searchesWholeAccount()) {
@@ -397,7 +490,10 @@ export class WorkspaceShellSearchService {
         return this.routeState.currentUrl().split(/[?#]/)[0];
     }
 
-    private translateText(key: string): string {
-        return this.translate.instant(key);
+    private translateText(
+        key: string,
+        params?: Record<string, string | number>
+    ): string {
+        return this.translate.instant(key, params);
     }
 }

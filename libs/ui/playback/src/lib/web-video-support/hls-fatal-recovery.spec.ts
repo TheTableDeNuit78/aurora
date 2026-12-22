@@ -5,20 +5,9 @@ import {
     type HlsRecoveryEngine,
     hlsReloadDelayMs,
     LIVE_MAX_NETWORK_ATTEMPTS,
-    MEDIA_RECOVERED_AFTER_PLAYED_S,
     REFUSED_SOURCE_MAX_ATTEMPTS,
-    secondsPlayed,
     VOD_MAX_NETWORK_ATTEMPTS,
 } from './hls-fatal-recovery';
-
-/** An element's `played`: its ranges, in seconds. */
-function played(...ranges: Array<readonly [number, number]>): TimeRanges {
-    return {
-        length: ranges.length,
-        start: (i: number) => ranges[i][0],
-        end: (i: number) => ranges[i][1],
-    };
-}
 
 const base = {
     httpStatus: undefined,
@@ -195,9 +184,7 @@ class FakeHls {
     readonly startLoad = jest.fn();
     readonly recoverMediaError = jest.fn();
     readonly swapAudioCodec = jest.fn();
-    media: { currentTime: number; played?: TimeRanges } | null = {
-        currentTime: 0,
-    };
+    media: { currentTime: number } | null = { currentTime: 0 };
 
     emit(event: string): void {
         for (const handler of this.handlers.get(event) ?? []) handler();
@@ -309,86 +296,6 @@ describe('HlsFatalRecovery', () => {
         expect(timers[0].delayMs).toBe(3_000);
     });
 
-    // 3R-HLS-SHAKA-PETITES-MAJ-F5: since 1.7.5 hls.js reports a fatal stall
-    // once; swallowed while the reload waited, the film stayed frozen.
-    describe('a fatal stall while a reload waits', () => {
-        const stalled = {
-            type: ErrorTypes.MEDIA_ERROR,
-            details: ErrorDetails.BUFFER_STALLED_ERROR,
-            fatal: true,
-        };
-
-        function waitingReload(isLive: boolean) {
-            const test = setup(isLive);
-            test.hls.emit(Hls.Events.FRAG_BUFFERED);
-            test.hls.media = { currentTime: 1234.5 };
-            // Recovering re-creates the MediaSource: the place is lost.
-            test.hls.recoverMediaError.mockImplementation(() => {
-                test.hls.media = { currentTime: 0 };
-            });
-            expect(test.recovery.handle(fragLost)).toBe(true);
-            return test;
-        }
-
-        it('recovers the picture of a film, then restarts it at its place', () => {
-            const { hls, recovery, runTimers } = waitingReload(false);
-
-            expect(recovery.handle(stalled)).toBe(true);
-            expect(hls.recoverMediaError).not.toHaveBeenCalled();
-            runTimers();
-
-            expect(hls.recoverMediaError).toHaveBeenCalledTimes(1);
-            expect(hls.startLoad).toHaveBeenCalledTimes(1);
-            expect(hls.startLoad).toHaveBeenCalledWith(1234.5);
-            expect(
-                hls.recoverMediaError.mock.invocationCallOrder[0]
-            ).toBeLessThan(hls.startLoad.mock.invocationCallOrder[0]);
-        });
-
-        it('forgets it once that reload is done', () => {
-            const { hls, recovery, runTimers } = waitingReload(false);
-            recovery.handle(stalled);
-            runTimers();
-
-            recovery.handle(fragLost);
-            runTimers();
-
-            expect(hls.startLoad).toHaveBeenCalledTimes(2);
-            expect(hls.recoverMediaError).toHaveBeenCalledTimes(1);
-        });
-
-        it('counts it among the recoveries that end in the panel', () => {
-            const { recovery, runTimers } = waitingReload(false);
-            recovery.handle(stalled);
-            runTimers();
-
-            expect(recovery.handle(stalled)).toBe(true);
-            expect(recovery.handle(stalled)).toBe(true);
-            expect(recovery.handle(stalled)).toBe(false);
-        });
-
-        it('leaves a live channel to its source, loaded anew', () => {
-            const { hls, recovery, runTimers } = waitingReload(true);
-            recovery.handle(stalled);
-            runTimers();
-
-            expect(hls.loadSource).toHaveBeenCalledTimes(1);
-            expect(hls.recoverMediaError).not.toHaveBeenCalled();
-        });
-
-        it('never recovers a codec the browser lacks', () => {
-            const { hls, recovery, runTimers } = waitingReload(false);
-            recovery.handle({
-                ...stalled,
-                details: ErrorDetails.BUFFER_INCOMPATIBLE_CODECS_ERROR,
-            });
-            runTimers();
-
-            expect(hls.startLoad).toHaveBeenCalledWith(1234.5);
-            expect(hls.recoverMediaError).not.toHaveBeenCalled();
-        });
-    });
-
     it('recovers media errors, then gives up past three in thirty seconds', () => {
         const { hls, recovery, advance } = setup();
         const decode = {
@@ -405,74 +312,8 @@ describe('HlsFatalRecovery', () => {
         expect(recovery.handle(decode)).toBe(false);
 
         advance(30_000);
-        hls.media = { currentTime: 25, played: played([0, 25]) };
         expect(recovery.handle(decode)).toBe(true);
         expect(hls.recoverMediaError).toHaveBeenCalledTimes(4);
-    });
-
-    // 3R-HLS-REPRISE-IMAGE-SANS-FIN-F5 (Hugo, 19 Dec 2026 at 21:35: « faudrait
-    // corrige les 2 defauts que tu as vu »): a provider slow enough to take
-    // 12 s to bring the media back never reached three recoveries in 30 s.
-    describe('a picture frozen at the same place, its media slow to come back', () => {
-        const stalled = {
-            type: ErrorTypes.MEDIA_ERROR,
-            details: ErrorDetails.BUFFER_STALLED_ERROR,
-            fatal: true,
-        };
-
-        /** Freezes again and again, `ranges` played in between; how many
-         * recoveries before the panel, `most` at most. */
-        function freezes(
-            isLive: boolean,
-            ranges: ReadonlyArray<readonly [number, number]>,
-            most = 50
-        ): number {
-            const { hls, recovery, advance } = setup(isLive);
-            hls.emit(Hls.Events.FRAG_BUFFERED);
-            let recoveries = 0;
-            while (recoveries < most && recovery.handle(stalled)) {
-                recoveries++;
-                advance(12_000);
-                hls.emit(Hls.Events.FRAG_BUFFERED);
-                hls.media = { currentTime: 1234.5, played: played(...ranges) };
-            }
-            expect(hls.recoverMediaError).toHaveBeenCalledTimes(recoveries);
-            return recoveries;
-        }
-
-        it.each([
-            ['film', false],
-            ['live channel', true],
-        ])(
-            'leaves a %s that never plays again to the panel after three recoveries, however long they take',
-            (_kind, isLive) => {
-                expect(freezes(isLive, [])).toBe(3);
-            }
-        );
-
-        it('a few pictures between two freezes, or the seeks that nudge it, are not playing again', () => {
-            const almost = MEDIA_RECOVERED_AFTER_PLAYED_S - 0.1;
-            expect(freezes(false, [[1234, 1234 + almost]])).toBe(3);
-            expect(
-                freezes(false, [
-                    [1234.5, 1234.5],
-                    [1234.6, 1234.6],
-                    [1234.8, 1234.8],
-                ])
-            ).toBe(3);
-        });
-
-        it('goes on with one that plays again each time', () => {
-            expect(
-                freezes(false, [[1234, 1234 + MEDIA_RECOVERED_AFTER_PLAYED_S]])
-            ).toBe(50);
-        });
-    });
-
-    it('counts the seconds played over every range, none without a source', () => {
-        expect(secondsPlayed({ played: played([0, 2], [10, 13.5]) })).toBe(5.5);
-        expect(secondsPlayed({ played: played() })).toBe(0);
-        expect(secondsPlayed(null)).toBe(0);
     });
 
     // C96-2 B, broken by H26-5-1b (ef43e7134): the channel reloaded the dead

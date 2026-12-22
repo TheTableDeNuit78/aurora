@@ -3,11 +3,10 @@ import { navigateWithinWorkspace } from './workspace-route.e2e-support';
 
 /**
  * The old Aurora's single top bar (Hugo, 17 Nov 2026 at 14:09: "tu fais
- * vraiment comme avant"): its "More" panel holds the screens a narrow window
- * cannot fit, then "M3U playlists" once an account is there; empty, its
- * button is not drawn. R3 (Hugo, 29 Nov 2026 at 20:15) took the rest out of
- * it ("+", the account switcher, the advanced and global searches, "Recently
- * added"), then the keyboard list left the app (18 Dec 2026 at 23:19).
+ * vraiment comme avant"): the screens a narrow window cannot fit, and the
+ * keyboard list, end its "More" panel. R3 (Hugo, 29 Nov 2026 at 20:15)
+ * took the rest out of it: "+", the account switcher, the advanced and
+ * global searches, "Recently added".
  */
 export async function openBarMore(page: Page): Promise<void> {
     const panel = page.locator('#rail-more-panel');
@@ -17,117 +16,90 @@ export async function openBarMore(page: Page): Promise<void> {
     await panel.waitFor({ state: 'visible' });
 }
 
-/**
- * What covers the page while an account loads: IPTVnator's card, Aurora's
+/** What covers the page while an account loads: IPTVnator's card, Aurora's
  * loading screen, or the plain cover until that screen's chunk is there
- * (never two at once). The app's doors are looked for once it has gone: an
- * account just added always brings that screen, as soon as its import
- * starts, and a door looked for right after `addXtreamPortal` came before
- * the screen on a quick machine and under it on a busy one (sources.e2e.ts,
- * 12 Dec 2026, C530, then with the palette's key).
- */
+ * (never two at once). */
 const LOADING_OVER_PAGE =
     '.workspace-loading-overlay, .aurora-loading-placeholder, [data-test-id="aurora-loading-screen"]';
 
-/** The add-a-source dialog's first method, in English or French. */
-const M3U_URL_METHOD = /^\s*(M3U URL|URL M3U)\s*$/;
-
 /**
- * The welcome's own door to the dialog: its « M3U playlist » kind, then the
- * « or a file on this PC » link that kind shows (`openDialog('file')`). Not
- * its « A Stalker portal? » link: 3R-STALKER-REGLAGE-D-F1 hides Stalker until
- * it is switched on, and the M3U list is always there.
+ * Ctrl+K until the palette is there. The app ignores it on purpose while
+ * Aurora's loading screen holds the page (`WorkspaceModalCoverService`), and
+ * an account just added always brings that screen, as soon as its import
+ * starts: pressed once right after `addXtreamPortal`, the key came before the
+ * screen on a quick machine and was lost on a busy one, and the test waited
+ * 30 s for nothing (sources.e2e.ts, 12 Dec 2026, C530).
  */
-async function openWelcomeFileDoor(page: Page, timeout: number): Promise<void> {
-    const kind = page.locator('[data-test-id="welcome-kind-m3u"]');
-    if ((await kind.getAttribute('aria-pressed', { timeout })) !== 'true') {
-        await kind.click({ timeout });
-    }
-    await page.locator('[data-test-id="welcome-m3u-file"]').click({ timeout });
-}
-
-/**
- * IPTVnator's "+": the add-a-source dialog, by the app's own doors since the
- * command palette, its door since R3, leaves the app
- * (3R-PALETTE-CTRL-K-SUPPRIMER-F1, P2). With a source, « M3U playlists »
- * (under "More") and the button of its « Add a playlist » card, which opens
- * the dialog on « M3U URL » as the palette did; before any, the welcome on
- * « Sources », its « M3U playlist » kind and « or a file on this PC », then
- * « M3U URL » chosen again in the dialog. The caller picks its own method
- * there. An account being added keeps Aurora's loading screen over the page
- * a while: the door is looked for once it has gone, as the palette's key was.
- */
-export async function openAddPlaylist(page: Page): Promise<void> {
-    const dialog = page.locator('mat-dialog-container app-add-playlist');
-    const welcome = page.locator('[data-test-id="welcome-kind-m3u"]');
-    const card = page.locator('[data-test-id="m3u-add-card"] button');
-    const bar = page.locator('nav.rail-scroller, .rail-pinned');
-    const greyed = bar.locator('a.bar-tab[aria-disabled="true"]');
+async function openPalette(page: Page, palette: Locator): Promise<void> {
+    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+    const lastAttempt = 5;
     for (let attempt = 1; ; attempt++) {
         await page
             .locator(LOADING_OVER_PAGE)
             .waitFor({ state: 'detached', timeout: 60_000 });
+        // Pressed on an open palette, Ctrl+K closes it.
+        if (attempt === 1 || !(await palette.isVisible())) {
+            await page.locator('body').focus();
+            await page.keyboard.press(`${modifier}+K`);
+        }
         try {
-            if (!(await dialog.isVisible())) {
-                if (await welcome.isVisible()) {
-                    await openWelcomeFileDoor(page, 2_000);
-                } else {
-                    await bar
-                        .locator('a.bar-tab')
-                        .first()
-                        .waitFor({ state: 'visible' });
-                    if ((await greyed.count()) > 0) {
-                        // No source: the welcome is on « Sources ».
-                        await navigateWithinWorkspace(
-                            page,
-                            NO_ACCOUNT_ROUTES['Sources']
-                        );
-                        await openWelcomeFileDoor(page, 5_000);
-                    } else {
-                        if (!(await card.isVisible())) {
-                            await openBarTab(page, 'M3U playlists');
-                        }
-                        await card.click({ timeout: 5_000 });
-                    }
-                }
-            }
-            // The dialog's code loads on demand (`import()`): never a second
-            // click while it comes.
-            await dialog.waitFor({ state: 'visible', timeout: 15_000 });
-            break;
+            await palette.waitFor({
+                state: 'visible',
+                timeout: attempt < lastAttempt ? 2_000 : 30_000,
+            });
+            return;
         } catch (error) {
-            if (attempt === 4) throw error;
+            if (attempt === lastAttempt) throw error;
         }
     }
-    const url = dialog.getByRole('radio', { name: M3U_URL_METHOD });
-    if ((await url.getAttribute('aria-checked')) !== 'true') {
-        await url.click();
-    }
-    await url
-        .and(page.locator('[aria-checked="true"]'))
-        .waitFor({ state: 'visible' });
+}
+
+/** A command of the palette (Ctrl+K), by its label. */
+export async function runPaletteCommand(
+    page: Page,
+    label: RegExp
+): Promise<void> {
+    const palette = page.locator(
+        'mat-dialog-container app-workspace-command-palette'
+    );
+    await openPalette(page, palette);
+    // The palette opens on the page's search (IPTVnator's): on a Search page
+    // with « Fixture Beta » typed, it listed no command at all. Its field
+    // emptied, every command shows.
+    await palette.locator('input[type="search"]').fill('');
+    await palette
+        .locator('button.palette-command')
+        .filter({
+            has: page.locator('.palette-command__label', { hasText: label }),
+        })
+        .click();
+    // A command closes the palette, then acts. While it leaves, it is still
+    // the last dialog: a dialog the command opens is looked for once it has
+    // gone (R3, 29 Nov 2026: the add-a-source dialog's buttons were looked
+    // for in the leaving palette, and every account added timed out).
+    await page
+        .locator('app-workspace-command-palette')
+        .waitFor({ state: 'detached' });
 }
 
 /**
- * The open account's refresh, from inside it: « Refresh » of the section's
- * toolbar — Movies' and Series' (`catalog-refresh`), Live TV's
- * (`live-refresh`) — the same `refreshCurrentPlaylist` the workspace lends
- * them (`workspace-shell.component.ts`, `catalogLayout.lend('refresh', …)`)
- * and the palette's « Refresh playlist » ran, since the palette leaves the
- * app (3R-PALETTE-CTRL-K-SUPPRIMER-F1, P2). Greyed while a refresh runs or
- * the account cannot refresh: the click waits for it to be enabled.
+ * IPTVnator's "+": the add-a-source dialog, from the command palette
+ * (« Add new source ») since R3 took it out of "More".
+ */
+export async function openAddPlaylist(page: Page): Promise<void> {
+    await runPaletteCommand(
+        page,
+        /^\s*(Add new source|Ajouter une nouvelle source)\s*$/
+    );
+}
+
+/**
+ * The open account's refresh, from inside it: the palette's « Refresh
+ * playlist » (`refreshCurrentPlaylist`, the same `PlaylistRefreshActionService`
+ * the switcher's row menu called) since R3 took the switcher out.
  */
 export async function refreshOpenAccount(page: Page): Promise<void> {
-    await page
-        .locator(LOADING_OVER_PAGE)
-        .waitFor({ state: 'detached', timeout: 60_000 });
-    await page
-        .locator(
-            '[data-test-id="catalog-refresh"], [data-test-id="live-refresh"]'
-        )
-        .filter({ visible: true })
-        .first()
-        .click({ timeout: 30_000 });
+    await runPaletteCommand(page, /^\s*Refresh playlist\s*$/);
 }
 
 /** The screens "More" always lists, never in the bar (Hugo, 3 Dec 2026). */
@@ -155,55 +127,8 @@ const NO_ACCOUNT_ROUTES: Readonly<Record<string, string>> = {
 };
 
 /**
- * What says, once `link` is clicked, that its page is open: the bar marks the
- * tab it belongs to `aria-current="page"` — in the bar or under "More", by
- * its key, as `activeTab()` comes from the route (`resolveActiveBarTab`), set
- * once the router has landed — and a page with no tab of its own (« Groups »)
- * lights its "More" link `is-active` (`routerLinkActive`). By the key, not the
- * address: « Comptes » and « Playlists M3U » share `/workspace/sources`. Null
- * when the link says neither.
- */
-async function landingOf(link: Locator): Promise<string | null> {
-    const key =
-        (await link.getAttribute('data-rail-key')) ??
-        /^rail-more-tab-(.+)$/u.exec(
-            (await link.getAttribute('data-test-id')) ?? ''
-        )?.[1] ??
-        null;
-    if (key) {
-        return `a.bar-tab[data-rail-key="${key}"][aria-current="page"], a[data-test-id="rail-more-tab-${key}"][aria-current="page"]`;
-    }
-    const href = await link.getAttribute('href');
-    return href
-        ? `a.rail-more-link.is-active[href="${href}"], a[aria-current="page"][href="${href}"]`
-        : null;
-}
-
-/**
- * Clicks a screen of the bar and returns once the app is on it. A click
- * alone returned before the route: the next step read the page left behind —
- * the palette, which builds its commands as it opens, opened still on
- * « Comptes » without « Account info » (the 2's 12 l, 16 Dec 2026 at 05:01,
- * 3R-E2E-OPENBARTAB-SANS-ROUTE-F4). A dialog the click opens instead (the
- * Settings' unsaved-changes guard) ends the wait too: the test answers it.
- */
-async function clickAndLand(
-    page: Page,
-    link: Locator,
-    options: { timeout?: number }
-): Promise<void> {
-    const landing = await landingOf(link);
-    await link.click(options);
-    if (!landing) return;
-    await page
-        .locator(`${landing}, mat-dialog-container`)
-        .first()
-        .waitFor({ state: 'attached', timeout: options.timeout ?? 30_000 });
-}
-
-/**
  * A bar screen, or another page of the account, by its name: in the bar
- * while it fits, under "More" otherwise. Returns once its page is open.
+ * while it fits, under "More" otherwise.
  */
 export async function openBarTab(
     page: Page,
@@ -227,13 +152,10 @@ export async function openBarTab(
     // 3 s spent looking for it in the bar first.
     if (UNDER_MORE_ONLY.has(name)) {
         await openBarMore(page);
-        await clickAndLand(
-            page,
-            page
-                .locator('#rail-more-panel')
-                .getByRole('link', { name, exact: true }),
-            options
-        );
+        await page
+            .locator('#rail-more-panel')
+            .getByRole('link', { name, exact: true })
+            .click(options);
         return;
     }
     const tab = bar.getByRole('link', { name, exact: true });
@@ -246,7 +168,7 @@ export async function openBarTab(
         () => false
     );
     if (inBar) {
-        await clickAndLand(page, tab, options);
+        await tab.click(options);
         return;
     }
     // The bar turned to « no account » while the tab was looked for.
@@ -255,13 +177,10 @@ export async function openBarTab(
         return;
     }
     await openBarMore(page);
-    await clickAndLand(
-        page,
-        page
-            .locator('#rail-more-panel')
-            .getByRole('link', { name, exact: true }),
-        options
-    );
+    await page
+        .locator('#rail-more-panel')
+        .getByRole('link', { name, exact: true })
+        .click(options);
 }
 
 /** IPTVnator's downloads button, now the bar's "Downloads" tab. */

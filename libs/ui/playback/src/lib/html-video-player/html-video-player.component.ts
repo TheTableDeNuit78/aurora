@@ -459,7 +459,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             timeline: () => this.audioRelay?.timeline() ?? null,
             restartCutStream: () =>
                 this.audioRelay?.restartCutStream() ?? false,
-            sourceAnsweredEmpty: () => this.mpegTs.answeredEmpty,
         });
         return this.videoSession;
     }

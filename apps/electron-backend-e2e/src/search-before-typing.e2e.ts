@@ -17,7 +17,6 @@ import {
     waitForXtreamWorkspaceReady,
     writeTemporaryM3uFile,
 } from './electron-test-fixtures';
-import { guideImports, watchGuideImports } from './guide-imports.helpers';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 const channelTitle = 'Orbite Basse Live';
@@ -195,13 +194,10 @@ test('@electron @xtream the Search page before typing: what was begun, and the f
         await openOldAddress(page, '/workspace/search?q=Orbite');
         await expect(page).toHaveURL(
             (url) =>
-                url.pathname.endsWith(
-                    `/workspace/xtreams/${playlistId}/search`
-                ) && url.searchParams.get('q') === 'Orbite'
+                url.pathname.endsWith(`/workspace/xtreams/${playlistId}/search`) &&
+                url.searchParams.get('q') === 'Orbite'
         );
-        await expect(page.locator(barSearchFieldSelector)).toHaveValue(
-            'Orbite'
-        );
+        await expect(page.locator(barSearchFieldSelector)).toHaveValue('Orbite');
         await expect(page.locator('app-global-search-results')).toHaveCount(0);
     } finally {
         await closeElectronApp(app);
@@ -258,9 +254,9 @@ test('@electron @xtream the loupe’s page before typing: Enter opens it, the fi
         const pills = before.locator('[data-test-id="recent-search"]');
         await expect(pills).toHaveText(['Trois Lunes']);
         // Its place, never the generic « nothing searched » message.
-        await expect(
-            page.locator('app-search-layout app-empty-state')
-        ).toHaveCount(0);
+        await expect(page.locator('app-search-layout app-empty-state')).toHaveCount(
+            0
+        );
         await page.screenshot({
             path: test.info().outputPath('loupe-avant-de-taper.png'),
         });
@@ -362,11 +358,16 @@ test('@electron @epg @xtream the loupe’s page before typing: tonight on TV, fr
     const page = app.mainWindow;
     try {
         await page.route('https://example.com/**', (route) => route.abort());
-        await watchGuideImports(page);
         await importM3uPlaylistFromUrl(page, playlist.resourceUrl);
-        await expect
-            .poll(() => guideImports(page), { timeout: 30_000 })
-            .toEqual({ [guide.resourceUrl]: 'complete' });
+        await expect(
+            page.locator('.epg-progress-panel .import-item.status-complete')
+        ).toHaveCount(1, { timeout: 30_000 });
+        // IPTVnator's import panel, done: closed, it no longer covers the
+        // doors in the picture.
+        await page.locator('.epg-progress-panel .dismiss-all-btn').click();
+        await expect(
+            page.locator('.epg-progress-panel .dismiss-all-btn')
+        ).toBeHidden();
         await openWorkspaceSection(page, 'Live TV');
         await toggleFavoriteForChannel(page, 'FR - CINÉ RIVAGE HD');
         await toggleFavoriteForChannel(page, 'FR - ONDE 7 HEVC');

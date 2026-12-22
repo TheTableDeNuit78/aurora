@@ -20,6 +20,7 @@ import {
     readVisibleSidebarCategories,
     readVisibleSidebarCategoryNames,
 } from './sidebar-categories.e2e-support';
+import { applyTheme } from './theme-contrast';
 import { expectVisibleCategoryStopsSmoothScroll } from './category-scroll.e2e-support';
 import { startSlowXtreamPortal } from './support/slow-xtream-portal';
 import { refreshOpenAccount } from './workspace-bar.helpers';
@@ -86,7 +87,11 @@ test.describe('Electron Xtream Category Management', () => {
 
             // Exercise collisions above and below the clicked row. Reading the
             // imported IDs avoids relying on SQLite allocation/import order.
-            for (const direction of [-1, 1]) {
+            for (const [theme, direction] of [
+                ['dark', -1],
+                ['light', 1],
+            ] as const) {
+                await applyTheme(app.mainWindow, theme);
                 const category = categories.find((candidate, index) => {
                     const wrongIndex = categories.findIndex(
                         (other) => other.xtream_id === candidate.id
@@ -125,17 +130,20 @@ test.describe('Electron Xtream Category Management', () => {
                 await waitForXtreamWorkspaceReady(app.mainWindow);
                 await openWorkspaceSection(app.mainWindow, section);
                 let dialog = await openManageCategoriesDialog(app.mainWindow);
-                const bulk = dialog.locator('.bulk-actions button');
-                // The old `.btn.small.ghost` (films.md § 5 bis).
-                await expect(bulk.first()).toHaveCSS('font-size', '13px');
-                await expect(bulk.last()).toHaveCSS(
-                    'border-top-left-radius',
-                    '9px'
-                );
-                await expect(bulk.last()).toHaveCSS(
-                    'border-top-color',
-                    'rgba(0, 0, 0, 0)'
-                );
+                for (const theme of ['light', 'dark'] as const) {
+                    await applyTheme(app.mainWindow, theme);
+                    const bulk = dialog.locator('.bulk-actions button');
+                    // The old `.btn.small.ghost` (films.md § 5 bis).
+                    await expect(bulk.first()).toHaveCSS('font-size', '13px');
+                    await expect(bulk.last()).toHaveCSS(
+                        'border-top-left-radius',
+                        '9px'
+                    );
+                    await expect(bulk.last()).toHaveCSS(
+                        'border-top-color',
+                        'rgba(0, 0, 0, 0)'
+                    );
+                }
                 const rows = dialog.locator('.category-item');
                 const names = (
                     await rows.locator('.category-name').allTextContents()
@@ -560,12 +568,10 @@ async function refreshFromWorkspaceHeader(
     page: Page,
     portalName: string
 ): Promise<void> {
-    // Refresh for the active source, from inside it: « Refresh » of Live
-    // TV's toolbar, since R3 took the switcher (and its row menu) out and
-    // the palette left the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1). Since R5
-    // (C216 a) a slow provider (1.5 s a list) no longer brings Aurora's
-    // loading screen: the catalog is updated in place while the open
-    // section stays on screen.
+    // Refresh for the active source, from inside it: the palette's, since R3
+    // took the switcher (and its row menu) out. Since R5 (C216 a) a slow
+    // provider (1.5 s a list) no longer brings Aurora's loading screen: the
+    // catalog is updated in place while the open section stays on screen.
     await expectRefreshInPlace(page, portalName, () =>
         refreshOpenAccount(page)
     );

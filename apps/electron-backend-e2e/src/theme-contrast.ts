@@ -1,6 +1,16 @@
 import { expect, Locator, Page } from '@playwright/test';
 import sharp = require('sharp');
 
+/** Exercise the same live CSS boundary as SettingsService without navigating
+ * away from (and therefore destroying) the player being measured. */
+export async function applyTheme(page: Page, theme: 'light' | 'dark') {
+    await page.evaluate((theme) => {
+        document.body.dataset['appTheme'] = theme;
+        document.body.classList.toggle('dark-theme', theme === 'dark');
+        document.body.classList.toggle('light-theme', theme === 'light');
+    }, theme);
+}
+
 /** Contrast for app panels with solid/alpha CSS background colors. Gradients,
  * video and Material state layers use the raster check below instead. */
 export async function expectTextContrast(
@@ -79,9 +89,10 @@ export async function expectTextContrast(
         .toBeGreaterThanOrEqual(minimum);
 }
 
-/** Aurora, the only theme, is dark: an IPTVnator light surface left behind
- * would show here. */
-export async function expectDarkSurface(locator: Locator) {
+export async function expectThemeSurface(
+    locator: Locator,
+    theme: 'light' | 'dark'
+) {
     const brightness = await locator.evaluate((element) => {
         const color = getComputedStyle(element).backgroundColor;
         const channels =
@@ -91,7 +102,8 @@ export async function expectDarkSurface(locator: Locator) {
                 .map(Number) ?? [];
         return channels.reduce((sum, value) => sum + value, 0) / 3;
     });
-    expect(brightness).toBeLessThan(70);
+    if (theme === 'light') expect(brightness).toBeGreaterThan(220);
+    else expect(brightness).toBeLessThan(70);
 }
 
 /** Put a worst-case white video frame below the real shared controls. Rasterize

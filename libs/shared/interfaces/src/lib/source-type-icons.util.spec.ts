@@ -1,4 +1,6 @@
 import {
+    getPlaylistSourceIcon,
+    resolvePlaylistSourceIconKey,
     resolvePlaylistSourceKind,
     SOURCE_TYPE_ICONS,
 } from './source-type-icons.util';
@@ -26,6 +28,18 @@ describe('source type icons', () => {
 
     it('does not reuse the Dashboard rail icon for a provider', () => {
         expect(Object.values(SOURCE_TYPE_ICONS)).not.toContain('dashboard');
+    });
+
+    it.each([
+        [{ macAddress: '00:1A:79:00:00:01', url: 'http://portal' }, 'stalker'],
+        [{ serverUrl: 'http://xtream' }, 'xtream'],
+        [{ url: 'http://list.m3u' }, 'm3u-url'],
+        [{}, 'm3u-local'],
+    ] as const)('resolves %o to %s', (playlist, expected) => {
+        expect(resolvePlaylistSourceIconKey(playlist)).toBe(expected);
+        expect(getPlaylistSourceIcon(playlist)).toBe(
+            SOURCE_TYPE_ICONS[expected]
+        );
     });
 
     it.each([

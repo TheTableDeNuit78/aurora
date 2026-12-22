@@ -8,7 +8,6 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { streamsAsked } from './support/streams-asked';
 import {
     configureLiveFormat,
     expectLiveFormatPlaying,
@@ -17,19 +16,42 @@ import {
 // ---------------------------------------------------------------------------
 // C330 b (Hugo, 3 Dec 2026 at 20:06: « B »): a channel of a French-speaking
 // country other than France and France's rows on its guide are one channel.
-// The `guide-fr` portal: « BE - FRANCE 2 HD » (10000) and « BE - TELETOON+
-// HD » (10001) answer 200 without a byte; France 2's guide carries « FR -
-// FRANCE 2 HD » (10003), Télétoon+'s only « FR - TÉLÉTOON +1 HD » (10004) —
-// another hour, never taken for it.
+// The `guide-fr` portal: « BE - FRANCE 2 HD » and « BE - TELETOON+ HD »
+// answer 200 without a byte; France 2's guide carries « FR - FRANCE 2 HD »,
+// Télétoon+'s only « FR - TÉLÉTOON +1 HD » — another hour, never taken for
+// it. Nothing is clicked before the background has asked them all.
 // ---------------------------------------------------------------------------
 
-const tile = (page: Page, word: string) =>
+const tile = (page: Page, ...words: string[]) =>
     page.locator(
-        `app-grid-list.live-all-items-grid mat-card.grid-card--tile[aria-label*="${word}"]`
+        'app-grid-list.live-all-items-grid mat-card.grid-card--tile' +
+            words.map((word) => `[aria-label*="${word}"]`).join('')
     );
 
+/** What the app keeps of the account's channels: [silent ids, asked ids]. */
+const kept = () => {
+    const ids = (
+        prefix: string,
+        suffix: string,
+        read: (entry: unknown) => unknown
+    ) =>
+        Object.keys(localStorage)
+            .filter((key) => key.startsWith(prefix) && key.endsWith(suffix))
+            .flatMap(
+                (key) =>
+                    JSON.parse(localStorage.getItem(key) ?? '[]') as unknown[]
+            )
+            .map(read)
+            .map(Number)
+            .sort((a, b) => a - b);
+    return [
+        ids('aurora-muted-titles-', '-live', (id) => id),
+        ids('aurora-live-asked-', '', (entry) => (entry as unknown[])[0]),
+    ];
+};
+
 test.describe('Aurora: a Belgian channel plays France’s on its guide (C330 b)', () => {
-    test('plays France’s under its tile once its own sends nothing, never another hour', async ({
+    test('takes its ⚠ off and plays France’s under its tile, never another hour', async ({
         dataDir,
         request,
     }, testInfo) => {
@@ -50,7 +72,30 @@ test.describe('Aurora: a Belgian channel plays France’s on its guide (C330 b)'
             await expect(tile(page, 'BE FRANCE 2 HD')).toBeVisible({
                 timeout: 60_000,
             });
-            expect(await streamsAsked(request, 'guide-fr')).toEqual([]);
+
+            await expect
+                .poll(() => page.evaluate(kept), { timeout: 120_000 })
+                .toEqual([
+                    [10000, 10001],
+                    [10000, 10001, 10002, 10003, 10004, 10005],
+                ]);
+            // Belgium's France 2 has France's on its guide, which plays — no
+            // ⚠; Télétoon+ has only the +1 there — its ⚠ stays, the only one.
+            const marks = page.locator(
+                'app-grid-list.live-all-items-grid [data-test-id="channel-tile-muted"]'
+            );
+            await expect(marks).toHaveCount(1, { timeout: 30_000 });
+            await expect(
+                tile(page, 'BE TELETOON+ HD').locator(
+                    '[data-test-id="channel-tile-muted"]'
+                )
+            ).toHaveCount(1);
+            await page.mouse.move(0, 0);
+            await page.screenshot({
+                path: testInfo.outputPath(
+                    'direct-belge-sans-avertissement.png'
+                ),
+            });
 
             // Belgium's France 2 sends nothing: France's plays under its
             // tile, without a click more and without a bar.
@@ -65,26 +110,10 @@ test.describe('Aurora: a Belgian channel plays France’s on its guide (C330 b)'
                     .locator('app-channel-list-item')
                     .filter({ hasText: 'BE - FRANCE 2 HD' })
             ).toHaveCount(1);
-            expect(
-                [...new Set(await streamsAsked(request, 'guide-fr'))].sort()
-            ).toEqual([10000, 10003]);
             await page.mouse.move(0, 0);
             await page.screenshot({
                 path: testInfo.outputPath('direct-belge-joue-la-france.png'),
             });
-
-            // Belgium's Télétoon+ has only the +1 on its guide: the player
-            // says it sends nothing, and the +1 is never played in its place.
-            await page
-                .locator('app-channel-list-item')
-                .filter({ hasText: 'BE - TELETOON+ HD' })
-                .click();
-            await expect(
-                page.getByTestId('playback-diagnostic-banner')
-            ).toBeVisible({ timeout: 60_000 });
-            const asked = await streamsAsked(request, 'guide-fr');
-            expect(asked).toContain(10001);
-            expect(asked).not.toContain(10004);
         } finally {
             await closeElectronApp(app);
         }

@@ -24,15 +24,11 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         pointer-events: none;
     }
 
-    // The error card does not fit the mini (3R-TEL-MINI-ERREUR-DEBORDE-F5):
-    // the mini says it in one line (`inline-player-mini.component.html`),
-    // the card comes back whole with « en grand ».
     :host(.portal-inline-player--mini) .player-shell__rail,
     :host(.portal-inline-player--mini) ::ng-deep app-player-controls,
     :host(.portal-inline-player--mini)
         ::ng-deep
-        app-series-playback-navigation-controls,
-    :host(.portal-inline-player--mini) ::ng-deep app-playback-diagnostic-panel {
+        app-series-playback-navigation-controls {
         display: none;
     }
 }

@@ -88,7 +88,7 @@ describe('DashboardHeroVignetteDirective', () => {
         }
     });
 
-    // Windows' scale, or another monitor, changes it live, without
+    // The app zooms live (`webFrame.setZoomLevel`, main.preload.ts), without
     // recreating the Accueil: the density read at creation went stale.
     it('follows the density while shown, until the thumbnail is gone', () => {
         const before = window.devicePixelRatio;

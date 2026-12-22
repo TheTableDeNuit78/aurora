@@ -49,9 +49,7 @@ export class EpgService {
             const enabled = this.epgPreferences.enabled();
             this.epgAvailable.next(enabled);
             if (enabled && !wasEnabled) {
-                void this.fetchEpg(
-                    this.sourceSettings.getFetchableSourceUrls()
-                );
+                void this.fetchEpg(this.sourceSettings.getFetchableSourceUrls());
             }
             wasEnabled = enabled;
         });
@@ -137,11 +135,12 @@ export class EpgService {
                         this.epgAvailable.next(true);
                     } else {
                         this.epgAvailable.next(false);
-                        // With progress reporting, every failed source is
-                        // written in Réglages ▸ EPG, with its cause and a
-                        // Retry, and a toast would repeat it. A runtime that
-                        // imports without reporting progress writes nothing
-                        // there, so it keeps the generic toast.
+                        // With progress reporting, every failed source is a
+                        // row of the import panel, with its error and a
+                        // Retry; a toast would repeat the backend's text
+                        // beside that row. A runtime that imports without
+                        // reporting progress has no row, so it keeps the
+                        // generic toast.
                         if (!this.epgBridge.supportsProgress) {
                             this.showErrorSnackbar();
                         }
@@ -198,6 +197,28 @@ export class EpgService {
             this.translate.instant('EPG.ERROR'),
             this.translate.instant('CLOSE'),
             { duration: 3000 }
+        );
+    }
+
+    /**
+     * Gets the current EPG program for a specific channel (with caching)
+     * @param channelId Channel ID (tvg-id or channel name)
+     * @returns Observable of current program or null
+     */
+    getCurrentProgramForChannel(
+        channelId: string,
+        options?: EpgLookupOptions
+    ): Observable<EpgProgram | null> {
+        if (
+            !this.epgPreferences.enabled() ||
+            !this.epgBridge.supportsProgramLookup ||
+            !channelId
+        ) {
+            return of(null);
+        }
+        return this.lookups.run(
+            ({ single }) => single.forChannel(channelId, options),
+            null
         );
     }
 

@@ -141,13 +141,16 @@
         <!-- The old « Rechercher dans cette liste… », at the head of the
              category's channels (C70 A). -->
         <app-live-list-search class="sidebar-list-search" />
+        <!-- C201 a: the ⚠ of a channel that answers without a picture, in
+             this column too, the moment it is marked. -->
         <app-portal-channels-list
             [revealRequest]="channelNavigation.revealRequest()"
             [sortMode]="liveChannelSortMode()"
             [searchTermInput]="workspaceSearchTerm()"
+            [mutedIds]="liveMuted.shownIds()"
             [startingIds]="liveStartingIds()"
-            (playClicked)="onLiveTileClick($event)"
-            (playbackRequested)="onLiveTileClick($event)"
+            (playClicked)="playLive($event)"
+            (playbackRequested)="playLive($event, true)"
         />
     </div>
 }
@@ -173,15 +176,11 @@
         @let playerStarting = showsStartRound();
         <!-- 3R-TEL-LECTEUR-DIRECT-F5: on a phone, the whole screen (‹, the
              channel's name), then the mini over the tiles (3R-TEL-MINI-DIRECT-F5);
-             nothing while the guide docks it. On the PC, the mini once Direct
-             is left (4b-1): the programme on air, as the guide's sheet. -->
+             nothing on the PC, nor while the guide docks it. -->
         <div
             class="video-player"
             [appLivePlayerPhone]="streamUrl"
             [livePlayerTitle]="activePlayback()?.title ?? ''"
-            [livePlayerProgramme]="guideNowPlayingProgram()"
-            [livePlayerEpgOffset]="epgOffsetMinutes()"
-            [livePlayerArchive]="showReturnToLive()"
             [livePlayerPhoneOff]="guide.isOpen()"
             (livePlayerClosed)="stopInlinePlayback()"
             [attr.data-player-shortcuts-suspended]="guide.isOpen() ? '' : null"
@@ -265,9 +264,10 @@
                     <app-portal-channels-list
                         [sortMode]="liveChannelSortMode()"
                         [searchTermInput]="workspaceSearchTerm()"
+                        [mutedIds]="liveMuted.shownIds()"
                         [startingIds]="liveStartingIds()"
-                        (playClicked)="onLiveTileClick($event)"
-                        (playbackRequested)="onLiveTileClick($event)"
+                        (playClicked)="playLive($event)"
+                        (playbackRequested)="playLive($event, true)"
                     />
                 </div>
             } @else {
@@ -293,7 +293,7 @@
                         >
                             <app-live-page-header
                                 [channels]="liveRootChannels()"
-                                [favorites]="liveFavoriteCount()"
+                                [playlistId]="livePlaylistId()"
                             />
                         </div>
                         <!-- The old toolbar, right of the column (T12 D4); the
@@ -308,6 +308,9 @@
                                 "
                                 [view]="liveView.view()"
                                 (viewChange)="liveView.set($event)"
+                                [mutedCount]="liveMuted.count()"
+                                [hideMuted]="liveMuted.hidden()"
+                                (hideMutedChange)="liveMuted.setHidden($event)"
                             />
                         } @else {
                             <!-- Under an account notice there is no toolbar:
@@ -347,9 +350,16 @@
                         [categoryNames]="liveCategoryNames()"
                         [favoriteIds]="liveRootFavorites.ids()"
                         (favoriteToggled)="liveRootFavorites.toggle($event)"
+                        [mutedIds]="liveMuted.shownIds()"
+                        [uncheckedIds]="liveMuted.uncheckedIds()"
                         [startingIds]="liveStartingIds()"
                         [tilePrograms]="liveTileEpg.programs()"
-                        (visibleItemsChange)="liveTileEpg.onVisible($event)"
+                        [reportVisible]="true"
+                        (visibleItemsChange)="
+                            liveTileEpg.onVisible($event);
+                            liveMuted.onVisible($event)
+                        "
+                        (aheadItemsChange)="liveMuted.onAhead($event)"
                         (itemClicked)="onLiveRootItemClick($event)"
                     >
                         @if (phone()) {
@@ -376,7 +386,7 @@
     }
 </div>
 
-<!-- C236 a: the channel's other versions, once the stream playing failed —
+<!-- C236 a: the channel's other versions, when the stream playing is ⚠ —
      under the player on the PC, under the channel's name on a phone. -->
 <ng-template #liveVersions>
     @if (!guide.isOpen() && liveVersionChoices().length > 0) {
@@ -467,13 +477,14 @@
         [sortMode]="liveChannelSortMode()"
         [channelsOverride]="fullscreenPanelChannels()"
         [searchTermInput]="searchTerm()"
+        [mutedIds]="liveMuted.shownIds()"
         [startingIds]="liveStartingIds()"
         [fullscreenPanelCopy]="true"
         (playClicked)="
-            onLiveTileClick($event, fullscreenList.filteredChannels())
+            playLive($event, undefined, fullscreenList.filteredChannels())
         "
         (playbackRequested)="
-            onLiveTileClick($event, fullscreenList.filteredChannels())
+            playLive($event, true, fullscreenList.filteredChannels())
         "
     />
 </ng-template>

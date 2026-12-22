@@ -9,7 +9,6 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { closeDesktopMini } from './playable-stream-fixture';
 import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
 import {
     configureLiveFormat,
@@ -69,10 +68,6 @@ const overlayTitle = (page: Page) =>
 
 const isPaused = (video: Locator) =>
     video.evaluate((element: HTMLVideoElement) => element.paused);
-
-/** The stream the player reads: another one for each channel. */
-const streamOf = (video: Locator) =>
-    video.evaluate((element: HTMLVideoElement) => element.currentSrc);
 
 /** The title the inline player is given, as the guide's heading writes it. */
 const playingTitle = (page: Page) =>
@@ -173,35 +168,14 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
             await zapTo('nexttrack', /DISNEY\+ 5/u);
             await zapTo('nexttrack', 'FR - TF1 FHD');
             await zapTo('previoustrack', /DISNEY\+ 5/u);
-            const before = await streamOf(video);
             await zapTo('previoustrack', 'FR - FRANCE 2');
 
-            // Its page left while it plays, the channel goes on in the PC's
-            // mini (4b-1), and the keys with it. Its own picture first: a
-            // channel left before it has one goes with its page instead
-            // (`MiniPlayerService.leavePage`).
-            await expect.poll(() => streamOf(video)).not.toBe(before);
-            await expectLiveFormatPlaying(page, 'html5');
-            await openSettings(page);
-            await expect(
-                page.locator('[data-testid="mini-desktop"]')
-            ).toBeVisible();
-            const small = page.locator('.mini-parking video');
-            await expect
-                .poll(() => heldKeys(page))
-                .toEqual(['nexttrack', 'pause', 'play', 'previoustrack']);
-            await expect.poll(() => overlayTitle(page)).toBe('FR - FRANCE 2');
-            await pressKey(page, 'pause');
-            await expect.poll(() => isPaused(small)).toBe(true);
-            await pressKey(page, 'play');
-            await expect.poll(() => isPaused(small)).toBe(false);
-
             // The player closed, the keys go back to the system.
-            await closeDesktopMini(page);
+            await openSettings(page);
             await expect
                 .poll(() => heldKeys(page), { timeout: 15_000 })
                 .toEqual([]);
-            await expect.poll(() => overlayTitle(page)).toBeNull();
+            expect(await overlayTitle(page)).toBeNull();
         } finally {
             await closeElectronApp(app);
         }

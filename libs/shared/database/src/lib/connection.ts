@@ -23,15 +23,6 @@ import {
     HEARD_FRENCH_LINK_TABLE_SQL,
     refreshTakenBackHeardFrench,
 } from './heard-french-kept';
-import {
-    CONTENT_TITLE_FOLDED_SOURCE,
-    CONTENT_TITLE_FOLDED_VIEW_SQL,
-    contentTitleFtsDeleteTrigger,
-    contentTitleFtsInsertTrigger,
-    contentTitleFtsReadsFoldedTitles,
-    contentTitleFtsUpdateTrigger,
-    contentTitleIndexFoldIsCurrent,
-} from './content-title-fold';
 /**
  * Database connection and initialization for IPTVnator
  * Uses Drizzle ORM with better-sqlite3
@@ -53,22 +44,6 @@ import {
 import * as schema from './schema';
 import { getIptvnatorDatabasePath } from './path-utils';
 import { notifyDatabaseConnectionOpened } from './connection-observer';
-import type { DatabaseSetAside } from './database-file-guard';
-import { databaseCheckBeforeOpen } from './database-check';
-import {
-    openGuardedDatabase,
-    type GuardedDatabase,
-} from './database-open-guard';
-import {
-    copyBeforeUpdate,
-    restorableUpdateCopy,
-    restoreFromUpdateCopy,
-} from './database-update-copy';
-import {
-    DatabaseTooRecentError,
-    markSchemaGeneration,
-    tooRecentDatabaseHandler,
-} from './schema-generation';
 
 export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
 
@@ -77,15 +52,6 @@ const TRACE_ENV_TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
 let db: DatabaseInstance | null = null;
 let sqlite: Database.Database | null = null;
 let initPromise: Promise<DatabaseInstance> | null = null;
-let setAsideAtOpen: DatabaseSetAside | null = null;
-
-/**
- * 4-24: where this run's open set the base aside (unreadable, or its schema
- * would not set up) before starting a fresh one, or `null`.
- */
-export function databaseSetAsideAtOpen(): DatabaseSetAside | null {
-    return setAsideAtOpen;
-}
 
 const XTREAM_ADDED_EPOCH_MILLISECONDS_THRESHOLD = 10_000_000_000;
 const XTREAM_ADDED_EPOCH_SECONDS_MIGRATION_KEY =
@@ -132,15 +98,6 @@ function traceSql(scope: string, message: string, payload?: unknown): void {
 
 function traceSqlStatement(sql: unknown): void {
     traceSql('sql-main', 'query', summarizeSqlStatementForTrace(sql));
-}
-
-/**
- * 4-24 a2: whether this process opened the base (`initDatabase` resolved, and
- * no `closeDatabase` since) — known without waiting, so a caller that must
- * not run before the open can still start at once once it happened.
- */
-export function isDatabaseOpen(): boolean {
-    return db !== null;
 }
 
 /**
@@ -195,7 +152,21 @@ const RECORDINGS_INDEX_STATEMENTS = [
     `CREATE INDEX IF NOT EXISTS recordings_playlist_idx ON recordings(playlist_id)`,
 ];
 
-/** The update trigger that fires on `id` and `title` only (C158 a). */
+/**
+ * The title index reads `id` (its rowid) and `title`, nothing else, so its
+ * update trigger fires on those two columns alone. Fired on every UPDATE of
+ * `content`, it deleted then re-inserted the row's title in the trigram index
+ * whenever a backdrop, a TMDB id, a year or a category was written: up to
+ * 21 ms for a single row of the series backdrop fill (window 4, 27 Nov 2026,
+ * C158 a). An existing database keeps the trigger it was created with, so
+ * `narrowContentTitleFtsUpdateTrigger` replaces it there.
+ */
+const CONTENT_TITLE_FTS_UPDATE_TRIGGER = `CREATE TRIGGER IF NOT EXISTS content_title_fts_au AFTER UPDATE OF id, title ON content BEGIN
+      INSERT INTO content_title_fts(content_title_fts, rowid, title)
+      VALUES ('delete', old.id, old.title);
+      INSERT INTO content_title_fts(rowid, title)
+      VALUES (new.id, new.title);
+  END`;
 const CONTENT_TITLE_FTS_UPDATE_COLUMNS =
     /\bAFTER\s+UPDATE\s+OF\s+id\s*,\s*title\s+ON\s+content\b/i;
 
@@ -291,18 +262,22 @@ const CREATE_TABLE_STATEMENTS = [
     `CREATE INDEX IF NOT EXISTS idx_categories_visible ON categories(id, playlist_id, type) WHERE hidden = 0`,
     // Trigram FTS index for global Xtream title search. It supports fast
     // contains matches such as "max" -> "beIN MAX" and "Cinemax" without
-    // scanning the full content table. It reads the titles folded
-    // (`content-title-fold`: « Cœur » as « Coeur »).
-    CONTENT_TITLE_FOLDED_VIEW_SQL,
+    // scanning the full content table.
     `CREATE VIRTUAL TABLE IF NOT EXISTS content_title_fts USING fts5(
       title,
-      ${CONTENT_TITLE_FOLDED_SOURCE},
+      content='content',
       content_rowid='id',
       tokenize='trigram'
   )`,
-    contentTitleFtsInsertTrigger(true),
-    contentTitleFtsDeleteTrigger(true),
-    contentTitleFtsUpdateTrigger(true),
+    `CREATE TRIGGER IF NOT EXISTS content_title_fts_ai AFTER INSERT ON content BEGIN
+      INSERT INTO content_title_fts(rowid, title)
+      VALUES (new.id, new.title);
+  END`,
+    `CREATE TRIGGER IF NOT EXISTS content_title_fts_ad AFTER DELETE ON content BEGIN
+      INSERT INTO content_title_fts(content_title_fts, rowid, title)
+      VALUES ('delete', old.id, old.title);
+  END`,
+    CONTENT_TITLE_FTS_UPDATE_TRIGGER,
     `CREATE UNIQUE INDEX IF NOT EXISTS favorites_content_playlist_unique ON favorites(content_id, playlist_id)`,
     `CREATE INDEX IF NOT EXISTS favorites_playlist_idx ON favorites(playlist_id)`,
     `CREATE INDEX IF NOT EXISTS favorites_content_idx ON favorites(content_id)`,
@@ -485,12 +460,8 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE downloads ADD COLUMN resume_validator TEXT`,
     // Offline details: provider-neutral display metadata captured at download time
     `ALTER TABLE downloads ADD COLUMN metadata_snapshot TEXT`,
-    // 4-14: a film's subtitles, asked for with it, then written beside it
-    `ALTER TABLE downloads ADD COLUMN subtitles TEXT`,
     // Series queue: scope coordinate compatibility across provider series modes
     `ALTER TABLE downloads ADD COLUMN episode_identity_scope TEXT`,
-    // 4-22: the queue's order, kept across a restart
-    `ALTER TABLE downloads ADD COLUMN queue_position INTEGER`,
 ];
 
 const INDEX_MIGRATION_STATEMENTS = [
@@ -763,7 +734,7 @@ function contentTitleFtsStatement(removeDiacritics: boolean): string {
         : `'trigram'`;
     return `CREATE VIRTUAL TABLE IF NOT EXISTS content_title_fts USING fts5(
       title,
-      ${CONTENT_TITLE_FOLDED_SOURCE},
+      content='content',
       content_rowid='id',
       tokenize=${tokenize}
   )`;
@@ -805,14 +776,11 @@ function supportsTrigramDiacriticFolding(sqliteDb: Database.Database): boolean {
 }
 
 /**
- * Rebuild the title index with diacritic folding, reading the folded titles
- * (`content-title-fold`, 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5).
+ * Rebuild the title index with diacritic folding.
  *
  * The tokenizer is fixed at CREATE time, so an existing database keeps the
- * old one until the table is recreated; its view and its triggers go and
- * come back with it, as they must write what it reads. Wrapped in a
- * transaction: if a CREATE is rejected the drops roll back and the working
- * index survives, with the triggers it was built with.
+ * old one until the table is recreated. Wrapped in a transaction: if the
+ * CREATE is rejected the drop rolls back and the working index survives.
  */
 function upgradeContentTitleFtsTokenizer(sqliteDb: Database.Database): boolean {
     try {
@@ -826,35 +794,22 @@ function upgradeContentTitleFtsTokenizer(sqliteDb: Database.Database): boolean {
         // after the marker was written would be silently unfolded — and a
         // degraded index is invisible: discovery just stops finding "Pokémon"
         // for "pokemon". Ask the live table instead of trusting the record.
-        const foldsLetters = contentTitleIndexFoldIsCurrent(sqliteDb);
         if (
             migrationState?.value === 'done' &&
-            foldsLetters &&
             contentTitleFtsFoldsDiacritics(sqliteDb)
         ) {
             return false;
         }
 
-        const removeDiacritics = supportsTrigramDiacriticFolding(sqliteDb);
-        if (!removeDiacritics && foldsLetters) {
+        if (!supportsTrigramDiacriticFolding(sqliteDb)) {
             // Not marked done: a later app version ships a newer SQLite, and
             // this should upgrade itself then rather than stay degraded.
             return false;
         }
 
         const executeMigration = sqliteDb.transaction(() => {
-            for (const trigger of ['ai', 'ad', 'au']) {
-                sqliteDb.exec(
-                    `DROP TRIGGER IF EXISTS content_title_fts_${trigger}`
-                );
-            }
             sqliteDb.exec(`DROP TABLE IF EXISTS content_title_fts`);
-            sqliteDb.exec(`DROP VIEW IF EXISTS content_title_folded`);
-            sqliteDb.exec(CONTENT_TITLE_FOLDED_VIEW_SQL);
-            sqliteDb.exec(contentTitleFtsStatement(removeDiacritics));
-            sqliteDb.exec(contentTitleFtsInsertTrigger(true));
-            sqliteDb.exec(contentTitleFtsDeleteTrigger(true));
-            sqliteDb.exec(contentTitleFtsUpdateTrigger(true));
+            sqliteDb.exec(contentTitleFtsStatement(true));
             sqliteDb
                 .prepare(
                     `INSERT INTO content_title_fts(content_title_fts)
@@ -873,9 +828,7 @@ function upgradeContentTitleFtsTokenizer(sqliteDb: Database.Database): boolean {
                     value = excluded.value,
                     updated_at = excluded.updated_at`
             );
-            if (removeDiacritics) {
-                markDone.run(CONTENT_TITLE_FTS_DIACRITICS_MIGRATION_KEY);
-            }
+            markDone.run(CONTENT_TITLE_FTS_DIACRITICS_MIGRATION_KEY);
             markDone.run(CONTENT_TITLE_FTS_MIGRATION_KEY);
         });
 
@@ -940,11 +893,8 @@ function ensureContentTitleFts(sqliteDb: Database.Database): void {
 interface NarrowedUpdateTrigger {
     /** The trigger's name in `sqlite_master`. */
     readonly name: string;
-    /**
-     * The narrowed `CREATE TRIGGER` statement, written for the live database
-     * (the title index's writes the titles as its index reads them).
-     */
-    readonly sql: (sqliteDb: Database.Database) => string;
+    /** The narrowed `CREATE TRIGGER` statement. */
+    readonly sql: string;
     /** Matches the narrowed trigger's SQL, and nothing older. */
     readonly narrowed: RegExp;
     /** Names the index in the warning a failure prints. */
@@ -977,10 +927,9 @@ function narrowUpdateTrigger(
             return;
         }
 
-        const statement = trigger.sql(sqliteDb);
         sqliteDb.transaction(() => {
             sqliteDb.exec(`DROP TRIGGER IF EXISTS ${trigger.name}`);
-            sqliteDb.exec(statement);
+            sqliteDb.exec(trigger.sql);
         })();
     } catch (error) {
         const message =
@@ -994,16 +943,11 @@ function narrowUpdateTrigger(
     }
 }
 
-/**
- * The title index fires on `id` and `title` only
- * (`contentTitleFtsUpdateTrigger`), writing the titles as the live index
- * reads them, folded or not.
- */
+/** The title index fires on `id` and `title` only (`CONTENT_TITLE_FTS_UPDATE_TRIGGER`). */
 function narrowContentTitleFtsUpdateTrigger(sqliteDb: Database.Database): void {
     narrowUpdateTrigger(sqliteDb, {
         name: 'content_title_fts_au',
-        sql: (db) =>
-            contentTitleFtsUpdateTrigger(contentTitleFtsReadsFoldedTitles(db)),
+        sql: CONTENT_TITLE_FTS_UPDATE_TRIGGER,
         narrowed: CONTENT_TITLE_FTS_UPDATE_COLUMNS,
         label: 'Content title FTS',
     });
@@ -1016,7 +960,7 @@ function narrowContentTitleFtsUpdateTrigger(sqliteDb: Database.Database): void {
 function narrowEpgProgramsFtsUpdateTrigger(sqliteDb: Database.Database): void {
     narrowUpdateTrigger(sqliteDb, {
         name: 'epg_programs_au',
-        sql: () => EPG_PROGRAMS_FTS_UPDATE_TRIGGER,
+        sql: EPG_PROGRAMS_FTS_UPDATE_TRIGGER,
         narrowed: EPG_PROGRAMS_FTS_UPDATE_COLUMNS,
         label: 'EPG programs FTS',
     });
@@ -1422,8 +1366,6 @@ export interface DatabaseOptions {
     readonly?: boolean;
     /** Skip table creation (useful for read-only connections) */
     skipTableCreation?: boolean;
-    /** 4-24 b: set aside a base of a newer Aurora; a fresh one starts. */
-    replaceTooRecent?: boolean;
 }
 
 /**
@@ -1434,133 +1376,51 @@ export interface DatabaseOptions {
 export async function initDatabase(
     options: DatabaseOptions = {}
 ): Promise<DatabaseInstance> {
-    const {
-        readonly = false,
-        skipTableCreation = false,
-        replaceTooRecent = false,
-    } = options;
+    const { readonly = false, skipTableCreation = false } = options;
 
     if (db) return db;
     if (initPromise) return initPromise;
 
     initPromise = (async () => {
         const filePath = getDatabasePath();
-        const connect = (
-            asReadonly: boolean,
-            fileMustExist = false
-        ): Database.Database => {
-            const connection = new Database(filePath, {
-                readonly: asReadonly,
-                fileMustExist,
-                verbose: isSqlTraceEnabled()
-                    ? (message?: unknown) => traceSqlStatement(message)
-                    : undefined,
-            });
-            notifyDatabaseConnectionOpened(connection);
-            if (isSqlTraceEnabled()) {
-                traceSql('sql-main', 'open', {
-                    filePath,
-                    readonly: asReadonly,
-                });
-            }
-            // Before any read: another connection's lock is waited for.
-            connection.pragma('busy_timeout = 5000');
-            return connection;
-        };
-        const open = (): Database.Database => connect(readonly);
-        // 4-24 b: the header read before any write. Observed and traced like
-        // `open`: its statements are main-process SQL, and they were counted
-        // on the read-write connection before.
-        const peek = (): Database.Database => connect(true, true);
-        const configure = (connection: Database.Database): void => {
-            connection.pragma('foreign_keys = ON');
-            if (!readonly) {
-                connection.pragma('journal_mode = WAL');
-                connection.pragma('synchronous = NORMAL');
-            }
-            connection.pragma('cache_size = -64000');
-            connection.pragma('temp_store = MEMORY');
-            connection.pragma('mmap_size = 268435456');
-        };
+        sqlite = new Database(filePath, {
+            readonly,
+            verbose: isSqlTraceEnabled()
+                ? (message?: unknown) => traceSqlStatement(message)
+                : undefined,
+        });
+        notifyDatabaseConnectionOpened(sqlite);
 
-        // 4-24: read-write, an unreadable base, or one whose schema will not
-        // set up, is set aside — never lost (database-open-guard.ts).
-        // Tables only for read-write connections.
-        setAsideAtOpen = null;
-        if (readonly) {
-            sqlite = open();
-            configure(sqlite);
-        } else {
-            const openGuarded = (replace: boolean): GuardedDatabase =>
-                openGuardedDatabase({
-                    filePath,
-                    open,
-                    peek,
-                    configure,
-                    setUpSchema: skipTableCreation
-                        ? null
-                        : (connection) => {
-                              createTables(connection);
-                              runMigrations(connection);
-                              // 4-24 b: last, once the schema is whole.
-                              markSchemaGeneration(connection);
-                          },
-                    replaceTooRecent: replace,
-                    // 4-24 d: his tables copied before an update writes.
-                    copyBeforeUpdate: (generation) => {
-                        copyBeforeUpdate(filePath, generation);
-                    },
-                });
-            // 4-24 c: a base marked damaged is checked, and rebuilt if it
-            // must, before anything opens it (the hook never throws).
-            await databaseCheckBeforeOpen()?.(filePath);
-            let opened: GuardedDatabase;
-            try {
-                opened = openGuarded(replaceTooRecent);
-            } catch (error) {
-                // 4-24 b: a base of a newer Aurora, nothing written to it.
-                // The app asks; this one promise waits for the choice.
-                const handler = tooRecentDatabaseHandler();
-                if (!(error instanceof DatabaseTooRecentError) || !handler) {
-                    throw error;
-                }
-                // 4-24 d: a copy a newer Aurora took before its update.
-                error.restorableCopy = restorableUpdateCopy(filePath);
-                const choice = await handler(error);
-                if (choice === 'quit') throw error;
-                opened = openGuarded(true);
-                if (choice === 'restore-copy' && error.restorableCopy) {
-                    // Before `db` is set: every call still waits.
-                    try {
-                        restoreFromUpdateCopy(
-                            opened.connection,
-                            error.restorableCopy.path
-                        );
-                    } catch (restoreError) {
-                        // One transaction: the fresh base stays whole, and
-                        // the copy stays on disk.
-                        console.error(
-                            '[DB] The copy could not be taken back; a fresh base:',
-                            restoreError
-                        );
-                    }
-                }
-            }
-            sqlite = opened.connection;
-            setAsideAtOpen = opened.setAside;
+        if (isSqlTraceEnabled()) {
+            traceSql('sql-main', 'open', {
+                filePath,
+                readonly,
+            });
+        }
+
+        // Enable foreign keys
+        sqlite.pragma('foreign_keys = ON');
+        sqlite.pragma('busy_timeout = 5000');
+
+        if (!readonly) {
+            sqlite.pragma('journal_mode = WAL');
+            sqlite.pragma('synchronous = NORMAL');
+        }
+
+        sqlite.pragma('cache_size = -64000');
+        sqlite.pragma('temp_store = MEMORY');
+        sqlite.pragma('mmap_size = 268435456');
+
+        // Create tables only for read-write connections
+        if (!readonly && !skipTableCreation) {
+            createTables(sqlite);
+            runMigrations(sqlite);
         }
 
         const database = drizzle(sqlite, { schema });
         db = database;
         return database;
     })();
-    // A refused open can be tried again (4-24 b: a base of a newer Aurora,
-    // with no handler to ask, then `replaceTooRecent`); a promise rejected
-    // for good would refuse every later call.
-    const opening = initPromise;
-    opening.catch(() => {
-        if (initPromise === opening) initPromise = null;
-    });
 
     return initPromise;
 }
@@ -1575,6 +1435,14 @@ export async function getDatabase(
 ): Promise<DatabaseInstance> {
     if (db) return db;
     return initDatabase(options);
+}
+
+/**
+ * Get a read-only database connection
+ * Used by agent-backend for safe read-only queries
+ */
+export async function getReadOnlyDatabase(): Promise<DatabaseInstance> {
+    return getDatabase({ readonly: true, skipTableCreation: true });
 }
 
 /**

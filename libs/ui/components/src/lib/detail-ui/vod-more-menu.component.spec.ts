@@ -177,7 +177,7 @@ describe('VodMoreMenuComponent', () => {
         expect(openDialog).toHaveBeenCalledWith(
             component.TmdbMatchDialogComponent,
             {
-                ...dialogSize('md'),
+                ...dialogSize('lg'),
                 data: context,
                 autoFocus: 'input',
             }

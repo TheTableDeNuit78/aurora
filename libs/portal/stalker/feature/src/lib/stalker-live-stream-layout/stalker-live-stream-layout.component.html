@@ -110,9 +110,7 @@
 }
 
 <div class="content-container">
-    <!-- The two ways back float over the all-channels page too, whose header
-         starts clear of them. -->
-    @if (isSidebarCollapsed()) {
+    @if (isSidebarCollapsed() && !isItvOverviewVisible()) {
         <button
             #restoreButton
             mat-icon-button
@@ -143,26 +141,23 @@
          under the whole-screen player, so its mini finds it where it was. -->
     @if (showsOverview()) {
         @if (showItvAllItems()) {
-            <!-- All the channels of the portal before any category is picked,
-                 on the page Xtream's Direct shows. A tile starts playback. -->
+            <!-- Xtream parity: all channels of the portal, paginated, before
+                 any category is picked. Clicking a card starts playback. -->
             <app-stalker-itv-all-items
                 [channels]="itvFullChannelList()"
-                [rows]="overviewRows()"
                 [loading]="isFullListLoading()"
                 [progress]="fullListProgress()"
                 [searchTerm]="searchTerm()"
-                [sortMode]="overviewSortMode()"
-                [favoriteIds]="favoriteIds()"
                 [sidebarCollapsed]="isSidebarCollapsed()"
                 [categoriesFolded]="livePanels.isCategoriesRailFolded()"
                 [showEpg]="supportsProviderEpg"
+                [epgLoading]="stalkerStore.isLoadingBulkItvEpg()"
                 [epgPrograms]="epgPreviewPrograms"
                 [epgProgress]="currentProgramsProgress"
-                (sortModeChange)="setOverviewSortMode($event)"
-                (favoriteToggled)="toggleFavorite($event)"
-                (refreshRequested)="refreshChannels()"
-                (drawnChannelsChanged)="overviewDrawnChannels.set($event)"
+                (restorePanels)="livePanels.toggleSidebar()"
+                (showCategories)="livePanels.showCategories()"
                 (visibleChannelsChanged)="overviewVisibleChannels.set($event)"
+                (previewRefreshRequested)="scheduleEpgPreviewRefresh()"
                 (channelActivated)="playChannel($event)"
             />
         } @else {
@@ -175,14 +170,12 @@
     @if (stalkerStore.selectedItem()) {
         @if (streamUrl()) {
             <!-- 3R-TEL-LECTEUR-DIRECT-STALKER-F5: on a phone, the whole
-                 screen (‹, the channel's name), then the mini; on the PC,
-                 the mini once Direct is left (4b-1): the panel's programme. -->
+                 screen (‹, the channel's name), then the mini; nothing on
+                 the PC. -->
             <div
                 class="video-player"
                 [appLivePlayerPhone]="streamUrl()"
                 [livePlayerTitle]="activePlaybackTitle()"
-                [livePlayerProgramme]="liveEpgPanelSummary()"
-                [livePlayerEpgOffset]="epgOffsetMinutes()"
                 (livePlayerClosed)="stopPhonePlayback()"
             >
                 <app-web-player-view

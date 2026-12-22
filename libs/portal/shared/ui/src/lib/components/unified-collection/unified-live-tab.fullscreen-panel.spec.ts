@@ -149,6 +149,8 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
             const webPlayer = fixture.debugElement.query(
                 By.directive(StubWebPlayerViewComponent)
             ).componentInstance as StubWebPlayerViewComponent;
+            // C318 c: ArtPlayer gone, DASH plays in HTML5 whatever the choice.
+            expect(webPlayer.playerOverride()).toBe(VideoPlayer.Html5Player);
             expect(webPlayer.playback()?.drm).toEqual(drm);
             expect(player()).toBe(configuredPlayer);
         }

@@ -10,6 +10,7 @@ import {
     OPEN_COLLECTION_DETAIL_STATE_KEY,
     ScopeToggleService,
     UnifiedCollectionItem,
+    WorkspaceViewCommandService,
 } from '@iptvnator/portal/shared/util';
 import {
     StreamResolverService,
@@ -55,6 +56,10 @@ describe('collection detail handoff loading', () => {
                 {
                     provide: ScopeToggleService,
                     useValue: { getScope: () => signal('all') },
+                },
+                {
+                    provide: WorkspaceViewCommandService,
+                    useValue: { registerCommand: () => () => undefined },
                 },
                 {
                     provide: UnifiedFavoritesDataService,

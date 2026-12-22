@@ -6,11 +6,12 @@ import {
     input,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
 /**
- * Green or red for a sync state: the dot below and the phone's own
+ * Green or red for a sync state: the PC's badge below and the phone's dot
  * (settings-server-section, C474 A) read the same lists.
  */
 export function syncStateTone(state: string): 'success' | 'error' | null {
@@ -86,28 +87,26 @@ function formatIn(
 @Component({
     selector: 'app-settings-sync-status',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [TranslateModule],
+    imports: [MatIconModule, TranslateModule],
     template: `
-        <div
-            class="sync-status"
-            [class.sync-status--success]="tone() === 'success'"
-            [class.sync-status--error]="tone() === 'error'"
-        >
-            <span class="sync-status__dot" aria-hidden="true"></span>
-            <span class="sync-status__body">
-                <span class="sync-status__name" role="status">
-                    <span [attr.data-test-id]="testId()">{{
-                        stateKey() | translate
-                    }}</span>
-                </span>
-                @if (moment(); as last) {
-                    <time
-                        class="sync-status__time"
-                        [attr.datetime]="last.iso"
-                        >{{ last.key | translate: { time: last.time } }}</time
-                    >
-                }
+        <div class="sync-summary">
+            <span
+                class="sync-status"
+                [class.sync-status--success]="success()"
+                [class.sync-status--error]="error()"
+                role="status"
+            >
+                <mat-icon aria-hidden="true" [svgIcon]="icon()" />
+                <span [attr.data-test-id]="testId()">{{
+                    stateKey() | translate
+                }}</span>
             </span>
+            @if (formattedTime(); as time) {
+                <span class="sync-time">
+                    {{ 'SOURCE_SYNC.LAST_SYNC' | translate }}
+                    <time [attr.datetime]="isoTime()">{{ time }}</time>
+                </span>
+            }
         </div>
     `,
     styleUrl: './settings-sync-status.component.scss',
@@ -124,16 +123,28 @@ export class SettingsSyncStatusComponent {
             initialValue: this.translate.currentLang || 'en',
         }
     );
-    readonly tone = computed(() => syncStateTone(this.state()));
-    /** « à jour à 03:20 », as under « Relié à ton PC »; none without a date. */
-    readonly moment = computed(() => {
+    readonly success = computed(
+        () => syncStateTone(this.state()) === 'success'
+    );
+    readonly error = computed(() => syncStateTone(this.state()) === 'error');
+    readonly icon = computed(() => {
+        if (this.success()) return 'check_circle';
+        if (this.error()) return 'error_outline';
+        return this.state() === 'stopped' ? 'remove_circle_outline' : 'sync';
+    });
+    readonly isoTime = computed(() => {
         const value = this.lastSync();
         const timestamp = value instanceof Date ? value.getTime() : value;
         return timestamp !== null && Number.isFinite(timestamp)
-            ? {
-                  iso: new Date(timestamp).toISOString(),
-                  ...formatSyncMoment(timestamp, this.language()),
-              }
+            ? new Date(timestamp).toISOString()
             : null;
     });
+    readonly formattedTime = computed(() =>
+        this.isoTime()
+            ? formatSyncTime(
+                  new Date(this.isoTime()!).getTime(),
+                  this.language()
+              )
+            : null
+    );
 }

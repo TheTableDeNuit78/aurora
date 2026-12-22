@@ -13,7 +13,6 @@ import {
 import {
     CONNECTION_KEY,
     DISABLED_KEY,
-    isSourceBackendRequest,
     prepareSourceConnection,
     sourceConnection,
     sourceProfileName,
@@ -156,30 +155,15 @@ describe('source server selection and authorization', () => {
         }
     });
 
-    // C572 A (Hugo, 18 Dec 2026 at 13:47): the desktop app reads its own base,
-    // whatever its storage or its page's address says.
-    it('never links the desktop app to a server', async () => {
-        const saved = { apiUrl: 'https://nas.test/api', instanceId: 'nas' };
-        localStorage.setItem(CONNECTION_KEY, JSON.stringify(saved));
+    it('uses an isolated recovery namespace when native connection reads fail', async () => {
+        window.electron = {
+            sourceSyncConnection: () => {
+                throw new Error('unreadable');
+            },
+        } as never;
         await prepareSourceConnection();
-        expect(sourceConnection()).toEqual(saved);
-
-        window.electron = {} as typeof window.electron;
-        const probe = jest.fn();
-        globalThis.fetch = probe;
-        for (const raw of [JSON.stringify(saved), '{broken', null]) {
-            if (raw) localStorage.setItem(CONNECTION_KEY, raw);
-            else localStorage.removeItem(CONNECTION_KEY);
-            await prepareSourceConnection('https://nas.test/api');
-            expect(sourceConnection()).toBeNull();
-            expect(sourceConnectionReadFailed()).toBe(false);
-            expect(sourceProfileName()).toBe('iptvnator');
-            expect(
-                isSourceBackendRequest('https://nas.test/api/v1/sources')
-            ).toBe(false);
-            expect(localStorage.getItem(CONNECTION_KEY)).toBe(raw);
-        }
-        expect(probe).not.toHaveBeenCalled();
+        expect(sourceConnectionReadFailed()).toBe(true);
+        expect(sourceProfileName()).toBe('iptvnator-recovery');
     });
 
     it('does not accept an identity proof started before a newer outage', async () => {

@@ -2,6 +2,7 @@ import {
     getXtreamContentRoute,
     PlaylistMeta,
     PlaybackPositionData,
+    PortalActivityType,
     PortalAddedItem,
     PortalFavoriteItem,
     PortalRecentItem,
@@ -28,6 +29,22 @@ import {
  */
 
 export type DashboardContentKind = 'all' | 'channels' | 'vod' | 'series';
+
+export function isTypeInKind(
+    type: PortalActivityType,
+    kind: DashboardContentKind
+): boolean {
+    if (kind === 'all') {
+        return true;
+    }
+    if (kind === 'channels') {
+        return type === 'live';
+    }
+    if (kind === 'vod') {
+        return type === 'movie';
+    }
+    return type === 'series';
+}
 
 /**
  * The router link that opens a source.

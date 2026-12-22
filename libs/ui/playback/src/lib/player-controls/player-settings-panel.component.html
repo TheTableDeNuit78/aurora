@@ -27,6 +27,10 @@
             data-test-id="player-settings-audio"
         >
             <h3 class="player-settings__heading" [id]="headingId('audio')">
+                <span
+                    class="player-settings__dot player-settings__dot--cyan"
+                    aria-hidden="true"
+                ></span>
                 {{ 'EMBEDDED_MPV.PLAYER.AUDIO_TRACKS' | translate }}
             </h3>
             <div
@@ -62,6 +66,10 @@
             data-test-id="player-settings-subtitles"
         >
             <h3 class="player-settings__heading" [id]="headingId('subtitles')">
+                <span
+                    class="player-settings__dot player-settings__dot--cyan"
+                    aria-hidden="true"
+                ></span>
                 {{ 'EMBEDDED_MPV.PLAYER.SUBTITLES' | translate }}
             </h3>
             @if (state().subtitleTracks.length > 0) {
@@ -409,6 +417,10 @@
             data-test-id="player-settings-quality"
         >
             <h3 class="player-settings__heading" [id]="headingId('quality')">
+                <span
+                    class="player-settings__dot player-settings__dot--violet"
+                    aria-hidden="true"
+                ></span>
                 {{ 'EMBEDDED_MPV.PLAYER.QUALITY' | translate }}
             </h3>
             <div
@@ -460,6 +472,10 @@
             data-test-id="player-settings-speed"
         >
             <h3 class="player-settings__heading" [id]="headingId('speed')">
+                <span
+                    class="player-settings__dot player-settings__dot--violet"
+                    aria-hidden="true"
+                ></span>
                 {{ 'EMBEDDED_MPV.PLAYER.PLAYBACK_SPEED' | translate }}
             </h3>
             <div
@@ -497,6 +513,10 @@
             data-test-id="player-settings-aspect"
         >
             <h3 class="player-settings__heading" [id]="headingId('aspect')">
+                <span
+                    class="player-settings__dot player-settings__dot--neutral"
+                    aria-hidden="true"
+                ></span>
                 {{ 'EMBEDDED_MPV.PLAYER.ASPECT_RATIO' | translate }}
             </h3>
             <div

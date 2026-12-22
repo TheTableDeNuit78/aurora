@@ -60,12 +60,6 @@ export class LiveLayoutSidebarStateService {
         Exclude<LiveSidebarState, 'collapsed'>
     >;
 
-    /**
-     * The surface whose page has no channel list for now (an M3U playlist
-     * showing its tiles): nothing to hide nor to bring back. Told by the page.
-     */
-    readonly withoutList = signal<LiveSidebarSurface | null>(null);
-
     constructor() {
         forgetLegacyLiveSidebarState();
         this.states = bySurface((surface) =>

@@ -56,7 +56,10 @@ import {
     mountServerStorage,
 } from './storage/mount-server-storage';
 import type { ServerStorage } from './storage/server-storage';
-export type { WebBackendHttpClient } from './validated-http-client';
+export type {
+    WebBackendHttpClient,
+    WebBackendHttpGetOptions,
+} from './validated-http-client';
 import { mountTmdbProxy } from './tmdb-proxy/tmdb-proxy-router';
 
 interface PlaylistParseError {
@@ -93,11 +96,6 @@ export interface WebBackendAppOptions {
     readonly tmdbKey?: () => string | null;
     /** C407 D: the PC's own stops, sent by the PC (memory only), for its phone. */
     readonly pcStops?: () => readonly AuroraElsewhereStop[];
-    /**
-     * 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2): what the PC reads
-     * now, sent with its stops, for its phone's « Compte plein ».
-     */
-    readonly pcPlaying?: () => readonly string[];
 }
 
 export function createWebBackendApp(
@@ -171,7 +169,6 @@ export function createWebBackendApp(
         maxDocumentBytes:
             options.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES,
         pcStops: options.pcStops,
-        pcPlaying: options.pcPlaying,
     });
     // After the storage: under its access guard when there is a code.
     mountTmdbProxy(app, corsMiddleware, {
@@ -379,9 +376,10 @@ export function createWebBackendApp(
                     error instanceof ProviderRequestError ? error : null;
                 res.json({
                     connectionFailure: wrapped?.policyError
-                        ? { kind: 'connection' }
+                        ? { kind: 'connection', canTryHttp: false }
                         : describeXtreamConnectionFailure(
-                              wrapped?.cause ?? error
+                              wrapped?.cause ?? error,
+                              wrapped?.initialResponded ?? true
                           ),
                 });
             } else {

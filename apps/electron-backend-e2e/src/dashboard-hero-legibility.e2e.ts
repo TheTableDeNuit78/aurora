@@ -5,7 +5,6 @@ import {
     addXtreamPortal,
     clickCategoryByNameExact,
     clickFirstGridListCard,
-    clickGridListCardByTitle,
     closeElectronApp,
     defaultXtreamPassword,
     defaultXtreamUsername,
@@ -23,7 +22,7 @@ import {
     fetchXtreamVodFixture,
     getXtreamTitle,
 } from './portal-mock-fixtures';
-import { measureBackdropTextContrast } from './theme-contrast';
+import { applyTheme, measureBackdropTextContrast } from './theme-contrast';
 import {
     addCurrentDetailToFavorites,
     goBackFromDetail,
@@ -31,16 +30,15 @@ import {
 } from './dashboard-e2e-flows';
 
 // ---------------------------------------------------------------------------
-// The dashboard hero's text must stay legible over any artwork, in Aurora
-// (the only theme) and in the narrow layout where the slide spans the whole width.
+// The dashboard hero's text must stay legible over any artwork, in both
+// themes and in the narrow layout where the slide spans the whole width.
 // Every mock image is replaced by a black-and-white checkerboard, the worst
-// case for Aurora's scrim; series images fail, so the favourited
+// case for either theme's scrim; series images fail, so the favourited
 // series falls back to the generated gradient. Each slide kind (16:9
 // backdrop, blurred poster, no artwork) is measured from the screen at a
-// wide and a narrow content width: the poster and no-artwork kinds while the
-// wide images do not fill every place, then the 16:9 one, once five films
-// have one (Hugo's choice C529 B, 12 Dec 2026 at 13:35; never a poster
-// beside a wide image: 17 Nov 2026 at 22:12). One exception, Hugo's choice
+// wide and a narrow content width: the poster and no-artwork kinds while no
+// title has a wide image, then the 16:9 one, which then fills the showcase
+// alone (Hugo, 17 Nov 2026 at 22:12). One exception, Hugo's choice
 // C45 B (17 Nov 2026 at 17:40, « pour la vitrine tu fais comme l'ancie
 // projet »): the title over a 16:9 image has no shade behind it, as in the
 // old Aurora; there its two shadows are checked instead of the ratio.
@@ -113,40 +111,6 @@ async function slideKinds(page: Page): Promise<SlideKind[]> {
                 : 'backdrop';
         })
     );
-}
-
-/**
- * A showcase with both kinds to measure: films (posters) and series (no
- * artwork). Its five titles are drawn by lot among the newest films and
- * series, once per launch (`dashboard-hero-draw.ts`): now and then films
- * alone, or series alone (19 Dec 2026, five films). A reload is a launch: it
- * draws again, and puts the titles just shown last. Anything else than one
- * kind alone is a defect, and so is one kind alone four times in a row.
- */
-async function drawFilmsAndSeries(
-    page: Page,
-    results: string[]
-): Promise<void> {
-    const kinds = async () => [...new Set(await slideKinds(page))].sort();
-    for (let draw = 1; ; draw++) {
-        try {
-            await expect
-                .poll(kinds, { timeout: 20_000 })
-                .toEqual(['fallback', 'poster']);
-            return;
-        } catch (error) {
-            const drawn = await kinds();
-            results.push(`draw ${draw}: ${drawn.join(', ')} alone`);
-            if (draw === 4 || drawn.length !== 1) {
-                throw error;
-            }
-        }
-        await page.reload();
-        await goToDashboard(page);
-        await expect(page.getByTestId('dashboard-hero')).toBeVisible({
-            timeout: 20_000,
-        });
-    }
 }
 
 async function showSlide(page: Page, index: number): Promise<Locator> {
@@ -405,7 +369,7 @@ async function expectTitleShadows(title: Locator, name: string): Promise<void> {
     }
 }
 
-/** Every slide's text, in Aurora and at both widths, measured from the
+/** Every slide's text, in both themes and at both widths, measured from the
  * screen; a poster slide's poster is checked whole beside the text. */
 async function measureEverySlide(
     page: Page,
@@ -413,47 +377,55 @@ async function measureEverySlide(
     results: string[],
     testInfo: TestInfo
 ): Promise<void> {
-    for (const [layout, width] of Object.entries(widths)) {
-        await page.setViewportSize({ width, height: 800 });
-        // The narrow layout is the dashboard container's ≤720px query,
-        // not the window width.
-        const narrow = await page
-            .getByTestId('dashboard-hero-slide')
-            .evaluate(
-                (content) => getComputedStyle(content).maxWidth === 'none'
-            );
-        expect(narrow).toBe(layout === 'narrow');
-        for (const [index, kind] of kinds.entries()) {
-            const slide = await showSlide(page, index);
-            await enrichSlide(slide);
-            await page.mouse.move(1, 1);
-            if (kind === 'poster') {
-                await expectWholePoster(page, slide, narrow);
-            }
-            const name = `aurora-${layout}-${kind}`;
-            const shot = testInfo.outputPath(`hero-${name}.png`);
-            await page.getByTestId('dashboard-hero').screenshot({ path: shot });
-            await testInfo.attach(name, {
-                path: shot,
-                contentType: 'image/png',
-            });
-            for (const [part, texts] of Object.entries(slideTexts(slide))) {
-                for (const text of await texts.all()) {
-                    const ratio = await measureBackdropTextContrast(page, text);
-                    results.push(`${name} ${part} ${ratio.toFixed(2)}`);
-                    if (kind === 'backdrop' && part === 'title') {
-                        // The old Aurora's showcase (Hugo's choice C45
-                        // B, 17 Nov 2026 at 17:40): no shade behind the
-                        // title over a 16:9 image, which holds by its
-                        // double shadow alone. A white square under it
-                        // leaves pixels the shadow never covers, as the
-                        // choice said; the ratio stays in the results.
-                        await expectTitleShadows(text, name);
-                        continue;
+    for (const theme of ['light', 'dark'] as const) {
+        await applyTheme(page, theme);
+        for (const [layout, width] of Object.entries(widths)) {
+            await page.setViewportSize({ width, height: 800 });
+            // The narrow layout is the dashboard container's ≤720px query,
+            // not the window width.
+            const narrow = await page
+                .getByTestId('dashboard-hero-slide')
+                .evaluate(
+                    (content) => getComputedStyle(content).maxWidth === 'none'
+                );
+            expect(narrow).toBe(layout === 'narrow');
+            for (const [index, kind] of kinds.entries()) {
+                const slide = await showSlide(page, index);
+                await enrichSlide(slide);
+                await page.mouse.move(1, 1);
+                if (kind === 'poster') {
+                    await expectWholePoster(page, slide, narrow);
+                }
+                const name = `${theme}-${layout}-${kind}`;
+                const shot = testInfo.outputPath(`hero-${name}.png`);
+                await page
+                    .getByTestId('dashboard-hero')
+                    .screenshot({ path: shot });
+                await testInfo.attach(name, {
+                    path: shot,
+                    contentType: 'image/png',
+                });
+                for (const [part, texts] of Object.entries(slideTexts(slide))) {
+                    for (const text of await texts.all()) {
+                        const ratio = await measureBackdropTextContrast(
+                            page,
+                            text
+                        );
+                        results.push(`${name} ${part} ${ratio.toFixed(2)}`);
+                        if (kind === 'backdrop' && part === 'title') {
+                            // The old Aurora's showcase (Hugo's choice C45
+                            // B, 17 Nov 2026 at 17:40): no shade behind the
+                            // title over a 16:9 image, which holds by its
+                            // double shadow alone. A white square under it
+                            // leaves pixels the shadow never covers, as the
+                            // choice said; the ratio stays in the results.
+                            await expectTitleShadows(text, name);
+                            continue;
+                        }
+                        expect
+                            .soft(ratio, `${name} ${part}`)
+                            .toBeGreaterThanOrEqual(minimumContrast);
                     }
-                    expect
-                        .soft(ratio, `${name} ${part}`)
-                        .toBeGreaterThanOrEqual(minimumContrast);
                 }
             }
         }
@@ -465,7 +437,7 @@ function slideTexts(slide: Locator): Record<string, Locator> {
         // The plate: its badge, then the framed language and the technical
         // line (Hugo's choice C51 A, 17 Nov 2026).
         eyebrow: slide.locator(
-            '.hero__eyebrow > span, .hero__language, .hero__technical'
+            '.hero__eyebrow > span:not(.hero__eyebrow-sep), .hero__language, .hero__technical'
         ),
         title: slide.locator('.hero__title'),
         pill: slide.locator('.hero__pill'),
@@ -475,11 +447,11 @@ function slideTexts(slide: Locator): Record<string, Locator> {
 }
 
 test.describe('Dashboard hero legibility', () => {
-    test('keeps slide text at 4.5:1 over any artwork in Aurora at both widths', async ({
+    test('keeps slide text at 4.5:1 over any artwork in both themes and widths', async ({
         dataDir,
         request,
     }, testInfo) => {
-        test.setTimeout(300_000);
+        test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
         const live = await fetchXtreamLiveFixture(request, xtreamCredentials);
         const vod = await fetchXtreamVodFixture(request, xtreamCredentials);
@@ -521,7 +493,11 @@ test.describe('Dashboard hero legibility', () => {
             // showcase keeps the posters (whole, beside the text) and the
             // generated stage rather than vanish. The favourite channel never
             // features.
-            await drawFilmsAndSeries(page, results);
+            await expect
+                .poll(async () => [...new Set(await slideKinds(page))].sort(), {
+                    timeout: 20_000,
+                })
+                .toEqual(['fallback', 'poster']);
 
             // One stable page heading; the rotating slide title is an h2.
             await expect(page.locator('h1')).toHaveCount(1);
@@ -558,59 +534,34 @@ test.describe('Dashboard hero legibility', () => {
             await expect(pause).toHaveAttribute('aria-pressed', 'false');
             await expectStableRotation(page, 'narrow enriched', results);
 
-            // Backdrop slides: favouriting from the detail page stores the
-            // movie's 16:9 backdrop. The posters stay until the wide images
-            // fill every place (Hugo's choice C529 B, 12 Dec 2026 at 13:35),
-            // and never a poster beside a wide image (17 Nov 2026 at 22:12:
-            // « il y a certaines affiches où ils sont en vertical. Et du
-            // coup, ils prennent pas toute la vitrine »): one film keeps the
-            // posters, five fill the showcase with wide images alone.
+            // Backdrop slide: favouriting from the detail page stores the
+            // movie's 16:9 backdrop. Once one title has a wide image, the
+            // posters leave the showcase (Hugo, 17 Nov 2026 at 22:12: « il y
+            // a certaines affiches où ils sont en vertical. Et du coup, ils
+            // prennent pas toute la vitrine »): the film fills it alone,
+            // ahead of its own poster-only recently-added row.
             await page.setViewportSize({ width: widths.wide, height: 800 });
-            const places = (await slideKinds(page)).length;
-            expect(vod.items.length).toBeGreaterThanOrEqual(5);
-            for (const [index, film] of vod.items.slice(0, 5).entries()) {
-                await page
-                    .getByRole('link', { name: 'Movies', exact: true })
-                    .click();
-                await clickCategoryByNameExact(page, vod.categoryName);
-                await clickGridListCardByTitle(page, getXtreamTitle(film));
-                // Favorite is available before optional provider details
-                // arrive. This fixture needs a real backdrop, rather than the
-                // initial catalog poster.
-                await expect(
-                    page.locator(
-                        'app-content-hero .hero__backdrop:not(.hero__backdrop--blurred) .hero__backdrop-image'
-                    )
-                ).toBeVisible();
-                await addCurrentDetailToFavorites(page);
-                await goBackFromDetail(page);
-                if (index === 0) {
-                    await goToDashboard(page);
-                    // Five readings over two seconds: one wide image among
-                    // the posters never turns the showcase to it alone.
-                    for (let reading = 0; reading < 5; reading++) {
-                        const kinds = await slideKinds(page);
-                        expect(
-                            kinds,
-                            `one film, reading ${reading}`
-                        ).toHaveLength(places);
-                        expect(kinds).not.toContain('backdrop');
-                        await page.waitForTimeout(500);
-                    }
-                }
-            }
+            await page
+                .getByRole('link', { name: 'Movies', exact: true })
+                .click();
+            await clickCategoryByNameExact(page, vod.categoryName);
+            await clickFirstGridListCard(page);
+            // Favorite is available before optional provider details arrive.
+            // This fixture needs a real backdrop, rather than the initial
+            // catalog poster.
+            await expect(
+                page.locator(
+                    'app-content-hero .hero__backdrop:not(.hero__backdrop--blurred) .hero__backdrop-image'
+                )
+            ).toBeVisible();
+            await addCurrentDetailToFavorites(page);
             await goToDashboard(page);
             await expect
                 .poll(() => slideKinds(page), { timeout: 20_000 })
-                .toEqual(Array(5).fill('backdrop'));
+                .toEqual(['backdrop']);
             await expect(page.locator('.hero__backdrop--poster')).toHaveCount(
                 0
             );
-            // Still while measured: the showcase turns again on its return.
-            if ((await pause.getAttribute('aria-pressed')) !== 'true') {
-                await pause.click();
-            }
-            await expect(pause).toHaveAttribute('aria-pressed', 'true');
             await measureEverySlide(page, ['backdrop'], results, testInfo);
         } finally {
             const report = testInfo.outputPath('contrast.txt');

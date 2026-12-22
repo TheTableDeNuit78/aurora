@@ -52,6 +52,7 @@
         [providerSilent]="providerSilent()"
         [pending]="recoveryPending()"
         (retryRequested)="retryPlayback()"
+        (playerRequested)="requestRecommendedPlayer($event)"
         (alternativeSourceRequested)="alternativeSourceRequested.emit($event)"
         (sourceCheckRequested)="sourceCheckRequested.emit($event)"
     />

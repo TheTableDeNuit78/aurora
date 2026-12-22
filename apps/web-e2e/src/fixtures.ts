@@ -1,19 +1,11 @@
 import {
     test as base,
     expect,
-    type APIRequestContext,
-    type Browser,
     type BrowserContext,
     type Page,
-    type TestInfo,
 } from '@playwright/test';
-import { direLesFichiersPerdus } from './lost-stylesheets';
-import { reprendreLesRefusDuNavigateur } from './refused-navigation';
-import { attendreApresNavigation } from './startup-wait';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { releaseRoutesInFlight } from './routes-in-flight';
-import { retryTransportResets } from './transport-retries';
 
 function safeArtifactName(value: string): string {
     return value
@@ -42,49 +34,12 @@ export function startInEnglish(): void {
     }
 }
 
-/** The running test's info; nothing outside a test. */
-function currentTestInfo(): TestInfo | undefined {
-    try {
-        return base.info();
-    } catch {
-        return undefined;
-    }
-}
-
-/**
- * A test's own calls to the shared servers (`request`, and `page.request`,
- * which is its context's) retry a connection reset where that is safe: see
- * `retryTransportResets`. Every page of `browser`, a test's own contexts
- * included, retries a `goto` the local server refused, and says so: see
- * `reprendreLesRefusDuNavigateur`.
- */
-export const test = base.extend<
-    {
-        context: BrowserContext;
-        page: Page;
-        request: APIRequestContext;
-    },
-    { browser: Browser }
->({
-    browser: [
-        async ({ browser }, use) => {
-            reprendreLesRefusDuNavigateur(browser, currentTestInfo);
-            await use(browser);
-        },
-        { scope: 'worker' },
-    ],
+export const test = base.extend<{ context: BrowserContext; page: Page }>({
     context: async ({ context }, use) => {
         await context.addInitScript(startInEnglish);
-        retryTransportResets(context.request);
         await use(context);
-        await releaseRoutesInFlight(context);
-    },
-    request: async ({ request }, use) => {
-        await use(retryTransportResets(request));
     },
     page: async ({ page }, use, testInfo) => {
-        direLesFichiersPerdus(page, testInfo);
-        attendreApresNavigation(page, testInfo);
         if (process.env['IPTVNATOR_E2E_V8_COVERAGE'] !== '1') {
             await use(page);
             return;

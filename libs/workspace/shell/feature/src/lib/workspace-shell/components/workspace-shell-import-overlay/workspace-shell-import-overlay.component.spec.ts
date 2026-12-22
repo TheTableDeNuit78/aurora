@@ -6,14 +6,21 @@ import {
 } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
+import { of } from 'rxjs';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { WorkspaceModalCoverService } from '@iptvnator/workspace/shell/util';
 import { WorkspaceShellXtreamImportService } from '../../services/workspace-shell-xtream-import.service';
 import { WorkspaceShellImportOverlayComponent } from './workspace-shell-import-overlay.component';
 
 class MockWorkspaceShellXtreamImportService {
+    readonly xtreamImportSourceLabel = signal('');
+    readonly xtreamImportPhaseTone = signal<'remote' | 'local' | null>(null);
+    readonly xtreamImportTitleLabel = signal('Import title');
     readonly xtreamImportPhaseLabel = signal('');
+    readonly xtreamImportDetailLabel = signal('');
+    readonly xtreamImportProgressLabel = signal('');
+    readonly xtreamActiveImportCount = signal(0);
+    readonly xtreamActiveItemsToImport = signal(0);
     readonly canCancelXtreamImport = signal(false);
     readonly isCancellingXtreamImport = signal(false);
     // Aurora's loading screen (proposal N2).
@@ -56,14 +63,9 @@ describe('WorkspaceShellImportOverlayComponent', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        // Like the real service: these only fire when the
-                        // language or its translations change. `of(null)`
-                        // fired at once, the TranslatePipe read `null.lang`,
-                        // and RxJS threw it later from a timer, into
-                        // whichever case ran next (3O-MELANGE).
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: of(null),
+                        onTranslationChange: of(null),
+                        onDefaultLangChange: of(null),
                         currentLang: 'en',
                         defaultLang: 'en',
                     },
@@ -77,7 +79,81 @@ describe('WorkspaceShellImportOverlayComponent', () => {
         await configure();
     });
 
-    it("shows Aurora's loading screen while the service asks, and nothing else", async () => {
+    it('renders the title label', () => {
+        const fixture = TestBed.createComponent(
+            WorkspaceShellImportOverlayComponent
+        );
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector(
+                '.workspace-loading-overlay__card h3'
+            ).textContent
+        ).toContain('Import title');
+    });
+
+    it('renders the progress copy when the service exposes one', () => {
+        importService.xtreamImportProgressLabel.set(
+            'Movies imported: 20 / 12,323'
+        );
+
+        const fixture = TestBed.createComponent(
+            WorkspaceShellImportOverlayComponent
+        );
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector(
+                '.workspace-loading-overlay__progress-copy'
+            )?.textContent
+        ).toContain('Movies imported: 20 / 12,323');
+    });
+
+    it('renders a determinate progress bar when current and total are non-zero', () => {
+        importService.xtreamActiveImportCount.set(20);
+        importService.xtreamActiveItemsToImport.set(100);
+
+        const fixture = TestBed.createComponent(
+            WorkspaceShellImportOverlayComponent
+        );
+        fixture.detectChanges();
+
+        const progress =
+            fixture.nativeElement.querySelector('mat-progress-bar');
+        expect(progress).not.toBeNull();
+        expect(progress.getAttribute('mode')).toBe('determinate');
+    });
+
+    it('renders an indeterminate progress bar when totals are unknown', () => {
+        const fixture = TestBed.createComponent(
+            WorkspaceShellImportOverlayComponent
+        );
+        fixture.detectChanges();
+
+        const progress =
+            fixture.nativeElement.querySelector('mat-progress-bar');
+        expect(progress.getAttribute('mode')).toBe('indeterminate');
+    });
+
+    it('toggles the remote badge modifier when phase tone is remote', () => {
+        importService.xtreamImportSourceLabel.set('REMOTE');
+        importService.xtreamImportPhaseTone.set('remote');
+
+        const fixture = TestBed.createComponent(
+            WorkspaceShellImportOverlayComponent
+        );
+        fixture.detectChanges();
+
+        const badge = fixture.nativeElement.querySelector(
+            '.workspace-loading-overlay__badge'
+        );
+        expect(badge).not.toBeNull();
+        expect(
+            badge.classList.contains('workspace-loading-overlay__badge--remote')
+        ).toBe(true);
+    });
+
+    it("shows Aurora's loading screen instead of the card when the service asks", async () => {
         importService.showAuroraLoadingScreen.set(true);
 
         const fixture = TestBed.createComponent(
@@ -92,10 +168,20 @@ describe('WorkspaceShellImportOverlayComponent', () => {
                 '[data-test-id="aurora-loading-screen"]'
             )
         ).not.toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('.workspace-loading-overlay')
+        ).toBeNull();
 
         importService.showAuroraLoadingScreen.set(false);
         fixture.detectChanges();
-        expect(fixture.nativeElement.children.length).toBe(0);
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-test-id="aurora-loading-screen"]'
+            )
+        ).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('.workspace-loading-overlay')
+        ).not.toBeNull();
     });
 
     it("covers the app with a plain backdrop while the loading screen's chunk loads", async () => {
@@ -113,6 +199,9 @@ describe('WorkspaceShellImportOverlayComponent', () => {
         ) as HTMLElement | null;
         expect(placeholder).not.toBeNull();
         expect(placeholder?.getAttribute('aria-hidden')).toBe('true');
+        expect(
+            fixture.nativeElement.querySelector('.workspace-loading-overlay')
+        ).toBeNull();
 
         await block.render(DeferBlockState.Complete);
         expect(
@@ -160,5 +249,21 @@ describe('WorkspaceShellImportOverlayComponent', () => {
 
         fixture.destroy();
         expect(cover.held()).toBe(false);
+    });
+
+    it('forwards cancel clicks to the import service', () => {
+        importService.canCancelXtreamImport.set(true);
+
+        const fixture = TestBed.createComponent(
+            WorkspaceShellImportOverlayComponent
+        );
+        fixture.detectChanges();
+
+        const button = fixture.nativeElement.querySelector(
+            '.workspace-loading-overlay__action'
+        ) as HTMLButtonElement;
+        button.click();
+
+        expect(importService.cancelXtreamImport).toHaveBeenCalledTimes(1);
     });
 });

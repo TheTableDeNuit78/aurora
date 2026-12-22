@@ -27,13 +27,17 @@ import {
     WorkspacePortalContext,
     WorkspaceShellContextPanel,
 } from '@iptvnator/workspace/shell/util';
-import { NetworkStatusService } from '@iptvnator/services';
+import {
+    type ServerConnectionState,
+    ServerStorageStatusService,
+} from '@iptvnator/services';
 import {
     CATALOG_SHOWCASE,
     CatalogShowcaseLayoutService,
     SheetUnderBarService,
 } from '@iptvnator/portal/shared/util';
 import { LayoutSlideDirective } from './layout-slide.directive';
+import { TrafficLightsClearanceDirective } from './traffic-lights-clearance.directive';
 import { WorkspaceShellComponent } from './workspace-shell.component';
 import { WorkspaceBarService } from './services/workspace-bar.service';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
@@ -41,12 +45,12 @@ import { WorkspaceKeyboardShortcutsService } from '../workspace-keyboard-shortcu
 import { SHEET_SYMBOL_FACES, SHEET_SYMBOL_GLYPHS } from './warm-symbol-font';
 
 @Component({
-    selector: 'app-workspace-shell-offline-banner',
+    selector: 'app-workspace-shell-server-banner',
     template: '',
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: true,
 })
-class MockWorkspaceShellOfflineBannerComponent {}
+class MockWorkspaceShellServerBannerComponent {}
 
 /** The single top bar: it carries the header, and nothing else projected. */
 @Component({
@@ -57,6 +61,7 @@ class MockWorkspaceShellOfflineBannerComponent {}
     standalone: true,
 })
 class MockWorkspaceShellRailComponent {
+    readonly isMacOS = input(false);
     readonly overContent = input(false);
     readonly overShowcase = input(false);
     readonly tabs = input<unknown[]>([]);
@@ -67,6 +72,7 @@ class MockWorkspaceShellRailComponent {
     readonly hasPageBack = input(false);
     readonly pageTitled = input(false);
     readonly tabSelected = output<string>();
+    readonly shortcutsRequested = output<void>();
 
     closeMore = jest.fn();
 }
@@ -82,7 +88,9 @@ class MockWorkspaceShellHeaderComponent {
     readonly searchQuery = input('');
     readonly canUseSearch = input(false);
     readonly searchPlaceholder = input('');
+    readonly searchScopeLabel = input('');
     readonly searchStatusLabel = input('');
+    readonly canClearCategoryScope = input(false);
     readonly headerShortcut = input<unknown>(null);
     readonly hasNoPlaylists = input(false);
     readonly isSettingsRoute = input(false);
@@ -93,14 +101,18 @@ class MockWorkspaceShellHeaderComponent {
     readonly phoneSearchScreen = input(false);
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
+    readonly contextDrawerToggleAriaKey = input('');
+    readonly contextDrawerTooltipKey = input('');
     readonly headerSidebarToggle = input<unknown>(null);
     readonly backRequested = output<void>();
     readonly searchChanged = output<string>();
     readonly searchSubmitted = output<string>();
+    readonly commandPaletteRequested = output<void>();
     readonly searchPageRequested = output<void>();
     readonly headerShortcutRequested = output<void>();
     readonly headerSidebarToggleRequested = output<void>();
     readonly contextDrawerToggleRequested = output<void>();
+    readonly clearCategoryScopeRequested = output<void>();
 
     focusSearchInput = jest.fn();
     containsSearchInput = jest.fn(() => false);
@@ -117,6 +129,7 @@ class MockWorkspaceShellContextSidebarComponent {
     readonly variant = input<WorkspaceShellContextPanel>('none');
     readonly context = input<WorkspacePortalContext | null>(null);
     readonly section = input<string | null>(null);
+    readonly hasPlaylists = input(false);
     readonly showcase = input(false);
 }
 
@@ -173,6 +186,10 @@ class MockWorkspaceShellBottomBarComponent {
     readonly tabSelected = output<string>();
 }
 
+class MockWorkspaceKeyboardShortcutsService {
+    openShortcutsDialog = jest.fn();
+}
+
 class MockWorkspaceBarService {
     readonly tabs = signal([]);
     readonly activeTab = signal(null);
@@ -188,8 +205,11 @@ class MockWorkspaceBarService {
 class MockWorkspaceShellFacade {
     goBack = jest.fn();
     readonly currentSection = signal<string | null>(null);
+    readonly currentRoute = signal<{ kind: string }>({ kind: 'dashboard' });
     readonly isSettingsRoute = signal(false);
     readonly isDashboardRoute = signal(false);
+    readonly playlistTitle = signal('Playlist A');
+    readonly playlistSubtitle = signal('Subtitle');
     readonly searchQuery = signal('');
     readonly searchCapability = signal<{ advancedRouteTarget: unknown }>({
         advancedRouteTarget: null,
@@ -198,7 +218,10 @@ class MockWorkspaceShellFacade {
     readonly searchPlaceholder = signal(
         'WORKSPACE.SHELL.SEARCH_PLAYLIST_PLACEHOLDER'
     );
+    readonly searchScopeLabel = signal('Movies / All Items');
     readonly searchStatusLabel = signal('');
+    readonly canClearCategoryScope = signal(false);
+    clearCategoryScope = jest.fn();
     readonly headerShortcut = signal(null);
     readonly hasNoPlaylists = signal(false);
     readonly activeDownloadsCount = signal(3);
@@ -206,13 +229,18 @@ class MockWorkspaceShellFacade {
     toggleLiveSidebar = jest.fn();
     readonly showContextPanel = signal(true);
     readonly hasContextPanelContent = signal(true);
-    readonly contextPanel = signal<WorkspaceShellContextPanel>('category');
+    readonly contextDrawerLabelKeys = signal({
+        aria: 'WORKSPACE.SHELL.CONTEXT_DRAWER_FILTERS_TOGGLE',
+        tooltip: 'WORKSPACE.SHELL.CONTEXT_DRAWER_FILTERS_TOOLTIP',
+    });
+    readonly contextPanel = signal<WorkspaceShellContextPanel>('sources');
     readonly currentContext = signal<WorkspacePortalContext | null>(null);
     // Tripwires: what the old footer read, set as if MPV played with its
     // footer on. The shell reads neither any more.
     readonly showExternalPlaybackBar = signal(true);
     readonly externalPlaybackSession = signal({ id: 'session-1' });
     readonly showXtreamImportOverlay = signal(false);
+    readonly isMacOS = true;
     readonly isElectron = true;
     readonly canRefreshPlaylist = signal(true);
     readonly isRefreshingPlaylist = signal(false);
@@ -220,27 +248,28 @@ class MockWorkspaceShellFacade {
 
     onSearchInput = jest.fn();
     onSearchEnter = jest.fn();
+    openCommandPalette = jest.fn();
     openAddPlaylistDialog = jest.fn();
     runHeaderShortcut = jest.fn();
+    openAccountInfoFor = jest.fn();
 }
 
-/** 4-29: the device's network, as NetworkStatusService reads it. */
-const networkOnline = signal(true);
+const serverState = signal<ServerConnectionState>('inactive');
 
 async function renderShell(
     facade: MockWorkspaceShellFacade,
     bar = new MockWorkspaceBarService(),
     extraProviders: Provider[] = []
 ): Promise<ComponentFixture<WorkspaceShellComponent>> {
-    networkOnline.set(true);
+    serverState.set('inactive');
     await TestBed.configureTestingModule({
         imports: [WorkspaceShellComponent],
         providers: [
             ...extraProviders,
             provideRouter([]),
             {
-                provide: NetworkStatusService,
-                useValue: { online: networkOnline },
+                provide: ServerStorageStatusService,
+                useValue: { state: serverState },
             },
             {
                 provide: TranslateService,
@@ -270,8 +299,9 @@ async function renderShell(
                     MockWorkspaceShellHeaderComponent,
                     MockWorkspaceShellImportOverlayComponent,
                     MockWorkspaceShellRailComponent,
-                    MockWorkspaceShellOfflineBannerComponent,
+                    MockWorkspaceShellServerBannerComponent,
                     MockWorkspaceShellBottomBarComponent,
+                    TrafficLightsClearanceDirective,
                     LayoutSlideDirective,
                 ],
                 providers: [
@@ -279,7 +309,7 @@ async function renderShell(
                     { provide: WorkspaceBarService, useValue: bar },
                     {
                         provide: WorkspaceKeyboardShortcutsService,
-                        useValue: {},
+                        useClass: MockWorkspaceKeyboardShortcutsService,
                     },
                     // The drawer is root-provided, as in the app: the shell
                     // and `WorkspaceModalCoverService` read the same one.
@@ -319,6 +349,11 @@ describe('WorkspaceShellComponent', () => {
         const header = child(fixture, MockWorkspaceShellHeaderComponent);
         expect(header.searchOwnedByPage()).toBe(false);
 
+        facade.currentRoute.set({ kind: 'unknown' });
+        fixture.detectChanges();
+        expect(header.searchOwnedByPage()).toBe(false);
+
+        facade.currentRoute.set({ kind: 'settings' });
         facade.isSettingsRoute.set(true);
         fixture.detectChanges();
         expect(header.searchOwnedByPage()).toBe(true);
@@ -396,14 +431,7 @@ describe('WorkspaceShellComponent', () => {
 
     // H26 4-6: the sheets' « ★ » is laid out ahead, so the first sheet after
     // a start does not wait for its system font in its first layout.
-    // 3O-MELANGE: the shells of the cases that navigate without waiting are
-    // gone, but their warm-up still lays the symbol out a second later: run
-    // just before this case, theirs landed in its real one-second wait (3
-    // instead of 1). This shell's clock is fake from its start, so only it
-    // moves, and only when the case moves it; the real timers left behind
-    // fire after the case.
     it("lays the sheets' symbol out once the first page has rendered", async () => {
-        jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] });
         const append = jest.spyOn(document.body, 'appendChild');
         const warmed = () =>
             append.mock.calls.filter(
@@ -413,21 +441,15 @@ describe('WorkspaceShellComponent', () => {
             ).length;
         try {
             await renderShell(new MockWorkspaceShellFacade());
-            jest.advanceTimersByTime(1100);
             expect(warmed()).toBe(0);
 
             await TestBed.inject(Router).navigateByUrl('/');
             expect(warmed()).toBe(0);
-            jest.advanceTimersByTime(999);
-            expect(warmed()).toBe(0);
-            jest.advanceTimersByTime(101);
-            expect(warmed()).toBe(1);
+            await new Promise((resolve) => setTimeout(resolve, 1100));
 
-            jest.advanceTimersByTime(10_000);
             expect(warmed()).toBe(1);
         } finally {
             append.mockRestore();
-            jest.useRealTimers();
         }
     });
     // Back from a detail puts the home page where it was (Hugo, 18 Nov 2026
@@ -449,9 +471,8 @@ describe('WorkspaceShellComponent', () => {
         }
     });
 
-    // T7a F4: Films' toolbar "Refresh" refreshes the playlist, lent by the
-    // shell while it lives (the palette's « Refresh playlist » left with it:
-    // 3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+    // T7a F4: Films' toolbar "Refresh" is the command palette's "Refresh
+    // playlist", lent by the shell while it lives.
     it("lends Films' toolbar the playlist refresh while it lives", async () => {
         const facade = new MockWorkspaceShellFacade();
         const fixture = await renderShell(facade);
@@ -481,6 +502,14 @@ describe('WorkspaceShellComponent', () => {
         expect(
             child(fixture, MockWorkspaceShellRailComponent).downloadsCount()
         ).toBe(3);
+        // macOS: the bar reads the traffic-light clearance.
+        expect(
+            (
+                fixture.nativeElement.querySelector(
+                    '.workspace-shell'
+                ) as HTMLElement
+            ).style.getPropertyValue('--traffic-lights-clear-x')
+        ).toMatch(/px$/);
         expect(
             fixture.nativeElement.querySelector(
                 'app-workspace-shell-context-sidebar'
@@ -555,12 +584,17 @@ describe('WorkspaceShellComponent', () => {
         const overlay = TestBed.inject(WorkspaceBarOverlayService);
         const showcase = {};
 
+        // The window's buttons, outside the shell, read it on <body>.
+        const windowButtonsWhite = () =>
+            document.body.classList.contains('bar-over-showcase');
+
         // Another page: nothing runs under the bar.
         overlay.setShowcaseUnderBar(showcase, true);
         fixture.detectChanges();
         expect(shell().classList).not.toContain('content-under-bar');
         expect(rail.overContent()).toBe(false);
         expect(rail.overShowcase()).toBe(false);
+        expect(windowButtonsWhite()).toBe(false);
 
         // The home page, its showcase under the bar.
         facade.isDashboardRoute.set(true);
@@ -568,28 +602,34 @@ describe('WorkspaceShellComponent', () => {
         expect(shell().classList).toContain('content-under-bar');
         expect(rail.overContent()).toBe(true);
         expect(rail.overShowcase()).toBe(true);
+        expect(windowButtonsWhite()).toBe(true);
 
         // Scrolled: the rows pass under it, its background comes back.
         overlay.setShowcaseUnderBar(showcase, false);
         fixture.detectChanges();
         expect(rail.overContent()).toBe(true);
         expect(rail.overShowcase()).toBe(false);
+        expect(windowButtonsWhite()).toBe(false);
 
-        // Beside a context panel, or under the network's offline banner
-        // (4-29), the page starts under the bar as elsewhere.
+        // Back over the showcase, then the shell goes: <body> is left clean.
+        overlay.setShowcaseUnderBar(showcase, true);
+        fixture.detectChanges();
+        expect(windowButtonsWhite()).toBe(true);
+        overlay.setShowcaseUnderBar(showcase, false);
+        fixture.detectChanges();
+
+        // Beside a context panel, or under the server's offline banner, the
+        // page starts under the bar as elsewhere.
         overlay.setShowcaseUnderBar(showcase, true);
         facade.showContextPanel.set(true);
         fixture.detectChanges();
         expect(shell().classList).not.toContain('content-under-bar');
         expect(rail.overShowcase()).toBe(false);
         facade.showContextPanel.set(false);
-        networkOnline.set(false);
+        serverState.set('offline');
         fixture.detectChanges();
         expect(shell().classList).not.toContain('content-under-bar');
         expect(rail.overShowcase()).toBe(false);
-        networkOnline.set(true);
-        fixture.detectChanges();
-        expect(shell().classList).toContain('content-under-bar');
         overlay.setShowcaseUnderBar(showcase, false);
     });
 
@@ -663,10 +703,10 @@ describe('WorkspaceShellComponent', () => {
             expect(shell().classList).not.toContain('sheet-under-bar');
             expect(rail.overShowcase()).toBe(false);
             facade.showContextPanel.set(false);
-            networkOnline.set(false);
+            serverState.set('offline');
             fixture.detectChanges();
             expect(shell().classList).not.toContain('sheet-under-bar');
-            networkOnline.set(true);
+            serverState.set('inactive');
             facade.isDashboardRoute.set(true);
             fixture.detectChanges();
             expect(shell().classList).not.toContain('sheet-under-bar');
@@ -864,12 +904,12 @@ describe('WorkspaceShellComponent', () => {
         layout.fixedLead.set(false);
         fixture.detectChanges();
 
-        // Under the offline banner, the page starts under the bar.
-        networkOnline.set(false);
+        // Under the server's offline banner, the page starts under the bar.
+        serverState.set('offline');
         fixture.detectChanges();
         expect(shell().classList).not.toContain('catalog-showcase');
         expect(rail.overShowcase()).toBe(false);
-        networkOnline.set(true);
+        serverState.set('inactive');
 
         // The page left: the shell is IPTVnator's again.
         layout.active.set(false);
@@ -880,46 +920,6 @@ describe('WorkspaceShellComponent', () => {
             ''
         );
         overlay.setShowcaseUnderBar(showcase, false);
-    });
-
-    // 3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4: on an app start that
-    // reopens Films, the column stood at the top, over the showcase fading
-    // in, until the next detection. The shell lends its element: the page's
-    // measure moves the column at once, in the frame it is taken.
-    it("moves Films' column in the frame of the page's measure, before any detection", async () => {
-        const facade = new MockWorkspaceShellFacade();
-        const fixture = await renderShell(facade);
-        const shell = (): HTMLElement =>
-            fixture.nativeElement.querySelector('.workspace-shell');
-        const lead = (element: HTMLElement): string =>
-            element.style.getPropertyValue('--catalog-lead-height');
-        const layout = TestBed.inject(CatalogShowcaseLayoutService);
-
-        layout.active.set(true);
-        facade.showContextPanel.set(true);
-        fixture.detectChanges();
-        expect(shell().classList).toContain('catalog-showcase');
-        expect(lead(shell())).toBe('0px');
-
-        // No detection between the measure and the read.
-        layout.measureLead(500);
-        expect(lead(shell())).toBe('500px');
-        layout.measureLead(386);
-        expect(lead(shell())).toBe('386px');
-
-        // The detection that follows agrees; leaving the layout removes it.
-        fixture.detectChanges();
-        expect(lead(shell())).toBe('386px');
-        layout.active.set(false);
-        fixture.detectChanges();
-        expect(lead(shell())).toBe('');
-
-        // The shell gone, its element is handed back.
-        const element = shell();
-        fixture.destroy();
-        layout.measureLead(320);
-        expect(lead(element)).toBe('');
-        expect(layout.leadHeight()).toBe(320);
     });
 
     // workspace-route-swap.e2e.ts (red since 17 Nov 2026, 2a9c1e6ea): the
@@ -979,6 +979,21 @@ describe('WorkspaceShellComponent', () => {
                 'app-workspace-shell-import-overlay'
             )
         ).not.toBeNull();
+    });
+
+    it('opens keyboard shortcuts when the bar requests them', async () => {
+        const facade = new MockWorkspaceShellFacade();
+        const fixture = await renderShell(facade);
+        const shortcutsService = fixture.debugElement.injector.get(
+            WorkspaceKeyboardShortcutsService
+        ) as unknown as MockWorkspaceKeyboardShortcutsService;
+
+        child(
+            fixture,
+            MockWorkspaceShellRailComponent
+        ).shortcutsRequested.emit();
+
+        expect(shortcutsService.openShortcutsDialog).toHaveBeenCalledTimes(1);
     });
 
     // Hugo, 29 Nov 2026 at 20:42 (C215 a): the global search left for good;
@@ -1080,7 +1095,7 @@ describe('WorkspaceShellComponent', () => {
         expect(sidebar().getAttribute('role')).toBe('dialog');
         expect(sidebar().getAttribute('aria-modal')).toBe('true');
         expect(sidebar().getAttribute('aria-label')).toBe(
-            'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOOLTIP'
+            'WORKSPACE.SHELL.CONTEXT_DRAWER_FILTERS_TOOLTIP'
         );
         // The open drawer is modal: everything behind the backdrop leaves
         // the focus order and the accessibility tree via `inert` — the

@@ -62,8 +62,8 @@ export const JOURNEY_PLAYBACK_START_SELECTOR =
 /** The HTML5 player's video element inside the web player view. */
 export const JOURNEY_PLAYBACK_VIDEO_SELECTOR = 'app-web-player-view video';
 /**
- * The bar tab of an account's section (Movies, Series, Live TV): J2 makes
- * the Xtream portal active on « Comptes », then clicks the tab of its first
+ * The bar tab of an account's section (Movies, Series, Live TV): J2 chooses
+ * the Xtream portal in the bar's switcher, then clicks the tab of its first
  * section. The dashboard no longer has a sources rail (Hugo, 17 Nov 2026 at
  * 21:13: « dans accueil ne jamais montre les sources recement »), and since
  * S2-6 (cfb651429, C167 b, 29 Nov 2026) Sources with an account is the

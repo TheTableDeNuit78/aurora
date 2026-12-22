@@ -1,7 +1,7 @@
 import { inGridTitleIds } from './grid-title-ids';
 
-// The grid's marks (opened, starting) read a title's id as its list keeps
-// it: the provider id, else a series' own, else the stream's.
+// The grid's marks (muted, opened, unchecked) read a title's id as its list
+// keeps it: the provider id, else a series' own, else the stream's.
 describe('inGridTitleIds', () => {
     const ids = new Set(['11', '77', '5']);
 

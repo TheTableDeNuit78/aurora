@@ -56,29 +56,32 @@ describe('moveMoreFocus', () => {
             '<a class="rail-more-link" aria-disabled="true" data-name="g">G</a>'
         );
         entry('<a class="rail-more-link" href="/b" data-name="b">B</a>');
+        entry('<button class="rail-more-link" data-name="keys">?</button>');
         zone.append(button, panel);
         document.body.appendChild(zone);
     });
 
     afterEach(() => zone.remove());
 
-    it('lists the reachable entries: the links with a target', () => {
+    it('lists the reachable entries: links with a target, then the keyboard list', () => {
         expect(moreEntries(panel).map((e) => e.dataset['name'])).toEqual([
             'a',
             'b',
+            'keys',
         ]);
     });
 
-    it('walks the entries with ↓ ↑ Home End, the greyed one skipped', () => {
+    it('walks the entries with ↓ ↑ Home End, the greyed one skipped, the keyboard list reached', () => {
         button.focus();
         const steps: [string, string][] = [
             ['ArrowDown', 'a'],
             ['ArrowDown', 'b'],
-            ['ArrowDown', 'b'],
-            ['ArrowUp', 'a'],
-            ['ArrowUp', 'a'],
-            ['End', 'b'],
+            ['ArrowDown', 'keys'],
+            ['ArrowDown', 'keys'],
+            ['ArrowUp', 'b'],
             ['Home', 'a'],
+            ['ArrowUp', 'a'],
+            ['End', 'keys'],
         ];
         for (const [k, name] of steps) {
             expect(moveMoreFocus(key(k), button, panel)).toBe(true);

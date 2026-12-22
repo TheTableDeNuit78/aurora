@@ -47,7 +47,8 @@ const NOT_IN_TEMPLATE = new Set([
     // _portal-layout.scss:102-103, the restore button's Material parts.
     'mat-mdc-button-persistent-ripple',
     'mat-mdc-button-touch-target',
-    // _portal-layout.scss:60, :209, :264.
+    // _portal-sidebar.scss:45 and _portal-layout.scss:59, :214.
+    'manage-categories-btn',
     'resize-handle',
 ]);
 

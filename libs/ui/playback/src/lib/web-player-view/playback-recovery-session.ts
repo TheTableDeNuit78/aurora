@@ -7,6 +7,8 @@ export interface PlaybackBinding {
 }
 
 export class PlaybackRecoverySession {
+    private readonly temporaryPlayerOverrideState =
+        signal<InlinePlaybackPlayer | null>(null);
     private readonly switchPendingState = signal(false);
     private readonly activeBindingState = signal<PlaybackBinding | null>(null);
     private readonly sessionKey = signal<string | null>(null);
@@ -14,6 +16,8 @@ export class PlaybackRecoverySession {
     private readonly resumePosition = signal<number | null>(null);
     private sourceRevision: symbol | null = null;
 
+    public readonly temporaryPlayerOverride: Signal<InlinePlaybackPlayer | null> =
+        this.temporaryPlayerOverrideState.asReadonly();
     public readonly switchPending: Signal<boolean> =
         this.switchPendingState.asReadonly();
     public readonly activeBinding: Signal<PlaybackBinding | null> =
@@ -25,6 +29,7 @@ export class PlaybackRecoverySession {
         }
 
         this.sessionKey.set(key);
+        this.temporaryPlayerOverrideState.set(null);
         this.switchPendingState.set(false);
         this.resumePosition.set(null);
         this.sourceRevision = null;
@@ -83,6 +88,20 @@ export class PlaybackRecoverySession {
         ) {
             this.resumePosition.set(event.currentTime);
         }
+    }
+
+    beginPlayerSwitch(target: InlinePlaybackPlayer, isLive: boolean): boolean {
+        if (this.switchPendingState()) {
+            return false;
+        }
+
+        if (isLive) {
+            this.resumePosition.set(null);
+        }
+        this.temporaryPlayerOverrideState.set(target);
+        this.switchPendingState.set(true);
+        this.invalidatePlaybackBinding();
+        return true;
     }
 
     beginRetry(): boolean {

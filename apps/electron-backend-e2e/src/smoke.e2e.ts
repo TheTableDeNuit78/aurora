@@ -147,14 +147,18 @@ test.describe('Electron App Smoke Test', () => {
         const app = await launchElectronApp(dataDir);
 
         try {
-            // The bar is there, its wheel and its tabs drawn (the command
-            // palette, which this opened too, left the app:
-            // 3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+            // The bar is there: its "More" holds the add-a-source entry.
             await expect(
-                app.mainWindow.locator('[data-test-id="bar-settings"]')
+                app.mainWindow.locator('[data-test-id="rail-more"]')
             ).toBeVisible();
+
+            const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+            await app.mainWindow.locator('body').focus();
+            await app.mainWindow.keyboard.press(`${modifier}+K`);
             await expect(
-                app.mainWindow.locator('nav.rail-scroller a.bar-tab').first()
+                app.mainWindow.locator(
+                    'mat-dialog-container app-workspace-command-palette'
+                )
             ).toBeVisible();
         } finally {
             await closeElectronApp(app);

@@ -134,6 +134,10 @@ export class ElectronService extends DataService {
         });
     }
 
+    getAppVersion(): string {
+        return AppConfig.version;
+    }
+
     override fetchPlaylistDefinition(
         url: string,
         userAgent?: string

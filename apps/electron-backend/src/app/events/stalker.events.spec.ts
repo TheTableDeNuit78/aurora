@@ -29,6 +29,10 @@ jest.mock('./portal-debug.events', () => ({
     emitPortalDebugEvent: jest.fn(),
 }));
 
+jest.mock('../services/stalker-playback-context.service', () => ({
+    rememberStalkerPlaybackContext: jest.fn(),
+}));
+
 // The transport's connect observer, captured per request so a test can play
 // the portal that accepts the connection and then fails.
 const mockConnectHooks: Array<() => void> = [];

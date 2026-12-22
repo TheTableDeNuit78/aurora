@@ -379,25 +379,6 @@
     overflow-wrap: anywhere;
 }
 
-// The title opens its page (C120 1): the old showcase's pointer, the
-// title's own colour and shadow. The title clips its two lines
-// (`overflow: hidden`), which would cut the link's ring: the title wears
-// the ring while the keyboard is on its link.
-.hero__title-link {
-    color: inherit;
-    text-decoration: none;
-    cursor: pointer;
-
-    &:focus-visible {
-        outline: none;
-    }
-}
-
-.hero__title:has(> .hero__title-link:focus-visible) {
-    @include focus-ring.focus-ring-declarations($offset: 2px);
-    border-radius: 4px;
-}
-
 .hero__programme {
     margin: 0;
     max-width: 100%;

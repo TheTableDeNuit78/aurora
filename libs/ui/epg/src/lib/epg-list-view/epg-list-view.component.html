@@ -203,16 +203,15 @@
                             </span>
                         </button>
                     }
-                    <div #list class="g-list" (scroll)="onListScroll()">
+                    <div
+                        #list
+                        class="g-list app-scrollbar"
+                        (scroll)="onListScroll()"
+                    >
                         @for (row of rows(); track row.key) {
                             <app-epg-list-view-row
                                 [row]="row"
                                 [selected]="row.key === selectedKey()"
-                                [watched]="
-                                    activeProgram()
-                                        ? row.isActive
-                                        : row.when === 'now'
-                                "
                                 [currentLocale]="currentLocale()"
                                 [nowMs]="nowMs()"
                                 (activate)="onRowActivate(row)"

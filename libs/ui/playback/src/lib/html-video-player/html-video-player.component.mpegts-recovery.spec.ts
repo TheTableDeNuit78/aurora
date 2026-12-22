@@ -91,58 +91,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
         expect(mpegTsInstances).toHaveLength(1);
     });
 
-    /** The element's own error, once mpegts.js ended its media source. */
-    function failElement(video: HTMLVideoElement): void {
-        Object.defineProperty(video, 'error', {
-            configurable: true,
-            value: { code: 4, message: 'MEDIA_ELEMENT_ERROR: Format error' },
-        });
-        video.dispatchEvent(new Event('error'));
-    }
-
-    // 3R-VERSIONS-CHAINE-VIDE-TS-F4 (20 Dec 2026): a dead channel answers 200
-    // without a byte. Direct read nothing of it in .ts, so the bar of the
-    // channel's other versions (C236 a) never came.
-    it('says the server answered a channel closed without a picture', () => {
-        const { component, engine, issues } = playLive();
-
-        engine.emit('loading_complete');
-        failElement(component.videoPlayer.nativeElement);
-
-        expect(issues).toEqual([
-            expect.objectContaining({
-                nativeErrorCode: 4,
-                sourceAnsweredEmpty: true,
-            }),
-        ]);
-        expect(mpegTsInstances).toHaveLength(1);
-    });
-
-    it('says no such thing of a picture that came, a stream not over, nor the next channel', () => {
-        const { component, engine, issues } = playLive();
-        const video = component.videoPlayer.nativeElement;
-
-        failElement(video);
-        engine.emit('media_info');
-        engine.emit('loading_complete');
-        failElement(video);
-
-        component.playChannel({
-            ...LIVE_TS,
-            url: 'https://example.test/live/2.ts',
-        });
-        mpegTsInstances[1].emit('loading_complete');
-        component.playChannel({
-            ...LIVE_TS,
-            url: 'https://example.test/live/3.ts',
-        });
-        failElement(video);
-
-        expect(issues).toHaveLength(3);
-        for (const issue of issues)
-            expect(issue).not.toHaveProperty('sourceAnsweredEmpty');
-    });
-
     it('ignores the events of the engine it replaced', () => {
         const { engine, issues } = playLive();
         engine.emit('media_info');
@@ -156,26 +104,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
 
         expect(issues).toEqual([]);
         expect(mpegTsInstances).toHaveLength(2);
-    });
-
-    // 3R-MPEGTS-REPRISE-IMAGE-SANS-FIN-F4: jsdom's element never plays, as a
-    // channel whose media fails at once; each restart takes the provider 12 s.
-    it('shows the panel for a channel that never plays again, however slow its restarts', () => {
-        const { issues } = playLive();
-        for (let engine = 0; engine < 4; engine++) {
-            expect(issues).toEqual([]);
-            expect(mpegTsInstances).toHaveLength(engine + 1);
-            mpegTsInstances[engine].emit('media_info');
-            mpegTsInstances[engine].emit(
-                'error',
-                'MediaError',
-                'MediaMSEError',
-                {}
-            );
-            jest.advanceTimersByTime(12_000);
-        }
-        expect(issues).toHaveLength(1);
-        expect(mpegTsInstances).toHaveLength(4);
     });
 
     it('drops a pending restart when another channel starts', () => {

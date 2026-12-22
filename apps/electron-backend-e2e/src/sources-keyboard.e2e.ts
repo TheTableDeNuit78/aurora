@@ -8,7 +8,6 @@ import {
     test,
     waitForM3uCatalog,
     writeTemporaryM3uFile,
-    m3uChannels,
 } from './electron-test-fixtures';
 import { titledName } from './accessible-names';
 import { waitForMenuFocus } from './menu-keyboard';
@@ -115,7 +114,7 @@ test.describe('Electron Sources keyboard', () => {
             // Enter the page from the keyboard ahead of the list, then Tab
             // until focus lands in the row.
             const start = page
-                .locator('app-workspace-sources .sort-trigger')
+                .locator('app-workspace-sources-filters-panel button')
                 .first();
             await start.focus();
             await page.keyboard.press('Tab');
@@ -167,7 +166,7 @@ test.describe('Electron Sources keyboard', () => {
 
             await page.keyboard.press('Enter');
             await waitForM3uCatalog(page);
-            const channels = m3uChannels(page);
+            const channels = page.getByTestId('channel-item');
             await expect(
                 channels.filter({ hasText: 'Keyboard Alpha News' })
             ).toBeVisible();

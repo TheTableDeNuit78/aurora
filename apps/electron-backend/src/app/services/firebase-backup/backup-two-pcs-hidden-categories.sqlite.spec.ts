@@ -6,7 +6,6 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fromFirebaseKey } from './firebase-rest-client';
 import { startFakeFirebase, type FakeFirebase } from './testing/fake-firebase';
-import { stepsInOrder } from './testing/steps-in-order.test-helpers';
 
 /**
  * 3R-FIREBASE-CATEGORIE-CACHEE-PAS-RECUE — Hugo, 7 Dec 2026 at 00:21: « j'ai
@@ -52,7 +51,6 @@ interface Started {
 }
 
 describe('A category hidden on one PC is hidden on the other (3R-FIREBASE-CATEGORIE-CACHEE-PAS-RECUE)', () => {
-    const step = stepsInOrder();
     let fake: FakeFirebase;
     const dirs: Record<'a' | 'b' | 'c', string> = { a: '', b: '', c: '' };
 
@@ -140,7 +138,7 @@ describe('A category hidden on one PC is hidden on the other (3R-FIREBASE-CATEGO
                 rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     });
 
-    step(
+    it(
         '1. A keeps its account, B joins (A’s account, then its catalog), C joins with its own account of the provider: nothing hidden anywhere',
         async () => {
             const a = await session<Seen>('a', 'a-keeps');
@@ -162,7 +160,7 @@ describe('A category hidden on one PC is hidden on the other (3R-FIREBASE-CATEGO
         ESSAY_LIMIT_MS * 3
     );
 
-    step(
+    it(
         '2. A hides a French film category and a French series one by hand, while B is closed: both leave',
         async () => {
             const a = await session<Seen>('a', 'a-hides');
@@ -179,7 +177,7 @@ describe('A category hidden on one PC is hidden on the other (3R-FIREBASE-CATEGO
         ESSAY_LIMIT_MS
     );
 
-    step(
+    it(
         '3. B, « Français seul », starts again: both hidden at once, and still once its lists are updated',
         async () => {
             const b = await session<Started>('b', 'b-starts');
@@ -204,7 +202,7 @@ describe('A category hidden on one PC is hidden on the other (3R-FIREBASE-CATEGO
         ESSAY_LIMIT_MS
     );
 
-    step(
+    it(
         '4. C, its own account of the same provider, starts again: the two hidden on its account too',
         async () => {
             const c = await session<Started>('c', 'c-starts');
@@ -221,7 +219,7 @@ describe('A category hidden on one PC is hidden on the other (3R-FIREBASE-CATEGO
         ESSAY_LIMIT_MS
     );
 
-    step(
+    it(
         '5. A shows them again: B and C show them again, and their lists updated keep them shown',
         async () => {
             const a = await session<Seen>('a', 'a-shows');
@@ -249,7 +247,7 @@ describe('A category hidden on one PC is hidden on the other (3R-FIREBASE-CATEGO
         ESSAY_LIMIT_MS * 3
     );
 
-    step(
+    it(
         '6. what « Français seul » leaves out of Films never leaves as a choice: A shows every category',
         async () => {
             const a = await session<Seen>('a', 'a-shows');
@@ -270,9 +268,5 @@ describe('A category hidden on one PC is hidden on the other (3R-FIREBASE-CATEGO
             );
         },
         ESSAY_LIMIT_MS
-    );
-
-    step.inOneCase(
-        'plays its steps in order, each from where the one before left the PCs'
     );
 });

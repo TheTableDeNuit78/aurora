@@ -7,7 +7,6 @@ import {
     updateSourceDialog,
     saveSourceDialog,
 } from './sources-pwa.helpers';
-import { m3uChannels } from './m3u-channels.helpers';
 
 /** The storage-enabled backend from playwright.config.ts. */
 export const STORAGE_BACKEND_URL = `http://localhost:${
@@ -23,6 +22,7 @@ export async function newServerPage(
     backendUrl = STORAGE_BACKEND_URL
 ): Promise<Page> {
     // Runtime configuration and instance replacement are routed by Playwright.
+    // Real Service Worker coverage lives in pwa-styles.e2e.ts.
     const context = await browser.newContext({ serviceWorkers: 'block' });
     await context.addInitScript(startInEnglish);
     const page = await context.newPage();
@@ -154,14 +154,16 @@ export async function verifyEditedSourceChannels(
         await saveSourceDialog(editor);
         await sourceRowByTitle(page, title).click();
         await expect(
-            m3uChannels(page).filter({ hasText: channel })
+            page.locator('app-channel-list-item').filter({ hasText: channel })
         ).toBeVisible();
         await expect(
-            m3uChannels(page).filter({ hasText: 'Original channel' })
+            page
+                .locator('app-channel-list-item')
+                .filter({ hasText: 'Original channel' })
         ).toHaveCount(0);
         await page.reload();
         await expect(
-            m3uChannels(page).filter({ hasText: channel })
+            page.locator('app-channel-list-item').filter({ hasText: channel })
         ).toBeVisible();
     } finally {
         await page.context().close();

@@ -191,14 +191,6 @@ test.describe('@telephone l’Accueil, téléphone tenu debout', () => {
         expect(Math.round(boite?.width ?? 0)).toBe(34);
         expect(Math.round(boite?.height ?? 0)).toBe(34);
 
-        // 4-7: the posters' star is drawn, but hidden on a touch screen, as
-        // on Films' cards (it shows on a hover a finger never makes).
-        const etoiles = page
-            .getByTestId('dashboard-favorite-vod-rail')
-            .locator('.rail__fav-zone');
-        await expect(etoiles.first()).toBeAttached();
-        await expect(etoiles.first()).toBeHidden();
-
         // The capture, once measured: the page scrolls in the shell, not the
         // document, so a tall phone shows every row in one picture (the
         // phone's query reads the width only).

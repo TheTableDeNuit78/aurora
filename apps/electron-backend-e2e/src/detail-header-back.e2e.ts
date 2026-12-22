@@ -184,8 +184,8 @@ async function expectBackInHeader(
             page.getByTestId('context-drawer-toggle'),
             label
         ).toHaveCount(0);
-        // No account switcher in the header (it left the app with C215 a):
-        // Back leads the header row, before its search.
+        // The account switcher moved to the bar's "More" panel: Back leads
+        // the header row, before its search.
         if (width <= phoneWidth) {
             const [backBox, searchBox] = await Promise.all([
                 back.boundingBox(),
@@ -289,7 +289,8 @@ async function expectSheetWithoutPlayer(
     await expect(headerBack(page)).toBeVisible();
 }
 
-const backChord = 'Alt+ArrowLeft';
+const backChord =
+    process.platform === 'darwin' ? 'Meta+BracketLeft' : 'Alt+ArrowLeft';
 
 /** Where a mouse Back press lands: the middle of the workspace. */
 async function backPoint(page: Page): Promise<{ x: number; y: number }> {

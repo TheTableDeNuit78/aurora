@@ -1066,165 +1066,6 @@ describe('the fake Firebase', () => {
         expect(fake.snapshot()).toBeNull();
     });
 
-    // 3R-FIREBASE-CLE-768-F4: Google's emulator refuses a key of 766 bytes
-    // under `users/<uid>` — its 768 bytes are the whole path's, never a key's
-    // alone. 3R-FIREBASE-FAUX-UN-OCTET-F2: counted twice, each bound below
-    // probed at the byte on the emulator (14 and 15 Dec. 2026) — a PATCH's
-    // whole path without any « / », and its address then the path inside the
-    // value with a « / » between keys, the PATCH's own keys left out.
-    it('refuses a path past 768 bytes, users/<uid> included, and writes nothing', async () => {
-        const session = await client.signUp(EMAIL, PASSWORD);
-        // Firebase Auth's uid: 28 characters, which every bound counts.
-        expect(session.uid).toHaveLength(28);
-        // « users<uid> » without « / », « users/<uid> » with.
-        const bare = 'users'.length + session.uid.length;
-        const slashed = 'users/'.length + session.uid.length;
-        const key = (bytes: number): string => 'k'.repeat(bytes);
-        type Shape = (bytes: number) => [string[], Record<string, unknown>];
-        // Each shape at its last byte written, then one byte past.
-        const shapes: [Shape, number][] = [
-            // The key a PATCH names: the whole path, no « / ».
-            [(b) => [mine(session), { [key(b)]: 1 }], 768 - bare],
-            // A multi-path key: the same count, its « / » left out.
-            [(b) => [mine(session), { [`a/${key(b)}`]: 1 }], 768 - bare - 1],
-            // A key inside the value: the address and the value's path.
-            [(b) => [mine(session), { e: { [key(b)]: 1 } }], 768 - slashed - 1],
-            // A key in the address: the address alone.
-            [(b) => [mine(session, key(b)), { x: 1 }], 768 - slashed - 1],
-        ];
-        for (const [shape, last] of shapes) {
-            const [base, changes] = shape(last);
-            await client.update(session, base, changes);
-            const [longBase, longChanges] = shape(last + 1);
-            await failure(
-                client.update(session, longBase, longChanges),
-                'bad-response',
-                [session.idToken]
-            );
-        }
-        const written = {
-            [key(768 - bare)]: 1,
-            a: { [key(768 - bare - 1)]: 1 },
-            e: { [key(768 - slashed - 1)]: 1 },
-            [key(768 - slashed - 1)]: { x: 1 },
-        };
-        const kept = await client.read(session, mine(session));
-        expect(kept.value).toEqual(written);
-
-        // A key the database takes alone (766 ≤ 768), not here.
-        await failure(
-            client.update(session, mine(session), { [key(766)]: 2 }),
-            'bad-response',
-            [session.idToken]
-        );
-        // All or nothing: a fitting place beside a long one is not written.
-        await failure(
-            client.update(session, mine(session), {
-                ok: 3,
-                [key(768 - bare + 1)]: 3,
-            }),
-            'bad-response',
-            [session.idToken]
-        );
-        const after = await client.read(session, mine(session));
-        expect(after.value).toEqual(written);
-        // seed() counts as a PUT would: the address and the value's path.
-        const seeded = 's'.repeat(768 - slashed - 1);
-        expect(() => fake.seed(mine(session, `${seeded}s`), 1)).toThrow(
-            'invalid path'
-        );
-        expect(() =>
-            fake.seed(mine(session, 'v'), { [`${seeded.slice(2)}s`]: 1 })
-        ).toThrow('invalid path');
-        fake.seed(mine(session, seeded), 1);
-        const seededBack = await client.read(session, mine(session, seeded));
-        expect(seededBack.value).toBe(1);
-    });
-
-    // 3R-FIREBASE-FAUX-UN-OCTET-F2: the emulator's answers, probed at the
-    // byte — a PATCH gets « valid key names? », a PUT « array, or value. »,
-    // and an address of 771 bytes or more « Invalid path ».
-    it("answers a write past 768 bytes as Google's emulator does, word for word", async () => {
-        const session = await client.signUp(EMAIL, PASSWORD);
-        const bare = 'users'.length + session.uid.length;
-        const slashed = 'users/'.length + session.uid.length;
-        const key = (bytes: number): string => 'k'.repeat(bytes);
-        const raw = async (
-            method: 'PUT' | 'PATCH' | 'DELETE',
-            path: readonly string[],
-            body?: unknown
-        ): Promise<[number, string | null]> => {
-            const address = path.map(encodeURIComponent).join('/');
-            const token = encodeURIComponent(session.idToken);
-            const response = await fetch(
-                `${fake.config.databaseUrl}/${address}.json?auth=${token}`,
-                {
-                    method,
-                    body: body === undefined ? undefined : JSON.stringify(body),
-                }
-            );
-            const answer = (await response.json()) as { error?: unknown };
-            const error =
-                typeof answer === 'object' && answer !== null
-                    ? answer.error
-                    : undefined;
-            return [response.status, typeof error === 'string' ? error : null];
-        };
-        const VALUE =
-            "Invalid data; couldn't parse JSON object, array, or value.";
-        const KEYS =
-            "Invalid data; couldn't parse JSON object. Are you sending a JSON object with valid key names?";
-        const PATH =
-            'Invalid path: Path specified exceeds the maximum length that can be written (768 bytes).';
-        const ok: [number, string | null] = [200, null];
-        // A PUT: its address, then the path inside its value.
-        const fits = 768 - slashed - 1;
-        expect(await raw('PUT', mine(session, key(fits)), 1)).toEqual(ok);
-        expect(await raw('PUT', mine(session, key(fits + 1)), 1)).toEqual([
-            400,
-            VALUE,
-        ]);
-        expect(await raw('PUT', mine(session, key(fits + 2)), 1)).toEqual([
-            400,
-            VALUE,
-        ]);
-        expect(await raw('PUT', mine(session, key(fits + 3)), 1)).toEqual([
-            400,
-            PATH,
-        ]);
-        expect(
-            await raw('PUT', mine(session, 'p'), { [key(fits - 2)]: 1 })
-        ).toEqual(ok);
-        expect(
-            await raw('PUT', mine(session, 'p'), { [key(fits - 1)]: 1 })
-        ).toEqual([400, VALUE]);
-        // A PATCH: either count past, the same answer.
-        expect(
-            await raw('PATCH', mine(session), { [key(768 - bare + 1)]: 1 })
-        ).toEqual([400, KEYS]);
-        expect(
-            await raw('PATCH', mine(session), { e: { [key(fits + 1)]: 1 } })
-        ).toEqual([400, KEYS]);
-        expect(
-            await raw('PATCH', mine(session, key(fits + 1)), { x: 1 })
-        ).toEqual([400, KEYS]);
-        expect(
-            await raw('PATCH', mine(session, key(fits + 3)), { x: 1 })
-        ).toEqual([400, PATH]);
-        // A DELETE: refused by its address alone, at 771 bytes.
-        expect(await raw('DELETE', mine(session, key(fits + 2)))).toEqual(ok);
-        expect(await raw('DELETE', mine(session, key(fits + 3)))).toEqual([
-            400,
-            PATH,
-        ]);
-        // Nothing refused was written.
-        const kept = await client.read(session, mine(session));
-        expect(kept.value).toEqual({
-            [key(fits)]: 1,
-            p: { [key(fits - 2)]: 1 },
-        });
-    });
-
     it('turns {".sv":"timestamp"} into the server time', async () => {
         const session = await client.signUp(EMAIL, PASSWORD);
         const before = Date.now();
@@ -1250,5 +1091,85 @@ describe('the fake Firebase', () => {
             expect(logged).not.toContain(secret);
         const read = fake.requests.find((request) => request.method === 'GET');
         expect(read?.uid).toBe(session.uid);
+    });
+});
+
+describe('firebaseKey', () => {
+    const NASTY = [
+        '',
+        '.',
+        'a.b/c',
+        '$#[]',
+        '%2E',
+        '%',
+        '%25',
+        '%u0041',
+        String.fromCharCode(0),
+        String.fromCharCode(0x7f),
+        String.fromCharCode(0x1f),
+        String.fromCodePoint(0xe9, 0x1f600),
+        'http://x.y/z?a=1',
+        String.fromCharCode(0xd800),
+        `a${String.fromCharCode(0xdc00)}b`,
+        '0',
+        '42',
+        '007',
+        '-1',
+        '__proto__',
+        ' ',
+    ];
+
+    /** A character the database refuses in a key. */
+    const forbidden = (key: string): boolean => {
+        for (let i = 0; i < key.length; i++) {
+            const code = key.charCodeAt(i);
+            if (code < 32 || code === 127 || '.$#[]/'.includes(key[i]))
+                return true;
+        }
+        return false;
+    };
+
+    it('goes there and back exactly', () => {
+        for (const raw of NASTY)
+            expect(fromFirebaseKey(firebaseKey(raw))).toBe(raw);
+    });
+
+    it('never gives an empty key, a forbidden character, or a lone surrogate', () => {
+        for (const raw of NASTY) {
+            const key = firebaseKey(raw);
+            expect(key).not.toBe('');
+            expect(forbidden(key)).toBe(false);
+            expect(() => encodeURIComponent(key)).not.toThrow();
+        }
+    });
+
+    it('gives different texts different keys', () => {
+        expect(new Set(NASTY.map(firebaseKey)).size).toBe(NASTY.length);
+    });
+
+    it('never gives a key that looks like an array index', () => {
+        for (const raw of ['0', '7', '42', '007', '123456789'])
+            expect(firebaseKey(raw)).not.toMatch(/^\d+$/);
+    });
+
+    it('leaves ordinary keys as they are', () => {
+        for (const raw of [
+            'favorites',
+            'Movie-12_x y',
+            String.fromCodePoint(0xe9, 0x1f600),
+            '-1',
+            'u1a2b3',
+        ])
+            expect(firebaseKey(raw)).toBe(raw);
+    });
+
+    it('escapes the way its comment says', () => {
+        expect(firebaseKey('a.b')).toBe('a%2Eb');
+        expect(firebaseKey('a/b')).toBe('a%2Fb');
+        expect(firebaseKey('%')).toBe('%25');
+        expect(firebaseKey('')).toBe('%');
+        expect(firebaseKey('42')).toBe('%342');
+        expect(firebaseKey(String.fromCharCode(0))).toBe('%00');
+        expect(firebaseKey(String.fromCharCode(0xd800))).toBe('%uD800');
     });
 });

@@ -6,8 +6,12 @@ import { TranslateModule } from '@ngx-translate/core';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 
 /**
- * Who gets offered VOD auto-failover: every build that can hold several
- * sources of a film (Electron); the PWA has nothing to fail over to.
+ * Who gets offered VOD auto-failover.
+ *
+ * Only the built-in web players raise the playback diagnostic that triggers a
+ * source switch: Embedded MPV has its diagnostics suppressed and MPV/VLC play
+ * outside the app entirely. Offering the control there would let a user enable
+ * a feature that can never fire.
  */
 describe('SettingsPlaybackSectionComponent — VOD auto-failover', () => {
     let fixture: ComponentFixture<SettingsPlaybackSectionComponent>;
@@ -17,8 +21,8 @@ describe('SettingsPlaybackSectionComponent — VOD auto-failover', () => {
             '[data-test-id="vod-auto-failover-setting"]'
         );
 
-    function render(supported = true): void {
-        fixture.componentRef.setInput('form', createForm());
+    function render(player: VideoPlayer, supported = true): void {
+        fixture.componentRef.setInput('form', createForm(player));
         fixture.componentRef.setInput('supportsVodMultiSource', supported);
         fixture.detectChanges();
     }
@@ -37,23 +41,27 @@ describe('SettingsPlaybackSectionComponent — VOD auto-failover', () => {
         fixture.componentRef.setInput('streamFormatEnum', StreamFormat);
     });
 
-    it('offers the toggle', () => {
-        render();
+    it.each([VideoPlayer.Html5Player, VideoPlayer.Html5Player])(
+        'offers the toggle on %s',
+        (player) => {
+            render(player);
 
-        expect(settingRow()).not.toBeNull();
-    });
+            expect(settingRow()).not.toBeNull();
+        }
+    );
 
     it('stays hidden in the PWA, where there is nothing to fail over to', () => {
-        render(false);
+        render(VideoPlayer.Html5Player, false);
 
         expect(settingRow()).toBeNull();
     });
 });
 
-function createForm(): FormGroup {
+function createForm(player: VideoPlayer): FormGroup {
     return new FormGroup({
-        player: new FormControl(VideoPlayer.Html5Player),
+        player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
+        playerAmbientMode: new FormControl(false),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
         playerUpNextRail: new FormControl(true),

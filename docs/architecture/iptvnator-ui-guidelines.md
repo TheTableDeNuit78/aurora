@@ -102,10 +102,12 @@ the subsystem's document.
   `libs/ui/styles/_nav-list.scss`
 - Dialog shell and size presets:
   `libs/ui/components/src/lib/dialog-shell/`
-- Source row (« Playlists M3U »):
+- Source row (Sources page):
   `libs/playlist/shared/ui/src/lib/source-row/source-row.component.html`
 - UI-kit buttons, menus, segmented control and floating panels:
   `libs/ui/styles/_app-controls.scss`
+- Side lists (title, group labels, single-choice rows):
+  `libs/ui/styles/_side-list.scss`
 - Theme tokens:
   `apps/web/src/m3-theme.scss`
 - Settings surfaces:
@@ -183,10 +185,8 @@ picker and the rating chip keep their look.
 counts every module an eager file imports, and the bundler keeps a module in
 one chunk, so one import of one export carries the whole module. No Material
 module is in the initial bundle; of the CDK only the overlay stays, because
-`app.config.ts` provides `FullscreenOverlayContainer` and
-`EscapePastTooltipsDispatcher` (one Escape closes a dialog or a menu under a
-shown tooltip), and both extend classes of the overlay chunk. Everything else is
-lazy by these rules:
+`app.config.ts` provides `FullscreenOverlayContainer` and that token lives
+in the overlay chunk. Everything else is lazy by these rules:
 
 - **Form-field defaults.** A component that renders `<mat-form-field>`
   adds `providers: [provideFormFieldDefaults()]`
@@ -212,8 +212,9 @@ lazy by these rules:
   so one eager `MatSnackBar` injection put about 110 KB on the initial
   path. A component in a lazy chunk injects `MatSnackBar` directly; the
   initial-bytes ratchet fails on a new eager importer.
-- **Panels the shell mounts on every launch.** The startup status draws its
-  spinner as
+- **Panels the shell mounts on every launch.** The EPG progress panel and the
+  update notification are an eager host with `@defer (when visible)` around
+  the view that imports Material; the startup status draws its spinner as
   static markup copied from `mat-spinner` and renders its Retry button in
   `@defer (on immediate)` inside the failure branch, with a native button
   as the placeholder and the error view so a retry never waits for the
@@ -227,14 +228,6 @@ lazy by these rules:
   while a runtime template renders `mat-fab` or `mat-mini-fab`, since the
   button import carries the directives either way and the fab tokens alone
   are about 6 KB).
-- **No dead rule.** A template that stops drawing a class takes its rules with
-  it: `pnpm run styles:dead:validate` (CI) rejects a class no template and no
-  string names, a mixin or function nothing uses, and a sheet nothing loads.
-- **No component style over the build's budget** (`anyComponentStyle`, 15 kB
-  once minified): the web build fails on it. A control mixin weighs up to
-  1.2 kB each time it is included, so a look several selectors share is
-  included once, for their list; `pnpm run styles:weight:validate` weighs every
-  style as the build does. The budget is never raised.
 - **No animations module.** Nothing declares an Angular animation trigger and
   Material 22 animates with CSS, deciding from `prefers-reduced-motion` itself,
   so `app.config.ts` does not call `provideAnimations()`; the Electron
@@ -250,10 +243,10 @@ lazy by these rules:
   "focus was inside" in a microtask after such a `focusout`, which the close
   destroys the panel before. Both have specs that detach the view first.
 
-The app mode is the `.dark-theme` class, the only one, that
-`early-theme.ts` puts on `<body>` before Angular starts. Its
-`data-app-theme` attribute is `aurora`, the app's only theme, in dark mode. No
-setting holds a theme: the store drops one an older version saved. The
+The app mode is the exclusive `.dark-theme` or `.light-theme` class that
+`SettingsService` puts on `<body>`. Its `data-app-theme` attribute is
+`aurora`, the app's only theme, in dark mode: `normalizeTheme`
+(`theme-presets.ts`) opens any saved value, System included, in Aurora. The
 stylesheet keeps the Light and Dark palettes (Aurora's sits on Dark); the Cream,
 Mocha, Night Owl and Black OLED ones, which nothing applies, left it. Component styles never use a
 `prefers-color-scheme` query, which follows the OS: with the app set to dark
@@ -282,12 +275,16 @@ ordinary actions, accent for a standalone empty-state primary.
 Diagnostic utility actions keep an opaque, readable foreground on the fixed
 dark video scrim, independent of the app theme.
 
-Loader/stall and transient feedback overlays own a light foreground and dark
-scrim because they cover video. Video viewports remain black in both themes
-and fullscreen; the shared controls keep their light-on-dark overlay palette
-— the fixed `--pc-*` token set of the shared
-dock (one violet, the prism of watch progress, the `--pc-live` red, one dark
-glass and a light text ramp), never the app theme. The overlay styles in
+The native-view Embedded MPV dock is app chrome: its solid widget background,
+text, separators, sliders and interaction states resolve app tokens together.
+Material icon buttons override their component tokens, including disabled
+icons. The dock must never pair a dark fallback surface with inherited light
+app text. Loader/stall and transient feedback overlays own a light foreground
+and dark scrim because they cover video. Video viewports remain black in both
+themes and fullscreen; frame-copy and built-in shared controls keep their
+light-on-dark overlay palette — the fixed `--pc-*` token set of the shared
+dock (accent blue, cyan, violet, the `--pc-live` / `--pc-danger` reds and a
+light text ramp), never the app theme. The overlay styles in
 `player-controls/` never read a `--mat-sys-*` token, and their keyboard focus
 is a 2px `--pc-text` outline rather than Material's theme-coloured focus layer
 (`player-controls-keyboard.e2e.ts` checks it in both themes).
@@ -338,7 +335,8 @@ Use this pattern for:
 
 Do not add extra badges, left rails, or second selection systems unless there is a strong reason.
 
-The active source's card on « Playlists M3U » uses the Settings
+Side lists styled with `_side-list.scss` (the Sources filters) and the
+active source's row on the Sources page use the Settings
 navigation's variant
 instead, through `--app-list-selected-*`: a soft tint with no lift or glow,
 outlined in light theme. Its text is the heading colour in light theme (the
@@ -545,7 +543,7 @@ host by its padding and border on the first move.
 - **Removing the outline.** A component rule that sets `outline: none` also
   outranks the fallback, so it must show focus another way: a search field's
   wrapper takes a token border on `:focus-within`, optionally with a soft
-  token halo, a ring drawn
+  token halo (the command palette underlines its row instead), a ring drawn
   on another element, or a highlight on an item inside an arrow-key
   composite.
 - **Material.** Buttons, switches, button toggles and checkboxes take the
@@ -558,7 +556,8 @@ host by its padding and border on the first move.
   `_player-palette.scss`.
 - **Check.** `keyboard-focus-ring.e2e.ts` (Electron) tabs through the detail
   actions and season tabs, a catalog grid with its refinement chips, the
-  Sources list, the live EPG list and Settings in both themes. Each stop must draw exactly one ring in the token's colour, uncut
+  Sources list, the live EPG list, Settings and the command palette in both
+  themes. Each stop must draw exactly one ring in the token's colour, uncut
   by an ancestor's `overflow: hidden`, at 3:1 where it sits on a flat
   colour, and a click must draw none.
   It also checks that the detail page stays ringless when seeking after a
@@ -786,6 +785,8 @@ remain local when the meaning is explicit.
   `live-epg-panel-state`; missing or invalid values restore to expanded.
 - The collapsed panel is a slim current-program strip with a trailing progress
   line and an expand button. Date controls stay out of the collapsed strip.
+- Do not render the collapsed strip for external MPV/VLC playback; those
+  layouts keep the full EPG-only panel.
 - Keep the EPG content mounted while collapsed so current-program state can
   continue updating.
 - Narrow timeline titles containing Han, kana, Hangul or Bopomofo use native
@@ -825,11 +826,11 @@ remain local when the meaning is explicit.
   2 like any category, so the rail's hide chevron is offered there too. With no
   channels header to host the way back, each root view renders its own
   `data-test-id="live-show-categories"` button while
-  `LivePanelsController.isCategoriesRailFolded()` is true: one button per
-  layout, Xtream and Stalker alike, that floats over the header's leading edge
-  (the header reserves the room), kept outside the loading switch so its focus
-  survives the loading-to-ready swap. Stalker's one button also serves its
-  placeholder and a channel playing without a category.
+  `LivePanelsController.isCategoriesRailFolded()` is true: one Xtream button
+  that floats over the header's leading edge (the header reserves the room), kept
+  outside the loading switch so its focus survives the loading-to-ready swap;
+  the Stalker `app-stalker-itv-all-items` header; or a floating handle on the
+  Stalker placeholder and while a Stalker channel plays without a category.
   Level 3 hides it again in favour of the restore handle. The one exception is
   a blocked Xtream portal (`XtreamStore.isContentBlocked`):
   `XtreamContentGateComponent` then replaces the live layout with an error view,
@@ -974,11 +975,11 @@ remain local when the meaning is explicit.
 
 ### EPG Card
 
-- The Guide TV's chip, shared by the ribbon, the list and the Guide
-  (`libs/ui/epg/src/lib/_epg-channel-panel.scss`,
-  `libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss`)
-- Radius: `9px`, no border, on the raised surface; past ones at half opacity
-- Current card uses the watched surface; the one on the screen has its 1px ring
+- Radius:
+  `11px` (`.epg-timeline__block` in
+  `libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss`)
+- Neutral cards use low-contrast surface treatment
+- Current card uses selection surface and selection border
 - Description should clamp rather than overflow
 
 ### Sticky Header
@@ -1015,13 +1016,16 @@ colour per context, and never a literal of its own:
   declared. The capsule's green from 90 % marks a finished title; it is a
   status, not progress.
 - **Over video** — the dock timeline, the Up next card, the Up Next rail and
-  the fullscreen episode panel: the player's fixed `--pc-progress` (the prism
-  `#6a5cff` → `#ff6cab`), never an app token, because the player palette is
+  the fullscreen episode panel: the player's fixed `--pc-progress` (accent
+  blue `#4f8eff`), never an app token, because the player palette is
   theme-independent (see Player And EPG Theme Boundaries). An episode
   therefore reads the same in every player surface. The rail and the episode
   panel render beside the controls host, outside its `--pc-*` scope, so they
   declare the token on their own `:host` with the `progress-token` mixin of
   `libs/ui/playback/src/lib/player-controls/_player-palette.scss`.
+- ArtPlayer's legacy skin takes a colour string, not a custom property, so it
+  gets `PLAYER_PROGRESS_COLOR` (`player-palette.ts`), which a spec pins to the
+  Sass value.
 - Live programme progress next to a LIVE marker (the dashboard's live rail and
   live hero slides) keeps `--app-live-color`; EPG programme progress keeps the
   fill described below.
@@ -1102,7 +1106,7 @@ launch with sources). Rail skeletons are gated per rail
 `libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.ts`):
 
 - a skeleton waits out a grace period (`DASHBOARD_RAIL_SKELETON_GRACE_MS`,
-  300 ms) counted from when _that_ rail started loading, since Xtream and
+  300 ms) counted from when *that* rail started loading, since Xtream and
   TMDB rails start after the local ones;
 - it never appears above a rail that already shows cards: the placeholder
   would push visible content down, and back up if the rail resolves empty,
@@ -1277,16 +1281,12 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
 - Rows (`.setting-item`) are a label column (13.5px title, description
   capped at 56ch) and one right-aligned control column. Put every control in
   that column, including segmented controls; the page is a size container
-  and rows stack under 600px of pane width. Keep `data-setting-id` on every row: settings search
-  reveals rows by it, and the registry spec checks the index
+  and rows stack under 600px of pane width. Keep `data-setting-id` on every row: settings search and the
+  command palette reveal rows by it, and the registry spec checks the index
   against the templates.
 - Controls: `.settings-select` is a 220px outlined select without a floating
   label (the row title names it; pass `aria-labelledby`); boolean settings
-  are `mat-slide-toggle` switches, all drawn by the one mixin of
-  `libs/ui/styles/_switch.scss` (the mock-up's: 46 × 26, a white 20px knob 3px
-  inside the track, the chosen gradient, no tick; 46 × 28 and 22px on a
-  phone; a switch outside the settings includes it and sets `hideIcon`);
-  segmented choices use `.theme-switcher`
+  are `mat-slide-toggle` switches; segmented choices use `.theme-switcher`
   as a pill; `.settings-chip` marks rows that apply after a restart or are
   experimental; `.settings-callout` (`--info`, `--warn`) sits under the row
   it explains inside `.setting-item__sub` and only while that choice is made.
@@ -1344,13 +1344,17 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   (`iconTone="warn"` for a destructive question), the body as default
   content, and a footer rendered only when an element with
   `appDialogFooter` wraps the actions (`appDialogFooterStart` wraps a Clear
-  action or a notice at the footer's start); a conditional action sits inside
-  the wrapper, since a control-flow block at the top level is projected into
-  the body. Every dialog uses it, apart from the programme dialog, which draws
-  its own surface by design. A media dialog (trailer, episode info) runs its
-  frame or still edge to edge through `--app-dialog-bleed`. What a box only
-  tells (a channel's details) is rows in a frame, a grey name then its value,
-  and what is not known has no row. Widths come from `dialogSize()`; the two
+  action or a notice at the footer's start, `appDialogHeaderEnd` a chip
+  before the close button); a conditional action sits inside the wrapper,
+  since a control-flow block at the top level is projected into the body.
+  Every dialog uses it, apart from three that draw their own surface by
+  design: the command palette, the programme dialog and the EPG import
+  panel (a floating panel, not a dialog). A dialog with a hero band (the
+  account info and channel details dialogs) keeps the band as the body's
+  first block, edge to edge through negative margins, with its title and
+  subtitle in the shell's header and its status pills in
+  `appDialogHeaderEnd`; a media dialog (trailer, episode info) does the
+  same with its frame or still. Widths come from `dialogSize()`; the two
   account dialogs keep their wider explicit width for their stats grid, and
   the trailer its 880px for a 16:9 frame. A picker whose list should scroll
   under fixed search and bulk actions sets `bodyLayout="column"`: the body
@@ -1361,29 +1365,23 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   Footer
   buttons take the kit look from the shell: `mat-button` ghost,
   `mat-flat-button` accent, `mat-flat-button.app-dialog__secondary`
-  secondary; `.app-destructive-button` keeps its tint. An outlined
-  `mat-form-field` in the body takes the field of « Ajoute ton abonnement »
-  (`welcome-account`) from the shell — its name over a 52px box, its hint or
-  its error under it (`libs/ui/styles/_text-field.scss`, which the settings
-  page's typed fields take at 44px in `settings-fields.scss`) —, so a dialog
-  spaces its fields 16px apart and restyles none; a `mat-checkbox` beside them opts into that screen's tick through
-  `controls.check-box`. The frame itself
+  secondary; `.app-destructive-button` keeps its tint. The frame itself
   (16px panel on the widget surface, hairline border, popover shadow,
   tinted blurred backdrop) is global in `m3-theme.scss` and reaches every
   dialog; a dialog that draws its own surface strips it through its panel
-  class, as the programme dialog does.
+  class, as the command palette and the programme dialog do.
   The shell sizes from the surface, so an opener's tighter `maxHeight`
   holds, caps itself at the viewport minus the preset's margins otherwise, and
   lets only the body scroll; under 600px of height the cap comes off and the
   surface scrolls the whole dialog, so a stacked footer never squeezes the
   body to a sliver. A dialog without a footer keeps its body scrolling
   there: its header × is its only in-dialog dismissal and stays in place.
-  The programme dialog's own frame caps its height to the viewport and
-  scrolls its named body, the first keyboard stop, so PageDown and the arrow
-  keys scroll the information; the body holds the whole sheet, archive tools
-  and actions included: it is the Guide TV's one
-  (`epg-guide-now-playing`: « channel · day · hours · length », the title, the
-  pills), without a hero band.
+  Read-only account and shortcuts dialogs opt into `bodyFocusable`: the
+  named content region is the first keyboard stop, so PageDown and arrow
+  keys scroll the information without moving the header. Forms keep their
+  first control as the initial stop. The programme dialog's own frame caps
+  its height to the viewport and scrolls its named body, including archive
+  tools and actions; its hero stays outside that scroll region.
   Account dialogs use a 960px cap, a neutral statistics band and flat detail
   sections. Phone statistics use two columns while detail rows stack; an
   unpaired Stalker statistic spans the row. Status text uses the theme's
@@ -1408,7 +1406,7 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   way, letting a long label wrap inside its button; the Electron
   `epg-timeline-interaction.e2e.ts` measures it in French at 360px.
 - **Width.** An opener spreads a size preset first, `...dialogSize('sm' |
-'md' | 'lg')` (440, 560 and 760px with the viewport limits), then its own
+  'md' | 'lg')` (440, 560 and 760px with the viewport limits), then its own
   options. `sm` is a confirmation or a PIN prompt, `md` a form or a list,
   `lg` a picker with a grid, a table or long text. The helper imports
   `MatDialogConfig` as a type only, so a root service may use it without
@@ -1449,11 +1447,12 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
 ## Floating Panels And Toasts
 
 - **Frame.** A floating, non-modal card anchored to a viewport corner (the
-  TV's bar) takes
-  `controls.floating-panel` from `_app-controls.scss`: the
+  EPG import panel at the bottom left, the update notification at the bottom
+  right) takes `controls.floating-panel` from `_app-controls.scss`: the
   dialog's widget surface and popover shadow, the menu's `--app-line-strong`
   hairline, a 12px radius between the dialog's 16 and the menu's 10. The
-  panel keeps its own anchor, width, z-index and entrance.
+  panel keeps its own anchor, width, z-index and entrance; the notice that
+  replaces a panel whose deferred chunk failed to load shares the frame.
 - **Header.** `floating-panel-header` is the row (hairline under it) and
   `floating-panel-title` the title: the kit's 12.5px uppercase label with an
   18px accent icon. Header actions are `ghost-icon-button(28px, 18px)`, row
@@ -1461,19 +1460,16 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   push a horizontal scrollbar into the list.
 - **Actions.** Buttons inside a panel follow the dialog footer: one accent
   action (`accent-button(sm)`), a secondary beside it (`secondary-button(sm)`
-  on a `mat-flat-button`), never an outlined button. (The update card that
-  was the reference left with IPTVnator's updater, C531 A.)
+  on a `mat-flat-button`), never an outlined button. The update card's
+  release notes and download/install buttons are the reference.
 - **Toasts.** Every `mat-snack-bar` takes the same look from one global rule
   in `styles.scss`: the widget surface with the hairline and shadow on a
   10px panel, 13px text in the heading colour, the action as accent text
   without a ripple. Toasts sit at Material's default bottom centre; a caller
   may add a panel class for spacing (`settings-snackbar` clears the save
   bar) or the error tint (`settings-snackbar--error`), never a position of
-  its own. A guide that could not be loaded gets no toast: it waits in
-  Settings > EPG, above the sources, with its cause and Retry
-  (`app-epg-import-failures`); an import that goes well says nothing (the
-  import panel left, 3R-ENLEVER-PANNEAU-EPG-IMPORT-F5). `EpgService` toasts
-  only when the bridge call
+  its own. A failure the import panel already reports (a source's error row
+  with Retry) gets no toast; `EpgService` toasts only when the bridge call
   itself fails, a programme lookup errors, or the runtime imports without
   reporting progress (`supportsProgress` false: no row can carry the
   failure), always with the translated generic message, never the
@@ -1528,10 +1524,9 @@ keys (horizontal order follows RTL), and supports Home/End. External changes,
 including settings Discard, update that tab stop. Keep labels on the group
 and let the directives own radio roles, checked state and tab indices.
 
-The Add playlist method picker is the pill switcher of « Ajoute ton
-abonnement » (`libs/ui/styles/_kind-pills.scss`, one track and one pill for
-both): short names, no icon, the pills wrapping on as many rows as they need,
-44px high below 600px.
+The Add playlist method picker uses compact icon-and-label radio buttons:
+three columns on desktop and two below 600px, with at least 44px targets.
+Below 360px, omit the decorative icons to give translated names more room.
 Only the selected method's explanation appears below the group and describes
 that radio option. Keep every method visible without an expand/collapse step;
 the input form owns the dialog's space. Per-method drafts survive switching
@@ -1584,7 +1579,8 @@ after the first render. Text on screen must follow the current language:
 `SOURCE_TYPE_ICONS` in `@iptvnator/shared/interfaces` is the only source of
 provider icons: Xtream `cloud`, Stalker `cast`, the M3U family
 `playlist_play`, and per playlist `link` (URL), `description` (local file or
-text) and `subject` (pasted text in the add flow). An icon never stands for two
+text) and `subject` (pasted text in the add flow). Use
+`getPlaylistSourceIcon()` for a stored playlist. An icon never stands for two
 providers, and the Dashboard rail icon is never a provider icon.
 
 ## Search and Collection Empty States
@@ -1646,7 +1642,7 @@ but the component has not.
   `@iptvnator/workspace/shell/util` — see below for why); the
   panels call `close()` after selections that do not navigate — a
   NavigationEnd listener alone misses Stalker ITV/radio categories, settings
-  sections, and collection filters. The drawer positioning
+  sections, sources filters, and collection filters. The drawer positioning
   is `position: fixed` on the sidebar host, which also removes it from the
   shell grid, so the phone `workspace-body` stays single-pane. The drawer is
   modal for keyboard and screen-reader users: `CdkTrapFocus` captures and
@@ -1664,16 +1660,23 @@ but the component has not.
   the inline player's close handler, the shared controls shortcuts — check
   `defaultPrevented`, so one keypress cannot close both the drawer and the
   obscured player) and suppresses workspace-level shortcuts (Ctrl/Cmd+F
-  header search, the Back chord and the other Back gestures — navigation must
-  not act behind the modal drawer), and document-level
-  shortcuts owned by routed content (shared controls, the radio audio
-  player, the live layouts' Ctrl/Cmd+B sidebar toggle,
+  header search, Ctrl/Cmd+K command palette, Ctrl/Cmd+R global recent, the
+  `?` shortcuts dialog, the Back chord and the other Back gestures — dialogs
+  must not stack a second focus trap on the modal drawer, and navigation must
+  not act behind it), and document-level
+  shortcuts owned by routed content (shared controls, Embedded MPV legacy
+  dock, radio audio player, the live layouts' Ctrl/Cmd+B sidebar toggle,
   the M3U player's digit-key channel switching and sidebar toggle) opt out
   on their own by checking for an `inert` ancestor, since `inert` does not
   silence document-level listeners. Any NEW document-level key listener on
   routed content must apply the same `closest('[inert]')` guard. The service is root-provided
-  from `@iptvnator/workspace/shell/util`, like the modal cover that reads it
-  (`WorkspaceModalCoverService`). The drawer carries its own phone-only close
+  from `@iptvnator/workspace/shell/util` so consumers outside the shell's
+  element injector (AppComponent's Ctrl/Cmd+R handler) can observe it
+  without pulling the lazy shell chunk into the eager bundle. The shell
+  also registers the open drawer with
+  `EmbeddedMpvOverlayVisibilityService.acquireExternalModalSurface()`:
+  the native-view video surface is composited outside DOM stacking and
+  would paint straight over the drawer regardless of z-index. The drawer carries its own phone-only close
   button: touch screen-reader users have no hardware Escape and cannot
   reach the inert header toggle or the aria-hidden backdrop, so the
   trapped surface itself must offer dismissal even when its list is
@@ -1746,10 +1749,11 @@ content rows retain their own typography and density.
 
 ## Theme Guidance
 
-Aurora is the app's only theme: `apps/web/src/app/early-theme.ts` puts it on
-`<body>`, no setting holds a theme, and the Appearance section has no theme
-row. A theme saved by an older version is dropped at load, at a restore and
-from a backup file (`RETIRED_SETTINGS`, `settings-store.defaults.ts`).
+The built-in catalog and theme-value normalization live in
+`libs/shared/interfaces/src/lib/theme-presets.ts`. Aurora is the app's only
+theme: `normalizeTheme` opens every saved value in it, and the other presets
+stay listed only so the values saved before still read. The Appearance section
+has no theme row.
 
 App palette declarations live in `apps/web/src/_theme-palettes.scss` (its
 `light()`, `dark()` and `aurora()` mixins), included by `m3-theme.scss`;
@@ -1763,6 +1767,7 @@ Aurora emits its app overrides over the shared `.dark-theme` defaults on the
 same body element, without repeating the full dark palette; `html` retains the
 light fallback. Do not introduce per-component preset conditions. Typography,
 spacing, media artwork and the fixed over-video control palette stay unchanged.
+
 
 ### Light Theme
 
@@ -1832,7 +1837,7 @@ A visual change is not done until:
 
 ### Source row keyboard access
 
-A playlist card (`app-source-row`) opens on a click anywhere on
+A Sources row (`app-source-row`, regular size) opens on a click anywhere on
 it, and it also holds a drag handle and its actions. Like `app-content-card`,
 it opens from the keyboard through a dedicated element that is a sibling of
 those controls: the title and meta block `.source-row__body`
@@ -1847,22 +1852,18 @@ the full-width row. `R` on a focused row refreshes it, as its menu item shows.
 `sources-keyboard.e2e.ts` (Electron) tabs to a row, checks its ring, opens
 the source with Enter, and deletes and undoes a source keyboard-only.
 
-### « Comptes » and « Playlists M3U » (`/workspace/sources`)
+### Sources page
 
-Both tabs open `workspace-sources.component`. « Comptes » is the account's
-poster; « Playlists M3U », and « Comptes » without an account, the cards of
-`app-source-row`, two by row. IPTVnator's own « Sources » —
-every source counted, with a column of type and status filters — left with
-C577 B (19 Dec 2026), and with it the row's regular look, its provider tile
-(`app-source-tile`) and its actions on hover: the card is the only look. The
-active playlist's card has the accent on its line. The playlist switcher, with
-its `⌘P` / `Ctrl+P` shortcut, left the app with C215 a (29 Nov 2026). The page
-header (title, Clean up, Sort) stays; only the list below it scrolls. The grey
-line is always channels · URL · updated, with empty parts left out; a playlist
-never refreshed is dated by its import, and only M3U playlists store a channel
-count. The helpers
+The Sources page lists its sources with `app-source-row` (56px, 36px tile,
+hover actions Refresh, Edit and ⋯; a failing row keeps Retry in view; touch
+screens always show the actions). The active source's row is tinted with the
+selected-row token. The playlist switcher, with its `⌘P` / `Ctrl+P` shortcut,
+left the app with C215 a (29 Nov 2026): an account is chosen on Sources; the
+row's `size="compact"` it used has no caller left. The page
+header (title, Clean up, Sort) stays; only the list below it scrolls. The meta line is always type · channels · added · updated · URL, with
+empty parts left out; only M3U playlists store a channel count. The helpers
 in `@iptvnator/playlist/shared/util` (`source-display`, `source-format`,
-`source-list`) own that text, the tab's filter and the search.
+`source-list`) own that text, the filters and the counts.
 
 - **No credentials on screen.** Names come from `sourceDisplayName`: a URL, a
   URL-derived name such as `get.php?username=…&password=…` or any name holding
@@ -1881,7 +1882,10 @@ in `@iptvnator/playlist/shared/util` (`source-display`, `source-format`,
   switches to the next row; Undo switches back only if no other source was
   chosen since. A desktop Xtream delete brings its row back as "Removing…"
   with progress and Cancel on the Sources page. When the delete took the row
-  and with it the focus, the toast's Undo takes the focus. A source cannot
+  and with it the focus, the toast's Undo takes the focus
+  (`SourceRemovalOptions.returnFocusTo`, which hands it back to a closed
+  surface's trigger, has no caller left since the switcher, C215 a). A
+  source cannot
   be removed while a refresh clears and refills it: every refresh (a Sources
   row, the Xtream flow, the startup auto-refresh), every Xtream import and
   every delete holds the source in the root `SourceActivityService`, which
@@ -1891,23 +1895,26 @@ in `@iptvnator/playlist/shared/util` (`source-display`, `source-format`,
   page shows a refresh started elsewhere through the shared
   `PlaylistRefreshActionService` as busy (`isSourceBusy`). Bulk cleanup keeps
   its confirmation dialog.
-- **Every source checked.** The page checks the whole library, not only the
-  cards on screen (`keepSourcesChecked`): « Clean up » counts the accounts
-  that do not respond from « Playlists M3U » too.
+- **Side list.** Type and, on desktop, Status (Any / Responding / Not
+  responding) combine and persist (`SourcesViewStateService`); each group
+  counts within the other's choice. The page checks every source, not only
+  the rows a filter shows (`keepSourcesChecked`): a saved status filter
+  would otherwise hide the unchecked sources it is waiting for.
 
 ### Network source indicators (Electron)
 
-The tag after a card's name reads `SourceStatusService`: red when the playlist
-does not respond or its account expired, neutral while nobody knows, none when it
-answers; a local file is never checked. On desktop the live `SourceHealthService` result wins; the
+The status dot on a source tile reads `SourceStatusService`: green answers,
+red does not, orange is an expired account, grey is not checked yet; local
+files have no dot. On desktop the live `SourceHealthService` result wins; the
 last conclusive result per source is kept across restarts
 (`SourceHealthHistoryService`, no URL or credential stored, only a 32-bit
 fingerprint of the connection), so a source that failed yesterday shows as
 failing before it is checked again, with "Not responding · 3 days". An
 edited address or account is a new connection: its kept result no longer
-counts, and its history starts over. The cause of a failed check (access denied,
-account disabled, timeout…) and its time are read in « Clean up »; an M3U check
-covers the playlist URL, not its channels. Retry and Check
+counts, and its history starts over. The dot's tooltip and accessible name give the
+check's cause (`SourceStatus.reason`: access denied, account disabled,
+timeout…, kept with the history) and check time; M3U checks say they
+cover the playlist URL, not its channels. Retry and Check
 again rerun the check; they are not a playlist refresh. The browser build
 keeps the Xtream portal status only.
 

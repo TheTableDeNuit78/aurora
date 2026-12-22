@@ -13,6 +13,7 @@ import {
     interceptCollidingXtreamItems,
 } from './xtream-collection-helpers';
 import {
+    applyUiTheme,
     expectCollectionFits,
     expectWorkspaceHeaderFits,
     rasterTextContrast,
@@ -45,21 +46,28 @@ test('@ui @xtream selected channel text stays readable on actual theme gradients
     await playXtreamLiveChannel(page);
     const selected = page.locator('.channel-list-item.active').first();
     await expect(selected.locator('.epg-title')).toBeVisible();
-    for (const hover of [false, true]) {
-        if (hover) await selected.hover();
-        else await page.mouse.move(0, 0);
-        for (const selector of ['.channel-name', '.epg-title', '.epg-time']) {
-            const text = selected.locator(selector).first();
-            await expect
-                .poll(() => rasterTextContrast(text), {
-                    message: `${selector} selected hover=${hover}`,
-                })
-                .toBeGreaterThanOrEqual(4.5);
+    for (const dark of [false, true]) {
+        await applyUiTheme(page, dark);
+        for (const hover of [false, true]) {
+            if (hover) await selected.hover();
+            else await page.mouse.move(0, 0);
+            for (const selector of [
+                '.channel-name',
+                '.epg-title',
+                '.epg-time',
+            ]) {
+                const text = selected.locator(selector).first();
+                await expect
+                    .poll(() => rasterTextContrast(text), {
+                        message: `${dark ? 'dark' : 'light'} ${selector} selected hover=${hover}`,
+                    })
+                    .toBeGreaterThanOrEqual(4.5);
+            }
         }
+        await page.screenshot({
+            path: testInfo.outputPath(`channel-${dark ? 'dark' : 'light'}.png`),
+        });
     }
-    await page.screenshot({
-        path: testInfo.outputPath('channel.png'),
-    });
 });
 
 test('@ui @m3u navigation uses one font role across native group and provider buttons', async ({
@@ -96,7 +104,7 @@ test('@ui @m3u navigation uses one font role across native group and provider bu
     await expect(provider).toHaveCSS('font-weight', '500');
 });
 
-test('@ui @a11y @m3u group keyboard focus shares the selected edge in Aurora', async ({
+test('@ui @a11y @m3u group keyboard focus shares the selected edge in both themes', async ({
     page,
     browserName,
 }, testInfo) => {
@@ -118,22 +126,27 @@ test('@ui @a11y @m3u group keyboard focus shares the selected edge in Aurora', a
     const group = page.locator('.group-nav-item').first();
     await group.click();
     await expect(group).toHaveAttribute('aria-current', 'true');
-    await group.focus();
-    await pressTab(page, browserName);
-    await pressTab(page, browserName, 'backward');
-    await expectNavigationFocus(group);
-    await expect
-        .poll(() => rasterTextContrast(group.locator('.nav-item-label')))
-        .toBeGreaterThanOrEqual(4.5);
-    await page.screenshot({
-        path: testInfo.outputPath('group-focus.png'),
-        animations: 'disabled',
-    });
-    await page.locator('.group-nav-item').nth(1).click();
-    await group.click();
-    expect(await group.evaluate((el) => el.matches(':focus-visible'))).toBe(
-        false
-    );
+    for (const dark of [false, true]) {
+        await applyUiTheme(page, dark);
+        await group.focus();
+        await pressTab(page, browserName);
+        await pressTab(page, browserName, 'backward');
+        await expectNavigationFocus(group);
+        await expect
+            .poll(() => rasterTextContrast(group.locator('.nav-item-label')))
+            .toBeGreaterThanOrEqual(4.5);
+        await page.screenshot({
+            path: testInfo.outputPath(
+                `group-focus-${dark ? 'dark' : 'light'}.png`
+            ),
+            animations: 'disabled',
+        });
+        await page.locator('.group-nav-item').nth(1).click();
+        await group.click();
+        expect(await group.evaluate((el) => el.matches(':focus-visible'))).toBe(
+            false
+        );
+    }
 });
 
 test('@ui @collections all content filters and actions fit localized narrow panes', async ({
@@ -164,26 +177,31 @@ test('@ui @collections all content filters and actions fit localized narrow pane
         await expect(pills).toHaveCount(4);
         await page.locator('.fav-pill[data-pill="live"]').click();
         await expect(page.locator('app-unified-live-tab')).toBeVisible();
-        for (const width of [1440, 900, 620, 390]) {
-            await page.setViewportSize({ width, height: 1000 });
-            await expectCollectionFits(page);
-            await expectWorkspaceHeaderFits(page);
-            if (width <= 640) {
-                const tab = page.locator('app-unified-live-tab');
-                await expect(tab).toHaveCSS('flex-direction', 'column');
-                const rail = await tab.locator('.sidebar').boundingBox();
-                const player = await tab
-                    .locator('.content-container')
-                    .boundingBox();
-                expect(rail).not.toBeNull();
-                expect(player).not.toBeNull();
-                expect(player!.y).toBeGreaterThanOrEqual(
-                    rail!.y + rail!.height - 1
-                );
+        for (const dark of [false, true]) {
+            await applyUiTheme(page, dark);
+            for (const width of [1440, 900, 620, 390]) {
+                await page.setViewportSize({ width, height: 1000 });
+                await expectCollectionFits(page);
+                await expectWorkspaceHeaderFits(page);
+                if (width <= 640) {
+                    const tab = page.locator('app-unified-live-tab');
+                    await expect(tab).toHaveCSS('flex-direction', 'column');
+                    const rail = await tab.locator('.sidebar').boundingBox();
+                    const player = await tab
+                        .locator('.content-container')
+                        .boundingBox();
+                    expect(rail).not.toBeNull();
+                    expect(player).not.toBeNull();
+                    expect(player!.y).toBeGreaterThanOrEqual(
+                        rail!.y + rail!.height - 1
+                    );
+                }
+                await page.screenshot({
+                    path: testInfo.outputPath(
+                        `collection-${locale}-${dark ? 'dark' : 'light'}-${width}.png`
+                    ),
+                });
             }
-            await page.screenshot({
-                path: testInfo.outputPath(`collection-${locale}-${width}.png`),
-            });
         }
     }
 });

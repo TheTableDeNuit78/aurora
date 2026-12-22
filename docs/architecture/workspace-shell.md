@@ -4,31 +4,34 @@
 
 Source inventory readiness gates library views, but never sign-in or any
 `/workspace/settings` section. A failed source read offers Retry, Open settings
-and, in the desktop app, Open the menu. The richer recovery
-controls load only on failure; native
+and, when the update bridge is present, Check for updates. The richer recovery
+controls and installed version/channel information load only on failure; native
 fallback Retry and Open settings buttons remain usable if that chunk cannot load.
 Recovery actions and their native fallback follow the shared application button kit.
 
-Desktop Settings (`Ctrl+,`) registers its router action immediately; it
-also works when the richer recovery chunk cannot load. Router
-navigation preserves the unsaved-settings guard.
+Desktop Settings (`Cmd/Ctrl+,`) registers its router action immediately; it
+also works when the richer recovery chunk cannot load. The desktop menu loads
+the renderer maintenance service only for Check for Updates; recovery controls
+load it with their deferred UI. A manual update check opens About, which already
+renders checking, no-update, error, download and install states. Router
+navigation preserves the unsaved-settings guard; checks use the saved update
+channel. Repeating the command on About checks again; a download in progress or
+ready to install is preserved and shown instead of starting another check.
 Route navigation and native close requests share the settings confirmation
 through the save or discard, so competing exits produce one dialog and one
 decision.
-The native menu holds File, Edit (with Settings), View and Window, and no
-update check: Aurora has no updater. Its bar stays hidden under the window's
-title bar (`hideNativeMenuBar`, `services/native-title-bar.ts`); the menu stays
-set, so its shortcuts work, and the startup recovery screen opens it as a popup.
-Its labels are in Aurora's language, French (`installApplicationMenu`), each
-missing one falling back to English.
-The View menu omits native reload commands: Ctrl+R would reload the
-renderer and interrupt playback. The shortcut that opened Recent on those
-keys left the app (3R-ENLEVER-CTRL-R-F4), so they do nothing; F5 reloads the
-page on its screen.
+macOS places commands in the application menu; Windows/Linux place
+Settings in Edit and update checking in Help. Their frameless title bar has an
+Open menu button beside the window controls that opens the native menu as a
+popup; installing an application menu alone does not make it visible there.
+Native custom labels use the OS
+locale's bundled translations, falling back to English.
+The View menu omits native reload commands so Cmd/Ctrl+R continues to open
+Recent instead of reloading the renderer and interrupting playback.
 
 Settings remain browsable while sources are pending or unavailable. A notice
 offers a retry; backup and XMLTV source actions that require the
-library are disabled. Ordinary preferences stay available,
+library are disabled. Ordinary preferences and update controls stay available,
 subject to their existing runtime capabilities. `startup-recovery.e2e.ts`
 exercises screen and native-menu recovery through a real Electron source-read
 failure, including light/dark rendering.
@@ -60,10 +63,11 @@ Core implementation:
 6. `libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts`
 7. `libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts`
 8. `libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-header.service.ts`
-9. `libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts`
-10. `libs/portal/shared/util/src/lib/navigation/portal-route.utils.ts`
-11. `libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts`
-12. `libs/portal/shared/ui/src/lib/navigation/portal-rail-links.component.ts`
+9. `libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-command-palette.service.ts`
+10. `libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts`
+11. `libs/portal/shared/util/src/lib/navigation/portal-route.utils.ts`
+12. `libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts`
+13. `libs/portal/shared/ui/src/lib/navigation/portal-rail-links.component.ts`
 
 ## Route Contract
 
@@ -85,7 +89,7 @@ Current workspace routes:
 9. `/workspace/downloads`
 10. `/workspace/settings/:section` (`/workspace/settings` redirects to
     `general`; the settings context panel links each section page; sections:
-    `general`, `playback`, `epg`, `dashboard`, `tmdb`,
+    `general`, `playback`, `epg`, `dashboard`, `remote-control`, `tmdb`,
     `backup`, `reset`, `about`; the old `parental` URL opens `general` like
     any unknown section — Aurora has no parental lock)
 11. `/workspace/xtreams/:id/...`
@@ -116,34 +120,31 @@ Provider route integration:
 
 The shell is intentionally split into four persistent regions:
 
-1. Top bar (`app-workspace-shell-rail`, `.app-rail`): the old Aurora's
-   single bar (Hugo, 17 Nov 2026 at 14:09), left to right:
+1. Left rail:
+    The desktop rail is 60 px wide (56 px at intermediate widths). Below
+    640 px it becomes a 52 px horizontal row with contained scrolling.
+    Navigation uses icons with localized tooltips and accessible names;
+    visible captions are omitted to keep long translations from crowding it.
 
-    1. The « Aurora » brand, a link to the dashboard.
-    2. The screens as tabs, written while they fit, the rest folded under
-       « ⋯ »; « Comptes » is pinned after them and never folds (Hugo, 3 Dec
-       2026 at 11:47). The routed global-search view left the app (R3,
-       C215 a, 29 Nov 2026): search happens inside an account.
-    3. The header (below), projected after the screens.
-    4. « ⋯ » (`rail-more`), a disclosure of links: the screens that do not
-       fit, Downloads with its count, and « Playlists M3U ». Not drawn when
-       it would be empty (before an account, in a wide window). No account
-       switcher, no « Add source » (C206 a, C215 a), no keyboard shortcuts.
-    5. In [server storage mode](pwa-self-hosted.md#server-storage-mode) a
-       server status round: its dot shows online, offline or sign-in
-       needed, and it opens Settings → Server.
-    6. The Settings round.
-
-    On a phone the bar names a titled screen (« ‹ Favoris ») and the
-    screens move to `app-workspace-shell-bottom-bar`.
-
-2. Header (`app-workspace-shell-header`, inside the bar):
-    1. Back: the current page's registered Back, else browser history while
-       an in-app previous page exists, else nothing; a pill just under the
-       bar. The mouse Back button, Alt+← and the Electron window
-       gestures run it. See [Header Back](#header-back).
-    2. Route-aware search: the magnifier, its field unfolding to its left.
-    3. The live page's sidebar toggle and the route-specific shortcut.
+    1. Static workspace links for dashboard, sources, global favorites, and
+       recently viewed. The routed global-search view and its rail link left
+       the app (R3, C215 a, 29 Nov 2026): search happens inside an account.
+    2. Provider-aware context links derived from the active or current playlist.
+    3. Settings remains a persistent footer shortcut in the rail. In
+       [server storage mode](pwa-self-hosted.md#server-storage-mode) a server
+       status shortcut sits above it: its dot shows online, offline or
+       sign-in needed, and it opens Settings → Server.
+    4. No brand mark: it only repeated the first workspace link (Dashboard,
+       or Sources when the dashboard is off).
+2. Top header:
+    1. Leading Back slot: the current page's registered Back, else browser
+       history while an in-app previous page exists, else nothing. The mouse
+       Back button, Alt+← / Cmd+[ and the Electron window gestures run it.
+       See [Header Back](#header-back).
+    2. Route-aware search input and command palette trigger.
+    3. Add source action.
+    4. Optional playlist refresh and route-specific shortcut actions.
+    5. Downloads shortcut in Electron.
 3. Main body:
     1. Optional left context panel.
     2. Main router outlet content. In server storage mode an offline banner
@@ -202,7 +203,7 @@ when its leading navigation (Back, drawer toggle) changes.
 1. **Previous positions.** `offsetLeft` values, which ignore transforms, are
    recorded after every render in which the slide key or the record key
    changed (the header's record key covers the other inputs that move its
-   controls: settings route, no playlists) and
+   controls: settings route, no playlists, shortcuts) and
    when the host or a target resizes (window resize, a context panel folding
    or being dragged wider). A slide therefore starts where the target was
    last laid out, and a target that has no recorded position or did not move
@@ -249,14 +250,16 @@ services:
 4. `WorkspaceShellHeaderService` owns playlist title/subtitle, account/info
    actions, and refresh action state. It has no clear action: clearing
    recently viewed or favorites belongs to the collection page.
-5. `WorkspaceShellXtreamImportService` owns the loading screen
-   (`aurora-loading-screen`) of an Xtream import or refresh. Remote import
-   phases and refresh preparation of the shown playlist (of any playlist on
-   the dashboard) show it once they outlast `AURORA_LOADING_SCREEN_DELAY_MS`
-   (450 ms), at once for an account added in this session. A session that has
-   only read the saved catalog (`loading-cached`, `isImporting` still false)
-   never covers the window, however long it takes: each page shows its own
-   wait, and the rest of the app stays open.
+5. `WorkspaceShellCommandPaletteService` owns command-palette dialog lifecycle
+   and recent-command recording.
+6. `WorkspaceShellXtreamImportService` owns Xtream import/refresh overlay
+   state and labels. Remote import phases and refresh preparation of the
+   shown playlist (of any playlist on the dashboard) show the overlay at
+   once. A session that has only read the saved catalog (`loading-cached`,
+   `isImporting` still false) shows it only after
+   `XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS` (300 ms), so a warm open goes from
+   the skeleton to the page without flashing the overlay, while a slow or
+   stuck cache read still blocks and stays cancellable.
 
 When adding shell behavior, prefer placing it in the service that owns the
 nearest existing state. Keep `WorkspaceShellFacade` as a stable re-export layer
@@ -305,16 +308,16 @@ render an arrow of their own: they register a `WorkspaceBackTarget`
 `registerWorkspaceBack()`, which registers for the calling component's
 lifetime while its optional `available` predicate holds. The newest
 registration wins, and each release removes only its own target. The button
-(`data-test-id="workspace-header-back"`) never scrolls and has Electron
-`no-drag` hit testing. A target supplies its
+(`data-test-id="workspace-header-back"`) sits beside the macOS traffic lights,
+never scrolls, and has Electron `no-drag` hit testing. A target supplies its
 label (else the translated "Back"), whether Escape on the page runs it, and
 `run()`.
 
-| Page                                        | Registered by                                                                             | Back runs                                                                                                                                        | ≤640 px                    |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
-| Portal, collection and offline details      | `PortalDetailShellComponent` while `backAvailable()`                                      | the host's `backClicked`                                                                                                                         | replaces the drawer toggle |
-| Xtream and Stalker Discover and actor pages | `DiscoverViewComponent`, `ActorViewComponent`                                             | the route's history Back; parent: the catalog section Discover lists (`vod` for movies, `series` for TV), the portal's default section for actor | (no drawer)                |
-| In-portal search, Xtream and Stalker        | `SearchLayoutComponent` while `backAvailable()` and no inline detail replaces the results | history Back; parent: the portal's default section                                                                                               | (no drawer)                |
+| Page | Registered by | Back runs | ≤640 px |
+| --- | --- | --- | --- |
+| Portal, collection and offline details | `PortalDetailShellComponent` while `backAvailable()` | the host's `backClicked` | replaces the drawer toggle |
+| Xtream and Stalker Discover and actor pages | `DiscoverViewComponent`, `ActorViewComponent` | the route's history Back; parent: the catalog section Discover lists (`vod` for movies, `series` for TV), the portal's default section for actor | (no drawer) |
+| In-portal search, Xtream and Stalker | `SearchLayoutComponent` while `backAvailable()` and no inline detail replaces the results | history Back; parent: the portal's default section | (no drawer) |
 
 The settings register no target: they open on a summary whose pills lead to
 every section, with no side panel (mock-up of 17 Nov 2026), so the history
@@ -374,9 +377,10 @@ of jumping (see [Layout slides](#layout-slides)).
 There is no Forward button: Stalker inline details are store state, not
 history entries, so Forward would skip them.
 
-**Platform gestures.** The mouse Back button, Alt+← (Cmd+[ in a browser on a
-Mac) and, in Electron, the window's `app-command` `browser-backward` (mouse Back buttons
-and the Browser Back key) run the same action as the header button, through
+**Platform gestures.** The mouse Back button, Alt+← (Cmd+[ on macOS) and, in
+Electron, the window's `app-command` `browser-backward` (Windows and Linux:
+mouse Back buttons and the Browser Back key) and trackpad `swipe` left (macOS)
+run the same action as the header button, through
 `WorkspaceBackGesturesService` (shell-provided). Each gesture has one of
 three results (`WorkspaceBackGestureResult`):
 
@@ -398,8 +402,9 @@ is prevented even then: Electron's Chromium steps through history on an
 unprevented press itself, also to entries from before a reload, which reloads
 the app.
 
-- **Chord.** `isWorkspaceBackShortcut()` matches it, on a Mac also by the
-  `BracketLeft` key position for layouts that type `[` with Option.
+- **Chord.** `navigate-back` in `keyboard-shortcut-definitions.ts` lists it in
+  the shortcuts dialog; `isWorkspaceBackShortcut()` matches it, on macOS also
+  by the `BracketLeft` key position for layouts that type `[` with Option.
   `WorkspaceKeyboardShortcutsService` handles it in a capture-phase document
   listener and stops a chord that runs Back there, so a focused carousel, tab
   list, guide or player does not also read it as a plain arrow; a blocked
@@ -410,23 +415,30 @@ the app.
   no Back left, and the browser cannot step on them.
 - **Electron.** `attachWindowBackGestures()`
   (`apps/electron-backend/src/app/services/window-back-gestures.ts`) forwards
-  that window command over the main → renderer push channel
-  `WINDOW:BACK_REQUESTED` with its source (`app-command`); the preload's
-  `onWindowBackRequested` passes only that value on. The renderer subscribes
-  only when `RuntimeCapabilitiesService.supportsWindowBackGestures` reports
-  the subscription, so an older preload forwards nothing. `browser-forward`
-  is not forwarded.
-- **One press, two events.** In Electron a mouse Back press also reaches the
-  window as `app-command`, with the release, and before or after the renderer
-  sees the button. Whichever half comes first runs Back and the other is
-  consumed. A command that arrives while the button is down belongs to that
-  press however long it is held; otherwise a command and a press (or a press
-  and a command) within `BACK_PRESS_TWIN_MS` (500 ms) of each other pair. Each
-  press pairs once, so two quick presses still go back twice, and the chord
-  never pairs.
+  the two window events over the main → renderer push channel
+  `WINDOW:BACK_REQUESTED` with the source (`app-command` or `swipe`); the
+  preload's `onWindowBackRequested` passes only those two values on. The
+  renderer subscribes only when
+  `RuntimeCapabilitiesService.supportsWindowBackGestures` reports the
+  subscription, so an older preload forwards nothing. `browser-forward` and
+  `swipe` right are not forwarded. `swipe` needs macOS's "Swipe between
+  pages" set to two or three fingers. On Linux Electron raises `app-command`
+  for the keydown and the keyup of the Browser Back key alike, so the main
+  process takes that key in `before-input-event` instead (Back once per
+  press, the key never reaches the page) and leaves `app-command` to mouse
+  Back buttons.
+- **One press, two events.** In Electron on Windows and Linux a mouse Back
+  press also reaches the window as `app-command`: with the release on
+  Windows, on press on Linux, and before or after the renderer sees the
+  button. Whichever half comes first runs Back and the other is consumed. A
+  command that arrives while the button is down belongs to that press however
+  long it is held; otherwise a command and a press (or a press and a command)
+  within `BACK_PRESS_TWIN_MS` (500 ms) of each other pair. Each press pairs
+  once, so two quick presses still go back twice, and the chord and the swipe
+  never pair.
 
 Electron E2E `back-gestures.e2e.ts` drives each gesture (the mouse through
-CDP's `back` button, the window command emitted on the `BrowserWindow`) and
+CDP's `back` button, the window events emitted on the `BrowserWindow`) and
 checks that each goes back one history entry, a paired press goes back once
 (also when held), Forward does nothing, and the gestures wait while typing
 (the chord) or with a dialog open. Web E2E `workspace-header-back.e2e.ts`
@@ -446,7 +458,8 @@ work there.
    Downloads" button (beside Retry when the redirect failed). It is the error
    state's recovery action, not page chrome; the header shows the same Back.
 2. Back controls internal to a surface, which leave a panel rather than the
-   page: the alternative-sources panel inside the VOD "…" menu.
+   page: the Embedded MPV dock panel and the alternative-sources panel inside
+   the VOD "…" menu.
 3. The M3U player sidebar's Home button, which renders only outside the
    workspace shell.
 
@@ -454,13 +467,14 @@ work there.
 
 The shell decides which secondary panel to show from the current route:
 
-1. Xtream category sections (`live`, `vod`, `series`)
+1. `/workspace/sources`
+    1. `WorkspaceSourcesFiltersPanelComponent`
+2. Xtream category sections (`live`, `vod`, `series`)
     1. `WorkspaceContextPanelComponent`
-2. Stalker category sections (`itv`, `radio`, `vod`, `series`)
+3. Stalker category sections (`itv`, `radio`, `vod`, `series`)
     1. `WorkspaceContextPanelComponent`
-
-Every other page takes the whole width: the settings (C508 A), the downloads
-(C527 A), « Comptes » and « Playlists M3U » (C577 B) lost their columns.
+4. Downloads sections
+    1. `WorkspaceCollectionContextPanelComponent`
 
 The context panel is part of the shell contract. New workspace-level routes
 should explicitly decide whether they need one rather than adding local
@@ -498,8 +512,8 @@ not a literal route configuration path.
 
 The channel header offers **Show playing channel** when browsing excludes the
 active channel. It returns to that category and focuses the row without
-restarting playback; channel up/down retains captured playback order. See the
-[queue and reveal contract](./live-channel-return.md).
+restarting playback; remote commands retain captured playback order. See the
+[queue and reveal contract](./remote-control.md#live-channel-return-and-playback-order).
 
 ## Search And Navigation Rules
 
@@ -546,11 +560,11 @@ Search is shell-owned and route-aware:
     cancels any pending debounce, so the Enter key committing a trimmed term
     cannot be overwritten a moment later by the untrimmed keystroke still
     waiting behind it.
-11. Xtream and Stalker category scopes are cleared by clicking the selected
-    sidebar category again (`clearCategoryScope`); the header shows no scope
-    (C61 1 B, 18 Nov 2026). The click merges the current input into the
-    destination URL, including text still waiting for the search debounce, and
-    returns to all items in the current section. Scope-only navigation uses transient router `info` to keep
+11. Xtream and Stalker category scopes can be cleared by clicking anywhere on
+    the header scope chip or by clicking the selected sidebar category again.
+    Both actions merge the current input into the destination URL, including
+    text still waiting for the search debounce, and return to all items in the
+    current section. Scope-only navigation uses transient router `info` to keep
     raw whitespace, newer keystrokes and the pending debounce. URL writes wait
     for that navigation to settle so a debounce cannot supersede it. Debounce
     completion also reconciles `q` when the input returns to the already applied
@@ -558,8 +572,15 @@ Search is shell-owned and route-aware:
     all-channel sidebar stays available after clearing an empty search, without
     remounting the player.
     Clearing an empty input removes `q` while preserving other
-    query parameters. Live playback remains selected; VOD and series details
-    close when returning to the list.
+    query parameters. The clear control and action are limited to Xtream
+    `live`/`vod`/`series` and Stalker `itv`/`radio`/`vod`/`series`; retained
+    category state must not make collection or advanced-search scopes
+    dismissible. Both entry points share the provider-state reset and
+    navigation action. Live playback remains selected; VOD and series details
+    close when returning to the list. The category name and close icon form
+    one button with a neutral hover and keyboard-focus highlight that remains
+    visible in both themes; hovering the search field does not highlight it.
+    The all-items scope stays non-interactive.
 
 Rail navigation is also shell-owned:
 
@@ -569,21 +590,36 @@ Rail navigation is also shell-owned:
    shell falls back to the currently selected playlist so provider
    navigation remains available even outside a provider route.
 
-There is no command palette and no Ctrl/Cmd+K: it left the app
-(3R-PALETTE-CTRL-K-SUPPRIMER-F1, Hugo, 14 Dec 2026, C546), each of its
-commands having its door in the app — the bar's tabs and ⚙ (dashboard,
-sections, favorites, history, downloads, settings, sources), the « Add »
-buttons (an account's poster, « Playlists M3U », the welcome screen), the
-bar's « Sources » tab (account info) and its poster's « Prepare » and
-« Edit » (refresh, details), the toolbar's « Refresh » of Movies, Series and
-Live TV, a playlist's row on « M3U playlists », the header's guide button, the
-collection page's « Clear », and the Settings page's own search field.
-Header shortcut actions carry no palette metadata; collection pages register
-no view command.
+Command palette behavior is shell-owned but view-extensible:
+
+1. The shell resolves commands into groups in fixed order: current view,
+   this playlist, global, then settings. The settings group appears only for a
+   non-empty query and holds at most six settings matches (see
+   [Settings search](#settings-search)).
+2. Shell-owned commands are derived from route context and current playlist
+   state; empty groups are omitted instead of rendering disabled placeholders.
+3. Workspace features contribute current-view commands through
+   `WorkspaceViewCommandService`.
+4. Header shortcut actions can opt into palette exposure by attaching palette
+   metadata through `WorkspaceHeaderContextService`.
+5. Filtering matches command labels, descriptions, and keywords, and keyboard
+   selection always lands on the first enabled command.
+6. A "Recently used" section is rendered above the standard groups when the
+   query is empty and at least one stored id resolves to a visible+enabled
+   command; ids are persisted via `RecentCommandsService` (capped at 5,
+   stored at `STORE_KEY.RecentCommands`). Storage is **not** pruned by route
+   visibility — a navigation command like `Open sources` is invisible while
+   the user is on `/workspace/sources` but the id stays in storage so it
+   reappears in the recent section after navigating away.
+7. There is no "Switch player" command: HTML5 is the only player
+   (3R-LECTEURS-HTML5-SEUL-F5). A `switch-player-*` id left in the recent
+   list by an older build is dropped when `RecentCommandsService` loads it, so
+   it never takes one of the five places (point 6).
 
 ### Settings search
 
-Settings rows are searchable from the header search on `/workspace/settings`.
+Settings rows are searchable from the header search on `/workspace/settings`
+and from the command palette. Both use the same index and ranking.
 
 1. The index is `SETTINGS_SEARCH_ENTRIES` in
    `libs/workspace/shell/util/src/lib/settings-search/`, published through the
@@ -602,13 +638,17 @@ Settings rows are searchable from the header search on `/workspace/settings`.
    description of the current language plus the keywords; every query token
    must match (AND), and a label prefix outranks a word start, which outranks
    an inner match. Rows whose `requires` the runtime lacks are never returned.
+   Embedded MPV rows depend on a lazy support probe
+   (`ensureEmbeddedMpvSupportLoaded()`), run when the settings page or the
+   command palette opens, never from shell bootstrap; frame copy also needs
+   `frameCopyAvailable`, matching the settings page gate.
 5. Settings routes use `local-filter` search mode, so the term lives in `q`.
    While `q` is set, the settings page shows ranked results in place of the
    section page and the settings context panel shows per-section match
    counts, muting sections without matches. The search box is shown on
    settings even when no playlist exists.
-6. Choosing a result or pressing `Enter` in the header search (best match)
-   calls `reveal()`: it navigates
+6. Choosing a result, pressing `Enter` in the header search (best match), or
+   picking a settings command in the palette calls `reveal()`: it navigates
    to the section page without `q` (which clears the box) and the page
    scrolls to, focuses, and briefly highlights the row once the form is
    hydrated. A row hidden by the current form state falls back to its
@@ -621,67 +661,152 @@ Settings rows are searchable from the header search on `/workspace/settings`.
 7. `Ctrl/Cmd+F` on settings is left to the settings page: the shell does not
    act on it there (`workspace-shell.component.ts`, defect #20).
 
-The workspace's own keyboard shortcuts are shell-owned:
+Keyboard shortcut help is shell-owned:
 
 1. `WorkspaceKeyboardShortcutsService` is provided by `WorkspaceShellComponent`.
-   It owns the workspace-scoped `document:keydown` listener for `F11` and
-   `F5`, and a capture-phase one for the Back chord (see
+   It owns the workspace-scoped `document:keydown` listener for `?` /
+   `Shift+/`, and a capture-phase one for the Back chord (see
    [Header Back](#header-back)).
-2. `libs/portal/shared/util/src/lib/keyboard-shortcuts.ts` matches the chords;
-   `player-keys.ts` beside it holds the players' keys, the same for everyone.
-3. The app shows no list of its shortcuts and offers no choice of keys (Hugo,
-   18 Dec 2026 at 23:19; `tools/testing/aurora-without-shortcuts-window.test.mjs`):
-   `docs/keyboard-shortcuts.md` is the one list. Add a new custom shortcut
-   there with its handler, never native browser or editor behavior such as
-   `Tab`.
+2. The listener ignores events from inputs, textareas, selects, and
+   content-editable elements via `isTypingInInput(...)`.
+3. `libs/portal/shared/util/src/lib/keyboard-shortcut-definitions.ts` is the
+   metadata registry for shortcuts shown in the help dialog and documented in
+   README. `keyboard-shortcuts.ts` owns the display transformation and help
+   trigger detection.
+   Shortcuts that only work through the Electron bridge, such as embedded MPV
+   controls, must set `electronOnly: true` so the PWA dialog does not advertise
+   unavailable commands.
+4. New custom shortcuts should be added to that registry when the handler is
+   added. Do not include native browser/editor behavior such as `Tab` or
+   platform text editing shortcuts.
 
 ## Window Chrome And Custom Title Bar
 
-Windows, the only system Aurora is built for (C571 A), draws the window's
-title bar and its buttons itself (choice C50 A, 17 Nov 2026;
-`services/native-title-bar.ts`): the window asks for no title bar option, and
-the renderer draws no window button nor keeps room for any. The bars IPTVnator
-made for macOS (the traffic lights over the rail) and for Linux (the drawn
-buttons, `app-window-controls`), with their IPC channels, left the app on
-19 Dec 2026.
+The Electron window hides the native title bar on all desktop platforms
+(`titleBarStyle: 'hidden'` in `apps/electron-backend/src/app/app.ts`):
 
-Fullscreen (`WINDOW:TOGGLE_FULLSCREEN`, in
-`libs/shared/interfaces/src/lib/ipc-commands.ts`; its handler in
-`apps/electron-backend/src/app/events/window.events.ts`, resolved from the
-sender WebContents) toggles OS-level fullscreen (`setFullScreen`) and reports
-the requested state. Because the transition is asynchronous —
-`isFullScreen()` reports the old value until it lands, and on Windows even
-while the matching event fires — a toggle must never be decided against the
-getter. Every native fullscreen request goes through the tracker in
-`apps/electron-backend/src/app/services/native-fullscreen-transitions.ts`
-(the F11 toggle AND the startup fallback below). It keeps its own per-window
-fullscreen state, seeded from the getter once at window creation
-(`trackNativeFullScreen` in `initMainWindow`, while no transition can be in
-flight) and fed afterwards only by the `enter`/`leave-full-screen` events,
-which also cover transitions the app did not request. A toggle is decided
-against the pending target while a transition is in flight, else against that
-tracked state: two quick presses are an enter-then-exit, not two enters, and
-F11 during the startup animation leaves fullscreen instead of asking for it
-again. The tracker observes and never issues a request on its own. The pending
-record is the LATEST requested target: an event landing on it clears it, an
-event landing on the other state (an earlier request of a burst landed first;
-ours is still queued) leaves it in place so the next press still follows the
-user's latest intent, and a record older than
-`FULLSCREEN_TRANSITION_TIMEOUT_MS` (2 s) is ignored. Events cannot say which
-request they belong to, so any automatic "repeat the target" on a mismatch is
-indistinguishable from reversing the user's own action and is deliberately not
-done: should a queued request ever be dropped, the record expires, the
-event-fed state takes over and the next press corrects the window.
+1. macOS keeps the native traffic lights (`titleBarOverlay: true`,
+   `trafficLightPosition` from `MACOS_TRAFFIC_LIGHTS_POSITION` in
+   `@iptvnator/shared/interfaces`); the renderer draws no window buttons.
+   The lights sit in the header band (`--workspace-header-band`, 56 px) over
+   the rail and the header's leading padding. The macOS rail
+   (`.app-rail.is-macos`) starts its first link below the band: level with
+   the content area and the dashboard hero, with its hover surface clear of
+   the lights. The header's content starts 84 window pixels from the
+   window's left edge (60 px rail plus 24 px padding). macOS 26 ends the
+   lights at 76 (earlier releases at 68), which is where Back's left edge
+   sits at 100 % because of its 8 px pull-in.
 
-The renderer binds the toggle to **F11** in
-`WorkspaceKeyboardShortcutsService` (deliberately not gated by
-`isTypingInInput` — it must work from any focus, because it is the only exit
-from a fullscreen launch, where the title bar is hidden) and skips the key
-while `document.fullscreenElement` is set, since the player's own `F` / `Esc`
-own HTML fullscreen and F11 must not yank OS fullscreen out from under it. The
-native View menu keeps its fullscreen action, but does not register its F11
-accelerator; the renderer owns that guarded key. Without a bridge (PWA) F11 is
-left to the browser.
+   App zoom (see "Zoom level") scales CSS pixels but not the lights. On
+   macOS, `TrafficLightsClearanceDirective` on `.workspace-shell` reads the
+   page zoom factor (`outerWidth / innerWidth`, refreshed on `resize`) and
+   publishes the clearance in CSS pixels as `--traffic-lights-clear-x` (84
+   window pixels) and `--traffic-lights-clear-y` (48: the lights' bottom
+   plus a gap). Zoomed out, the band grows to the vertical clearance, so the
+   lights never overlap the content area. The header's leading padding grows
+   to the horizontal clearance, less the rail column
+   (`--workspace-header-lights-inset`). At 100 % both match the default
+   layout. Off macOS nothing is published and the defaults apply. The phone
+   layout, which puts the rail in a row above the header, ignores the
+   inset. `window-controls.e2e.ts` ("macOS traffic lights") checks the rail
+   alignment, the first header control (the switcher on the first page,
+   which has no history fallback yet, then a detail page's Back) and the
+   content top at default and minimum zoom.
+2. Windows and Linux use renderer-drawn window controls
+   (`app-window-controls`, `libs/ui/components/src/lib/window-controls/`).
+   `frame` is intentionally left untouched so native resize borders and
+   window snapping keep working.
+
+The controls are mounted once in `app-root` (not inside the workspace
+header) as a `position: fixed` top-right overlay so they stay clickable
+above full-window content such as Material dialog backdrops — the same behavior as the macOS traffic lights. Because
+CDK overlays render as popovers in the browser top layer (above any
+z-index), the component host is itself a `popover="manual"` element: it
+enters the top layer on init and re-enters it (hide + show) whenever
+another popover opens, so the controls always paint last. The
+`z-index: 10000` remains only as a fallback when the popover API is
+unavailable. They render only when
+`RuntimeCapabilitiesService.usesCustomWindowControls` is true (Windows/Linux
+Electron with the window-control bridge methods available); the PWA and
+macOS never mount them.
+
+IPC contract (constants in `libs/shared/interfaces/src/lib/ipc-commands.ts`,
+handlers in `apps/electron-backend/src/app/events/window.events.ts`):
+
+1. `WINDOW:MINIMIZE`, `WINDOW:TOGGLE_MAXIMIZE`, `WINDOW:CLOSE`,
+   `WINDOW:GET_STATE` are `ipcMain.handle` channels resolved from the sender
+   WebContents. Close goes through `win.close()` so the existing
+   window-bounds persistence in `app.ts` still runs.
+2. `WINDOW:STATE_CHANGED` is pushed main → renderer on
+   maximize/unmaximize and on the fullscreen events —
+   `enter/leave-full-screen` plus the `enter/leave-html-full-screen`
+   variants emitted for HTML-element fullscreen (video player
+   fullscreen) — so the maximize/restore glyph stays correct for
+   externally triggered changes (double-click on a drag region, OS
+   snap, F11). The controls hide themselves while the window is
+   fullscreen.
+
+    Window state is **never re-read at event time**. `attachWindowStateEvents`
+    seeds `{ isMaximized, isFullScreen }` once at window creation and each
+    event patches only the flag it names; every push carries a copy of that
+    tracked state. On Windows both getters can still report the
+    pre-transition value while the matching event fires — `isFullScreen()`
+    stays `true` during an HTML fullscreen exit, and `isMaximized()` reads
+    `false` while the window is fullscreen. Because the renderer replaces
+    both flags on every push and no later event corrects a stale one,
+    polling left the controls hidden forever after leaving fullscreen and
+    stuck the maximize/restore glyph on the wrong icon. Regression coverage:
+    `app-window-state.spec.ts` and `window-controls.e2e.ts`.
+
+    The pushed `isFullScreen` is the OR of two flags tracked apart: native
+    (OS-level, fed by `enter/leave-full-screen`) and HTML-element (fed by
+    the `*-html-*` pair). Electron remembers when the window was already
+    natively fullscreen before the player entered HTML fullscreen and then
+    leaves ONLY the HTML state on exit — no `leave-full-screen` fires and the
+    window stays fullscreen — so a single flag cleared by
+    `leave-html-full-screen` would un-hide the controls over a window that
+    is still fullscreen. A fullscreen launch (below) or F11 followed by the
+    player's `F` → `Esc` makes that path routine on Windows/Linux.
+
+3. `WINDOW:TOGGLE_FULLSCREEN` toggles OS-level fullscreen (`setFullScreen`)
+   and, like the maximize toggle, reports the requested state and leaves
+   the `WINDOW:STATE_CHANGED` push authoritative. Because the transition is
+   asynchronous — `isFullScreen()` reports the old value until it lands,
+   and on Windows even while the matching event fires — a toggle must
+   never be decided against the getter. Every native fullscreen request
+   goes through the tracker in
+   `apps/electron-backend/src/app/services/native-fullscreen-transitions.ts`
+   (the F11 toggle AND the startup fallback below). Like the state pushes
+   above it keeps its own per-window fullscreen state, seeded from the
+   getter once at window creation (`trackNativeFullScreen` in
+   `initMainWindow`, while no transition can be in flight) and fed
+   afterwards only by the `enter`/`leave-full-screen` events, which also
+   cover transitions the app did not request. A toggle is decided against
+   the pending target while a transition is in flight, else against that
+   tracked state: two quick presses are an enter-then-exit, not two enters,
+   and F11 during the startup animation leaves fullscreen instead of asking
+   for it again. The tracker observes and never issues a request on its
+   own. The pending record is the LATEST requested target: an event landing
+   on it clears it, an event landing on the other state (an earlier request
+   of a burst landed first; ours is still queued) leaves it in place so the
+   next press still follows the user's latest intent, and a record older
+   than `FULLSCREEN_TRANSITION_TIMEOUT_MS` (2 s) is ignored. Events cannot
+   say which request they belong to, so any automatic "repeat the target"
+   on a mismatch is indistinguishable from reversing the user's own
+   green-button/Ctrl+Cmd+F action and is deliberately not done: should a
+   platform ever drop a queued request (Electron queues them on macOS and
+   applies them synchronously elsewhere), the record expires, the event-fed
+   state takes over and the next press corrects the window. The renderer
+   binds it to
+   **F11** in `WorkspaceKeyboardShortcutsService` (deliberately not gated
+   by `isTypingInInput` — it must work from any focus, because it is the
+   only exit from a fullscreen launch on Windows/Linux, where the title bar
+   is hidden and the controls hide themselves) and skips the key while
+   `document.fullscreenElement` is set, since the player's own `F` / `Esc`
+   own HTML fullscreen and F11 must not yank OS fullscreen out from under
+   it. The native View menu keeps its fullscreen action, but does not register
+   its F11 accelerator on Windows/Linux; the renderer owns that guarded key.
+   Without a bridge (PWA) F11 is left to the browser.
 
 Startup window mode (`Settings.startupWindowMode`, issue #1455):
 
@@ -697,11 +822,13 @@ Startup window mode (`Settings.startupWindowMode`, issue #1455):
    therefore applies on the next launch. Both sides normalize through
    `normalizeStartupWindowMode`, so junk never reaches the config file or
    the window options.
-3. `fullscreen` is the `BrowserWindow` constructor option: the window is
-   created hidden and enters fullscreen before its first paint. The first
-   show repeats the request right after `show()` only while
-   `isFullScreen()` is still false — never unconditionally, or a window that
-   honoured the option would animate a second toggle. The
+3. `fullscreen` is the `BrowserWindow` constructor option: on Windows/Linux
+   the window is created hidden and enters fullscreen before its first
+   paint. macOS ignores the option while the window is hidden (an NSWindow
+   only toggles fullscreen once it is on screen), so the first show repeats
+   the request with `setFullScreen(true)` right after `show()` wherever
+   `isFullScreen()` is still false — never unconditionally, or the
+   platforms that honoured the option would animate a second toggle. The
    saved normal bounds are restored when the top edge is inside a connected
    display's work area and the bounds overlap that area by at least 100 px in
    each dimension. Otherwise the window starts centered on the primary display.
@@ -710,22 +837,23 @@ Startup window mode (`Settings.startupWindowMode`, issue #1455):
    first `show()`, never earlier: `maximize()` on a hidden window shows it,
    and a blank window would flash. That first show happens at
    `ready-to-show` or the main frame's `did-finish-load`, whichever comes
-   first (`services/main-window-first-show.ts`): a hidden window does not
-   always get the frame its first paint needs (IPTVnator measured it under
-   X11), and `ready-to-show` alone left it off screen, the splash's
-   animation frame waiting. At `did-finish-load` the inline
+   first (`services/main-window-first-show.ts`): on Linux a hidden window
+   whose startup scripts ran before its first frame gets the next one about
+   a second later, so `ready-to-show` alone left the window off screen and
+   the splash's animation frame waiting. At `did-finish-load` the inline
    splash is parsed, and the window's `backgroundColor` is the splash colour
    (`MAIN_WINDOW_BACKGROUND_COLOR`, keep it in sync with `#initial-splash`
    in `apps/web/src/index.html`), so showing before the first paint does
    not flash.
-4. `Aurora.exe --fullscreen` (read via `app.commandLine.hasSwitch`, so it can
+4. `iptvnator --fullscreen` (read via `app.commandLine.hasSwitch`, so it can
    sit anywhere in argv; the playlist-path extractor already skips every
    `-`-prefixed argument) forces `fullscreen` for that launch only and is
    never persisted. Resolution lives in
    `apps/electron-backend/src/app/services/startup-window-mode.ts`. The
    switch is consumed by the first window (`launchFullscreenSwitchConsumed`
-   in `App`): one re-created later through the same `initMainWindow` must
-   follow the stored setting only. A second-instance launch carrying the switch is
+   in `App`): on macOS the process outlives its last window and the Dock
+   re-creates it through the same `initMainWindow`, which must then follow
+   the stored setting only. A second-instance launch carrying the switch is
    ignored — the window already exists.
 5. Deliberately not offered: kiosk mode (removes the exit path) and
    "remember last state" (bounds persistence stores normal bounds only; an
@@ -734,11 +862,93 @@ Startup window mode (`Settings.startupWindowMode`, issue #1455):
    `window.events.spec.ts`, and the startup-window-mode cases in
    `settings.e2e.ts`.
 
-No app zoom (Hugo, 18 Dec 2026 at 23:19; `tools/testing/aurora-without-app-zoom.test.mjs`):
-no chord, no bridge method, no kept level, and no `zoomIn`/`zoomOut`/`resetZoom`
-role in the application menu, since each role brings its own keys. A
-`ZOOM_LEVEL` an older version kept is never read. Without a bridge (PWA) the
-browser keeps its own zoom. Regression coverage: `aurora-sans-zoom.e2e.ts`.
+Zoom level (Cmd/Ctrl and +/−/0, issue #1109):
+
+1. The packaged renderer runs under `file://` with path routing. Chromium
+   keys per-host zoom by the FULL URL when a URL has no host, so every
+   `pushState` to another section owns a separate zoom entry: after a route
+   change `webContents.getZoomLevel()` already reports that entry (usually
+   0) and the next visual-properties sync — a window resize, a display
+   change — snaps the renderer back to it. Chromium persists those per-URL
+   entries in `Preferences` on its own, which is why the level used to
+   "appear briefly" on `index.html` at startup and then reset. Dev mode
+   (`http://localhost:4200`) is per-host and never shows this, so only a
+   packaged or `ELECTRON_IS_DEV=0` run can verify zoom behaviour.
+2. Restore therefore happens in the preload, not the main process:
+   `applyPersistedZoomLevel` (`api/preload-zoom-level.ts`) asks for the
+   stored level over the synchronous `WINDOW:GET_ZOOM_LEVEL` IPC at preload
+   start and applies it with `webFrame.setZoomLevel`, which installs a
+   TEMPORARY, frame-bound zoom level. It survives in-page navigation and
+   resizes, the zoom shortcuts (point 4) step it through the same call, and
+   `getZoomLevel()` reports it regardless of the route.
+   `webContents.setZoomLevel` from the main process would write the per-URL
+   entry and re-create the bug. When nothing is stored the preload re-applies
+   the current level for the same reason: entering temporary mode makes the
+   first zoom shortcut URL-independent too. A failed request is swallowed
+   and only costs this load its restore.
+   The apply is deferred to `DOMContentLoaded` — never at preload start and
+   never from a `setTimeout`: on Linux and Windows a `webFrame.setZoomLevel`
+   that early leaves the hidden window without a first frame, `ready-to-show`
+   never fires, `show()` never runs, and the renderer gets no animation
+   frames (the splash `main.ts` removes in a `requestAnimationFrame` stays).
+   macOS is unaffected and CDP-driven tests force frames, so only the
+   packaged Linux/Windows E2E asserting the splash is gone caught it
+   (`legacy-playlist-migration.e2e.ts`, defer-epg). After the parser
+   finishes the call is harmless and still lands before the first Angular
+   paint. The preload then sends `WINDOW:ZOOM_LEVEL_APPLIED`.
+3. Chromium never persists temporary zoom, so `services/window-zoom-level.ts`
+   owns the electron-conf key `ZOOM_LEVEL`: the applied acknowledgement (not
+   the request — between the two the sender's `getZoomLevel()` is still the
+   per-URL default) marks the sender
+   as owning the level, `persistZoomLevel` writes it back from the window
+   `close` and app `before-quit` handlers (the bounds-only saves of before,
+   folded into `persistWindowState`), and `attachZoomLevelPersistence` also
+   writes it on every main-frame cross-document `did-start-navigation` —
+   a reload drops the temporary level, and by `did-finish-load` the new
+   document's preload has already read whatever was stored. That
+   navigation also releases ownership until the next preload answers, so a
+   close mid-reload cannot save the per-URL default over the user's level.
+4. The shortcuts are a renderer key binding, not a native menu: the
+   Windows/Linux window calls `setMenu(null)`, so no accelerator could reach
+   it there. `WorkspaceKeyboardShortcutsService` (`libs/workspace/shell`)
+   listens on the document like it does for F11 and resolves the chord with
+   `resolveZoomShortcutAction` (`libs/portal/shared/util`): Cmd on macOS,
+   Ctrl elsewhere, never Alt; `+`/`=` (so `Ctrl+=` and `Ctrl+Shift+=` both
+   zoom in), `-`/`_`, `0`, and the numpad `+`/`-`/`0` (by `code`, since a
+   NumLock-off `0` reports `Insert`). Keys are matched by `event.key`, so
+   non-US layouts zoom with their own `+`/`-` keys. Like F11 it is not gated
+   by the typing-target check — browsers zoom from any focus — and a key
+   another handler already `preventDefault`ed is left alone. The binding
+   calls the synchronous, preload-local `window.electron.adjustZoomLevel`
+   (`adjustFrameZoomLevel` in `api/preload-zoom-level.ts`), which steps the
+   frame's temporary level through the same `webFrame.setZoomLevel` as the
+   restore and returns the level applied — never a main-process
+   `webContents.setZoomLevel`, which would re-create the per-URL bug. The
+   step and limits live in `libs/shared/interfaces/src/lib/zoom-level.util.ts`
+   (`stepZoomLevel`): 0.5 per press, Electron's own `zoomIn`/`zoomOut` role
+   step (≈10 %), clamped to levels −4…6 (≈48 %…299 %, inside Chromium's
+   25–500 %), off-grid levels snapping to the next grid point in the pressed
+   direction; `Ctrl/Cmd+0` returns to level 0. A stored level already
+   outside the limits (the macOS menu roles never clamped) is never moved
+   against the request: a press further out leaves it, a press back in
+   lands on the limit. Persistence needs nothing
+   extra: the main process reads the live level back (point 3). On macOS the
+   default application menu still carries the `zoomIn`/`zoomOut`/`resetZoom`
+   roles, but Chromium hands a key equivalent to the web contents first and
+   Electron performs the menu equivalent only in
+   `WebContents::PlatformHandleKeyboardEvent`
+   (`shell/browser/api/electron_api_web_contents_mac.mm`, Electron 43.3.0),
+   the unhandled-keyboard-event hook — a `preventDefault`ed keydown never
+   gets there, so the binding keeps one press at one step. CDP-dispatched
+   keys (the E2E) never reach the menu at all.
+   Without a bridge (PWA) the browser keeps its own zoom, and the help
+   dialog lists the chords as Electron-only. Regression coverage:
+   `window-zoom-level.e2e.ts` presses the real shortcuts (in, out, numpad,
+   reset) and measures the rendered factor (content width ÷
+   `window.innerWidth`) across a section change, a resize, a reload and a
+   restart; key resolution and the bridge step are unit-tested in
+   `keyboard-shortcuts.spec.ts`, `workspace-keyboard-shortcuts.service.spec.ts`
+   and `preload-zoom-level.spec.ts`.
 
 Reloading the renderer on an in-app route:
 
@@ -747,8 +957,9 @@ Reloading the renderer on an in-app route:
    section the document URL is `file:///…/web/workspace/sources` — a path
    with no file behind it. A reload of that URL fails with
    `ERR_FILE_NOT_FOUND` (-6) or is cancelled outright, depending on who
-   starts it. Two user-reachable triggers: F5 (`handleReloadShortcut` in
-   `WorkspaceKeyboardShortcutsService`)
+   starts it. Two user-reachable triggers: the macOS default application
+   menu (nothing calls `Menu.setApplicationMenu`, so View › Reload / Force
+   Reload are live; Windows/Linux drop the menu bar via `setMenu(null)`),
    and the settings unsaved-changes guard, which calls
    `window.location.reload()` after the user confirms a reload intent on
    `/workspace/settings/<section>`. Dev mode (`http://localhost:4200`) never
@@ -758,7 +969,8 @@ Reloading the renderer on an in-app route:
    URL's route — its path relative to the renderer root plus query and
    fragment (`resolveRoutedRendererUrl`) — in the `restoreRoute` query
    parameter.
-    - A main-process reload (`webContents.reload()`, DevTools) fires no `will-navigate`, so it cannot be redirected up
+    - A main-process reload (`webContents.reload()`, the menu role,
+      DevTools) fires no `will-navigate`, so it cannot be redirected up
       front: it fails, Chromium commits `chrome-error://chromewebdata/`
       and `app-root` stays empty until the app restarts.
       `attachRendererReloadFallback` recovers it after the fact from the
@@ -782,9 +994,9 @@ Reloading the renderer on an in-app route:
       index with its route, with no failed load in between; every other
       untrusted navigation is still blocked (external URLs still open in
       the browser).
-      A failed `index.html` itself is never re-requested (it would loop):
-      `resolveRoutedRendererUrl` rejects the index, and the recovery load
-      carries `index.html` as its path, so a second failure cannot recurse.
+   A failed `index.html` itself is never re-requested (it would loop):
+   `resolveRoutedRendererUrl` rejects the index, and the recovery load
+   carries `index.html` as its path, so a second failure cannot recurse.
 3. The renderer consumes the parameter before Angular bootstraps:
    `apps/web/src/main.ts` calls `resolveRestoredRendererRoute`
    (`libs/shared/interfaces/src/lib/renderer-reload-route.util.ts`, which
@@ -809,19 +1021,48 @@ Reloading the renderer on an in-app route:
    follows the collection's existing all-playlists/empty-state fallback.
    Browser/PWA routing is unchanged. This is reload recovery, not startup
    preference or general collection persistence.
-4. The main-process close guard treats the recovery like any full navigation
-   (`did-navigate` disarms it).
+4. Zoom persistence is unaffected: the failed reload's
+   `did-start-navigation` already saved the level and released ownership,
+   the recovery load's `did-start-navigation` is then a no-op, and the new
+   document's preload restores the level as after any other reload. The
+   main-process close guard also treats the recovery like any full
+   navigation (`did-navigate` disarms it).
 5. Regression coverage: `renderer-reload.e2e.ts` reloads from the main
    process (`webContents.reload()`, the menu role) on Sources and from the
    renderer (`window.location.reload()`, the settings guard) on a settings
    section and asserts a NEW document is rendered on the same route with
    the parameter gone (`renderer-reload.support.ts` marks the old document,
-   since the URL alone is identical before and after). Unit coverage:
+   since the URL alone is identical before and after);
+   `window-zoom-level.e2e.ts` reloads the same way. Unit coverage:
    `renderer-reload-fallback.spec.ts`, `renderer-reload-route.util.spec.ts`,
    `app.spec.ts` ("renderer reload recovery"), `renderer-reload.spec.ts`.
    `navigation-context.e2e.ts` additionally checks Favorites/Recent tab and
    scope through both reload paths, a new document, subsequent Back/Forward,
    an offline source and a removed source.
+
+Layout integration:
+
+1. `document.body` gets a `frameless-platform` class (set in
+   `AppComponent`, same mechanism as `dark-theme`) — body-level so rules
+   also reach cdk-overlay content rendered outside `app-root`.
+2. `apps/web/src/styles.scss` reserves `padding-right: 196px` in
+   the top-aligned drag region (`.workspace-header`) for the 4 × 46px
+   menu and window-control button strip.
+3. Button colors follow the theme via CSS variables (`--app-on-surface`,
+   `--app-hover-overlay`); the close button uses the Windows-style red
+   hover (`#e81123`). No theme IPC is involved.
+
+Window decorations on Linux (shadows, corners):
+
+1. Hiding the title bar removes the window manager's decorations, so the
+   shadow/rounded corners must come from client-side decorations (CSD).
+   Electron 43 enables rounded corners by default when the Linux desktop
+   environment supports CSD. GTK drop shadows and extended resize boundaries
+   remain environment-dependent; Electron selects native Wayland automatically
+   on Wayland sessions.
+2. Linux environments without CSD support can still show a square,
+   undecorated window. Windows 11 keeps its DWM rounded corners and shadow
+   because the standard frame is retained.
 
 Toolchain notes for the Electron 43 baseline:
 
@@ -838,26 +1079,53 @@ Toolchain notes for the Electron 43 baseline:
    fixes. Angular 22 supports both LTS lines and requires
    TypeScript `>=6.0 <6.1`. `electron-builder` 26.15.7 also pulls `@electron/rebuild` 4,
    which requires Node 22.12 or newer, and the root `postinstall` runs
-   `install-app-deps` on every `pnpm install`.
-3. Update Electron, the native database, packaging, the EPG parser and the
-   version-locked Shaka/mpegts one at a time, never in a grouped update, so
-   their dedicated package, worker, playback, and diagnostic-contract
-   validation cannot be hidden by an unrelated change.
+   `install-app-deps` on every `pnpm install`. The 26.15.7 minimum also
+   carries the v26 backport that fully extracts the Snap template's `.tar.7z`
+   payload; 26.15.0–26.15.6 can
+   produce a Snap that is missing `desktop-init.sh`.
+3. Dependabot keeps Electron, native database, packaging, EPG parser, and
+   version-locked Shaka/mpegts updates out of the shared npm minor/patch group.
+   Those dependencies require standalone PRs so their dedicated package,
+   worker, playback, and diagnostic-contract validation cannot be hidden by an
+   unrelated grouped update.
+   Electron majors are ignored: Electron 44 ships no `linux-armv7l` binary,
+   and the release still packages armv7l AppImage, DEB and Snap builds. Remove
+   the ignore together with those targets when 32-bit ARM support is dropped.
 4. Electron 42 and newer download their development binary on the first
    Electron command instead of during package `postinstall`, so `electron`
    must not remain in pnpm's `onlyBuiltDependencies` allowlist. The first local
    `pnpm run serve:backend` can include a one-time download; use `pnpm exec
 electron --version` to prewarm it before an offline run.
 
-## Unsaved settings and app updates
+Known caveats:
 
-Aurora ships no updater (Hugo, 16 Nov 2026), and IPTVnator's install-and-restart
-path left as dead code (C531 A, 3R-CODE-MORT-MAJ-DEBRANCHEES-F1): its install
-service, its notification card, its About action and the updater's stand-down
-of `SettingsUnloadGuardService`. The guard now answers only the exits the
-router never sees — closing the window, quitting the app and reloading the
-page — with the same Save/Discard/Stay decision, and nothing can suspend it
-(`settings-unload-guard.service.spec.ts`).
+1. DIY buttons cannot show the Windows 11 Snap Layouts flyout (only native
+   caption buttons or the Window Controls Overlay get that).
+2. Double-click-to-maximize on drag regions is handled natively by
+   Electron/Chromium; on Linux the exact behavior depends on the window
+   manager.
+
+## Update restart and unsaved settings
+
+Both the About action and the global update notification install through
+`AppUpdateInstallService`. Registered settings guards first run the existing
+Save/Discard/Cancel decision; cancellation or a failed save sends no install
+IPC and keeps protection armed. Concurrent install intents share one decision.
+Cancelling an install never sends an unscoped cancellation for an unseen native close.
+The same unload-guard decision also owns competing native close/reload requests.
+After approval only DOM unload protection is suspended; the main-process guard
+stays armed until install IPC atomically clears pending closes and prepares the
+updater's close bypass. Failed installation restores DOM protection and revisits
+close requests received while waiting. The global notification retains download
+errors with an announced
+message and a Check again action instead of disappearing. A retry keeps the
+known release while checking and on failure; a new verdict replaces it, and
+changing channels still clears the previous channel's release. A no-update
+verdict is not retained as an available update during another check.
+
+Regression coverage: `app-update-recovery.e2e.ts` uses the real Electron
+renderer/preload/IPC with a disposable updater fixture (no package installation),
+checks both install entry points and verifies saved settings after restart.
 
 ## Maintenance Guidance
 
@@ -869,7 +1137,7 @@ Use this document as the source of truth when changing workspace shell behavior.
    not duplicated inside the shell.
 3. If a provider route changes how playlist/session bootstrap works, update the
    route-session provider and shell-facing route contract together.
-4. When adding a non-native keyboard shortcut, add it to
-   `docs/keyboard-shortcuts.md` and to the closest behavior test.
+4. When adding a non-native keyboard shortcut, update the shared shortcuts
+   registry, the help dialog tests, README, and the closest behavior test.
 5. Historical migration notes, cleanup lists, and one-off refactor steps should
    stay out of this file; track them in issues or PR notes instead.

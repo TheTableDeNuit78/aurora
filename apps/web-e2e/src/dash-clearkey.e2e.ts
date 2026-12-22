@@ -1,4 +1,3 @@
-import { m3uChannel } from './m3u-channels.helpers';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -51,10 +50,14 @@ const DASH_PLAYLIST = [
 
 // The inline player starts playback programmatically; without this flag the
 // bundled Chromium blocks play() before a user gesture reaches the video.
+// The Angular service worker must be blocked: requests going through it
+// bypass Playwright route interception, so the virtual fixture host would
+// never resolve.
 test.use({
     launchOptions: {
         args: ['--autoplay-policy=no-user-gesture-required'],
     },
+    serviceWorkers: 'block',
 });
 
 // ClearKey EME + VP9 support is only deterministic in Chromium among the
@@ -160,7 +163,7 @@ test('@web @m3u @dash ClearKey and clear DASH channels play inline', async ({
     await serveDashFixtures(page);
     await importDashPlaylist(page);
 
-    await m3uChannel(page, 'ClearKey DASH').click();
+    await page.getByText('1. ClearKey DASH').click();
     await expectVideoPlaying(page);
 
     const clearKeyVideo = await page
@@ -170,7 +173,7 @@ test('@web @m3u @dash ClearKey and clear DASH channels play inline', async ({
     if (!clearKeyVideo) {
         throw new Error('Missing playing ClearKey video');
     }
-    await m3uChannel(page, 'Clear DASH').click();
+    await page.getByText('2. Clear DASH').click();
     // The new source mounts asynchronously; never accept the old video's time.
     await page.waitForFunction(
         (previous) => !previous.isConnected,
@@ -192,7 +195,7 @@ test('@web @m3u @dash ClearKey reopens from recent and favorites collections', a
     // last, stays the active one.
     await importPlaylist(page);
     await importDashPlaylist(page);
-    await m3uChannel(page, 'ClearKey DASH').click();
+    await page.getByText('1. ClearKey DASH').click();
     await expectVideoPlaying(page);
     // Recent history records the channel once it has played two seconds.
     await expect
@@ -269,7 +272,7 @@ test('@web @m3u @dash unsupported DRM shows the encryption diagnostic', async ({
     await serveDashFixtures(page);
     await importDashPlaylist(page);
 
-    await m3uChannel(page, 'Widevine DASH').click();
+    await page.getByText('3. Widevine DASH').click();
 
     const banner = page.locator('[data-test-id="playback-diagnostic-banner"]');
     await expect(banner).toBeVisible({ timeout: 15_000 });
@@ -314,7 +317,7 @@ test('@web @m3u @dash manifest DRM and codecs survive a startup failure', async 
         });
     });
     await importDashPlaylist(page);
-    await m3uChannel(page, 'Clear DASH').click();
+    await page.getByText('2. Clear DASH').click();
     const banner = page.locator('[data-test-id="playback-diagnostic-banner"]');
     await expect(banner).toBeVisible({ timeout: 20_000 });
     await banner.locator('summary').click();
@@ -337,7 +340,7 @@ test('@web @m3u @dash segment failures show their stage and preserve codecs', as
         route.fulfill({ status: 403, body: 'private-response-marker' })
     );
     await importDashPlaylist(page);
-    await m3uChannel(page, 'Clear DASH').click();
+    await page.getByText('2. Clear DASH').click();
     const banner = page.locator('[data-test-id="playback-diagnostic-banner"]');
     await expect(banner).toBeVisible({ timeout: 20_000 });
     await banner.locator('summary').click();
@@ -379,7 +382,7 @@ test('@web @m3u @dash segment failures show their stage and preserve codecs', as
     ]) {
         expect(reportText).not.toContain(secret);
     }
-    await m3uChannel(page, 'Widevine DASH').click();
+    await page.getByText('3. Widevine DASH').click();
     await expect(banner).toContainText(
         'This player does not support the stream’s DRM configuration.'
     );

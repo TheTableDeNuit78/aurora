@@ -16,6 +16,11 @@ export class ExternalPlaybackService implements PortalExternalPlayback {
     readonly activeSession = signal<ExternalPlayerSession | null>(
         null
     ).asReadonly();
+    readonly visibleSession = this.activeSession;
+
+    dismissActiveSession(): void {
+        // Nothing to dismiss: no session ever starts.
+    }
 
     closeSession(): Promise<void> {
         // Nothing to close: no session ever starts.

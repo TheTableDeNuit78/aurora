@@ -7,7 +7,7 @@ import {
     syncStateTone,
 } from './settings-sync-status.component';
 
-// One list for the dot of every sync state (C474 A).
+// One list for the PC's badge and the phone's dot (C474 A).
 describe('the tone of a sync state', () => {
     it.each([
         ['connected', 'success'],
@@ -66,14 +66,14 @@ describe('the last sync in the phone’s box', () => {
     });
 });
 
-describe('the dot of a sync state', () => {
+describe('the PC’s badge', () => {
     afterEach(() => TestBed.resetTestingModule());
 
     it.each([
-        ['connected', 'sync-status--success'],
-        ['offline', 'sync-status--error'],
-        ['connecting', null],
-    ])('%s: green, red or neither', async (state, tone) => {
+        ['connected', 'sync-status--success', 'check_circle'],
+        ['offline', 'sync-status--error', 'error_outline'],
+        ['connecting', null, 'sync'],
+    ])('%s: green, red or neither', async (state, tone, icon) => {
         await TestBed.configureTestingModule({
             imports: [SettingsSyncStatusComponent, TranslateModule.forRoot()],
         }).compileComponents();
@@ -82,17 +82,11 @@ describe('the dot of a sync state', () => {
         fixture.componentRef.setInput('stateKey', `SOURCE_SYNC.STATE_${state}`);
         fixture.componentRef.setInput('testId', 'status');
         fixture.detectChanges();
-        const status: HTMLElement =
+        const badge: HTMLElement =
             fixture.nativeElement.querySelector('.sync-status');
         for (const name of ['sync-status--success', 'sync-status--error'])
-            expect(status.classList.contains(name)).toBe(name === tone);
-        // The colour alone says nothing to a screen reader: the words do.
-        const dot = status.querySelector('.sync-status__dot');
-        expect(dot?.getAttribute('aria-hidden')).toBe('true');
-        expect(status.querySelector('[role="status"]')?.textContent).toContain(
-            `SOURCE_SYNC.STATE_${state}`
-        );
-        expect(status.querySelector('time')).toBeNull();
+            expect(badge.classList.contains(name)).toBe(name === tone);
+        expect(fixture.componentInstance.icon()).toBe(icon);
     });
 });
 
@@ -102,13 +96,6 @@ describe('localized synchronization status', () => {
             imports: [SettingsSyncStatusComponent, TranslateModule.forRoot()],
         }).compileComponents();
         const translate = TestBed.inject(TranslateService);
-        for (const language of ['en', 'de'])
-            translate.setTranslation(language, {
-                SOURCE_SYNC: {
-                    PHONE_UP_TO_DATE: '{{time}}',
-                    PHONE_UP_TO_DATE_DAY: '{{time}}',
-                },
-            });
         translate.use('en');
         const fixture = TestBed.createComponent(SettingsSyncStatusComponent);
         const time = Date.UTC(2026, 9, 31, 15, 42);

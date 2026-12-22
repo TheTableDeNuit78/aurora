@@ -69,7 +69,7 @@ describe('RecentPlaylistsComponent', () => {
         progress: object;
     };
     let viewState: SourcesViewStateService;
-    let elsewhereRefreshing: ReturnType<typeof signal<string | null>>;
+    let switcherRefreshing: ReturnType<typeof signal<string | null>>;
 
     beforeEach(() => {
         localStorage.clear();
@@ -82,7 +82,7 @@ describe('RecentPlaylistsComponent', () => {
             ['xtream', { reachability: 'bad' }],
         ]);
         pending = signal<ReadonlySet<string>>(new Set());
-        elsewhereRefreshing = signal<string | null>(null);
+        switcherRefreshing = signal<string | null>(null);
         removal = {
             pendingIds: pending,
             remove: jest.fn(),
@@ -150,7 +150,7 @@ describe('RecentPlaylistsComponent', () => {
                     provide: PlaylistRefreshActionService,
                     useValue: {
                         isSourceBusy: (id: string) =>
-                            elsewhereRefreshing() === id,
+                            switcherRefreshing() === id,
                     },
                 },
                 { provide: MatDialog, useValue: { open: jest.fn() } },
@@ -241,7 +241,7 @@ describe('RecentPlaylistsComponent', () => {
         ]);
     });
 
-    it('lists every source in the chosen order', () => {
+    it('lists every source as a row in the chosen order', () => {
         expect(ids()).toEqual(['m3u', 'xtream', 'file']);
         expect(
             (fixture.nativeElement as HTMLElement).querySelectorAll(
@@ -250,10 +250,9 @@ describe('RecentPlaylistsComponent', () => {
         ).toBe(3);
     });
 
-    // « Clean up » counts the accounts that do not respond from here too.
-    it('checks the accounts « Playlists M3U » leaves out', () => {
+    it('checks the sources a saved status filter hides', () => {
         fixture.destroy();
-        viewState.setType('m3u');
+        viewState.setStatus('ok');
         statuses.set('xtream', { reachability: 'unknown' });
         const ensureChecked = TestBed.inject(SourceStatusService)
             .ensureChecked as jest.Mock;
@@ -265,7 +264,9 @@ describe('RecentPlaylistsComponent', () => {
 
         expect(
             restarted.componentInstance.visiblePlaylists().map((p) => p._id)
-        ).toEqual(['m3u', 'file']);
+        ).toEqual(['m3u']);
+        // No row is on screen for it, yet its check runs, so it can join
+        // the list once it answers.
         expect(ensureChecked.mock.calls.map(([p]) => p._id)).toContain(
             'xtream'
         );
@@ -312,6 +313,39 @@ describe('RecentPlaylistsComponent', () => {
         expect(ids()).toEqual(['m3u', 'xtream', 'file']);
     });
 
+    it('applies the type and status filters together', () => {
+        viewState.setStatus('bad');
+        expect(ids()).toEqual(['xtream']);
+        viewState.setType('xtream');
+        expect(ids()).toEqual(['xtream']);
+        viewState.setStatus('ok');
+        expect(ids()).toEqual([]);
+    });
+
+    // C91 B (Hugo, 20 Nov 2026 at 03:33): « Playlists M3U » folds the
+    // filters panel, so a status chosen on « Comptes » can be neither seen
+    // nor undone there; the page lists every M3U, as the old Aurora's did
+    // (it had no such filter). Until C91 B, `m3u` + `ok` gave ['m3u'].
+    it('lists every M3U on « Playlists M3U », whatever the saved status', () => {
+        viewState.setType('m3u');
+        expect(ids()).toEqual(['m3u', 'file']);
+        viewState.setStatus('ok');
+        expect(ids()).toEqual(['m3u', 'file']);
+        viewState.setStatus('bad');
+        expect(ids()).toEqual(['m3u', 'file']);
+    });
+
+    it('offers to reset filters when nothing matches', () => {
+        viewState.setType('stalker');
+        fixture.detectChanges();
+        const element = fixture.nativeElement as HTMLElement;
+        expect(element.textContent).toContain('WORKSPACE.SOURCES.NO_MATCHES');
+        element
+            .querySelector<HTMLButtonElement>('.sources-empty__reset')
+            ?.click();
+        expect(viewState.filter()).toEqual({ type: 'all', status: 'all' });
+    });
+
     it('puts failing sources first on request', () => {
         sort.next({
             by: SortBy.NAME,
@@ -321,8 +355,8 @@ describe('RecentPlaylistsComponent', () => {
         expect(ids()).toEqual(['xtream', 'file', 'm3u']);
     });
 
-    it('keeps a source busy while a refresh from elsewhere holds it', () => {
-        elsewhereRefreshing.set('xtream');
+    it('keeps a source busy while the switcher refreshes it', () => {
+        switcherRefreshing.set('xtream');
         fixture.detectChanges();
         const rows = Array.from(
             (fixture.nativeElement as HTMLElement).querySelectorAll(
@@ -368,7 +402,7 @@ describe('RecentPlaylistsComponent', () => {
                     (row.componentInstance as SourceRowComponent).removable()
                 );
         expect(removable()).toEqual([true, true, true]);
-        // The startup auto-refresh, or a refresh from another page.
+        // The startup auto-refresh, or a refresh from the switcher.
         const release = TestBed.inject(SourceActivityService).begin(['m3u']);
         fixture.detectChanges();
         expect(removable()).toEqual([false, true, true]);
@@ -403,16 +437,24 @@ describe('RecentPlaylistsComponent', () => {
 
     describe('« Playlists M3U » as the old Aurora drew it (T18)', () => {
         const element = () => fixture.nativeElement as HTMLElement;
-        const cards = () =>
-            element().querySelectorAll('.sources-list .source-row').length;
+        const looks = () =>
+            fixture.debugElement
+                .queryAll(By.directive(SourceRowComponent))
+                .map((row) =>
+                    (row.componentInstance as SourceRowComponent).look()
+                );
 
-        it('lays the playlists out as cards, whatever the tab', () => {
-            expect(cards()).toBe(3);
+        it('lays the M3U playlists out as cards, Sources keeps its rows', () => {
+            expect(element().querySelector('.sources-list--cards')).toBeNull();
+            expect(looks()).toEqual(['row', 'row', 'row']);
 
             viewState.setType('m3u');
             fixture.detectChanges();
             expect(ids()).toEqual(['m3u', 'file']);
-            expect(cards()).toBe(2);
+            expect(
+                element().querySelector('.sources-list--cards')
+            ).not.toBeNull();
+            expect(looks()).toEqual(['card', 'card']);
             expect(element().querySelector('app-m3u-empty')).toBeNull();
         });
 
@@ -439,7 +481,7 @@ describe('RecentPlaylistsComponent', () => {
             expect(added).toEqual(['url', 'file']);
         });
 
-        it('keeps the welcome with nothing at all, and says when a search finds nothing', () => {
+        it('keeps IPTVnator’s screens when nothing is filtered or a search hides them', () => {
             store.overrideSelector(selectAllPlaylistsMeta, []);
             store.refreshState();
             fixture.detectChanges();
@@ -454,16 +496,7 @@ describe('RecentPlaylistsComponent', () => {
                 'nothing-like-it'
             );
             fixture.detectChanges();
-            expect(
-                element()
-                    .querySelector('.no-results-state')
-                    ?.textContent?.trim()
-            ).toBe('WORKSPACE.SOURCES.NO_MATCHES');
-            // The search is undone in its own field: « Réinitialiser les
-            // filtres » here led to « Comptes », away from the playlists.
-            expect(
-                element().querySelector('.no-results-state button')
-            ).toBeNull();
+            expect(element().querySelector('.no-results-state')).not.toBeNull();
             expect(element().querySelector('app-m3u-empty')).toBeNull();
         });
     });

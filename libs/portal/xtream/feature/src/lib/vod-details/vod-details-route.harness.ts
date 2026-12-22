@@ -10,6 +10,7 @@ import {
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { DownloadsService, SettingsStore } from '@iptvnator/services';
 import {
+    VideoPlayer,
     XtreamCategory,
     XtreamVodDetails,
     XtreamVodStream,
@@ -76,6 +77,7 @@ export function createVodDetailsRouteStubs() {
         snackBarOpen: jest.fn(),
         startDownload: jest.fn().mockResolvedValue(undefined),
         locationBack: jest.fn(),
+        selectedPlayer: signal<VideoPlayer>(VideoPlayer.Html5Player),
         updateSettings: jest.fn().mockResolvedValue(undefined),
     };
 }
@@ -98,6 +100,7 @@ export function resetVodDetailsRouteStubs(stubs: VodDetailsRouteStubs): void {
     stubs.vodCategories.set([]);
     stubs.downloadsAvailable.set(false);
     stubs.activeSession.set(null);
+    stubs.selectedPlayer.set(VideoPlayer.Html5Player);
     stubs.updateSettings.mockClear().mockResolvedValue(undefined);
 
     for (const value of Object.values(stubs)) {
@@ -218,8 +221,10 @@ export async function configureVodDetailsRouteTestBed(
             {
                 provide: SettingsStore,
                 useValue: {
+                    theme: signal('dark'),
                     language: signal('en'),
                     ageRatingCountry: signal('auto'),
+                    player: stubs.selectedPlayer,
                     updateSettings: stubs.updateSettings,
                 },
             },

@@ -1,7 +1,7 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import {
     HOSTED_SERVER_TMDB_KEY,
-    isTmdbApiKey,
+    isTmdbTransferKey,
     type HostedServerParentMessage,
 } from '@iptvnator/shared/interfaces';
 
@@ -23,7 +23,7 @@ export function createHostedTmdbKey() {
     return {
         /** From the PC page: its key, or null (none, or TMDB off). */
         set(value: unknown): void {
-            const next = isTmdbApiKey(value) ? value : null;
+            const next = isTmdbTransferKey(value) ? value : null;
             if (next === key) return;
             key = next;
             worker?.postMessage({ tmdbKey: key });

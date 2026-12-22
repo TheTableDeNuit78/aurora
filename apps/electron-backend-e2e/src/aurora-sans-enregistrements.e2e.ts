@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
 import { pathToFileURL } from 'url';
@@ -24,11 +24,10 @@ import {
 // m'en fous. Donc si on peut totalement la supprimer »): recordings left the
 // app. Only the desktop app ever had them (the web had no recordings bridge),
 // so this walks every door they had, in the real Electron app, and finds each
-// one shut: the bar and its « ⋯ » panel, the old addresses, the settings
-// search, the TV guide and a programme's sheet, and the player's controls on
-// a channel that plays (the command palette, a door once, left the app:
-// 3R-PALETTE-CTRL-K-SUPPRIMER-F1). The MPV engines' controls are checked
-// where MPV runs (player-theme.e2e.ts).
+// one shut: the bar and its « ⋯ » panel, the old addresses, the command
+// palette, the settings search, the TV guide and a programme's sheet, and the
+// player's controls on a channel that plays. The MPV engines' controls are
+// checked where MPV runs (player-theme.e2e.ts).
 // ---------------------------------------------------------------------------
 
 /** Any word a recording door used, in English or French: a button, link or
@@ -57,8 +56,18 @@ async function expectNoRecordingDoor(
     ).toHaveCount(0);
 }
 
+async function openCommandPalette(page: Page): Promise<Locator> {
+    await page.locator('body').focus();
+    await page.keyboard.press(
+        `${process.platform === 'darwin' ? 'Meta' : 'Control'}+K`
+    );
+    const palette = page.locator('app-workspace-command-palette');
+    await expect(palette).toBeVisible();
+    return palette;
+}
+
 test.describe('Aurora records nothing: no door to recordings is left (C125)', () => {
-    test('@electron the bar, « ⋯ », old addresses, the settings search and the TV guide offer no recording', async ({
+    test('@electron the bar, « ⋯ », old addresses, the palette, the settings search and the TV guide offer no recording', async ({
         dataDir,
         request,
     }) => {
@@ -100,6 +109,21 @@ test.describe('Aurora records nothing: no door to recordings is left (C125)', ()
                 ).toHaveCount(0);
                 await expectNoRecordingDoor(downloads, old);
             }
+
+            // The command palette finds nothing to record with.
+            const palette = await openCommandPalette(page);
+            const field = palette.locator('.palette-search input');
+            for (const word of ['record', 'recording', 'enregistr', 'REC']) {
+                await field.fill(word);
+                await expect(
+                    palette.locator('.palette-command', {
+                        hasText: RECORDING_WORDS,
+                    }),
+                    word
+                ).toHaveCount(0);
+            }
+            await page.keyboard.press('Escape');
+            await expect(palette).toBeHidden();
 
             // The settings search: no recording folder, no recording row.
             await openSettings(page);

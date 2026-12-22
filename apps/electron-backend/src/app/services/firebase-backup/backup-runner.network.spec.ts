@@ -220,6 +220,31 @@ describe('FirebaseBackupRunner and the network (3R-FIREBASE-HORS-LIGNE-ETAT)', (
         expect(read.mock.calls.length).toBe(after);
     });
 
+    it('signed in again while a failed start waits for its retry: one read-back, the one planned dropped', async () => {
+        // 3R-FIREBASE-RELECTURE-DOUBLE-MINUTERIE-F5: the sign-in reads back
+        // at once; the read-back planned before never runs a 2nd time.
+        failure = 'offline';
+        const made = engine();
+        await made.start();
+        expect(lastStatus().state).toBe('restoring');
+
+        failure = null;
+        await made.signedIn();
+        await settle();
+        expect(lastStatus()).toEqual(
+            expect.objectContaining({ state: 'ready', lastError: null })
+        );
+        const reads = read.mock.calls.length;
+        const seen = statuses.length;
+
+        // The retry was planned at 30 s: nothing is read back again.
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(read.mock.calls.length).toBe(reads);
+        expect(statuses.slice(seen).map((s) => s.state)).not.toContain(
+            'restoring'
+        );
+    });
+
     it('a network back without internet: one send per return, then the retries as before', async () => {
         const made = await started();
         failure = 'offline';

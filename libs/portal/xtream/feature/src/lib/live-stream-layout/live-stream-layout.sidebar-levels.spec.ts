@@ -24,7 +24,6 @@ import {
 import {
     ChannelListHiddenStateComponent,
     GridListComponent,
-    LIVE_TILES_VIEW_STORAGE_KEY,
 } from '@iptvnator/portal/shared/ui';
 import {
     EpgQueueService,
@@ -44,6 +43,7 @@ import {
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
 import { provideEmptyLiveTileEpgQueue } from './live-tile-epg.test-fixture';
+import { LIVE_TILES_VIEW_STORAGE_KEY } from './live-tiles-view';
 
 /**
  * The channels header while the shell's categories rail is folded: the
@@ -65,6 +65,8 @@ class StubPortalChannelsListComponent {
     readonly searchTermInput = input('');
     readonly fullscreenPanelCopy = input(false);
     readonly revealRequest = input<unknown>(null);
+    readonly mutedIds = input<ReadonlySet<string> | null>(null);
+    readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
     readonly startingIds = input<ReadonlySet<string> | null>(null);
     readonly filteredChannels = signal<unknown[]>([]);
     readonly playClicked = output<unknown>();
@@ -95,10 +97,14 @@ class StubGridListComponent {
     readonly type = input<string>();
     readonly auroraTiles = input(false);
     readonly listRows = input(false);
+    readonly reportVisible = input(false);
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
     readonly favoriteToggled = output<unknown>();
+    /** The channels known to answer without a byte (C103 A). */
+    readonly mutedIds = input<ReadonlySet<string> | null>(null);
+    readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
     readonly startingIds = input<ReadonlySet<string> | null>(null);
     readonly tilePrograms = input<ReadonlyMap<
         string,
@@ -107,6 +113,7 @@ class StubGridListComponent {
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
     readonly visibleItemsChange = output<Record<string, unknown>[]>();
+    readonly aheadItemsChange = output<Record<string, unknown>[]>();
     readonly itemClicked = output<unknown>();
 }
 
@@ -149,6 +156,8 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
+        // C336 a: the ⚠ Direct shows, for its switch to hide.
+        setMutedLiveShown: jest.fn<void, [string, ReadonlySet<number>]>(),
     };
     // The shell's list search (C70 A): the field's term and its keystrokes.
     const listSearch = { query: signal(''), input: jest.fn() };
@@ -239,6 +248,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                     useValue: {
                         supportsProviderEpg: false,
                         isElectron: false,
+                        supportsRemoteControl: false,
                     },
                 },
                 {
@@ -650,6 +660,28 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
 
         expect(grid.countryScope()).toEqual(account);
         expect(grid.countryLanguage()).toBe('en');
+    });
+
+    // 3R-T1 (C232 a′): Direct's tiles show the grey hourglass of the channels
+    // not checked yet, and hand the tiles after the screen to the checker.
+    it("gives Direct's tiles the hourglass and hands the checker the tiles after the screen", () => {
+        xtreamStore.liveRootContent.mockReturnValue([{}]);
+        xtreamStore.selectItemsFromSelectedCategory.mockReturnValue([{}]);
+        const unchecked = new Set(['7']);
+        const onAhead = jest.fn();
+        Object.assign(fixture.componentInstance.liveMuted, {
+            uncheckedIds: () => unchecked,
+            onAhead,
+        });
+        fixture.detectChanges();
+        const grid = fixture.debugElement.query(
+            By.css('.live-all-items-content app-grid-list')
+        ).componentInstance as StubGridListComponent;
+
+        expect(grid.uncheckedIds()).toBe(unchecked);
+        const after = [{ xtream_id: 8 }];
+        grid.aheadItemsChange.emit(after);
+        expect(onAhead).toHaveBeenCalledWith(after);
     });
 
     // C63 A: on the tiles, the way back to the folded rail stays the same

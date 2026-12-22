@@ -132,10 +132,10 @@
 }
 
 // Player: the largest box of the image's own shape that fits the stage height
-// (H26-5-4: `--inline-player-aspect`, read from its `<video>`; 16:9 until
-// then), centered in the room the rail leaves. Wider than that room, it
-// narrows and the picture letterboxes inside it — never below the 16:9 box,
-// since the rail only takes what a 16:9 player leaves.
+// (H26-5-4: `--inline-player-aspect`, read from its `<video>`; 16:9 until then
+// and for embedded MPV), centered in the room the rail leaves. Wider than that
+// room, it narrows and the picture letterboxes inside it — never below the
+// 16:9 box, since the rail only takes what a 16:9 player leaves.
 .player-shell__viewport > app-web-player-view {
     position: relative;
     z-index: 1;

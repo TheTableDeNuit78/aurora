@@ -7,4 +7,9 @@
         <!-- Covers the app while the chunk loads: no flash of what is under. -->
         <div class="aurora-loading-placeholder" aria-hidden="true"></div>
     }
+} @else {
+    <app-import-progress
+        [view]="progressView()"
+        (cancelRequested)="onCancel()"
+    />
 }

@@ -1,7 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
-import { StalkerPortalsShownService } from '@iptvnator/m3u-state';
 import { DataService, SettingsStore } from '@iptvnator/services';
 import {
     NavigationEnd,
@@ -38,11 +37,6 @@ describe('EmptyStateComponent', () => {
                         updateSettings: jest.fn(),
                         getSettings: () => ({}),
                     },
-                },
-                // « Portails Stalker » (C546 D): its link drawn here.
-                {
-                    provide: StalkerPortalsShownService,
-                    useValue: { shown: signal(true) },
                 },
             ],
         });

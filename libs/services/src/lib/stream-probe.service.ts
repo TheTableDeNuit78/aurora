@@ -32,7 +32,7 @@ const CACHE_TTL_MS = 30_000;
  * `RELEASED_STREAM_GRACE_MS`), each reader asking its own window.
  */
 const OPENED_KEPT_MS = 15 * 60_000;
-/** At most this many, the oldest dropped: the list never grows unbounded. */
+/** At most this many, the oldest dropped: a long sweep never grows it unbounded. */
 const MAX_OPENED = 1000;
 
 /**
@@ -57,6 +57,9 @@ export interface StreamProbeAnswer {
     /** When it was heard (`Date.now()`). */
     readonly at: number;
 }
+
+/** Names each probe its caller may cut, for the main process. */
+let cuttableProbes = 0;
 
 /** The server part of an address (never its path: it holds the account). */
 function serverOf(url: string | undefined): string | null {
@@ -109,9 +112,9 @@ export class StreamProbeService {
      * {@link probeOnDemand} can ask — on the PC by its own probe, on the phone
      * by its PC, through the server it came from (`hostedStreamProbeBridge`).
      * Only for what the player says after a failure: « Ton fournisseur ne
-     * répond pas », and the server's answer in the copied diagnostic. The
-     * other sources of a film keep {@link isAvailable}: the phone never asks
-     * the provider about them through its PC.
+     * répond pas », the ⚠ of a title that failed, the server's answer in the
+     * copied diagnostic. The background checks keep {@link isAvailable}: the
+     * phone never sweeps the provider through its PC.
      */
     get onDemandAvailable(): boolean {
         return this.isAvailable || hostedStreamProbeBridge() !== null;
@@ -139,6 +142,8 @@ export class StreamProbeService {
             headers?.origin ?? '',
             // An answer without the body check cannot say « empty ».
             options?.detectEmptyBody ? 'body' : '',
+            // C361 a: a caller that waits 10 s never joins a 25 s probe.
+            typeof options?.waitMs === 'number' ? String(options.waitMs) : '',
         ].join('\u0000');
     }
 
@@ -162,27 +167,32 @@ export class StreamProbeService {
      * @param headers what the owning playlist plays this stream with. A panel
      * that requires them answers 401/403 without them, and a source that plays
      * fine must never be reported as dead.
-     * @param options `detectEmptyBody` (C72 A) waits for the first byte.
+     * @param options `detectEmptyBody` (C72 A) waits for the first byte;
+     * `waitMs` (C361 a) how long the provider may take, 10 s without it.
+     * @param signal 3R-T1, add (4): aborted, the probe is cut in the main
+     * process at once — the account's place freed — and answers « unknown »,
+     * kept nowhere. Such a probe runs on its own: cut, it answers nobody else.
      */
     async probe(
         url: string,
         method: 'GET' | 'HEAD' = 'HEAD',
         headers?: StreamProbeHeaders,
-        options?: StreamProbeOptions
+        options?: StreamProbeOptions,
+        signal?: AbortSignal
     ): Promise<VodSourceProbeResult> {
-        if (!this.isAvailable || !url) {
+        if (!this.isAvailable || !url || signal?.aborted) {
             // Not "offline" — we are simply unable to find out.
             return { status: 'unknown' };
         }
-        return this.askOnce(url, method, headers, options);
+        return this.askOnce(url, method, headers, options, signal);
     }
 
     /**
      * {@link probe}, for what {@link onDemandAvailable} names: the PC's own
      * probe on the PC; on the phone, its PC's, through the server — with the
      * same cache, the same facts kept (`isUnreachable`, `lastAnswer`,
-     * `openedWithin`: the PC opened the stream on this very account). The
-     * PC's probe ends within its own wait (10 s).
+     * `openedWithin`: the PC opened the stream on this very account). Never
+     * cut: the PC's probe ends within its own wait (30 s at most).
      */
     async probeOnDemand(
         url: string,
@@ -193,15 +203,19 @@ export class StreamProbeService {
         if (this.isAvailable) return this.probe(url, method, headers, options);
         const bridge = hostedStreamProbeBridge();
         if (!bridge || !url) return { status: 'unknown' };
-        return this.askOnce(url, method, headers, options, bridge);
+        return this.askOnce(url, method, headers, options, undefined, bridge);
     }
 
-    /** A fresh cached answer, the same probe already asked, or a new one. */
+    /**
+     * A fresh cached answer, the same probe already asked, or a new one — a
+     * probe its caller may cut runs on its own (3R-T1, add (4)).
+     */
     private askOnce(
         url: string,
         method: 'GET' | 'HEAD',
         headers?: StreamProbeHeaders,
         options?: StreamProbeOptions,
+        signal?: AbortSignal,
         bridge?: HostedStreamProbeBridge
     ): Promise<VodSourceProbeResult> {
         const key = this.cacheKey(url, method, headers, options);
@@ -214,11 +228,16 @@ export class StreamProbeService {
         if (pending) {
             return pending;
         }
+        if (signal) {
+            return this.runProbe(url, method, headers, options, signal);
+        }
+
         const request = this.runProbe(
             url,
             method,
             headers,
             options,
+            undefined,
             bridge
         ).finally(() => {
             this.inFlight.delete(key);
@@ -227,13 +246,18 @@ export class StreamProbeService {
         return request;
     }
 
+    /** Drops cached results, e.g. after a playlist refresh changed the URLs. */
+    invalidate(): void {
+        this.cache.clear();
+    }
+
     /**
      * The stream addresses this app's probes opened less than `withinMs`
      * before `nowMs`, one per probe (R4-compte-plein-faux, 30 Nov 2026). A GET
      * the provider answered opened the stream for a moment, and a provider
      * still counts a stream a while after it closes (30 s to ~5 min on Hugo's,
-     * a single place): the « Compte plein » check must not take the app's own
-     * probe for someone else's. A HEAD, a refusal or no answer
+     * a single place): the « Compte plein » check must not take the ⚠'s
+     * background probe for someone else's. A HEAD, a refusal or no answer
      * opened nothing and is not kept; a cached answer asked nobody.
      */
     openedWithin(withinMs: number, nowMs: number): string[] {
@@ -316,14 +340,6 @@ export class StreamProbeService {
         this.unreachableSince.set(next);
     }
 
-    /**
-     * A stream this app read outside a probe and closed (the speed test):
-     * kept with the probes' ({@link openedWithin}).
-     */
-    noteStream(url: string): void {
-        this.noteOpened(url);
-    }
-
     private noteOpened(url: string): void {
         const now = Date.now();
         this.opened = this.opened.filter(
@@ -340,19 +356,39 @@ export class StreamProbeService {
         method: 'GET' | 'HEAD',
         headers?: StreamProbeHeaders,
         options?: StreamProbeOptions,
+        signal?: AbortSignal,
         bridge?: HostedStreamProbeBridge
     ): Promise<VodSourceProbeResult> {
         let result: VodSourceProbeResult;
         // The method of the request that gave the answer (a HEAD may retry).
         let answeredBy = method;
+        const probeId = signal ? `probe-${++cuttableProbes}` : undefined;
+        const cut = () =>
+            void window.electron
+                .cancelStreamProbe?.(probeId ?? '')
+                ?.catch(() => undefined);
+        signal?.addEventListener('abort', cut, { once: true });
         // Without an option, the bridge is asked exactly as before.
+        const asksMore =
+            options?.detectEmptyBody === true ||
+            typeof options?.waitMs === 'number';
         const ask = (asked: 'GET' | 'HEAD') =>
             // C510 B: the phone's probe, asked of its PC.
             bridge
                 ? bridge.probeStreamUrl(url, asked, headers, options)
-                : options?.detectEmptyBody === true
-                  ? window.electron.probeStreamUrl(url, asked, headers, options)
-                  : window.electron.probeStreamUrl(url, asked, headers);
+                : probeId
+                  ? window.electron.probeStreamUrl(url, asked, headers, {
+                        ...options,
+                        probeId,
+                    })
+                  : asksMore
+                    ? window.electron.probeStreamUrl(
+                          url,
+                          asked,
+                          headers,
+                          options
+                      )
+                    : window.electron.probeStreamUrl(url, asked, headers);
 
         try {
             let response = await ask(method);
@@ -361,7 +397,11 @@ export class StreamProbeService {
             // happily over GET. Reporting those as unavailable would be a
             // confident lie, so retry once with the ranged GET the main process
             // already supports.
-            if (method === 'HEAD' && refusesHeadRequests(response.status)) {
+            if (
+                method === 'HEAD' &&
+                refusesHeadRequests(response.status) &&
+                !signal?.aborted
+            ) {
                 answeredBy = 'GET';
                 response = await ask('GET');
             }
@@ -386,6 +426,9 @@ export class StreamProbeService {
             console.warn('Stream probe failed:', redactSensitiveData(error));
             result = { status: 'unknown' };
         }
+        signal?.removeEventListener('abort', cut);
+        // Cut: whatever came back says nothing, and is kept nowhere.
+        if (signal?.aborted) return { status: 'unknown' };
 
         // 3R-PC-REPRENDRE-CONTENEUR-F5: what this probe learnt of its server
         // (`isUnreachable`); a probe that failed in the bridge says nothing.

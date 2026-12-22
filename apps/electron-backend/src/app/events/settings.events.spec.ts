@@ -9,8 +9,7 @@ type SettingsUpdatePayload = Omit<
     startupWindowMode?: string;
 } & {
     // Fields an older renderer may still send (the embedded MPV ones, C318 c;
-    // the outside MPV/VLC ones, 3R-LECTEURS-P18F-2-3; the remote control's,
-    // 3R-TELECOMMANDE-SUPPRIMER-F5).
+    // the outside MPV/VLC ones, 3R-LECTEURS-P18F-2-3).
     [retired: string]: unknown;
 };
 type SettingsUpdateHandler = (
@@ -30,6 +29,7 @@ const mockStoreGet = jest.fn();
 const mockStoreSet = jest.fn();
 const mockStoreHas = jest.fn<boolean, [key: string]>(() => false);
 const mockStoreDelete = jest.fn<void, [key: string]>();
+const mockUpdateSettings = jest.fn();
 const mockIpcHandle = jest.fn(
     (channel: string, handler: SettingsUpdateHandler): void => {
         handlers.set(channel, handler);
@@ -54,6 +54,12 @@ jest.mock('../services/store.service', () => ({
     },
 }));
 
+jest.mock('../server/http-server', () => ({
+    httpServer: {
+        updateSettings: mockUpdateSettings,
+    },
+}));
+
 describe('SETTINGS_UPDATE', () => {
     let consoleLogSpy: jest.SpiedFunction<typeof console.log>;
     let settingsUpdateHandler: SettingsUpdateHandler;
@@ -66,6 +72,7 @@ describe('SETTINGS_UPDATE', () => {
         mockStoreSet.mockReset();
         mockStoreHas.mockClear();
         mockStoreDelete.mockClear();
+        mockUpdateSettings.mockReset();
         mockStoreGet.mockImplementation(
             (_key: string, fallbackValue: unknown): unknown => fallbackValue
         );
@@ -178,6 +185,7 @@ describe('SETTINGS_UPDATE', () => {
         );
 
         expect(mockStoreSet).not.toHaveBeenCalled();
+        expect(mockUpdateSettings).not.toHaveBeenCalled();
     });
 
     it('does not persist or reconcile an empty settings update', () => {
@@ -185,6 +193,7 @@ describe('SETTINGS_UPDATE', () => {
 
         expect(mockStoreGet).not.toHaveBeenCalled();
         expect(mockStoreSet).not.toHaveBeenCalled();
+        expect(mockUpdateSettings).not.toHaveBeenCalled();
     });
 
     it('stores nothing for the embedded MPV fields an older renderer still sends (C318 c)', () => {
@@ -198,6 +207,7 @@ describe('SETTINGS_UPDATE', () => {
         );
 
         expect(mockStoreSet).not.toHaveBeenCalled();
+        expect(mockUpdateSettings).not.toHaveBeenCalled();
     });
 
     it('forgets the retired player keys and the update channel still in the config file at start, and only them', async () => {
@@ -209,8 +219,6 @@ describe('SETTINGS_UPDATE', () => {
             'MPV_PLAYER_PATH',
             'MPV_PLAYER_ARGUMENTS',
             'VLC_REUSE_INSTANCE',
-            'remoteControl',
-            'remoteControlPort',
             STORE_KEYS.STARTUP_WINDOW_MODE,
         ]);
         mockStoreHas.mockImplementation((key: string) => kept.has(key));
@@ -226,8 +234,6 @@ describe('SETTINGS_UPDATE', () => {
             'MPV_PLAYER_ARGUMENTS',
             'MPV_PLAYER_PATH',
             'VLC_REUSE_INSTANCE',
-            'remoteControl',
-            'remoteControlPort',
         ]);
     });
 
@@ -239,7 +245,6 @@ describe('SETTINGS_UPDATE', () => {
 
         expect(mockStoreHas).toHaveBeenCalledWith('EMBEDDED_MPV_FRAME_COPY');
         expect(mockStoreHas).toHaveBeenCalledWith('VLC_PLAYER_PATH');
-        expect(mockStoreHas).toHaveBeenCalledWith('remoteControlPort');
         expect(mockStoreDelete).not.toHaveBeenCalled();
     });
 
@@ -249,6 +254,7 @@ describe('SETTINGS_UPDATE', () => {
         expect(mockStoreSet.mock.calls).toEqual([
             [STORE_KEYS.STARTUP_WINDOW_MODE, 'fullscreen'],
         ]);
+        expect(mockUpdateSettings).not.toHaveBeenCalled();
     });
 
     it('normalizes an unknown startup window mode to normal instead of storing junk', () => {
@@ -267,17 +273,66 @@ describe('SETTINGS_UPDATE', () => {
         );
 
         expect(mockStoreSet).not.toHaveBeenCalled();
+        expect(mockUpdateSettings).not.toHaveBeenCalled();
     });
 
-    it('stores nothing and answers nothing for the remote-control fields an older renderer still sends (3R-TELECOMMANDE-SUPPRIMER-F5)', () => {
-        const answer = settingsUpdateHandler(
-            {},
-            { remoteControl: true, remoteControlPort: 9988 }
+    it('reconciles an enabled remote-control update with the stored port', () => {
+        mockStoreGet.mockImplementation(
+            (key: string, fallbackValue: unknown): unknown =>
+                key === 'remoteControlPort' ? 9988 : fallbackValue
         );
 
-        expect(answer).toBeUndefined();
+        settingsUpdateHandler({}, { remoteControl: true });
+
+        expect(mockStoreGet.mock.calls).toEqual([['remoteControlPort', 8765]]);
+        expect(mockStoreSet.mock.calls).toEqual([['remoteControl', true]]);
+        expect(mockUpdateSettings).toHaveBeenCalledTimes(1);
+        expect(mockUpdateSettings).toHaveBeenCalledWith(true, 9988);
+    });
+
+    it('returns remote-control startup failures to the settings caller', async () => {
+        const failure = Object.assign(
+            new Error('Port 9988 is already in use'),
+            {
+                code: 'EADDRINUSE',
+            }
+        );
+        const update = Promise.reject(failure);
+        void update.catch(() => undefined);
+        mockUpdateSettings.mockReturnValue(update);
+
+        await expect(
+            Promise.resolve(settingsUpdateHandler({}, { remoteControl: true }))
+        ).rejects.toBe(failure);
+    });
+
+    it('reconciles a remote-control port update with the stored enabled state', () => {
+        mockStoreGet.mockImplementation(
+            (key: string, fallbackValue: unknown): unknown =>
+                key === 'remoteControl' ? true : fallbackValue
+        );
+
+        settingsUpdateHandler({}, { remoteControlPort: 9123 });
+
+        expect(mockStoreGet.mock.calls).toEqual([['remoteControl', false]]);
+        expect(mockStoreSet.mock.calls).toEqual([['remoteControlPort', 9123]]);
+        expect(mockUpdateSettings).toHaveBeenCalledTimes(1);
+        expect(mockUpdateSettings).toHaveBeenCalledWith(true, 9123);
+    });
+
+    it('preserves explicit false and zero remote-control values', () => {
+        settingsUpdateHandler(
+            {},
+            { remoteControl: false, remoteControlPort: 0 }
+        );
+
         expect(mockStoreGet).not.toHaveBeenCalled();
-        expect(mockStoreSet).not.toHaveBeenCalled();
+        expect(mockStoreSet.mock.calls).toEqual([
+            ['remoteControl', false],
+            ['remoteControlPort', 0],
+        ]);
+        expect(mockUpdateSettings).toHaveBeenCalledTimes(1);
+        expect(mockUpdateSettings).toHaveBeenCalledWith(false, 0);
     });
 
     it('does not print a TMDB apiKey while retaining useful fields', () => {

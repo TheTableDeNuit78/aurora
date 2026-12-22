@@ -109,8 +109,10 @@ test('@web @playback compact player folds the chips into a tune button with a bo
     await sheet.locator('[data-test-id="player-settings-close"]').click();
     await expect(sheet).toHaveCount(0);
     await expect(
-        controls.locator('[data-test-id="player-controls-settings-dots"]')
-    ).toHaveCSS('background-color', 'rgb(149, 123, 255)');
+        controls
+            .locator('[data-test-id="player-controls-settings-dots"]')
+            .locator('.player-controls__tune-dot--violet')
+    ).toHaveCount(1);
 
     // Reopen and dismiss by tapping the video: the tap closes the sheet
     // instead of toggling playback.

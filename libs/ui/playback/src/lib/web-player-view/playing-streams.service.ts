@@ -10,11 +10,7 @@ import {
     type Signal,
 } from '@angular/core';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
-import {
-    DownloadsService,
-    StreamProbeService,
-    TvCastService,
-} from '@iptvnator/services';
+import { StreamProbeService, TvCastService } from '@iptvnator/services';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     AURORA_ELSEWHERE_PLAYING_EVENT,
@@ -70,7 +66,7 @@ export const PC_STOPS_READ_TIMEOUT_MS = 2_000;
  * check before a start must not take the film just closed for someone else's.
  * Every built-in player view notes its stream here, and the TV's below (MPV
  * and VLC left the app, P18f E2: no external-player session is followed any
- * more); the streams the probes opened (a title that failed) come from
+ * more); the streams the probes opened (the ⚠'s, a film's page) come from
  * `StreamProbeService` (R4-compte-plein-faux, 30 Nov 2026). The players'
  * stops outlive the app (C319 b, `stopped-streams-storage.ts`): an Aurora
  * closed, reloaded or killed and opened again within the provider's minutes
@@ -83,11 +79,8 @@ export class PlayingStreamsService {
     private readonly reading = signal<readonly string[]>([]);
     /** By address, when a player last failed on it after an answer. */
     private readonly answers = new Map<string, number>();
-    /**
-     * The players whose address their server refused ({@link refused}), with
-     * the status it gave — null for none.
-     */
-    private readonly refusedIds = new Map<number, number | null>();
+    /** The players whose address their server refused ({@link refused}). */
+    private readonly refusedIds = new Set<number>();
     /** This app's stops, the last run's included: read once, at the start. */
     private stopped: StoppedStream[] = readStoppedStreams(Date.now());
     /** One more at each stop counted (C407 D: the PC tells its server). */
@@ -144,51 +137,24 @@ export class PlayingStreamsService {
         // D »): the PC's stops — its players', its probes' — go to its
         // server, for the phone's « Compte plein » to count them as Hugo's;
         // the last run's at once. The server forgets each after six minutes.
-        // 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2, C560 point 1 B,
-        // Hugo, 16 Dec 2026 at 16:38: « 5 oui »): with them, what the players
-        // read now — the phone's sheet then says « ton PC ». Left out when
-        // they read nothing, so the message stays what it was. Followed by
-        // their text: a start and a stop in the same turn send nothing.
-        // 4-IDEE-13-COMPTE-PLEIN-TEL-TELECHARGEMENTS-DU-PC-F4: a download
-        // running holds a place on its account as a player does — its
-        // address goes with theirs, and the phone's sheet says « ton PC »
-        // for it too; queued, paused or done, it holds none. Followed by
-        // the addresses alone: its progress wakes nothing.
         const tellServer =
             typeof window === 'undefined'
                 ? undefined
                 : window.electron?.hostedServerPcStops;
         if (typeof tellServer === 'function') {
-            const downloads = inject(DownloadsService);
-            const pulling = computed(() =>
-                downloads
-                    .downloads()
-                    .filter((item) => item.status === 'downloading')
-                    .map((item) => item.url)
-            );
             let sending: ReturnType<typeof setTimeout> | null = null;
             const send = () => {
                 sending = null;
-                const stops = this.stopsWithin(
-                    AURORA_PLAYING_STOPPED_MS,
-                    Date.now()
-                ).slice(-AURORA_PLAYING_MAX_STOPPED);
-                const playing = [
-                    ...new Set([...this.placesHeld(), ...pulling()]),
-                ];
-                void (
-                    playing.length
-                        ? tellServer(stops, playing)
-                        : tellServer(stops)
+                void tellServer(
+                    this.stopsWithin(
+                        AURORA_PLAYING_STOPPED_MS,
+                        Date.now()
+                    ).slice(-AURORA_PLAYING_MAX_STOPPED)
                 ).catch(() => undefined);
             };
-            const readingKey = computed(() => this.reading().join('\n'));
-            const pullingKey = computed(() => pulling().join('\n'));
             effect(() => {
                 this.stopCount();
                 this.probes.streamsOpened();
-                readingKey();
-                pullingKey();
                 untracked(() => {
                     if (sending === null)
                         sending = setTimeout(send, PC_STOPS_SEND_MS);
@@ -227,18 +193,6 @@ export class PlayingStreamsService {
     /** The addresses the players read now, one per player. */
     playingUrls(): string[] {
         return [...this.playing.values()];
-    }
-
-    /**
-     * 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2): the addresses the
-     * players read now that hold a place — a refused one opened none
-     * ({@link refused}) —, each once: what the PC tells its server.
-     */
-    placesHeld(): string[] {
-        const held = new Set<string>();
-        for (const [id, url] of this.playing)
-            if (!this.refusedIds.has(id)) held.add(url);
-        return [...held];
     }
 
     /**
@@ -303,13 +257,13 @@ export class PlayingStreamsService {
      * screen ({@link refusedUrls}) nor after their stop. Hugo's « TF1 HEVC »
      * has six versions: each one refused was taken for a place of his, and a
      * 407 met while somebody else was on the account read as the channel's
-     * own — no « Quelqu'un est déjà sur ce compte » ever.
+     * own — no « Quelqu'un est déjà sur ce compte » ever, and a false ⚠.
      */
-    refused(url: string, status?: number): void {
+    refused(url: string): void {
         let marked = false;
         for (const [id, playing] of this.playing)
             if (playing === url && !this.refusedIds.has(id)) {
-                this.refusedIds.set(id, status ?? null);
+                this.refusedIds.add(id);
                 marked = true;
             }
         // What the next run would take for its own changes (C319 b).
@@ -321,17 +275,6 @@ export class PlayingStreamsService {
         return [...this.playing]
             .filter(([id]) => this.refusedIds.has(id))
             .map(([, url]) => url);
-    }
-
-    /**
-     * What the server answered the player open now on `url` when it refused it
-     * ({@link refused}): the HTTP status, null when it gave none (a 407, to
-     * Chromium) — undefined when it refused nothing there.
-     */
-    refusalStatus(url: string): number | null | undefined {
-        for (const [id, status] of this.refusedIds)
-            if (this.playing.get(id) === url) return status;
-        return undefined;
     }
 
     /**
@@ -361,7 +304,9 @@ export class PlayingStreamsService {
 /**
  * T3, step 5 (« le téléphone lit »): what this app's players read (above)
  * and what Hugo's phone reads, as the PC's server tells the page — for the
- * downloads' pause (3R-T3-tel-pendant-telechargement): the provider keeps the most
+ * channel checker (`LiveCheckPlayback`): it waits while the phone reads on an
+ * account, and cuts its probe when the phone starts; and for the downloads'
+ * pause (3R-T3-tel-pendant-telechargement): the provider keeps the most
  * recent connection, so the phone and this PC's download of a one-place
  * account would cut each other, as this app's player did before C226 b.
  * What the phone reads never counts for « Compte plein » or a 407: there the
@@ -385,19 +330,10 @@ export class PlayingAnywhereService {
     );
     private readonly elsewhereStops =
         signal<readonly AuroraElsewhereStop[]>(readElsewhereStops());
-    private readonly pcReading = signal<readonly string[]>([]);
 
     /** What the phone alone reads now (none of this app's players). */
     readonly elsewhereNow: Signal<readonly string[]> =
         this.elsewhere.asReadonly();
-
-    /**
-     * 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2): on the phone, what
-     * its PC said it reads, as {@link refreshElsewhereStops} last read it —
-     * for « Compte plein » alone, to say « ton PC ». Never on the PC.
-     */
-    readonly pcReadingNow: Signal<readonly string[]> =
-        this.pcReading.asReadonly();
 
     readonly playingNow: Signal<readonly string[]> = computed(() => {
         const here = this.streams.playingNow();
@@ -421,10 +357,14 @@ export class PlayingAnywhereService {
         return [...this.streams.playingUrls(), ...untracked(this.elsewhere)];
     }
 
+    stoppedWithin(withinMs: number, nowMs: number): string[] {
+        return this.streams.stoppedWithin(withinMs, nowMs);
+    }
+
     /**
      * C407 D: the streams the phone said it stopped less than `withinMs` ago,
-     * one per stop as {@link PlayingStreamsService.stoppedWithin} — for
-     * « Compte plein » alone, never a 407.
+     * one per stop as {@link stoppedWithin} — for « Compte plein » alone,
+     * never the checker nor a 407.
      */
     elsewhereStoppedWithin(withinMs: number, nowMs: number): string[] {
         return untracked(this.elsewhereStops)
@@ -439,9 +379,7 @@ export class PlayingAnywhereService {
      * show; never on a timer. Read: {@link elsewhereStoppedWithin} gives
      * them now. Nothing asked on the PC (its main process hands them over)
      * nor on a page with no PC's server; no answer in time: what was read
-     * before stays. 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2): in the
-     * same answer, what the PC reads now ({@link pcReadingNow}); with no
-     * answer, nothing — a PC not heard is never named.
+     * before stays.
      */
     async refreshElsewhereStops(nowMs: () => number = Date.now): Promise<void> {
         if (typeof window === 'undefined' || window.electron) return;
@@ -454,17 +392,13 @@ export class PlayingAnywhereService {
                     .pipe(timeout(PC_STOPS_READ_TIMEOUT_MS))
             );
             const at = nowMs();
-            const answer = body as { stopped?: unknown; pc?: unknown } | null;
             this.elsewhereStops.set(
-                parseAuroraPlayingStopped(answer?.stopped).map(
-                    ({ url, agoMs }) => ({ url, at: at - agoMs })
-                )
+                parseAuroraPlayingStopped(
+                    (body as { stopped?: unknown } | null)?.stopped
+                ).map(({ url, agoMs }) => ({ url, at: at - agoMs }))
             );
-            this.pcReading.set(parseAuroraPlayingUrls(answer?.pc));
         } catch {
-            // No answer in time, or a failure: what was read before stays;
-            // the PC's reading, never guessed, goes.
-            this.pcReading.set([]);
+            // No answer in time, or a failure: what was read before stays.
         }
     }
 }
@@ -544,8 +478,8 @@ function readElsewhereStops(): AuroraElsewhereStop[] {
 /**
  * Called once in a player view's constructor: notes the stream it reads, and
  * gives it back when the address changes or the view closes. 3R-C361A-EXE-
- * SANS-WARN: a failure (`diagnostic`) after its server answered — a 2xx,
- * closed without a picture, or once `started` — is noted too ({@link PlayingStreamsService.answered}).
+ * SANS-WARN: a failure (`diagnostic`) after its server answered — a 2xx, or
+ * once `started` — is noted too ({@link PlayingStreamsService.answered}).
  * Gives back the note, to call right before the failure is told.
  */
 export function notePlayingStream(
@@ -566,13 +500,10 @@ export function notePlayingStream(
         const status = getDiagnosticHttpStatus(issue);
         const answered =
             (status !== undefined && status >= 200 && status < 300) ||
-            // A .ts closed without a picture: answered, its status unknown to
-            // the page (3R-VERSIONS-CHAINE-VIDE-TS-F4).
-            issue.sourceAnsweredEmpty === true ||
             started?.() === true;
         if (url && answered) streams.answered(url);
         else if (url && refusedAtFirstRequest(issue, status))
-            streams.refused(url, status);
+            streams.refused(url);
     };
     effect(() => {
         if (diagnostic()) untracked(note);

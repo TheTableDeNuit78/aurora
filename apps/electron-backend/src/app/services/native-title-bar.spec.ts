@@ -2,15 +2,17 @@ const mockNativeTheme = { themeSource: 'system' as string };
 
 jest.mock('electron', () => ({ nativeTheme: mockNativeTheme }));
 
+import { MACOS_TRAFFIC_LIGHTS_POSITION } from '@iptvnator/shared/interfaces';
 import {
     applyNativeThemeMode,
     hideNativeMenuBar,
     normalizeNativeThemeMode,
+    platformTitleBarOptions,
     usesNativeTitleBar,
 } from './native-title-bar';
 
 // Hugo's choice C50 A (17 Nov 2026 at 17:40): Windows' own title bar, dark,
-// as the old Aurora's window.
+// as the old Aurora's window; macOS and Linux keep IPTVnator's.
 describe('native title bar', () => {
     beforeEach(() => {
         mockNativeTheme.themeSource = 'system';
@@ -18,7 +20,20 @@ describe('native title bar', () => {
 
     it('lets Windows draw its own title bar and buttons', () => {
         expect(usesNativeTitleBar('win32')).toBe(true);
+        expect(platformTitleBarOptions('win32')).toEqual({});
+    });
+
+    it('keeps IPTVnator’s hidden bar on Linux and the traffic lights on macOS', () => {
         expect(usesNativeTitleBar('linux')).toBe(false);
+        expect(platformTitleBarOptions('linux')).toEqual({
+            titleBarStyle: 'hidden',
+        });
+        expect(usesNativeTitleBar('darwin')).toBe(false);
+        expect(platformTitleBarOptions('darwin')).toEqual({
+            titleBarStyle: 'hidden',
+            titleBarOverlay: true,
+            trafficLightPosition: { ...MACOS_TRAFFIC_LIGHTS_POSITION },
+        });
     });
 
     it('reads a missing or unknown theme as Aurora’s dark one', () => {

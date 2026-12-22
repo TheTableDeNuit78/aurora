@@ -119,40 +119,6 @@ describe('PlaybackDownloadPauseService (C226 b)', () => {
         expect(unknown.open).not.toHaveBeenCalled();
     });
 
-    // 3R-PAUSE-TELECHARGEMENT-AUTRE-APPAREIL-F1 (the 1st window, 16 Dec
-    // 2026, seen by the e2e of « Compte plein »): two places, one held by
-    // another device — « Lancer quand même » paused nothing, and the provider
-    // counted three streams for two places.
-    it('leaves someone else’s places to them: on two places, one held elsewhere, the download pauses', () => {
-        const t = setup([item(1, 'downloading'), item(2, 'queued')]);
-        t.service.beforeStart(ACCOUNT, { max_connections: '2' }, 1);
-        expect(t.pauseDownload.mock.calls.map(([id]) => id).sort()).toEqual([
-            1, 2,
-        ]);
-        expect(t.open).toHaveBeenCalledTimes(1);
-        TestBed.resetTestingModule();
-
-        // Three places: the player and the download fit beside the other.
-        const room = setup([item(1, 'downloading')]);
-        room.service.beforeStart(ACCOUNT, { max_connections: '3' }, 1);
-        expect(room.pauseDownload).not.toHaveBeenCalled();
-        TestBed.resetTestingModule();
-
-        // A newer start's read replaces the older one's.
-        const newer = setup([item(1, 'downloading')]);
-        newer.service.beforeStart(ACCOUNT, { max_connections: '2' }, 0);
-        expect(newer.pauseDownload).not.toHaveBeenCalled();
-        newer.service.beforeStart(ACCOUNT, { max_connections: '2' }, 1);
-        expect(newer.pauseDownload).toHaveBeenCalledWith(1);
-        TestBed.resetTestingModule();
-
-        // A count that means nothing leaves nobody else.
-        const odd = setup([item(1, 'downloading')]);
-        odd.service.beforeStart(ACCOUNT, { max_connections: '2' }, NaN);
-        odd.service.beforeStart(ACCOUNT, { max_connections: '2' }, -3);
-        expect(odd.pauseDownload).not.toHaveBeenCalled();
-    });
-
     it('on one place, holds the queued one too; another account’s download goes on', () => {
         const t = setup([
             item(1, 'downloading'),

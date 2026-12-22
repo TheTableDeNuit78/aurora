@@ -138,18 +138,6 @@ export async function closeInlinePlayer(page: Page): Promise<void> {
     }).toPass({ timeout: 15_000 });
 }
 
-/**
- * The PC's mini-player closed by its own ✕ (4b-1): a page left while something
- * plays keeps it playing in the mini, and Direct comes back with its channel,
- * not its tiles. By its `data-testid`: this suite's `getByTestId` reads
- * `data-test-id`.
- */
-export async function closeDesktopMini(page: Page): Promise<void> {
-    const close = page.locator('[data-testid="mini-close"]');
-    await close.click({ timeout: 15_000 });
-    await expect(close).toHaveCount(0);
-}
-
 async function fulfillPlayableStream(route: Route): Promise<void> {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname.endsWith('.m3u8')) {

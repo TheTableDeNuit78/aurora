@@ -9,7 +9,7 @@
 // Only inside the phone's two queries — upright, the shell's
 // `TOUCH_PHONE_MEDIA`; turned, its `max-height: 499px` twin — and only under
 // `.player-shell--phone`, which the player sets on a phone
-// (`inline-player-phone.ts`): the PC does not change.
+// (`inline-player-phone.ts`): the tablet and the PC do not change.
 @use './player-lock' as lock;
 
 $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
@@ -39,7 +39,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         display: block;
         margin: 0;
         background: #000;
-        color: #eeeef2;
+        color: #e7ecf3;
         animation: player-shell-phone-in 250ms ease both;
     }
 
@@ -131,18 +131,18 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         padding: 0;
         border: 1px solid rgba(255, 255, 255, 0.09);
         border-radius: 50%;
-        color: #eeeef2;
-        background: rgba(20, 20, 28, 0.72);
+        color: #e7ecf3;
+        background: rgba(12, 16, 23, 0.72);
         backdrop-filter: blur(12px);
         cursor: pointer;
     }
 
     .player-shell__phone-back:active {
-        background: rgba(20, 20, 28, 0.96);
+        background: rgba(12, 16, 23, 0.86);
     }
 
     .player-shell__phone-back:focus-visible {
-        outline: 2px solid #eeeef2;
+        outline: 2px solid #e7ecf3;
         outline-offset: 2px;
     }
 
@@ -171,14 +171,19 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
     }
 
     .player-shell__phone-title-primary {
-        color: #eeeef2;
+        color: #e7ecf3;
         font-size: 17px;
         font-weight: 600;
     }
 
     .player-shell__phone-title-secondary {
-        color: rgba(255, 255, 255, 0.85);
+        color: #9aa3b2;
         font-size: 12.5px;
+    }
+
+    // ⓘ's panel drops under the corner, over the title's line.
+    .player-shell__phone-top--stats-open .player-shell__phone-title {
+        visibility: hidden;
     }
 
     // The corner: the sources, the TV, copy the address — the PC header's

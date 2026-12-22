@@ -92,12 +92,7 @@ describe('AuroraLoadingScreenComponent', () => {
         fixture.detectChanges();
     }
 
-    // The screen comes up by itself (an account just added, or 450 ms of
-    // waiting), often while he types in the bar's search: with the focus on
-    // « Continuer », his Enter pressed « Continuer sans attendre » (16 Dec
-    // 2026, icon-button-names.e2e.ts under load). The focus now lands on its
-    // first sentence, which presses nothing; Tab reaches the button.
-    it('is a modal dialog that keeps the focus, starting on its first sentence, never on a button', () => {
+    it('is a modal dialog that keeps the focus, starting on its button', () => {
         render();
         const dialog = el('[data-test-id="aurora-loading-screen"]');
         expect(dialog?.getAttribute('role')).toBe('dialog');
@@ -109,39 +104,11 @@ describe('AuroraLoadingScreenComponent', () => {
             fixture.nativeElement.querySelectorAll('.cdk-focus-trap-anchor')
                 .length
         ).toBe(2);
-        const first = el('.aurora-loading__phrase');
-        expect(first?.hasAttribute('cdkFocusInitial')).toBe(true);
-        expect(first?.getAttribute('tabindex')).toBe('-1');
         expect(
-            fixture.nativeElement.querySelectorAll('[cdkFocusInitial]').length
-        ).toBe(1);
-    });
-
-    it('takes the focus from the field he types in onto its sentence, and gives it back when it goes', async () => {
-        // JSDOM lays nothing out, so the CDK interactivity checker sees every
-        // element as invisible and never focuses one; give them geometry.
-        const geometry = jest
-            .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
-            .mockReturnValue(10);
-        const field = document.createElement('input');
-        document.body.appendChild(field);
-        try {
-            field.focus();
-            render();
-            // CdkTrapFocus captures the focus after the next render.
-            await fixture.whenStable();
-            await new Promise((resolve) => setTimeout(resolve));
-
-            expect(document.activeElement).toBe(el('.aurora-loading__phrase'));
-            expect(document.activeElement?.closest('button')).toBeNull();
-
-            fixture.destroy();
-
-            expect(document.activeElement).toBe(field);
-        } finally {
-            geometry.mockRestore();
-            field.remove();
-        }
+            el('[data-test-id="aurora-loading-continue"]')?.hasAttribute(
+                'cdkFocusInitial'
+            )
+        ).toBe(true);
     });
 
     // Ctrl/Cmd+F under the screen opened the search and paused the loading

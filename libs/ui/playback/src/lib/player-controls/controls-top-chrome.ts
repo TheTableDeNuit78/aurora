@@ -1,6 +1,7 @@
 import { Signal, computed, inject } from '@angular/core';
 import { PLAYER_CHANNEL_RECALL } from './player-channel-recall';
 import type {
+    PlayerControlsCapabilities,
     PlayerControlsState,
     PlayerMediaTitle,
 } from './player-controls.model';
@@ -11,15 +12,16 @@ export interface ControlsTopChromeDeps {
     readonly isFullscreen: Signal<boolean>;
     readonly mediaTitle: Signal<PlayerMediaTitle | null>;
     readonly state: Signal<PlayerControlsState>;
+    readonly capabilities: Signal<PlayerControlsCapabilities>;
 }
 
 /**
  * The chrome along the overlay's top edge: the fullscreen media title, the
- * corner buttons — the previous channel (idea 34) and « Revoir depuis le
- * début » or, while it replays, the way back to the broadcast (idea 17) —
- * and the one scrim they share. Built in the component's injection context:
- * a live host's channel memory and archive come from `PLAYER_CHANNEL_RECALL`
- * and `PLAYER_START_OVER`, when it provides them.
+ * corner buttons — the previous channel (idea 34), « Revoir depuis le début »
+ * or, while it replays, the way back to the broadcast (idea 17), and the
+ * stream info — and the one scrim they share. Built in the component's
+ * injection context: a live host's channel memory and archive come from
+ * `PLAYER_CHANNEL_RECALL` and `PLAYER_START_OVER`, when it provides them.
  */
 export class ControlsTopChrome {
     private readonly channelRecall = inject(PLAYER_CHANNEL_RECALL, {
@@ -69,14 +71,15 @@ export class ControlsTopChrome {
             [
                 this.previousChannel() !== null,
                 this.startOverTitle() !== null || this.backToLive(),
+                this.deps.showControls() &&
+                    this.deps.capabilities().streamStats,
             ].filter(Boolean).length
     );
 
     /**
      * The top scrim is shared by every piece of top chrome (the fullscreen
      * media title and the corner buttons): rendering one per consumer would
-     * stack two gradients and darken the overlap twice. With none of it, only
-     * the phone keeps the scrim, for its host's row (the template).
+     * stack two gradients and darken the overlap twice.
      */
     readonly showTopScrim = computed(
         () =>

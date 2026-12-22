@@ -3,7 +3,7 @@
     [nearEndThresholdPx]="640"
     [searchTerm]="searchTerm()"
     [resultsCount]="shownSearchResults().length + extraResultsCount()"
-    [isLoading]="isSearchPending() && extraResultsCount() === 0"
+    [isLoading]="xtreamStore.isSearching() && extraResultsCount() === 0"
     [hasError]="xtreamStore.searchError()"
     (retryClick)="executeSearch()"
     [backAvailable]="true"
@@ -115,7 +115,7 @@
                     </h2>
                     @if (group.kind === 'live') {
                         <!-- A channel in a line: what its card shows (logo,
-                             name); no guide to read here. -->
+                             name, ⚠ or hourglass); no guide to read here. -->
                         <ul class="search-phone-channels">
                             @for (item of group.items; track item.id) {
                                 <li>
@@ -147,6 +147,36 @@
                                             class="search-phone-channel__name"
                                             >{{ item.title }}</span
                                         >
+                                        @if (channelMark(item); as mark) {
+                                            <span
+                                                class="search-phone-channel__mark"
+                                                role="img"
+                                                [class.search-phone-channel__mark--unchecked]="
+                                                    mark === 'unchecked'
+                                                "
+                                                [attr.title]="
+                                                    (mark === 'muted'
+                                                        ? 'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+                                                        : 'WORKSPACE.SHOWCASE_TOOLBAR.UNCHECKED_TITLE'
+                                                    ) | translate
+                                                "
+                                                [attr.aria-label]="
+                                                    (mark === 'muted'
+                                                        ? 'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+                                                        : 'WORKSPACE.SHOWCASE_TOOLBAR.UNCHECKED_TITLE'
+                                                    ) | translate
+                                                "
+                                            >
+                                                <mat-icon
+                                                    aria-hidden="true"
+                                                    [svgIcon]="
+                                                        mark === 'muted'
+                                                            ? 'warning'
+                                                            : 'hourglass_top'
+                                                    "
+                                                />
+                                            </span>
+                                        }
                                     </button>
                                 </li>
                             }
@@ -161,6 +191,7 @@
                                     [type]="item.type"
                                     [playlistId]="cardAccount(item)"
                                     [categoryId]="cardCategory(item)"
+                                    [channelMark]="channelMark(item)"
                                     [showPlaceholder]="true"
                                     (cardClick)="selectItem(item)"
                                     (cardPrefetch)="
@@ -183,6 +214,7 @@
                         [type]="item.type"
                         [playlistId]="cardAccount(item)"
                         [categoryId]="cardCategory(item)"
+                        [channelMark]="channelMark(item)"
                         [showPlaceholder]="true"
                         (cardClick)="selectItem(item)"
                         (cardPrefetch)="prefetchItem(item, $event.urgent)"
@@ -204,18 +236,6 @@
             />
         }
     </ng-container>
-    <!-- Idea 15: « Me prévenir quand il arrive », under « Aucun résultat ».
-         ngProjectAs: its bound [filters] reads as the filters' slot too. -->
-    <app-search-wait
-        ngProjectAs="[empty]"
-        [term]="searchTerm()"
-        [playlistId]="xtreamStore.playlistId()"
-        [filters]="filters()"
-        [excludeHidden]="excludeHidden()"
-        [results]="shownSearchResults().length + extraResultsCount()"
-        [busy]="isSearchPending() || xtreamStore.searchError()"
-        [minLength]="minSearchLength"
-    />
 </app-search-layout>
 
 <!-- C200: one group of the account's search (downloads, favorites, settings) -->

@@ -37,6 +37,7 @@ import {
     hostedTvStatusChanged,
     registerHostedServerEvents,
     restoreHostedServer,
+    stopHostedServerForRestart,
     stopHostedServerOnQuit,
 } from './hosted-server.service';
 import { createHostedPcStops } from './hosted-pc-stops';
@@ -68,6 +69,7 @@ jest.mock('./store.service', () => ({
     HOSTED_MIRROR_ACTIVITY: 'HOSTED_MIRROR_ACTIVITY',
     HOSTED_MIRROR_DEVICE: 'HOSTED_MIRROR_DEVICE',
     HOSTED_MIRROR_LINKS: 'HOSTED_MIRROR_LINKS',
+    HOSTED_MIRROR_MUTED: 'HOSTED_MIRROR_MUTED',
     HOSTED_MIRROR_HOME_HIDDEN: 'HOSTED_MIRROR_HOME_HIDDEN',
     HOSTED_SERVER_ENABLED: 'HOSTED_SERVER_ENABLED',
     HOSTED_SERVER_LAN_ADDRESS: 'HOSTED_SERVER_LAN_ADDRESS',
@@ -90,8 +92,7 @@ describe('desktop hosted server lifecycle', () => {
     const invoke = (
         channel: string,
         command?: unknown,
-        sender: unknown = event,
-        ...more: unknown[]
+        sender: unknown = event
     ) => {
         const registration = jest
             .mocked(ipcMain.handle)
@@ -100,8 +101,7 @@ describe('desktop hosted server lifecycle', () => {
             throw new Error('Hosted server IPC was not registered');
         return registration[1](
             sender as Parameters<(typeof registration)[1]>[0],
-            command,
-            ...more
+            command
         );
     };
     const control = (command: unknown) =>
@@ -195,7 +195,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     afterEach(async () => {
-        await control('stop');
+        await stopHostedServerForRestart();
         jest.restoreAllMocks();
         rmSync(directory, { recursive: true, force: true });
     });
@@ -208,6 +208,7 @@ describe('desktop hosted server lifecycle', () => {
             IPTVNATOR_STORAGE: 'local',
             IPTVNATOR_DATA_DIR: 'parent-data',
             IPTVNATOR_E2E_DATA_DIR: directory,
+            IPTVNATOR_SOURCE_PROFILE: 'a'.repeat(64),
             IPTVNATOR_ACCESS_TOKEN: 'parent-token',
             IPTVNATOR_HOSTED_ASSETS: 'parent-assets',
             IPTVNATOR_HOSTED_LAN: '192.168.40.99',
@@ -231,6 +232,7 @@ describe('desktop hosted server lifecycle', () => {
                     IPTVNATOR_STORAGE: 'server',
                     IPTVNATOR_DATA_DIR: join(directory, 'hosted-server'),
                     IPTVNATOR_E2E_DATA_DIR: '',
+                    IPTVNATOR_SOURCE_PROFILE: '',
                     IPTVNATOR_ACCESS_TOKEN: invoke(HOSTED_SERVER_ACCESS_CODE),
                     IPTVNATOR_HOSTED_ASSETS: assets,
                     IPTVNATOR_HOSTED_LAN: '',
@@ -273,11 +275,28 @@ describe('desktop hosted server lifecycle', () => {
                 }),
             })
         );
-        expect(getHostedServerAccessCode()).toBe(code);
+        expect(
+            getHostedServerAccessCode({
+                apiUrl: localUrl + '/api',
+                instanceId: ready.instanceId,
+            })
+        ).toBe(code);
+        expect(
+            getHostedServerAccessCode({
+                apiUrl: localUrl + '/api',
+                instanceId: 'different-instance',
+            })
+        ).toBe('');
+        expect(
+            getHostedServerAccessCode({
+                apiUrl: 'https://fixture.test/api',
+                instanceId: ready.instanceId,
+            })
+        ).toBe('');
 
-        expect(await control('stop')).toMatchObject({
+        expect(await stopHostedServerForRestart()).toMatchObject({
             state: 'stopped',
-            autoStart: false,
+            autoStart: true,
         });
         expect(worker.postMessage).toHaveBeenCalledWith('stop');
         expect(getHostedServerAccessCode()).toBe('');
@@ -574,7 +593,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(twice).toMatchObject({ state: 'running', lanUrl });
         expect(twice.previousLanAddress).toBeUndefined();
         expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
-        await control('stop');
+        await stopHostedServerForRestart();
         nextWorker(ready);
         const again = await restoreHostedServer();
         expect(again).toMatchObject({ state: 'running', lanUrl });
@@ -779,7 +798,7 @@ describe('desktop hosted server lifecycle', () => {
                 env: expect.objectContaining({ IPTVNATOR_ACCESS_TOKEN: code }),
             })
         );
-        expect(await control('stop')).toMatchObject({
+        expect(await stopHostedServerForRestart()).toMatchObject({
             state: 'stopped',
         });
         nextWorker(ready);
@@ -906,19 +925,6 @@ describe('desktop hosted server lifecycle', () => {
                 },
                 { pcStops: [] },
             ]);
-            // 4-IDEE-13 (2/2): what the page reads, its second argument, with
-            // them — each address once, what is not one left out; reading
-            // nothing, the message as it was.
-            invoke(HOSTED_SERVER_PC_STOPS, [], event, [
-                FILM,
-                FILM,
-                'file:///C:/x',
-            ]);
-            invoke(HOSTED_SERVER_PC_STOPS, []);
-            expect(posted.slice(-2)).toEqual([
-                { pcStops: [], pcPlaying: [FILM] },
-                { pcStops: [] },
-            ]);
             // Never in the store, never in the server's environment.
             expect(JSON.stringify([...settings.values()])).not.toContain(FILM);
             expect(
@@ -1008,7 +1014,7 @@ describe('desktop hosted server lifecycle', () => {
             expect(fetch).toHaveBeenCalledTimes(3);
             expect(settings.get(HOSTED_MIRROR_LINKS)).toEqual({});
 
-            await control('stop');
+            await stopHostedServerForRestart();
             pcAccountsChanged();
             worker.emit('message', { changed: '/v1/sources/phone-1' });
             await wait(600);
@@ -1091,7 +1097,7 @@ describe('desktop hosted server lifecycle', () => {
             });
 
             // Stopped: a late « changed » or state reaches nothing.
-            await control('stop');
+            await stopHostedServerForRestart();
             const after = fetch.mock.calls.length;
             worker.emit('message', { changed: '/v1/aurora/tv/requests' });
             hostedTvStatusChanged(null);
@@ -1190,7 +1196,7 @@ describe('desktop hosted server lifecycle', () => {
 
                 release();
                 await settle();
-                await control('stop');
+                await stopHostedServerForRestart();
                 const after = fetch.mock.calls.length;
                 worker.emit('message', { changed: '/v1/aurora/home-hidden' });
                 await wait(100);
@@ -1263,19 +1269,5 @@ describe('the PC page’s stops, for its server (C407 D, the other way)', () => 
             [{ pcStops: [{ url: FILM, at: 1 }] }],
         ]);
         expect(oldServer.postMessage).not.toHaveBeenCalled();
-    });
-
-    it('what the PC reads, said before its server, goes to it once ready (4-IDEE-13 2/2)', () => {
-        const TV = 'http://provider.test/live/u/p/1.ts';
-        const stops = createHostedPcStops();
-        const server = { postMessage: jest.fn() };
-        stops.set([], [TV]);
-        stops.attach(server);
-        // It stops reading: the message as it was before.
-        stops.set([{ url: TV, at: 5 }]);
-        expect(server.postMessage.mock.calls).toEqual([
-            [{ pcStops: [], pcPlaying: [TV] }],
-            [{ pcStops: [{ url: TV, at: 5 }] }],
-        ]);
     });
 });

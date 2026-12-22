@@ -6,6 +6,7 @@
  * one rule for both screens. Its tests stay here, beside the home page.
  */
 export {
+    type TitleDisplay as DashboardTitleDisplay,
     titleDisplay as dashboardTitleDisplay,
     titleQualityTags as dashboardTitleQualities,
 } from '@iptvnator/shared/interfaces';

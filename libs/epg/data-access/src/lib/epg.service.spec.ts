@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { TranslateService } from '@ngx-translate/core';
-import { firstValueFrom, map, of, skip } from 'rxjs';
+import { firstValueFrom, of, skip } from 'rxjs';
 import {
     EpgSourceSettingsService,
     PlaylistsService,
@@ -16,14 +16,6 @@ type WritablePartial<T> = { -readonly [K in keyof T]?: T[K] };
 
 describe('EpgService', () => {
     let service: EpgService;
-    /** One channel's current programme, by the batch the app asks. */
-    const currentProgramOf = (
-        id: string,
-        options?: Parameters<EpgService['getCurrentProgramsForChannels']>[1]
-    ) =>
-        service
-            .getCurrentProgramsForChannels([id], options)
-            .pipe(map((programs) => programs.get(id) ?? null));
     let epgBridge: WritablePartial<EpgRuntimeBridgeService>;
     let snackBar: { open: jest.Mock };
     let settingsStore: {
@@ -159,7 +151,7 @@ describe('EpgService', () => {
                 })
         );
         const stale = jest.fn();
-        currentProgramOf('deleted-channel').subscribe(stale);
+        service.getCurrentProgramForChannel('deleted-channel').subscribe(stale);
         await started;
         const sources = TestBed.inject(EpgSourceSettingsService);
         sources.revision.update((revision) => revision + 1);
@@ -167,7 +159,9 @@ describe('EpgService', () => {
         resolveOld([]);
         await Promise.resolve();
         expect(stale).not.toHaveBeenCalled();
-        await firstValueFrom(currentProgramOf('deleted-channel'));
+        await firstValueFrom(
+            service.getCurrentProgramForChannel('deleted-channel')
+        );
         expect(epgBridge.getChannelPrograms).toHaveBeenCalledTimes(2);
     });
 
@@ -306,7 +300,7 @@ describe('EpgService', () => {
 
     it('returns null for current program lookup when the desktop bridge is unavailable', async () => {
         await expect(
-            firstValueFrom(currentProgramOf('channel-1'))
+            firstValueFrom(service.getCurrentProgramForChannel('channel-1'))
         ).resolves.toBeNull();
         expect(epgBridge.getChannelPrograms).not.toHaveBeenCalled();
     });
@@ -325,7 +319,7 @@ describe('EpgService', () => {
         jest.setSystemTime(new Date('2026-05-23T10:30:00.000Z'));
 
         await expect(
-            firstValueFrom(currentProgramOf('channel-1'))
+            firstValueFrom(service.getCurrentProgramForChannel('channel-1'))
         ).resolves.toMatchObject({ title: 'Morning News' });
 
         expect(epgBridge.getChannelPrograms).toHaveBeenCalledWith('channel-1');
@@ -378,7 +372,7 @@ describe('EpgService', () => {
 
         try {
             await expect(
-                firstValueFrom(currentProgramOf('channel-1'))
+                firstValueFrom(service.getCurrentProgramForChannel('channel-1'))
             ).resolves.toMatchObject({ title: 'Really On Air' });
         } finally {
             jest.useRealTimers();
@@ -502,20 +496,20 @@ describe('EpgService', () => {
 
         try {
             const playlistResult = await firstValueFrom(
-                currentProgramOf('guide-news', {
+                service.getCurrentProgramForChannel('guide-news', {
                     sourceUrls: ['https://playlist.example.com/guide.xml'],
                 })
             );
             const globalResult = await firstValueFrom(
-                currentProgramOf('guide-news')
+                service.getCurrentProgramForChannel('guide-news')
             );
             const cachedPlaylistResult = await firstValueFrom(
-                currentProgramOf('guide-news', {
+                service.getCurrentProgramForChannel('guide-news', {
                     sourceUrls: [' https://playlist.example.com/guide.xml '],
                 })
             );
             const cachedGlobalResult = await firstValueFrom(
-                currentProgramOf('guide-news')
+                service.getCurrentProgramForChannel('guide-news')
             );
 
             expect(playlistResult?.title).toBe('Playlist Guide Bulletin');
@@ -555,12 +549,12 @@ describe('EpgService', () => {
 
         try {
             const firstLookup = firstValueFrom(
-                currentProgramOf('guide-news', {
+                service.getCurrentProgramForChannel('guide-news', {
                     sourceUrls: ['https://playlist.example.com/guide.xml'],
                 })
             );
             const secondLookup = firstValueFrom(
-                currentProgramOf('guide-news', {
+                service.getCurrentProgramForChannel('guide-news', {
                     sourceUrls: [' https://playlist.example.com/guide.xml '],
                 })
             );

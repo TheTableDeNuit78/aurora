@@ -24,8 +24,8 @@ import {
  * Coverage for the orphaned-data-directory sweep.
  *
  * These are filesystem-level rather than app-level, but they belong in the
- * Electron suite: the sweep turns on what `process.kill(pid, 0)` answers on
- * the real system.
+ * Electron suite: it runs on Linux, macOS and Windows, and the sweep turns on
+ * `process.kill(pid, 0)` semantics that differ per platform.
  */
 const roots: string[] = [];
 const children: ChildProcess[] = [];
@@ -56,9 +56,12 @@ function makeDataDir(
 }
 
 function spawnLiveProcess(): ChildProcess {
-    const child = spawn('cmd', ['/c', 'ping -n 30 127.0.0.1 > NUL'], {
-        stdio: 'ignore',
-    });
+    const child =
+        process.platform === 'win32'
+            ? spawn('cmd', ['/c', 'ping -n 30 127.0.0.1 > NUL'], {
+                  stdio: 'ignore',
+              })
+            : spawn('sleep', ['30'], { stdio: 'ignore' });
     children.push(child);
     return child;
 }

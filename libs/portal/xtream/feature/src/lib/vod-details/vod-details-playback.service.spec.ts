@@ -43,6 +43,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     let positionListener: ((data: PlaybackPositionData) => void) | undefined;
     const addRecentItem = jest.fn();
     const xtreamDataSource = {
+        supportsPortableHistory: jest.fn().mockResolvedValue(false),
         getContentByXtreamId: jest.fn(),
         addRecentItem: jest.fn(),
     };
@@ -102,6 +103,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     }
 
     beforeEach(() => {
+        xtreamDataSource.supportsPortableHistory.mockResolvedValue(false);
         activeSession.set(null);
         activeSource.set(null);
         currentPlaylist.set({ id: ROUTE_PLAYLIST });
@@ -563,11 +565,15 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     });
 
     it.each([
-        ['the API-only data source', false, 1],
-        ['the SQLite data source', true, 0],
+        ['the API-only data source', false, 1, false],
+        ['the SQLite data source', true, 0, false],
+        ['verified portable native history', true, 1, true],
     ])(
         'keys a late, uncached write by Xtream id only for %s',
-        async (_label, sqlite: boolean, saves: number) => {
+        async (_label, sqlite: boolean, saves: number, portable: boolean) => {
+            xtreamDataSource.supportsPortableHistory.mockResolvedValue(
+                portable
+            );
             // A partial Electron bridge still selects the API-only source.
             jest.spyOn(
                 TestBed.inject(RuntimeCapabilitiesService),

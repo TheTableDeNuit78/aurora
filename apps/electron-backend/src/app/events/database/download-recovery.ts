@@ -144,14 +144,7 @@ async function removeCompletedPartial(
     }
 }
 
-/**
- * The startup pass. Returns the downloads the quit (or a crash) cut off and
- * that were written paused here, so that they can start again on their own
- * (4-40, download-startup-resume.ts): never a download paused by hand — that
- * one was already 'paused' and is not read here —, nor one whose partial is
- * gone (it fails, as before). Empty when the pass itself failed.
- */
-export async function resetStaleDownloads(): Promise<number[]> {
+export async function resetStaleDownloads(): Promise<void> {
     try {
         const db = await getDatabase();
         const rows = await db
@@ -318,9 +311,7 @@ export async function resetStaleDownloads(): Promise<number[]> {
         }
 
         console.log('[Downloads] Reset stale downloads');
-        return recoverableDownloads.map((download) => download.id);
     } catch (error) {
         console.error('[Downloads] Error resetting stale downloads:', error);
-        return [];
     }
 }

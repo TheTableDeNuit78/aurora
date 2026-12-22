@@ -25,13 +25,6 @@ const { SENTINEL, FuseState } = requireFromLib(
     '@electron/fuses/dist/constants'
 );
 
-const SQLITE_DIR = path.join(
-    'resources',
-    'app.asar.unpacked',
-    'node_modules',
-    'better-sqlite3'
-);
-
 // Only the sentinel and the fuse wire of the real binary: a 2 kB stand-in
 // instead of a 230 MB copy, with the very bytes flipFuses reads and writes.
 let realWirePromise;
@@ -59,9 +52,7 @@ async function createWindowsPackage() {
     const appOutDir = await fs.mkdtemp(
         path.join(os.tmpdir(), 'aurora-after-pack-fuses-')
     );
-    const engines = path.join(appOutDir, SQLITE_DIR, 'prebuilds');
-    await fs.mkdir(engines, { recursive: true });
-    await fs.writeFile(path.join(engines, 'win32-x64.node'), 'engine');
+    await fs.mkdir(path.join(appOutDir, 'resources'), { recursive: true });
     const exePath = path.join(appOutDir, 'Aurora.exe');
     const padding = Buffer.alloc(1024, 0x5a);
     const exe = Buffer.concat([padding, await realElectronFuseWire(), padding]);
@@ -80,8 +71,8 @@ test('the Windows package keeps the reviewed fuse set', async () => {
         grantFileProtocolExtraPrivileges: true,
     });
 
-    // One place flips them, afterPack: electron-builder's own
-    // `electronFuses` stays unset.
+    // electron-builder's own `electronFuses` would flip Linux too, whose
+    // package swaps its executable for a loader script.
     const builderConfig = JSON.parse(
         await fs.readFile(
             path.join(currentDir, '..', '..', 'electron-builder.json'),
@@ -171,59 +162,7 @@ test('afterPack flips the fuses of Aurora.exe that Aurora does not use', async (
     }
 });
 
-// 3R-EXE-MOTEURS-SQLITE-AUTRES-SYSTEMES-F5: the package carried the seven
-// engines of better-sqlite3 for other systems and the C sources of SQLite.
-test('afterPack refuses a package whose SQLite engine is not the one of Windows, alone', async () => {
-    const pack = async (change) => {
-        const { appOutDir } = await createWindowsPackage();
-        const calls = [];
-        try {
-            await change(path.join(appOutDir, SQLITE_DIR));
-            await afterPack({
-                electronPlatformName: 'win32',
-                appOutDir,
-                arch: 1,
-                targets: [],
-                packager: {
-                    generateFuseConfig: async () => calls.push('generate'),
-                    addElectronFuses: async () => calls.push('add'),
-                },
-            });
-        } finally {
-            await fs.rm(appOutDir, { recursive: true, force: true });
-        }
-        return calls;
-    };
-    const add =
-        (...file) =>
-        async (sqlite) => {
-            const at = path.join(sqlite, ...file);
-            await fs.mkdir(path.dirname(at), { recursive: true });
-            await fs.writeFile(at, 'x');
-        };
-
-    assert.deepEqual(await pack(async () => undefined), ['generate', 'add']);
-    await assert.rejects(
-        pack(add('prebuilds', 'linux-x64.node')),
-        /found: linux-x64\.node, win32-x64\.node/
-    );
-    await assert.rejects(
-        pack((sqlite) =>
-            fs.rm(path.join(sqlite, 'prebuilds', 'win32-x64.node'))
-        ),
-        /found: none/
-    );
-    await assert.rejects(
-        pack(add('deps', 'sqlite3', 'sqlite3.c')),
-        /C sources of SQLite \(deps\)/
-    );
-    await assert.rejects(
-        pack(add('src', 'better_sqlite3.cpp')),
-        /C sources of SQLite \(src\)/
-    );
-});
-
-test('a package that is not for Windows never reaches the fuses', async () => {
+test('Linux and macOS packages keep their fuses', async () => {
     for (const platform of ['linux', 'darwin']) {
         const calls = [];
         const flipped = await flipWindowsFuses({

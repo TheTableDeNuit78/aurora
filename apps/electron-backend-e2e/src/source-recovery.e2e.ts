@@ -4,7 +4,6 @@ import {
     closeElectronApp,
     expect,
     launchElectronApp,
-    showStalkerPortals,
     stalkerMockServer,
     test,
     untilNewAccountOpens,
@@ -141,7 +140,7 @@ test('M3U error keeps input, pending submit is single-flight, Cancel retires lat
         ).toHaveValue('Preserved draft');
         await page.screenshot({
             animations: 'disabled',
-            path: testInfo.outputPath('m3u-error.png'),
+            path: testInfo.outputPath('m3u-error-light.png'),
         });
         source.state.m3u = 'pending';
         await dialog
@@ -200,8 +199,6 @@ test('Stalker Cancel retires discovery, category Retry preserves the selection',
     const { mainWindow: page } = launched;
     try {
         source.state.holdDiscovery = true;
-        // « Stalker portals » first: off by default (C546 D).
-        await showStalkerPortals(page);
         let dialog = await openForm(page, /Stalker portal/);
         const fill = async (title: string) => {
             await dialog.locator('#title').fill(title);
@@ -229,19 +226,26 @@ test('Stalker Cancel retires discovery, category Retry preserves the selection',
         await page.locator('.category-item').nth(2).click();
         const error = page.locator('.catalog-load-error');
         await expect(error).toContainText('Could not load this category');
-        // The error can show before the router has written the category
-        // into the address (seen on 18 Dec 2026, the address still /vod):
-        // the selection to keep is the category's address, so wait for it.
-        await expect(page).toHaveURL(/\/vod\/[^/?#]+$/);
         const categoryUrl = page.url();
         await expect(page.getByText('No content in this category')).toHaveCount(
             0
         );
-        await error.getByRole('button', { name: 'Retry', exact: true }).focus();
-        await page.screenshot({
-            animations: 'disabled',
-            path: testInfo.outputPath('category-error.png'),
-        });
+        for (const theme of ['light', 'dark']) {
+            await page.evaluate((theme) => {
+                document.body.classList.toggle('dark-theme', theme === 'dark');
+                document.body.classList.toggle(
+                    'light-theme',
+                    theme === 'light'
+                );
+            }, theme);
+            await error
+                .getByRole('button', { name: 'Retry', exact: true })
+                .focus();
+            await page.screenshot({
+                animations: 'disabled',
+                path: testInfo.outputPath(`category-error-${theme}.png`),
+            });
+        }
         source.state.failCategory = false;
         await error
             .getByRole('button', { name: 'Retry', exact: true })

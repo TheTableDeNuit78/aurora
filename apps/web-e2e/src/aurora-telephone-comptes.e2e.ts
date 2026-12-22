@@ -31,21 +31,10 @@ const LANGUE = 'iptvnator:preferred-language';
 const COMPTE = { username: 'marketing', password: 'marketing' };
 const TELEPHONE = { width: 390, height: 844 };
 
-/**
- * Au millième de pixel : Chromium place ses boîtes au 1/64, puis les rend en
- * flottants de 32 bits — un bouton de 44 px se lit parfois 43,99999237.
- */
-const auMillieme = (px: number): number => Math.round(px * 1000) / 1000;
-
 async function boite(locator: Locator) {
     const b = await locator.boundingBox();
     if (!b) throw new Error('élément sans boîte');
-    return {
-        x: auMillieme(b.x),
-        y: auMillieme(b.y),
-        width: auMillieme(b.width),
-        height: auMillieme(b.height),
-    };
+    return b;
 }
 
 async function style(locator: Locator, nom: string): Promise<string> {
@@ -145,53 +134,6 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
         // Un téléphone plus étroit : 360 px.
         await page.setViewportSize({ width: 360, height: 800 });
         await mesurerCarte(page, 360);
-    });
-
-    // 3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5 (Hugo, 19 déc. 2026 à 01:17 : « On
-    // n'avait pas créé un écran, nous? ») : « Ajouter un compte » ouvre notre
-    // Bienvenue dans une boîte, à la taille du téléphone, jamais la boîte
-    // aux six tuiles d'IPTVnator.
-    test('« Ajouter un compte » ouvre notre écran, à la largeur du téléphone', async ({
-        page,
-    }, info) => {
-        await preparer(page);
-        await page.getByTestId('account-add').tap();
-        const fenetre = page.getByRole('dialog');
-        const bloc = fenetre.getByTestId('welcome-account');
-        await expect(bloc).toBeVisible();
-        await expect(page.locator('app-add-playlist')).toHaveCount(0);
-        await expect(fenetre.getByRole('heading')).toHaveText([
-            'Ajouter un compte',
-        ]);
-
-        for (const largeur of [TELEPHONE.width, 360]) {
-            await page.setViewportSize({ width: largeur, height: 800 });
-            await sansDebordement(page, largeur);
-            const contenu = fenetre.locator('mat-dialog-content');
-            expect(
-                await contenu.evaluate((e) => e.scrollWidth - e.clientWidth)
-            ).toBeLessThanOrEqual(0);
-
-            // Les cartes prennent toute la largeur de la boîte ; Xtream | M3U
-            // côte à côte, hauts d'un doigt ; le bouton sur toute la carte.
-            const b = await boite(bloc);
-            const carte = await boite(fenetre.locator('.welcome-card'));
-            expect(Math.abs(carte.width - b.width)).toBeLessThanOrEqual(1);
-            const xtream = await boite(
-                fenetre.getByTestId('welcome-kind-xtream')
-            );
-            const m3u = await boite(fenetre.getByTestId('welcome-kind-m3u'));
-            expect(Math.abs(xtream.y - m3u.y)).toBeLessThanOrEqual(1);
-            expect(xtream.height).toBeGreaterThanOrEqual(44);
-            const bouton = await boite(fenetre.getByTestId('welcome-connect'));
-            expect(bouton.height).toBeGreaterThanOrEqual(48);
-            expect(
-                Math.abs(bouton.width - (carte.width - 34))
-            ).toBeLessThanOrEqual(2);
-        }
-        await page.screenshot({
-            path: info.outputPath('tel-ajouter-un-compte.png'),
-        });
     });
 
     // 3R-TEL-VERTICAL-F5 (C411 B) : couché, plus de page du PC au

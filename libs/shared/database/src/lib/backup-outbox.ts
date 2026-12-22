@@ -264,21 +264,6 @@ function kindsMissing(sqliteDb: Database.Database): string[] | null {
     return BACKUP_KINDS.filter((kind) => sql.indexOf(`'${kind}'`) < 0);
 }
 
-/** The outbox's triggers the base has, by name: the text that made each. */
-function outboxTriggers(sqliteDb: Database.Database): Map<string, string> {
-    const rows = sqliteDb
-        .prepare(
-            `SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND substr(name, 1, ${BACKUP_OUTBOX_TABLE.length + 1}) = ?`
-        )
-        .all(`${BACKUP_OUTBOX_TABLE}_`) as { name: string; sql: unknown }[];
-    return new Map(
-        rows.map((row) => [
-            row.name,
-            typeof row.sql === 'string' ? row.sql : '',
-        ])
-    );
-}
-
 /**
  * The table made again with every kind in its CHECK (SQLite cannot change a
  * CHECK in place): each mark kept with its `seq`, and the AUTOINCREMENT's
@@ -288,8 +273,13 @@ function outboxTriggers(sqliteDb: Database.Database): Map<string, string> {
  */
 function rebuildOutbox(sqliteDb: Database.Database): void {
     const newTable = `${BACKUP_OUTBOX_TABLE}_new`;
-    for (const name of outboxTriggers(sqliteDb).keys()) {
-        sqliteDb.prepare(`DROP TRIGGER IF EXISTS "${name}"`).run();
+    const triggers = sqliteDb
+        .prepare(
+            `SELECT name FROM sqlite_master WHERE type = 'trigger' AND substr(name, 1, ${BACKUP_OUTBOX_TABLE.length + 1}) = ?`
+        )
+        .all(`${BACKUP_OUTBOX_TABLE}_`) as { name: string }[];
+    for (const trigger of triggers) {
+        sqliteDb.prepare(`DROP TRIGGER IF EXISTS "${trigger.name}"`).run();
     }
     const counter = `SELECT seq FROM sqlite_sequence WHERE name = ?`;
     const last = sqliteDb.prepare(counter).get(BACKUP_OUTBOX_TABLE) as
@@ -321,38 +311,20 @@ function rebuildOutbox(sqliteDb: Database.Database): void {
 
 /**
  * The table, made once, with the marks of what exists already; its triggers,
- * checked at each start, in one transaction: the app's own definition
- * replaces an older one, a table rebuilt by a migration (which drops its
- * triggers) gets them back, and a trigger the app no longer has is dropped.
- * One already as the app writes it is left alone: dropping and making the
- * 29 again at each start changed the schema 58 times for nothing
- * (3R-SAUVEGARDE-DECLENCHEURS-CHAQUE-LANCEMENT-F5). A table an older app made
- * gets the kinds it lacks, and their items are marked as the first time
- * (3R-FIREBASE-TOUT-PETIT).
+ * laid down again at each start, in one transaction: the app's own
+ * definition always replaces an older one, and a table rebuilt by a
+ * migration (which drops its triggers) gets them back. A table an older app
+ * made gets the kinds it lacks, and their items are marked as the first
+ * time (3R-FIREBASE-TOUT-PETIT).
  */
 export function ensureBackupOutbox(sqliteDb: Database.Database): void {
     sqliteDb.transaction(() => {
         const missing = kindsMissing(sqliteDb);
         if (missing !== null && missing.length > 0) rebuildOutbox(sqliteDb);
-        const laid = outboxTriggers(sqliteDb);
-        const wanted = new Set<string>();
         for (const statement of BACKUP_OUTBOX_STATEMENTS) {
             const name = triggerName(statement);
-            if (name === null) {
-                sqliteDb.prepare(statement).run();
-                continue;
-            }
-            wanted.add(name);
-            if (laid.get(name) === statement) continue;
-            if (laid.has(name)) {
-                sqliteDb.prepare(`DROP TRIGGER "${name}"`).run();
-            }
+            if (name) sqliteDb.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();
             sqliteDb.prepare(statement).run();
-        }
-        for (const name of laid.keys()) {
-            if (!wanted.has(name)) {
-                sqliteDb.prepare(`DROP TRIGGER "${name}"`).run();
-            }
         }
         for (const [kind, key, from] of ITEM_SOURCES) {
             if (missing === null || missing.indexOf(kind) >= 0) {

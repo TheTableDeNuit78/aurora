@@ -53,16 +53,18 @@ test.describe('Aurora: « Catégories à afficher »', () => {
             const dialog = page.locator('mat-dialog-container').last();
             const rows = dialog.locator('.category-item');
             await expect(rows).toHaveCount(16, { timeout: 15_000 });
-            // Its opening is over: the box rises 6px with its full width, so
-            // only the end of the rise says it. Measured on the way, its
-            // 738px read 738.00002.
-            const surface = dialog.locator('.mat-mdc-dialog-surface');
-            await expect(surface).toHaveCSS('transform', 'none');
+            // Its opening is over.
+            await expect
+                .poll(async () =>
+                    Math.round(
+                        (await size(dialog.locator('.mat-mdc-dialog-surface')))
+                            .width
+                    )
+                )
+                .toBe(480);
 
             // The frame: the old `.modalBox` and `.modalHead`.
-            await expect
-                .poll(async () => (await size(surface)).width)
-                .toBe(480);
+            const surface = dialog.locator('.mat-mdc-dialog-surface');
             expect(await style(surface, 'background-color')).toBe(
                 'rgb(21, 21, 28)'
             );

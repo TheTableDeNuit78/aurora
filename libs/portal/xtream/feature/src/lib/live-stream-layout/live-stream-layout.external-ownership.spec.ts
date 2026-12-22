@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
 import {
+    epgItem,
     sampleChannel,
     StubWebPlayerViewComponent,
     otherChannel,
@@ -13,8 +14,13 @@ import { XtreamLiveChannelNavigationService } from './xtream-live-channel-naviga
 // 3R-LECTEURS-P18F-2-3: the MPV/VLC ownership cases left with MPV/VLC;
 // what stays is the app's own playback owning its guide tunes.
 describe('LiveStreamLayoutComponent external playlist ownership', () => {
-    const { emptyList, restoreElectron, xtreamStore } =
-        setupLiveStreamLayoutNativeFixture();
+    const {
+        emptyList,
+        epgItems,
+        onChannelChange,
+        restoreElectron,
+        xtreamStore,
+    } = setupLiveStreamLayoutNativeFixture();
 
     afterEach(restoreElectron);
 
@@ -102,5 +108,31 @@ describe('LiveStreamLayoutComponent external playlist ownership', () => {
         } finally {
             xtreamStore.getCategoriesBySelectedType.set(categories);
         }
+    });
+
+    it('returns to live when tuning within a one-channel archive queue', async () => {
+        const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+        const component = fixture.componentInstance;
+        const channel = { ...sampleChannel, category_id: 1 };
+        emptyList.set([channel]);
+        xtreamStore.selectedItem.set(channel);
+        epgItems.set([epgItem('Synthetic Archive', 0, 1)]);
+        fixture.detectChanges();
+        component.playLive(channel, true, [channel]);
+        fixture.detectChanges();
+        await component.onProgramActivated({
+            type: 'timeshift',
+            program: component.controlledEpgPrograms()[0],
+        });
+        fixture.detectChanges();
+        expect(component.activeStreamUrl()).toBe(
+            'https://example.com/timeshift.ts'
+        );
+        const calls = xtreamStore.constructStreamUrl.mock.calls.length;
+        onChannelChange.mock.lastCall?.[0]({ direction: 'up' });
+        fixture.detectChanges();
+        expect(component.activeStreamUrl()).toBe('https://example.com/live.ts');
+        onChannelChange.mock.lastCall?.[0]({ direction: 'down' });
+        expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(calls + 1);
     });
 });

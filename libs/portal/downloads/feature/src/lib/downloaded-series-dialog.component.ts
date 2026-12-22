@@ -10,15 +10,18 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { injectByteSizeText, type DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services';
 import { TranslatePipe } from '@ngx-translate/core';
 import type {
     DownloadItemAction,
     DownloadItemActionType,
 } from './download-actions';
 import type { DownloadSeriesCardViewModel } from './download-library.viewmodel';
-import { episodeOwnName } from '@iptvnator/shared/m3u-utils';
-import { DialogShellComponent } from '@iptvnator/ui/components';
+import { injectByteSizeText } from './throughput/byte-size-text';
+import {
+    DialogHeaderEndDirective,
+    DialogShellComponent,
+} from '@iptvnator/ui/components';
 
 const EMPTY_PENDING_IDS: ReadonlySet<number> = new Set();
 
@@ -26,6 +29,7 @@ const EMPTY_PENDING_IDS: ReadonlySet<number> = new Set();
     selector: 'app-downloaded-series-dialog',
     standalone: true,
     imports: [
+        DialogHeaderEndDirective,
         DialogShellComponent,
         MatButtonModule,
         MatDialogModule,
@@ -87,23 +91,6 @@ export class DownloadedSeriesDialogComponent {
         return `${this.seasonUnknown() ? '' : `S${String(item.seasonNumber).padStart(2, '0')}`}E${String(
             item.episodeNumber
         ).padStart(2, '0')}`;
-    }
-
-    /**
-     * « Arrival » beside « S01E01 », by the series sheet's rule: without the
-     * series' name nor the code. '' when nothing else is left — the row then
-     * says « Épisode 1 ». An episode without its numbers keeps its title.
-     */
-    protected episodeName(item: DownloadItem): string {
-        if (!this.episodeLabel(item)) {
-            return item.title;
-        }
-        return episodeOwnName(
-            item.metadataSnapshot?.episode?.title?.trim() || item.title,
-            this.group.title,
-            this.seasonUnknown() ? null : item.seasonNumber,
-            item.episodeNumber
-        );
     }
 
     protected episodeIdentity(item: DownloadItem): string {

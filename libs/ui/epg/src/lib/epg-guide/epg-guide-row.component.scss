@@ -84,18 +84,11 @@ $faint: var(--app-faint-color, #{$text-tertiary});
         height: 100%;
         object-fit: contain;
     }
-}
-
-// A channel without a logo: its letters (`.logo.l28`: 10.5px, 700,
-// -0.02em), dimmed as the Direct list's (`.channel-logo-fallback`).
-.epg-guide-row__initials {
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1;
-    white-space: nowrap;
-    color: $text-primary;
-    opacity: 0.72;
+    mat-icon {
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+    }
 }
 
 .epg-guide-row__name {
@@ -263,9 +256,8 @@ $faint: var(--app-faint-color, #{$text-tertiary});
         color: #fff;
         z-index: 3;
 
-        // Pure white: at 80 % the hours read 3.05:1 on the violet.
         .epg-guide-row__time {
-            color: #fff;
+            color: rgba(255, 255, 255, 0.8);
         }
     }
     &[data-tier='narrow'] {

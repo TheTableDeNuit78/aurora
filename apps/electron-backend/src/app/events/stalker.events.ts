@@ -18,6 +18,7 @@ import {
     buildStalkerIdentityRequestContext,
     buildStalkerRequestUrl,
 } from '@iptvnator/shared/interfaces';
+import { rememberStalkerPlaybackContext } from '../services/stalker-playback-context.service';
 import { emitPortalDebugEvent } from './portal-debug.events';
 import {
     classifyExpectedPortalFailure,
@@ -185,6 +186,20 @@ ipcMain.handle(
                 : response.data;
 
             // Return the response data
+            if (
+                params.action === 'create_link' &&
+                response.data?.js?.cmd &&
+                typeof response.data.js.cmd === 'string'
+            ) {
+                rememberStalkerPlaybackContext({
+                    streamUrl: response.data.js.cmd,
+                    portalUrl: url,
+                    macAddress,
+                    serialNumber: effectiveSerialNumber,
+                    token,
+                });
+            }
+
             if (requestId) {
                 const debugEvent: PortalDebugEvent = {
                     requestId,

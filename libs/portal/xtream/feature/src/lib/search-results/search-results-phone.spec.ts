@@ -8,7 +8,6 @@ import { FormsModule } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
-import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -17,6 +16,7 @@ import {
     XtreamContentItem,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { LiveChannelChecker } from '@iptvnator/portal/xtream/muted-titles';
 import {
     DownloadsService,
     RuntimeCapabilitiesService,
@@ -164,7 +164,7 @@ describe('the phone groups of the results', () => {
     selector: 'app-search-layout',
     template: `<ng-content select="[filters]" /><ng-content
             select="[header-actions]"
-        /><ng-content select="[results]" /><ng-content select="[empty]" />`,
+        /><ng-content select="[results]" />`,
 })
 class SearchLayoutStubComponent {
     readonly nearEndThresholdPx = input<number>();
@@ -183,18 +183,6 @@ class SearchLayoutStubComponent {
     readonly nearEnd = output<void>();
 }
 
-/** 4-15: « Me prévenir quand il arrive », its own spec covers it. */
-@Component({ selector: 'app-search-wait', template: '' })
-class SearchWaitStubComponent {
-    readonly term = input<string>();
-    readonly playlistId = input<string | null>();
-    readonly filters = input<SearchFilters>();
-    readonly excludeHidden = input<boolean>();
-    readonly results = input<number>();
-    readonly busy = input<boolean>();
-    readonly minLength = input<number>();
-}
-
 @Component({
     selector: 'app-content-card',
     template: `<span class="card-title">{{ title() }}</span>`,
@@ -206,6 +194,7 @@ class ContentCardStubComponent {
     readonly type = input<string>();
     readonly playlistId = input<string | null>();
     readonly categoryId = input<string | number | null>();
+    readonly channelMark = input<'muted' | 'unchecked' | null>();
     readonly showPlaceholder = input<boolean>();
     readonly cardClick = output<void>();
     readonly cardPrefetch = output<{ urgent: boolean }>();
@@ -301,6 +290,17 @@ describe('SearchResultsComponent on a phone held upright', () => {
                         showLiveSectionTitles: signal(false),
                     },
                 },
+                {
+                    provide: LiveChannelChecker,
+                    useValue: {
+                        usePlayback: jest.fn(),
+                        show: jest.fn(),
+                        hide: jest.fn(),
+                        searched: jest.fn(),
+                        version: () => 0,
+                        unchecked: () => false,
+                    },
+                },
             ],
         });
         TestBed.overrideComponent(SearchResultsComponent, {
@@ -313,7 +313,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
                     NgComponentOutlet,
                     NgTemplateOutlet,
                     SearchLayoutStubComponent,
-                    SearchWaitStubComponent,
                     TranslatePipe,
                 ],
             },
@@ -387,33 +386,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
             live?.querySelector('.search-phone-channel__name')?.textContent
         ).toBe('ALLEN TV CLASSIQUES');
         expect(live?.querySelector('img')).toBeNull();
-    });
-
-    // 3R-ECRANS-IPTVNATOR (B6): the card that covered the search while the
-    // saved catalog was read is gone, the page must not answer too early.
-    it('waits, never "no result", while the catalog it reads is loading', () => {
-        render();
-        const layout = fixture.debugElement.query(
-            By.directive(SearchLayoutStubComponent)
-        ).componentInstance as SearchLayoutStubComponent;
-        const ask = fixture.debugElement.query(
-            By.directive(SearchWaitStubComponent)
-        ).componentInstance as SearchWaitStubComponent;
-        const show = (rows: XtreamContentItem[], loading: boolean) => {
-            store.searchResults.set(rows);
-            store.isLoadingContent.set(loading);
-            fixture.detectChanges();
-            return [layout.isLoading(), ask.busy()];
-        };
-
-        expect(show([], true)).toEqual([true, true]);
-        // What is already found is shown at once.
-        expect(show(RESULTS, true)).toEqual([false, false]);
-        expect(show([], false)).toEqual([false, false]);
-
-        // Nothing to look for yet: the start of the search, not a wait.
-        store.searchTerm.set('al');
-        expect(show([], true)).toEqual([false, false]);
     });
 
     it('opens a channel of its line as its card does', () => {

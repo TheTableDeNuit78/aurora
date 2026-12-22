@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import {
     MatSnackBar,
-    type MatSnackBarDismiss,
     type MatSnackBarRef,
     type TextOnlySnackBar,
 } from '@angular/material/snack-bar';
@@ -9,10 +8,6 @@ import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
-import {
-    WAITED_SEARCHES_AFTER_UPDATE,
-    type WaitedSearchesAfterUpdate,
-} from '@iptvnator/portal/shared/util/tokens';
 import { DialogService } from '@iptvnator/ui/components';
 import {
     countXtreamNewTitles,
@@ -132,10 +127,7 @@ const reporter: XtreamRefreshProgressReporter = {
     end: () => undefined,
 };
 
-type Toast = Pick<
-    MatSnackBarRef<TextOnlySnackBar>,
-    'onAction' | 'afterDismissed'
->;
+type Toast = Pick<MatSnackBarRef<TextOnlySnackBar>, 'onAction'>;
 
 describe('XtreamRefreshFlowService — the new films and series after « Préparer » (C322 A)', () => {
     let service: XtreamRefreshFlowService;
@@ -147,10 +139,6 @@ describe('XtreamRefreshFlowService — the new films and series after « Prépar
     let snackBar: { open: jest.Mock<Toast> };
     /** Each message's « Voir », in the order they showed. */
     let actions: Subject<void>[];
-    /** Each message's end, in the same order. */
-    let dismissals: Subject<MatSnackBarDismiss>[];
-    /** The app's waited searches (idea 15): none unless a test gives it. */
-    let afterUpdate: jest.MockedFunction<WaitedSearchesAfterUpdate> | null;
 
     const textesAffiches = (): string[] =>
         snackBar.open.mock.calls.map(([message]) => String(message));
@@ -169,8 +157,6 @@ describe('XtreamRefreshFlowService — the new films and series after « Prépar
             ),
         };
         actions = [];
-        dismissals = [];
-        afterUpdate = null;
         updateAccount = jest.fn();
         getXtreamImportStatus = jest.fn().mockResolvedValue('completed');
         router = {
@@ -180,13 +166,8 @@ describe('XtreamRefreshFlowService — the new films and series after « Prépar
         snackBar = {
             open: jest.fn((): Toast => {
                 const action = new Subject<void>();
-                const dismissed = new Subject<MatSnackBarDismiss>();
                 actions.push(action);
-                dismissals.push(dismissed);
-                return {
-                    onAction: () => action.asObservable(),
-                    afterDismissed: () => dismissed.asObservable(),
-                };
+                return { onAction: () => action.asObservable() };
             }),
         };
 
@@ -256,11 +237,6 @@ describe('XtreamRefreshFlowService — the new films and series after « Prépar
                 },
                 // « Français seul » off unless a test says otherwise (C372).
                 { provide: XtreamNewTitlesLanguage, useValue: language },
-                // Read when « Préparer » ends: a test sets it before.
-                {
-                    provide: WAITED_SEARCHES_AFTER_UPDATE,
-                    useFactory: () => afterUpdate,
-                },
             ],
         });
 
@@ -488,65 +464,5 @@ describe('XtreamRefreshFlowService — the new films and series after « Prépar
             false
         );
         expect(router.navigateByUrl).not.toHaveBeenCalled();
-    });
-
-    describe('the searches he waits for (4-15, idea 15)', () => {
-        const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-        it('« à jour » first, alone or with its new titles; the app runs the account’s waited searches, and says them once that message is gone', async () => {
-            afterUpdate = jest.fn();
-            const nothingNew = done([catalog('live', 2)]);
-            updateAccount
-                .mockResolvedValueOnce(nothingNew)
-                .mockResolvedValueOnce(done(THREE_FILMS_ONE_SERIES));
-
-            await service.refresh(createPlaylistMeta(), reporter);
-
-            expect(textesAffiches()[1]).toBe(UPDATED_ALONE);
-            expect(afterUpdate).toHaveBeenCalledTimes(1);
-            const [playlistId, outcome, shown] = afterUpdate.mock.calls[0];
-            expect(playlistId).toBe('playlist-1');
-            expect(outcome).toBe(
-                (nothingNew as { outcome: XtreamCatalogUpdateOutcome }).outcome
-            );
-            let over = false;
-            void shown.then(() => (over = true));
-            await settle();
-            expect(over).toBe(false);
-            dismissals[1].next({ dismissedByAction: false });
-            await settle();
-            expect(over).toBe(true);
-
-            await service.refresh(createPlaylistMeta(), reporter);
-            expect(textesAffiches()[3]).toBe(
-                `${NAME} est à jour : ${NOUVEAUTES}`
-            );
-            expect(afterUpdate).toHaveBeenCalledTimes(2);
-            let newOver = false;
-            void afterUpdate.mock.calls[1][2].then(() => (newOver = true));
-            await settle();
-            expect(newOver).toBe(false);
-            // « Voir » closes it too: the arrivals follow.
-            dismissals[3].next({ dismissedByAction: true });
-            await settle();
-            expect(newOver).toBe(true);
-        });
-
-        it('nothing run when « Préparer » did not end « à jour »: a list too short, unread, or an import to follow', async () => {
-            afterUpdate = jest.fn();
-            updateAccount
-                .mockResolvedValueOnce(
-                    done([catalog('movie', 3, false)], { shrunk: ['movie'] })
-                )
-                .mockResolvedValueOnce(
-                    done([catalog('movie', 3)], { updateDate: undefined })
-                );
-
-            await service.refresh(createPlaylistMeta(), reporter);
-            await service.refresh(createPlaylistMeta(), reporter);
-
-            expect(updateAccount).toHaveBeenCalledTimes(2);
-            expect(afterUpdate).not.toHaveBeenCalled();
-        });
     });
 });

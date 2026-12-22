@@ -493,12 +493,11 @@ test('browse VOD categories', async ({ page }) => {
 ## Issue #1844 research fixture (2026-10-14)
 
 Historical results below describe the unfixed revisions. The original test
-asserted the old wrong behavior and nothing ran it, so it left the repository:
-`git show e77764169:apps/electron-backend-e2e/src/issue1844.characterization.ts`
-shows its last copy. The command below applied to it, on the unfixed revision
-`ee6d38098b7bb52a72d0924c195c80142ff79cd5` (IPTVnator's, not in this
-repository). Use the correctness suite at the end of this section for the fixed
-implementation.
+source is preserved as `apps/electron-backend-e2e/src/issue1844.characterization.ts`
+and in snapshot `ee6d38098b7bb52a72d0924c195c80142ff79cd5`; it is excluded from
+normal `*.e2e.ts` discovery because it asserts the old wrong behavior. The
+command below applies to that original snapshot. Use the correctness suite at
+the end of this section for the fixed implementation.
 
 The isolated research branch adds `00:1A:79:18:44:01`, handled by
 `handlers/issue1844.fixture.ts`. This is a characterization of the existing

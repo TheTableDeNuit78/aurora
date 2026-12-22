@@ -63,18 +63,24 @@ test.describe('@xtream inline series fullscreen', () => {
         const actions = page.locator(
             'app-portal-inline-player .player-shell__actions'
         );
-        const close = actions.getByRole('button', {
-            name: 'Close player',
-            exact: true,
-        });
-        await expect(close).toHaveCSS('border-top-left-radius', '10px');
-        await expect(close).toHaveCSS('border-top-style', 'none');
-        await expect(
-            actions.getByRole('button', {
-                name: 'Copy Stream URL',
+        for (const dark of [false, true]) {
+            await page.evaluate(
+                (value) => document.body.classList.toggle('dark-theme', value),
+                dark
+            );
+            const close = actions.getByRole('button', {
+                name: 'Close player',
                 exact: true,
-            })
-        ).toHaveCSS('height', '40px');
+            });
+            await expect(close).toHaveCSS('border-top-left-radius', '10px');
+            await expect(close).toHaveCSS('border-top-style', 'none');
+            await expect(
+                actions.getByRole('button', {
+                    name: 'Copy Stream URL',
+                    exact: true,
+                })
+            ).toHaveCSS('height', '40px');
+        }
         const waitForMetadata = () =>
             expect
                 .poll(() =>
@@ -321,7 +327,8 @@ test.describe('@xtream inline series fullscreen', () => {
         await expect(rows.first()).toHaveAttribute('aria-current', 'true');
 
         // Keyboard focus in the panel wears the player's ring, not the
-        // theme's, though the panel wears the app's colours.
+        // theme's: the panel carries `dark-theme` for its tokens, and that
+        // context declares the app's ring colour again.
         await page.keyboard.press('Tab');
         expect(
             await page.evaluate(() => {
@@ -334,7 +341,7 @@ test.describe('@xtream inline series fullscreen', () => {
             })
         ).toEqual({
             control: 'fullscreen-channel-panel-close',
-            ring: 'solid rgb(238, 238, 242)',
+            ring: 'solid rgb(231, 236, 243)',
         });
 
         // Picking an episode plays it inline through the same path as the Up

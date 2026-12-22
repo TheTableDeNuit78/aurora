@@ -17,8 +17,10 @@ import {
     PORTAL_SHEET_PREFETCH,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { channelInitials } from '@iptvnator/shared/m3u-utils';
-import { SheetPrefetchDirective } from '@iptvnator/ui/components';
+import {
+    channelInitials,
+    SheetPrefetchDirective,
+} from '@iptvnator/ui/components';
 import { LogoLoadedDirective } from '../grid-list/logo-loaded.directive';
 import { frenchOnlyCollectionItems } from './unified-collection-french-only';
 import { prefetchCollectionSheet } from './unified-collection-prefetch';

@@ -4,7 +4,6 @@
 @use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
 
 @include portal.live-layout;
-@include portal.live-layout-phone-player;
 
 .category-content-header {
     @include panel.standard-panel-header(
@@ -99,6 +98,12 @@ div.channels-list {
     flex-direction: column;
     height: 100%;
     min-height: 0;
+}
+
+.load-more-epg {
+    display: flex;
+    justify-content: center;
+    padding: 8px 0;
 }
 
 @container (max-width: 350px) {

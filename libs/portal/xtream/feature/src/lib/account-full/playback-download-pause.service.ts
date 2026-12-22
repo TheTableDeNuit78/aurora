@@ -37,11 +37,6 @@ interface Hold {
     readonly account: PlaybackPauseAccount;
     /** The plan's places. */
     readonly places: number;
-    /**
-     * The places someone else held at the newest start's read (another
-     * device; never this app's player, downloads or phone): left to them.
-     */
-    others: number;
     /** What this hold paused, in order; never paused twice. */
     readonly paused: number[];
     seen: boolean;
@@ -67,9 +62,7 @@ type PhoneAccount = PlaybackPauseAccount & AccountPlanTarget;
  * started by the app), a phone stream on an account this PC downloads from
  * reads the plan and holds the downloads like a start here; every player,
  * here or on the phone, keeps the hold, and its room is the plan's places
- * less the players reading from the account and the places someone else
- * holds there (3R-PAUSE-TELECHARGEMENT-AUTRE-APPAREIL-F1: « Lancer quand
- * même » on a full account paused nothing).
+ * less the players reading from the account.
  *
  * A download the user resumes or cancels during the playback is left as the
  * user left it: one playback never pauses it twice, nor resumes it.
@@ -99,32 +92,21 @@ export class PlaybackDownloadPauseService {
      * plan is known, its downloads that would go over it pause at once, until
      * no player reads from the account. No plan read: nothing changes — a
      * doubt never pauses anything.
-     *
-     * `others`: the places someone else holds on the account, read with the
-     * plan (3R-PAUSE-TELECHARGEMENT-AUTRE-APPAREIL-F1) — on two places, one
-     * held by another device, the player's start leaves no room for a
-     * download. Kept until the hold ends: a device that lets go meanwhile
-     * gives back nothing paused (as before, nothing resumes while a player
-     * of the account reads); a newer start's read replaces it.
      */
     beforeStart(
         account: PlaybackPauseAccount,
         userInfo:
             | Pick<XtreamAccountInfo['user_info'], 'max_connections'>
             | null
-            | undefined,
-        others = 0
+            | undefined
     ): void {
         const places = Number(userInfo?.max_connections);
         if (!Number.isInteger(places) || places < 1) return;
-        const elsewhere =
-            Number.isFinite(others) && others > 0 ? Math.floor(others) : 0;
         let hold = this.holds.get(account._id);
         if (!hold) {
             hold = {
                 account,
                 places,
-                others: elsewhere,
                 paused: [],
                 seen: false,
                 timer: null,
@@ -132,7 +114,6 @@ export class PlaybackDownloadPauseService {
             };
             this.holds.set(account._id, hold);
         }
-        hold.others = elsewhere;
         this.stopTimer(hold);
         hold.seen = false;
         this.armTimer(hold);
@@ -223,15 +204,11 @@ export class PlaybackDownloadPauseService {
         reading: readonly string[]
     ): void {
         // The players reading from the account, here and on the phone; one
-        // at least: a start's player is on its way. Someone else's places
-        // stay theirs.
+        // at least: a start's player is on its way.
         const players = reading.filter((url) =>
             isXtreamAccountStreamUrl(url, hold.account)
         ).length;
-        const room = Math.max(
-            0,
-            hold.places - hold.others - Math.max(1, players)
-        );
+        const room = Math.max(0, hold.places - Math.max(1, players));
         const mine = list.filter(
             (item) => item.playlistId === hold.account._id
         );

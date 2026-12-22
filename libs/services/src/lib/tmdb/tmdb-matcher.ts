@@ -1,5 +1,6 @@
 export {
     type SearchTitleVariant,
+    searchQueryIdentity,
     buildSearchTitleVariants,
     buildSearchLookupKey,
     buildDetailsLookupKey,

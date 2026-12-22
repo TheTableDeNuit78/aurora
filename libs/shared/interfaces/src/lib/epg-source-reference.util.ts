@@ -48,6 +48,12 @@ export function isRemoteEpgSourceUrl(
     return classifyEpgSourceReference(value) === 'remote';
 }
 
+export function isLocalEpgSourceReference(
+    value: string | null | undefined
+): boolean {
+    return classifyEpgSourceReference(value) === 'local';
+}
+
 /**
  * Form validator shared by the Settings EPG list and the playlist dialog.
  * Typed structurally so this contracts library stays Angular-free; an empty

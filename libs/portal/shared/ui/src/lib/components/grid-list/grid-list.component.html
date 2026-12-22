@@ -23,6 +23,14 @@
                         ></span>
                     }
                 </div>
+                @if (variant() === 'logo' && showEpg()) {
+                    <div class="grid-skeleton-epg">
+                        <span class="grid-skeleton-line"></span>
+                        <span
+                            class="grid-skeleton-line grid-skeleton-line--secondary"
+                        ></span>
+                    </div>
+                }
             </div>
         }
     } @else {
@@ -34,7 +42,8 @@
             @let i = $any(item);
             @let title = channelTitle(i) || ('PORTALS.UNTITLED' | translate);
             <!-- C88 A: the programme Direct found for this tile, if any. -->
-            @let tileNow = auroraTiles() ? tileProgramOf(i) : null;
+            @let tileNow =
+                auroraTiles() && !showEpg() ? tileProgramOf(i) : null;
             <!-- The address drawn: the poster's own, then its TMDB twin
                  (C160 b); none once every one broke. -->
             @let poster = shownPoster(i);
@@ -49,7 +58,6 @@
                     ? (badge.labelKey | translate)
                     : (badge?.text ?? null);
             @let starting = inTitleIds(startingIds(), item);
-            @let unavailable = unavailableKey(item);
             <mat-card
                 [attr.data-catalog-focus-key]="
                     i.id ??
@@ -64,28 +72,37 @@
                 [class.grid-card--seen]="
                     auroraCards() && i.watchState === 'watched'
                 "
-                [class.grid-card--unavailable]="unavailable"
+                [class.grid-card--muted]="isMuted(item)"
                 [class.grid-card--starting]="starting"
                 [attr.aria-busy]="starting ? 'true' : null"
                 role="button"
                 tabindex="0"
                 [attr.aria-label]="
-                    channelRows()
-                        ? channelTiles.rowLabel(
-                              i,
-                              title,
-                              tileNow?.program?.title
-                          )
-                        : auroraTiles()
-                          ? channelTiles.tileLabel(
+                    variant() === 'logo' && showEpg()
+                        ? null
+                        : channelRows()
+                          ? channelTiles.rowLabel(
                                 i,
                                 title,
                                 tileNow?.program?.title
                             ) +
-                            (unavailable
-                                ? ' · ' + (unavailable | translate)
+                            (isMuted(item)
+                                ? ' · ' +
+                                  ('WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+                                      | translate)
                                 : '')
-                          : cardLabel(title, labels, cardBadge, rating)
+                          : auroraTiles()
+                            ? channelTiles.tileLabel(
+                                  i,
+                                  title,
+                                  tileNow?.program?.title
+                              ) +
+                              (isMuted(item)
+                                  ? ' · ' +
+                                    ('WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+                                        | translate)
+                                  : '')
+                            : cardLabel(title, labels, cardBadge, rating)
                 "
                 [attr.title]="
                     variant() === 'logo' || auroraCards()
@@ -111,7 +128,7 @@
                      (`NowNext inline`); then the star in a place of its
                      own, as Films' rows. -->
                     @let tile = channelTiles.tile(i, title);
-                    @let program = tileNow?.program;
+                    @let program = showEpg() ? i.epgProgram : tileNow?.program;
                     <span class="grid-row-main">
                         <span class="channel-row-logo" aria-hidden="true">
                             @if (!artworkMissing) {
@@ -197,6 +214,42 @@
                             }}</span>
                         </span>
                     }
+                    <!-- C241 b (Hugo, 30 Nov 2026 at 19:32): the tile's « ⚠ »
+                         and grey hourglass on the row too, in a place of their
+                         own by the star — the row never moves when a verdict
+                         comes. The old list had none (`LivePage.tsx:144-165`):
+                         the view chosen no longer changes what the app says of
+                         a channel. -->
+                    <span class="channel-row-mark">
+                        @if (isMuted(item)) {
+                            <span
+                                class="channel-row-muted"
+                                data-test-id="channel-row-muted"
+                                aria-hidden="true"
+                                [attr.title]="
+                                    'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+                                        | translate
+                                "
+                            >
+                                <mat-icon svgIcon="warning" />
+                            </span>
+                        } @else if (inTitleIds(uncheckedIds(), item)) {
+                            <span
+                                class="channel-row-unchecked"
+                                data-test-id="channel-row-unchecked"
+                                aria-hidden="true"
+                                [attr.title]="
+                                    'WORKSPACE.SHOWCASE_TOOLBAR.UNCHECKED_TITLE'
+                                        | translate
+                                "
+                            >
+                                <span
+                                    class="mat-icon notranslate mat-icon-no-color"
+                                    [innerHTML]="uncheckedIcon"
+                                ></span>
+                            </span>
+                        }
+                    </span>
                     <span class="grid-row-end">
                         @let channelFavoriteId = favoriteIdOf(i);
                         @if (channelFavoriteId !== null) {
@@ -349,24 +402,49 @@
                                     >4K</span
                                 >
                             }
-                            @if (unavailable) {
-                                <!-- The « ⚠ » of a favourite channel gone
-                                     from the catalogue: not in the logo, so it
-                                     stays whole as the logo fades. On the PC,
-                                     absolute, on the tile's corner; on a phone
-                                     held upright, after the name
-                                     (T-TEL-CHAINES), hence in its line. -->
+                            @if (isMuted(item)) {
+                                <!-- The old « ⚠ » on a channel that answers
+                                     without a byte (C103 A, direct.md § 2,
+                                     `TuileChaine.tsx:94-101`): not in the
+                                     logo, so it stays whole as the logo
+                                     fades. On the PC, absolute, on the
+                                     tile's corner; on a phone held upright,
+                                     after the name (T-TEL-CHAINES), hence
+                                     in the name's line. -->
                                 <span
-                                    class="channel-tile-unavailable"
-                                    data-test-id="channel-tile-unavailable"
+                                    class="channel-tile-muted"
+                                    data-test-id="channel-tile-muted"
                                     aria-hidden="true"
-                                    [attr.title]="unavailable | translate"
+                                    [attr.title]="
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+                                            | translate
+                                    "
                                 >
                                     <mat-icon svgIcon="warning" />
                                 </span>
+                            } @else if (inTitleIds(uncheckedIds(), item)) {
+                                <!-- 3R-T1, C232 a′: not asked of late — a
+                                     grey hourglass in the ⚠'s place, until
+                                     the checker has asked it. Drawn once for
+                                     every tile (R1). -->
+                                <span
+                                    class="channel-tile-unchecked"
+                                    data-test-id="channel-tile-unchecked"
+                                    aria-hidden="true"
+                                    [attr.title]="
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.UNCHECKED_TITLE'
+                                            | translate
+                                    "
+                                >
+                                    <span
+                                        class="mat-icon notranslate mat-icon-no-color"
+                                        [innerHTML]="uncheckedIcon"
+                                    ></span>
+                                </span>
                             }</span
                         >&ngsp;
-                        @let program = tileNow?.program;
+                        @let program =
+                            showEpg() ? i.epgProgram : tileNow?.program;
                         <span class="channel-tile-now">
                             @if (program) {
                                 <!-- Its whole title on hover, cut by « … »
@@ -386,7 +464,11 @@
                             <span class="channel-tile-bar" aria-hidden="true"
                                 ><span
                                     class="channel-tile-bar-fill"
-                                    [style.width.%]="tileNow?.progress ?? 0"
+                                    [style.width.%]="
+                                        (showEpg()
+                                            ? i.epgProgress
+                                            : tileNow?.progress) ?? 0
+                                    "
                                 ></span
                             ></span>
                         }
@@ -697,9 +779,55 @@
                     @if (!postersOnly()) {
                         <mat-card-actions>
                             @let shownTitle = labels ? labels.name : title;
-                            <div class="title">
-                                {{ shownTitle }}
-                            </div> </mat-card-actions
+                            <div class="title">{{ shownTitle }}</div>
+                            @if (variant() === 'logo' && showEpg()) {
+                                <div class="grid-epg">
+                                    @if (i.epgProgram; as program) {
+                                        <div
+                                            class="grid-epg-title"
+                                            [title]="program.title"
+                                        >
+                                            {{ program.title }}
+                                        </div>
+                                        <div class="grid-epg-timeline">
+                                            <span>{{
+                                                programDisplayMs(
+                                                    program.start,
+                                                    program.startTimestamp
+                                                ) | date: 'HH:mm'
+                                            }}</span>
+                                            <div
+                                                class="grid-epg-progress-track"
+                                                aria-hidden="true"
+                                            >
+                                                <div
+                                                    class="grid-epg-progress-fill"
+                                                    [style.width.%]="
+                                                        i.epgProgress ?? 0
+                                                    "
+                                                ></div>
+                                            </div>
+                                            <span>{{
+                                                programDisplayMs(
+                                                    program.stop,
+                                                    program.stopTimestamp
+                                                ) | date: 'HH:mm'
+                                            }}</span>
+                                        </div>
+                                    } @else {
+                                        <div
+                                            class="grid-epg-title grid-epg-empty"
+                                        >
+                                            {{
+                                                (epgLoading()
+                                                    ? 'LOADING'
+                                                    : 'EPG.NO_PROGRAM_INFO'
+                                                ) | translate
+                                            }}
+                                        </div>
+                                    }
+                                </div>
+                            }</mat-card-actions
                         >&ngsp;
                     }
                     <!-- After the title in the page, where they were before

@@ -33,6 +33,7 @@ import {
 import {
     buildStalkerRecentlyViewedPayload,
     dispatchStalkerPlaylistMetaUpdate,
+    fetchStalkerExpireDate,
     fetchStalkerMovieFileId,
     fetchStalkerPlaybackLink,
     shouldResolveMovieFileId,
@@ -354,6 +355,22 @@ export function withStalkerPlayer() {
                             series,
                             linkFlags,
                         });
+                    },
+                    async getExpireDate() {
+                        const playlist = storeState.currentPlaylist();
+                        if (!playlist) {
+                            return 'Unknown';
+                        }
+
+                        try {
+                            return await fetchStalkerExpireDate(
+                                requestDeps,
+                                playlist
+                            );
+                        } catch (error) {
+                            logger.error('Failed to fetch expire date', error);
+                            return 'Error fetching data';
+                        }
                     },
                     async fetchMovieFileId(
                         movieId: string

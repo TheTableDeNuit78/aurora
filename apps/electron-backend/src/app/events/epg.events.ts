@@ -269,6 +269,13 @@ export default class EpgEvents {
         return handleFetchEpg(urls, options);
     }
 
+    private static async fetchEpgFromUrl(
+        url: string,
+        options: ElectronBridgeTrustOptions = {}
+    ): Promise<void> {
+        return epgWorkerService.fetchEpgFromUrl(url, options);
+    }
+
     private static async handleGetChannelPrograms(
         channelId: string,
         options?: ElectronBridgeEpgLookupOptions

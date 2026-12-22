@@ -11,12 +11,14 @@ import {
     launchElectronApp,
     openSettings,
     openSettingsSection,
+    openSources,
     expectActiveAccount,
     restartElectronApp,
     test,
 } from './electron-test-fixtures';
 import { enterAccountFirstSection } from './support/open-active-account';
 import { fetchXtreamVodFixture } from './portal-mock-fixtures';
+import { startSourceSyncServer } from './source-sync-test-server';
 import {
     catalogActions,
     recordCatalogRequests,
@@ -161,6 +163,178 @@ test('Live-only backup restores a complete selected cache offline and keeps Movi
     } finally {
         await closeElectronApp(app);
         if (!closed) await recorder.close();
+    }
+});
+
+test('shared-source edits retain device-local catalog choices and dormant history', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(120000);
+    const server = await startSourceSyncServer();
+    const recorder = await recordCatalogRequests();
+    const movie = await fetchXtreamVodFixture(request);
+    const instance = await (await fetch(`${server.apiUrl}/v1/instance`)).json();
+    writeFileSync(
+        join(dataDir, 'source-server.json'),
+        JSON.stringify({
+            apiUrl: server.apiUrl,
+            instanceId: instance.instanceId,
+        })
+    );
+    let app = await launchElectronApp(dataDir);
+    let page = app.mainWindow;
+    const title = 'Remote catalog selection';
+    const movieId = Number(movie.items[0].stream_id);
+    try {
+        await addXtreamPortal(page, {
+            name: title,
+            serverUrl: recorder.url,
+            username: 'minimal',
+            password: 'minimal',
+            contentTypes: ['live'],
+        });
+        await expect
+            .poll(() =>
+                page.evaluate(async (title) => {
+                    const source = (
+                        await window.electron.dbGetAppPlaylists()
+                    ).find((row) => row.title === title);
+                    return (
+                        source &&
+                        (await window.electron.dbGetAppState(
+                            `xtream-import-status:${source._id}:live`
+                        ))
+                    );
+                }, title)
+            )
+            .toBe('completed');
+        const id = await page.evaluate(
+            async ({ title, instanceId, movieId, categoryId }) => {
+                const source = (await window.electron.dbGetAppPlaylists()).find(
+                    (row) => row.title === title
+                )!;
+                const [live] = await window.electron.dbGetContent(
+                    source._id,
+                    'live'
+                );
+                await window.electron.dbAddRecentItem(live.id, source._id);
+                await window.electron.dbSavePlaybackPosition(source._id, {
+                    contentType: 'vod',
+                    contentXtreamId: movieId,
+                    positionSeconds: 22,
+                });
+                localStorage.setItem(
+                    `iptvnator-server:${instanceId}:xtream-catalog-restore-${source._id}`,
+                    JSON.stringify({
+                        version: 1,
+                        favorites: [],
+                        playbackPositions: [
+                            {
+                                contentType: 'vod',
+                                contentXtreamId: movieId,
+                                positionSeconds: 9,
+                            },
+                        ],
+                        hiddenCategories: [
+                            { categoryType: 'movies', xtreamId: categoryId },
+                        ],
+                        recentlyViewed: [
+                            {
+                                contentType: 'movie',
+                                xtreamId: movieId,
+                                viewedAt: '2026-01-01',
+                            },
+                        ],
+                    })
+                );
+                return source._id;
+            },
+            {
+                title,
+                instanceId: instance.instanceId,
+                movieId,
+                categoryId: Number(movie.categoryId),
+            }
+        );
+        await openSources(page);
+        const inventory = await (
+            await fetch(`${server.apiUrl}/v1/sources`)
+        ).json();
+        const shared = inventory.entries.find(
+            (entry: { source: { id: string } }) => entry.source.id === id
+        );
+        const refused = await fetch(`${server.apiUrl}/v1/sources/${id}`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'If-Match': shared.revision,
+            },
+            body: JSON.stringify({
+                ...shared.source,
+                xtreamContentTypes: ['live', 'movie'],
+            }),
+        });
+        expect(refused.status).toBe(400);
+        const updatedTitle = title + ' renamed remotely';
+        const response = await fetch(`${server.apiUrl}/v1/sources/${id}`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'If-Match': shared.revision,
+            },
+            body: JSON.stringify({ ...shared.source, title: updatedTitle }),
+        });
+        expect(response.status).toBe(200);
+        recorder.actions.length = 0;
+        app = await restartElectronApp(app, dataDir);
+        page = app.mainWindow;
+        await enterAccountFirstSection(page, updatedTitle);
+        await expect(
+            page.locator('app-workspace-context-panel .category-item').first()
+        ).toBeVisible();
+        const local = await page.evaluate(
+            async (id) =>
+                (await window.electron.dbGetAppPlaylists()).find(
+                    (row) => row._id === id
+                ),
+            id
+        );
+        expect(local?.xtreamContentTypes).toEqual(['live']);
+        expect(
+            await page.evaluate(
+                (id) => window.electron.dbHasContent(id, 'movie'),
+                id
+            )
+        ).toBe(false);
+        expect(catalogActions(recorder.actions)).toEqual([]);
+        const dormant = await page.evaluate(
+            ({ id, instanceId }) =>
+                JSON.parse(
+                    localStorage.getItem(
+                        `iptvnator-server:${instanceId}:xtream-catalog-restore-${id}`
+                    )!
+                ),
+            { id, instanceId: instance.instanceId }
+        );
+        expect(dormant.recentlyViewed).toEqual([
+            { contentType: 'movie', xtreamId: movieId, viewedAt: '2026-01-01' },
+        ]);
+        expect(dormant.hiddenCategories).toEqual([
+            { categoryType: 'movies', xtreamId: Number(movie.categoryId) },
+        ]);
+        expect(
+            (
+                await page.evaluate(
+                    (id) => window.electron.dbGetAllPlaybackPositions(id),
+                    id
+                )
+            )[0].positionSeconds
+        ).toBe(22);
+    } finally {
+        await closeElectronApp(app);
+        await recorder.close();
+        await server.close();
     }
 });
 

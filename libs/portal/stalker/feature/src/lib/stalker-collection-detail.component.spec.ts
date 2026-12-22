@@ -12,6 +12,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { ContentHeroComponent } from '@iptvnator/ui/components';
 import {
+    PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
@@ -198,6 +199,15 @@ describe('StalkerCollectionDetailComponent', () => {
                 {
                     provide: PORTAL_PLAYBACK_POSITIONS,
                     useValue: playbackPositions,
+                },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: {
+                        activeSession: signal(null),
+                        visibleSession: signal(null),
+                        dismissActiveSession: jest.fn(),
+                        closeSession: jest.fn(),
+                    },
                 },
                 {
                     provide: MatSnackBar,

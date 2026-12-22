@@ -1186,12 +1186,27 @@ async function playCurrentDetail(page: Page): Promise<void> {
 }
 
 async function playFirstSeriesEpisode(page: Page): Promise<void> {
+    const seasonCard = page.locator('.season-card').first();
     const episodeCard = page
         .locator('.episode-card, .episode-list-item')
         .first();
 
-    await expect(episodeCard).toBeVisible({ timeout: 20000 });
+    await expect
+        .poll(
+            async () =>
+                (await seasonCard.count()) + (await episodeCard.count()),
+            { timeout: 20000 }
+        )
+        .toBeGreaterThan(0);
+
+    if ((await seasonCard.count()) > 0) {
+        await seasonCard.scrollIntoViewIfNeeded();
+        await expect(seasonCard).toBeVisible({ timeout: 20000 });
+        await seasonCard.click();
+    }
+
     await episodeCard.scrollIntoViewIfNeeded();
+    await expect(episodeCard).toBeVisible({ timeout: 20000 });
     await episodeCard.click();
 }
 

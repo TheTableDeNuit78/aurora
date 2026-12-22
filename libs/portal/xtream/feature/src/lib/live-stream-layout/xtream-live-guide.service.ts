@@ -66,6 +66,13 @@ export class XtreamLiveGuideService {
                 active: this.isOpen,
                 disabled: () => !this.available(),
                 hidesContextPanel: this.isOpen,
+                palette: {
+                    labelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
+                    descriptionKey:
+                        'WORKSPACE.SHELL.COMMANDS.OPEN_EPG_GUIDE_DESCRIPTION',
+                    keywords: ['epg', 'guide', 'schedule'],
+                    priority: 10,
+                },
                 run: () => {
                     if (this.header.action() === action) this.toggle();
                 },

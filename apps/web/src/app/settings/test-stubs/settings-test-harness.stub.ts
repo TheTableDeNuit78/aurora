@@ -30,6 +30,7 @@ import {
 import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
+    selectIsEpgAvailable,
 } from '@iptvnator/m3u-state';
 import {
     DatabaseService,
@@ -38,11 +39,13 @@ import {
 } from '@iptvnator/services';
 import { PlaylistBackupService } from '@iptvnator/services/playlist-backup';
 import {
-    BAR_SCREEN_DEFAULT_ORDER,
+    ELECTRON_BRIDGE_APP_UPDATE_STATUSES,
+    ElectronBridgeAppUpdateStatus,
     Language,
     PlaylistMeta,
     StartupBehavior,
     StreamFormat,
+    Theme,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
@@ -56,6 +59,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { ElectronServiceStub } from '../../services/electron.service.stub';
 import { SettingsStorageFailure } from '@iptvnator/services';
 import { SettingsStore } from '../../services/settings-store.service';
+import { SettingsService } from '../../services/settings.service';
 import { SettingsComponent } from '../settings.component';
 
 /**
@@ -63,8 +67,10 @@ import { SettingsComponent } from '../settings.component';
  *
  * Both halves of the name matter: the `.stub.ts` suffix keeps the file out of
  * the Angular app build (`tsconfig.app.json` excludes it), and the
- * `test-stubs/` directory keeps it out of coverage — `collectCoverageFrom`
- * excludes that path, so this harness is never counted as production source.
+ * `test-stubs/` directory keeps it out of coverage — `collectCoverageFrom`,
+ * `tools/coverage/run-tier-a-coverage.mjs` and the integrity checker all
+ * exclude that path, so this harness never lands in the coverage ratchet as
+ * production source.
  */
 
 export const DEFAULT_DASHBOARD_RAILS = {
@@ -73,6 +79,7 @@ export const DEFAULT_DASHBOARD_RAILS = {
     liveFavorites: true,
     recentlyWatchedLive: true,
     favoriteMoviesAndSeries: true,
+    recentSources: true,
     xtreamRecentlyAdded: true,
     tmdbTrending: true,
     tmdbRecommendations: true,
@@ -81,6 +88,7 @@ export const DEFAULT_DASHBOARD_RAILS = {
 export const DEFAULT_SETTINGS = {
     player: VideoPlayer.Html5Player,
     webPlayerSharedControls: true,
+    playerAmbientMode: false,
     detailTrailerBackdrop: false,
     playerUpNextRail: true,
     seriesAutoplay: true,
@@ -97,9 +105,12 @@ export const DEFAULT_SETTINGS = {
     showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
+    updateChannel: 'stable',
     stripCountryPrefix: false,
     showLiveSectionTitles: false,
-    showStalkerPortals: false,
+    theme: Theme.SystemTheme,
+    remoteControl: false,
+    remoteControlPort: 8765,
     epgEnabled: true,
     epgUrl: [] as string[],
     portalConnectivityGuard: true,
@@ -107,12 +118,20 @@ export const DEFAULT_SETTINGS = {
     xtreamUpdatePeriod: '1h',
     coverSize: 'medium',
     showCoverTitles: true,
-    barOrder: [...BAR_SCREEN_DEFAULT_ORDER],
     dashboardRails: DEFAULT_DASHBOARD_RAILS,
     preferUploadedEpgOverXtream: false,
     epgViewMode: 'timeline',
     epgOffsetMinutes: 0,
     tmdb: { enabled: false, apiKey: '' },
+};
+
+export const DEFAULT_APP_UPDATE_STATUS: ElectronBridgeAppUpdateStatus = {
+    currentVersion: '0.22.0',
+    manualDownloadUrl: 'https://github.com/4gray/iptvnator/releases/latest',
+    status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Idle,
+    supportedSelfUpdate: true,
+    channel: 'stable',
+    installedChannel: 'stable',
 };
 
 export class MatSnackBarStub {
@@ -204,6 +223,10 @@ export class MockSettingsStore {
     }
 }
 
+export class MockSettingsService {
+    changeTheme = jest.fn();
+}
+
 export function createEpgBridgeStub(): Partial<EpgRuntimeBridgeService> {
     return {
         clearEpgData: jest.fn().mockResolvedValue({ success: true }),
@@ -230,9 +253,24 @@ export function createElectronStub(): typeof window.electron {
         clearEpgDataForSource: jest.fn().mockResolvedValue({ success: true }),
         fetchEpg: jest.fn().mockResolvedValue({ success: true }),
         forceFetchEpg: jest.fn().mockResolvedValue({ success: true }),
+        getAppVersion: jest.fn().mockResolvedValue('1.0.0'),
+        getAppUpdateStatus: jest
+            .fn()
+            .mockResolvedValue(DEFAULT_APP_UPDATE_STATUS),
         getChannelPrograms: jest.fn().mockResolvedValue([]),
         getEpgProgramsForChannels: jest.fn().mockResolvedValue({}),
         getEpgProgramCoverage: jest.fn().mockResolvedValue([]),
+        getLocalIpAddresses: jest.fn().mockResolvedValue([]),
+        checkForAppUpdate: jest
+            .fn()
+            .mockResolvedValue(DEFAULT_APP_UPDATE_STATUS),
+        downloadAppUpdate: jest
+            .fn()
+            .mockResolvedValue(DEFAULT_APP_UPDATE_STATUS),
+        installAppUpdate: jest
+            .fn()
+            .mockResolvedValue(DEFAULT_APP_UPDATE_STATUS),
+        onAppUpdateStatusChange: jest.fn(() => jest.fn()),
         onWindowCloseRequested: jest.fn(() => jest.fn()),
         setWindowCloseGuard: jest.fn().mockResolvedValue(undefined),
         confirmWindowClose: jest.fn().mockResolvedValue(undefined),
@@ -291,6 +329,7 @@ export function settingsTestProviders(
         { provide: EpgRuntimeBridgeService, useValue: epgBridge },
         MockProvider(DialogService, { openConfirmDialog: jest.fn() }),
         MockProvider(MatDialog, { open: jest.fn() }),
+        { provide: SettingsService, useClass: MockSettingsService },
         { provide: MatSnackBar, useClass: MatSnackBarStub },
         { provide: DataService, useClass: ElectronServiceStub },
         { provide: Router, useClass: MockRouter },
@@ -311,6 +350,7 @@ export function settingsTestProviders(
             selectors: [
                 { selector: selectPlaylistsLoadingFlag, value: true },
                 { selector: selectAllPlaylistsMeta, value: [] },
+                { selector: selectIsEpgAvailable, value: false },
             ],
         }),
         { provide: NgxIndexedDBService, useValue: {} },
@@ -358,4 +398,17 @@ export function configureSettingsComponentTestBed(
             TranslateModule.forRoot(),
         ],
     }).compileComponents();
+}
+
+/**
+ * `ngOnInit` kicks off a LAN address lookup; it is stubbed on the owning
+ * facade so tests stay deterministic.
+ */
+export function stubSettingsSideEffects(
+    settingsComponent: SettingsComponent
+): void {
+    jest.spyOn(
+        settingsComponent.remoteControl,
+        'fetchLocalIpAddresses'
+    ).mockResolvedValue(undefined);
 }

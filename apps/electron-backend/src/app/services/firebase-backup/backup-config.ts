@@ -2,7 +2,7 @@
  * The Firebase backup's settings on this PC: the project (web API key and
  * database address), Hugo's e-mail and this PC's id in plain JSON; the
  * session (its tokens) and the backup key only sealed by Windows
- * (`safeStorage`, injected as a `SecretBox`).
+ * (`safeStorage`, injected as a `SecretBox`), like `source-server-config.ts`.
  *
  * Reading never throws: a missing, broken or incomplete file is « not
  * configured »; a secret Windows no longer opens (another Windows session)
@@ -86,7 +86,10 @@ function canSeal(box: SecretBox): boolean {
     }
 }
 
-function sealSession(session: FirebaseSession, box: SecretBox): string | null {
+function sealSession(
+    session: FirebaseSession,
+    box: SecretBox
+): string | null {
     if (!canSeal(box)) return null;
     try {
         return box.encryptString(JSON.stringify(session)).toString('base64');

@@ -42,6 +42,7 @@ import { SettingsFirebaseBackupComponent } from './settings-firebase-backup.comp
 })
 export class SettingsBackupSectionComponent {
     readonly sourceIcons = SOURCE_TYPE_ICONS;
+    readonly isPwa = input(false);
     readonly unavailable = input(false);
     readonly isRemovingAllPlaylists = input(false);
     readonly isExportingData = input(false);

@@ -5,7 +5,10 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { SeasonContainerComponent } from '@iptvnator/ui/components';
-import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
+import {
+    PORTAL_EXTERNAL_PLAYBACK,
+    PORTAL_PLAYBACK_POSITIONS,
+} from '@iptvnator/portal/shared/util';
 import {
     StalkerStore,
     StalkerEpisodeResolver,
@@ -41,7 +44,9 @@ export interface StalkerSeriesViewTestMock {
  * signals and collaborator mocks a case drives, and `createFixture()`, which
  * puts them back to the state every case starts from (a regular series with
  * one two-episode season) before building the component with its stubbed
- * children.
+ * children. The external-playback token stays provided as a tripwire: since
+ * 3R-LECTEURS-P18F-2-3 every episode plays in the app, so nothing may read
+ * it.
  *
  * Call it once per `describe`; the mocks live as long as that block.
  */
@@ -171,6 +176,12 @@ export function createStalkerSeriesViewHarness<
                         fetchVodSeriesEpisodes,
                         resolveVodPlayback,
                         fetchLinkToPlay,
+                    },
+                },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: {
+                        activeSession: signal(null),
                     },
                 },
                 {

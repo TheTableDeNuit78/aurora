@@ -6,8 +6,8 @@ export interface SidebarCategorySnapshot {
     name: string;
 }
 
-const VISIBLE_SIDEBAR_CATEGORIES =
-    'app-workspace-context-panel .category-item:visible';
+const SIDEBAR_CATEGORIES = 'app-workspace-context-panel .category-item';
+const VISIBLE_SIDEBAR_CATEGORIES = `${SIDEBAR_CATEGORIES}:visible`;
 
 /**
  * Reads the visible sidebar categories in one DOM snapshot.
@@ -20,7 +20,14 @@ const VISIBLE_SIDEBAR_CATEGORIES =
 export async function readVisibleSidebarCategories(
     page: Page
 ): Promise<SidebarCategorySnapshot[]> {
-    return page.locator(VISIBLE_SIDEBAR_CATEGORIES).evaluateAll((rows) =>
+    return readCategories(page, VISIBLE_SIDEBAR_CATEGORIES);
+}
+
+async function readCategories(
+    page: Page,
+    selector: string
+): Promise<SidebarCategorySnapshot[]> {
+    return page.locator(selector).evaluateAll((rows) =>
         rows.map((row) => ({
             id: row.getAttribute('data-category-id')?.trim() ?? '',
             itemCount:
@@ -38,6 +45,16 @@ export async function readVisibleSidebarCategoryNames(
     page: Page
 ): Promise<string[]> {
     return names(await readVisibleSidebarCategories(page));
+}
+
+/**
+ * The categories beside a sheet that owns the page: their column is hidden,
+ * and stays mounted for the way back to the grid.
+ */
+export async function readMountedSidebarCategoryNames(
+    page: Page
+): Promise<string[]> {
+    return names(await readCategories(page, SIDEBAR_CATEGORIES));
 }
 
 function names(categories: SidebarCategorySnapshot[]): string[] {

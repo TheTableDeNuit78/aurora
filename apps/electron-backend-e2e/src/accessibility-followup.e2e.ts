@@ -13,11 +13,9 @@ import {
     waitForM3uCatalog,
     waitForXtreamWorkspaceReady,
     writeTemporaryM3uFile,
-    m3uChannels,
-    CHANNEL_STAR,
 } from './electron-test-fixtures';
 import { startAccessibilityFixture } from './accessibility-followup.fixture';
-import { expectTextContrast } from './theme-contrast';
+import { applyTheme, expectTextContrast } from './theme-contrast';
 import { choosePlayer } from './xtream-live-format.fixture';
 
 let fixture: Awaited<ReturnType<typeof startAccessibilityFixture>>;
@@ -84,7 +82,7 @@ test('@electron @a11y compact player settings remain reachable at genuine 200% z
         await page.waitForURL(
             (url) => !url.href.includes('/workspace/settings')
         );
-        await m3uChannels(page).first().click();
+        await page.locator('button.channel-content').first().click();
         const video = page.locator('app-web-player-view video');
         await expect
             .poll(() =>
@@ -102,60 +100,67 @@ test('@electron @a11y compact player settings remain reachable at genuine 200% z
                 BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(2);
             });
             await expect.poll(() => page.evaluate(() => innerWidth)).toBe(640);
-            const opener = page.getByTestId('player-controls-settings-button');
-            await opener.focus();
-            await page.keyboard.press('Enter');
-            const sheet = page.locator('app-player-settings-panel');
-            await expect(sheet).toHaveClass(/player-settings--sheet/);
-            await expect
-                .poll(() =>
-                    sheet
-                        .locator('.player-settings__body')
-                        .evaluate((el) => el.clientHeight)
-                )
-                .toBeGreaterThan(0);
-            const speed = sheet.getByRole('radio', {
-                name: '2×',
-                exact: true,
-            });
-            await speed.focus();
-            await expect(speed).toBeFocused();
-            await expect
-                .poll(() =>
-                    speed.evaluate((el) => {
-                        const box = el.getBoundingClientRect();
-                        return el.contains(
-                            document.elementFromPoint(
-                                box.x + box.width / 2,
-                                box.y + box.height / 2
-                            )
-                        );
-                    })
-                )
-                .toBe(true);
-            await expect(speed).toBeInViewport({ ratio: 1 });
-            // capturePage includes the complete native window at Chromium zoom.
-            const capture = await app.electronApp.evaluate(
-                async ({ BrowserWindow }) =>
-                    (
-                        await BrowserWindow.getAllWindows()[0].webContents.capturePage()
+            for (const theme of ['light', 'dark'] as const) {
+                await applyTheme(page, theme);
+                const opener = page.getByTestId(
+                    'player-controls-settings-button'
+                );
+                await opener.focus();
+                await page.keyboard.press('Enter');
+                const sheet = page.locator('app-player-settings-panel');
+                await expect(sheet).toHaveClass(/player-settings--sheet/);
+                await expect
+                    .poll(() =>
+                        sheet
+                            .locator('.player-settings__body')
+                            .evaluate((el) => el.clientHeight)
                     )
-                        .toPNG()
-                        .toString('base64')
-            );
-            writeFileSync(
-                test.info().outputPath(`player-200-${height}-aurora.png`),
-                Buffer.from(capture, 'base64')
-            );
-            await page.keyboard.press('Space');
-            await expect
-                .poll(() =>
-                    video.evaluate((el: HTMLVideoElement) => el.playbackRate)
-                )
-                .toBe(2);
-            await page.keyboard.press('Escape');
-            await expect(sheet).toHaveCount(0);
-            await expect(opener).toBeFocused();
+                    .toBeGreaterThan(0);
+                const speed = sheet.getByRole('radio', {
+                    name: '2×',
+                    exact: true,
+                });
+                await speed.focus();
+                await expect(speed).toBeFocused();
+                await expect
+                    .poll(() =>
+                        speed.evaluate((el) => {
+                            const box = el.getBoundingClientRect();
+                            return el.contains(
+                                document.elementFromPoint(
+                                    box.x + box.width / 2,
+                                    box.y + box.height / 2
+                                )
+                            );
+                        })
+                    )
+                    .toBe(true);
+                await expect(speed).toBeInViewport({ ratio: 1 });
+                // capturePage includes the complete native window at Chromium zoom.
+                const capture = await app.electronApp.evaluate(
+                    async ({ BrowserWindow }) =>
+                        (
+                            await BrowserWindow.getAllWindows()[0].webContents.capturePage()
+                        )
+                            .toPNG()
+                            .toString('base64')
+                );
+                writeFileSync(
+                    test.info().outputPath(`player-200-${height}-${theme}.png`),
+                    Buffer.from(capture, 'base64')
+                );
+                await page.keyboard.press('Space');
+                await expect
+                    .poll(() =>
+                        video.evaluate(
+                            (el: HTMLVideoElement) => el.playbackRate
+                        )
+                    )
+                    .toBe(2);
+                await page.keyboard.press('Escape');
+                await expect(sheet).toHaveCount(0);
+                await expect(opener).toBeFocused();
+            }
         }
     } finally {
         await closeElectronApp(app);
@@ -269,7 +274,7 @@ test('@electron @a11y removing focused favorite rows keeps focus in the list', a
     const page = app.mainWindow;
     try {
         await waitForM3uCatalog(page);
-        const stars = m3uChannels(page).locator(CHANNEL_STAR);
+        const stars = page.locator('app-channel-list-item .favorite-button');
         await stars.nth(0).click();
         await stars.nth(1).click();
         await openGlobalFavorites(page);

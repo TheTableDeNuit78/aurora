@@ -8,7 +8,6 @@ import { selectPlaylistsLoadingFlag } from '@iptvnator/m3u-state';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { CatalogSheetService } from '@iptvnator/portal/shared/util';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { StartupBehavior } from '@iptvnator/shared/interfaces';
 import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 
@@ -23,7 +22,6 @@ function setup(
     const events = new Subject<NavigationEnd>();
     const playlists = accounts.playlists ?? [{ _id: 'pl-1' }];
     const loaded = accounts.loaded ?? true;
-    const startupBehavior = signal(StartupBehavior.FirstView);
     TestBed.configureTestingModule({
         providers: [
             WorkspaceShellRouteStateService,
@@ -45,7 +43,6 @@ function setup(
                 provide: WorkspaceStartupPreferencesService,
                 useValue: {
                     showDashboard: signal(true),
-                    startupBehavior,
                     persistLastRestorablePath: jest.fn(),
                 },
             },
@@ -66,7 +63,7 @@ function setup(
     });
     const service = TestBed.inject(WorkspaceShellRouteStateService);
     const go = (next: string) => events.next(new NavigationEnd(1, next, next));
-    return { service, go, startupBehavior };
+    return { service, go };
 }
 
 describe('WorkspaceShellRouteStateService', () => {
@@ -86,14 +83,6 @@ describe('WorkspaceShellRouteStateService', () => {
             expect(service.noAccount()).toBe(none);
         }
     );
-
-    // C588 B: what the next start draws before the settings are read.
-    it('follows « Restore the last view » at each save', () => {
-        const { service, startupBehavior } = setup('/workspace/dashboard');
-        expect(service.restoresLastView()).toBe(false);
-        startupBehavior.set(StartupBehavior.RestoreLastView);
-        expect(service.restoresLastView()).toBe(true);
-    });
 
     // The old Aurora's sheet is the whole page: on an Xtream movie or series
     // sheet the categories hide, but their variant stays, so the shell keeps
@@ -122,7 +111,7 @@ describe('WorkspaceShellRouteStateService', () => {
     // The revue of 23 Nov 2026: a Stalker sheet, drawn in its grid's place on
     // the same address, kept « Movie Categories » beside it.
     it('hides the categories while a Stalker sheet is open on its catalog', () => {
-        const { service } = setup('/workspace/stalker/pl-1/vod/12');
+        const { service, go } = setup('/workspace/stalker/pl-1/vod/12');
         let close: () => void = () => undefined;
         TestBed.inject(CatalogSheetService).hold({
             onDestroy: (end: () => void) => {
@@ -134,6 +123,12 @@ describe('WorkspaceShellRouteStateService', () => {
         expect(service.contextPanel()).toBe('category');
         expect(service.showContextPanel()).toBe(false);
         expect(service.hasContextPanelContent()).toBe(false);
+
+        // Only the catalog's own column: the other pages keep theirs.
+        go('/workspace/sources');
+        expect(service.contextPanel()).toBe('sources');
+        expect(service.showContextPanel()).toBe(true);
+        go('/workspace/stalker/pl-1/vod/12');
 
         close();
         expect(service.showContextPanel()).toBe(true);

@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
     DestroyRef,
     ElementRef,
@@ -9,12 +8,7 @@ import {
     untracked,
 } from '@angular/core';
 import { miniHeight } from './mini-player-box';
-import { miniDesktopHeight } from './mini-player-desktop-box';
-import {
-    MiniPlayerClient,
-    MiniPlayerService,
-    isDesktopPointer,
-} from './mini-player.service';
+import { MiniPlayerClient, MiniPlayerService } from './mini-player.service';
 
 /**
  * The dock's own buttons (player-controls.component.html: `replay_10`,
@@ -30,55 +24,28 @@ const DOCK_PLAY = '[data-test-id="player-controls-play"]';
 /**
  * T-TEL-MINI-LECTEUR — an inline player's side of the mini-player: it lends
  * its host element to `MiniPlayerService` while it plays full screen on a
- * phone, or in its page on a PC (4b-1), and answers the mini's buttons.
- * Built in a field initializer.
+ * phone, and answers the mini's buttons. Built in a field initializer.
  */
 export class InlinePlayerMiniLink implements MiniPlayerClient {
     private readonly service = inject(MiniPlayerService);
     readonly element: HTMLElement = inject(ElementRef).nativeElement;
-    /**
-     * 4b-1 — a PC (a mouse, `isDesktopPointer`), read once: the host's
-     * `active` adds it to the phone.
-     */
-    readonly onDesktop = isDesktopPointer(inject(DOCUMENT));
-    readonly desktop = (): boolean => this.onDesktop;
     /** This player is the small one. */
     readonly mini = computed(
         () => this.service.state() === 'mini' && this.service.client() === this
     );
-    /** The PC's mini (4b-1): its own top, row and four corners. */
-    readonly desktopMini = computed(
-        () => this.mini() && this.service.pc.kept() !== null
-    );
-    /** Held by its picture (mini.html:97, `.i2-leve`). */
-    readonly lifted = computed(
-        () => this.desktopMini() && this.service.pc.gesture() === 'drag'
-    );
-    /** Under the mouse: it follows at once, it slides only when let go. */
-    readonly moving = computed(
-        () => this.desktopMini() && this.service.pc.gesture() !== null
-    );
     readonly box = computed(() => (this.mini() ? this.service.box() : null));
     readonly height = computed(() => {
         const box = this.box();
-        if (!box) {
-            return null;
-        }
-        return this.desktopMini()
-            ? miniDesktopHeight(box.width)
-            : miniHeight(box.width);
+        return box ? miniHeight(box.width) : null;
     });
     /** 0 → 1, for the mini's thin bar. */
     readonly progress = signal(0);
-    /** The PC's « 58:12 / 2:05:00 » (seconds); null before the first time. */
-    readonly time = signal<{ current: number; duration: number } | null>(null);
     readonly paused = signal(false);
 
     constructor(
         active: () => boolean,
         stream: () => string,
-        private readonly closePlayer: () => void,
-        readonly live: () => boolean = () => false
+        private readonly closePlayer: () => void
     ) {
         effect(() => {
             const on = active();
@@ -115,17 +82,9 @@ export class InlinePlayerMiniLink implements MiniPlayerClient {
         this.service.holdBack(this, blocked);
     }
 
-    /**
-     * The phone's ‹ (or its back gesture): small rather than closed. Never
-     * on a PC: its « Close player » closes (S2-3b; Hugo, 28 Nov 2026) and its
-     * mini comes only as its page is left (`MiniPlayerService.leavePage`).
-     */
+    /** The phone's ‹ (or its back gesture): small rather than closed. */
     shrink(): boolean {
-        if (
-            this.onDesktop ||
-            this.service.client() !== this ||
-            !this.service.shrink()
-        ) {
+        if (this.service.client() !== this || !this.service.shrink()) {
             return false;
         }
         this.paused.set(this.video()?.paused ?? false);
@@ -138,14 +97,10 @@ export class InlinePlayerMiniLink implements MiniPlayerClient {
 
     noteTime(event: { currentTime: number; duration: number }): void {
         const { currentTime, duration } = event;
-        const known = duration > 0 && isFinite(duration);
         this.progress.set(
-            known ? Math.min(1, Math.max(0, currentTime / duration)) : 0
-        );
-        this.time.set(
-            known && isFinite(currentTime)
-                ? { current: Math.max(0, currentTime), duration }
-                : null
+            duration > 0 && isFinite(duration)
+                ? Math.min(1, Math.max(0, currentTime / duration))
+                : 0
         );
     }
 

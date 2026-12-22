@@ -636,3 +636,18 @@ function readCategoryCode(name: string): string | null {
     if (OTHER_SCRIPT.test(name)) return null;
     return foreignNameCode(words);
 }
+
+/**
+ * A title's language, as a code: its own tag first ("FR - Dune" → "FR"),
+ * otherwise its category's (D1202). The old Aurora's third step, "FR" for a
+ * title heard in French (D818), needs the audio probe Aurora does not have
+ * here (see the header). Null: nothing tells.
+ */
+export function titleLanguageOrCategory(
+    title: string | null | undefined,
+    categoryName: string | null | undefined
+): string | null {
+    return (
+        titleLanguageLabel(title).language ?? categoryLanguageCode(categoryName)
+    );
+}

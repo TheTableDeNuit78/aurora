@@ -9,6 +9,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { NavigationError, Router } from '@angular/router';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
+import { SwUpdate } from '@angular/service-worker';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { config as rxjsConfig, Subject } from 'rxjs';
@@ -25,6 +26,11 @@ import {
     getStalkerRequestErrorStatus,
     isStalkerProbeTimeout,
 } from '@iptvnator/portal/stalker/data-access';
+import {
+    clearServerAccessToken,
+    ServerStorageStatusService,
+    writeServerAccessToken,
+} from '@iptvnator/services';
 import { PwaService } from './pwa.service';
 import { isPcNoAnswer } from './request-failure-toast';
 import {
@@ -37,8 +43,10 @@ describe('PwaService', () => {
     let navigation: Subject<unknown>;
     let routerGone: boolean;
     let service: PwaService;
+    let versionUpdates: Subject<void>;
 
     beforeEach(() => {
+        versionUpdates = new Subject<void>();
         navigation = new Subject<unknown>();
         routerGone = false;
         jest.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -66,6 +74,12 @@ describe('PwaService', () => {
                     provide: Store,
                     useValue: {
                         dispatch: jest.fn(),
+                    },
+                },
+                {
+                    provide: SwUpdate,
+                    useValue: {
+                        versionUpdates,
                     },
                 },
                 {
@@ -157,7 +171,7 @@ describe('PwaService', () => {
 
     it('passes explicit connection-test evidence through without a playback response', async () => {
         const failure = {
-            connectionFailure: { kind: 'connection' },
+            connectionFailure: { kind: 'connection', canTryHttp: true },
         };
         const pending = service.sendIpcEvent(XTREAM_REQUEST, {
             url: 'https://provider.example',
@@ -345,22 +359,8 @@ describe('PwaService', () => {
     });
 
     it('says the address it could not register in plain words', async () => {
-        // The registration fails through promises, so RxJS reports the
-        // rethrow after a first timer: the hook stays parked until that
-        // report and the toast, never one timer (otherwise the report fell
-        // in the next case, parked or not by luck: shuffled order,
-        // 3O-MELANGE-15-SUITES-DEPENDENT-ORDRE-F2).
-        const open = TestBed.inject(LazySnackBar).open as jest.Mock;
-        const opened = new Promise<void>((resolve) =>
-            open.mockImplementation(() => {
-                resolve();
-                return Promise.resolve(null);
-            })
-        );
-        let reported: () => void = () => undefined;
-        const report = new Promise<void>((resolve) => (reported = resolve));
         const previousHandler = rxjsConfig.onUnhandledError;
-        rxjsConfig.onUnhandledError = () => reported();
+        rxjsConfig.onUnhandledError = () => undefined;
         try {
             service.sendIpcEvent(PLAYLIST_PARSE_BY_URL, {
                 url: 'https://liste-introuvable.invalid/list.m3u',
@@ -375,7 +375,7 @@ describe('PwaService', () => {
                 },
                 { status: 400, statusText: 'Bad Request' }
             );
-            await Promise.all([report, opened]);
+            await new Promise((resolve) => setTimeout(resolve));
         } finally {
             rxjsConfig.onUnhandledError = previousHandler;
         }
@@ -576,11 +576,8 @@ describe('PwaService', () => {
         globalThis.fetch = originalFetch;
     });
 
-    // The browser « server mode » left Aurora (3R-CODE-MORT-MODE-SERVEUR-
-    // BRANCHES-F5): a token it stored once must not go out any more.
-    it('never sends the token an older server mode stored', async () => {
-        localStorage.setItem('iptvnator-server:access-token', 'kept-token');
-        localStorage.setItem('iptvnator-server:access-token-instance', 'i');
+    it('sends a stored server token only while server mode runs', async () => {
+        writeServerAccessToken('kept-token', 'i');
         const originalFetch = globalThis.fetch;
         const fetchMock = jest.fn().mockResolvedValue({
             ok: true,
@@ -590,8 +587,7 @@ describe('PwaService', () => {
             json: async () => ({ js: [] }),
         } as unknown as Response);
         globalThis.fetch = fetchMock as unknown as typeof fetch;
-
-        try {
+        const call = async () => {
             const outcome = (
                 service.sendIpcEvent(STALKER_REQUEST, {
                     url: 'http://portal.example/portal.php',
@@ -601,20 +597,80 @@ describe('PwaService', () => {
                 }) as Promise<unknown>
             ).catch((error: unknown) => error);
             await Promise.resolve();
-            http.expectOne((candidate) =>
+            for (const request of http.match((candidate) =>
                 candidate.url.endsWith('/provider-targets')
-            ).flush({ targetId: 'target-1' });
+            )) {
+                request.flush({ targetId: 'target-1' });
+            }
             await outcome;
+        };
 
-            expect(fetchMock).toHaveBeenCalledTimes(1);
+        try {
+            // A token kept from another backend: server mode is not active.
+            await call();
             expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty(
                 'Authorization'
             );
+
+            TestBed.inject(ServerStorageStatusService).activate(
+                {
+                    service: 'iptvnator',
+                    apiVersion: 1,
+                    instanceId: 'i',
+                    storage: 'server',
+                    auth: 'token',
+                },
+                () => undefined
+            );
+            await call();
+            expect(fetchMock.mock.calls[1][1].headers).toMatchObject({
+                Authorization: 'Bearer kept-token',
+            });
         } finally {
             globalThis.fetch = originalFetch;
-            localStorage.removeItem('iptvnator-server:access-token');
-            localStorage.removeItem('iptvnator-server:access-token-instance');
+            clearServerAccessToken();
         }
+    });
+
+    it('asks for a new server token when the access guard refuses a Stalker call', async () => {
+        const status = TestBed.inject(ServerStorageStatusService);
+        status.activate(
+            {
+                service: 'iptvnator',
+                apiVersion: 1,
+                instanceId: 'i',
+                storage: 'server',
+                auth: 'token',
+            },
+            () => undefined
+        );
+        const originalFetch = globalThis.fetch;
+        globalThis.fetch = jest.fn().mockResolvedValue({
+            ok: false,
+            status: 401,
+            statusText: 'Unauthorized',
+            headers: new Headers({
+                'WWW-Authenticate': 'Bearer realm="iptvnator"',
+            }),
+            json: async () => ({ code: 'unauthorized' }),
+        } as unknown as Response) as unknown as typeof fetch;
+
+        const outcome = (
+            service.sendIpcEvent(STALKER_REQUEST, {
+                url: 'http://portal.example/portal.php',
+                macAddress: '00:1A:79:AA:BB:CC',
+                params: { action: 'get_genres' },
+                silent: true,
+            }) as Promise<unknown>
+        ).catch((error: unknown) => error);
+        await Promise.resolve();
+        http.expectOne((candidate) =>
+            candidate.url.endsWith('/provider-targets')
+        ).flush({ targetId: 'target-1' });
+        await outcome;
+
+        expect(status.state()).toBe('unauthorized');
+        globalThis.fetch = originalFetch;
     });
 
     it('sends Stalker credentials as /stalker control params, including the serial', async () => {
@@ -1078,7 +1134,18 @@ describe('PwaService', () => {
         }
     });
 
-    it('joins the backend paths without a double slash with BACKEND_URL=/', async () => {
+    it('sends the server token to the backend only, also with BACKEND_URL=/', async () => {
+        writeServerAccessToken('kept-token', 'i');
+        TestBed.inject(ServerStorageStatusService).activate(
+            {
+                service: 'iptvnator',
+                apiVersion: 1,
+                instanceId: 'i',
+                storage: 'server',
+                auth: 'token',
+            },
+            () => undefined
+        );
         window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: '/' };
         const atRoot = TestBed.runInInjectionContext(() => new PwaService());
         delete window.__IPTVNATOR_CONFIG__;
@@ -1090,17 +1157,29 @@ describe('PwaService', () => {
             json: async () => ({ reset: true }),
         } as unknown as Response);
         globalThis.fetch = fetchMock as unknown as typeof fetch;
-
-        try {
-            await atRoot.sendIpcEvent(CONNECTIVITY_GUARD_RESET, {
+        const reset = () =>
+            atRoot.sendIpcEvent(CONNECTIVITY_GUARD_RESET, {
                 url: 'http://portal.example:8080/portal.php',
             });
+
+        try {
+            await reset();
             // Not `//connectivity-guard/reset`: that is another host.
             expect(fetchMock.mock.calls[0][0]).toBe(
                 '/connectivity-guard/reset'
             );
+            expect(fetchMock.mock.calls[0][1].headers).toMatchObject({
+                Authorization: 'Bearer kept-token',
+            });
+
+            atRoot.corsProxyUrl = 'https://elsewhere.example';
+            await reset();
+            expect(fetchMock.mock.calls[1][1].headers).not.toHaveProperty(
+                'Authorization'
+            );
         } finally {
             globalThis.fetch = originalFetch;
+            clearServerAccessToken();
         }
     });
 
@@ -1176,6 +1255,69 @@ describe('PwaService', () => {
             }
         }
     );
+
+    it('reports a backend outage seen by its raw fetches', async () => {
+        const status = TestBed.inject(ServerStorageStatusService);
+        const activate = () =>
+            status.activate(
+                {
+                    service: 'iptvnator',
+                    apiVersion: 1,
+                    instanceId: 'i',
+                    storage: 'server',
+                    auth: 'none',
+                },
+                () => undefined
+            );
+        const originalFetch = globalThis.fetch;
+        const reset = () =>
+            (
+                service.sendIpcEvent(CONNECTIVITY_GUARD_RESET, {
+                    url: 'http://portal.example:8080/portal.php',
+                }) as Promise<unknown>
+            ).catch(() => undefined);
+        const answer = (code: number, contentType: string) =>
+            ({
+                ok: false,
+                status: code,
+                headers: new Headers({ 'content-type': contentType }),
+                json: async () => ({}),
+            }) as unknown as Response;
+
+        try {
+            activate();
+            // The backend's own JSON error: it answered.
+            globalThis.fetch = jest
+                .fn()
+                .mockResolvedValue(
+                    answer(502, 'application/json')
+                ) as unknown as typeof fetch;
+            await reset();
+            expect(status.state()).toBe('online');
+
+            // A gateway's page in front of a backend that is down.
+            globalThis.fetch = jest
+                .fn()
+                .mockResolvedValue(
+                    answer(502, 'text/html')
+                ) as unknown as typeof fetch;
+            await reset();
+            expect(status.state()).toBe('offline');
+            expect(status.isVerified()).toBe(false);
+
+            // No answer at all.
+            activate();
+            globalThis.fetch = jest
+                .fn()
+                .mockRejectedValue(
+                    new TypeError('Failed to fetch')
+                ) as unknown as typeof fetch;
+            await reset();
+            expect(status.state()).toBe('offline');
+        } finally {
+            globalThis.fetch = originalFetch;
+        }
+    });
 
     it('asks the backend to forget a host when the connectivity guard is reset', async () => {
         const fetchMock = jest.fn().mockResolvedValue({

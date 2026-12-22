@@ -118,17 +118,22 @@ export class ServerPhoneLink {
             message: this.translate.instant('SOURCE_SYNC.PHONE_FORGET_MESSAGE'),
             confirmLabel: this.translate.instant('SOURCE_SYNC.PHONE_FORGET'),
             tone: 'destructive',
-            onConfirm: () => this.disconnectAndForget(),
+            onConfirm: () => void this.disconnectAndForget(),
         });
     }
 
-    private disconnectAndForget(): void {
+    private async disconnectAndForget(): Promise<void> {
         this.section.busy.set(true);
         try {
-            if (!disconnectBrowserSourceConnection())
-                throw new Error('SOURCE_SYNC.REQUEST_FAILED');
-            forgetSavedBrowserSourceConnection();
-            this.section.reload();
+            if (window.electron?.sourceSyncDisconnect) {
+                await window.electron.sourceSyncDisconnect();
+                await window.electron.sourceSyncForget?.();
+            } else {
+                if (!disconnectBrowserSourceConnection())
+                    throw new Error('SOURCE_SYNC.REQUEST_FAILED');
+                forgetSavedBrowserSourceConnection();
+                this.section.reload();
+            }
         } catch (error) {
             this.section.showError(error);
         } finally {

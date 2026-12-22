@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect } from './fixtures';
 import { setInputValue, setSwitch } from './e2e-helpers';
 import {
     getRegisteredProviderUrl,
@@ -67,10 +67,10 @@ export async function addXtreamPortal(
 
     await openAddPlaylist(page);
     const dialog = page.locator('mat-dialog-container');
-    // The dialog had 5 s here, and on 30 Nov 2026 at 14:54 (8 workers, a
-    // game running) four tests started together all missed it, green on the
-    // next two runs (S3-favoris-dialogue): 20 s, as the palette, its door
-    // then, gave a busy machine. Only a failing run waits longer.
+    // The palette's own wait gives a busy machine 20 s; the dialog its
+    // command opens had 5, and on 30 Nov 2026 at 14:54 (8 workers, a game
+    // running) four tests started together all missed it, green on the next
+    // two runs (S3-favoris-dialogue). Only a failing run waits longer.
     await expect(dialog).toBeVisible({ timeout: 20_000 });
     // v0.22 redesign: tabs were replaced with a flat 5-card radio picker.
     await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();
@@ -218,18 +218,7 @@ export async function selectWebPlayer(
 }
 
 /**
- * The least test budget of a test that plays the first episode. The journey
- * alone (portal import, series, episode) took up to 37.7 s on the dev server
- * under load (inline-player-layout, 60 s budget); with the default 30 s, the
- * pause-screen test ran out during its 6 s wait for the screen (15 Dec 2026,
- * 08:34; 3R-E2E-PAUSE-SCREEN-DEV-CHARGE-F2). A green run still takes 11-21 s.
- */
-export const PLAY_EPISODE_TEST_TIMEOUT_MS = 60_000;
-
-/**
  * Add the mock portal and start the first episode of the first series.
- * Raises the running test's budget to `PLAY_EPISODE_TEST_TIMEOUT_MS`, never
- * lowers it, and leaves an unlimited one (0) alone.
  *
  * `account` keeps a test off the shared user1 account: a parallel test's
  * reset of user1 regenerates its details from the shared faker, so what the
@@ -243,13 +232,6 @@ export async function playFirstSeriesEpisode(
         password: DEFAULT_PASSWORD,
     }
 ): Promise<{ playerView: Locator; video: Locator }> {
-    const testInfo = test.info();
-    if (
-        testInfo.timeout !== 0 &&
-        testInfo.timeout < PLAY_EPISODE_TEST_TIMEOUT_MS
-    ) {
-        testInfo.setTimeout(PLAY_EPISODE_TEST_TIMEOUT_MS);
-    }
     const credentials = new URLSearchParams({
         username: account.username,
         password: account.password,

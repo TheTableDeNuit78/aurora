@@ -86,8 +86,6 @@ describe('the presets drawn', () => {
         ).toEqual(['data-app-theme=aurora']);
         expect(css).not.toContain('data-theme-preview');
         expect(css).not.toMatch(/cream|mocha|night-owl|black-oled/);
-        // The class of the light mode, which nothing puts any more.
-        expect(css).not.toContain('light-theme');
     });
 });
 

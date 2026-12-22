@@ -138,7 +138,7 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
             )
             .toBe(true);
 
-        // 1. Le cadenas du coin : touché, tout part.
+        // 1. Le cadenas du coin, juste à gauche du ⓘ : touché, tout part.
         await expect(
             page.getByRole('button', { name: 'Verrouiller l’écran' })
         ).toBeVisible();

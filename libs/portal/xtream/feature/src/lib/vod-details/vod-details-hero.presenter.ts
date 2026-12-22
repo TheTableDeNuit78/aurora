@@ -42,10 +42,7 @@ import {
 import type { SimilarCatalogItem } from '../tmdb-similar.util';
 import { fileExtensionChipLabel, vodLengthSeconds } from './vod-chips.util';
 import { vodMediaFacts } from './vod-media-facts.util';
-import {
-    vodSubtitleDownloads,
-    vodSubtitleLanguages,
-} from './vod-subtitles.util';
+import { vodSubtitleLanguages } from './vod-subtitles.util';
 import { injectXtreamSheetCountries } from '../xtream-sheet-countries';
 
 export interface VodHeroGenreChip {
@@ -258,15 +255,6 @@ export class VodDetailsHeroPresenter {
             ),
         };
     });
-
-    /**
-     * 4-14 (F7 and idea 19): how many subtitles a download of the film writes
-     * beside it — the listed tracks with an address, each once, as the
-     * download sends them (vod-subtitles.util.ts).
-     */
-    readonly subtitleDownloadCount = computed(
-        () => vodSubtitleDownloads(this.bindings()?.details?.() ?? null).length
-    );
 
     /** « .mkv », the file's format at the provider. */
     fileExtensionChip(extension: string | null | undefined): string | null {

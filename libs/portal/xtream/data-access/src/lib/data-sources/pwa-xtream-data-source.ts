@@ -674,8 +674,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         void excludeHidden;
         const results: XtreamCachedContentItem[] = [];
         // 3R-RECHERCHE-SANS-ACCENTS-F5: without its accents, its apostrophe
-        // or its hyphen, a title is found as on the PC (the fold it used,
-        // now `foldSearchCase`, kept them: « amelie » never met « Amélie »).
+        // or its hyphen, a title is found as on the PC (`foldSearchText`
+        // kept them: « amelie » never met « Amélie » here).
         const matches = createSearchTitleMatcher(searchTerm);
 
         for (const type of types) {
@@ -756,8 +756,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                     ids,
                     normalizedContentId
                 ),
-            backdropUrl,
-            typeof contentId === 'number' ? undefined : contentId.identity
+            backdropUrl
         );
     }
 

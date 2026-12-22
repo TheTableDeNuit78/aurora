@@ -16,6 +16,7 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
+import { applyTheme } from './theme-contrast';
 
 /**
  * Catch-up programme names on the shared controls' seek bar reach keyboard
@@ -26,8 +27,8 @@ import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
 
 const CHANNEL = 'Timezone News';
 const CREDENTIALS = { username: 'epglong', password: 'epglong' };
-/** `--pc-glass-bg`: the label is theme-independent. */
-const LABEL_GLASS = 'rgba(20, 20, 28, 0.96)';
+/** `--pc-glass-bg-dense`: the label is theme-independent. */
+const LABEL_GLASS = 'rgba(12, 16, 23, 0.86)';
 
 interface Messages {
     WORKSPACE: { SHELL: { BAR: { LIVE: string } } };
@@ -121,12 +122,14 @@ async function playCatchup(page: Page, player: Locator, longTitle: string) {
 }
 
 /**
- * Reaches the seek bar from the keyboard: it is the Tab stop right before the
- * sound, the first button of the row under it.
+ * Reaches the seek bar from the keyboard: it is the next Tab stop after the
+ * stream-info button in the top corner.
  */
 async function tabToSeekBar(controls: Locator, slider: Locator) {
-    await controls.locator('.player-controls__volume > button').focus();
-    await controls.page().keyboard.press('Shift+Tab');
+    await controls
+        .locator('[data-test-id="player-controls-stream-info-button"]')
+        .focus();
+    await controls.page().keyboard.press('Tab');
     await expect(slider).toBeFocused();
     expect(
         await slider.evaluate((element) => element.matches(':focus-visible'))
@@ -233,51 +236,54 @@ test('@epg @xtream @electron keyboard reaches the catch-up programme name and it
                 // narrow layout gets a (narrow) player.
                 await hideCategories(page, player);
             }
-            await tabToSeekBar(controls, slider);
+            for (const theme of ['light', 'dark'] as const) {
+                await applyTheme(page, theme);
+                await tabToSeekBar(controls, slider);
 
-            // Keyboard focus alone shows the label at the position.
-            await expect(
-                controls.locator(
-                    '[data-test-id="player-controls-timeline-label"]'
-                )
-            ).toBeVisible();
+                // Keyboard focus alone shows the label at the position.
+                await expect(
+                    controls.locator(
+                        '[data-test-id="player-controls-timeline-label"]'
+                    )
+                ).toBeVisible();
 
-            // The left end: the label is pinned inside the player.
-            await page.keyboard.press('Home');
-            await expect(slider).toHaveAttribute(
-                'aria-valuetext',
-                valueText(template, longTitle, '0:00')
-            );
-            const start = await expectLabelInsidePlayer(controls, {
-                title: longTitle,
-                time: '0:00',
-            });
-            expect(start?.background).toBe(LABEL_GLASS);
+                // The left end: the label is pinned inside the player.
+                await page.keyboard.press('Home');
+                await expect(slider).toHaveAttribute(
+                    'aria-valuetext',
+                    valueText(template, longTitle, '0:00')
+                );
+                const start = await expectLabelInsidePlayer(controls, {
+                    title: longTitle,
+                    time: '0:00',
+                });
+                expect(start?.background).toBe(LABEL_GLASS);
 
-            // An arrow moves into the next second of the programme.
-            await page.keyboard.press('ArrowRight');
-            await expect(slider).toHaveAttribute(
-                'aria-valuetext',
-                valueText(template, longTitle, '0:01')
-            );
-            await expectLabelInsidePlayer(controls, {
-                title: longTitle,
-                time: '0:01',
-            });
+                // An arrow moves into the next second of the programme.
+                await page.keyboard.press('ArrowRight');
+                await expect(slider).toHaveAttribute(
+                    'aria-valuetext',
+                    valueText(template, longTitle, '0:01')
+                );
+                await expectLabelInsidePlayer(controls, {
+                    title: longTitle,
+                    time: '0:01',
+                });
 
-            // The right end.
-            await page.keyboard.press('End');
-            await expect(slider).toHaveAttribute(
-                'aria-valuetext',
-                valueText(template, longTitle, '0:06')
-            );
-            await expectLabelInsidePlayer(controls, {
-                title: longTitle,
-                time: '0:06',
-            });
-            await page.screenshot({
-                path: test.info().outputPath(`aurora-${width}.png`),
-            });
+                // The right end.
+                await page.keyboard.press('End');
+                await expect(slider).toHaveAttribute(
+                    'aria-valuetext',
+                    valueText(template, longTitle, '0:06')
+                );
+                await expectLabelInsidePlayer(controls, {
+                    title: longTitle,
+                    time: '0:06',
+                });
+                await page.screenshot({
+                    path: test.info().outputPath(`${theme}-${width}.png`),
+                });
+            }
         }
     } finally {
         await closeElectronApp(app);

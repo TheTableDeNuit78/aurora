@@ -11,6 +11,7 @@ import { Language, Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { of } from 'rxjs';
 import {
     selectAllPlaylistsMeta,
+    selectIsEpgAvailable,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
@@ -70,6 +71,7 @@ describe('SettingsBackupFacade', () => {
                 provideMockStore({
                     selectors: [
                         { selector: selectAllPlaylistsMeta, value: [] },
+                        { selector: selectIsEpgAvailable, value: false },
                         { selector: selectPlaylistsLoadingFlag, value: true },
                     ],
                 }),

@@ -52,7 +52,8 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
         color: $muted;
     }
 
-    // The page's pills take the whole line, never past the screen's edge.
+    // The page's pills take the whole line; boxes (Stalker) wrap, never
+    // past the screen's edge.
     :host .header .header-left .type-filters {
         grid-column: 1 / -1;
         grid-row: 2;

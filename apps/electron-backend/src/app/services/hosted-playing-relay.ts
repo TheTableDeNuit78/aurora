@@ -15,7 +15,7 @@ import {
  * T3, step 5 (« le téléphone lit »), the PC's side: when the phone tells its
  * server what it reads (each change, then every 15 s), the server says so
  * (`changed`) and this relay reads it back and sets it in the page, where
- * `PlayingAnywhereService` hands it on (the downloads' pause).
+ * `PlayingAnywhereService` hands it on (the ⚠ checker, the downloads' pause).
  * C407 D: with what the phone SAID it stopped, set on the PC's clock — the
  * provider keeps its place ~5 min, which « Compte plein » counts as its own.
  */
@@ -37,7 +37,7 @@ export interface PlayingRelayPage {
 
 export interface PlayingRelayDeps {
     session(): PlayingRelaySession | undefined;
-    /** The page told what the phone reads; none: nothing to set yet. */
+    /** The page where the checker runs; none: nothing to set yet. */
     page(): PlayingRelayPage | null;
     log(message: string): void;
     fetch?: typeof fetch;

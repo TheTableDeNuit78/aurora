@@ -57,14 +57,6 @@ interface CountingPortal {
     readonly origin: string;
     /** Each detail asked so far, as `action:id`, in order. */
     readonly asked: readonly string[];
-    /** Each detail's name as the provider answered it, by its `action:id`. */
-    readonly titles: ReadonlyMap<string, string>;
-    /**
-     * A film's `tmdb_id` as the provider answered it, by its `action:id`:
-     * its sheet asks TMDB for that id, even when the category's own pass
-     * searched its title before and got another one.
-     */
-    readonly tmdbIds: ReadonlyMap<string, number>;
     close(): Promise<void>;
 }
 
@@ -149,8 +141,6 @@ async function startCountingPortal(
 ): Promise<CountingPortal> {
     const upstream = new URL(xtreamMockServer);
     const asked: string[] = [];
-    const titles = new Map<string, string>();
-    const tmdbIds = new Map<string, number>();
     const server = createServer((request, response) => {
         const url = new URL(request.url ?? '/', 'http://proxy.invalid');
         const action = url.searchParams.get('action') ?? '';
@@ -159,11 +149,10 @@ async function startCountingPortal(
             ? FRENCH_LIST_ROWS[action]
             : undefined;
         const renamed = rewriteRow !== undefined;
-        const idParam = action === 'get_vod_info' ? 'vod_id' : 'series_id';
-        const key = `${action}:${url.searchParams.get(idParam)}`;
         if (detail) {
-            asked.push(key);
-            trace(`provider ${key}`);
+            const idParam = action === 'get_vod_info' ? 'vod_id' : 'series_id';
+            asked.push(`${action}:${url.searchParams.get(idParam)}`);
+            trace(`provider ${asked[asked.length - 1]}`);
         }
         const headers = { ...request.headers, host: upstream.host };
         if (detail || renamed) delete headers['accept-encoding'];
@@ -212,9 +201,6 @@ async function startCountingPortal(
                     const day = String(
                         info.releasedate ?? info.releaseDate ?? ''
                     );
-                    if (typeof info.name === 'string') {
-                        titles.set(key, info.name);
-                    }
                     if (typeof info.name === 'string' && day) {
                         providerDays.set(
                             `${film ? 'movie' : 'tv'}:${info.name}`,
@@ -228,7 +214,6 @@ async function startCountingPortal(
                     info.rating = film ? '0' : '';
                     if (!film) info.rating_5based = 0;
                     const tmdbId = Number(info.tmdb_id);
-                    if (film && tmdbId > 0) tmdbIds.set(key, tmdbId);
                     if (film && tmdbId > 0 && typeof info.name === 'string') {
                         providerTmdbIds.set(tmdbId, { title: info.name, day });
                     }
@@ -259,8 +244,6 @@ async function startCountingPortal(
     return {
         origin: `http://127.0.0.1:${port}`,
         asked,
-        titles,
-        tmdbIds,
         close: () =>
             new Promise<void>((resolve) => {
                 server.closeAllConnections();
@@ -271,82 +254,6 @@ async function startCountingPortal(
 
 /** TMDB's details asked so far, as `movie:id` or `tv:id`, searches left out. */
 const tmdbAsked: string[] = [];
-/** The title each key of `tmdbAsked` was asked for. */
-const tmdbTitles = new Map<string, string>();
-/** The keys of `tmdbAsked` TMDB has answered, in order. */
-const tmdbAnswered: string[] = [];
-
-/** A title as the app asks TMDB for it: no « FR - », no year, any case. */
-const plainTitle = (title: string): string =>
-    title
-        .replace(/^[A-Z]{2,3}\s*[-|:]\s*/, '')
-        .replace(/\s*\(?\d{4}\)?\s*$/, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .toLowerCase();
-
-/**
- * The TMDB detail (`movie:` or `tv:`) asked after `from` for the title the
- * provider gave `sheet` (3R-E2E-AURORA-SHEET-HOVER-INSTABLE-F4): under load,
- * the category's own TMDB pass still asks for its neighbours while a card is
- * rested on, and the first `movie:` after the hover was one of them (G1's
- * passage, 17 Dec 2026: a neighbour at +137 ms, « Black Harbor » at +841 ms)
- * — the click then beat TMDB's answer for the card, whose sheet showed
- * « pending » first. A film the provider gives a `tmdb_id` is asked by that
- * id: its title may have been searched by the category's pass before, under
- * another id (« Black Harbor » found as 993001, its sheet asking 62000 —
- * sheet-hover's race made certain, 18 Dec 2026 at 00:41).
- */
-async function nextTmdbOf(
-    portal: CountingPortal,
-    sheet: string,
-    from: number,
-    show: 'movie:' | 'tv:'
-): Promise<string> {
-    const find = () => {
-        // The provider's answer first: its name and its `tmdb_id` are kept
-        // together, so the id is known (or known absent) once the name is.
-        const title = portal.titles.get(sheet);
-        if (title === undefined) return '';
-        const id = show === 'movie:' ? portal.tmdbIds.get(sheet) : undefined;
-        if (id !== undefined) {
-            const key = `${show}${id}`;
-            return tmdbAsked.slice(from).includes(key) ? key : '';
-        }
-        return (
-            tmdbAsked
-                .slice(from)
-                .find(
-                    (key) =>
-                        key.startsWith(show) &&
-                        plainTitle(tmdbTitles.get(key) ?? '') ===
-                            plainTitle(title)
-                ) ?? ''
-        );
-    };
-    await expect.poll(find, { timeout: 5_000 }).not.toBe('');
-    return find();
-}
-
-/**
- * Until TMDB has answered every ask of each key (an answer the Node side may
- * send late under load), then the time the app takes to keep its merge.
- */
-async function tmdbAnswers(page: Page, ...keys: string[]): Promise<void> {
-    await expect
-        .poll(
-            () =>
-                keys.every(
-                    (key) =>
-                        timesAsked(tmdbAnswered, key) >=
-                        timesAsked(tmdbAsked, key)
-                ),
-            { timeout: 5_000 }
-        )
-        .toBe(true);
-    // eslint-disable-next-line playwright/no-wait-for-timeout -- the merge is kept in memory while the card is rested on: nothing on the page shows it
-    await page.waitForTimeout(400);
-}
 
 /**
  * TMDB finds every title searched; its details come TMDB_DELAY_MS late.
@@ -431,9 +338,7 @@ async function routeTmdb(page: Page, findsNothing = false): Promise<void> {
         // bare call (no append_to_response: the next episode's line, idea 9)
         // is another one, kept apart.
         const bare = url.searchParams.has('append_to_response') ? '' : 'bare:';
-        const asked = `${bare}${match[1]}:${id}`;
-        tmdbAsked.push(asked);
-        tmdbTitles.set(asked, title);
+        tmdbAsked.push(`${bare}${match[1]}:${id}`);
         trace(`TMDB ${url.pathname}${url.search.replace(/api_key=[^&]*/, '')}`);
         await new Promise((resolve) => setTimeout(resolve, TMDB_DELAY_MS));
         const common = {
@@ -448,7 +353,7 @@ async function routeTmdb(page: Page, findsNothing = false): Promise<void> {
             // (tmdb-metadata-client.ts:250-262).
             textless_backdrop_path: null,
         };
-        await route.fulfill({
+        return route.fulfill({
             json:
                 match[1] === 'tv'
                     ? {
@@ -467,7 +372,6 @@ async function routeTmdb(page: Page, findsNothing = false): Promise<void> {
                           release_dates: { results: [] },
                       },
         });
-        tmdbAnswered.push(asked);
     });
     await page.route('https://image.tmdb.org/**', (route) =>
         route.fulfill({ status: 404, body: '' })
@@ -687,12 +591,7 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                     trace(`${tab}: hover`);
                     await card.hover();
                     const sheet = await nextAsked(portal.asked, from, action);
-                    const tmdb = await nextTmdbOf(
-                        portal,
-                        sheet,
-                        tmdbFrom,
-                        show
-                    );
+                    const tmdb = await nextAsked(tmdbAsked, tmdbFrom, show);
                     // A series' next episode is asked while resting too.
                     const airing = `bare:${tmdb}`;
                     await nextAsked(
@@ -701,10 +600,7 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                         tab === 'series' ? airing : tmdb
                     );
                     // TMDB answers, and its merge is kept: asked once.
-                    await tmdbAnswers(
-                        page,
-                        ...(tab === 'series' ? [tmdb, airing] : [tmdb])
-                    );
+                    await page.waitForTimeout(TMDB_DELAY_MS + 400);
                     expect(timesAsked(tmdbAsked.slice(tmdbFrom), tmdb)).toBe(1);
                     await recordHeads(page);
                     trace(`${tab}: click`);
@@ -755,12 +651,7 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                         heads.slice(0, -1).every((head) => head.pending)
                     ).toBe(true);
                     // The opening waited for the press's TMDB answer.
-                    const tmdb = await nextTmdbOf(
-                        portal,
-                        sheet,
-                        tmdbFrom,
-                        'movie:'
-                    );
+                    const tmdb = await nextAsked(tmdbAsked, tmdbFrom, 'movie:');
                     expect(timesAsked(tmdbAsked.slice(tmdbFrom), tmdb)).toBe(1);
                     expect(timesAsked(portal.asked.slice(from), sheet)).toBe(1);
                     await page.goBack();
@@ -842,13 +733,8 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                     from,
                     'get_vod_info'
                 );
-                const tmdb = await nextTmdbOf(
-                    portal,
-                    sheet,
-                    tmdbFrom,
-                    'movie:'
-                );
-                await tmdbAnswers(page, tmdb);
+                const tmdb = await nextAsked(tmdbAsked, tmdbFrom, 'movie:');
+                await page.waitForTimeout(TMDB_DELAY_MS + 400);
                 // Still on the home page: asked from there, before any click.
                 await expect(page).toHaveURL(/\/workspace\/dashboard/);
                 expect(timesAsked(portal.asked.slice(from), sheet)).toBe(1);
@@ -905,7 +791,6 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                     await page.mouse.move(1, 1);
                     await page.waitForTimeout(500);
                     const asked = portal.asked.length;
-                    const tmdbFrom = tmdbAsked.length;
                     trace(`${label}: hover`);
                     await target.hover();
                     const key = await nextAsked(
@@ -913,17 +798,7 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                         asked,
                         'get_vod_info'
                     );
-                    // This card's TMDB answer, not a fixed wait: under load
-                    // its ask leaves 0.6 to 0.8 s after the hover, and the
-                    // click beat its answer once in 100 (the essai of
-                    // 18 Dec 2026 at 01:49, « Square City Sonata » pending).
-                    const tmdb = await nextTmdbOf(
-                        portal,
-                        key,
-                        tmdbFrom,
-                        'movie:'
-                    );
-                    await tmdbAnswers(page, tmdb);
+                    await page.waitForTimeout(TMDB_DELAY_MS + 400);
                     await expect(page).toHaveURL(stays);
                     await recordHeads(page);
                     trace(`${label}: click`);

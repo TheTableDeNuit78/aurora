@@ -248,15 +248,8 @@ describe('« Marquer comme vu » in an episode’s « ⋯ »', () => {
         fixture.componentInstance.played.subscribe(played);
 
         expect(menuItem()?.textContent).toContain('XTREAM.MARK_WATCHED');
-        const more = fixture.nativeElement.querySelector(
-            '[data-testid="episode-more-button"]'
-        ) as HTMLButtonElement;
-        expect(more.getAttribute('aria-expanded')).toBe('true');
         menuItem()?.click();
-        fixture.detectChanges();
 
-        // Chosen, the menu closes.
-        expect(more.getAttribute('aria-expanded')).not.toBe('true');
         expect(toggled).toHaveBeenCalledTimes(1);
         expect(played).not.toHaveBeenCalled();
     });

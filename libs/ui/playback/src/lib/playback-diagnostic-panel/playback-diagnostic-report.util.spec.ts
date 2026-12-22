@@ -12,6 +12,7 @@ const issue: PlaybackDiagnostic = {
     drmSystems: ['widevine'],
     httpStatus: 403,
     nativeErrorMessage: 'secret',
+    nativeErrorType: 'secret',
     details: 'secret',
     shaka: {
         category: 'network',

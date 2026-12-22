@@ -16,6 +16,7 @@
             "!{projectRoot}/test-setup.[jt]s"
         ],
         "sharedGlobals": [
+            "{workspaceRoot}/.github/workflows/ci.yml",
             "{workspaceRoot}/.nvmrc",
             {
                 "runtime": "node --version"
@@ -136,6 +137,7 @@
             },
             "include": [
                 "apps/electron-backend/**/*",
+                "apps/remote-control-web/**/*",
                 "apps/stalker-mock-server/**/*",
                 "apps/web-backend/**/*",
                 "apps/xtream-mock-server/**/*",
@@ -162,6 +164,7 @@
                 "libs/shared/m3u-utils/**/*",
                 "libs/shared/marketing-fixtures/**/*",
                 "libs/shared/tmdb/**/*",
+                "libs/ui/remote-control/**/*",
                 "libs/ui/shared-portals/**/*",
                 "libs/workspace/dashboard/data-access/**/*",
                 "libs/workspace/dashboard/feature/**/*",

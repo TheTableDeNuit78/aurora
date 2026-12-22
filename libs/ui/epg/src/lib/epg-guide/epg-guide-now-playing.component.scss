@@ -331,7 +331,7 @@ kbd {
             }
             b {
                 border-radius: inherit;
-                background: var(--app-progress-fill, #{$accent-blue});
+                background: var(--app-guide-now-badge, #{$accent-blue});
             }
         }
         // `.actions`: at the bottom, in a row — Close as the maquette's white

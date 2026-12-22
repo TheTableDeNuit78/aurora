@@ -4,6 +4,7 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { SwUpdate } from '@angular/service-worker';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
@@ -71,6 +72,10 @@ describe('PwaService — a Stalker answer closes a passing failure toast', () =>
                 { provide: Router, useValue: { events: new Subject() } },
                 { provide: LazySnackBar, useValue: snackBar },
                 { provide: Store, useValue: { dispatch: jest.fn() } },
+                {
+                    provide: SwUpdate,
+                    useValue: { versionUpdates: new Subject<void>() },
+                },
                 {
                     provide: TranslateService,
                     useValue: { instant: jest.fn((key: string) => key) },

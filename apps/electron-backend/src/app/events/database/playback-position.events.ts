@@ -4,13 +4,22 @@
  */
 
 import { handleWorkerRequest } from './worker-events.utils';
+import { readSourceServerConfig } from '../../services/source-server-config';
 import {
     pcActivityChanged,
     pcPositionSaved,
 } from '../../services/hosted-mirror-signal';
+import type { ActivityLocalRequest } from '@iptvnator/shared/interfaces/activity-sync';
 
 /** A resume point or a watched mark: quitting waits for it (`held-writes.ts`). */
 const HELD_AT_QUIT = true;
+
+handleWorkerRequest('DB_ACTIVITY_LOCAL', (request: ActivityLocalRequest) => {
+    const selected = readSourceServerConfig();
+    if (!selected || request?.instanceId !== selected.instanceId)
+        throw new Error('Activity profile mismatch');
+    return request;
+});
 
 // T3 step 3 (Hugo, 30 Nov 2026 at 20:04: « au moment où je quitte […] ça
 // doit bien enregistrer la dernière position »): each resume point the PC
@@ -60,6 +69,15 @@ handleWorkerRequest(
 handleWorkerRequest('DB_GET_ALL_PLAYBACK_POSITIONS', (playlistId: string) => ({
     playlistId,
 }));
+
+handleWorkerRequest(
+    'DB_CLEAR_ALL_PLAYBACK_POSITIONS',
+    (playlistId: string) => ({
+        playlistId,
+    }),
+    undefined,
+    pcActivityChanged
+);
 
 handleWorkerRequest(
     'DB_CLEAR_PLAYBACK_POSITION',

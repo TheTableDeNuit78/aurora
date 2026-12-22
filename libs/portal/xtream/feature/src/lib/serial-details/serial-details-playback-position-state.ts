@@ -127,7 +127,7 @@ export class SerialDetailsPlaybackPositionState {
     }
 
     /**
-     * A position the main process reports (the TV), kept only when it is
+     * A position the main process reports (MPV, VLC), kept only when it is
      * an episode of the series the page shows, on its playlist.
      */
     updateIfShown(

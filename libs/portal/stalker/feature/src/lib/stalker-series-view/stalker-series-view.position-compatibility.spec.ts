@@ -5,7 +5,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
+import {
+    PORTAL_EXTERNAL_PLAYBACK,
+    PORTAL_PLAYBACK_POSITIONS,
+} from '@iptvnator/portal/shared/util';
 import {
     StalkerStore,
     StalkerEpisodeResolver,
@@ -276,6 +279,12 @@ describe('StalkerSeriesViewComponent position compatibility', () => {
                     },
                 },
                 {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: {
+                        activeSession: signal(null),
+                    },
+                },
+                {
                     provide: CrossPortalSimilarService,
                     useValue: {
                         isAvailable: false,
@@ -301,6 +310,7 @@ describe('StalkerSeriesViewComponent position compatibility', () => {
                     useValue: {
                         isEnabled: () => false,
                         getSeason: jest.fn(),
+                        getSeasonEpisodes: jest.fn(),
                     },
                 },
                 {
@@ -454,6 +464,7 @@ describe('StalkerSeriesViewComponent position compatibility', () => {
         ).rejects.toEqual(
             expect.objectContaining({
                 cause: clearError,
+                scopedPositionSaved: true,
             })
         );
         expect(

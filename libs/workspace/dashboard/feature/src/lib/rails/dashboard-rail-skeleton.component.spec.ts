@@ -65,6 +65,15 @@ describe('DashboardRailSkeletonComponent', () => {
         expect(cards('.rail-skeleton__line--meta')).toHaveLength(0);
     });
 
+    it('takes the artwork ratio of the rail it precedes', () => {
+        fixture.componentRef.setInput('aspectRatio', '16 / 9');
+        fixture.detectChanges();
+
+        expect(
+            cards('.rail-skeleton__art').map((art) => art.style.aspectRatio)
+        ).toEqual(SKELETON_CARDS_PER_RAIL.map(() => '16 / 9'));
+    });
+
     it('draws channel cards for a live channel rail', () => {
         fixture.componentRef.setInput('layout', 'channel');
         fixture.detectChanges();

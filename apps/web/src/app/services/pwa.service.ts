@@ -5,7 +5,13 @@ import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { catchError, firstValueFrom, Observable, throwError } from 'rxjs';
-import { DataService, isGatewayOutage } from '@iptvnator/services';
+import {
+    DataService,
+    isBackendUrl,
+    isGatewayOutage,
+    isServerAccessChallenge,
+    ServerStorageStatusService,
+} from '@iptvnator/services';
 import {
     CONNECTIVITY_GUARD_RESET,
     isHostConnectivityFastFailMessage,
@@ -15,6 +21,7 @@ import {
     STALKER_REQUEST,
     XTREAM_REQUEST,
 } from '@iptvnator/shared/interfaces';
+import { AppConfig } from '../../environments/environment';
 import type { PwaXtreamRequest } from './pwa-xtream-request';
 import {
     createPortalDebugErrorEvent,
@@ -65,6 +72,7 @@ export class PwaService extends DataService {
     private readonly snackBar = inject(LazySnackBar);
     private readonly store = inject(Store);
     private readonly translateService = inject(TranslateService);
+    private readonly serverStatus = inject(ServerStorageStatusService);
     private readonly logger = createLogger('PwaService');
     private readonly providerTargets = new ProviderTargetClient((url) =>
         firstValueFrom(
@@ -114,6 +122,10 @@ export class PwaService extends DataService {
             )
         )
         .catch(() => undefined);
+
+    getAppVersion(): string {
+        return AppConfig.version;
+    }
 
     override fetchPlaylistDefinition(
         url: string,
@@ -392,13 +404,9 @@ export class PwaService extends DataService {
         return match ? parseInt(match[1], 10) : null;
     }
 
-    async forwardXtreamRequest(
-        payload: PwaXtreamRequest,
-        signal?: AbortSignal
-    ) {
+    async forwardXtreamRequest(payload: PwaXtreamRequest, signal?: AbortSignal) {
         signal?.throwIfAborted();
-        const { forwardPwaXtreamRequest } =
-            await import('./pwa-xtream-request');
+        const { forwardPwaXtreamRequest } = await import('./pwa-xtream-request');
         return forwardPwaXtreamRequest(
             {
                 http: this.http,
@@ -643,8 +651,21 @@ export class PwaService extends DataService {
     }
 
     /**
-     * `fetch` to the backend. A PC that stops answering (no answer, or a
-     * gateway's 502/503/504) is checked again before its token goes out. A
+     * The stored server token, only while server mode runs for this
+     * backend and only for a request that goes to it: a token kept from
+     * another backend must not reach this one, nor any other host.
+     */
+    private serverAccessToken(url: string): string | null {
+        return isBackendUrl(url, this.backendUrl)
+            ? this.serverStatus.accessToken()
+            : null;
+    }
+
+    /**
+     * `fetch` to the backend with the server token, telling the server
+     * session what any backend call can show: a token changed on the
+     * server, or an outage (no answer, or a gateway's 502/503/504), after
+     * which the instance is checked before the token goes out again. A
      * timeout of this page's own is no outage: the backend may be slow.
      */
     private async backendFetch(
@@ -656,6 +677,7 @@ export class PwaService extends DataService {
             : undefined;
         if (proxy) await proxy.ensureSourceProxy(url);
         const authorization = proxy?.sourceProxyHeaders(url);
+        const token = this.serverAccessToken(url);
         let response: Response;
         try {
             response = await fetch(url, {
@@ -663,6 +685,7 @@ export class PwaService extends DataService {
                 redirect: 'error',
                 headers: {
                     ...(init.headers as Record<string, string> | undefined),
+                    ...bearer(token),
                     ...authorization,
                 },
             });
@@ -670,6 +693,7 @@ export class PwaService extends DataService {
             if (!(
                 error instanceof DOMException && error.name === 'AbortError'
             )) {
+                this.serverStatus.reportOffline();
                 proxy?.invalidateSourceVerification();
                 if (error instanceof Object)
                     (error as Record<symbol, unknown>)[PC_NO_ANSWER] = true;
@@ -682,8 +706,21 @@ export class PwaService extends DataService {
                 response.headers?.get('content-type')
             )
         ) {
+            this.serverStatus.reportOffline();
             proxy?.invalidateSourceVerification();
+        } else if (
+            response.status === 401 &&
+            isServerAccessChallenge(
+                response.status,
+                response.headers.get('WWW-Authenticate')
+            )
+        ) {
+            this.serverStatus.reportAccessDenied(token);
         }
         return response;
     }
+}
+
+function bearer(token: string | null): Record<string, string> {
+    return token ? { Authorization: `Bearer ${token}` } : {};
 }

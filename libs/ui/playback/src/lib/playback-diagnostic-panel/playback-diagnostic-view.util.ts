@@ -83,6 +83,19 @@ export function getDiagnosticDescriptionKey(
     return `${getDiagnosticTranslationBase(issue)}.DESCRIPTION`;
 }
 
+export function getDiagnosticMeta(issue: PlaybackDiagnostic): string {
+    if (issue.httpStatus !== undefined) {
+        return `HTTP ${issue.httpStatus}`;
+    }
+
+    const codecs = [...issue.videoCodecs, ...issue.audioCodecs].join(', ');
+    if (codecs) {
+        return codecs;
+    }
+
+    return issue.container || issue.mimeType || '';
+}
+
 export function getDiagnosticCodecHint(issue: PlaybackDiagnostic): string {
     return getLikelyBrowserUnsupportedCodecLabels(issue).join(', ');
 }
@@ -186,7 +199,13 @@ function formatDiagnosticErrorDetails(issue: PlaybackDiagnostic): string {
             .join(' · ');
     }
 
-    return issue.details ?? '';
+    return [
+        issue.httpStatus !== undefined ? `HTTP ${issue.httpStatus}` : '',
+        issue.nativeErrorType ?? '',
+        issue.details ?? '',
+    ]
+        .filter((value) => value.trim().length > 0)
+        .join(' · ');
 }
 
 function getDiagnosticTranslationBase(issue: PlaybackDiagnostic): string {

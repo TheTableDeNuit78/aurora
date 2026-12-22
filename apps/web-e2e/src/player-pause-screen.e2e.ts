@@ -3,7 +3,6 @@ import { createPwaMockIdentity } from './pwa-mock-state';
 import {
     interceptXtreamRequests,
     MOCK_SERVER,
-    PLAY_EPISODE_TEST_TIMEOUT_MS,
     playFirstSeriesEpisode,
     rewriteSeriesEpisodesToMp4,
     routeEpisodeClip,
@@ -71,10 +70,6 @@ test.describe('@xtream player pause screen', () => {
             request,
             account
         );
-        // Under load the journey ate the default 30 s and cut the 6 s wait
-        // for the screen below (3R-E2E-PAUSE-SCREEN-DEV-CHARGE-F2): the
-        // journey's own budget holds, whatever the machine.
-        expect(testInfo.timeout).toBe(PLAY_EPISODE_TEST_TIMEOUT_MS);
         await expect(playerView.locator('app-html-video-player')).toBeVisible({
             timeout: 15_000,
         });

@@ -14,7 +14,7 @@ import {
     getXtreamTitle,
     pickDistinctTitles,
 } from './portal-mock-fixtures';
-import { expectTextContrast } from './theme-contrast';
+import { applyTheme, expectTextContrast } from './theme-contrast';
 
 /**
  * `multisrc1` and `multisrc2` are two distinct credential pairs that share one
@@ -111,13 +111,23 @@ test.describe('VOD multi-source', () => {
                 'app-portal-inline-player .sources-chip'
             );
             await expect(trigger).toBeVisible();
-            await trigger.click();
-            await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-            await expect(trigger).toHaveCSS('border-top-left-radius', '10px');
-            await expectTextContrast(trigger.locator('.sources-chip__label'));
-            await expectTextContrast(trigger.locator('.sources-chip__count'));
-            await app.mainWindow.keyboard.press('Escape');
-            await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+            for (const theme of ['light', 'dark'] as const) {
+                await applyTheme(app.mainWindow, theme);
+                await trigger.click();
+                await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+                await expect(trigger).toHaveCSS(
+                    'border-top-left-radius',
+                    '10px'
+                );
+                await expectTextContrast(
+                    trigger.locator('.sources-chip__label')
+                );
+                await expectTextContrast(
+                    trigger.locator('.sources-chip__count')
+                );
+                await app.mainWindow.keyboard.press('Escape');
+                await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+            }
         } finally {
             await closeElectronApp(app);
         }

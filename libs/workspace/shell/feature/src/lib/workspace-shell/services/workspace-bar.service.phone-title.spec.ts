@@ -86,8 +86,6 @@ describe('WorkspaceBarService on a phone held upright', () => {
                         railContext: signal(XTREAM),
                         showDashboard: signal(true),
                         noAccount: signal(false),
-                        barOrder: signal(undefined),
-                        restoresLastView: signal(false),
                         primaryContextLinks: signal([]),
                         secondaryContextLinks: signal([]),
                     },

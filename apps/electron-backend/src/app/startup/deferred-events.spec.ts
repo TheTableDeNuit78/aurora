@@ -52,6 +52,9 @@ jest.mock('../events/player.events', () => mockEvents('bootstrapPlayerEvents'));
 jest.mock('../events/playlist.events', () =>
     mockEvents('bootstrapPlaylistEvents')
 );
+jest.mock('../events/remote-control.events', () =>
+    mockEvents('bootstrapRemoteControlEvents')
+);
 jest.mock('../events/settings.events', () =>
     mockEvents('bootstrapSettingsEvents')
 );
@@ -87,9 +90,14 @@ jest.mock('../services/database-worker-client', () => ({
 jest.mock('../services/held-writes', () => ({
     settleHeldWrites: jest.fn(() => null),
 }));
+jest.mock('./login-shell-path', () => ({ scheduleDeferredFixPath: jest.fn() }));
 jest.mock('../services/hosted-server.service', () => ({
     connectHostedTv: jest.fn(),
     hostedTvStatusChanged: jest.fn(),
+    stopHostedServerForRestart: jest.fn(),
+}));
+jest.mock('../events/source-sync.events', () => ({
+    registerSourceSyncEvents: jest.fn(),
 }));
 jest.mock('../events/firebase-backup.events', () => ({
     registerFirebaseBackupEvents: jest.fn(),
@@ -103,9 +111,6 @@ jest.mock('../events/firebase-backup.events', () => ({
 jest.mock('../events/firebase-backup-lists.events', () => ({
     registerFirebaseBackupListsEvents: jest.fn(),
 }));
-jest.mock('../services/waited-arrival-notices', () => ({
-    registerWaitedArrivalNotices: jest.fn(),
-}));
 jest.mock('../services/french-audio-listening.instance', () => ({
     startFrenchAudioListening: jest.fn(),
     stopFrenchAudioListening: jest.fn(),
@@ -114,27 +119,16 @@ jest.mock('../services/series-backdrop-fill.instance', () => ({
     startSeriesBackdropFill: jest.fn(),
     stopSeriesBackdropFill: jest.fn(),
 }));
-jest.mock('../services/database-set-aside-notice', () => ({
-    announceDatabaseSetAside: jest.fn(),
-    explainDatabaseNotKept: jest.fn(async () => false),
-    installTooRecentDatabaseQuestion: jest.fn(),
-    isTooRecentDatabaseQuit: jest.fn(() => false),
-}));
-jest.mock('../services/database-damage-check', () => ({
-    announceDatabaseRebuilt: jest.fn(),
-    installDatabaseCheckBeforeOpen: jest.fn(),
-    scheduleWeeklyDatabaseCheck: jest.fn(),
-}));
 
 describe('deferred startup without automatic updates', () => {
-    // The mocked modules live for the whole file: each case counts its own
-    // calls, whatever case ran before (shuffled order,
-    // 3O-MELANGE-15-SUITES-DEPENDENT-ORDRE-F2).
-    beforeEach(() => jest.clearAllMocks());
     it('never loads the updater, and still registers every other group', () => {
         // eslint-disable-next-line @typescript-eslint/no-require-imports
         const deferred = require('./deferred-events');
-        const handed = deferred.bootstrapDeferredEvents();
+        const handles = deferred.bootstrapDeferredEvents({
+            appVersion: '0.25.0',
+            windowCloseGuard: {},
+            closeToTray: null,
+        });
 
         const { existsSync, readFileSync } = require('node:fs');
         const { resolve } = require('node:path');
@@ -150,38 +144,17 @@ describe('deferred startup without automatic updates', () => {
             .replace(/\/\*[\s\S]*?\*\//g, '')
             .replace(/\/\/.*$/gm, '');
         expect(code).not.toMatch(/electron-updater|app-?update/i);
-        // Nothing in, nothing out: its context's only reader and its only
-        // handle were the updater, and Aurora shows no app version
-        // (3R-CODE-MORT-VERSION-APP-F1).
-        expect(deferred.bootstrapDeferredEvents).toHaveLength(0);
-        expect(handed).toBeUndefined();
+        expect(handles).toEqual({});
         for (const [path, name] of [
             ['../events/electron.events', 'bootstrapElectronEvents'],
             ['../events/settings.events', 'bootstrapSettingsEvents'],
             ['../events/database.events', 'bootstrapDatabaseEvents'],
             ['../events/epg.events', 'bootstrapEpgEvents'],
+            ['../events/remote-control.events', 'bootstrapRemoteControlEvents'],
         ]) {
             // eslint-disable-next-line @typescript-eslint/no-require-imports
             expect(require(path).default[name]).toHaveBeenCalledTimes(1);
         }
-    });
-
-    it('registers Windows’ notice of the waited titles on the live main window (4-15-B)', () => {
-        const deferred = require('./deferred-events');
-        const {
-            registerWaitedArrivalNotices,
-        } = require('../services/waited-arrival-notices');
-        const App = require('../app').default;
-        registerWaitedArrivalNotices.mockClear();
-
-        deferred.bootstrapDeferredEvents();
-
-        expect(registerWaitedArrivalNotices).toHaveBeenCalledTimes(1);
-        const [getWindow] = registerWaitedArrivalNotices.mock.calls[0];
-        // Read at each notice, not at startup: macOS can rebuild the window.
-        App.mainWindow = { id: 'rebuilt' };
-        expect(getWindow()).toEqual({ id: 'rebuilt' });
-        delete App.mainWindow;
     });
 
     it('starts the database worker while the window loads, once, before the database is initialised', async () => {
@@ -193,7 +166,11 @@ describe('deferred startup without automatic updates', () => {
         databaseWorkerClient.prewarm.mockClear();
         initDatabase.mockClear();
 
-        deferred.bootstrapDeferredEvents();
+        deferred.bootstrapDeferredEvents({
+            appVersion: '0.25.0',
+            windowCloseGuard: {},
+            closeToTray: null,
+        });
         expect(databaseWorkerClient.prewarm).toHaveBeenCalledTimes(1);
         expect(initDatabase).not.toHaveBeenCalled();
         // After the settings are restored: the worker is seeded with the
@@ -215,7 +192,11 @@ describe('deferred startup without automatic updates', () => {
         const relay = require('../events/audio-relay.events');
         relay.registerAudioRelayEvents.mockClear();
 
-        deferred.bootstrapDeferredEvents();
+        deferred.bootstrapDeferredEvents({
+            appVersion: '0.25.0',
+            windowCloseGuard: {},
+            closeToTray: null,
+        });
         expect(relay.registerAudioRelayEvents).toHaveBeenCalledTimes(1);
         expect(relay.shutdownAudioRelay).not.toHaveBeenCalled();
 
@@ -233,7 +214,11 @@ describe('deferred startup without automatic updates', () => {
         cast.shutdownCast.mockClear();
         databaseWorkerClient.shutdown.mockClear();
 
-        deferred.bootstrapDeferredEvents();
+        deferred.bootstrapDeferredEvents({
+            appVersion: '0.25.0',
+            windowCloseGuard: {},
+            closeToTray: null,
+        });
         expect(cast.registerCastEvents).toHaveBeenCalledTimes(1);
         expect(cast.shutdownCast).not.toHaveBeenCalled();
 
@@ -258,7 +243,11 @@ describe('deferred startup without automatic updates', () => {
         cast.onCastStatus.mockClear();
         hosted.connectHostedTv.mockClear();
 
-        deferred.bootstrapDeferredEvents();
+        deferred.bootstrapDeferredEvents({
+            appVersion: '0.25.0',
+            windowCloseGuard: {},
+            closeToTray: null,
+        });
         // The same service as the PC's « Sur la télé » button: the same TVs,
         // the same address checks, the same saved positions.
         expect(hosted.connectHostedTv).toHaveBeenCalledTimes(1);
@@ -398,171 +387,12 @@ describe('deferred startup without automatic updates', () => {
         );
     });
 
-    it('says a base set aside at this open, once the base is open (4-24)', async () => {
-        const deferred = require('./deferred-events');
-        const notice = require('../services/database-set-aside-notice');
-        const { initDatabase } = require('../database/connection');
-        notice.announceDatabaseSetAside.mockClear();
-        initDatabase.mockClear();
-
-        await deferred.finishStartupAfterFirstLoad();
-        expect(notice.announceDatabaseSetAside).toHaveBeenCalledTimes(1);
-        expect(
-            notice.announceDatabaseSetAside.mock.invocationCallOrder[0]
-        ).toBeGreaterThan(initDatabase.mock.invocationCallOrder[0]);
-    });
-
-    it('a base that could not be kept: its box, and nothing else starts on it (4-24)', async () => {
-        const deferred = require('./deferred-events');
-        const notice = require('../services/database-set-aside-notice');
-        const { initDatabase } = require('../database/connection');
-        const listening = require('../services/french-audio-listening.instance');
-        const backup = require('../events/firebase-backup.events');
-        const notKept = new Error('not kept');
-        initDatabase.mockRejectedValueOnce(notKept);
-        notice.explainDatabaseNotKept.mockResolvedValueOnce(true);
-        notice.announceDatabaseSetAside.mockClear();
-        listening.startFrenchAudioListening.mockClear();
-        backup.startFirebaseBackup.mockClear();
-
-        await expect(
-            deferred.finishStartupAfterFirstLoad()
-        ).resolves.toBeUndefined();
-        expect(notice.explainDatabaseNotKept).toHaveBeenLastCalledWith(notKept);
-        expect(notice.announceDatabaseSetAside).not.toHaveBeenCalled();
-        expect(listening.startFrenchAudioListening).not.toHaveBeenCalled();
-        expect(backup.startFirebaseBackup).not.toHaveBeenCalled();
-    });
-
-    it('any other error of the open rises as before (4-24)', async () => {
-        const deferred = require('./deferred-events');
-        const notice = require('../services/database-set-aside-notice');
-        const { initDatabase } = require('../database/connection');
-        const busy = Object.assign(new Error('database is locked'), {
-            code: 'SQLITE_BUSY',
-        });
-        initDatabase.mockRejectedValueOnce(busy);
-        notice.announceDatabaseSetAside.mockClear();
-
-        await expect(deferred.finishStartupAfterFirstLoad()).rejects.toBe(busy);
-        expect(notice.explainDatabaseNotKept).toHaveBeenLastCalledWith(busy);
-        expect(notice.isTooRecentDatabaseQuit).toHaveBeenLastCalledWith(busy);
-        expect(notice.announceDatabaseSetAside).not.toHaveBeenCalled();
-    });
-
-    it('asks about a base of a newer Aurora before any database handler can open it (4-24 b)', () => {
-        const deferred = require('./deferred-events');
-        const notice = require('../services/database-set-aside-notice');
-        const databaseEvents = require('../events/database.events').default;
-        const epgEvents = require('../events/epg.events').default;
-        notice.installTooRecentDatabaseQuestion.mockClear();
-        databaseEvents.bootstrapDatabaseEvents.mockClear();
-        epgEvents.bootstrapEpgEvents.mockClear();
-
-        deferred.bootstrapDeferredEvents();
-        expect(notice.installTooRecentDatabaseQuestion).toHaveBeenCalledTimes(
-            1
-        );
-        const installed =
-            notice.installTooRecentDatabaseQuestion.mock.invocationCallOrder[0];
-        expect(installed).toBeLessThan(
-            databaseEvents.bootstrapDatabaseEvents.mock.invocationCallOrder[0]
-        );
-        expect(installed).toBeLessThan(
-            epgEvents.bootstrapEpgEvents.mock.invocationCallOrder[0]
-        );
-    });
-
-    it('checks a base marked damaged before any database handler can open it (4-24 c)', () => {
-        const deferred = require('./deferred-events');
-        const notice = require('../services/database-set-aside-notice');
-        const check = require('../services/database-damage-check');
-        const databaseEvents = require('../events/database.events').default;
-        const epgEvents = require('../events/epg.events').default;
-        notice.installTooRecentDatabaseQuestion.mockClear();
-        check.installDatabaseCheckBeforeOpen.mockClear();
-        databaseEvents.bootstrapDatabaseEvents.mockClear();
-        epgEvents.bootstrapEpgEvents.mockClear();
-
-        deferred.bootstrapDeferredEvents();
-        expect(check.installDatabaseCheckBeforeOpen).toHaveBeenCalledTimes(1);
-        const installed =
-            check.installDatabaseCheckBeforeOpen.mock.invocationCallOrder[0];
-        expect(installed).toBeLessThan(
-            databaseEvents.bootstrapDatabaseEvents.mock.invocationCallOrder[0]
-        );
-        expect(installed).toBeLessThan(
-            epgEvents.bootstrapEpgEvents.mock.invocationCallOrder[0]
-        );
-    });
-
-    it('says a base rebuilt at this open once it is open, and plans the weekly check after the downloads (4-24 c)', async () => {
-        const deferred = require('./deferred-events');
-        const check = require('../services/database-damage-check');
-        const { initDatabase } = require('../database/connection');
-        const downloads = require('../events/database/downloads.events');
-        check.announceDatabaseRebuilt.mockClear();
-        check.scheduleWeeklyDatabaseCheck.mockClear();
-        initDatabase.mockClear();
-        downloads.resetStaleDownloads.mockClear();
-
-        await deferred.finishStartupAfterFirstLoad();
-        expect(check.announceDatabaseRebuilt).toHaveBeenCalledTimes(1);
-        expect(
-            check.announceDatabaseRebuilt.mock.invocationCallOrder[0]
-        ).toBeGreaterThan(initDatabase.mock.invocationCallOrder[0]);
-        expect(check.scheduleWeeklyDatabaseCheck).toHaveBeenCalledTimes(1);
-        expect(
-            check.scheduleWeeklyDatabaseCheck.mock.invocationCallOrder[0]
-        ).toBeGreaterThan(
-            downloads.resetStaleDownloads.mock.invocationCallOrder[0]
-        );
-    });
-
-    it('a base that could not be opened: no rebuilt box, no weekly check (4-24 c)', async () => {
-        const deferred = require('./deferred-events');
-        const notice = require('../services/database-set-aside-notice');
-        const check = require('../services/database-damage-check');
-        const { initDatabase } = require('../database/connection');
-        initDatabase.mockRejectedValueOnce(new Error('not kept'));
-        notice.explainDatabaseNotKept.mockResolvedValueOnce(true);
-        check.announceDatabaseRebuilt.mockClear();
-        check.scheduleWeeklyDatabaseCheck.mockClear();
-
-        await deferred.finishStartupAfterFirstLoad();
-        expect(check.announceDatabaseRebuilt).not.toHaveBeenCalled();
-        expect(check.scheduleWeeklyDatabaseCheck).not.toHaveBeenCalled();
-    });
-
-    it('a base of a newer Aurora and Quit chosen: nothing starts on it, nothing rises (4-24 b)', async () => {
-        const deferred = require('./deferred-events');
-        const notice = require('../services/database-set-aside-notice');
-        const { initDatabase } = require('../database/connection');
-        const listening = require('../services/french-audio-listening.instance');
-        const backup = require('../events/firebase-backup.events');
-        const tooRecent = new Error('newer generation');
-        initDatabase.mockRejectedValueOnce(tooRecent);
-        notice.isTooRecentDatabaseQuit.mockReturnValueOnce(true);
-        notice.announceDatabaseSetAside.mockClear();
-        listening.startFrenchAudioListening.mockClear();
-        backup.startFirebaseBackup.mockClear();
-
-        await expect(
-            deferred.finishStartupAfterFirstLoad()
-        ).resolves.toBeUndefined();
-        expect(notice.isTooRecentDatabaseQuit).toHaveBeenLastCalledWith(
-            tooRecent
-        );
-        expect(notice.announceDatabaseSetAside).not.toHaveBeenCalled();
-        expect(listening.startFrenchAudioListening).not.toHaveBeenCalled();
-        expect(backup.startFirebaseBackup).not.toHaveBeenCalled();
-    });
-
-    it('the Firebase backup (3R-FIREBASE): its commands at once, its start last, its last send after the local waits, and the teardown stops it before the database worker goes', async () => {
+    it('the Firebase backup (3R-FIREBASE): its commands at once, its start last, its last send after the local waits, and a server restart leaves it running', async () => {
         const deferred = require('./deferred-events');
         const backup = require('../events/firebase-backup.events');
         const fill = require('../services/series-backdrop-fill.instance');
         const { initDatabase } = require('../database/connection');
+        const sync = require('../events/source-sync.events');
         const held = require('../services/held-writes');
         for (const mock of [
             backup.registerFirebaseBackupEvents,
@@ -571,11 +401,16 @@ describe('deferred startup without automatic updates', () => {
             backup.withFirebaseBackupBeforeQuit,
             fill.startSeriesBackdropFill,
             initDatabase,
+            sync.registerSourceSyncEvents,
         ])
             mock.mockClear();
 
         // The commands of Settings → Backup exist with the window; nothing starts.
-        deferred.bootstrapDeferredEvents();
+        deferred.bootstrapDeferredEvents({
+            appVersion: '0.25.0',
+            windowCloseGuard: {},
+            closeToTray: null,
+        });
         expect(backup.registerFirebaseBackupEvents).toHaveBeenCalledTimes(1);
         expect(backup.startFirebaseBackup).not.toHaveBeenCalled();
 
@@ -605,21 +440,10 @@ describe('deferred startup without automatic updates', () => {
             null
         );
 
-        // Nothing above stopped it: the last send still has to leave.
-        expect(backup.stopFirebaseBackup).not.toHaveBeenCalled();
-
-        // The quit's teardown: stopped first, then the worker.
-        const {
-            databaseWorkerClient,
-        } = require('../services/database-worker-client');
-        databaseWorkerClient.shutdown.mockClear();
+        // The phone's server restarts (source sync): the backup keeps running.
+        const restart = sync.registerSourceSyncEvents.mock.calls[0][0];
+        await restart();
         deferred.shutdownDeferredServices();
-        expect(backup.stopFirebaseBackup).toHaveBeenCalledTimes(1);
-        expect(databaseWorkerClient.shutdown).toHaveBeenCalledTimes(1);
-        expect(
-            backup.stopFirebaseBackup.mock.invocationCallOrder[0]
-        ).toBeLessThan(
-            databaseWorkerClient.shutdown.mock.invocationCallOrder[0]
-        );
+        expect(backup.stopFirebaseBackup).not.toHaveBeenCalled();
     });
 });

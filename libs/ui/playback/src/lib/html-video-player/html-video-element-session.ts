@@ -34,11 +34,6 @@ export interface HtmlVideoElementSessionConfig {
      * was cut short of the film and restarts where it was — not the end.
      */
     restartCutStream?: () => boolean;
-    /**
-     * 3R-VERSIONS-CHAINE-VIDE-TS-F4: the source's server answered and closed
-     * without a picture (`HtmlVideoMpegTs.answeredEmpty`).
-     */
-    sourceAnsweredEmpty?: () => boolean;
 }
 
 /**
@@ -120,10 +115,7 @@ export class HtmlVideoElementSession {
                     url,
                     player: InlinePlaybackPlayer.Html5,
                 }),
-                {
-                    sourceReadBefore: wasSourceRead(url),
-                    sourceAnsweredEmpty: this.config.sourceAnsweredEmpty?.(),
-                }
+                { sourceReadBefore: wasSourceRead(url) }
             )
         );
     };

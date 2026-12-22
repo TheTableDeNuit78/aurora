@@ -24,24 +24,30 @@ import {
 // lecteur-mkv/guet.txt), and the player blamed the file. A title that fails
 // before its first picture is asked again by the host (C425 B): a server that
 // lets no connection in is the cause, and the player says so — never the
-// file, never MPV or VLC, which would get nothing more.
+// file, never MPV or VLC, which would get nothing more — and the title gets
+// no ⚠ (the provider is down, not the title).
 // ---------------------------------------------------------------------------
 
 /**
  * 3R-DELAI-INJOIGNABLE-11S-F4 (the 4th window, 10 Dec 2026): from the click
- * on « Lire » to the provider's word. The failed title's ask once waited 10 s
- * after a start — the word at 10.06 s in the exe (3 runs), the player's
- * failure at 0.2 s. Well below that, with room for a loaded machine and
+ * on « Lire » to the provider's word. The failed title's ask waited for the
+ * hold « Compte plein » keeps 10 s after a start — the word at 10.06 s in the
+ * exe (3 runs), the player's failure at 0.2 s —; a start whose player failed
+ * now lets it go. Well below that hold, with room for a loaded machine and
  * Playwright's polling.
  */
 const PROVIDER_WORD_WITHIN_MS = 6_000;
 
-/**
- * 3R-FICHE-FOURNISSEUR-FIGE-60-S-F5: from the toast to the sheet's own line,
- * both from one failure. 30 s before (69 runs, 59,989 to 60,470 ms after the
- * click, the toast at 30 s); well below that, with room for a loaded machine.
- */
-const SHEET_WORD_AFTER_TOAST_MS = 10_000;
+/** How many titles the app has listed as muted, all accounts together. */
+const mutedListed = () =>
+    Object.keys(localStorage)
+        .filter((key) => key.startsWith('aurora-muted-titles-'))
+        .map(
+            (key) =>
+                (JSON.parse(localStorage.getItem(key) ?? '[]') as unknown[])
+                    .length
+        )
+        .reduce((sum, length) => sum + length, 0);
 
 /**
  * The provider: the mock Xtream server behind a port of its own, which
@@ -221,7 +227,7 @@ async function copiedDiagnostic(page: Page, banner: Locator) {
 }
 
 test.describe('Aurora: a provider down — no connection, or its page in the video’s place (3R-PC-REPRENDRE-CONTENEUR-F5)', () => {
-    test('« Lire » fails, the player says the provider is not answering — never the file, MPV or VLC', async ({
+    test('« Lire » fails, the player says the provider is not answering — never the file, MPV or VLC — and no ⚠', async ({
         dataDir,
         request: api,
     }) => {
@@ -290,6 +296,8 @@ test.describe('Aurora: a provider down — no connection, or its page in the vid
             await expect(banner.getByTestId('playback-codec-hint')).toHaveCount(
                 0
             );
+            // The provider is down, not the title: no ⚠.
+            expect(await page.evaluate(mutedListed)).toBe(0);
             // 3R-DIAG-SANS-CAUSE-F5: the copy says the loading failed at its
             // start, and the server let no connection in.
             expect(await copiedDiagnostic(page, banner)).toMatchObject({
@@ -587,16 +595,13 @@ test.describe('Aurora: a provider down — no connection, or its page in the vid
             // Axios' own 30 s, then the toast.
             await expect(toast).toBeVisible({ timeout: 90_000 });
             const toastMs = Date.now() - clickedAt;
-            // The sheet says why, from the same failure (detail-failure-cause.ts)
-            // and with it: the sheet asked ahead by the press fails for the
-            // opening too. It asked for 30 s more in grey, its line at 60 s
-            // (3R-FICHE-FOURNISSEUR-FIGE-60-S-F5).
+            // The sheet says why, from the same failure (detail-failure-cause.ts).
             // `data-testid`, as the sheet writes it: getByTestId reads this
             // suite's `data-test-id` (playwright.config.ts) and found nothing.
             await expect(
                 page.locator('[data-testid="vod-detail-failure-text"]')
             ).toContainText('Your provider is not answering', {
-                timeout: SHEET_WORD_AFTER_TOAST_MS,
+                timeout: 60_000,
             });
             const sheetLineMs = Date.now() - clickedAt;
             await expect(toast).toHaveCount(0, { timeout: 30_000 });
@@ -698,7 +703,7 @@ test.describe('Aurora: a provider down — no connection, or its page in the vid
     // Back at 03:59, the provider answered its page in every video's place:
     // the player said « ce fichier n'a pas pu être ouvert ». No picture, no
     // sound — the provider sends nothing for it (C425 B), and says so.
-    test('its page « FAILED TO CONNECT » in the film’s place: the player says the provider sends nothing', async ({
+    test('its page « FAILED TO CONNECT » in the film’s place: the provider sends nothing, and the card gets its ⚠', async ({
         dataDir,
         request: api,
     }) => {
@@ -724,6 +729,7 @@ test.describe('Aurora: a provider down — no connection, or its page in the vid
             await expect(page.locator('button.play-btn').first()).toBeVisible({
                 timeout: 30_000,
             });
+            expect(await page.evaluate(mutedListed)).toBe(0);
 
             provider.failStreams();
             await page.locator('button.play-btn').first().click();
@@ -742,6 +748,9 @@ test.describe('Aurora: a provider down — no connection, or its page in the vid
             expect(await said(banner)).not.toMatch(
                 /container|could not be opened|MPV|VLC|IINA/i
             );
+            await expect
+                .poll(() => page.evaluate(mutedListed), { timeout: 30_000 })
+                .toBe(1);
             // 3R-DIAG-SANS-CAUSE-F5: the copy says what the server answered —
             // « 200 », not a byte of video (his provider at 04:13).
             expect(await copiedDiagnostic(page, banner)).toMatchObject({

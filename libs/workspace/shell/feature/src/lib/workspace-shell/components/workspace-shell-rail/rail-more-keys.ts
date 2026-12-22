@@ -38,12 +38,15 @@ export function moreEntryTarget(
 
 /**
  * The panel's entries the keyboard can reach, in their order: its screens
- * and pages (a greyed screen has no link and is skipped, as Tab skips it).
+ * and pages (a greyed screen has no link and is skipped, as Tab skips it),
+ * then the keyboard list's button — the old Aurora's arrows only knew its
+ * links, so its last entry was out of their reach.
  */
 export function moreEntries(panel: HTMLElement): HTMLElement[] {
     return Array.from(
         panel.querySelectorAll<HTMLElement>(
-            'a.rail-more-link[href]:not([aria-disabled="true"])'
+            'a.rail-more-link[href]:not([aria-disabled="true"]),' +
+                ' button.rail-more-link:not([disabled])'
         )
     );
 }

@@ -27,18 +27,14 @@ export type DashboardHeroActionData = Pick<
 /**
  * Resume slides keep the hero's resume handoff (a saved series episode
  * auto-plays) and offer "Details" as the detail-only way in; discovery
- * and fallback slides open the detail page. The title of every film or
- * series opens that page too, with the state that never plays.
+ * and fallback slides open the detail page.
  */
 export function dashboardHeroActionsFor(
     data: DashboardHeroActionData,
     source: DashboardHeroSource,
     position: PlaybackPositionData | null,
     watchKind: 'live' | 'movie' | 'series'
-): Pick<
-    DashboardHeroSlide,
-    'primaryAction' | 'secondaryAction' | 'detailLink'
-> {
+): Pick<DashboardHeroSlide, 'primaryAction' | 'secondaryAction'> {
     // The old showcase's buttons (Hugo's choice C51 A): a film plays, a
     // series opens on its episodes. A detail page that cannot play on
     // arrival (Stalker, M3U) keeps "Details": the button never promises
@@ -55,24 +51,22 @@ export function dashboardHeroActionsFor(
     // No channel is featured any more (Hugo, 17 Nov 2026 at 20:22: « dans
     // la vitrine que des films et serie pas de direct »).
     switch (source.kind) {
-        case 'favorite': {
-            const link = data.getGlobalFavoriteLink(source.item);
-            const state = data.getGlobalFavoriteNavigationState(source.item);
+        case 'favorite':
             return {
-                primaryAction: titleAction(link, state),
+                primaryAction: titleAction(
+                    data.getGlobalFavoriteLink(source.item),
+                    data.getGlobalFavoriteNavigationState(source.item)
+                ),
                 secondaryAction: null,
-                detailLink: { link, state },
             };
-        }
-        case 'added': {
-            const link = data.getRecentlyAddedLink(source.item);
-            const state = data.getRecentlyAddedNavigationState(source.item);
+        case 'added':
             return {
-                primaryAction: titleAction(link, state),
+                primaryAction: titleAction(
+                    data.getRecentlyAddedLink(source.item),
+                    data.getRecentlyAddedNavigationState(source.item)
+                ),
                 secondaryAction: null,
-                detailLink: { link, state },
             };
-        }
         case 'continue':
         case 'recent': {
             const item = source.item;
@@ -82,18 +76,17 @@ export function dashboardHeroActionsFor(
                 return {
                     primaryAction: watchLiveAction(link, state),
                     secondaryAction: null,
-                    detailLink: null,
                 };
             }
-            const detailState = data.getRecentItemDetailNavigationState(item);
-            const detailLink = { link, state: detailState };
             // The fallback row can be a finished title (the resume
             // candidates skip those): nothing to continue, open details.
             if (source.kind === 'recent') {
                 return {
-                    primaryAction: titleAction(link, detailState),
+                    primaryAction: titleAction(
+                        link,
+                        data.getRecentItemDetailNavigationState(item)
+                    ),
                     secondaryAction: null,
-                    detailLink,
                 };
             }
             const canResume = data.getRecentItemResumeNavigation(item) !== null;
@@ -108,11 +101,13 @@ export function dashboardHeroActionsFor(
                 },
                 secondaryAction: canResume
                     ? {
-                          ...detailsAction(link, detailState),
+                          ...detailsAction(
+                              link,
+                              data.getRecentItemDetailNavigationState(item)
+                          ),
                           testId: 'dashboard-hero-secondary-action',
                       }
                     : null,
-                detailLink,
             };
         }
     }

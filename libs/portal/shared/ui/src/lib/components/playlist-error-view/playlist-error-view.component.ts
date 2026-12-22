@@ -4,6 +4,7 @@ import {
     input,
     ChangeDetectionStrategy,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -23,19 +24,12 @@ import {
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
 
-/**
- * The empty or failed pane of a list (C531, RELEVE.md § E n° 3): the old
- * app's `Empty` and `ErrorState` (`_empty-state.scss`) — an icon by kind
- * (`warning` for a failure, `search` for an empty list or a search that
- * finds nothing) in place of IPTVnator's two drawings, the words, the old
- * `.btn` for the actions.
- */
 @Component({
     selector: 'app-playlist-error-view',
     templateUrl: './playlist-error-view.component.html',
     styleUrls: ['./playlist-error-view.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIconModule, RouterLink, TranslateModule],
+    imports: [MatButtonModule, MatIconModule, RouterLink, TranslateModule],
 })
 export class PlaylistErrorViewComponent {
     private dialog = inject(MatDialog);

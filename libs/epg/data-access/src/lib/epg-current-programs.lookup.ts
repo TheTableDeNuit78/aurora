@@ -231,9 +231,9 @@ export class EpgCurrentProgramsLookup {
         // Fallback for older preload bundles without the batch endpoint.
         // Deliberately the unscoped per-channel lookup: everything reaching
         // here wants the source-less pool — either nothing declared a scope,
-        // or this is the any-source retry after the scoped pass. A Settings
-        // scope put back on would make the retry re-ask the question the
-        // scoped pass answered.
+        // or this is the any-source retry after the scoped pass. The public
+        // `getCurrentProgramForChannel` would put the Settings scope back on
+        // and make the retry re-ask the question the scoped pass answered.
         const fetchObservables = channelsToFetch.map((channelId) =>
             this.single.unscoped(channelId).pipe(
                 this.ctx.guard(),

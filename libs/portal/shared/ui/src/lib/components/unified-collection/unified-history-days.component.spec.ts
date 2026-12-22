@@ -15,12 +15,10 @@ import {
 } from './unified-history-days.component';
 import {
     historyRemainingLabel,
+    historyRowProgress,
     historyRowState,
     indexHistoryPositions,
 } from './unified-history-resume';
-
-const historyRowProgress = (...args: Parameters<typeof historyRowState>) =>
-    historyRowState(...args)?.percent ?? null;
 
 function row(
     name: string,
@@ -190,30 +188,14 @@ describe('UnifiedHistoryDaysComponent', () => {
     });
 
     it('filters by name as IPTVnator’s grid did (foldSearchText)', () => {
-        // Case folded, and « é » typed matches « e » + U+0301 stored.
+        // Case folded, and « é » typed matches « e » + U+0301 stored; the
+        // fold stays accent-sensitive on purpose (search-text-fold.util.ts).
         const host = render({
             items: [row('AMÉLIE', 'movie', PAST), row('Alien', 'movie', PAST)],
             searchTerm: ' amélie ',
         });
 
         expect(texts(host, '.hist-title')).toEqual(['AMÉLIE']);
-    });
-
-    // 3R-FILTRES-SANS-ACCENTS-F5 — Hugo, 9 Dec 2026 at 14:30: « si je mets
-    // pas d'accent ou de ' … il ne trouve pas le film ou serie ».
-    it('finds a name typed without its accents or its apostrophe', () => {
-        const items = [
-            row('AMÉLIE', 'movie', PAST),
-            row('À L’HOMME QUI RIT', 'movie', PAST),
-            row('Alien', 'movie', PAST),
-        ];
-
-        expect(
-            texts(render({ items, searchTerm: 'amelie' }), '.hist-title')
-        ).toEqual(['AMÉLIE']);
-        expect(
-            texts(render({ items, searchTerm: 'a lhomme' }), '.hist-title')
-        ).toEqual(['À L’HOMME QUI RIT']);
     });
 
     it('says the history is empty in the old app’s words, with no button', () => {

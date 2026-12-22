@@ -103,40 +103,6 @@ describe('DashboardProviderStatusService (4-2)', () => {
         expect(problem('off')).toBe('inactive');
     });
 
-    it('reads the end date in the same answer, none when the provider gives none', async () => {
-        getAccountInfo.mockImplementation(({ serverUrl }) =>
-            serverUrl === 'http://down.example'
-                ? Promise.reject(new Error('Bad Gateway (ECONNREFUSED)'))
-                : Promise.resolve(
-                      serverUrl === 'http://dated.example'
-                          ? {
-                                user_info: {
-                                    auth: 1,
-                                    status: 'Active',
-                                    exp_date: '4102444800',
-                                },
-                            }
-                          : ACTIVE
-                  )
-        );
-
-        await service.check([xtream('dated'), xtream('free'), xtream('down')]);
-
-        const end = (id: string) =>
-            service.verdicts().get(id)?.expiresAtSeconds;
-        expect(end('dated')).toBe(4_102_444_800);
-        expect(end('free')).toBeNull();
-        expect(end('down')).toBeNull();
-        expect(getAccountInfo).toHaveBeenCalledTimes(3);
-    });
-
-    it('keeps every « Masquer » of the run, beyond the page', () => {
-        expect(service.hiddenEnds().size).toBe(0);
-        service.hideEnd('a|1|4');
-        service.hideEnd('b|2|5');
-        expect([...service.hiddenEnds()]).toEqual(['a|1|4', 'b|2|5']);
-    });
-
     it('asks nothing again within 30 s, and again after them', async () => {
         const account = xtream('a');
         await service.check([account]);

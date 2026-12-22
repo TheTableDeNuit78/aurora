@@ -5,7 +5,7 @@ import { resolve } from 'path';
 /**
  * Aurora's logo everywhere the app shows one (Hugo, 16 Nov 2026: « pareil
  * pour le logo […] quand il sera sur le bureau et dans en mode réduit »):
- * the installer (icon.png), the size set, the window and
+ * the installers (icon.png, favicon.icns, the Linux size set), the window and
  * the notification area (favicon.ico), the web app and the About card.
  * github-light.png and twitter-light.png are social-network glyphs, not a logo.
  */
@@ -45,7 +45,7 @@ describe('Aurora icons', () => {
         const logos = readdirSync(icons).filter(
             (file) => !SOCIAL_GLYPHS.includes(file)
         );
-        expect(logos.length).toBe(17);
+        expect(logos.length).toBe(18);
         expect(
             logos.filter((file) => IPTVNATOR_SHA256.has(sha256(read(file))))
         ).toEqual([]);
@@ -90,9 +90,9 @@ describe('Aurora icons', () => {
         expect(sizes).toEqual([16, 24, 32, 48, 64, 128, 256]);
     });
 
-    it('ships no macOS icon bundle: Aurora is built for Windows only (C571)', () => {
-        expect(
-            readdirSync(icons).filter((file) => file.endsWith('.icns'))
-        ).toEqual([]);
+    it('gives macOS an icns bundle', () => {
+        expect(read('favicon.icns').subarray(0, 4).toString('latin1')).toBe(
+            'icns'
+        );
     });
 });

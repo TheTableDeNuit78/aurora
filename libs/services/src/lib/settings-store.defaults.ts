@@ -1,13 +1,14 @@
 import {
-    BAR_SCREEN_DEFAULT_ORDER,
     DEFAULT_APP_LANGUAGE,
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
+    DEFAULT_THEME,
     DEFAULT_TMDB_SETTINGS,
     normalizeAppLanguage,
-    normalizeBarOrder,
+    normalizeAppUpdateChannel,
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
     normalizePreferredTrackLanguage,
+    normalizeTheme,
     normalizeStartupWindowMode,
     normalizeXtreamUpdatePeriod,
     Settings,
@@ -25,6 +26,7 @@ export const DEFAULT_SETTINGS = {
     // C316 b: the HTML5 player, the only one the sound relay serves.
     player: VideoPlayer.Html5Player,
     webPlayerSharedControls: true,
+    playerAmbientMode: false,
     detailTrailerBackdrop: false,
     seriesAutoplay: true,
     playerUpNextRail: true,
@@ -42,7 +44,12 @@ export const DEFAULT_SETTINGS = {
     showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
+    updateChannel: 'stable',
     stripCountryPrefix: false,
+    // Aurora's own look (`DEFAULT_THEME`, Hugo's go of 17 Nov 2026).
+    theme: DEFAULT_THEME,
+    remoteControl: false,
+    remoteControlPort: 8765,
     epgEnabled: true,
     epgUrl: [],
     downloadFolder: '',
@@ -51,12 +58,8 @@ export const DEFAULT_SETTINGS = {
     // « Nouveautés » (C369 1 d): the hour, today's rhythm while in use.
     xtreamUpdatePeriod: '1h',
     showLiveSectionTitles: false,
-    // C546 D: Stalker hidden until switched on or a portal is there.
-    showStalkerPortals: false,
     coverSize: 'medium',
     showCoverTitles: true,
-    // Idea 4 (4-20): the top bar in its order of origin.
-    barOrder: [...BAR_SCREEN_DEFAULT_ORDER],
     epgViewMode: 'timeline',
     epgOffsetMinutes: 0,
     dashboardRails: DEFAULT_DASHBOARD_RAILS_SETTINGS,
@@ -65,13 +68,16 @@ export const DEFAULT_SETTINGS = {
     trustedInsecureTlsHosts: [],
     tmdb: DEFAULT_TMDB_SETTINGS,
     ageRatingCountry: 'auto',
+    // « Tes touches » (idea 6): nothing changed, IPTVnator's own keys. It has
+    // to be a key here: `snapshotSettings` only saves the keys of this object.
+    playerKeyBindings: {},
 } satisfies Settings;
 
 /**
  * C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »): ArtPlayer,
  * Video.js and the embedded MPV are gone from the app, and MPV and VLC
  * (3R-LECTEURS-HTML5-SEUL-F5: HTML5 only); the names a device saved for them
- * before — strings: `VideoPlayer` holds HTML5 alone.
+ * before — strings, as `VideoPlayer` will lose `mpv` and `vlc`.
  */
 const REMOVED_PLAYERS: readonly string[] = [
     'artplayer',
@@ -104,17 +110,10 @@ export function retireRemovedPlayer(patch: { player?: unknown }): boolean {
  * C514 A (Hugo, 11 Dec 2026 at 18:26: « 514A »): IPTVnator's hidden « open a
  * channel on double-click » left the app, and one click starts a channel
  * everywhere. Shown only with MPV or VLC, it still acted with HTML5, and a
- * profile that had turned it on could no longer turn it off. The theme left
- * too (Aurora alone, C99 A, Hugo, 20 Nov 2026 at 20:49), and the blurred fill
- * behind the player (C181 a, 29 Nov 2026): nothing chose them any more. A
- * value saved before — on this PC, in a restore or a backup file — is dropped
- * there.
+ * profile that had turned it on could no longer turn it off. A value saved
+ * before — on this PC, in a restore or a backup file — is dropped there.
  */
-const RETIRED_SETTINGS: readonly string[] = [
-    'openStreamOnDoubleClick',
-    'theme',
-    'playerAmbientMode',
-];
+const RETIRED_SETTINGS: readonly string[] = ['openStreamOnDoubleClick'];
 
 export function dropRetiredSettings(patch: object): void {
     for (const name of RETIRED_SETTINGS)
@@ -179,6 +178,9 @@ export function normalizeSettingsPatch(
 ): Partial<Settings> {
     return {
         ...settings,
+        ...('theme' in settings
+            ? { theme: normalizeTheme(settings.theme) }
+            : {}),
         ...(settings.language !== undefined
             ? { language: normalizeAppLanguage(settings.language) }
             : {}),
@@ -218,9 +220,6 @@ export function normalizeSettingsPatch(
                   ),
               }
             : {}),
-        ...('barOrder' in settings
-            ? { barOrder: normalizeBarOrder(settings.barOrder) }
-            : {}),
     };
 }
 
@@ -251,6 +250,7 @@ type SettingsSnapshot = {
 };
 
 const nullishDefaults = [
+    'playerAmbientMode',
     'detailTrailerBackdrop',
     'playerUpNextRail',
     'playerUpNextCard',
@@ -266,6 +266,7 @@ const nullishDefaults = [
     'trustedInsecureTlsHosts',
     'tmdb',
     'ageRatingCountry',
+    'playerKeyBindings',
 ] as const;
 
 type DefaultedSettings = {
@@ -286,6 +287,7 @@ export function snapshotSettings(current: Settings) {
             startupWindowMode: normalizeStartupWindowMode(
                 current.startupWindowMode
             ),
+            updateChannel: normalizeAppUpdateChannel(current.updateChannel),
             xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
                 current.xtreamUpdatePeriod
             ),
@@ -295,7 +297,6 @@ export function snapshotSettings(current: Settings) {
             dashboardRails: normalizeDashboardRailsSettings(
                 current.dashboardRails
             ),
-            barOrder: normalizeBarOrder(current.barOrder),
         },
         normalizePreferredTrackLanguages(current)
     );

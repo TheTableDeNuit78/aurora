@@ -167,6 +167,7 @@ describe('VodDetailsRouteComponent', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
+                        theme: signal('dark'),
                         language: signal('en'),
                         ageRatingCountry: signal('auto'),
                         player: signal(VideoPlayer.Html5Player),

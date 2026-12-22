@@ -367,7 +367,7 @@ describe('PlayerControlsComponent settings panel', () => {
             resizeTo(COMPACT_LAYOUT_MAX_WIDTH);
         });
 
-        it('folds the chips into the tune button with one dot', () => {
+        it('folds the chips into the tune button with state dots', () => {
             expect(
                 query('[data-test-id="player-controls-subtitle-chip"]')
             ).toBeNull();
@@ -386,11 +386,15 @@ describe('PlayerControlsComponent settings panel', () => {
             });
             fixture.detectChanges();
 
+            const dots = query(
+                '[data-test-id="player-controls-settings-dots"]'
+            );
             expect(
-                fixture.nativeElement.querySelectorAll(
-                    '[data-test-id="player-controls-settings-dots"]'
-                )
-            ).toHaveLength(1);
+                dots?.querySelector('.player-controls__tune-dot--cyan')
+            ).not.toBeNull();
+            expect(
+                dots?.querySelector('.player-controls__tune-dot--violet')
+            ).not.toBeNull();
         });
 
         it('makes the hidden dock inert and moves keyboard focus into the sheet and back', async () => {

@@ -92,6 +92,15 @@
                 </div>
             </ng-template>
             <ng-template #catalogHeader>
+                <!-- « Masquer ceux qui ne répondent pas », once a title of
+                     the account is muted: in the showcase's toolbar, and
+                     beside the lists outside it (C246 a: the phone, which has
+                     no showcase, keeps the PC's ⚠ and its switch). -->
+                @let mutedSwitch = catalog.mutedTitles;
+                @let offersMuted =
+                    !!mutedSwitch &&
+                    mutedSwitch.supported() &&
+                    mutedSwitch.count() > 0;
                 <div
                     class="category-content-header"
                     [class.catalog-toolbar]="showcase.mode()"
@@ -411,7 +420,11 @@
                                             [matTooltip]="
                                                 size.labelKey | translate
                                             "
-                                            (click)="setCoverSize(size.value)"
+                                            (click)="
+                                                showcase.coverSizes.set(
+                                                    size.value
+                                                )
+                                            "
                                         >
                                             <span
                                                 class="catalog-toolbar__cover"
@@ -426,6 +439,17 @@
                             <!-- No « Masquer les vus » any more, in Films, Series
                              or anywhere (Hugo, 29 Nov 2026 at 03:05): a
                              finished title stays, its « Vu » badge says it. -->
+                            <!-- The old « Masquer ceux qui ne répondent pas »
+                             (C72 A; films.md § 2.2): there once a film page
+                             opened has answered without a byte. -->
+                            @if (offersMuted) {
+                                <ng-container
+                                    *ngTemplateOutlet="
+                                        hideMutedButton;
+                                        context: { $implicit: mutedSwitch }
+                                    "
+                                />
+                            }
                             <!-- The old « Sans doublons » (C61 2 B; films.md
                              § 2.2 point 9): each title once. -->
                             @let merge = catalog.mergeDuplicates;
@@ -530,13 +554,23 @@
                          where its button was. -->
                     @if (
                         !showcase.mode() &&
-                        (canSortContent() || watchFilter.canFilter())
+                        (canSortContent() ||
+                            watchFilter.canFilter() ||
+                            offersMuted)
                     ) {
                         <div
                             class="catalog-header-controls"
                             data-test-id="catalog-header-controls"
                         >
                             <ng-container *ngTemplateOutlet="sortLists" />
+                            @if (offersMuted) {
+                                <ng-container
+                                    *ngTemplateOutlet="
+                                        hideMutedButton;
+                                        context: { $implicit: mutedSwitch }
+                                    "
+                                />
+                            }
                         </div>
                     }
                 </div>
@@ -593,6 +627,29 @@
                     </select>
                 }
             </ng-template>
+            <!-- The old « Masquer ceux qui ne répondent pas » (C72 A;
+                 films.md § 2.2): there once a film page opened has answered
+                 without a byte — or once the PC has found one (C246 a). -->
+            <ng-template #hideMutedButton let-muted>
+                <button
+                    type="button"
+                    class="catalog-toolbar__button"
+                    data-test-id="catalog-hide-muted"
+                    [class.is-on]="muted.enabled()"
+                    [attr.aria-pressed]="muted.enabled()"
+                    (click)="muted.setEnabled(!muted.enabled())"
+                    [matTooltip]="
+                        'WORKSPACE.SHOWCASE_TOOLBAR.HIDE_MUTED_TOOLTIP'
+                            | translate
+                    "
+                >
+                    <mat-icon aria-hidden="true" svgIcon="warning" />
+                    <span>{{
+                        'WORKSPACE.SHOWCASE_TOOLBAR.HIDE_MUTED'
+                            | translate: { count: muted.count() }
+                    }}</span>
+                </button>
+            </ng-template>
             @if (positionsLoad.error()) {
                 <div
                     class="catalog-progress-notice"
@@ -624,16 +681,15 @@
                             'PORTALS.CATALOG_LOAD_ERROR.DESCRIPTION' | translate
                         "
                         [showActionButtons]="false"
+                    />
+                    <button
+                        mat-flat-button
+                        type="button"
+                        (click)="retryContent()"
                     >
-                        <button
-                            type="button"
-                            class="catalog-load-error__retry"
-                            (click)="retryContent()"
-                        >
-                            <mat-icon svgIcon="refresh" />
-                            {{ 'RETRY' | translate }}
-                        </button>
-                    </app-playlist-error-view>
+                        <mat-icon svgIcon="refresh" />
+                        {{ 'RETRY' | translate }}
+                    </button>
                 </section>
             } @else if (watchFilter.pending()) {
                 <div
@@ -724,6 +780,11 @@
                         cardActions?.supported()
                             ? 'WORKSPACE.SEEN_BADGE.HINT_MENU'
                             : 'WORKSPACE.SEEN_BADGE.HINT'
+                    "
+                    [mutedIds]="
+                        catalog.mutedTitles?.supported()
+                            ? (catalog.mutedTitles?.ids() ?? null)
+                            : null
                     "
                     [countryScope]="
                         headerInGrid ? showcase.country.scope() : null

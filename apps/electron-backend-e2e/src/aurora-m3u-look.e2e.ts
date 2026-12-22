@@ -95,13 +95,14 @@ https://streams.example.test/look-sports.m3u8
                 path: test.info().outputPath('m3u-rempli.png'),
             });
 
-            // The title, as the bar's tab.
+            // The title alone, as the bar's tab: no count.
             await expect(page.locator('.sources-title')).toHaveText(
                 'Playlists M3U'
             );
+            await expect(page.getByTestId('sources-count')).toHaveCount(0);
 
             // Two columns of cards; the Xtream account is not an M3U.
-            const grid = page.locator('app-recent-playlists .sources-list');
+            const grid = page.locator('.sources-list--cards');
             await expect(grid).toHaveCount(1);
             expect(
                 (await style(grid, 'grid-template-columns')).split(' ')
@@ -115,7 +116,7 @@ https://streams.example.test/look-sports.m3u8
 
             // The old `.acctCard`: its background, its line, its radius.
             const card = page
-                .locator('.source-row')
+                .locator('.source-row--card')
                 .filter({ hasText: URL_NAME });
             await expect(card).toHaveCount(1);
             expect(await style(card, 'background-color')).toBe(
@@ -125,6 +126,7 @@ https://streams.example.test/look-sports.m3u8
                 'rgb(36, 36, 46)'
             );
             expect(await style(card, 'border-top-left-radius')).toBe('14px');
+            await expect(card.locator('app-source-tile')).toHaveCount(0);
 
             // « N chaînes · address · updated », then the buttons always
             // shown, left to right: Chaînes, edit, refresh, delete, ⋯.
@@ -158,19 +160,6 @@ https://streams.example.test/look-sports.m3u8
                     'color'
                 )
             ).toBe('rgb(255, 93, 103)');
-            // A button in view reads at full strength; while the playlist
-            // refreshes it is disabled, and dimmed as every button of the
-            // app (the old `.btn:disabled`).
-            const edit = card.locator('.source-row__edit');
-            expect(await style(edit, 'opacity')).toBe('1');
-            expect(
-                await edit.evaluate((button) => {
-                    button.setAttribute('disabled', '');
-                    const { opacity } = getComputedStyle(button);
-                    button.removeAttribute('disabled');
-                    return opacity;
-                })
-            ).toBe('0.4');
 
             // C91 B (Hugo, 20 Nov 2026 at 03:33): the filters panel folds,
             // and the page ends on the old « Ajouter une playlist » card, as
@@ -219,12 +208,19 @@ https://streams.example.test/look-sports.m3u8
 
             // « Comptes » is the account's poster alone (S2-6, C167 b, Hugo,
             // 28 Nov 2026 at 21:26: « je veux vraiment comme la maquette »):
-            // neither the M3U cards nor the M3U « Ajouter » card under it.
+            // neither the M3U cards nor IPTVnator's rows and filters under it
+            // — the shell's column stays folded —, nor the M3U card.
             await openBarTab(page, 'Comptes');
             await expect(page.getByTestId('account-poster')).toBeVisible();
-            await expect(page.locator('.source-row')).toHaveCount(0);
+            await expect(page.locator('.sources-list--cards')).toHaveCount(0);
+            await expect(page.locator('.source-row--card')).toHaveCount(0);
             await expect(
                 page.locator('app-workspace-sources app-source-row')
+            ).toHaveCount(0);
+            await expect(
+                page.locator(
+                    'app-workspace-sources app-workspace-sources-filters-panel'
+                )
             ).toHaveCount(0);
             await expect(sidebar).toBeHidden();
             await expect(page.getByTestId('m3u-add-card')).toHaveCount(0);

@@ -1,4 +1,3 @@
-import { LEGACY_DEFAULT_STALKER_SERIAL } from '@iptvnator/shared/interfaces';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { DataService, PlaylistsService } from '@iptvnator/services';
@@ -7,11 +6,10 @@ import { StalkerPortalError } from './stalker-portal-error';
 import { STALKER_WATCHDOG_DEFAULT_PERIOD_SECONDS } from './stalker-watchdog.controller';
 import { stalkerSessionFingerprint } from './stalker-session-store';
 import {
+    STALKER_SERIAL_NUMBER,
     StalkerProfileResponse,
     StalkerSessionService,
 } from './stalker-session.service';
-
-const STALKER_SERIAL_NUMBER = LEGACY_DEFAULT_STALKER_SERIAL;
 
 type ExpectedStalkerPortalIdentity = {
     serialNumber?: string;
@@ -328,7 +326,7 @@ describe('StalkerSessionService identity-tagged token cache', () => {
         ).rejects.toMatchObject({
             name: 'StalkerPortalError',
             kind: 'auth-failed',
-            portalText: 'Authorization failed.',
+            failureBody: 'Authorization failed.',
         });
 
         // Leaving the dead token cached would hand it to the next caller.
@@ -453,11 +451,11 @@ describe('StalkerSessionService identity payloads', () => {
     });
 
     it('omits SN, device IDs, and signatures from get_profile when identity is blank', async () => {
-        const getProfile = service['authApi']
-            .getProfile as unknown as GetProfileWithIdentity;
+        const getProfile =
+            service.getProfile as unknown as GetProfileWithIdentity;
 
         await getProfile.call(
-            service['authApi'],
+            service,
             portalUrl,
             macAddress,
             'token-1',
@@ -478,11 +476,11 @@ describe('StalkerSessionService identity payloads', () => {
     });
 
     it('sends provided SN, device IDs, and signatures exactly in get_profile', async () => {
-        const getProfile = service['authApi']
-            .getProfile as unknown as GetProfileWithIdentity;
+        const getProfile =
+            service.getProfile as unknown as GetProfileWithIdentity;
 
         await getProfile.call(
-            service['authApi'],
+            service,
             portalUrl,
             macAddress,
             'token-1',
@@ -568,6 +566,124 @@ describe('StalkerSessionService identity payloads', () => {
         );
     });
 
+    it('serializes refreshAccountProfile behind an in-flight ensureToken', async () => {
+        const playlist = {
+            _id: 'playlist-1',
+            portalUrl,
+            macAddress,
+            isFullStalkerPortal: true,
+        } as Playlist;
+
+        let releaseFirst: (value: { token: string }) => void = () => undefined;
+        const authenticate = jest
+            .spyOn(service, 'authenticate')
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        releaseFirst = resolve;
+                    })
+            )
+            .mockResolvedValueOnce({
+                token: 'profile-token',
+                accountInfo: { login: 'user-1' },
+            });
+
+        const pending = service.ensureToken(playlist);
+        const refresh = service.refreshAccountProfile(playlist);
+
+        // Two handshakes must never overlap: on strict portals the second
+        // would invalidate the first one's token. (Macrotask flush: the
+        // persisted-token lookup adds awaits before authenticate fires.)
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(authenticate).toHaveBeenCalledTimes(1);
+
+        releaseFirst({ token: 'session-token' });
+        await pending;
+        const accountInfo = await refresh;
+
+        expect(authenticate).toHaveBeenCalledTimes(2);
+        expect(accountInfo).toEqual({ login: 'user-1' });
+        // The refreshed token replaces the one its own handshake killed.
+        expect(service.getCachedToken(playlist._id)).toBe('profile-token');
+    });
+
+    it('lets only one of several queued refreshes authenticate at a time', async () => {
+        const playlist = {
+            _id: 'playlist-3',
+            portalUrl,
+            macAddress,
+            isFullStalkerPortal: true,
+        } as Playlist;
+
+        const releases: Array<(value: { token: string }) => void> = [];
+        const authenticate = jest
+            .spyOn(service, 'authenticate')
+            .mockImplementation(
+                () =>
+                    new Promise((resolve) => {
+                        releases.push(resolve);
+                    })
+            );
+
+        // Both refreshes queue behind the same in-flight ensureToken, so
+        // one settled promise releases both waiters at once.
+        const pending = service.ensureToken(playlist);
+        const first = service.refreshAccountProfile(playlist);
+        const second = service.refreshAccountProfile(playlist);
+
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(authenticate).toHaveBeenCalledTimes(1);
+
+        releases[0]({ token: 'session-token' });
+        await pending;
+        await new Promise((resolve) => setTimeout(resolve));
+
+        // The released waiters must not both start a handshake.
+        expect(authenticate).toHaveBeenCalledTimes(2);
+
+        releases[1]({ token: 'first-refresh-token' });
+        await first;
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(authenticate).toHaveBeenCalledTimes(3);
+        releases[2]({ token: 'second-refresh-token' });
+        await second;
+
+        expect(service.getCachedToken(playlist._id)).toBe(
+            'second-refresh-token'
+        );
+    });
+
+    it('retires the cached token before the refresh handshake starts', async () => {
+        const playlist = {
+            _id: 'playlist-4',
+            portalUrl,
+            macAddress,
+            isFullStalkerPortal: true,
+        } as Playlist;
+
+        service.setCachedToken(playlist._id, 'stale-token', playlist);
+
+        let release: (value: { token: string }) => void = () => undefined;
+        jest.spyOn(service, 'authenticate').mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    release = resolve;
+                })
+        );
+
+        const refresh = service.refreshAccountProfile(playlist);
+        await Promise.resolve();
+
+        // ensureToken() reads the cache before pendingAuth, so a token the
+        // handshake is invalidating must not stay readable meanwhile.
+        expect(service.getCachedToken(playlist._id)).toBeNull();
+
+        release({ token: 'fresh-token' });
+        await refresh;
+        expect(service.getCachedToken(playlist._id)).toBe('fresh-token');
+    });
+
     it('keeps a freshly refreshed token when a stale request fails auth late', async () => {
         const playlist = {
             _id: 'playlist-5',
@@ -576,8 +692,8 @@ describe('StalkerSessionService identity payloads', () => {
             isFullStalkerPortal: true,
         } as Playlist;
 
-        // The request went out with the previous token; meanwhile another
-        // handshake has already cached a fresh one.
+        // The request went out with the previous token; meanwhile a
+        // profile refresh has already cached a fresh one.
         jest.spyOn(service, 'ensureToken')
             .mockResolvedValueOnce({ token: 'stale-token' })
             .mockResolvedValueOnce({ token: 'fresh-token' });
@@ -625,6 +741,28 @@ describe('StalkerSessionService identity payloads', () => {
 
         // Existing behavior preserved: the failed token itself is gone.
         expect(service.getCachedToken(playlist._id)).toBeNull();
+    });
+
+    it('refreshes the account profile even when a pending authentication fails', async () => {
+        const playlist = {
+            _id: 'playlist-2',
+            portalUrl,
+            macAddress,
+            isFullStalkerPortal: true,
+        } as Playlist;
+
+        jest.spyOn(service, 'authenticate')
+            .mockRejectedValueOnce(new Error('handshake refused'))
+            .mockResolvedValueOnce({
+                token: 'profile-token',
+                accountInfo: { login: 'user-2' },
+            });
+
+        const pending = service.ensureToken(playlist).catch(() => undefined);
+        const accountInfo = await service.refreshAccountProfile(playlist);
+        await pending;
+
+        expect(accountInfo).toEqual({ login: 'user-2' });
     });
 
     it('re-presents the token persisted on the playlist during ensureToken', async () => {
@@ -1198,7 +1336,7 @@ describe('StalkerSessionService identity payloads', () => {
         ).rejects.toMatchObject({
             name: 'StalkerPortalError',
             kind: 'auth-failed',
-            portalText: 'Access denied.',
+            failureBody: 'Access denied.',
         });
         // One retry happened before giving up.
         expect(dataService.sendIpcEvent).toHaveBeenCalledTimes(2);
@@ -1286,13 +1424,7 @@ describe('StalkerSessionService identity payloads', () => {
         );
 
         await expect(
-            service['authApi'].getProfile(
-                portalUrl,
-                macAddress,
-                token,
-                {},
-                'random-1'
-            )
+            service.getProfile(portalUrl, macAddress, token, {}, 'random-1')
         ).rejects.toThrow('Request failed');
 
         const output = consoleError.mock.calls

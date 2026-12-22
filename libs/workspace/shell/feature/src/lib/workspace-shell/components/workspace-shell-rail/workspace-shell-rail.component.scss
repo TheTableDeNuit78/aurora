@@ -4,55 +4,6 @@
     min-height: 0;
 }
 
-// 3R-LECTEUR-RETOUR-COUVRE-TITRE-DEFILE-F4: the band under the bar where
-// « Retour » hangs (`--workspace-back-band`, the header's `.header-back`). A
-// page that runs under the bar (C263 a) runs under it too: it takes the bar's
-// background and blur, in the bar's states and with its easing — clear while
-// the image is under the bar (`back-band--clear`). On the host, not in
-// `.app-rail`: its backdrop-filter makes it a backdrop root, a blur inside it
-// would not see the page. Under the bar's content (z-index -1 in the host's
-// stacking context, the shell's `z-index: 2`), over the page; clicks and the
-// wheel go through to the page. From 641px: below, Back sits in the bar's
-// second line.
-@media (min-width: 641px) {
-    :host(.back-band)::after {
-        content: '';
-        position: absolute;
-        top: 100%;
-        right: 0;
-        left: 0;
-        z-index: -1;
-        height: var(--workspace-back-band, 38px);
-        pointer-events: none;
-        background: var(
-            --app-bar-bg,
-            var(--app-rail-bg, var(--mat-sys-surface-container-low))
-        );
-        backdrop-filter: var(--app-bar-under-filter, none);
-        transition:
-            background-color 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
-            backdrop-filter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
-        animation: back-band-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
-    }
-
-    :host(.back-band--clear)::after {
-        background: transparent;
-        backdrop-filter: none;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    :host(.back-band)::after {
-        animation: none;
-    }
-}
-
-@keyframes back-band-enter {
-    from {
-        opacity: 0;
-    }
-}
-
 // The old Aurora's top bar (`notes/ecrans-ancien/barre.md` § 1.5, its CSS
 // rule by rule): 90px high, 26px above and below the 38px line, the app's
 // gutter on the sides, 26px between the blocks (14px under 1,100px), the page
@@ -92,6 +43,15 @@
         background-color 220ms var(--bar-ease),
         backdrop-filter 220ms var(--bar-ease);
     app-region: drag;
+
+    // The traffic lights sit at the bar's leading end, so the name starts
+    // after them. Zoomed out, the clearance follows them.
+    &.is-macos {
+        padding-left: max(
+            clamp(24px, 4.2vw, 100px),
+            var(--traffic-lights-clear-x, 80px)
+        );
+    }
 
     // A veil under the bar, 60px past its foot, shown over the showcase only
     // (`.topbar::before`, barre.md § 1.5).
@@ -524,6 +484,10 @@
         row-gap: 0;
         height: auto;
         padding: 7px 8px 0;
+
+        &.is-macos {
+            padding-left: 8px;
+        }
     }
 
     .bar-brand {
@@ -564,6 +528,10 @@
         flex-wrap: nowrap;
         height: 56px;
         padding: 0 16px;
+
+        &.is-macos {
+            padding-left: 16px;
+        }
     }
 
     .bar-brand {
@@ -634,4 +602,35 @@
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
+}
+
+// Server storage indicator (self-hosted PWA only): the dot carries the
+// connection state, so the icon can stay quiet while online.
+.rail-server {
+    .rail-server__dot {
+        position: absolute;
+        right: 7px;
+        bottom: 7px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        border: 2px solid var(--app-rail-bg, #0e0e12);
+        background: var(--app-selection-color);
+    }
+
+    &[data-state='offline'] {
+        color: var(--app-expiry-warn-text);
+
+        .rail-server__dot {
+            background: var(--app-expiry-warn-text);
+        }
+    }
+
+    &[data-state='unauthorized'] {
+        color: var(--app-expiry-expired-text);
+
+        .rail-server__dot {
+            background: var(--app-expiry-expired-text);
+        }
+    }
 }

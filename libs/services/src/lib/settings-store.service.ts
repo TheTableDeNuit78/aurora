@@ -26,9 +26,9 @@ import {
     STORE_KEY,
     VideoPlayer,
     normalizeAppLanguage,
+    normalizeTheme,
     normalizeEpgOffsetMinutes,
     normalizeDashboardRailsSettings,
-    normalizeBarOrder,
 } from '@iptvnator/shared/interfaces';
 
 import {
@@ -158,6 +158,7 @@ export const SettingsStore = signalStore(
                             language: normalizeAppLanguage(
                                 storedSettings.language
                             ),
+                            theme: normalizeTheme(storedSettings.theme),
                             epgOffsetMinutes: normalizeEpgOffsetMinutes(
                                 storedSettings.epgOffsetMinutes
                             ),
@@ -165,9 +166,6 @@ export const SettingsStore = signalStore(
                             ...normalizePreferredTrackLanguages(storedSettings),
                             dashboardRails: normalizeDashboardRailsSettings(
                                 storedSettings.dashboardRails
-                            ),
-                            barOrder: normalizeBarOrder(
-                                storedSettings.barOrder
                             ),
                         });
                         hasOwnSettings = true;
@@ -359,6 +357,25 @@ export const SettingsStore = signalStore(
                     this.applySavedTmdbKey(typeof key === 'string' ? key : '');
             },
 
+            async saveTransferredTmdbKey(
+                apiKey: string,
+                expectedKey: string,
+                isCurrent: () => boolean
+            ): Promise<boolean> {
+                const { writeTransferredTmdbKey } =
+                    await import('./settings-storage');
+                const saved = await writeTransferredTmdbKey(
+                    storage,
+                    apiKey,
+                    expectedKey,
+                    isCurrent
+                );
+                if (saved) this.applySavedTmdbKey(apiKey);
+                else if (isCurrent())
+                    await this.refreshSavedTmdbKey().catch(() => undefined);
+                return saved;
+            },
+
             getSettings() {
                 return snapshotSettings(getState(store));
             },
@@ -416,6 +433,12 @@ export const SettingsStore = signalStore(
                 return this.applyRestoredSettings(restored).catch(() => false);
             },
 
+            getDownloadFolder() {
+                return (
+                    store.downloadFolder?.() ?? DEFAULT_SETTINGS.downloadFolder
+                );
+            },
+
             getTrustOptions(): ElectronBridgeTrustOptions {
                 const settings = this.getSettings();
                 return {
@@ -424,6 +447,10 @@ export const SettingsStore = signalStore(
                     trustedInsecureTlsHosts:
                         settings.trustedInsecureTlsHosts ?? [],
                 };
+            },
+
+            getPlayer() {
+                return store.player();
             },
         };
     }),

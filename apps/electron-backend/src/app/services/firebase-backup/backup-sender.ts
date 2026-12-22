@@ -49,22 +49,8 @@ import {
 export const BACKUP_MAX_PATHS = 500;
 /** About this much JSON in one PATCH (one bigger item still goes alone). */
 export const BACKUP_MAX_BYTES = 256 * 1024;
-/**
- * The Realtime Database refuses a path past 768 UTF-8 bytes — the whole path,
- * `users/<uid>` and the keys inside the value included, not each key alone:
- * Google's emulator refuses a key of 766 bytes under `users/<uid>`
- * (3R-FIREBASE-CLE-768-F4). Counted here as Firebase's SDKs count it, a « / »
- * before each key: never less than either of the server's two counts
- * (testing/fake-firebase.ts `lengthRefusal`, 3R-FIREBASE-FAUX-UN-OCTET-F2), so
- * a place that fits here is never refused.
- */
-const MAX_PATH_BYTES = 768;
-/** `/users/<uid>`, with a uid at the 128 characters Firebase allows at most. */
-const USER_ROOT_BYTES = '/users/'.length + 128;
-/** Kept for the keys inside a place (`/v/<column>`). */
-const VALUE_ROOM_BYTES = 128;
-/** What a place under `users/<uid>` (`<branch>/…`) may take, at most. */
-const PLACE_BYTES = MAX_PATH_BYTES - USER_ROOT_BYTES - VALUE_ROOM_BYTES;
+/** The Realtime Database refuses a longer key (UTF-8 bytes). */
+const MAX_KEY_BYTES = 768;
 /** `firebaseKey` escapes `%` itself and only writes `%XX` (upper-case hex) or `%uXXXX`. */
 const HASH_PREFIX = '%h';
 /** `BACKUP_KEY_SEPARATOR` of `backup-outbox.ts`: keep both equal. */
@@ -249,18 +235,12 @@ export function hashedSegment(raw: string): string {
     return HASH_PREFIX + createHash('sha256').update(raw, 'utf8').digest('hex');
 }
 
-/** A place's length as Firebase's SDKs count it: a « / » and each segment's bytes. */
-function placeBytes(segments: readonly string[]): number {
-    return segments.reduce(
-        (bytes, segment) => bytes + 1 + Buffer.byteLength(segment, 'utf8'),
-        0
-    );
-}
-
-/** `firebaseKey`, or the hash when the escaped key alone overfills a place. */
+/** `firebaseKey`, or the hash when the escaped key exceeds 768 bytes. */
 export function backupPathSegment(raw: string): string {
     const key = firebaseKey(raw);
-    return placeBytes([key]) <= PLACE_BYTES ? key : hashedSegment(raw);
+    return Buffer.byteLength(key, 'utf8') <= MAX_KEY_BYTES
+        ? key
+        : hashedSegment(raw);
 }
 
 /** An account id, always hashed: it may be an address with a password. */
@@ -284,21 +264,12 @@ export function backupPath(
     const parts = mark.key.split(KEY_SEPARATOR);
     if (parts.length !== 3) return null;
     const [account, type, id] = parts;
-    const head = [branch, accountSegment(account)];
-    const typeKey = backupPathSegment(type);
-    const idKey = backupPathSegment(id);
-    // The whole place within its room, the fewest segments hashed (the id
-    // first): read back from the value's own fields (`backup-restore.ts`).
-    const tails = [
-        [typeKey, idKey],
-        [typeKey, hashedSegment(id)],
-        [hashedSegment(type), idKey],
-        [hashedSegment(type), hashedSegment(id)],
-    ];
-    const tail =
-        tails.find((t) => placeBytes([...head, ...t]) <= PLACE_BYTES) ??
-        tails[3];
-    return [...head, ...tail].join('/');
+    return [
+        branch,
+        accountSegment(account),
+        backupPathSegment(type),
+        backupPathSegment(id),
+    ].join('/');
 }
 
 /**

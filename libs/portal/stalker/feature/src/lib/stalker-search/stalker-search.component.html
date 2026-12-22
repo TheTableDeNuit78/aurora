@@ -4,8 +4,7 @@
     [searchTerm]="searchTerm()"
     [minSearchLength]="minSearchLength"
     initialDescriptionKey="PORTALS.SEARCH_VIEW.STALKER_INITIAL_DESCRIPTION"
-    [resultsCount]="paging.searchResultsFound()"
-    [ownInitialState]="accountStart.owned()"
+    [resultsCount]="resultsCount"
     [isLoading]="isInitialSearchLoading()"
     [hasError]="paging.searchError()"
     (retryClick)="paging.retrySearchPage()"
@@ -45,27 +44,16 @@
         />
     }
 
-    <!-- The portal searches one catalog at a time: one choice, never two
-         boxes of which only one could be ticked. -->
+    <!-- Filters (single selection mode for stalker) -->
     <ng-container filters>
-        <div
-            class="search-kinds"
-            data-test-id="stalker-search-kinds"
-            appRadioGroup
-            [attr.aria-label]="'PORTALS.SEARCH_VIEW.KINDS_LABEL' | translate"
-        >
-            @for (filter of filterConfig; track filter.key) {
-                <button
-                    type="button"
-                    class="search-kind"
-                    [appRadioOption]="filters()[filter.key]"
-                    [class.is-active]="filters()[filter.key]"
-                    (click)="updateFilter(filter.key, true)"
-                >
-                    {{ filter.translationKey | translate }}
-                </button>
-            }
-        </div>
+        @for (filter of filterConfig; track filter.key) {
+            <mat-checkbox
+                [ngModel]="filters()[filter.key]"
+                (ngModelChange)="updateFilter(filter.key, $event)"
+            >
+                {{ filter.translationKey | translate }}
+            </mat-checkbox>
+        }
     </ng-container>
 
     <!-- Results -->
@@ -96,14 +84,6 @@
                     {{ 'PORTALS.GRID.RETRY' | translate }}
                 </button>
             </div>
-        }
-    </ng-container>
-    <ng-container initial>
-        <!-- « Avant même de taper », as on the account's search. -->
-        @if (accountStart.component(); as start) {
-            <ng-container
-                *ngComponentOutlet="start; inputs: accountStart.inputs"
-            />
         }
     </ng-container>
 </app-search-layout>

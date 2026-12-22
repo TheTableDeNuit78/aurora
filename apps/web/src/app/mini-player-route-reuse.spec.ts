@@ -1,5 +1,4 @@
 import {
-    AfterViewInit,
     Component,
     DestroyRef,
     ElementRef,
@@ -25,7 +24,6 @@ import type {
 } from '@iptvnator/ui/playback';
 import {
     MiniPlayerRouteReuseStrategy,
-    onlyCategoryChanged,
     routePath,
     urlPath,
 } from './mini-player-route-reuse';
@@ -35,10 +33,7 @@ const sheetConfig: Route = { path: 'vod/:vodId', component: SheetType };
 const parentConfig: Route = { path: 'xtreams/:id', children: [sheetConfig] };
 
 /** root → `/xtreams/1` → `/xtreams/1/vod/5`, as the router builds them. */
-function snapshots(
-    sheetPath = 'vod/5',
-    params: Record<string, string> = {}
-): {
+function snapshots(sheetPath = 'vod/5'): {
     parent: ActivatedRouteSnapshot;
     fiche: ActivatedRouteSnapshot;
 } {
@@ -54,7 +49,6 @@ function snapshots(
             .map((segment) => ({ path: segment })),
         routeConfig: config,
         component: config?.component ?? null,
-        params: config === sheetConfig ? params : {},
         children: [] as unknown[],
         pathFromRoot: [] as unknown[],
     }));
@@ -85,22 +79,11 @@ function fakeHandle(): {
     return { handle, destroy, detectChanges };
 }
 
-/** jsdom's media never loads: a picture to show, by hand (4b-1). */
-function withPicture(video: HTMLVideoElement | null): void {
-    if (video) {
-        Object.defineProperty(video, 'readyState', {
-            configurable: true,
-            value: 2,
-        });
-    }
-}
-
-function fakePlayer(desktop = false): MiniPlayerClient & { close: jest.Mock } {
+function fakePlayer(): MiniPlayerClient & { close: jest.Mock } {
     const element = document.createElement('app-portal-inline-player');
-    withPicture(element.appendChild(document.createElement('video')));
+    element.appendChild(document.createElement('video'));
     return {
         element,
-        desktop: () => desktop,
         close: jest.fn(),
         seekBy: jest.fn(),
         togglePlay: jest.fn(),
@@ -273,80 +256,6 @@ describe('MiniPlayerRouteReuseStrategy (T-TEL-MINI-LECTEUR)', () => {
     it('rechecks the very service the sheets mark (its own entry is the index’s class)', () => {
         expect(SheetUnderBarService).toBe(SheetUnderBarFromIndex);
     });
-
-    it('makes a PC player small as the router tears its page down, that leaf alone (4b-1)', () => {
-        const { parent, fiche } = snapshots();
-        const pc = fakePlayer(true);
-        sheet.appendChild(pc.element);
-        mini.open(pc);
-        expect(mini.state()).toBe('full');
-        expect(mini.page).toBe('/xtreams/1/vod/5?tab=infos');
-
-        // The parent, or another page, torn down: the player stays in its page.
-        expect(strategy.shouldDetach(parent)).toBe(false);
-        expect(strategy.shouldDetach(snapshots('vod/9').fiche)).toBe(false);
-        expect(mini.state()).toBe('full');
-        expect(pc.element.parentElement).toBe(sheet);
-
-        // Its own page: the mini, which comes back to that very address.
-        expect(strategy.shouldDetach(fiche)).toBe(true);
-        expect(mini.state()).toBe('mini');
-        expect(mini.url()).toBe('/xtreams/1/vod/5?tab=infos');
-        expect(mini.page).toBeNull();
-        expect(
-            document.querySelector('.mini-parking app-portal-inline-player')
-        ).toBe(pc.element);
-        expect(pc.close).not.toHaveBeenCalled();
-    });
-
-    it('never lends a PC page to another title, but keeps it when only the list’s category changes (4b-1)', () => {
-        const film5 = snapshots('vod/5', { vodId: '5' }).fiche;
-        const film9 = snapshots('vod/9', { vodId: '9' }).fiche;
-        const pc = fakePlayer(true);
-        sheet.appendChild(pc.element);
-        mini.open(pc);
-        // Film 5 → film 9: a new page; film 5's goes on, small.
-        expect(strategy.shouldReuseRoute(film9, film5)).toBe(false);
-        mini.close();
-
-        // Direct keeps one page for all its categories (`live/:categoryId`).
-        jest.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(
-            '/xtreams/1/live/3'
-        );
-        mini.open(fakePlayer(true));
-        expect(mini.page).toBe('/xtreams/1/live/3');
-        const live3 = snapshots('live/3', { categoryId: '3' }).fiche;
-        const live7 = snapshots('live/7', { categoryId: '7' }).fiche;
-        expect(strategy.shouldReuseRoute(live7, live3)).toBe(true);
-        expect(mini.state()).toBe('full');
-    });
-
-    it('reads a list’s category alone as the same page, never another title (4b-1)', () => {
-        const at = (params: Record<string, string>) =>
-            snapshots('vod/1', params).fiche;
-        expect(
-            onlyCategoryChanged(
-                at({ categoryId: '3' }),
-                at({ categoryId: '7' })
-            )
-        ).toBe(true);
-        expect(
-            onlyCategoryChanged(
-                at({ categoryId: '3', vodId: '5' }),
-                at({ categoryId: '7', vodId: '5' })
-            )
-        ).toBe(true);
-        expect(onlyCategoryChanged(at({}), at({}))).toBe(true);
-        expect(
-            onlyCategoryChanged(at({ vodId: '5' }), at({ vodId: '9' }))
-        ).toBe(false);
-        expect(
-            onlyCategoryChanged(
-                at({ categoryId: '3' }),
-                at({ categoryId: '3', serialId: '2' })
-            )
-        ).toBe(false);
-    });
 });
 
 // The whole road with the real router: a sheet, its player, the catalog.
@@ -354,7 +263,6 @@ let sheetsMade = 0;
 let sheetsDestroyed = 0;
 let sheetAllowed = true;
 let sheetPlays = true;
-let playerOnPc = false;
 let lastSheet: SheetStubComponent | null = null;
 const noteSheet = (sheet: SheetStubComponent) => {
     lastSheet = sheet;
@@ -364,9 +272,8 @@ const noteSheet = (sheet: SheetStubComponent) => {
     selector: 'app-portal-inline-player',
     template: '<video></video>',
 })
-class PlayerStubComponent implements MiniPlayerClient, AfterViewInit {
+class PlayerStubComponent implements MiniPlayerClient {
     readonly element: HTMLElement = inject(ElementRef).nativeElement;
-    readonly desktop = () => playerOnPc;
     readonly close = jest.fn();
     readonly seekBy = jest.fn();
     readonly togglePlay = jest.fn();
@@ -375,10 +282,6 @@ class PlayerStubComponent implements MiniPlayerClient, AfterViewInit {
         const mini = inject(MiniPlayer);
         mini.open(this);
         inject(DestroyRef).onDestroy(() => mini.release(this));
-    }
-
-    ngAfterViewInit(): void {
-        withPicture(this.element.querySelector('video'));
     }
 }
 
@@ -415,7 +318,6 @@ describe('MiniPlayerRouteReuseStrategy with the router (T-TEL-MINI-LECTEUR)', ()
         sheetsDestroyed = 0;
         sheetAllowed = true;
         sheetPlays = true;
-        playerOnPc = false;
         lastSheet = null;
         TestBed.configureTestingModule({
             providers: [
@@ -545,60 +447,6 @@ describe('MiniPlayerRouteReuseStrategy with the router (T-TEL-MINI-LECTEUR)', ()
         expect(mini.state()).toBe('full');
         expect(document.querySelectorAll('video')).toHaveLength(1);
         expect(document.querySelector('video')).not.toBe(video);
-        page.remove();
-    });
-
-    it('on a PC, leaving the playing page makes it the mini, coming back takes it in, another film leaves it small (4b-1)', async () => {
-        playerOnPc = true;
-        const fixture = TestBed.createComponent(ShellStubComponent);
-        const router = TestBed.inject(Router);
-        const mini = TestBed.inject(MiniPlayer);
-        const page: HTMLElement = fixture.nativeElement;
-        document.body.appendChild(page);
-        const entries = window.history.length;
-        await router.navigateByUrl('/xtreams/1/vod/5');
-        await settle();
-        const video = page.querySelector('app-sheet-stub video');
-        expect(video).not.toBeNull();
-        expect(mini.state()).toBe('full');
-        expect(mini.page).toBe('/xtreams/1/vod/5');
-
-        // No ‹ of ours first: the router leaves, the film goes on, small.
-        await router.navigateByUrl('/xtreams/1/catalog');
-        await settle();
-        expect(page.querySelector('app-sheet-stub')).toBeNull();
-        expect(mini.state()).toBe('mini');
-        expect(mini.url()).toBe('/xtreams/1/vod/5');
-        expect(
-            document.querySelector(
-                '.mini-parking app-portal-inline-player video'
-            )
-        ).toBe(video);
-        expect(sheetsDestroyed).toBe(0);
-
-        // Back on its page by any way: the same page, its player in it.
-        await router.navigateByUrl('/xtreams/1/vod/5');
-        await settle();
-        expect(sheetsMade).toBe(1);
-        expect(page.querySelector('app-sheet-stub .hero video')).toBe(video);
-        expect(mini.state()).toBe('full');
-        expect(mini.page).toBe('/xtreams/1/vod/5');
-
-        // Film 5 → film 9 (not played): a new page; film 5 goes on, small.
-        sheetPlays = false;
-        await router.navigateByUrl('/xtreams/1/vod/9');
-        await settle();
-        expect(sheetsMade).toBe(2);
-        expect(sheetsDestroyed).toBe(0);
-        expect(mini.state()).toBe('mini');
-        expect(document.querySelector('.mini-parking video')).toBe(video);
-
-        // The ✕: film 5's page goes once, no <video>, no history entry left.
-        mini.close();
-        await settle();
-        expect(sheetsDestroyed).toBe(1);
-        expect(document.querySelector('video')).toBeNull();
-        expect(window.history.length).toBe(entries);
         page.remove();
     });
 });

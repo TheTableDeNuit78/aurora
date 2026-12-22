@@ -61,7 +61,6 @@ import {
     StubEpgGuideComponent,
     StubEpgGuideNowPlayingComponent,
     StubEpgTimelineComponent,
-    StubM3uLiveTilesComponent,
     StubPortalEmptyStateComponent,
     StubResizableDirective,
     StubSidebarComponent,
@@ -83,6 +82,9 @@ describe('VideoPlayerComponent', () => {
     beforeEach(async () => {
         window.electron = {
             platform: 'darwin',
+            updateRemoteControlStatus: jest.fn(),
+            onChannelChange: jest.fn(() => jest.fn()),
+            onRemoteControlCommand: jest.fn(() => jest.fn()),
             getEpgProgramsForChannels: jest.fn().mockResolvedValue({}),
             getEpgProgramCoverage: jest.fn().mockResolvedValue([]),
         } as unknown as typeof window.electron;
@@ -141,6 +143,23 @@ describe('VideoPlayerComponent', () => {
                         get isElectron() {
                             return Boolean(window.electron);
                         },
+                        // Mirrors the real capability check: every
+                        // remote-control bridge method must be present.
+                        get supportsRemoteControl() {
+                            const bridge:
+                                Partial<typeof window.electron> | undefined =
+                                window.electron;
+                            return (
+                                [
+                                    'updateRemoteControlStatus',
+                                    'onChannelChange',
+                                    'onRemoteControlCommand',
+                                ] as const
+                            ).every(
+                                (method) =>
+                                    typeof bridge?.[method] === 'function'
+                            );
+                        },
                     },
                 },
                 {
@@ -189,7 +208,6 @@ describe('VideoPlayerComponent', () => {
                         StubEpgGuideComponent,
                         StubEpgGuideNowPlayingComponent,
                         StubEpgTimelineComponent,
-                        StubM3uLiveTilesComponent,
                         StubPortalEmptyStateComponent,
                         StubResizableDirective,
                         StubSidebarComponent,
@@ -543,38 +561,119 @@ describe('VideoPlayerComponent', () => {
         expect(headerContext.action()).toBeNull();
     });
 
-    // The remote control left Aurora (3R-TELECOMMANDE-SUPPRIMER-F5; Hugo,
-    // 12 Dec 2026 at 16:09: « La télécommande, supprime-la. »): even a bridge
-    // that still offers its three methods is never asked anything.
-    it('neither listens to a remote control nor tells one what plays', () => {
+    it('does not publish remote-control status when the bridge is incomplete', () => {
         fixture.destroy();
-        const bridge = {
-            platform: 'darwin',
-            updateRemoteControlStatus: jest.fn(),
-            onChannelChange: jest.fn(() => jest.fn()),
-            onRemoteControlCommand: jest.fn(() => jest.fn()),
-            getEpgProgramsForChannels: jest.fn().mockResolvedValue({}),
-            getEpgProgramCoverage: jest.fn().mockResolvedValue([]),
-        };
-        window.electron = bridge as unknown as typeof window.electron;
+        const updateRemoteControlStatus = jest.fn();
+        window.electron = {
+            updateRemoteControlStatus,
+        } as unknown as typeof window.electron;
 
         fixture = TestBed.createComponent(VideoPlayerComponent);
         component = fixture.componentInstance;
-        fixture.detectChanges();
         syncStoreState(sampleChannel);
         fixture.detectChanges();
-        syncStoreState(null);
-        fixture.destroy();
 
-        expect(bridge.onChannelChange).not.toHaveBeenCalled();
-        expect(bridge.onRemoteControlCommand).not.toHaveBeenCalled();
-        expect(bridge.updateRemoteControlStatus).not.toHaveBeenCalled();
+        expect(updateRemoteControlStatus).not.toHaveBeenCalled();
     });
 
-    it('plays inline beside the inline EPG — MPV and VLC are gone', () => {
+    it('keeps the remote volume working with MPV still stored — MPV and VLC are gone', () => {
+        // 3R-LECTEURS-P18F-2-3: the HTML5 player plays every channel, so the
+        // remote's volume buttons always reach an audible player.
+        const updateRemoteControlStatus = window.electron
+            ?.updateRemoteControlStatus as jest.Mock;
+        player.set(VideoPlayer.MPV);
+        fixture.detectChanges();
+        syncStoreState(sampleChannel);
+
+        expect(updateRemoteControlStatus).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                portal: 'm3u',
+                isLiveView: true,
+                supportsVolume: true,
+            })
+        );
+
+        localStorage.removeItem('volume');
+        (
+            component as unknown as {
+                handleRemoteControlCommand(command: {
+                    type: 'volume-down';
+                }): void;
+            }
+        ).handleRemoteControlCommand({ type: 'volume-down' });
+
+        expect(localStorage.getItem('volume')).toBe('0.9');
+    });
+
+    it('ignores remote volume commands while no channel plays', () => {
+        fixture.detectChanges();
+        localStorage.removeItem('volume');
+        (
+            component as unknown as {
+                handleRemoteControlCommand(command: {
+                    type: 'volume-down';
+                }): void;
+            }
+        ).handleRemoteControlCommand({ type: 'volume-down' });
+
+        expect(localStorage.getItem('volume')).toBeNull();
+    });
+
+    it('reports remote volume support for built-in inline playback', () => {
+        const updateRemoteControlStatus = window.electron
+            ?.updateRemoteControlStatus as jest.Mock;
+        player.set(VideoPlayer.Html5Player);
+        fixture.detectChanges();
+        syncStoreState(sampleChannel);
+
+        expect(updateRemoteControlStatus).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                supportsVolume: true,
+                volume: 1,
+                muted: false,
+            })
+        );
+    });
+
+    it('publishes a remote status reset when the player view is destroyed', () => {
+        const updateRemoteControlStatus = window.electron
+            ?.updateRemoteControlStatus as jest.Mock;
+        fixture.detectChanges();
+        syncStoreState(sampleChannel);
+        updateRemoteControlStatus.mockClear();
+
+        fixture.destroy();
+
+        expect(updateRemoteControlStatus).toHaveBeenCalledWith({
+            portal: 'unknown',
+            isLiveView: false,
+            supportsVolume: false,
+        });
+    });
+
+    it('publishes a remote status reset when the active channel clears in place', () => {
+        const updateRemoteControlStatus = window.electron
+            ?.updateRemoteControlStatus as jest.Mock;
+        fixture.detectChanges();
+        syncStoreState(sampleChannel);
+        updateRemoteControlStatus.mockClear();
+
+        // E.g. the route session dispatches resetActiveChannel while the
+        // player view stays mounted.
+        syncStoreState(null);
+
+        expect(updateRemoteControlStatus).toHaveBeenCalledWith({
+            portal: 'unknown',
+            isLiveView: false,
+            supportsVolume: false,
+        });
+    });
+
+    it('plays inline beside the inline EPG with MPV still stored — MPV and VLC are gone', () => {
         // 3R-LECTEURS-P18F-2-3: no external-player branch is left — no
         // "EPG only" layout, no docked strip for an external player.
         syncStoreState(sampleChannel);
+        player.set(VideoPlayer.MPV);
 
         fixture.detectChanges();
 
@@ -589,11 +688,33 @@ describe('VideoPlayerComponent', () => {
         expect(dataServiceMock.sendIpcEvent).not.toHaveBeenCalled();
     });
 
-    it('keeps DASH channels inline', () => {
+    it('never forwards a removed player read raw from the stored settings', () => {
+        // The cleaned store says HTML5, but the raw stored settings still say
+        // MPV (before the store has written its migration back): the host
+        // reads nothing from them and forces no player, so the web player
+        // follows the cleaned store — an MPV override renders no engine.
+        const storage = TestBed.inject(StorageMap) as unknown as {
+            get: jest.Mock;
+        };
+        storage.get.mockReturnValue(
+            of({ player: VideoPlayer.MPV } as Partial<Settings>)
+        );
+        syncStoreState(sampleChannel);
+
+        fixture.detectChanges();
+
+        const stub = fixture.debugElement.query(
+            By.directive(StubWebPlayerViewComponent)
+        ).componentInstance as StubWebPlayerViewComponent;
+        expect(stub.playerOverride()).toBeNull();
+    });
+
+    it('keeps DASH channels inline with MPV still stored', () => {
         syncStoreState({
             ...sampleChannel,
             url: 'http://localhost/live.mpd',
         } as Channel);
+        player.set(VideoPlayer.MPV);
 
         fixture.detectChanges();
 
@@ -601,6 +722,8 @@ describe('VideoPlayerComponent', () => {
             By.directive(StubWebPlayerViewComponent)
         );
         expect(playerView).not.toBeNull();
+        const stub = playerView.componentInstance as StubWebPlayerViewComponent;
+        expect(stub.playerOverride()).toBeNull();
         expect(dataServiceMock.sendIpcEvent).not.toHaveBeenCalled();
     });
 
@@ -632,6 +755,7 @@ describe('VideoPlayerComponent', () => {
     it('routes catch-up playback that resolves to a DASH URL inline as well', () => {
         syncStoreState(sampleChannel);
         activePlaybackUrl.set('http://localhost/archive/replay.mpd');
+        player.set(VideoPlayer.MPV);
 
         fixture.detectChanges();
 
@@ -639,6 +763,8 @@ describe('VideoPlayerComponent', () => {
             By.directive(StubWebPlayerViewComponent)
         );
         expect(playerView).not.toBeNull();
+        const stub = playerView.componentInstance as StubWebPlayerViewComponent;
+        expect(stub.playerOverride()).toBeNull();
     });
 
     it('keeps a DASH channel inline when its catch-up resolves to a non-DASH URL', () => {
@@ -647,6 +773,7 @@ describe('VideoPlayerComponent', () => {
             url: 'http://localhost/live.mpd',
         } as Channel);
         activePlaybackUrl.set('http://localhost/archive/replay.m3u8');
+        player.set(VideoPlayer.MPV);
 
         fixture.detectChanges();
 
@@ -688,8 +815,9 @@ describe('VideoPlayerComponent', () => {
         );
     });
 
-    // C318 c: ArtPlayer gone, a DASH channel plays in the HTML5 player.
-    it('plays DASH channels in the HTML5 player and forwards the ClearKey DRM config', () => {
+    // C318 c: ArtPlayer gone, a DASH channel plays in the HTML5 player — MPV
+    // left in the stored settings changes nothing (3R-LECTEURS-P18F-2-3).
+    it('plays DASH channels in the HTML5 player with MPV still stored and forwards the ClearKey DRM config', () => {
         const drm = {
             licenseType: 'clearkey',
             supported: true,
@@ -700,13 +828,40 @@ describe('VideoPlayerComponent', () => {
             url: 'http://localhost/live.mpd',
             drm,
         } as Channel);
+        player.set(VideoPlayer.MPV);
 
         fixture.detectChanges();
 
         const stub = fixture.debugElement.query(
             By.directive(StubWebPlayerViewComponent)
         ).componentInstance as StubWebPlayerViewComponent;
+        expect(stub.playerOverride()).toBeNull();
         expect(stub.playback()).toEqual(expect.objectContaining({ drm }));
+    });
+
+    it('leaves the engine to the web player, DASH or not (C318 c: the one inline engine)', () => {
+        // HTML5 is the only engine left, so the host forces none: the web
+        // player follows the cleaned store setting (HTML5).
+        syncStoreState({
+            ...sampleChannel,
+            url: 'http://localhost/live.mpd',
+        } as Channel);
+        player.set(VideoPlayer.Html5Player);
+
+        fixture.detectChanges();
+
+        let stub = fixture.debugElement.query(
+            By.directive(StubWebPlayerViewComponent)
+        ).componentInstance as StubWebPlayerViewComponent;
+        expect(stub.playerOverride()).toBeNull();
+
+        syncStoreState(sampleChannel);
+        fixture.detectChanges();
+
+        stub = fixture.debugElement.query(
+            By.directive(StubWebPlayerViewComponent)
+        ).componentInstance as StubWebPlayerViewComponent;
+        expect(stub.playerOverride()).toBeNull();
     });
 
     it.each(['', 'false', undefined])(
@@ -1023,7 +1178,7 @@ describe('VideoPlayerComponent', () => {
         );
     });
 
-    it('changes channels from keyboard navigation through a playback request', () => {
+    it('changes channels from remote navigation through a playback request', () => {
         const nextChannel = {
             ...sampleChannel,
             id: 'channel-2',

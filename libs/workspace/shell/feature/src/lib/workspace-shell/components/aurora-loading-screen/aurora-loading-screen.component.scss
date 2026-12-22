@@ -113,14 +113,6 @@ button {
     color: var(--al-dim);
 }
 
-// The screen comes up by itself, often while he types in the bar's search
-// (16 Dec 2026): its focus lands on this sentence (cdkFocusInitial), never
-// on a button, so a key meant for the page presses nothing; Tab reaches
-// « Continuer ». The sentence is no control: no focus ring around it.
-.aurora-loading__phrase:focus {
-    outline: none;
-}
-
 .aurora-loading__bar {
     position: relative;
     height: 4px;

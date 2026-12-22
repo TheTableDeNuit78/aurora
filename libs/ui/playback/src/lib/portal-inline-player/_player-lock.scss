@@ -102,14 +102,14 @@
 
     .player-shell__lock-word {
         margin-top: 4px;
-        color: #eeeef2;
+        color: #e7ecf3;
         font-size: 15px;
         font-weight: 650;
         text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
     }
 
     .player-shell__lock-help {
-        color: #9494a4;
+        color: #9aa3b2;
         font-size: 12.5px;
         text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
     }
@@ -117,7 +117,7 @@
 
 // The corner of the big player's top row: its buttons — the lock, and on
 // the fiches the PC header's own (the sources, the TV, copy the address) —
-// 44 px each, left of the controls' corner, whose buttons are 44 px,
+// 44 px each, left of the controls' corner (ⓘ), whose buttons are 44 px,
 // 4 px apart (`--controls-corner-buttons`). On the video's palette in both
 // themes (lecteur.html:11-13). Inside the phone's two queries.
 @mixin corner-looks {
@@ -129,10 +129,10 @@
         gap: 4px;
         min-width: 0;
         margin-right: calc(var(--controls-corner-buttons, 0) * 48px);
-        --app-heading-color: #eeeef2;
+        --app-heading-color: #e7ecf3;
         --app-on-surface: #ffffff;
         --mat-button-outlined-container-height: 44px;
-        --mat-button-outlined-label-text-color: #eeeef2;
+        --mat-button-outlined-label-text-color: #e7ecf3;
         --mat-button-outlined-outline-color: rgba(255, 255, 255, 0.35);
     }
 
@@ -150,8 +150,8 @@
         height: 44px;
         padding: 10px;
         border-radius: 12px;
-        color: #eeeef2;
-        --mat-icon-button-icon-color: #eeeef2;
+        color: #e7ecf3;
+        --mat-icon-button-icon-color: #e7ecf3;
         --mat-icon-button-state-layer-size: 44px;
         --mat-icon-button-container-shape: 12px;
     }
@@ -186,7 +186,7 @@
         }
 
         // Unlocked: the button where the big player has it, left of the
-        // controls' corner, fading with the controls (200 ms, as the
+        // controls' corner (ⓘ), fading with the controls (200 ms, as the
         // top row of the big player).
         .player-shell__fullscreen-top {
             position: absolute;

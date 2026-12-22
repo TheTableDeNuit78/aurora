@@ -65,6 +65,36 @@ const vodSourcePin = {
 
 export const dbPreloadCases: PreloadInvokeCase[] = [
     {
+        method: 'historyLocalRequest',
+        args: [{ instanceId: 'history-test-instance', operation: 'read' }],
+        channel: 'DB_HISTORY_LOCAL',
+        forwardedArgs: [
+            { instanceId: 'history-test-instance', operation: 'read' },
+        ],
+    },
+    {
+        method: 'favoritesLocalRequest',
+        args: [{ instanceId: 'favorites-test-instance', operation: 'pending' }],
+        channel: 'DB_FAVORITES_LOCAL',
+        forwardedArgs: [
+            { instanceId: 'favorites-test-instance', operation: 'pending' },
+        ],
+    },
+    {
+        method: 'activityLocalRequest',
+        args: [{ instanceId: 'activity-test-instance', operation: 'pending' }],
+        channel: 'DB_ACTIVITY_LOCAL',
+        forwardedArgs: [
+            { instanceId: 'activity-test-instance', operation: 'pending' },
+        ],
+    },
+    {
+        method: 'sourceSyncLocalSources',
+        args: [],
+        channel: 'DB_GET_STANDALONE_SOURCES',
+        forwardedArgs: [],
+    },
+    {
         method: 'dbCreatePlaylist',
         args: [playlist],
         channel: 'DB_CREATE_PLAYLIST',
@@ -311,6 +341,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbGetGlobalFavorites',
+        args: [],
+        channel: 'DB_GET_GLOBAL_FAVORITES',
+        forwardedArgs: [],
+    },
+    {
         method: 'dbGetAllGlobalFavorites',
         args: [],
         channel: 'DB_GET_ALL_GLOBAL_FAVORITES',
@@ -472,6 +508,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         method: 'dbGetAllPlaybackPositions',
         args: [playlistId],
         channel: 'DB_GET_ALL_PLAYBACK_POSITIONS',
+        forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbClearAllPlaybackPositions',
+        args: [playlistId],
+        channel: 'DB_CLEAR_ALL_PLAYBACK_POSITIONS',
         forwardedArgs: [playlistId],
     },
     {

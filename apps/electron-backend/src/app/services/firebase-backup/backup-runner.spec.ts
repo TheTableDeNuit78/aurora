@@ -367,13 +367,10 @@ describe('FirebaseBackupRunner', () => {
         expect(fake.requests.length).toBe(after);
         expect(base.marks.size).toBe(1);
 
-        // Signed in again, the service starts a new engine: what waited leaves.
         config = { ...config, session };
-        engine.stop();
-        const next = make();
-        await next.start();
+        await engine.signedIn();
         await waitFor(() => base.marks.size === 0);
-        expect(next.status().state).toBe('ready');
+        expect(engine.status().state).toBe('ready');
     });
 
     it('asks for the backup password when the key does not open the backup', async () => {

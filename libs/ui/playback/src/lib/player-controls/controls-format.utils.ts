@@ -1,7 +1,19 @@
-import { formatTime } from '@iptvnator/playback/util';
 import { positiveOrNull } from './positive-number.util';
 
-export { formatTime };
+export function formatTime(value: number | null | undefined): string {
+    const safeValue = Math.max(0, Math.floor(value ?? 0));
+    const hours = Math.floor(safeValue / 3600);
+    const minutes = Math.floor((safeValue % 3600) / 60);
+    const seconds = safeValue % 60;
+
+    if (hours > 0) {
+        return `${hours}:${String(minutes).padStart(2, '0')}:${String(
+            seconds
+        ).padStart(2, '0')}`;
+    }
+
+    return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
 
 /**
  * The end-time slot while no duration is known: {@link formatTime}'s shape
@@ -41,9 +53,16 @@ export function volumeIcon(value: number): string {
     return value < 0.5 ? 'volume_down' : 'volume_up';
 }
 
+export function volumeLabel(value: number): string {
+    return `Volume ${Math.round(value * 100)}%`;
+}
+
 /**
- * Formats a bitrate as e.g. `12 Mbps` / `4.6 Mbps` / `128 kbps`, for the
- * quality-level labels.
+ * Formats a bitrate as e.g. `12 Mbps` / `4.6 Mbps` / `128 kbps`.
+ *
+ * Shared by the quality-level labels and the stream-info popover on purpose:
+ * both can render the *same* rendition in the same overlay, and two spellings
+ * of one number read as two different numbers.
  */
 export function formatBitrate(
     bitsPerSecond: number | null | undefined

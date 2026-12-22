@@ -773,7 +773,7 @@ describe('ElectronService', () => {
 
     it('preserves connection-test errors across the renderer bridge', async () => {
         const response = {
-            connectionFailure: { kind: 'tls' },
+            connectionFailure: { kind: 'tls', canTryHttp: false },
         };
         electronBridge.xtreamRequest.mockResolvedValue(response);
         const result = await service.sendIpcEvent(XTREAM_REQUEST, {

@@ -190,6 +190,29 @@ export class FirebaseBackupRunner {
     }
 
     /**
+     * Hugo signed in again (the Settings page saved the new session): the
+     * engine reads its settings again and starts over where it stopped.
+     */
+    async signedIn(): Promise<void> {
+        if (this.stopped) return;
+        await this.booting;
+        if (this.stopped) return;
+        const config = this.readConfig();
+        if (config.settings === null || config.session === null) return;
+        this.session = config.session;
+        if (this.schedule !== null && this.state === 'needs-sign-in') {
+            this.lastError = null;
+            this.setState('ready');
+            await this.schedule.signedIn();
+            return;
+        }
+        if (this.schedule === null) {
+            this.booting = this.boot();
+            await this.booting;
+        }
+    }
+
+    /**
      * 3R-FIREBASE-RELIRE-COMPTE-NEUF: a catalog was saved. An account new
      * since the last read-back has the branches kept under an account read
      * now (`backup-account-reread.ts`); none: nothing is asked of Firebase.

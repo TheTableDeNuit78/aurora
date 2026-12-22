@@ -195,15 +195,9 @@ test.describe('@telephone « Français seul » au téléphone', () => {
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    // Chaque `francaisSeul` redémarre l'app deux fois (`goto` des Réglages,
-    // `goBack`) : 3 à 5 démarrages par essai, chacun caché derrière
-    // « Préparation de la bibliothèque » (app-startup-status). Seul, 16,6 s
-    // pour 5 ; sous la charge d'un passage, 30 s n'ont pas suffi
-    // (3R-E2E-AURORA-TELEPHONE-LANGUE-INSTABLE-F1).
     test('Films : coché, seul le français ; décoché, tout revient', async ({
         page,
     }) => {
-        test.setTimeout(90_000);
         await ouvrirFilms(page, LANGUES);
         await seulementLeFrancais(page);
 
@@ -217,7 +211,6 @@ test.describe('@telephone « Français seul » au téléphone', () => {
     test('Séries : coché, seul le français ; décoché, tout revient', async ({
         page,
     }) => {
-        test.setTimeout(90_000);
         await ouvrirFilms(page, LANGUES);
         await page.getByTestId('bottom-tab-series').tap();
         await expect(page).toHaveURL(/\/series/);
@@ -232,7 +225,6 @@ test.describe('@telephone « Français seul » au téléphone', () => {
         page,
         request,
     }) => {
-        test.setTimeout(90_000);
         const neerlandaise = await categorieNeerlandaise(request);
         await ouvrirFilms(page, ECOUTE);
         await expect

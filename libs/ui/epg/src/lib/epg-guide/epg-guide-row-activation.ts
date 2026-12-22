@@ -37,8 +37,9 @@ export function createEpgGuideRowActivation(
         return true;
     };
 
-    // Committing the playing row does not ask the host to replay it: every
-    // host plays in the app, whose own controls retry.
+    // 3R-LECTEURS-P18F-2-3: committing the playing row no longer asks the
+    // host to replay it (retryActive, for an MPV/VLC launch the app could not
+    // verify): every host plays in the app, whose own controls retry.
     const commit = (channel: EpgGuideChannel | undefined): void => {
         pointerTune = undefined;
         if (!channel) return;

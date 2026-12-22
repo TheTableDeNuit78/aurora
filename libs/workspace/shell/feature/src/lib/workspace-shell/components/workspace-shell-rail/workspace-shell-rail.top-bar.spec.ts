@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MatTooltip } from '@angular/material/tooltip';
 import { provideRouter, Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
+import { of } from 'rxjs';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     buildWorkspaceBarTabs,
     buildWorkspaceMoreTabs,
@@ -120,17 +121,16 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         element().querySelector(
             '[data-test-id="rail-more-panel"]'
         ) as HTMLElement;
-    const moreZone = (): HTMLElement =>
-        element().querySelector('.rail-more-zone') as HTMLElement;
     const panelLabels = (): string[] =>
         [
             ...panel().querySelectorAll('.rail-more-link span:not(.bar-badge)'),
         ].map((span) => span.textContent?.trim() ?? '');
 
-    async function render(): Promise<void> {
+    async function render(extraProviders: Provider[] = []): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [WorkspaceShellRailComponent],
             providers: [
+                ...extraProviders,
                 provideRouter([{ path: '**', component: EmptyPage }]),
                 {
                     provide: TranslateService,
@@ -138,9 +138,9 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: of(null),
+                        onTranslationChange: of(null),
+                        onDefaultLangChange: of(null),
                         currentLang: 'fr',
                         defaultLang: 'fr',
                     },
@@ -312,32 +312,41 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         expect(panelLabels()).not.toContain('Historique');
     });
 
-    // The keyboard list, always there, left « ⋯ » (Hugo, 18 Dec 2026 at
-    // 23:19; 3R-ENLEVER-RACCOURCIS-ET-TOUCHES-F4): nothing under it, no « ⋯ ».
-    it('shows « ⋯ » only while a screen does not fit or a page waits there', async () => {
-        await render();
-        const observer = FakeIntersectionObserver.last();
-        observer.report({ home: 1, favorites: 1, downloads: 1, history: 1 });
-        fixture.detectChanges();
-        expect(panelLabels()).toEqual([]);
-        expect(moreZone().hidden).toBe(true);
+    // Hugo, 29 Nov 2026 at 19:47 and 20:42 (C206 a, C215 a): « ⋯ » keeps
+    // the screens the bar cannot fit and the keyboard list, nothing else —
+    // under Windows' own title bar too, where the window's menu used to end it.
+    it.each([false, true])(
+        'ends More with the keyboard list alone (window menu offered: %s)',
+        async (offersAppMenuUnderMore) => {
+            const openApplicationMenu = jest.fn();
+            await render([
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: { offersAppMenuUnderMore, openApplicationMenu },
+                },
+            ]);
+            const shortcuts = jest.fn();
+            fixture.componentInstance.shortcutsRequested.subscribe(shortcuts);
 
-        observer.report({ history: 0.4 });
-        fixture.detectChanges();
-        expect(panelLabels()).toEqual(['Historique']);
-        expect(moreZone().hidden).toBe(false);
-
-        observer.report({ history: 1 });
-        fixture.detectChanges();
-        expect(moreZone().hidden).toBe(true);
-
-        fixture.componentRef.setInput('moreLinks', [
-            { icon: 'live_tv', tooltip: 'Chaînes', path: ['/workspace'] },
-        ]);
-        fixture.detectChanges();
-        expect(panelLabels()).toEqual(['Chaînes']);
-        expect(moreZone().hidden).toBe(false);
-    });
+            const buttons = [
+                ...panel().querySelectorAll<HTMLButtonElement>(
+                    'button.rail-more-link'
+                ),
+            ];
+            expect(
+                buttons.map((b) => b.querySelector('span')?.textContent?.trim())
+            ).toEqual(['WORKSPACE.SHORTCUTS.TITLE']);
+            expect(buttons[0].getAttribute('aria-label')).toBe(
+                'WORKSPACE.SHORTCUTS.OPEN_ARIA'
+            );
+            expect(
+                panel().querySelector('[data-test-id="rail-more-app-menu"]')
+            ).toBeNull();
+            buttons[0].click();
+            expect(shortcuts).toHaveBeenCalledTimes(1);
+            expect(openApplicationMenu).not.toHaveBeenCalled();
+        }
+    );
 
     it('silences the More tooltip while its panel is open, so Escape reaches the panel', async () => {
         await render();
@@ -515,7 +524,7 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
             expect(component.overflowKeys().has('accounts')).toBe(false);
             expect(tab('accounts').classList).not.toContain('is-overflowing');
             // « ⋯ »: the hidden screens in the bar's order, then « Playlists
-            // M3U » — « Comptes » never.
+            // M3U », then the keyboard list — « Comptes » never.
             expect(panelLabels()).toEqual([
                 ...[
                     'HOME',
@@ -527,6 +536,7 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
                     'HISTORY',
                 ].map((key) => translate(`WORKSPACE.SHELL.BAR.${key}`)),
                 translate('WORKSPACE.SHELL.BAR.M3U'),
+                'WORKSPACE.SHORTCUTS.TITLE',
             ]);
         });
 
@@ -534,8 +544,8 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
             await renderWith(false, 'movies');
             expect(panelLabels()).toEqual([
                 translate('WORKSPACE.SHELL.BAR.M3U'),
+                'WORKSPACE.SHORTCUTS.TITLE',
             ]);
-            expect(moreZone().hidden).toBe(false);
             expect(
                 element().querySelector(
                     '[data-test-id="bar-tab-m3u"], [data-rail-key="m3u"]'
@@ -549,8 +559,9 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
 
         it('lists no « Playlists M3U » and pins nothing before an account', async () => {
             await renderWith(true, null);
-            expect(panelLabels()).toEqual([]);
-            expect(moreZone().hidden).toBe(true);
+            expect(panelLabels()).not.toContain(
+                translate('WORKSPACE.SHELL.BAR.M3U')
+            );
             expect(
                 panel().querySelector('[data-test-id="rail-more-tab-m3u"]')
             ).toBeNull();

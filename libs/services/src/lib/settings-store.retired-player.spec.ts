@@ -132,22 +132,6 @@ describe('SettingsStore — a kept MPV or VLC, a kept double-click', () => {
         expect(storage.set).not.toHaveBeenCalled();
     });
 
-    // 3R-THEMES-RESTE-MORT-F4: the theme (Aurora alone, C99 A) and the fill
-    // behind the player (C181 a) left the app as the double-click did.
-    it('a restore that holds only a theme and an ambient fill writes nothing', async () => {
-        const store = injector.get(SettingsStore);
-        const before = store.getSettings();
-        await expect(
-            store.applyRestoredSettings({
-                theme: 'LIGHT_THEME',
-                playerAmbientMode: true,
-            })
-        ).resolves.toBe(false);
-
-        expect(store.getSettings()).toEqual(before);
-        expect(storage.set).not.toHaveBeenCalled();
-    });
-
     it('a backup file that kept VLC and the double-click comes back as HTML5 alone', async () => {
         const patch = await restorableSettings(
             { player: 'vlc', [RETIRED]: true },

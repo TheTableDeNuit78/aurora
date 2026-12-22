@@ -90,8 +90,8 @@ describe('PlayerControlsComponent fullscreen media title', () => {
     });
 
     it('backs the fullscreen title with the shared top scrim', () => {
-        // Nothing in the corner here, so the title is the only reason for
-        // the scrim to exist — it must still get one.
+        // The engine reports no stats here, so the title is the only reason
+        // for the scrim to exist — it must still get one.
         fixture.componentRef.setInput('mediaTitle', {
             primary: 'Breaking Code',
             secondary: null,
@@ -185,7 +185,9 @@ describe('PlayerControlsComponent fullscreen media title', () => {
         enterFullscreen();
 
         expect(
-            queryTitle()?.classList.contains('player-controls__title--visible')
+            queryTitle()?.classList.contains(
+                'player-controls__title--visible'
+            )
         ).toBe(true);
 
         setState({ status: 'playing' });
@@ -195,13 +197,17 @@ describe('PlayerControlsComponent fullscreen media title', () => {
 
         expect(component.controlsAreVisible()).toBe(false);
         expect(
-            queryTitle()?.classList.contains('player-controls__title--visible')
+            queryTitle()?.classList.contains(
+                'player-controls__title--visible'
+            )
         ).toBe(false);
 
         surface.dispatchEvent(new MouseEvent('pointermove'));
         fixture.detectChanges();
         expect(
-            queryTitle()?.classList.contains('player-controls__title--visible')
+            queryTitle()?.classList.contains(
+                'player-controls__title--visible'
+            )
         ).toBe(true);
     });
 });

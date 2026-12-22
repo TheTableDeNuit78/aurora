@@ -8,9 +8,7 @@ import { CategoryContentViewComponent } from '../category-content-view.component
  * C276 a (Hugo, 1 Dec 2026 at 17:49, « 276 A »): no showcase above the title
  * during a search — its top is watched, so the bar rests until the title goes
  * under it; never while the showcase heads the page, whose own report rules
- * the bar there. And the lead's foot, where the shell starts the categories
- * (3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4). Registered inside the
- * showcase's block, its loader set.
+ * the bar there. Registered inside the showcase's block, its loader set.
  */
 export function registerShowcaseTopCases({
     getFixture,
@@ -67,53 +65,5 @@ export function registerShowcaseTopCases({
         getFixture().destroy();
         expect(layout.topClear()).toBe(false);
         watchTop.mockRestore();
-    });
-
-    // 3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4: an app start that
-    // reopens Films drew the column at the top, over the showcase fading in,
-    // until the next detection; the measure now lands on the shell's element
-    // in the ResizeObserver's own callback, where the same frame lays it out.
-    it("places the shell's column in the frame of the lead's measure, before any detection", async () => {
-        const layout = TestBed.inject(CatalogShowcaseLayoutService);
-        const original = globalThis.ResizeObserver;
-        const observed: { callback: () => void; target?: Element }[] = [];
-        // jsdom has no ResizeObserver: one that reports when told to.
-        globalThis.ResizeObserver = class {
-            private readonly entry: { callback: () => void; target?: Element };
-            constructor(callback: () => void) {
-                this.entry = { callback };
-                observed.push(this.entry);
-            }
-            observe(target: Element) {
-                this.entry.target = target;
-            }
-            unobserve() {
-                return undefined;
-            }
-            disconnect() {
-                this.entry.target = undefined;
-            }
-        } as unknown as typeof ResizeObserver;
-        const shell = document.createElement('div');
-        const handBack = layout.attachShell(shell);
-        try {
-            await render();
-            const lead = query('[data-test-id="catalog-showcase-lead"]');
-            const entry = observed.find((e) => e.target === lead);
-            expect(entry).toBeDefined();
-            Object.defineProperty(lead, 'offsetHeight', {
-                configurable: true,
-                value: 450,
-            });
-            entry?.callback();
-
-            expect(shell.style.getPropertyValue('--catalog-lead-height')).toBe(
-                '450px'
-            );
-            expect(layout.leadHeight()).toBe(450);
-        } finally {
-            handBack();
-            globalThis.ResizeObserver = original;
-        }
     });
 }

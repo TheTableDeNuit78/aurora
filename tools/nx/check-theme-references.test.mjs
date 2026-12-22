@@ -162,7 +162,7 @@ test('a comment is blanked without moving later lines', () => {
     assert.equal(stripped.split('\n')[3], 'https://d');
 });
 
-test('reports prefers-color-scheme in any app file, the settings service included', () => {
+test('reports prefers-color-scheme in app styles, outside the settings resolver', () => {
     const query = lines(
         '.card { color: var(--app-heading-color); }',
         '@media (prefers-color-scheme: light) {',
@@ -179,7 +179,7 @@ test('reports prefers-color-scheme in any app file, the settings service include
             'apps/web/src/app/services/settings.service.ts',
             "window.matchMedia('(prefers-color-scheme: dark)')"
         ),
-        [{ file: 'apps/web/src/app/services/settings.service.ts', line: 1 }]
+        []
     );
     assert.deepEqual(
         findColorSchemeQueries(
@@ -201,7 +201,7 @@ test('skips every test-only naming convention but keeps runtime look-alikes', ()
         'libs/portal/stalker/feature/src/lib/view/view.test-harness.ts',
         'libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts',
         'libs/ui/playback/src/lib/html-video-player/html-video-player-controls.spec-fixtures.ts',
-        'libs/ui/playback/src/lib/player-controls/picture-in-picture.spec-helpers.ts',
+        'libs/ui/playback/src/lib/player-controls/stream-stats.spec-helpers.ts',
         'libs/ui/playback/src/lib/shaka-engine/shaka-player-test-double.ts',
         'libs/services/src/lib/playlist-backup.xtream-fixtures.ts',
         'libs/shared/marketing-fixtures/src/index.ts',

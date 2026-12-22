@@ -13,13 +13,6 @@ const collectCoverageFrom = [
     '!src/**/index.ts',
 ];
 
-// A test cannot see by itself whether its run was started with --coverage.
-// The runtime-coverage helper of libs/shared/testing reads this global, and
-// instruments its subprocess and browser bundles only then.
-const collectsCoverage = process.argv.some((arg) =>
-    /^--(collect-?)?coverage(=true)?$/i.test(arg)
-);
-
 // CI points every Jest run at one directory (JEST_CACHE_DIRECTORY) so the
 // transform cache can be persisted between workflow runs; unset, Jest keeps
 // its default per-user temp directory.
@@ -46,7 +39,6 @@ module.exports = {
         ...nxPreset.transform,
     },
     ...cacheDirectory,
-    globals: { ...nxPreset.globals, __COLLECTS_COVERAGE__: collectsCoverage },
     coverageReporters,
     collectCoverageFrom,
 };

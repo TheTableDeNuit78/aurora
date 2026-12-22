@@ -27,10 +27,7 @@ import {
     RawVodStream,
     RawVodVideoScan,
 } from './vod.generator.js';
-import {
-    marketingEpisodeStory,
-    marketingSeasonOverview,
-} from './marketing-stories.js';
+import { marketingEpisodeStory, marketingSeasonOverview } from './marketing-stories.js';
 
 type MarketingAssetKind = 'backdrop' | 'episode' | 'logo' | 'poster' | 'season';
 
@@ -54,6 +51,16 @@ type MarketingSeries = {
     genre: string;
     name: string;
     rating: number;
+    tagline: string;
+    year: number;
+};
+
+export type MarketingArtworkFixture = {
+    contentType: 'movie' | 'series';
+    description: string;
+    genre: string;
+    name: string;
+    slug: string;
     tagline: string;
     year: number;
 };
@@ -535,6 +542,29 @@ export function buildMarketingPortalFixture(): MarketingPortalFixture {
     };
 }
 
+export function listMarketingArtworkFixtures(): MarketingArtworkFixture[] {
+    return [
+        ...GENERATED_ARTWORK_MOVIES.map((movie) => ({
+            contentType: 'movie' as const,
+            description: movie.description,
+            genre: movie.genre,
+            name: movie.name,
+            slug: marketingSlug(movie.name),
+            tagline: movie.tagline,
+            year: movie.year,
+        })),
+        ...SERIES.map((series) => ({
+            contentType: 'series' as const,
+            description: series.description,
+            genre: series.genre,
+            name: series.name,
+            slug: marketingSlug(series.name),
+            tagline: series.tagline,
+            year: series.year,
+        })),
+    ];
+}
+
 /**
  * Idea 5: the first movie (« Black Harbor ») carries its file's scan, as the
  * panels that run ffprobe send it — a 2.39:1 4K HEVC master at 23.976 frames
@@ -551,8 +581,6 @@ const SCANNED_VIDEO: RawVodVideoScan = {
  * Idea 6: one movie lists French and English subtitles, as panels send them —
  * the second of « Black Harbor »'s category, the card next to it, so Black
  * Harbor's sheet stays the old sheet's render. The others list none.
- * 4-14: their addresses are this server's own (`subtitle-fixtures.ts`), so a
- * download fetches them on the machine — once `example.invalid`, never reached.
  */
 const SUBTITLED_MOVIE = MOVIES.filter(
     (movie) => movie.categoryId === MOVIES[0].categoryId
@@ -564,7 +592,7 @@ function marketingSubtitles(
     if (movie.name !== SUBTITLED_MOVIE) return undefined;
     return ['fr', 'en'].map((language) => ({
         language,
-        url: `${marketingAssetOrigin()}/subtitles/${marketingSlug(movie.name)}.${language}.srt`,
+        url: `https://example.invalid/subtitles/${marketingSlug(movie.name)}.${language}.srt`,
     }));
 }
 
@@ -601,7 +629,8 @@ export function buildMarketingVodDetails(stream: RawVodStream): RawVodDetails {
             ],
             duration_secs: durationSecs,
             duration: `${hours}h ${minutes}min`,
-            video: stream.name === MOVIES[0].name ? SCANNED_VIDEO : ['H.264'],
+            video:
+                stream.name === MOVIES[0].name ? SCANNED_VIDEO : ['H.264'],
             audio: ['AAC'],
             bitrate: 4_200 + (stream.stream_id % 6) * 400,
             rating: movie.rating,
@@ -637,7 +666,11 @@ export function buildMarketingSeriesInfo(
             name: `Season ${seasonNumber}`,
             overview: marketingSeasonOverview(seriesFixture.name, seasonNumber),
             season_number: seasonNumber,
-            cover: marketingAssetUrl('poster', seriesFixture.name, '300x450'),
+            cover: marketingAssetUrl(
+                'poster',
+                seriesFixture.name,
+                '300x450'
+            ),
             cover_big: marketingAssetUrl(
                 'poster',
                 seriesFixture.name,
@@ -652,11 +685,7 @@ export function buildMarketingSeriesInfo(
             { length: episodesPerSeason },
             (_, episodeIndex) => {
                 const episodeNumber = episodeIndex + 1;
-                const story = marketingEpisodeStory(
-                    seriesFixture.name,
-                    season.season_number,
-                    episodeNumber
-                );
+                const story = marketingEpisodeStory(seriesFixture.name, season.season_number, episodeNumber);
                 const episodeId =
                     MARKETING_EPISODE_ID_BASE +
                     (series.series_id - MARKETING_SERIES_ID_BASE) * 100 +
@@ -676,11 +705,7 @@ export function buildMarketingSeriesInfo(
                         duration_secs: 2_640,
                         duration: '44min',
                         movie_image: marketingAssetUrl(
-                            seriesFixture.name === 'Skyline Sentinels' &&
-                                season.season_number === 1 &&
-                                episodeNumber <= 2
-                                ? 'episode'
-                                : 'backdrop',
+                            seriesFixture.name === 'Skyline Sentinels' && season.season_number === 1 && episodeNumber <= 2 ? 'episode' : 'backdrop',
                             story.artworkTitle,
                             '600x338'
                         ),
@@ -751,8 +776,7 @@ export function renderMarketingAssetSvg(
         const skylineY = height * 0.7;
         const heroX = width * (0.34 + (marketingHash(slug) % 20) / 100);
         const heroY = height * 0.38;
-        const accentX =
-            width * (0.68 + (marketingHash(`${slug}:light`) % 16) / 100);
+        const accentX = width * (0.68 + (marketingHash(`${slug}:light`) % 16) / 100);
 
         return marketingSvgDocument(
             width,
@@ -986,3 +1010,4 @@ function creditLineFor(seed: string): string {
     ];
     return credits[marketingHash(seed) % credits.length];
 }
+

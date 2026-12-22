@@ -22,10 +22,10 @@ must be ticked here.
 - **Renderer bootstrap.** `apps/web/src/app/app.config.ts` provides
   `provideZoneChangeDetection({ eventCoalescing: true })` and
   `apps/web/project.json` builds with `"polyfills": ["zone.js"]`.
-  The separate remote-control app (`apps/remote-control-web`), which did the
-  same, has since left the app.
-- **Unit tests already run zoneless.** Every `src/test-setup.ts` (apps/web
-  and 24 libs) calls `setupZonelessTestEnv` and loads
+  `apps/remote-control-web` does the same; it is a separate app and outside
+  this migration unless a step says otherwise.
+- **Unit tests already run zoneless.** Every `src/test-setup.ts` (apps/web,
+  apps/remote-control-web and 24 libs) calls `setupZonelessTestEnv` and loads
   `zone.js`/`zone.js/testing` only for `fakeAsync` and `waitForAsync`. A
   component that passes its specs is therefore not proof of zone-free
   production behavior when the spec calls `fixture.detectChanges()` itself.
@@ -60,16 +60,12 @@ must be ticked here.
 
 ## Eager components
 
-65 production files, 66 components (the EPG import panel held two);
-fifteen have since been deleted (the old Sources row and its health dot,
+65 production files, 66 components (`epg-progress-panel.component.ts` holds
+two); eight have since been deleted (the old Sources row and its health dot,
 then the ArtPlayer and Video.js players, C318 c, the external player's help
 dialog, the settings context panel, C508 A, the Downloads' type filter
-panel, C527 A, the unused portal rail links,
-3R-CODE-MORT-IPTVNATOR-SUPPRIMER-F5, then the remote control's app, its
-component and its settings section, 3R-TELECOMMANDE-SUPPRIMER-F5, then
-IPTVnator's release notes dialog, 3R-CODE-MORT-MAJ-DEBRANCHEES-F1, then the
-EPG import panel and its trust dialog, 3R-ENLEVER-PANNEAU-EPG-IMPORT-F5, then
-the browser build's update notice, 3R-ENLEVER-NOUVELLE-VERSION-TEL-F5). Tick an entry by deleting `changeDetection: ChangeDetectionStrategy.Eager`
+panel, C527 A, and the unused portal rail links,
+3R-CODE-MORT-IPTVNATOR-SUPPRIMER-F5). Tick an entry by deleting `changeDetection: ChangeDetectionStrategy.Eager`
 (or setting OnPush) once its template state is signals, signal inputs or
 explicitly marked. The guard spec compares the unticked entries with the
 files whose component metadata still sets
@@ -79,9 +75,11 @@ patches the form outside their events (Discard, backup import, the EPG file
 picker), so each marks itself on the form's `events` through
 `markSectionForCheckOnFormEvents` (`apps/web/src/app/settings`).
 
-### apps/web (10)
+### apps/web (13)
 
 - [x] `apps/web/src/app/app.component.ts` (idle audit root)
+- [x] `apps/web/src/app/app-update-notification-panel.component.ts` (idle audit root)
+- [x] `apps/web/src/app/settings/app-update-release-notes-dialog.component.ts`
 - [x] `apps/web/src/app/settings/settings.component.ts`
 - [x] `apps/web/src/app/settings/settings-backup-section.component.ts`
 - [x] `apps/web/src/app/settings/settings-dashboard-section.component.ts`
@@ -89,10 +87,11 @@ picker), so each marks itself on the form's `events` through
 - [x] `apps/web/src/app/settings/settings-epg-section.component.ts`
 - [x] `apps/web/src/app/settings/settings-general-section.component.ts`
 - [x] `apps/web/src/app/settings/settings-playback-section.component.ts`
+- [x] `apps/web/src/app/settings/settings-remote-control-section.component.ts`
 - [x] `apps/web/src/app/settings/settings-tmdb-section.component.ts`
 - [x] `apps/web/src/app/settings/settings-unsaved-changes-dialog.component.ts`
 
-### libs/ui (14)
+### libs/ui (16 files, 17 components)
 
 - [x] `libs/ui/components/src/lib/confirm-dialog/confirm-dialog.component.ts`
 - [x] `libs/ui/components/src/lib/content-hero/content-hero.component.ts`
@@ -103,7 +102,9 @@ picker), so each marks itself on the form's `events` through
 - [x] `libs/ui/components/src/lib/season-container/episode-info-dialog.component.ts`
 - [x] `libs/ui/components/src/lib/watched-badge/watched-badge.component.ts`
 - [x] `libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts`
+- [x] `libs/ui/epg/src/lib/epg-progress-panel/epg-progress-panel.component.ts` (idle audit root; also `EpgTrustConfirmDialogComponent`)
 - [x] `libs/ui/epg/src/lib/epg-source-status/epg-source-status.component.ts`
+- [x] `libs/ui/remote-control/src/lib/remote-control/remote-control.component.ts` (`apps/remote-control-web` only)
 - [x] `libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts`
 - [x] `libs/ui/playback/src/lib/video-player/sidebar/sidebar.component.ts`
 - [x] `libs/ui/playback/src/lib/vod-details/vod-details.component.ts`
@@ -111,9 +112,15 @@ picker), so each marks itself on the form's `events` through
 
 `libs/ui/playback` (4) goes with the playback PR, not the `libs/ui` one.
 
-### libs/workspace (3)
+### apps/remote-control-web (1)
 
+- [x] `apps/remote-control-web/src/app/app.ts` (separate app; converts with `remote-control.component.ts`)
+
+### libs/workspace (5)
+
+- [x] `libs/workspace/shell/feature/src/lib/workspace-command-palette/workspace-command-palette.component.ts`
 - [x] `libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts`
+- [x] `libs/workspace/shell/feature/src/lib/workspace-keyboard-shortcuts/workspace-keyboard-shortcuts-dialog.component.ts`
 - [x] `libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts` (idle audit root)
 - [x] `libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts`
 
@@ -186,10 +193,8 @@ spec case that asserted `runOutsideAngular` went with it.
 - [x] `libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts`:
   18 `ngZone.run(() => signal.set(...))` calls, all redundant around signal
   writes.
-- [x] The dashboard source-expiry service
-  (`dashboard-source-expiry.service.ts`): one `ngZone.run` around a signal
-  update; the service later left the app with the dashboard sources rail
-  (3R-RANGEE-SOURCES-ACCUEIL-MORTE-F5, 18 Dec 2026).
+- [x] `libs/workspace/dashboard/data-access/src/lib/dashboard-source-expiry.service.ts`:
+  one `ngZone.run` around a signal update.
 - `ChangeDetectorRef` in `stalker-live-stream-layout.component.ts`
   (4 × `markForCheck`, 1 × `detectChanges` before measuring a row) and
   `portal-channels-list.component.ts` (3 × `markForCheck`, 2 ×
@@ -227,6 +232,9 @@ are the riskiest paths because their events arrive over IPC.
 
 ## Build, tests and runtime details
 
+- `provideServiceWorker(..., { registrationStrategy:
+  'registerWhenStable:30000' })`: under zoneless "stable" means no pending
+  tasks; the 30 s bound registers the worker even if a task stays pending.
 - [x] `change-detection-tick-counter.ts` wraps `ApplicationRef._tick`, which
   the zoneless scheduler also calls, so the counters stay comparable.
 - Specs that need zone.js: `fakeAsync` in `stalker-live-navigation.spec.ts`,
@@ -236,6 +244,7 @@ are the riskiest paths because their events arrive over IPC.
   `waitForAsync` in 15 files (`git grep -l "waitForAsync(" -- '*.spec.ts'`,
   15 Dec 2026). They keep `zone.js/testing` (and the `zone.js`
   package) until rewritten; the build polyfills do not affect them.
+  `apps/remote-control-web` still bootstraps with zone.js.
 - [x] Unreferenced leftovers deleted in the flip PR:
   `apps/web/src/polyfills.ts`, `apps/web/src/polyfills-test.ts`,
   `apps/web/src/setup-jest.ts` (no project, tsconfig or Jest config uses
@@ -280,10 +289,8 @@ failed on every run and is fixed above; `playlist-auto-refresh` passed on
 `--repeat-each=2`; `dash-clearkey` "reopens from recent and favorites" is the
 known local flake (it fails as often on master). The IPC-driven paths
 passed zoneless: external-player launch states and the MPV/VLC DASH
-fallbacks in `dash-clearkey` (MPV and VLC left the app since, C318 c), the
-MPV double-click gate in `settings`,
-`remote-control`, `picture-in-picture` and `stream-info` (which left with its
-popover since). Their state reaches
+fallbacks in `dash-clearkey`, the MPV double-click gate in `settings`,
+`remote-control`, `picture-in-picture` and `stream-info`. Their state reaches
 the renderer over IPC into signals and never ran in the zone. Embedded MPV
 playback itself is covered only by the packaged frame-copy E2E: it passed on a
 packaged zoneless Linux x64 build from throwaway draft #1832 (see the comment
@@ -330,6 +337,5 @@ after ten seconds and unsubscribe from HTTP, allowing polling and controls to
 recover. Deferred
 DOM tests exercise these
 boundaries without forced change detection after responses. The standalone
-remote-control app still loaded Zone; removing its bootstrap polyfill was a separate
-step from this pilot. The remote control (its app and component) has since
-left the app.
+remote-control app still loads Zone; removing its bootstrap polyfill is a separate
+step from this pilot.

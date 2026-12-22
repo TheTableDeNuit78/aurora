@@ -2,9 +2,8 @@ import { untracked } from '@angular/core';
 import {
     cardTitleTranslation,
     channelNameWithoutFrames,
-    createFoldedTextFilter,
     duplicateTitleKey,
-    FoldedTextSource,
+    foldSearchText,
     mergeDuplicateTitles,
     titleLanguageLabel,
 } from '@iptvnator/shared/interfaces';
@@ -236,29 +235,20 @@ export const visibleStreamsOfType = (
     );
 };
 
-/**
- * The grids' and Direct's search, through `foldSearchText` (no accents, no
- * apostrophes), each list folded once (3R-FILTRES-PLI-LENTEUR-F5): the list
- * handed in must stay the same array from one letter to the next — a
- * `computed`'s value (`with-selection.feature`).
- */
-const titleSearch = createFoldedTextFilter<XtreamSelectionItem>((item) =>
-    (item.title ?? item.name ?? '').toString()
-);
-
 export const filterBySearchTerm = (
     items: XtreamSelectionItem[],
     searchTerm: string
-): XtreamSelectionItem[] =>
-    titleSearch(items, searchTerm) as XtreamSelectionItem[];
+): XtreamSelectionItem[] => {
+    const normalized = foldSearchText(searchTerm.trim());
+    if (!normalized) {
+        return items;
+    }
 
-/**
- * Folds a list ahead, while the page is idle, for its first letter: the list,
- * or how to read it then (a `computed`, worked out only once idle).
- */
-export const prepareSearchOf = (
-    source: FoldedTextSource<XtreamSelectionItem>
-): void => titleSearch.prepare(source);
+    return items.filter((item) => {
+        const title = (item.title ?? item.name ?? '').toString();
+        return foldSearchText(title).includes(normalized);
+    });
+};
 
 /** Each row's `duplicateTitleKey`, read once: rows are kept objects. */
 const duplicateKeys = new WeakMap<XtreamSelectionItem, string>();

@@ -72,7 +72,9 @@ const DRM_DIAGNOSTIC: PlaybackDiagnostic = {
 function targets(
     result: ReturnType<typeof recommendations>
 ): readonly string[] {
-    return result.map((item) => item.action);
+    return result.map((item) =>
+        item.action === 'player' ? item.target : item.action
+    );
 }
 
 describe('createWebPlayerRecommendations — the card after a failure', () => {

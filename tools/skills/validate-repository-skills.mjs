@@ -3,7 +3,14 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SKILLS_ROOT = '.agents/skills';
-const PATH_PREFIXES = ['apps/', 'libs/', 'docs/', 'tools/', '.changes/'];
+const PATH_PREFIXES = [
+    'apps/',
+    'libs/',
+    'docs/',
+    'tools/',
+    '.changes/',
+    '.github/',
+];
 const ROOT_PATHS = new Set([
     'package.json',
     'pnpm-lock.yaml',

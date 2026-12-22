@@ -71,12 +71,12 @@ function chipBlocks(): { header: string; body: string }[] {
 }
 
 describe('the subtitle and speed chips on a turned phone', () => {
-    it('renders the chips, and hides tune’s dot, by `layout.chips()`', () => {
+    it('renders the chips, and hides tune’s dots, by `layout.chips()`', () => {
         expect(template).toMatch(
             /@if \(\s*settings\.available\(\) && layout\.chips\(\) && !settings\.isOpen\(\)\s*\)\s*\{[\s\S]*?player-controls-subtitle-chip/
         );
         expect(template).toMatch(
-            /!layout\.chips\(\) &&\s*!settings\.isOpen\(\) &&\s*settings\.hasDot\(\)/
+            /!layout\.chips\(\) &&\s*!settings\.isOpen\(\) &&\s*settings\.hasDots\(\)/
         );
     });
 

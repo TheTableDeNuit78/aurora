@@ -41,16 +41,6 @@ const EXPIRED = {
     },
     server_info: { url: 'localhost', port: '80' },
 };
-/** The same answer for a subscription in its last week. */
-const ENDING = {
-    ...EXPIRED,
-    user_info: {
-        ...EXPIRED.user_info,
-        status: 'Active',
-        // Two days and a half: « 3 days left », whatever the hour.
-        exp_date: String(Math.floor(Date.now() / 1000 + 2.5 * 86_400)),
-    },
-};
 const ACCOUNT_ACTIONS = new Set(['get_account_info', '', 'get_profile']);
 const XTREAM = '**/localhost:3000/xtream**';
 
@@ -168,49 +158,6 @@ test('@xtream the home page says the provider does not answer, and « Retry » a
         expect(resets.join(' ')).toContain(MOCK_SERVER);
     } finally {
         await captureCase(page, 'INDISPONIBLE-FIN');
-    }
-});
-
-test('@xtream the home page warns in the last week of a subscription, until « Hide »', async ({
-    page,
-}) => {
-    await addXtreamPortal(page, { name: 'Ending Provider' });
-    const asked: string[] = [];
-    await page.route(
-        XTREAM,
-        accountAnswer((action) => ({ payload: ENDING, action }), asked)
-    );
-
-    try {
-        await page.goto('/workspace/dashboard');
-
-        const end = page.locator('[data-test-id=dashboard-account-end]');
-        await expect(end).toHaveCount(1, { timeout: 30_000 });
-        await expect(end).toContainText('Your subscription ends on');
-        await expect(end).toContainText('3 days left');
-        // The account serves: no strip says otherwise.
-        await expect(notices(page)).toHaveCount(0);
-        await captureCase(page, 'BIENTOT-FINI');
-
-        // The way out and back keeps it away: Films, then the home page.
-        await end.getByRole('button', { name: 'Hide' }).click();
-        await expect(end).toHaveCount(0);
-        const atHome = asked.length;
-        await page.locator('a[href*="/vod"]').first().click();
-        await expect(page).toHaveURL(/\/vod/);
-        // Films asks the account itself, after its address has changed: that
-        // one is not the home page's.
-        await expect.poll(() => asked.length).toBeGreaterThan(atHome);
-        const before = asked.length;
-        await page.locator('a[href$="/workspace/dashboard"]').first().click();
-        await expect(
-            page.locator('[data-test-id=dashboard-page]')
-        ).toBeVisible();
-        await expect(end).toHaveCount(0);
-        // Within 30 s the page asks nothing more than before the warning.
-        expect(asked.length).toBe(before);
-    } finally {
-        await captureCase(page, 'BIENTOT-FINI-FIN');
     }
 });
 

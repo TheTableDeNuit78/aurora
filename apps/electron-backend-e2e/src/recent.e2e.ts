@@ -1,3 +1,4 @@
+import { applyTheme } from './theme-contrast';
 import { Page } from '@playwright/test';
 import {
     addStalkerPortal,
@@ -43,7 +44,6 @@ import {
     pickDistinctTitles,
 } from './portal-mock-fixtures';
 import {
-    closeDesktopMini,
     routePlayableStreams,
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
@@ -454,9 +454,6 @@ test.describe('Electron Recently Viewed', () => {
             );
 
             await openPlaylistRecent(app.mainWindow);
-            // The episode goes on in the mini (4b-1), over the corner where a
-            // sheet has its « ⋯ »: closed, as a hand would.
-            await closeDesktopMini(app.mainWindow);
             await expectActiveAccount(app.mainWindow, portalTitle);
 
             await switchUnifiedCollectionContent(app.mainWindow, 'Movies');
@@ -473,16 +470,19 @@ test.describe('Electron Recently Viewed', () => {
             // C152 c (Hugo, 27 Nov 2026 at 02:12: « il faudrait supprimer
             // cette option en soi comme elle faisait rien de base avant »):
             // « ⋯ » no longer offers « Open in <account> », which led to this
-            // same sheet in its account. Its own rows stay, in Aurora.
+            // same sheet in its account. Its own rows stay, in both themes.
             await app.mainWindow
                 .locator('[data-testid="vod-more-menu"]')
                 .click();
             const menu = app.mainWindow.getByRole('menu');
-            await expect(menu).toBeVisible();
-            await test.info().attach('sheet-menu-aurora', {
-                body: await app.mainWindow.screenshot(),
-                contentType: 'image/png',
-            });
+            for (const theme of ['light', 'dark'] as const) {
+                await applyTheme(app.mainWindow, theme);
+                await expect(menu).toBeVisible();
+                await test.info().attach(`sheet-menu-${theme}`, {
+                    body: await app.mainWindow.screenshot(),
+                    contentType: 'image/png',
+                });
+            }
             await expect(
                 app.mainWindow.getByRole('menuitem', {
                     name: `Open in ${portalTitle}`,
@@ -832,12 +832,27 @@ async function playCurrentDetail(page: Page): Promise<void> {
 }
 
 async function playFirstSeriesEpisode(page: Page): Promise<void> {
+    const seasonCard = page.locator('.season-card').first();
     const episodeCard = page
         .locator('.episode-card, .episode-list-item')
         .first();
 
-    await expect(episodeCard).toBeVisible({ timeout: 20000 });
+    await expect
+        .poll(
+            async () =>
+                (await seasonCard.count()) + (await episodeCard.count()),
+            { timeout: 20000 }
+        )
+        .toBeGreaterThan(0);
+
+    if ((await seasonCard.count()) > 0) {
+        await seasonCard.scrollIntoViewIfNeeded();
+        await expect(seasonCard).toBeVisible({ timeout: 20000 });
+        await seasonCard.click();
+    }
+
     await episodeCard.scrollIntoViewIfNeeded();
+    await expect(episodeCard).toBeVisible({ timeout: 20000 });
     await episodeCard.click();
 }
 

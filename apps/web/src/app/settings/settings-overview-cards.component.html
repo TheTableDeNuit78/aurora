@@ -108,14 +108,11 @@
         </div>
     }
 } @else {
-    <!-- The PC's mini-player stands clear of each card, never on it (C573 A):
-         one mark per card, for the grid's empty end is no reason to move. -->
     <div class="settings-overview__grid">
         @for (card of cards(); track card.id) {
             <button
                 type="button"
                 class="settings-overview__card settings-section-item"
-                appMiniPlayerKeepClear
                 [attr.data-test-id]="'settings-section-' + card.id"
                 (click)="openSection(card.id)"
             >

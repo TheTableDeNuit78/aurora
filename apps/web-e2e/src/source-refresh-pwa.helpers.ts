@@ -6,7 +6,6 @@ import {
     STORAGE_BACKEND_URL,
 } from './server-storage-pwa.helpers';
 import { openSources, sourceRowByTitle } from './sources-pwa.helpers';
-import { m3uChannels } from './m3u-channels.helpers';
 
 /** Browser transport must carry the download's original URL into its result. */
 export async function verifyDelayedBrowserSourceRefresh(
@@ -100,11 +99,13 @@ export async function verifyDelayedBrowserSourceRefresh(
         await currentRow
             .getByRole('button', { name: titledName(accepted.title) })
             .click();
-        await expect(m3uChannels(page).first()).toContainText(
-            'New browser channel'
-        );
         await expect(
-            m3uChannels(page).filter({ hasText: 'Old browser channel' })
+            page.locator('app-channel-list-item').first()
+        ).toContainText('New browser channel');
+        await expect(
+            page
+                .locator('app-channel-list-item')
+                .filter({ hasText: 'Old browser channel' })
         ).toHaveCount(0);
         const stored = await request.get(
             `${STORAGE_BACKEND_URL}/v1/sources/${source.id}`

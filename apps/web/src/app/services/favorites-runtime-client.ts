@@ -1,11 +1,13 @@
 import {
     FavoritesSyncClient,
     IndexedDbFavoriteLocalStore,
+    ElectronFavoriteLocalStore,
     favoriteSourceContextsKey,
     favoriteSourceRetirementKey,
 } from '@iptvnator/services/favorites-sync';
 import { requestSourceServer } from '@iptvnator/services/source-sync';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import type { RuntimeCapabilitiesService } from '@iptvnator/services';
 import type { FavoriteSourceContext } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import { readFavoritesConsent } from './favorites-consent-state';
@@ -15,12 +17,13 @@ import { FavoritesXtreamAdapter } from './favorites-xtream-adapter';
 import { FavoritesM3uCatalog } from './favorites-m3u-catalog';
 import { FavoritesLocalOrder } from './favorites-local-order';
 export function createFavoritesRuntimeClient(
+    capabilities: RuntimeCapabilitiesService,
     readPlaylist: (sourceId: string) => Promise<Playlist>,
     changed: () => void
 ) {
     const instanceId = sourceConnection()?.instanceId;
     const consent = readFavoritesConsent();
-    if (!instanceId || !consent)
+    if (!instanceId || !consent || !capabilities.supportsFavoritesStorage)
         throw new Error('Favorite storage unavailable');
 
     const key = favoriteSourceContextsKey(instanceId);
@@ -36,7 +39,11 @@ export function createFavoritesRuntimeClient(
                   ['m3u', 'xtream', 'stalker'].includes(item.provider)
           )
         : [];
-    const local = new IndexedDbFavoriteLocalStore(instanceId);
+    const local = capabilities.isElectron
+        ? new ElectronFavoriteLocalStore(instanceId, (request) =>
+              window.electron!.favoritesLocalRequest!(request)
+          )
+        : new IndexedDbFavoriteLocalStore(instanceId);
     const client = new FavoritesSyncClient(local, {
         instanceId,
         profileActive: () =>
@@ -70,7 +77,11 @@ export function createFavoritesRuntimeClient(
         (source) => catalogs.resolve(source),
         new FavoritesLocalOrder(instanceId, localStorage)
     );
-    const xtreamAdapter = new FavoritesXtreamAdapter(client, favoritesEnabled);
+    const xtreamAdapter = new FavoritesXtreamAdapter(
+        client,
+        favoritesEnabled,
+        capabilities.supportsXtreamSqliteDataSource
+    );
 
     return { client, playlistAdapter, xtreamAdapter };
 }

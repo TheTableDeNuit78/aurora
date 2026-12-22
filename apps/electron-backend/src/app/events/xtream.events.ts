@@ -178,6 +178,7 @@ async function requestXtream(
     const performanceCapture = createXtreamMainPerformanceCaptureForRequest(
         payload.requestId
     );
+    let initialResponded = false;
     // Set by the transport once the panel accepts the TCP connection, so a
     // timeout can be told apart from a host that never answered at all.
     let socketConnected = false;
@@ -208,6 +209,9 @@ async function requestXtream(
 
         // Configure axios request
         const config: ValidatedAxiosRequestConfig = {
+            onResponse: () => {
+                initialResponded = true;
+            },
             onConnect: () => {
                 socketConnected = true;
                 reportGuardedHostConnected(guardToken);
@@ -340,8 +344,11 @@ async function requestXtream(
                 action: payload.params?.action,
                 connectionFailure:
                     error instanceof UnsafeUrlError
-                        ? { kind: 'connection' }
-                        : describeXtreamConnectionFailure(error),
+                        ? { kind: 'connection', canTryHttp: false }
+                        : describeXtreamConnectionFailure(
+                              error,
+                              initialResponded
+                          ),
             };
         }
 

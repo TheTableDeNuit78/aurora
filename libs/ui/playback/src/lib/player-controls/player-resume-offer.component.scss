@@ -1,5 +1,3 @@
-@use 'phone-above-dock';
-
 // « Reprise à … — Recommencer depuis le début » (C143 a): the old player's
 // `.phResume` (`styles.css:6922-6937`) with its dark theme's values
 // (`--border-strong` #3a3a47, `--r-md` 14px, `--shadow-2`, `--motion` 220ms).
@@ -29,8 +27,6 @@
     left: 14px;
     bottom: 92px;
 }
-
-@include phone-above-dock.place;
 
 .player-resume-offer__text {
     white-space: nowrap;

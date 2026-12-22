@@ -179,38 +179,6 @@ test.describe('@telephone le grand titre au téléphone tenu debout', () => {
             .poll(() => piste.evaluate((el) => Math.round(el.scrollLeft)))
             .toBe(0);
     });
-
-    // Le choix C120 1 de Hugo (24 nov. 2026) : « Un clic sur le titre ouvre
-    // la fiche » — au téléphone, le doigt posé sur le titre (la carte hors de
-    // ses boutons) ouvre la fiche du film, sans le lancer.
-    test('le doigt sur le titre ouvre la fiche du film, sans le lancer', async ({
-        page,
-        request,
-    }) => {
-        await preparer(page, request);
-        const vitrine = page.locator('lib-dashboard-hero-phone');
-        await expect(vitrine).toBeVisible({ timeout: 20_000 });
-        const pause = vitrine.getByTestId('dashboard-hero-pause');
-        await pause.tap();
-        await expect(pause).toHaveAttribute('aria-pressed', 'true');
-
-        const montree = vitrine.locator(
-            '.hero-phone__card[aria-current="true"]'
-        );
-        const titre = montree.locator('.hero-phone__title');
-        await expect(titre).toBeVisible();
-        // Le doigt là où le titre est dessiné : le texte laisse passer le
-        // toucher jusqu'au lien de la carte.
-        const b = await boite(titre);
-        await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
-
-        await expect(page).not.toHaveURL(/\/workspace\/dashboard$/);
-        await expect(
-            page.locator('[data-testid="vod-primary-action"]')
-        ).toBeVisible({ timeout: 20_000 });
-        await page.waitForTimeout(2_000);
-        await expect(page.locator('app-web-player-view')).toHaveCount(0);
-    });
 });
 
 test.describe('@telephone le grand titre sur le PC', () => {

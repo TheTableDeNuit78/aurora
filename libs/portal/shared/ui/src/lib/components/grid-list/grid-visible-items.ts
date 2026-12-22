@@ -7,7 +7,11 @@ import {
     Signal,
     untracked,
 } from '@angular/core';
-import { computeGridWindow, measureGridGeometry } from './grid-window';
+import {
+    computeGridWindow,
+    type GridGeometry,
+    measureGridGeometry,
+} from './grid-window';
 
 /**
  * Quiet time before the tiles on screen are read again after a scroll, a
@@ -17,6 +21,27 @@ import { computeGridWindow, measureGridGeometry } from './grid-window';
 export const GRID_VISIBLE_SETTLE_MS = 300;
 /** One row beyond each edge, so the next row's programme is already asked for. */
 export const GRID_VISIBLE_MARGIN_ROWS = 1;
+/**
+ * 3R-T1, C232 a′ (Hugo, 30 Nov 2026 at 17:50: « quand c'est fait les 50
+ * prochains et si je descend la liste elle verifie la liste »), then C248 b
+ * (20:04: « 248b »): the items just after those on screen, told with them —
+ * Direct's checker asks them next —, one screen of them, at most this many.
+ */
+export const GRID_AHEAD_ITEMS = 50;
+
+/**
+ * C248 b: as many items ahead as one screen shows — counted from the grid's
+ * own size of tiles and of window, the rows seen at this scroll —, at most
+ * {@link GRID_AHEAD_ITEMS}.
+ */
+export function gridAheadCount(
+    itemCount: number,
+    geometry: GridGeometry,
+    scrollTop: number
+): number {
+    const seen = computeGridWindow(itemCount, geometry, scrollTop, 0);
+    return Math.min(GRID_AHEAD_ITEMS, seen.end - seen.start);
+}
 
 /**
  * Tells which items of the grid are on screen (C88 A: the programme on air on
@@ -81,16 +106,17 @@ function sameSlice<T>(previous: readonly T[], next: readonly T[]): boolean {
 export function watchGridVisibleItems<T extends object>(
     items: Signal<readonly T[]>,
     active: () => boolean,
-    /** The items on screen. */
-    report: (visible: readonly T[]) => void,
+    /** The items on screen, and one screen of those after them ({@link gridAheadCount}). */
+    report: (visible: readonly T[], ahead: readonly T[]) => void,
     /** Signals that lay the cards out anew (a view, a size), read for change. */
     layout?: () => unknown
 ): GridVisibleItemsWatch {
     const host: HTMLElement = inject(ElementRef).nativeElement;
     const destroyRef = inject(DestroyRef);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    /** The slice last told. */
+    /** The slice last told, and how many items followed it. */
     let last: readonly T[] | null = null;
+    let lastAhead = 0;
     let reportedAt = Number.NEGATIVE_INFINITY;
     /** What the last render laid out, to tell a new list from a next page. */
     let seen: { list: readonly T[]; shape: unknown; on: boolean } | null = null;
@@ -117,11 +143,18 @@ export function watchGridVisibleItems<T extends object>(
             GRID_VISIBLE_MARGIN_ROWS
         );
         const slice = list.slice(start, end);
-        // The same tiles on screen: the caller already asked for them.
-        if (last && sameSlice(last, slice)) return 'same';
+        const ahead = list.slice(
+            end,
+            end + gridAheadCount(list.length, geometry, host.scrollTop)
+        );
+        // The same tiles on screen, as many after them: the caller already
+        // asked for them. A next page under the screen tells its first ones.
+        if (last && sameSlice(last, slice) && lastAhead === ahead.length)
+            return 'same';
         last = slice;
+        lastAhead = ahead.length;
         reportedAt = performance.now();
-        report(slice);
+        report(slice, ahead);
         return 'reported';
     };
     const settled = (): void => {
@@ -153,7 +186,7 @@ export function watchGridVisibleItems<T extends object>(
         clearTimeout(timer);
         host.removeEventListener('scroll', schedule);
         resizeObserver?.disconnect();
-        if (last && untracked(active)) report([]);
+        if (last && untracked(active)) report([], []);
     });
 
     // A new list (a category, a sort, a search), a new layout (rows for

@@ -8,7 +8,7 @@ This document describes the Stalker portal implementation in IPTVnator and where
 - [Playlist Backup/Restore Architecture](./playlist-backup-restore.md)
 - [Portal Detail Navigation](./portal-detail-navigation.md)
 - [Embedded Inline Playback](./embedded-inline-playback.md)
-- [Live channel return and playback order](./live-channel-return.md)
+- [Remote Control Architecture](./remote-control.md)
 - [Download Manager](./download-manager.md)
 - [Category Management](./category-management.md)
 - [Stalker Store API Baseline](./stalker-store-api-baseline.md)
@@ -24,18 +24,8 @@ Stalker support covers:
 - VOD-as-series flows (`is_series=1` and embedded `series[]`)
 - Favorites and recently viewed collections
 - Search
-
-## Hidden Until Switched On
-
-Settings → General, "Stalker portals" (`showStalkerPortals`, off by default)
-decides whether Stalker shows where an account is added: the add dialog's
-method and the welcome's link. A Stalker account already there always shows
-it, and everything that plays, sorts or removes a portal ignores the setting.
-A portal pasted into the dialog's auto-detect still opens the Stalker form.
-
-- The rule: `stalkerPortalsShown` (`@iptvnator/shared/interfaces`)
-- The answer each screen reads: `StalkerPortalsShownService`
-  (`@iptvnator/m3u-state`)
+- External player playback (shared Xtream player infrastructure)
+- Remote control for live ITV navigation
 
 ## Routing Structure
 
@@ -81,7 +71,7 @@ credentials. Artwork normalization does not change MAG identity or media URLs.
    `DataService.sendIpcEvent(STALKER_REQUEST, ...)` directly. It also hooks
    the lazy portal repair (see "Portal Mode and Endpoint Discovery").
 
-    Three callers deliberately sit outside it and issue `STALKER_REQUEST`
+    Four callers deliberately sit outside it and issue `STALKER_REQUEST`
     themselves, because each one runs _below_ or _before_ what it routes on:
 
     - `StalkerAuthApi` — `handshake` / `get_profile` / `do_auth` are what the
@@ -89,18 +79,22 @@ credentials. Artwork normalization does not change MAG identity or media URLs.
       through it would recurse.
     - `StalkerPortalDiscoveryService` — probes run before a mode exists; the
       mode is what they are determining.
+    - `StalkerAccountInfoService.fetchViaProfile()` — the full-mode refresh is
+      a profile request, so it takes the same exemption as the auth layer.
     - `StreamResolverService`, for a collection item carrying its own portal
       coordinates with **no playlist row** — there is no meta to route or
       repair with. The playlist-backed branch beside it does use
       `executeStalkerRequest()`, and wins when a row exists, so a repaired
       endpoint beats a stale favorite's snapshot.
 
-    The exemption is from the routing, not from the repair it hooks — and
-    **none** of the three wires `StalkerPortalRepairService` itself (IPTVnator's
-    fourth, the account dialog's profile refresh, did; it left with that dialog
-    in C570, Aurora, 18 Dec 2026), which is worth knowing before adding a
-    fourth:
+    The exemption is from the routing, not from the repair it hooks — but only
+    **one** of the four wires `StalkerPortalRepairService` itself, and the
+    asymmetry is worth knowing before adding a fifth:
 
+    - `StalkerAccountInfoService.fetchViaProfile()` wires it explicitly,
+      because opening the account dialog on a playlist with a stale endpoint
+      must be able to fix it instead of waiting for an unrelated catalog
+      request.
     - `StalkerPortalDiscoveryService` is what repair _drives_, so it cannot
       repair itself.
     - The auth layer wires nothing. It does not need to: a terminal handshake
@@ -474,7 +468,8 @@ name: its `category_name` is empty and its `labelKey` is
 `PORTALS.ALL_CATEGORIES` (`PORTALS.ALL_RADIO` for radio). The category lists
 render the key with the translate pipe. `getSelectedCategoryLabel()` returns
 `{ name, labelKey }` for the selected genre. Text consumers (live header,
-fullscreen panel title, catalog title) turn it into a string with `stalkerCategoryLabelText()` inside a computed that reads
+fullscreen panel title, catalog title, search scope) turn it into a string
+with `stalkerCategoryLabelText()` inside a computed that reads
 `injectTranslationTick()`. The root store outlives a runtime language switch, so a name
 translated at load time would keep the old language until the next reload.
 
@@ -514,9 +509,9 @@ and show a retry notice. The notice stays visible with Retry disabled while
 the read is pending. Newer player updates beat in-flight snapshot reads.
 The progress loading notice appears while fetching the first snapshot.
 Subsequent reads update the watch marks when they finish.
-Accepted throttled inline-player writes feed the catalog snapshot, so
-returning from inline completion immediately hides that movie without
-re-reading the whole progress history.
+Accepted throttled inline-player writes feed the same catalog snapshot as
+external-player events, so returning from inline completion immediately hides
+that movie without re-reading the whole progress history.
 Catalog entry also refreshes local progress so watched toggles and inline
 playback in Favorites/Recent are reflected when returning to Movies; retained
 provider pages are not refetched for that refresh.
@@ -1263,13 +1258,14 @@ A temporary link lives about 5 seconds (`tv_tmp_link_ttl` /
 so the rule is to resolve immediately before playback and never persist,
 cache or replay the result. What each persisting path actually stores:
 
-| Path                                           | Stores                                                                             | Verdict                            |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------- |
-| Recently Viewed                                | the raw row including `cmd` (`buildStalkerRecentlyViewedPayload` spreads the item) | Re-resolves on replay.             |
-| Favorites                                      | the raw row including `cmd` (`addStalkerFavorite`, `toggleFavorite`)               | Re-resolves on replay.             |
-| Playback positions                             | `playlist_id` + `content_xtream_id` + content type only — no URL column            | Not applicable.                    |
-| ITV full-list cache (`StalkerItvCacheService`) | catalog rows                                                                       | Rows, not links.                   |
-| Downloads                                      | the resolved `url` on the `downloads` row                                          | **The one exception** — see below. |
+| Path                                                                  | Stores                                                                             | Verdict                                                                                                                         |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Recently Viewed                                                       | the raw row including `cmd` (`buildStalkerRecentlyViewedPayload` spreads the item) | Re-resolves on replay.                                                                                                          |
+| Favorites                                                             | the raw row including `cmd` (`addStalkerFavorite`, `toggleFavorite`)               | Re-resolves on replay.                                                                                                          |
+| Playback positions                                                    | `playlist_id` + `content_xtream_id` + content type only — no URL column            | Not applicable.                                                                                                                 |
+| Main-process playback context (`stalker-playback-context.service.ts`) | header sets keyed by the stream URL's origin + path, 15 min TTL                    | Stores no URL. The key drops the query, so a re-minted link with a fresh token still finds its headers instead of playing bare. |
+| ITV full-list cache (`StalkerItvCacheService`)                        | catalog rows                                                                       | Rows, not links.                                                                                                                |
+| Downloads                                                             | the resolved `url` on the `downloads` row                                          | **The one exception** — see below.                                                                                              |
 
 The download row is the only place a resolved URL outlives the playback that
 produced it, because the main-process downloader needs a URL it can retry and
@@ -1318,8 +1314,8 @@ returned URL.
 
 - `stalker-link-semantics.utils.spec.ts` — the decision table above.
 - `stalker-vod.utils.spec.ts` — both flags survive
-  `buildStalkerSelectedVodItem` / `normalizeStalkerVodDetailsItem`, and an
-  unflagged row gains no flags.
+  `buildStalkerSelectedVodItem` / `normalizeStalkerVodDetailsItem` /
+  `normalizeStalkerFavoriteItem`, and an unflagged row gains no flags.
 - `stalker-player-request.utils.spec.ts` — static short-circuit, both flags,
   the `series` exception, relative VOD commands, the session warm-up (simple
   portal skipped, repaired endpoint used, failure degraded) and the
@@ -1330,6 +1326,8 @@ returned URL.
   full-portal session warm-up and its best-effort degradation.
 - `stalker-vod-download.spec.ts` — a CDN movie takes the static shortcut, a
   same-host one keeps minting.
+- `stalker-playback-context.service.spec.ts` — headers only, query-insensitive
+  key.
 - `apps/web-e2e/src/stalker.e2e.ts` — mock scenario `00:1A:79:00:00:0A` serves
   unflagged ITV rows with a playable `cmd`; the spec asserts NO `create_link`
   request reaches the portal, and a companion test on the default (flagged)
@@ -1345,7 +1343,8 @@ The collection routes (Favorites/Recently Viewed) share the contract:
 `StreamResolverService.resolveStalker()` builds the identical profile for the
 streams it resolves, so a channel opened from a collection carries the same
 credentials as one opened from the portal.
-The resolved `ResolvedPortalPlayback.headers` feed the built-in player via the
+The resolved `ResolvedPortalPlayback.headers` feed both the external players
+(MPV/VLC/Embedded MPV via the launch IPC) and the built-in players via the
 scoped Electron request-header override (`ElectronStreamHeadersService` — see
 `docs/architecture/electron-security.md`, "Scoped Request Header Overrides").
 Three surfaces apply that override, because `WebPlayerViewComponent` owns it
@@ -1381,7 +1380,7 @@ Two stream profiles exist, selected by one shared predicate:
 
 Neither playback profile sets `Range`; byte ranges belong to the media
 transport and must change with each seek. A static `Range: bytes=0-` overrides
-the player's requested offset, making the server return the beginning again. After
+mpv's requested offset, making the server return the beginning again. After
 resuming a movie or episode this can send playback forward or to EOF instead
 of the selected time. Regression coverage in
 `stalker-live-playback.utils.spec.ts` checks both profiles and TLS downgrades;
@@ -1411,6 +1410,18 @@ That resolution is skipped for a foreign host, whose profile carries no token
 anyway — obtaining one would only stall playback behind a handshake, exactly
 the trade the static branch avoids by classifying first.
 
+The Electron main process keeps a fallback header context per resolved
+`create_link` URL (`stalker-playback-context.service.ts`) for external-player
+launches that arrive without renderer headers. It classifies streams with the
+same shared predicate — if the two ever diverged,
+`isStalkerDirectStreamProfile` in the external-player path would discard the
+renderer's credentialed headers for streams the main process misread as
+direct.
+
+The fallback also leaves `Range` unset, covered by
+`stalker-playback-context.service.spec.ts`, so external launches cannot
+reintroduce a fixed byte offset when renderer headers are absent.
+
 The mock server's `gated-stream` scenario (MAC `00:1A:79:00:00:09`) makes
 `create_link` return a local `/stream/gated/video.mp4` that answers 403
 without the mac cookie and current Bearer token;
@@ -1433,7 +1444,8 @@ The Stalker live route and radio route intentionally share
   renders `AudioPlayerComponent` instead of a video player.
 - Radio hides the EPG panel and must not call Stalker EPG endpoints because
   radio stations do not have EPG data.
-- Radio always uses the inline audio player, matching M3U radio behavior.
+- Radio always uses the inline audio player. External player settings are
+  ignored for Stalker radio, matching M3U radio behavior.
 - Radio stations opened from favorites or recently viewed remain live
   collection items with `radio: 'true'`; the shared collection resolver uses
   `create_link` with `type=radio`, skips EPG loading, and renders the same
@@ -1453,9 +1465,9 @@ The Stalker live route and radio route intentionally share
   change (`itv` ↔ `radio`, where the route session clears the selection)
   invalidates that request and drops the fallback. A playing channel outside
   the newly selected category can be revealed with **Show playing channel**
-  in the channel header. Channel up/down retains the captured playback order
-  while browsing. See the
-  [queue and reveal contract](./live-channel-return.md).
+  in the channel header. Remote up/down, numeric selection and status retain
+  the captured playback order while browsing. See the
+  [queue and reveal contract](./remote-control.md#live-channel-return-and-playback-order).
 - Arrival with `openStalkerLiveItemId` in history state (a collection's
   "open in playlist") is served by `StalkerLiveAutoOpen`
   (`stalker-live-auto-open.ts`): once the store serves the requested portal
@@ -1562,14 +1574,12 @@ list:
   from an effect in `StalkerLiveStreamLayoutComponent` — not from the first
   category click), so the count badges and the all-channels view are available
   right away. Before a category is selected, the main area shows
-  `StalkerItvAllItemsComponent` — Direct's tiles (`app-live-tiles-page`) on
-  every channel in the portal (a purely client-side render window over the
-  cached list; it must never touch the store's legacy `page` state, which would
-  re-fire portal requests). The layout searches and sorts the channels
-  (`overviewRows`), and its player's next/previous walks them in that same
-  order. Clicking a tile runs the same `playChannel` flow as the sidebar; its
-  star the same `toggleFavorite`. Portals without a usable full list keep the
-  "select a category" placeholder.
+  `StalkerItvAllItemsComponent` — an infinite-scroll card grid of every
+  channel in the portal (a purely client-side render window over the cached
+  list; it must never touch the store's legacy `page` state, which would
+  re-fire portal requests). Clicking a card runs the same `playChannel` flow
+  as the sidebar. Portals without a usable full list keep the "select a
+  category" placeholder.
 - Scope: ITV only. VOD/series append server pages on scroll and page their
   search portal-side; radio keeps legacy paging (station lists are small).
 - The stalker-mock-server implements `get_all_channels` and provides the
@@ -1679,7 +1689,7 @@ records. Both accept the same closed set: boolean `true`, numeric `1`, or string
   cancellable request pipeline.
 - The extra file lookup is covered by the pending playback ownership guard:
   changes to the selected source/show, episode command, or provider
-  coordinates discard its result before playback starts.
+  coordinates discard its result before inline or external playback starts.
 - The previous season/episode hash remains available only as a compatibility
   alias in `legacyTrackingId`. The scoped ID is the in-memory episode key, and
   new playback positions always use it.
@@ -1716,7 +1726,7 @@ Series inline playback behavior is shared across all three modes:
 - On player EOF (`ended`), Stalker advances to the next mapped episode in the current season when [inline series autoplay](embedded-inline-playback.md#series-inline-episode-continuation) is enabled.
 - Autoplay and Next stop at the last episode of the current season. They do not jump to the next season and do not lazy-load an unloaded `is_series=1` season. Quick start remains the only flow that may load another VOD-series season before playback.
 - Previous is disabled on the first episode of the current season and otherwise switches directly to the previous episode.
-- Before playback starts, the resolved content info
+- Before either inline or external playback starts, the resolved content info
   includes the parent `seriesXtreamId` and the mapped `seasonNumber` /
   `episodeNumber`. Future playback-position rows therefore carry enough
   metadata for workspace surfaces to render an episode badge. Existing rows
@@ -1792,38 +1802,68 @@ Core decision logic and normalization are centralized in:
 - `libs/portal/stalker/data-access/src/lib/stalker-vod.utils.ts`
 - `libs/portal/stalker/data-access/src/lib/models/*.ts`
 
-## Pending Starts
+## Forced External Launches
 
-A start still resolving holds the actions of its own title only; the shared
-rule is in
-[Pending Starts Are Owner-Scoped](./embedded-inline-playback.md#pending-starts-are-owner-scoped).
-MPV and VLC left the app (C318 c), and with them "Open in external player",
-its launch queue and its forced-launch rules. The Stalker keys are:
+"Open in external player" needs a `create_link` round trip before it reaches
+MPV/VLC. The shared rules are in
+[Forced External Launches From Detail Pages](./embedded-inline-playback.md#forced-external-launches-from-detail-pages);
+the Stalker keys and queues are:
 
-Series (`StalkerSeriesViewComponent`):
+Series (`StalkerSeriesViewComponent`, `stalker-series-launch-queue.ts`):
 
-- Pending starts are keyed by `playlist:series` (`currentSeriesKey`). The view
-  is reused across series and provider ids collide across playlists, so only
-  the series on screen counts as starting.
-- A start is pending for its series from the click until it settles. The
-  pending flag disables the hero button, as a running watched or reset batch
-  does.
+- Pending starts and the launch queue's held choices are keyed by
+  `playlist:series` (`currentSeriesKey`). The view is reused across series
+  and provider ids collide across playlists, so one series settling never
+  drops what another holds.
+- A start is pending for its series from the click until it settles. A forced
+  launch stays pending through the close of the previous player, the launch
+  and the release of a held choice. The pending flag disables the hero button
+  and the menu's external-player and watched rows.
+- Before launching, an episode of the same series still running externally is
+  closed (`replaceOwnedExternalSession`). The request is rechecked after that
+  close and after the launch IPC; a superseded launch closes the session it
+  opened.
+- An episode chosen while a forced launch of its series is mid-flight is held
+  (`StalkerSeriesLaunchQueue.hold`); the latest choice per series wins. On
+  release it is dropped when the series is no longer shown. Otherwise
+  `replacePlayer` closes what the launch opened before the choice starts, and
+  an unconfirmed close drops the choice.
 - An episode chosen while a watched or reset batch runs is held in one slot
-  tagged with its series (`holdChoice`); the last choice wins.
+  tagged with its series; the last choice wins. When the batch settles it
+  goes through the usual gates only if that series is still shown: episode
+  identities overlap across series.
 
 Movies (`createStalkerVodDetailActions`, used by the catalog detail, the
 collection detail and search):
 
+- A repeat for the same `playlist:movie` while its launch is in flight is
+  ignored, also after leaving the movie and returning to it. Launches of
+  other movies are not held back.
+- The launch joins the host's starts (`beginPendingStart`): it supersedes an
+  earlier start, is dropped once a later one begins, and keeps Play, Start
+  over, the watched toggle and the menu rows disabled until it settles.
+- The resolved stream is discarded when the movie is no longer selected or a
+  newer start took over. Movie and series ids collide, so the catalog and
+  collection details include the content type in the selection check; in
+  search, a switch to a series changes the playback owner instead, which
+  supersedes the launch. Otherwise the movie's own external
+  session is replaced, the host's `beforeExternalLaunch` hook runs (the
+  catalog and collection details close their inline player there), and the
+  launch is sent. A launch that resolves after either condition changed
+  closes the session it opened; one that fails by then is not reported.
 - "Reset progress" counts as a pending start of the movie until the write
   lands, so a start made meanwhile cannot resume from the row being cleared.
 - The pending start is owner-scoped (`createPendingPlaybackStart`). Each host
-  retires it when the selection leaves the owner.
+  retires it when the selection leaves the owner; that clears the pending
+  flag, not the repeat guard of a launch still in flight.
 
-Regression coverage: `stalker-series-view.component.spec.ts`,
+Regression coverage: `stalker-series-launch-queue.spec.ts`,
+`stalker-series-view.component.spec.ts`,
 `stalker-series-view.season-watch.spec.ts`,
 `stalker-vod-detail-actions.spec.ts`,
 `stalker-vod-playback-controller.spec.ts` and, in
-`libs/portal/shared/util/src/lib/`, `pending-playback-start.spec.ts`.
+`libs/portal/shared/util/src/lib/`, `pending-playback-start.spec.ts` and
+`replace-owned-external-session.spec.ts`.
 
 ## Favorites and Recently Viewed
 
@@ -1926,38 +1966,59 @@ Import rule:
 - a fresh handshake must happen after import for full-portal sessions; imported
   backups never trust a serialized token
 
-## Account Info
+## Account Info Dialog
 
-IPTVnator's two account-info dialogs (Xtream and Stalker) are gone since C531
-(Aurora, 17 Dec 2026): the Comptes page says it all. Its poster shows the end
-date, the connections, the server and the catalogue; the MAC stays in
-« Modifier ». IPTVnator's `StalkerAccountInfoService`, which
-fetched the account fresh for the Stalker dialog (`get_profile` on full
-portals, `account_info/get_main_info` on simple ones), and its
-`StalkerSessionService.refreshAccountProfile()` left with C570 (Aurora,
-18 Dec 2026: no caller since C531).
+`StalkerAccountInfoComponent`
+(`libs/portal/stalker/feature/src/lib/stalker-account-info/`) mirrors the
+Xtream account-info dialog's visual language and shows subscription facts
+for a portal: status, login, tariff plan, expiry date with a days-left
+counter, MAC/phone, and portal details.
 
-What stays is the cached snapshot: `Playlist.stalkerAccountInfo`, captured
-from `get_profile` at import time for portals discovery classified as FULL
-(endpoint discovery decides this by behavior, so a token-enforcing
-`portal.php` panel is a full portal too). No screen shows it: the import and
-the source health (so the Comptes page) read the portal's dates with
-`parseStalkerDate()`
-(`libs/portal/stalker/data-access/src/lib/stalker-account-snapshot.ts`).
+Data flow (two sources, cached-first):
 
-No menu leads there from elsewhere any more: the header playlist switcher (C215 a), the command
-palette (3R-PALETTE-CTRL-K-SUPPRIMER-F1) and the dashboard source card
-(3R-RANGEE-SOURCES-ACCUEIL-MORTE-F5) are all gone. The stalker-mock-server
-implements `get_main_info` for dev/E2E.
+- Cached: `Playlist.stalkerAccountInfo`, captured from `get_profile` at
+  import time for portals discovery classified as FULL (endpoint discovery
+  decides this by behavior, so a token-enforcing `portal.php` panel is a
+  full portal too). The dialog loads it by playlist id (the meta row does
+  not carry it) and renders instantly with a "Saved data" badge.
+- Fresh: `StalkerAccountInfoService`
+  (`libs/portal/stalker/data-access/src/lib/stalker-account-info.service.ts`).
+  Routing follows the observed MODE, never the endpoint shape: full-mode
+  portals re-run handshake + `get_profile`, simple-mode panels are queried
+  with `account_info/get_main_info`, whose field set varies between panels
+  and is mapped best-effort (absent fields render nothing). Both directions
+  re-route after a lazy repair changes the mode mid-request, so a portal
+  repaired from simple to full switches to the profile flow and vice
+  versa. A failed
+  refresh keeps the cached snapshot and flags it. The two no-data outcomes
+  differ: a portal that answers but publishes no account facts (and no
+  cached snapshot exists) renders the ready-state "No account details"
+  panel, while only an unreachable portal without a cached snapshot enters
+  the error state with retry.
 
-## Channel up/down
+Entry points are shared with Xtream and gated on the shared predicates in
+`libs/shared/interfaces/src/lib/portal-account-playlist.utils.ts`
+(`isXtreamAccountPlaylist` / `isStalkerAccountPlaylist`): the dashboard
+source card ⋮ menu and the command palette (the header playlist switcher was
+one until C215 a). The
+`WorkspaceShellHeaderService.openAccountInfoFor()` branch picks the dialog
+by playlist type; `WORKSPACE_SHELL_ACTIONS.openStalkerAccountInfo()` lazy
+loads the component. The stalker-mock-server implements `get_main_info` for
+dev/E2E.
 
-The ITV live view zaps through its captured playback order
-(`StalkerLiveNavigation.zap()` in
-`libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-navigation.ts`,
-reached from the player's ⏮ / ⏭ and the media keys). The desktop remote
-control IPTVnator had here (numeric selection, status for a phone page) left
-the app. See [Live channel return and playback order](./live-channel-return.md).
+## Remote Control Integration
+
+Stalker live remote control is implemented in:
+
+- `libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts`
+
+Supported today:
+
+- Channel up/down
+- Numeric channel selection (list-position based)
+- Status publish for remote UI (portal/channel/current program)
+
+See full backend and web-remote flow in [Remote Control Architecture](./remote-control.md).
 
 ## EPG Integration
 
@@ -2018,7 +2079,7 @@ Covered scenarios include:
   favorites/global favorites
 - Favorite toggle helper path invokes the expected add/remove flow
 - Quick-start episode labels interpolate their episode number
-- Inline episode handoffs carry resolved season/episode metadata
+- Inline and external episode handoffs carry resolved season/episode metadata
 - Dashboard activity classifies `is_series` VOD as series and resolves its
   saved episode position
 
@@ -2033,6 +2094,7 @@ lifetime. The health consumer bounds only its own wait; its deadline and closing
 a status surface never cancel or shorten authentication shared with playback.
 Profile/account reads have request-owned cancellation. Outer profile challenge
 statuses are not subscription statuses. Missing account dates stay unknown.
+
 
 ## Optional shared favorites
 
@@ -2101,6 +2163,7 @@ without widening the strict `is_series` predicate.
 Portable references use the same `id`-before-`stream_id` precedence as existing
 Stalker display/navigation identity. Synthetic display fallbacks are never
 published as provider IDs.
+
 
 ## Optional shared viewing history
 

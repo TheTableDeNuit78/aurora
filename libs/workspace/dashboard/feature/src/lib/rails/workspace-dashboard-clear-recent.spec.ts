@@ -1,19 +1,27 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import {
     MatSnackBar,
     type MatSnackBarConfig,
     type MatSnackBarDismiss,
 } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
+import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
+import {
+    PlaylistDeleteActionService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
 import { DialogService } from '@iptvnator/ui/components';
 import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import {
     DashboardDataService,
     DashboardRecommendationsService,
+    DashboardSourceExpiryService,
     DashboardTrendingService,
     type GlobalRecentItem,
 } from '@iptvnator/workspace/dashboard/data-access';
@@ -94,14 +102,16 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
             getRecentItemDetailNavigationState: () => undefined,
             getRecentItemResumeNavigation: () => null,
             removeGlobalRecentItem: jest.fn().mockResolvedValue(undefined),
+            removeGlobalRecentItems: jest.fn().mockResolvedValue(undefined),
             holdGlobalRecentItems: jest.fn(),
             releaseGlobalRecentItems: jest.fn(),
             hideHeldGlobalRecentItems:
                 options.hideHeld ?? jest.fn().mockResolvedValue(UNDO),
             undoHiddenGlobalRecentItems: options.undoHidden ?? jest.fn(),
             languageHiddenRecentRailItems: jest.fn(
-                (rail: 'continue-watching' | 'live'): GlobalRecentItem[] =>
-                    options.languageHidden?.[rail] ?? []
+                (
+                    rail: 'continue-watching' | 'live'
+                ): GlobalRecentItem[] => options.languageHidden?.[rail] ?? []
             ),
             reloadGlobalRecentItems: jest.fn(),
             reloadGlobalFavorites: jest.fn(),
@@ -128,7 +138,11 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         TestBed.configureTestingModule({
             providers: [
                 ...[
+                    MatDialog,
                     Router,
+                    Store,
+                    PlaylistDeleteActionService,
+                    PlaylistRefreshActionService,
                     WORKSPACE_SHELL_ACTIONS,
                     RuntimeCapabilitiesService,
                     DashboardTrendingService,
@@ -156,6 +170,10 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
                 {
                     provide: DashboardLiveEpgPresenter,
                     useValue: { connect: jest.fn() },
+                },
+                {
+                    provide: DashboardSourceExpiryService,
+                    useValue: { facts: signal(new Map()) },
                 },
             ],
         });
@@ -288,7 +306,7 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         ).toBeLessThan(
             data.hideHeldGlobalRecentItems.mock.invocationCallOrder[0]
         );
-        expect(data.removeGlobalRecentItem).not.toHaveBeenCalled();
+        expect(data.removeGlobalRecentItems).not.toHaveBeenCalled();
 
         lapse(toasts[0]);
         await flush();
@@ -298,6 +316,7 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         expect(data.undoHiddenGlobalRecentItems).not.toHaveBeenCalled();
         // C137 b (Hugo, 25 Nov 2026 at 15:52): hidden from the Home page,
         // nothing erased from the history.
+        expect(data.removeGlobalRecentItems).not.toHaveBeenCalled();
         expect(data.removeGlobalRecentItem).not.toHaveBeenCalled();
         expect(data.releaseGlobalRecentItems).not.toHaveBeenCalled();
         expect(snackBar.open).not.toHaveBeenCalled();
@@ -441,7 +460,7 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         expect(data.undoHiddenGlobalRecentItems).toHaveBeenCalledWith(UNDO);
         expect(giveSeedsBack).toHaveBeenCalledTimes(1);
         expect(data.hideHeldGlobalRecentItems).toHaveBeenCalledTimes(1);
-        expect(data.removeGlobalRecentItem).not.toHaveBeenCalled();
+        expect(data.removeGlobalRecentItems).not.toHaveBeenCalled();
         expect(snackBar.open).not.toHaveBeenCalled();
     });
 

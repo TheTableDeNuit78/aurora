@@ -4,6 +4,7 @@ import {
     computed,
     inject,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -15,6 +16,7 @@ import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-noti
     selector: 'app-xtream-content-gate',
     standalone: true,
     imports: [
+        MatButtonModule,
         MatIconModule,
         PlaylistErrorViewComponent,
         RouterOutlet,
@@ -33,16 +35,19 @@ import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-noti
                 <app-playlist-error-view
                     [title]="titleKey() | translate"
                     [description]="descriptionKey() | translate"
-                >
+                />
+
+                <div class="xtream-content-gate__actions">
                     <button
+                        mat-flat-button
+                        color="primary"
                         type="button"
-                        class="xtream-content-gate__retry"
                         (click)="retryContentInitialization()"
                     >
                         <mat-icon svgIcon="refresh" />
                         {{ 'DOWNLOADS.RETRY' | translate }}
                     </button>
-                </app-playlist-error-view>
+                </div>
             </div>
         } @else {
             <app-xtream-cached-offline-notice />

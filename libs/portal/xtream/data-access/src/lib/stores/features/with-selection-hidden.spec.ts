@@ -11,6 +11,7 @@ import {
     withHiddenTitles,
     withoutHiddenTitles,
 } from './with-hidden-titles.feature';
+import { withMutedTitles } from './with-muted-titles.feature';
 import { PlaybackPositionsState } from './with-playback-positions.feature';
 import { withSelection } from './with-selection.feature';
 
@@ -55,6 +56,7 @@ const createTestStore = () =>
             positionsPlaylistId: 'a',
             positionsLoadState: 'ready',
         }),
+        withMutedTitles(),
         withHiddenTitles(),
         withSelection()
     );
@@ -137,6 +139,14 @@ describe('catalog « Masquer ce titre » (C73 B)', () => {
         // Film 1's 4K copy is hidden: its FHD copy (2) stands for it.
         expect(ids().slice(0, 2)).toEqual([2, 3]);
         expect(ids()).toHaveLength(61);
+    });
+
+    it('lets the muted switch and the hidden list work together', () => {
+        store.setMutedVod('a', new Set([3]));
+        store.setHideMutedVod(true);
+        hidden.hide('vod', 'Film 1 (2020) 4K');
+        expect(ids().slice(0, 3)).toEqual([2, 4, 5]);
+        expect(ids()).toHaveLength(120);
     });
 
     it('keeps the scroll spot of the list when a title is hidden', () => {

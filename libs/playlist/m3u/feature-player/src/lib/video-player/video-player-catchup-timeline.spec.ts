@@ -118,6 +118,7 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
                     useValue: {
                         supportsEpg: true,
                         isElectron: false,
+                        supportsRemoteControl: false,
                     },
                 },
                 { provide: PlaylistsService, useValue: playlistsServiceMock },

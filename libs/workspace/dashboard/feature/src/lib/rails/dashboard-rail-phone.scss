@@ -11,6 +11,13 @@
         @include geometry.phone-host-tokens;
     }
 
+    // The mock drops the sources' row (« Playlists M3U », `accueil.html`
+    // l. 13): the phone keeps only what is useful there (C395 c); the
+    // sources stay in their own page.
+    :host:has(> .rail[data-test-id='dashboard-recent-sources-rail']) {
+        display: none;
+    }
+
     .rail {
         gap: geometry.$phone-stack-gap;
     }
@@ -186,6 +193,12 @@
             width: 28px;
             height: 28px;
         }
+    }
+
+    // The ⚠ of a muted channel, on the tile's corner.
+    .rail__channel-muted {
+        top: 6px;
+        left: 6px;
     }
 
     .rail__channel-name {

@@ -133,7 +133,7 @@ $gutter: var(--search-layout-gutter, 16px);
         white-space: nowrap;
     }
 
-    // 5. The channels in lines (`.ligne-chaine`): logo, name.
+    // 5. The channels in lines (`.ligne-chaine`): logo, name, ⚠ on the right.
     :host .search-phone-channels {
         margin: 0 calc(-1 * #{$gutter});
         padding: 0;
@@ -194,5 +194,20 @@ $gutter: var(--search-layout-gutter, 16px);
         font-weight: 600;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    // `.alerte`: the amber ⚠ (the hourglass muted) of the channel's card.
+    :host .search-phone-channel .search-phone-channel__mark {
+        display: inline-flex;
+        color: #f5b941;
+    }
+
+    :host .search-phone-channel .search-phone-channel__mark--unchecked {
+        color: $muted;
+    }
+
+    :host .search-phone-channel__mark mat-icon {
+        width: 18px;
+        height: 18px;
     }
 }

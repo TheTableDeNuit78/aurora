@@ -11,7 +11,7 @@
 # (refresh-speed.sh, window 5's R5-mesure, 30 Nov), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # Usage: bash tools/aurora-speed/run-speed-locks.sh [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
-# Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
+# Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded: run again), on the screens then on Series first, else the sound's when the screens held (1 a
 # lock fell, 2 its probe failed, 3 loaded, 5 Hugo plays, 6 he played meanwhile), else the side list's when the sound held too (1 a
 # lock fell, 2 no e2e build, 3 loaded, 5 Hugo plays), else the import's when the list held too (1 a lock fell, 2 the bench failed,
 # 3 loaded, 5 Hugo plays, 6 he played meanwhile), else the backdrop fill's when the import held too (the same codes), else the

@@ -4,25 +4,17 @@ import {
     computed,
     effect,
     inject,
-    signal,
     untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import { TranslatePipe } from '@ngx-translate/core';
 import {
     DashboardDataService,
     DashboardProviderProblem,
     DashboardProviderStatusService,
 } from '@iptvnator/workspace/dashboard/data-access';
-import {
-    ACCOUNT_WARNING_DAYS,
-    accountDate,
-    accountDaysLeft,
-    isXtreamAccountPlaylist,
-    type PlaylistMeta,
-} from '@iptvnator/shared/interfaces';
+import { isXtreamAccountPlaylist } from '@iptvnator/shared/interfaces';
 
 /** Films' strip, state by state (`xtream-cached-offline-notice.component.ts`). */
 const PROBLEM_STATES = {
@@ -49,18 +41,6 @@ export interface DashboardProviderNoticeState {
     readonly tone: 'warning' | 'error';
     /** The accounts it speaks of — empty with a single Xtream account. */
     readonly names: string;
-}
-
-/** A subscription in its last week: « Ton abonnement se termine le 22 décembre ». */
-export interface DashboardAccountEnd {
-    /** The account, its end and the days left: hidden today, back tomorrow. */
-    readonly key: string;
-    readonly title: string;
-    readonly left: string;
-}
-
-function accountName(account: PlaylistMeta): string {
-    return account.title?.trim() || account.filename?.trim() || '';
 }
 
 /**
@@ -91,15 +71,6 @@ export function dashboardProviderCheckAllowed(
  * under the bar, where a strip above it would hide. The old Aurora said it
  * at the foot of the page (`ErrorState`, `HomePage.tsx:981`), under rows
  * that may run past the window.
- *
- * C575 2 B (Hugo, 18 Dec 2026 at 23:29: « 2 fait ton avis »): the Comptes page
- * says « Aurora te prévient · 7 jours avant » and nothing ever did. The end
- * date comes in the answer read above, so the warning asks nothing more: a
- * strip for each account in its last week, its date and the days left. The old
- * Aurora's `ExpiryBanner` spoke of the open account alone and kept the day it
- * was first drawn; here every account, the days counted again when the window
- * is back in front, and « Masquer » holds until the next day. A subscription
- * renewed meanwhile is read then, and its strip leaves.
  */
 @Component({
     selector: 'lib-dashboard-provider-notice',
@@ -156,39 +127,13 @@ export function dashboardProviderCheckAllowed(
                 </button>
             </div>
         }
-        @for (end of ends(); track end.key) {
-            <div
-                class="dashboard-provider-notice"
-                role="status"
-                data-test-id="dashboard-account-end"
-            >
-                <mat-icon aria-hidden="true" svgIcon="schedule" />
-                <div class="dashboard-provider-notice__copy">
-                    <strong>{{ end.title }}</strong>
-                    <span>{{ end.left }}</span>
-                </div>
-                <button
-                    mat-flat-button
-                    class="dashboard-provider-notice__retry"
-                    type="button"
-                    data-test-id="dashboard-account-end-hide"
-                    (click)="status.hideEnd(end.key)"
-                >
-                    {{ 'PORTALS.STATUS_NOTICE.HIDE' | translate }}
-                </button>
-            </div>
-        }
     `,
     styleUrl: './dashboard-provider-notice.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { '(window:focus)': 'recount()' },
 })
 export class DashboardProviderNoticeComponent {
     private readonly data = inject(DashboardDataService);
-    protected readonly status = inject(DashboardProviderStatusService);
-    private readonly translate = inject(TranslateService);
-    private readonly languageTick = injectTranslationTick();
-    private readonly now = signal(Date.now());
+    private readonly status = inject(DashboardProviderStatusService);
 
     readonly checking = this.status.checking;
 
@@ -209,66 +154,19 @@ export class DashboardProviderNoticeComponent {
                 icon: state.icon,
                 tone: state.tone,
                 names: named
-                    ? hit.map(accountName).filter(Boolean).join(', ')
+                    ? hit
+                          .map(
+                              (account) =>
+                                  account.title?.trim() ||
+                                  account.filename?.trim() ||
+                                  ''
+                          )
+                          .filter(Boolean)
+                          .join(', ')
                     : '',
             });
         }
         return notices;
-    });
-
-    /** The accounts that serve and whose end is a week away or less, or past. */
-    private readonly ending = computed(() => {
-        const verdicts = this.status.verdicts();
-        const ending: { account: PlaylistMeta; at: number; days: number }[] =
-            [];
-        for (const account of this.data.playlists()) {
-            const verdict = verdicts.get(account._id);
-            if (!verdict || verdict.problem) continue;
-            const at = verdict.expiresAtSeconds;
-            if (at === null) continue;
-            const days = accountDaysLeft(at, Math.max(this.now(), verdict.at));
-            if (days <= ACCOUNT_WARNING_DAYS)
-                ending.push({ account, at, days });
-        }
-        return ending.sort((a, b) => a.at - b.at);
-    });
-
-    readonly ends = computed<DashboardAccountEnd[]>(() => {
-        this.languageTick();
-        const hidden = this.status.hiddenEnds();
-        const language =
-            this.translate.currentLang || this.translate.defaultLang || 'fr';
-        const named =
-            this.data.playlists().filter(isXtreamAccountPlaylist).length > 1;
-        return (
-            this.ending()
-                // Past while the page stayed open: the next read says « expiré ».
-                .filter(({ days }) => days > 0)
-                .map(({ account, at, days }) => {
-                    const title: string = this.translate.instant(
-                        'PORTALS.STATUS_NOTICE.ENDS',
-                        {
-                            date: accountDate(
-                                new Date(at * 1000),
-                                language,
-                                false
-                            ),
-                        }
-                    );
-                    const name = named ? accountName(account) : '';
-                    return {
-                        key: `${account._id}|${at}|${days}`,
-                        title: name ? `${title} · ${name}` : title,
-                        left: this.translate.instant(
-                            days === 1
-                                ? 'PORTALS.STATUS_NOTICE.ENDS_LEFT_ONE'
-                                : 'PORTALS.STATUS_NOTICE.ENDS_LEFT_OTHER',
-                            { count: days }
-                        ) as string,
-                    };
-                })
-                .filter(({ key }) => !hidden.has(key))
-        );
     });
 
     constructor() {
@@ -281,18 +179,6 @@ export class DashboardProviderNoticeComponent {
             const playlists = this.data.playlists();
             untracked(() => void this.status.check(playlists));
         });
-    }
-
-    /**
-     * The window is back in front: the days are counted again, and an account
-     * in its last week is read again (30 s at most old), in case it was
-     * renewed. With none, nothing is asked.
-     */
-    protected recount(): void {
-        this.now.set(Date.now());
-        if (this.ending().length > 0) {
-            void this.status.check(this.data.playlists());
-        }
     }
 
     retry(): void {

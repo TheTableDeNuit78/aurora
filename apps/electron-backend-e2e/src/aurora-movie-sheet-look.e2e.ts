@@ -256,7 +256,7 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora', asy
         expect(await css(play, 'font-weight')).toBe('400');
         expect(await css(play, 'color')).toBe('rgb(255, 255, 255)');
         expect(await css(play, 'background-image')).toBe(
-            'linear-gradient(120deg, rgb(106, 92, 255) 0%, rgb(145, 79, 241) 48%, rgb(205, 61, 128) 100%)'
+            'linear-gradient(120deg, rgb(106, 92, 255) 0%, rgb(157, 92, 255) 48%, rgb(255, 108, 171) 100%)'
         );
         expect(await css(play, 'box-shadow')).toBe(
             'rgba(124, 92, 255, 0.45) 0px 10px 30px -6px'

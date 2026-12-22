@@ -248,8 +248,8 @@ describe('EpgGuideComponent', () => {
     });
 
     // 3R-GUIDE-TOUCHES-FR (8 Dec 2026): the keys under the guide are named in
-    // the app's language (« Entrée », « Échap »), not « Enter », « PgUp »,
-    // « Esc » in French.
+    // the app's language, with the names of « Tes touches » (« Entrée »,
+    // « Échap »), not « Enter », « PgUp », « Esc » in French.
     it.each([
         ['fr', ['Entrée', 'Page préc.', 'Page suiv.', 'Échap']],
         ['en', ['Enter', 'Page Up', 'Page Down', 'Esc']],
@@ -629,9 +629,9 @@ describe('EpgGuideComponent', () => {
         await settle(fixture);
         const close = jest.fn();
         component.close.subscribe(close);
-        const before = component.view.dayKey();
+        const before = component.dayKey();
         component.onKeydown(new KeyboardEvent('keydown', { key: 'PageDown' }));
-        expect(component.view.dayKey()).not.toBe(before);
+        expect(component.dayKey()).not.toBe(before);
         component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
         expect(close).toHaveBeenCalled();
         expect(

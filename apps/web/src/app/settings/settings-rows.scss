@@ -236,7 +236,7 @@
     justify-content: flex-end;
 }
 
-// Row revealed from settings search (the page's field). Choosing a
+// Row revealed from settings search or the command palette. Choosing a
 // result with Enter focuses the row by script and keeps `:focus-visible`,
 // so it shows the app ring like any keyboard focus.
 .setting-item[data-setting-id],

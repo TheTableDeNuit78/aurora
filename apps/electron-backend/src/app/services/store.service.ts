@@ -4,6 +4,8 @@ import type { StartupWindowMode } from '@iptvnator/shared/interfaces';
 import type { NativeThemeMode } from './native-title-bar';
 
 export const WINDOW_BOUNDS = 'WINDOW_BOUNDS';
+/** App-wide zoom, as the raw Electron zoom level (0 is default). */
+export const ZOOM_LEVEL = 'ZOOM_LEVEL';
 
 /**
  * Window presentation at launch (`normal` / `maximized` / `fullscreen`).
@@ -64,6 +66,8 @@ export const HOSTED_MIRROR_LINKS = 'HOSTED_MIRROR_LINKS';
  */
 export const HOSTED_MIRROR_ACTIVITY = 'HOSTED_MIRROR_ACTIVITY';
 export const HOSTED_MIRROR_DEVICE = 'HOSTED_MIRROR_DEVICE';
+/** C246 a: what the PC and its server last agreed on for the ⚠ titles. */
+export const HOSTED_MIRROR_MUTED = 'HOSTED_MIRROR_MUTED';
 /** C277 b1: what the PC and its server last agreed on for « Retirer de ton accueil ». */
 export const HOSTED_MIRROR_HOME_HIDDEN = 'HOSTED_MIRROR_HOME_HIDDEN';
 
@@ -73,9 +77,11 @@ export type StoreType = {
     [HOSTED_MIRROR_LINKS]: Record<string, { remoteId: string; digest: string }>;
     [HOSTED_MIRROR_ACTIVITY]: import('./hosted-server-activity-mirror').ActivityMirrorState;
     [HOSTED_MIRROR_DEVICE]: string;
+    [HOSTED_MIRROR_MUTED]: import('./hosted-mirror-muted').MutedMirrorMemory;
     [HOSTED_MIRROR_HOME_HIDDEN]: import('./hosted-mirror-home-hidden').HomeHiddenMirrorMemory;
     [HOSTED_SERVER_ENABLED]: boolean;
     [WINDOW_BOUNDS]: Electron.Rectangle;
+    [ZOOM_LEVEL]: number;
     [STARTUP_WINDOW_MODE]: StartupWindowMode;
     [PORTAL_CONNECTIVITY_GUARD]: boolean;
     [FRENCH_CONTENT_ONLY]: boolean;

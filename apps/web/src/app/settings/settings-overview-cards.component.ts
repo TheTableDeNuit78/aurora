@@ -12,7 +12,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { SourceSyncService } from '@iptvnator/services/source-sync';
-import { MiniPlayerKeepClearDirective } from '@iptvnator/ui/components/mini-player-keep-clear';
 import { touchPhone } from '@iptvnator/workspace/shell/util';
 import { Store } from '@ngrx/store';
 import {
@@ -81,12 +80,7 @@ const PHONE_SECTION_GROUP: Readonly<Record<string, SettingsNavGroup>> = {
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: 'settings-overview-cards' },
-    imports: [
-        MatIconModule,
-        MiniPlayerKeepClearDirective,
-        RouterLink,
-        TranslateModule,
-    ],
+    imports: [MatIconModule, RouterLink, TranslateModule],
 })
 export class SettingsOverviewCardsComponent {
     private readonly navigation = inject(SettingsNavigationFacade);

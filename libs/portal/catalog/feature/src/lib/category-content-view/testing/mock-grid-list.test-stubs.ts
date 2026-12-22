@@ -33,25 +33,6 @@ export class MockGridListComponent {
     restoreScrollPosition(top: number): void {
         this.host.scrollTo({ top });
     }
-    /** How many size changes asked to keep the title at the top (C123 2). */
-    keptTopTitles = 0;
-    /** The title at the top the grid reports (4-12-RETOUR-REGLAGES-F4). */
-    reportedTopTitle: { key: string; layout: string } | null = null;
-    /** Whether the layout changed since: the title comes back, not the px. */
-    layoutChanged = false;
-    /** The titles the page asked to bring back. */
-    readonly restoredTopTitles: object[] = [];
-    readonly topTitle = {
-        keep: (change: () => void): void => {
-            this.keptTopTitles += 1;
-            change();
-        },
-        anchor: () => this.reportedTopTitle,
-        restore: (anchor: object): boolean => {
-            this.restoredTopTitles.push(anchor);
-            return this.layoutChanged;
-        },
-    };
     readonly isLoading = input<boolean>();
     readonly isAppending = input<boolean>();
     readonly appendError = input<boolean>();
@@ -63,6 +44,8 @@ export class MockGridListComponent {
     readonly listRows = input(false);
     /** The cards' stars (C68 A). */
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
+    /** The muted films' faded cards (C72 A). */
+    readonly mutedIds = input<ReadonlySet<string> | null>(null);
     /** The account the cards' closing country is compared with (D798). */
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');

@@ -86,13 +86,10 @@ export class GroupManagementDialogComponent {
         () => this.groups().filter((group) => group.selected).length
     );
     readonly totalCount = computed(() => this.groups().length);
-    // « Tout » and « Rien » act on the rows on screen: what a search leaves
-    // out keeps its tick, as in « Catégories à afficher ».
-    readonly canSelect = computed(() =>
-        this.filteredGroups().some((group) => !group.selected)
-    );
-    readonly canDeselect = computed(() =>
-        this.filteredGroups().some((group) => group.selected)
+    readonly allSelected = computed(
+        () =>
+            this.groups().length > 0 &&
+            this.groups().every((group) => group.selected)
     );
 
     clearSearch(): void {
@@ -110,11 +107,15 @@ export class GroupManagementDialogComponent {
     }
 
     selectAll(): void {
-        this.setFiltered(true);
+        this.groups.update((groups) =>
+            groups.map((group) => ({ ...group, selected: true }))
+        );
     }
 
     deselectAll(): void {
-        this.setFiltered(false);
+        this.groups.update((groups) =>
+            groups.map((group) => ({ ...group, selected: false }))
+        );
     }
 
     save(): void {
@@ -127,14 +128,5 @@ export class GroupManagementDialogComponent {
 
     cancel(): void {
         this.dialogRef.close(undefined);
-    }
-
-    private setFiltered(selected: boolean): void {
-        const shown = new Set(this.filteredGroups().map((group) => group.key));
-        this.groups.update((groups) =>
-            groups.map((group) =>
-                shown.has(group.key) ? { ...group, selected } : group
-            )
-        );
     }
 }

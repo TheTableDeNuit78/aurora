@@ -113,12 +113,12 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
         });
 
         it('is null in Electron, which counts in its own base', async () => {
+            await connect();
             Object.defineProperty(window, 'electron', {
                 configurable: true,
-                value: {},
+                value: { sourceSyncConnection: () => null },
             });
             try {
-                await connect();
                 expect(pcCatalogueUrl(XTREAM)).toBeNull();
             } finally {
                 delete (window as { electron?: unknown }).electron;

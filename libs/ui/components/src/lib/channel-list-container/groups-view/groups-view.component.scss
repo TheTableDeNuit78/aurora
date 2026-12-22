@@ -49,17 +49,6 @@
     display: none;
 }
 
-// The groups alone (`railOnly`): as wide as the page's column, not theirs to
-// drag; the width they have beside a list is kept.
-.groups-nav-panel--alone {
-    width: 100% !important;
-    max-width: none;
-}
-
-.groups-nav-panel--alone ::ng-deep .resize-handle {
-    display: none;
-}
-
 .groups-nav-shell {
     display: flex;
     flex: 1;
@@ -168,17 +157,6 @@
         width: 16px;
         height: 16px;
         font-size: 16px;
-    }
-}
-
-// Three buttons beside « 1 240 éléments » in a narrow list: their own padding
-// is the gap.
-.groups-content-back {
-    flex: 0 0 auto;
-    margin-inline: -8px;
-
-    ~ button {
-        margin-left: -8px;
     }
 }
 

@@ -12,15 +12,11 @@ const baseURL =
     (isStaticPwaE2E
         ? `http://localhost:${staticPwaPort}`
         : 'http://localhost:4200');
-// The dev server without hot reload (`web:serve:e2e`, 3O-E2E-WEB-SERVE-SANS-HMR-F4):
-// with it, a page load asked for 193 `@ng/component` modules of its 422
-// requests (the trace of add-source-forms, 16 Dec 2026) and loaded every
-// `@defer` block eagerly (NG0751): the specs never met a real `@defer`.
 const webServerCommand = isStaticPwaE2E
     ? `pnpm nx run web:serve-static --port=${staticPwaPort}`
     : process.env['BASE_URL']
-      ? `pnpm nx run web:serve:e2e --port=${new URL(baseURL).port || '4200'}`
-      : 'pnpm nx run web:serve:e2e';
+      ? `pnpm nx run web:serve --port=${new URL(baseURL).port || '4200'}`
+      : 'pnpm nx run web:serve';
 const reuseExistingWebServer = isStaticPwaE2E ? false : !process.env['CI'];
 const webBackendPort = process.env['WEB_BACKEND_PORT'] ?? '3333';
 const storageBackendPort = process.env['STORAGE_BACKEND_PORT'] ?? '3334';

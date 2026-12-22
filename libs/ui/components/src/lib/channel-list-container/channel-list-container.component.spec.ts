@@ -254,19 +254,6 @@ describe('ChannelListContainerComponent', () => {
         );
     });
 
-    it('leaves the channel that plays for the tiles', () => {
-        fixture.detectChanges();
-        expect(dispatch).not.toHaveBeenCalledWith(
-            ChannelActions.resetActiveChannel()
-        );
-
-        fixture.componentInstance.leaveChannel();
-
-        expect(dispatch).toHaveBeenCalledWith(
-            ChannelActions.resetActiveChannel()
-        );
-    });
-
     it('keeps the active channel on destroy when the host opts out (fullscreen panel copy)', () => {
         fixture.componentRef.setInput('resetActiveChannelOnDestroy', false);
         fixture.detectChanges();

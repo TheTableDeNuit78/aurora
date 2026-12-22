@@ -156,9 +156,8 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
     // gestures took for an open popup. HTML5, the one inline player since
     // C318 c, and the `refuse` portal (a 407 without a byte, nobody on the
     // account): with its diagnostic on screen, each « précédent » gives Direct
-    // its grid back. The triangle is gone since (Hugo, 18 Dec 2026 at 23:19:
-    // « les triangles sur les affiches dans le direct et le sablier »).
-    test("a channel that will not load: « précédent » leaves the player's error for the grid", async ({
+    // its grid back, the channel's tile marked ⚠.
+    test("a channel that will not load: « précédent » leaves the player's error for the grid, its tile marked", async ({
         dataDir,
         request,
     }) => {
@@ -167,6 +166,7 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         const error = page.getByTestId('playback-diagnostic-banner');
+        const marks = page.getByTestId('channel-tile-muted');
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             const cdp = await app.electronApp.context().newCDPSession(page);
@@ -181,8 +181,22 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
             // The mouse's Back button, the error on screen.
             await playFirstChannel(page);
             await expect(error).toBeVisible({ timeout: 60_000 });
+            // C201 a (Hugo, 29 Nov 2026 at 18:05: « je veux pas qu'il
+            // apparaisse après le retour […] qu'il apparaisse direct »): the
+            // channel's row in the list beside the player carries the ⚠
+            // during the error, before any « précédent ».
+            const listMark = page
+                .locator('app-portal-channels-list')
+                .getByTestId('channel-list-muted');
+            await expect(listMark).toHaveCount(1, { timeout: 30_000 });
+            await expect(listMark).toBeVisible();
+            await page.mouse.move(0, 0);
+            await page.screenshot({
+                path: test.info().outputPath('direct-erreur-avant.png'),
+            });
             await pressMouseBack(cdp, await backPoint(page));
             await expectDirectGrid(page);
+            await expect(marks).toHaveCount(1, { timeout: 30_000 });
             await page.mouse.move(0, 0);
             await page.screenshot({
                 path: test.info().outputPath('direct-erreur-precedent.png'),
@@ -193,6 +207,7 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
             await expect(error).toBeVisible({ timeout: 60_000 });
             await page.keyboard.press(backChord);
             await expectDirectGrid(page);
+            await expect(marks).toHaveCount(1);
         } finally {
             await closeElectronApp(app);
         }

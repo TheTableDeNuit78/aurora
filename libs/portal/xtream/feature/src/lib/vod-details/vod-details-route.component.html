@@ -213,6 +213,7 @@
         [sourcesTitle]="multiSourceTitle()"
         [matchKind]="multiSource.matchKind()"
         [autoFailoverEnabled]="multiSource.autoFailoverEnabled()"
+        [autoFailoverSupported]="autoFailoverSupported()"
         [playbackLive]="playbackLive()"
         (selected)="menu.run($event)"
         (sourcePlayRequested)="playFromSource($event)"
@@ -253,33 +254,6 @@
             <span class="value">{{ kinopoisk }}</span>
         </div>
     }
-    <ng-container [ngTemplateOutlet]="subtitlesDownloadNote" />
-</ng-template>
-
-<!-- 4-14 (F7 and idea 19): the old sheet's small line under the buttons
-     (MovieDetailPage.tsx:628-632), said only where it is true: on the PC, for
-     a film it can download and has not yet. In both sheets that offer
-     « Télécharger » — the full one and the list's fallback — as the button. -->
-<ng-template #subtitlesDownloadNote>
-    @if (
-        isElectron() &&
-            !providerOnly() &&
-            !!playableVodItem() &&
-            !isDownloaded() &&
-            hero.subtitleDownloadCount();
-        as count
-    ) {
-        <p
-            class="subtitles-download-note"
-            data-test-id="vod-subtitles-download-note"
-        >
-            @if (count === 1) {
-                {{ 'DOWNLOADS.SUBTITLES_WITH_FILM_ONE' | translate }}
-            } @else {
-                {{ 'DOWNLOADS.SUBTITLES_WITH_FILM' | translate: { count } }}
-            }
-        </p>
-    }
 </ng-template>
 
 <ng-template #inlinePlayer>
@@ -295,6 +269,7 @@
                 [allSources]="multiSource.sources()"
                 [sourcesMatchKind]="multiSource.matchKind()"
                 [sourcesAutoFailoverEnabled]="multiSource.autoFailoverEnabled()"
+                [sourcesAutoFailoverSupported]="autoFailoverSupported()"
                 [sourcesPlaybackLive]="playbackLive()"
                 (sourcesAutoFailoverToggled)="setAutoFailover($event)"
                 (alternativeSourceRequested)="playFromSource($event)"
@@ -631,7 +606,6 @@
                     </span>
                 </div>
             }
-            <ng-container [ngTemplateOutlet]="subtitlesDownloadNote" />
         </ng-template>
 
         <ng-template appDetailActions>

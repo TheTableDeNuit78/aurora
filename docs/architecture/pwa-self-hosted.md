@@ -5,7 +5,7 @@ the desktop app starts for phones and other browsers.
 
 ## Ownership
 
-- `apps/web` owns the Angular browser UI and its PWA build.
+- `apps/web` owns the Angular browser UI and PWA service worker configuration.
 - `apps/web-backend` owns the browser-only backend proxy for remote playlist,
   Xtream, and Stalker requests.
 - The self-hosted Docker image that bundled the PWA and `web-backend` into one
@@ -27,10 +27,8 @@ not fix that dependency.
 Desktop Settings → Server can launch the packaged web backend in an Electron
 utility process. It serves the bundled browser app and the existing API under
 `/api`. The server has its own database under the app data directory
-(`hosted-server/databases/iptvnator.db`). The desktop app hosts it and never
-becomes its client, nor another computer's (C572 A, 18 Dec 2026): the clients
-are the phone and other browsers. A `source-server.json` an older version left
-in the data folder is neither read nor removed.
+(`hosted-server/databases/iptvnator.db`). Connecting the desktop to it follows
+the same profile and opt-in rules as connecting to another server.
 
 The server starts on loopback port 4334. Home-network access is opt-in and binds
 a selected private IPv4 interface. The LAN listener accepts that address in
@@ -45,7 +43,9 @@ The utility process inherits the desktop environment, including operating-system
 variables such as Windows `SystemRoot`, `PATH` and temporary-directory settings.
 Hosted storage, data paths, access code, assets, LAN binding and port override
 any inherited values so the worker always uses its dedicated server profile.
-The worker clears `IPTVNATOR_E2E_DATA_DIR`, which otherwise takes
+The desktop's `IPTVNATOR_SOURCE_PROFILE` is cleared in the worker environment,
+so switching desktop server connections does not change the hosted database.
+The worker also clears `IPTVNATOR_E2E_DATA_DIR`, which otherwise takes
 precedence over the hosted data directory during Electron tests.
 
 The desktop package includes `web-backend:build` and `web:build-hosted`. The
@@ -62,7 +62,8 @@ The PWA reads `window.__IPTVNATOR_CONFIG__.BACKEND_URL` through
 deployment-specific values.
 
 A manual deployment may rewrite `assets/app-config.js` at startup (the removed
-Docker entrypoint did).
+Docker entrypoint did). `ngsw-config.json` explicitly excludes this file from Angular service worker
+asset hashing so a runtime rewrite does not break cache validation.
 
 ## Player-loading rollback
 
@@ -74,7 +75,7 @@ web engines before rendering Angular. Remove the key and reload to restore the
 default. Blocked storage leaves the default enabled. This temporary rollback is
 introduced for 0.25 and must be removed by 0.27 (within two releases).
 
-## PWA Build
+## Service Worker Build
 
 Use the PWA build configuration for browser deployments:
 
@@ -82,37 +83,68 @@ Use the PWA build configuration for browser deployments:
 pnpm nx build web --configuration=pwa
 ```
 
-Angular emits hashed font and media assets under `dist/apps/web/media/`.
-Icons are inline SVG from the icon registry, not a font.
+The build must emit these files in `dist/apps/web`:
 
-No build makes a service worker (see below). Electron still clears legacy
-`serviceworkers` and `cachestorage` storage from its default session before
-loading the packaged renderer, without clearing unrelated app storage.
+- `ngsw-worker.js`
+- `ngsw.json`
+- `safety-worker.js`
+- `worker-basic.min.js`
+
+Angular also emits hashed font and media assets under `dist/apps/web/media/`.
+Keep `/media/**` in `ngsw-config.json` so the PWA service worker can cache
+bundled fonts. Icons are inline SVG from the icon registry, not a font.
+
+The Angular service worker is a browser/PWA feature only. Packaged Electron
+loads the same Angular production bundle from `file://.../app.asar/web`, but it
+must not register `ngsw-worker.js`; otherwise a desktop update can leave the
+first Electron window controlled by a stale file-origin service worker and serve
+old chunks from Electron `userData`. Electron clears legacy `serviceworkers` and
+`cachestorage` storage from its default session before loading the packaged
+renderer so existing desktop installs recover on the next startup without
+clearing unrelated app storage.
 
 `web:serve-static` serves `dist/apps/web` and builds with `web:build:pwa`, so it
 exercises the same output layout as the hosted PWA. If Nx daemon state returns stale
-outputs while changing build options, run:
+service worker outputs while changing build options, run:
 
 ```bash
 pnpm nx reset
 pnpm nx build web --configuration=pwa --skip-nx-cache
 ```
 
-## Application updates
+## Application updates and offline recovery
 
-The web app has no service worker (Hugo, 19 Dec 2026 at 11:51,
-3R-SERVICE-WORKER-NE-SERT-PAS-F5): a phone reaches the PC over plain HTTP,
-where a browser gives none, so it only ever ran on the PC's own `127.0.0.1`.
-The PC serves `index.html` with `Cache-Control: no-cache`
-(`hosted-web-app.ts`): each opening asks for the current page, and no notice
-says that a new version is ready. Without its PC, the web app does not open.
+The global update panel loads `PwaUpdateService` once per enabled browser app lifetime. It
+announces only `VERSION_READY` as ready, offers Retry after installation or
+check failures, and rechecks once when the browser returns online. A manifest
+fetch failure resolves false without a version event, so Retry is restored in
+that case; a successful `NO_NEW_VERSION_DETECTED` clears an obsolete failure
+notice while preserving pending reloads. Refresh is
+explicit, warns that playback stops, and retains the browser's unsaved-settings
+beforeunload confirmation. Later check or candidate failures retain an already
+pending Refresh action. The deferred card uses the desktop notification's layout
+and remains reachable after a cancelled reload or a settings-save toast.
+Unrecoverable cache errors request a reload without claiming a new version is
+ready. Notifications use the normal translation pipeline;
+the English fallback dictionary is prefetched with the app shell so a first
+offline reload retains readable recovery controls. Electron does not start
+these subscriptions.
 
-A worker an older version left in a browser asks for `ngsw.json` when the app
-opens: the server's 404 makes it empty its caches and unregister itself
-(Angular's `fetchLatestManifest`), and the opening after is on the current
-version. Never answer that address with the page.
-`tools/testing/aurora-without-service-worker.test.mjs` and
-`hosted-web-app.spec.ts` hold both.
+Angular service worker 22.2.2 is pinned with
+`patches/@angular__service-worker@22.2.2.patch`. A failed candidate download
+previously moved the driver to `EXISTING_CLIENTS_ONLY`, making a subsequent
+offline navigation return an empty 504 even though the installed version was
+healthy. The patch retains the previous driver state after a failed candidate;
+it does not change candidate hash verification, initial installation or the
+degradation of a corrupt installed version. Retire it when an upstream worker
+passes the same regressions without the patch.
+
+`pnpm nx run web-e2e:test-service-worker` exercises the installed Driver methods.
+`pnpm nx run web-e2e:pwa-updates` builds the production PWA and uses its real
+worker, with isolated HTTP fixtures for manifest/candidate 503 and hash mismatch,
+offline reload, successful retry, persisted sources/theme and unsaved-settings
+cancellation.
+The normal dev-server E2E suite is not a substitute for this worker check.
 
 ## Xtream request cancellation
 
@@ -167,6 +199,7 @@ remain compatible but do not enable viewing-activity synchronization:
   entry changed since, and a `PUT` for a playlist the server does not have
   answers `404 playlist_missing` (the client drops that edit), so an edit
   queued on another device cannot bring a deleted playlist's state back
+- `GET|PUT /v1/app-state/:key`
 
 - `GET /v1/sources`: portable source definitions and revisions, without uploaded
   M3U bodies; collection `ETag` and conditional `304` reads
@@ -204,7 +237,9 @@ Drizzle messages can carry bound values such as portal credentials. With
 `IPTVNATOR_ACCESS_TOKEN`, every route except `/`, `/health`, `/config.js`
 and `/v1/instance` requires `Authorization: Bearer <token>`, the proxy
 routes included. The PWA supplies this token only to the configured backend
-origin and API path.
+origin and API path. Browser app state written through
+`/v1/app-state` is stored under a `client:` key prefix, apart from
+server-owned keys such as the instance id.
 
 `pnpm nx run web-backend:serve` starts the backend by hand on port 3333 with
 `TSX_TSCONFIG_PATH=tsconfig.base.json`, which `tsx` needs for the
@@ -263,13 +298,19 @@ connection**, even after an earlier credential rejection. Malformed saved
 connection data or unavailable browser storage does not prevent Angular
 bootstrap. A recovery alert links directly to the Server settings without
 discarding the saved data.
+An unreadable native `source-server.json` selects a separate recovery database
+and browser-storage namespace. Inventory reads fail closed while Server settings
+allow explicit reconnection or disconnection; the standalone library and prior
+server projections remain intact. Native configuration saves use a flushed
+private temporary file followed by an atomic rename.
 
-Settings → Server connects a browser client, refreshes the
+Settings → Server connects a desktop or browser client, refreshes the
 library, previews/imports original local sources, and disconnects. Connection
 help links to the [client connection guide](../server.md#connect-your-clients).
 Rechecking the selected endpoint keeps its saved token when the password field
 is empty. Renewing credentials for the same endpoint and instance does not
-reload the client; disconnecting returns to the retained local profile.
+reload either client. Switching an endpoint or server instance still requires
+the native profile restart; disconnecting returns to the retained local profile.
 Disconnecting saves the last confirmed server address for an explicit
 **Reconnect**. Startup stays in the local library until the user reconnects.
 **Forget server** removes the saved address and credential without enabling
@@ -284,7 +325,9 @@ state and make the fields read-only. Failed attempts retain the address and
 token for retry; tokens are cleared after successful configuration. Format
 errors are associated with the address field, while authentication,
 compatibility and connection failures use the live status region.
-Connection changes reload the app.
+Connection changes restart/reload the app. Before a forced native restart, the shared
+shutdown handler stops managed MPV/VLC and embedded-player sessions and shuts
+down the database worker; `app.exit()` itself does not emit `will-quit`.
 The original local library is retained. Imports
 send definitions only and match M3U URL/raw-text, Xtream endpoint + username,
 or Stalker endpoint + MAC fingerprints. Repeating a partial import is safe.
@@ -300,7 +343,8 @@ projected string columns, so normalized empty headers cannot turn offline
 activity into a source PATCH. Raw M3U and payload-only Stalker identity are
 compared verbatim. Nullable optional form fields are omitted from source
 definitions and compared as absent; the source API still rejects null input.
-Remote deletions run the shared cleanup hooks.
+Remote deletions run the shared cleanup hooks on both runtimes, for the
+SQL-owned sidecars.
 Per-source markers in profile-scoped localStorage are written before cache
 deletion. Failed hooks remain retryable after the row is gone and after restart;
 refreshes and source mutations finish this work before reusing an ID. Each ID
@@ -326,7 +370,8 @@ Server settings. Disconnect in Server settings uses the destructive tint. A succ
 publishes its inventory change to refresh mounted views. Its collection
 revision advances only after the local
 initialization receipt is persisted, so a failed write retries the inventory
-instead of accepting HTTP 304 with an unreadable cache.
+instead of accepting HTTP 304 with an unreadable cache. Electron Xtream metadata
+paths in `DatabaseService` use the same wrapper.
 Accepted connection or uploaded-body edits materialize the writing client's
 projection before storing the new revision. URL fetch failures keep the row
 pending and force a later inventory retry; title-only edits retain concurrent
@@ -349,18 +394,18 @@ ownership only to a version upgrader; its open connection blocks the next
 upgrade until every hook settles. Same-version openers retry at a newer version.
 Closing/crashing the owner tab releases the connection, so retries do not need
 an expiring lease and cannot overtake a slow hook. Source/settings databases
-stay accessible while hooks run.
+stay accessible while hooks run. Native cleanup retains its exclusive owner.
 This follows IndexedDB's [connection queue and upgrade ordering](https://w3c.github.io/IndexedDB/).
 Manual and batch M3U refreshes cannot mutate shared definitions. They retain
 their captured request URL/User-Agent and discard superseded responses, keeping
 the current name, baseline and revision. State reducers reject stale content;
 effects republish the canonical persisted row and use its current EPG inputs.
-Source IDs are the server's IDs in every local projection. Inventory views read
-the local rows without parsed/raw M3U
+Source IDs are the server's IDs in every local projection. Inventory views reuse
+the native payload-free metadata API. Browser metadata omits parsed/raw M3U
 and source baselines; opening a shared editor loads one complete local row
 before enabling edits and captures its revision. A visible client
-polls every 15 seconds and also refreshes on focus, reconnect and
-visibility. Failures back off to two minutes; rejected tokens wait for
+polls every 15 seconds and also refreshes on focus, reconnect, visibility and
+Electron resume. Failures back off to two minutes; rejected tokens wait for
 sign-in. Browser credentials and provider-proxy requests are held until an
 anonymous instance probe verifies the selected identity. A mismatched or failed
 refresh or an instance-change rejection from a source mutation revokes that
@@ -430,8 +475,10 @@ preserve newer values and prevent cleared activity from being resurrected;
 the old cache remains intact. Parked Xtream restore archives adopt the matching
 legacy browser instance in the same way: strict reads verify both the scoped
 copy and its migration receipt, newer profile values win, and consumption
-cannot resurrect the original unprefixed archive. Unverified browsers
-keep their original archives isolated.
+cannot resurrect the original unprefixed archive. Unverified browsers and native
+profiles keep their original archives isolated. Native pending-favorites
+conversion enumerates and reads the same selected profile namespace, including
+collection-wide reads; it never falls back to standalone archives.
 This Xtream migration reads no server user-state
 and uploads nothing. An established browser with evidence of having used the
 selected instance also adopts legacy M3U/Stalker favorites, recent items,
@@ -440,11 +487,16 @@ the instance again before committing, preserves existing local rows and records
 a receipt only after success. New clients skip that adoption, and later activity
 changes remain local. Browser PIN and category locks are similarly adopted from
 the original device keys before the first profile read; migration errors keep
-the lock closed. The desktop keeps its one database: the profiles under
-`<data-root>/server-profiles/` an older version created are no longer opened.
-Legacy automatic source recovery does not run through the server
-document-store wrapper. Desktop EPG ownership reconciliation
-still requires the original migration barrier. Offline clients
+the lock closed. Desktop databases live at
+`<data-root>/server-profiles/<sha256(instanceId)>/databases/iptvnator.db`;
+the original standalone database is unchanged. Profile selection is cleared
+on disconnect and on startup without a saved connection, including environment
+inherited by an Electron relaunch. Legacy automatic source recovery does not
+run through the server document-store wrapper. Desktop
+EPG ownership reconciliation uses the successful local
+`source-sync-initialized` receipt in a selected server profile, rather than a
+legacy IndexedDB migration receipt. Ordinary standalone profiles still require
+the original migration barrier. Offline clients
 retain a previously synchronized local projection; shared writes require the
 server. There is no offline mutation queue.
 
@@ -458,27 +510,33 @@ Uploaded M3U shares the playlist text, not media files referenced by it. Streams
 and relative paths must remain reachable from the receiving runtime.
 
 Browser access tokens live in sessionStorage for that tab and survive a
-disconnect and reload in the same tab. The client verifies the configured
-instance anonymously before sending tokens or source bodies. Identity,
-authentication and transport failures revoke that proof, including direct
-imports from an already-open preview. Recovery requires a fresh successful
-probe; an older in-flight response cannot restore authorization after a newer
-failure or profile change.
+disconnect and reload in the same tab. Electron encrypts
+tokens with OS-protected `safeStorage` when available; Linux `basic_text` is
+not treated as protected storage. Otherwise the token lasts for the process
+and must be entered again after restart. Electron exposes saved connection
+metadata and token availability to settings. The main process reuses the token
+for the saved endpoint without returning it to the renderer. Source-sync IPC accepts named
+operations, never arbitrary request paths or headers, and refuses redirects.
+The main process verifies the configured instance anonymously before sending
+tokens or source bodies. Identity, authentication and transport failures revoke
+that proof, including direct imports from an already-open preview. Recovery
+requires a fresh successful probe; an older in-flight response cannot restore
+authorization after a newer failure or profile change.
 
 Renderer code that needs to branch by runtime should use
 `RuntimeCapabilitiesService` from `@iptvnator/services` instead of adding new
 direct `window.electron` or `DataService.getAppEnvironment()` checks. Keep
 feature decisions expressed as capabilities such as `supportsEpg`,
-`supportsSqlite`, `supportsXtreamSqliteDataSource` or
-`supportsDownloads` so PWA and Electron behavior stays auditable
+`supportsSqlite`, `supportsXtreamSqliteDataSource`, `supportsDownloads`, or
+`supportsManagedExternalPlayers` so PWA and Electron behavior stays auditable
 from one shared boundary. `supportsSqlite` requires the complete playlist
 storage preload API surface used by `PlaylistsService`, `supportsDownloads`
 requires the complete downloads preload API surface used by `DownloadsService`,
 and EPG renderer code should use `EpgRuntimeBridgeService` from
 `@iptvnator/epg/data-access` instead of calling `window.electron` directly.
 Playback-position renderer code should use `PlaybackPositionRuntimeBridgeService`
-from `@iptvnator/services` for Electron SQLite persistence and the positions
-the main process pushes while a TV plays; `supportsPlaybackPositionStorage` and
+from `@iptvnator/services` for Electron SQLite persistence and external-player
+position update events; `supportsPlaybackPositionStorage` and
 `supportsPlaybackPositionUpdates` describe those surfaces independently so PWA
 and partial Electron bridges can degrade without direct preload checks.
 `supportsEpg` remains the aggregate full EPG capability, while narrower runtime
@@ -495,21 +553,18 @@ manual EPG mapping) on the XMLTV capabilities. `supportsPlaylistRefresh`
 requires the native playlist
 refresh/cancel/progress bridge, `supportsXtreamSectionNavigation` is available
 in PWA and in Electron when either the SQLite Xtream data source or the Xtream
-API transport is available, and `supportsDesktopFileSave` requires both
-`saveFileDialog` and `writeFile`; a partial Electron bridge must not
+API transport is available, `supportsDesktopFileSave` requires both
+`saveFileDialog` and `writeFile`, `supportsManagedExternalPlayers` requires the
+MPV and VLC preload launch methods (`openInMpv` and `openInVlc`), and
+`supportsExternalPlayerPathSettings` requires the path-setting methods
+(`setMpvPlayerPath` and `setVlcPlayerPath`); a partial Electron bridge must not
 expose desktop-only actions in the PWA/shared UI.
 
 ## Server Storage Mode
 
 The sections below describe the legacy whole-document PWA integration and its
 reusable API clients. The current bootstrap does not install these providers:
-the PWA now uses the [shared source library](#shared-source-library).
-**Aurora removed its client code** (C570, 18 Dec 2026: the probe, the
-providers, the sign-in page, the migration dialog and the whole
-`@iptvnator/services/server-storage` sub-entry, unused since IPTVnator #2013;
-then the access guard, the server banner, the rail's server status,
-`ServerStorageStatusService` and the token helpers, which nothing started any
-more); what follows is kept as the record of the backend protocol it spoke.
+PWA and Electron now use the [shared source library](#shared-source-library).
 Viewing activity is local by default; the separate
 [activity synchronization](#viewing-activity-synchronization) consent enables
 progress and watched marks. The existing user-state API remains compatible
@@ -779,9 +834,10 @@ these limitations explicit in UI, troubleshooting, and release notes:
   `DatabaseService`. `PlaylistsService.deletePlaylist()` runs registered
   cleanup hooks such as the PWA Xtream cleanup so localStorage sidecar data does
   not survive after the source is removed.
-- The PWA runtime has no download manager. If inline browser playback fails,
-  the supported browser fallback is copying the stream URL and opening it in
-  a player of your own.
+- The PWA runtime cannot launch MPV, VLC, IINA, Embedded MPV, download
+  manager flows, or Electron remote-control features. If inline browser
+  playback fails, the supported browser fallback is copying the stream URL and
+  opening it manually in an external player.
 
 Provider URLs are registered before proxy calls so the proxy endpoints do not
 accept raw target URLs in query strings. Registration validates the target URL
@@ -944,11 +1000,12 @@ pnpm nx run web-e2e:e2e -- --project=chromium --grep @self-hosted
 pnpm nx run electron-backend-e2e:source-sync
 ```
 
-Provider fixtures that use `page.route` must select their mocked backend
-before navigation. An explicit runtime `BACKEND_URL`
+Provider fixtures that use `page.route` must block Service Workers and select
+their mocked backend before navigation. An explicit runtime `BACKEND_URL`
 starts server discovery, so a stateless mock must answer `/v1/instance` with
 `storage: 'none'`. Wait for a prefilled editor to finish hydration before
-typing, and for the write acknowledgement before a hard reload.
+typing, and for the write acknowledgement before a hard reload. Keep the
+real-Service-Worker stylesheet test separate from these routed fixtures.
 
 For manual smoke testing, run the Xtream and Stalker mock servers plus a
 small M3U fixture, then verify in the browser that M3U, Xtream, and Stalker can
@@ -978,7 +1035,7 @@ new playback changes during this pause stay local and take precedence over the
 mirror. Acknowledged local snapshots retain their latest token for delayed-write
 repair until a confirmed shared action retires ownership. Completed snapshots
 are not replayed as pending work; a failed repair becomes pending again. Consent changes are serialized within the runtime, and stale completion
-cannot overwrite another window's newer consent or a different profile. Mirror writes require a
+cannot overwrite another window's newer consent or a different profile. Native mirror writes require a
 confirmed acknowledgement before pending intent can be discarded. A new consent
 generation cannot send an older queue until the user chooses to send it or keep
 it local. A pending import keeps its local projection even when the conflicting
@@ -995,10 +1052,10 @@ The implementation uses narrow entry points, outside the eager main barrels:
 
 - `@iptvnator/shared/interfaces/activity-sync`: portable addresses, wire parsing,
   session/reset rules and local transactions;
-- `@iptvnator/shared/database/activity-sync`: SQLite server state and
-  idempotency receipts;
-- `@iptvnator/services/activity-sync`: client delivery and the IndexedDB
-  local store;
+- `@iptvnator/shared/database/activity-sync`: SQLite local state/outbox and
+  server state/idempotency receipts;
+- `@iptvnator/services/activity-sync`: client delivery, IndexedDB and Electron
+  local-store adapters;
 - `@iptvnator/services/activity-events`: explicit playback begin/checkpoint and
   Stalker alias registration; a no-op without consent.
 
@@ -1029,8 +1086,11 @@ recovers on a later refresh. Same-generation storage failures remain retryable.
 The local value never travels to the NAS.
 
 PWA delivery uses the verified source HTTP client and a separate versioned
-IndexedDB database per instance. Retries preserve a sibling tab's writes.
-Storage errors remain visible/retryable.
+IndexedDB database per instance. Electron uses the same verified native source
+transport and `DB_ACTIVITY_LOCAL` IPC; only the database worker owns SQLite.
+That IPC accepts fixed read/list/pending/compare-and-swap operations, not SQL or
+callbacks, and main verifies the selected instance. Renderer retries preserve a
+sibling window's writes. Native storage errors remain visible/retryable.
 
 The source data-source decorator preserves local behavior while disabled. With
 consent it projects the shared state through existing Xtream/Stalker position
@@ -1044,7 +1104,7 @@ before legacy episode writers receive them, so those writers cannot upload a
 transient pre-seek position. If an explicit launch cannot commit its source
 context, its later checkpoints stay on the local persistence path, including
 when connectivity returns. Failed-launch ownership is persisted before the begin
-promise rejects, so that launch stays local if the renderer reloads
+promise rejects, so an external player remains local if the renderer reloads
 before its first checkpoint. Unknown or non-finite player durations normalize to an omitted
 value before local persistence. Per-position local-only flags in the selected instance's
 renderer storage keep those raw rows ahead of downloaded server projections and
@@ -1084,7 +1144,8 @@ A delayed shared-save completion may fall back locally only while its original
 write is still the latest invocation for that item; later checkpoints or resets
 supersede it before awaiting storage. Checkpoints also capture a per-session
 invocation token: a superseded snapshot cannot rebase itself to a higher sequence
-after a storage retry, including when the newer point is a rewind. The data-source proxy keeps an already loaded runtime informed after consent is disabled; a client that never enabled activity
+after an Electron compare-and-swap retry, including when the newer point is a
+rewind. The data-source proxy keeps an already loaded runtime informed after consent is disabled; a client that never enabled activity
 keeps its direct local path. Imported positions persist their computed watched
 flag separately from a conflicting server mark, so keeping them local preserves
 the imported progress.
@@ -1131,8 +1192,8 @@ not silently unmark an already watched item. `reset` clears resume and watched
 and advances the generation, retaining the empty row as a barrier to old ticks.
 Marking watched also retires the old session. Dashboard watched commands carry
 the same explicit activity intent as portal toggles. A remote ownership change does
-not command a running player to seek or stop. After renderer recreation, a
-checkpoint can recover its durable session; it never
+not command a running player to seek or stop. A surviving external player can
+recover its durable session after renderer recreation; a checkpoint never
 manufactures a new begin, including when a reset or another owner is cached.
 
 The server SQLite store receives a synchronous authorization callback that must
@@ -1164,7 +1225,7 @@ Acknowledgements must remove only the confirmed operation inside `mutate`,
 preserving a sibling tab's later intents. Mutators are synchronous and must not
 perform network I/O. The IndexedDB store uses its own versioned database and
 transaction ordering, without relying on Web Locks or changing existing source
-databases.
+databases. The Electron SQLite store runs in the database worker.
 
 Tests cover session fences, stale/offline bases, reset barriers, retry identity,
 real SQLite rollback/reopen and preservation of populated historical schemas,
@@ -1259,7 +1320,9 @@ uses conditional per-item adds and presents existing server choices as conflicts
 Absence from a local archive is never a remove operation.
 
 Projection and intent commit together in a separate instance-scoped IndexedDB
-store; a retry rechecks consent and source ownership. IndexedDB uses readwrite transactions and does not require Web Locks.
+store or the Electron database worker. SQLite uses fixed `DB_FAVORITES_LOCAL`
+read/list/pending/CAS operations; renderer CAS retries recheck consent and source
+ownership. IndexedDB uses readwrite transactions and does not require Web Locks.
 Offline intents survive restart. Profiles and source incarnations never inherit
 old pending work. The source lifecycle shared with activity now covers M3U too;
 activity itself remains limited to its existing supported provider types.
@@ -1291,7 +1354,9 @@ unchecked retry or malformed access-error body cannot turn that refusal into an
 offline edit; a genuine network outage remains eligible for the verified-context queue.
 Normal `SourceSyncService.refresh()` discovery uses that same verifier, including
 HTTP-200 identity/incompatibility failures. The request refusal gate runs before
-every fetch, so none bypasses a recorded rejection; ordinary transport outages still allow cached-context offline edits.
+choosing browser fetch or Electron IPC, so neither transport bypasses a recorded rejection.
+Native IPC refusal codes and HTTP access/identity responses retain the same gate;
+ordinary transport outages still allow cached-context offline edits.
 Malformed successful discovery and HTTP client-error discovery responses are
 incompatibility/refusal evidence too; network failures and HTTP 5xx remain outages.
 The small playlist mutation bridge is available with the initial application;
@@ -1336,7 +1401,7 @@ profile's order. The unscoped standalone order is retained without being adopted
 by a server profile. Native ordering keeps its existing profile-scoped app state.
 Unified Stalker collection reads warm the existing playlist-favorites action
 module before publishing rows, so a first offline removal needs no late script
-request once the host is gone.
+request on HTTP/LAN clients without service-worker caching.
 
 Background collection refreshes use the page's guarded content-type selection.
 Receiving the first movie or series on an empty favorites page selects its type
@@ -1361,9 +1426,10 @@ Stalker bulk clear/reorder retains unresolved local values outside the selected
 typed memberships.
 
 Conflict cards show the item title (or typed identity), source, and separate local
-and server membership values before either resolution action. A received
-Xtream favorite with no catalog row on the phone keeps its provider ID, which the
-phone's favorites are keyed by. Received Stalker commands are resolved locally as described
+and server membership values before either resolution action. Native Xtream
+hearts use the data source's explicit portable-favorites capability when a
+received favorite has no local catalog row; ordinary local SQL IDs retain their
+existing meaning. Received Stalker commands are resolved locally as described
 in the [Stalker contract](stalker-portal.md#optional-shared-favorites).
 
 Open Xtream live lists reload their complete typed favorite map on shared
@@ -1398,15 +1464,17 @@ or uploads. Initial enable reads shared history and retains the original local
 archive. Older local rows enter the queue only through explicit preview/import.
 
 `HistorySyncClient` owns a source-scoped projection and ordered outbox. The browser
-uses a separate `iptvnator-history-v1:<instance>` IndexedDB database. State and
-intent commit together. Source
+uses a separate `iptvnator-history-v1:<instance>` IndexedDB database; Electron uses
+fixed `DB_HISTORY_LOCAL` read/CAS operations in the database worker. State and
+intent commit together. Native CAS captures its expected bytes before invoking
+a mutator, so in-place changes cannot cause a permanent retry conflict. Source
 incarnations reuse the delivered favorites/source lifecycle contract; a source
 retirement invalidates its offline context and pending playback confirmations.
 Verified in-flight writes check that source's retirement epoch; retiring an
 unrelated source does not discard or park its confirmed playback. Runtime renewal
 still prevents stale context lists from overwriting a retirement.
 Source/profile changes fence delayed requests and storage retries. IndexedDB
-transaction ordering provides correctness without Web Locks.
+transaction ordering and worker CAS provide correctness without Web Locks.
 
 `GET /v1/history/sources/:id` returns the verified scope and current history.
 `POST /v1/history/operations` accepts a confirmed touch, a removal or an explicit
@@ -1444,7 +1512,7 @@ exact M3U URL hashes and typed provider IDs, with safe display hints. Stream URL
 commands, session tokens, credentials and artwork URLs are not sent as history
 metadata. M3U rows resolve only through URL membership in that shared source.
 
-Raw playlist/Xtream history remains the device archive. Projection overlays only
+Raw playlist/SQLite history remains the device archive. Projection overlays only
 known shared keys, so a remote clear cannot erase unrelated pre-enable local rows.
 An explicit clear on this device also hides its local archive. Local touches,
 removals and clears remain available for explicit import, preserving local order.
@@ -1485,7 +1553,6 @@ or an outage. Verified contexts are persisted in canonical source-ID order, so
 unchanged polling cannot trigger reciprocal storage-event refreshes between tabs
 with different context insertion orders. History invalidation reuses the
 collection page's guarded reload, retaining nested detail/player ownership.
-Tests with two devices are in `history-sync.e2e.ts` and
-`history-provider-sync.e2e.ts` under the isolated source-sync Playwright
-configuration. Protocol, real multi-tab IDB and populated historical SQLite
-schemas have focused regressions.
+Mixed-runtime tests are in `history-sync.e2e.ts` and `history-provider-sync.e2e.ts`
+under the isolated source-sync Playwright configuration. Protocol, real multi-tab
+IDB, native CAS and populated historical SQLite schemas have focused regressions.

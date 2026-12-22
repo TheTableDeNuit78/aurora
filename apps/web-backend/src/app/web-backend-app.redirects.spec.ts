@@ -353,8 +353,9 @@ describe('Xtream explicit protocol-test evidence', () => {
                                 ? {
                                       kind: 'http',
                                       status: 500,
+                                      canTryHttp: false,
                                   }
-                                : { kind: 'connection' },
+                                : { kind: 'connection', canTryHttp: false },
                     });
                     expect(transport.requests).toHaveLength(
                         mode === 'dns' ? 0 : 1
@@ -365,7 +366,7 @@ describe('Xtream explicit protocol-test evidence', () => {
     );
 
     it.each([false, true])(
-        'says a refused connection, redirected or not (redirected=%s)',
+        'preserves initial-response evidence (redirected=%s)',
         async (redirected) => {
             const transport = new StubHttpClient();
             if (redirected)
@@ -389,7 +390,10 @@ describe('Xtream explicit protocol-test evidence', () => {
                         `${backend}/xtream?targetId=${id}&connectionTest=true&username=user&password=secret`
                     );
                     expect(await response.json()).toEqual({
-                        connectionFailure: { kind: 'connection' },
+                        connectionFailure: {
+                            kind: 'connection',
+                            canTryHttp: !redirected,
+                        },
                     });
                     expect(transport.requests[0].params).not.toHaveProperty(
                         'connectionTest'

@@ -10,7 +10,7 @@ import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
-import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { PlaylistMeta, Theme } from '@iptvnator/shared/interfaces';
 import { MockStore } from '@ngrx/store/testing';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
 import { SettingsComponent } from './settings.component';
@@ -24,6 +24,7 @@ import {
     MockSettingsStore,
     setSettingsSearchQuery,
     setSettingsSection,
+    stubSettingsSideEffects,
 } from './test-stubs/settings-test-harness.stub';
 
 /**
@@ -59,6 +60,7 @@ describe('SettingsComponent', () => {
         mockStore = TestBed.inject(MockStore);
 
         component = fixture.componentInstance;
+        stubSettingsSideEffects(component);
         fixture.detectChanges();
     });
 
@@ -91,21 +93,6 @@ describe('SettingsComponent', () => {
         expect(buttons.every((button) => button.disabled)).toBe(true);
     });
 
-    // The mock-up's switch has no tick (3R-INTERRUPTEUR-PASTILLE-DEPASSE).
-    it.each(['playback', 'dashboard', 'epg'])(
-        'draws the switches of « %s » without a tick',
-        async (section) => {
-            setSettingsSection(section);
-            fixture.detectChanges();
-            await fixture.whenStable();
-            const page = fixture.nativeElement as HTMLElement;
-            expect(
-                page.querySelectorAll('mat-slide-toggle').length
-            ).toBeGreaterThan(0);
-            expect(page.querySelector('.mdc-switch__icons')).toBeNull();
-        }
-    );
-
     it('should create and init component', () => {
         expect(component).toBeTruthy();
     });
@@ -119,6 +106,7 @@ describe('SettingsComponent', () => {
 
         const lifecycleFixture = TestBed.createComponent(SettingsComponent);
         const lifecycleComponent = lifecycleFixture.componentInstance;
+        stubSettingsSideEffects(lifecycleComponent);
         const loadSettings = jest.spyOn(
             lifecycleComponent.form,
             'loadSettings'
@@ -127,22 +115,14 @@ describe('SettingsComponent', () => {
             TestBed.inject(SettingsContextService),
             'reset'
         );
-        // An old IPTVnator bridge still offering its updater and its version
-        // (their methods left the shared interface, C531 A).
-        const oldBridge = window.electron as unknown as Record<
-            string,
-            jest.Mock
-        >;
-        oldBridge['getAppUpdateStatus'] = jest.fn();
-        oldBridge['onAppUpdateStatusChange'] = jest.fn(() => jest.fn());
-        oldBridge['getAppVersion'] = jest.fn();
-        // Only what this page's own lifecycle asks counts here.
+        // The root install service subscribed once, with the first page of
+        // this spec; only what this page's own lifecycle asks counts here.
         const bridgeCalls = () =>
             [
-                oldBridge['getAppUpdateStatus'],
-                oldBridge['onAppUpdateStatusChange'],
-                oldBridge['getAppVersion'],
-            ].map((fn) => fn.mock.calls.length);
+                window.electron.getAppUpdateStatus,
+                window.electron.onAppUpdateStatusChange,
+                window.electron.getAppVersion,
+            ].map((fn) => (fn as jest.Mock).mock.calls.length);
         const callsBefore = bridgeCalls();
 
         lifecycleFixture.detectChanges();
@@ -151,6 +131,9 @@ describe('SettingsComponent', () => {
         await loadSettings.mock.results[0].value;
         await lifecycleFixture.whenStable();
 
+        expect(
+            lifecycleComponent.remoteControl.fetchLocalIpAddresses
+        ).toHaveBeenCalled();
         // Aurora has no automatic updates (Hugo #434) and shows no app
         // version (17 Nov 2026 at 03:51): the page never asks the desktop
         // bridge for either, even when one offers them.
@@ -159,7 +142,7 @@ describe('SettingsComponent', () => {
                 'appUpdate'
             ]
         ).toBeUndefined();
-        expect(oldBridge['getAppUpdateStatus']).not.toHaveBeenCalled();
+        expect(window.electron.getAppUpdateStatus).not.toHaveBeenCalled();
         expect(bridgeCalls()).toEqual(callsBefore);
 
         lifecycleFixture.destroy();
@@ -505,7 +488,7 @@ describe('SettingsComponent', () => {
         });
 
         it('discard-and-leave reverts the staged edits', async () => {
-            component.settingsForm.get('coverSize')?.setValue('large');
+            component.settingsForm.get('theme')?.setValue(Theme.DarkTheme);
             component.settingsForm.markAsDirty();
             answerDialogWith('discard');
 
@@ -584,10 +567,11 @@ describe('SettingsComponent', () => {
             expect(probe).not.toHaveBeenCalled();
         });
 
-        it('hides the EPG import when the Electron bridge is incomplete', () => {
+        it('hides the EPG import and remote control when the Electron bridge is incomplete', () => {
             fixture.destroy();
             epgBridge.supportsImport = false;
             window.electron = {
+                getAppVersion: jest.fn().mockResolvedValue('1.0.0'),
                 platform: 'linux',
                 updateSettings: jest.fn().mockResolvedValue(undefined),
             } as unknown as typeof window.electron;
@@ -596,16 +580,23 @@ describe('SettingsComponent', () => {
                 TestBed.createComponent(SettingsComponent);
             const partialBridgeComponent =
                 partialBridgeFixture.componentInstance;
+            stubSettingsSideEffects(partialBridgeComponent);
             partialBridgeFixture.detectChanges();
 
             expect(partialBridgeComponent.isDesktop).toBe(true);
             expect(partialBridgeComponent.supportsEpg).toBe(false);
+            expect(partialBridgeComponent.supportsRemoteControl).toBe(false);
             expect(
                 partialBridgeComponent.settingsForm.get('epgUrl')
             ).toBeNull();
             expect(
                 partialBridgeComponent.sectionNav.find(
                     (section) => section.id === 'epg'
+                )
+            ).toBeUndefined();
+            expect(
+                partialBridgeComponent.sectionNav.find(
+                    (section) => section.id === 'remote-control'
                 )
             ).toBeUndefined();
         });
@@ -618,6 +609,7 @@ describe('SettingsComponent', () => {
 
             const pwaFixture = TestBed.createComponent(SettingsComponent);
             const pwaComponent = pwaFixture.componentInstance;
+            stubSettingsSideEffects(pwaComponent);
             pwaFixture.detectChanges();
             // The page itself must render without an `epgUrl` array.
             setSettingsSection('epg');

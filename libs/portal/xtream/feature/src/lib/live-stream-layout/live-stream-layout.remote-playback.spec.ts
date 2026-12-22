@@ -11,11 +11,10 @@ import {
 } from './live-stream-layout-stubs.spec-data';
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
 
-describe('Xtream live playback in the app', () => {
+describe('Xtream remote playback metadata', () => {
     const {
         emptyList,
         onChannelChange,
-        onRemoteControlCommand,
         restoreElectron,
         updateRemoteControlStatus,
         xtreamStore,
@@ -83,10 +82,28 @@ describe('Xtream live playback in the app', () => {
         }
     );
 
-    // 3R-LECTEURS-P18F-2-3: Direct plays in the app; 3R-TELECOMMANDE-SUPPRIMER-F5
-    // (Hugo #1018: « La télécommande, supprime-la »): and no remote control
-    // hears of it, nor steers it, from the first frame to the last.
-    it('plays in the app, and neither listens to a remote control nor tells one what plays', () => {
+    it('retries the only inline channel on a remote step after playback fails', () => {
+        const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+        const component = fixture.componentInstance;
+        const channel = { ...sampleChannel, category_id: 1 };
+        emptyList.set([channel]);
+        xtreamStore.selectedItem.set(channel);
+        component.playLive(channel, true, [channel]);
+        fixture.detectChanges();
+        const player = fixture.debugElement.query(
+            By.directive(StubWebPlayerViewComponent)
+        ).componentInstance as StubWebPlayerViewComponent;
+        onChannelChange.mock.lastCall?.[0]({ direction: 'down' });
+        expect(player.retryFailedPlayback).toHaveBeenCalledTimes(1);
+        expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(1);
+        player.retryFailedPlayback.mockReturnValueOnce(true);
+        onChannelChange.mock.lastCall?.[0]({ direction: 'up' });
+        expect(player.retryFailedPlayback).toHaveBeenCalledTimes(2);
+        expect(component.activeStreamUrl()).toBe(player.streamUrl());
+        expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the channel playing in the app on the remote (3R-LECTEURS-P18F-2-3)', () => {
         const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
         const component = fixture.componentInstance;
         const playing = { ...sampleChannel, category_id: 1 };
@@ -100,12 +117,10 @@ describe('Xtream live playback in the app', () => {
         expect(
             fixture.debugElement.query(By.directive(StubWebPlayerViewComponent))
         ).not.toBeNull();
+        expect(updateRemoteControlStatus).toHaveBeenLastCalledWith(
+            expect.objectContaining({ channelName: playing.name })
+        );
         expect(xtreamStore.openPlayer).not.toHaveBeenCalled();
-        fixture.destroy();
-
-        expect(updateRemoteControlStatus).not.toHaveBeenCalled();
-        expect(onChannelChange).not.toHaveBeenCalled();
-        expect(onRemoteControlCommand).not.toHaveBeenCalled();
     });
 
     // C151 (Hugo, 27 Nov 2026 at 02:12: « passer à la prochaine chaîne »;

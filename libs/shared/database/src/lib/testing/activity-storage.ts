@@ -3,8 +3,13 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import { SqliteActivityServerStore } from '../../activity-sync';
 import {
+    SqliteActivityLocalStore,
+    SqliteActivityServerStore,
+} from '../../activity-sync';
+import {
+    appendActivityIntent,
+    emptyActivityState,
     type ActivityAddress,
     type ActivityOperation,
 } from '@iptvnator/shared/interfaces/activity-sync';
@@ -99,6 +104,7 @@ async function main() {
             assert.equal(target.instanceId, 'nas');
             assert.equal(target.sourceIncarnation, 'first');
         };
+        let local = new SqliteActivityLocalStore(database, 'nas');
         let server = new SqliteActivityServerStore(database, authorize);
         const asynchronousAuthorization = new SqliteActivityServerStore(
             database,
@@ -108,6 +114,29 @@ async function main() {
             () => asynchronousAuthorization.apply(address, begin),
             /must be synchronous/
         );
+        const pending = {
+            address,
+            consentGeneration: 'consent-1',
+            operation: begin,
+            deliveryLease: { owner: 'synthetic-origin', expiresAt: Date.now() + 15_000 },
+        };
+        await local.mutate(address, (current) =>
+            appendActivityIntent(current, emptyActivityState(), pending)
+        );
+        assert.equal((await local.read(address))?.pending.length, 1);
+        await assert.rejects(
+            local.mutate(address, () => {
+                throw new Error('write failed');
+            })
+        );
+        await assert.rejects(
+            local.mutate(address, (current) =>
+                appendActivityIntent(current, current!.state, pending)
+            )
+        );
+        assert.equal((await local.read(address))?.pending.length, 1);
+        await assert.rejects(local.read({ ...address, instanceId: 'other' }));
+        assert.deepEqual(await local.pending(), [pending]);
         const first = server.apply(address, begin);
         assert.equal(first.status, 'applied');
         assert.deepEqual(
@@ -176,9 +205,20 @@ async function main() {
 
         database.close();
         database = new Database(path);
+        local = new SqliteActivityLocalStore(database, 'nas');
         server = new SqliteActivityServerStore(database, authorize);
         assert.equal(server.read(address).revision, 4);
         assert.deepEqual(server.apply(address, begin), first);
+        assert.deepEqual((await local.read(address))?.pending, [pending]);
+        await local.mutate(address, (current) => {
+            assert(current);
+            return { ...current, pending: [] };
+        });
+        assert.deepEqual(await local.pending(), []);
+        assert.deepEqual(
+            (await local.read(address))?.state,
+            emptyActivityState()
+        );
         for (const { name, rows } of legacy) {
             assert.deepEqual(
                 database

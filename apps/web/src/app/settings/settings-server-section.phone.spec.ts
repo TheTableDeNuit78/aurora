@@ -19,7 +19,7 @@ import { SettingsServerSectionComponent } from './settings-server-section.compon
  * « Ton PC », one box — its state, the PC's address and the last sync, then
  * « Vérifier » and « Importer » —, then « Chercher un autre PC » (the form,
  * folded until then) and « Oublier ce PC » (a question, then disconnect and
- * forget at once). Not linked: the form, as before.
+ * forget at once). Not linked, and on the PC: the form, as before.
  */
 describe('source server settings on a phone held upright', () => {
     let fixture: ComponentFixture<SettingsServerSectionComponent>;
@@ -55,8 +55,8 @@ describe('source server settings on a phone held upright', () => {
         sync.errorKey.set(null);
         sync.lastSync.set(null);
         sync.refresh.mockClear();
-        // The phone is the page the PC serves: no Electron bridge.
-        window.electron = undefined as unknown as typeof window.electron;
+        // The phone is the page the PC serves: no Electron bridge to use.
+        window.electron = {} as typeof window.electron;
         Object.defineProperty(globalThis, 'matchMedia', {
             configurable: true,
             writable: true,
@@ -113,6 +113,8 @@ describe('source server settings on a phone held upright', () => {
         host.querySelectorAll<HTMLElement>(`[data-test-id="${id}"]`);
     const text = (host: HTMLElement, id: string) =>
         q(host, id)[0]?.textContent?.replace(/\s+/g, ' ').trim();
+    /** Every pending promise settled: one turn of the event loop. */
+    const settled = () => new Promise<void>((done) => setTimeout(done, 0));
 
     it('linked: « Ton PC », its state, address — the form folded away', () => {
         const host = render();
@@ -357,6 +359,67 @@ describe('source server settings on a phone held upright', () => {
         expect(readSavedBrowserSourceConnection()).toBeNull();
         expect(reload).toHaveBeenCalledTimes(1);
         expect(component.busy()).toBe(false);
+    });
+
+    it('« Oublier ce PC » without the Electron bridge at all: the same', () => {
+        saveBrowserSourceConnection(linked, 'synthetic-token');
+        window.electron = undefined as unknown as typeof window.electron;
+        const host = render();
+        const reload = jest.fn();
+        fixture.componentInstance.reloadPage = reload;
+        q(host, 'server-phone-forget')[0].click();
+        confirmations[0].onConfirm();
+        expect(readSavedBrowserSourceConnection()).toBeNull();
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(fixture.componentInstance.message()).toBe('');
+    });
+
+    it('« Oublier ce PC » in the desktop app: disconnects, then forgets, busy until done', async () => {
+        const calls: string[] = [];
+        let disconnected!: () => void;
+        window.electron = {
+            sourceSyncDisconnect: jest.fn(() => {
+                calls.push('disconnect');
+                return new Promise<void>((resolve) => (disconnected = resolve));
+            }),
+            sourceSyncForget: jest.fn(async () => {
+                calls.push('forget');
+            }),
+        } as unknown as typeof window.electron;
+        const host = render();
+        const component = fixture.componentInstance;
+        const reload = jest.fn();
+        component.reloadPage = reload;
+        q(host, 'server-phone-forget')[0].click();
+        confirmations[0].onConfirm();
+        expect(calls).toEqual(['disconnect']);
+        expect(component.busy()).toBe(true);
+        fixture.detectChanges();
+        expect(
+            (q(host, 'server-phone-forget')[0] as HTMLButtonElement).disabled
+        ).toBe(true);
+
+        disconnected();
+        await settled();
+        expect(calls).toEqual(['disconnect', 'forget']);
+        expect(component.busy()).toBe(false);
+        expect(component.message()).toBe('');
+        // The desktop app follows the disconnection itself: no reload.
+        expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('« Oublier ce PC » in a desktop app that cannot forget: disconnected all the same, no error', async () => {
+        const disconnect = jest.fn(async () => undefined);
+        window.electron = {
+            sourceSyncDisconnect: disconnect,
+        } as unknown as typeof window.electron;
+        const host = render();
+        q(host, 'server-phone-forget')[0].click();
+        confirmations[0].onConfirm();
+        await settled();
+        expect(disconnect).toHaveBeenCalledTimes(1);
+        expect(fixture.componentInstance.message()).toBe('');
+        expect(fixture.componentInstance.busy()).toBe(false);
     });
 
     it('« Oublier ce PC » when the browser refuses its storage: says so, nothing reloads', () => {

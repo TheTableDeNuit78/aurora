@@ -4,6 +4,7 @@ import {
     STORE_KEY,
     type Settings,
 } from '@iptvnator/shared/interfaces';
+import { notifyTmdbKeyChange } from './settings-store.defaults';
 
 export async function writeSettings(
     storage: StorageMap,
@@ -22,14 +23,36 @@ export async function writeSettings(
             },
         };
     });
-    return saved.tmdb?.apiKey ?? '';
+    return saved?.tmdb?.apiKey ?? '';
+}
+
+export async function writeTransferredTmdbKey(
+    storage: StorageMap,
+    apiKey: string,
+    expectedKey: string,
+    isCurrent: () => boolean
+): Promise<boolean> {
+    const saved = await updateSettingsRecord(storage, (current) => {
+        const key = current?.tmdb?.apiKey;
+        if (
+            !isCurrent() ||
+            (typeof key === 'string' ? key.trim() : '') !== expectedKey
+        )
+            return;
+        return {
+            ...current,
+            tmdb: { ...DEFAULT_TMDB_SETTINGS, ...current?.tmdb, apiKey },
+        };
+    });
+    if (saved) notifyTmdbKeyChange();
+    return !!saved;
 }
 
 /** Read and update the StorageMap record in one IndexedDB transaction. */
 function updateSettingsRecord(
     storage: StorageMap,
-    update: (current?: Partial<Settings>) => Partial<Settings>
-): Promise<Partial<Settings>> {
+    update: (current?: Partial<Settings>) => Partial<Settings> | undefined
+): Promise<Partial<Settings> | undefined> {
     return new Promise((resolve, reject) => {
         const fail = () => reject(new Error('Could not save settings locally'));
         if (storage.backingEngine !== 'indexedDB') {
@@ -47,14 +70,14 @@ function updateSettingsRecord(
                 const tx = db.transaction(store, 'readwrite');
                 const records = tx.objectStore(store);
                 const read = records.get(STORE_KEY.Settings);
-                let saved: Partial<Settings> = {};
+                let saved: Partial<Settings> | undefined;
                 tx.onabort = fail;
                 tx.oncomplete = () => resolve(saved);
                 read.onsuccess = () => {
                     saved = update(
                         read.result as Partial<Settings> | undefined
                     );
-                    records.put(saved, STORE_KEY.Settings);
+                    if (saved) records.put(saved, STORE_KEY.Settings);
                 };
             } catch {
                 fail();

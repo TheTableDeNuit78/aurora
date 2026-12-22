@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { applyUiTheme } from './ui-consistency.fixture';
 import {
     interceptXtreamRequests,
     MOCK_SERVER,
@@ -80,52 +81,61 @@ for (const language of ['en', 'fr']) {
             exact: true,
         });
 
-        for (const width of [1440, 980, 390]) {
-            await page.setViewportSize({ width, height: 900 });
-            await expect(async () => {
-                const panel = await shell.boundingBox();
-                const section = await episodes.boundingBox();
-                expect(panel).not.toBeNull();
-                expect(section).not.toBeNull();
-                expect(
-                    section!.y - (panel!.y + panel!.height)
-                ).toBeGreaterThanOrEqual(16);
-                expect(Math.abs(section!.x - panel!.x)).toBeLessThanOrEqual(1);
-            }).toPass({ timeout: 5_000 });
-            await expect(heading).toContainText(longTitle);
-            await expect(copy).toBeVisible();
-            await expect(close).toBeVisible();
-            // A resize can move the player between separate browser calls.
-            const [panel, ...controls] = await shell.evaluate((element) => {
-                const controls = element.querySelectorAll(
-                    '.player-shell__title, .player-shell__actions > button'
-                );
-                return [element, ...controls].map((item) => {
-                    const { left, right } = item.getBoundingClientRect();
-                    return { left, right };
+        for (const dark of [false, true]) {
+            await applyUiTheme(page, dark);
+            for (const width of [1440, 980, 390]) {
+                await page.setViewportSize({ width, height: 900 });
+                await expect(async () => {
+                    const panel = await shell.boundingBox();
+                    const section = await episodes.boundingBox();
+                    expect(panel).not.toBeNull();
+                    expect(section).not.toBeNull();
+                    expect(
+                        section!.y - (panel!.y + panel!.height)
+                    ).toBeGreaterThanOrEqual(16);
+                    expect(Math.abs(section!.x - panel!.x)).toBeLessThanOrEqual(
+                        1
+                    );
+                }).toPass({ timeout: 5_000 });
+                await expect(heading).toContainText(longTitle);
+                await expect(copy).toBeVisible();
+                await expect(close).toBeVisible();
+                // A resize can move the player between separate browser calls.
+                const [panel, ...controls] = await shell.evaluate((element) => {
+                    const controls = element.querySelectorAll(
+                        '.player-shell__title, .player-shell__actions > button'
+                    );
+                    return [element, ...controls].map((item) => {
+                        const { left, right } = item.getBoundingClientRect();
+                        return { left, right };
+                    });
                 });
-            });
-            expect(controls).toHaveLength(3);
-            for (const box of controls) {
-                expect(box.left).toBeGreaterThanOrEqual(panel.left);
-                expect(box.right).toBeLessThanOrEqual(panel.right);
+                expect(controls).toHaveLength(3);
+                for (const box of controls) {
+                    expect(box.left).toBeGreaterThanOrEqual(panel.left);
+                    expect(box.right).toBeLessThanOrEqual(panel.right);
+                }
+                await expect(copy).toHaveCSS('width', '40px');
+                await expect(shell).toHaveCSS('background-image', 'none');
+                // S2-7 (Hugo, 28 Nov 2026: « je veux pas de fond derrière le
+                // lecteur »): no card behind the bar and the player, in
+                // either theme (aurora-player-no-backdrop.e2e.ts in Electron).
+                await expect(shell).toHaveCSS(
+                    'background-color',
+                    'rgba(0, 0, 0, 0)'
+                );
+                // Match the heading palette in m3-theme.scss: a fixed
+                // expectation catches a bar stuck in the opposite theme.
+                await expect(heading).toHaveCSS(
+                    'color',
+                    dark ? 'rgb(216, 220, 232)' : 'rgb(26, 29, 35)'
+                );
+                await shell.screenshot({
+                    path: testInfo.outputPath(
+                        `player-${language}-${dark ? 'dark' : 'light'}-${width}.png`
+                    ),
+                });
             }
-            await expect(copy).toHaveCSS('width', '40px');
-            await expect(shell).toHaveCSS('background-image', 'none');
-            // S2-7 (Hugo, 28 Nov 2026: « je veux pas de fond derrière le
-            // lecteur »): no card behind the bar and the player, in
-            // Aurora (aurora-player-no-backdrop.e2e.ts in Electron).
-            await expect(shell).toHaveCSS(
-                'background-color',
-                'rgba(0, 0, 0, 0)'
-            );
-            // Aurora's heading ink (_theme-palettes.scss, aurora():
-            // --app-heading-color #eeeef2): a fixed expectation catches a
-            // bar painted by another palette.
-            await expect(heading).toHaveCSS('color', 'rgb(238, 238, 242)');
-            await shell.screenshot({
-                path: testInfo.outputPath(`player-${language}-${width}.png`),
-            });
         }
 
         await context.grantPermissions(['clipboard-read', 'clipboard-write']);

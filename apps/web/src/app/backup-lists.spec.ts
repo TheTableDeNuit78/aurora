@@ -16,8 +16,8 @@ import {
 import { provideBackupLists } from './backup-lists.provider';
 
 const HOME = AURORA_HOME_HIDDEN_STORAGE_KEY;
-/** A ⚠ list an Aurora of before left on this PC (3R-ENLEVER-NE-REPONDENT-PAS-F4). */
-const OLD_MUTED = 'aurora-muted-titles-1-vod';
+const VOD = 'aurora-muted-titles-1-vod';
+const LIVE = 'aurora-muted-titles-1-live';
 
 /** The promises of a round settled (the timers are fake, the promises not). */
 async function settle(): Promise<void> {
@@ -41,9 +41,9 @@ function deferred<T>() {
 }
 
 /**
- * 3R-FIREBASE-TOUT-PETIT (Hugo, 2 Dec 2026 at 21:43): the titles taken off
- * the Home page handed to the backup from the PC's window, and taken back on a
- * PC that had none.
+ * 3R-FIREBASE-TOUT-PETIT (Hugo, 2 Dec 2026 at 21:43): the ⚠ titles and the
+ * titles taken off the Home page handed to the backup from the PC's window,
+ * and taken back on a PC that had none of them.
  */
 describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
     const original = window.electron;
@@ -92,17 +92,21 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
         localStorage.clear();
     });
 
-    // 3R-FIREBASE-VIDER-ACCUEIL-F5: a PC with a list of its own listened to no
+    // 3R-FIREBASE-VIDER-ACCUEIL-F5: a PC with lists of its own listened to no
     // read-back (`onRestored` never called) — the other PC's « Vider » never
     // came in. It now reads back at the launch and at each read-back.
-    it('hands the list this PC has at the launch once, nothing again while it stays, and listens to every read-back', async () => {
-        localStorage.setItem(OLD_MUTED, '[3,1]');
+    it('hands the lists this PC has at the launch once, nothing again while they stay, and listens to every read-back', async () => {
+        localStorage.setItem(VOD, '[3,1]');
+        localStorage.setItem(LIVE, '[9]');
         localStorage.setItem(HOME, '["a"]');
         localStorage.setItem('aurora-other', 'x');
         start();
         await settle();
         expect(keep).toHaveBeenCalledTimes(1);
-        expect(keep.mock.calls[0][0]).toEqual({ homeHidden: '["a"]' });
+        expect(keep.mock.calls[0][0]).toEqual({
+            muted: { [VOD]: '[3,1]', [LIVE]: '[9]' },
+            homeHidden: '["a"]',
+        });
         await round();
         await round();
         expect(keep).toHaveBeenCalledTimes(1);
@@ -111,37 +115,29 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
         expect(localStorage.getItem(HOME)).toBe('["a"]');
     });
 
-    it('hands the list again once its text moved, with the new text', async () => {
+    it('hands a list again once its text moved, with the new text', async () => {
+        localStorage.setItem(VOD, '[1]');
         localStorage.setItem(HOME, '["a"]');
         start();
         await settle();
-        localStorage.setItem(HOME, '["a","b"]');
+        localStorage.setItem(VOD, '[1,2]');
         await round();
         expect(keep).toHaveBeenCalledTimes(2);
-        expect(keep.mock.calls[1][0]).toEqual({ homeHidden: '["a","b"]' });
+        expect(keep.mock.calls[1][0]).toEqual({
+            muted: { [VOD]: '[1,2]' },
+            homeHidden: '["a"]',
+        });
     });
 
-    it('hands the same list again when it left then came back', async () => {
-        localStorage.setItem(HOME, '["a"]');
-        start();
-        await settle();
-        localStorage.removeItem(HOME);
-        await round();
-        expect(keep).toHaveBeenCalledTimes(1);
-        localStorage.setItem(HOME, '["a"]');
-        await round();
-        expect(keep).toHaveBeenCalledTimes(2);
-    });
-
-    it('hands nothing when this PC has no list, even with the ⚠ titles of before', async () => {
-        localStorage.setItem(OLD_MUTED, '[1]');
+    it('hands nothing when this PC has no list at all', async () => {
         start();
         await settle();
         await round(2);
         expect(keep).not.toHaveBeenCalled();
     });
 
-    it('hands the list again at the next round when the base refused it', async () => {
+    it('hands the lists again at the next round when the base refused them', async () => {
+        localStorage.setItem(VOD, '[1]');
         localStorage.setItem(HOME, '["a"]');
         keep.mockRejectedValueOnce(new Error('closed'));
         start();
@@ -154,50 +150,71 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
         expect(keep).toHaveBeenCalledTimes(2);
     });
 
-    it('hands the list one round at a time while a hand-over is still on its way', async () => {
+    it('hands the lists one round at a time while a hand-over is still on its way', async () => {
+        localStorage.setItem(VOD, '[1]');
         localStorage.setItem(HOME, '["a"]');
         const first = deferred<void>();
         keep.mockReturnValueOnce(first.promise);
         start();
         await settle();
-        localStorage.setItem(HOME, '["a","b"]');
+        localStorage.setItem(VOD, '[1,2]');
         await round();
         expect(keep).toHaveBeenCalledTimes(1);
         first.resolve();
         await settle();
         await round();
         expect(keep).toHaveBeenCalledTimes(2);
-        expect(keep.mock.calls[1][0]).toEqual({ homeHidden: '["a","b"]' });
+        expect(keep.mock.calls[1][0]).toEqual({
+            muted: { [VOD]: '[1,2]' },
+            homeHidden: '["a"]',
+        });
     });
 
-    it('takes no ⚠ list a backup of before still holds, and keeps its own Home list', async () => {
+    it('a PC with no ⚠ titles takes those read back — the checker’s keys only — and keeps its own Home list', async () => {
         localStorage.setItem(HOME, '["mine"]');
         read.mockResolvedValue({
-            muted: { [OLD_MUTED]: '[3]' },
+            muted: {
+                [VOD]: '[3]',
+                [LIVE]: 5,
+                'other-key': '[1]',
+                'aurora-muted-titles-2-series': 'not json',
+            },
             homeHidden: '["theirs"]',
         });
         start();
         await settle();
         expect(read).toHaveBeenCalledTimes(1);
-        expect(localStorage.getItem(OLD_MUTED)).toBeNull();
+        expect(localStorage.getItem(VOD)).toBe('[3]');
+        expect(localStorage.getItem(LIVE)).toBeNull();
+        expect(localStorage.getItem('other-key')).toBeNull();
+        expect(localStorage.getItem('aurora-muted-titles-2-series')).toBeNull();
         expect(localStorage.getItem(HOME)).toBe('["mine"]');
         expect(homeEvents).not.toHaveBeenCalled();
-        await round();
-        expect(keep).toHaveBeenCalledTimes(1);
         expect(keep.mock.calls[0][0]).toEqual({ homeHidden: '["mine"]' });
+        await round();
+        expect(keep).toHaveBeenCalledTimes(2);
+        expect(keep.mock.calls[1][0]).toEqual({
+            muted: { [VOD]: '[3]' },
+            homeHidden: '["mine"]',
+        });
     });
 
     // 3R-FIREBASE-VIDER-ACCUEIL-F5: handed at once (the Home list moved),
     // where it waited for the next round (30 s).
-    it('a new PC takes the list, tells its Home page, and hands back the very same list at once, once', async () => {
-        const kept = { homeHidden: '["theirs"]' };
+    it('a new PC takes both lists, tells its Home page, and hands back the very same lists at once, once', async () => {
+        const kept = {
+            muted: { [VOD]: '[3]', [LIVE]: '[4]' },
+            homeHidden: '["theirs"]',
+        };
         read.mockResolvedValue(kept);
         start();
         await settle();
+        expect(localStorage.getItem(VOD)).toBe('[3]');
+        expect(localStorage.getItem(LIVE)).toBe('[4]');
         expect(localStorage.getItem(HOME)).toBe('["theirs"]');
         expect(homeEvents).toHaveBeenCalledTimes(1);
         expect(keep).toHaveBeenCalledTimes(1);
-        // The same text: the base writes nothing (backup-lists.spec.ts).
+        // The same texts: the base writes nothing (backup-lists.spec.ts).
         expect(keep.mock.calls[0][0]).toEqual(kept);
         await round(3);
         expect(keep).toHaveBeenCalledTimes(1);
@@ -208,11 +225,11 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
         read.mockReturnValueOnce(answer.promise);
         start();
         await settle();
-        localStorage.setItem(HOME, '["mine"]');
-        answer.resolve({ homeHidden: '["theirs"]' });
+        localStorage.setItem(VOD, '[8]');
+        answer.resolve({ muted: { [VOD]: '[3]', [LIVE]: '[4]' } });
         await settle();
-        expect(localStorage.getItem(HOME)).toBe('["mine"]');
-        expect(homeEvents).not.toHaveBeenCalled();
+        expect(localStorage.getItem(VOD)).toBe('[8]');
+        expect(localStorage.getItem(LIVE)).toBe('[4]');
     });
 
     it('reads back again after each read-back of the backup, never over what it took', async () => {
@@ -238,20 +255,20 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
         start();
         await settle();
         expect(localStorage.length).toBe(0);
-        read.mockResolvedValueOnce({ homeHidden: '["x"]' });
+        read.mockResolvedValueOnce({ muted: { [VOD]: '[3]' } });
         restored?.();
         await settle();
-        expect(localStorage.getItem(HOME)).toBe('["x"]');
+        expect(localStorage.getItem(VOD)).toBe('[3]');
     });
 
     it('stops its rounds and its listening when the app goes away', async () => {
-        localStorage.setItem(HOME, '["a"]');
+        localStorage.setItem(VOD, '[1]');
         start();
         await settle();
         expect(keep).toHaveBeenCalledTimes(1);
         TestBed.resetTestingModule();
         expect(stopRestored).toHaveBeenCalledTimes(1);
-        localStorage.setItem(HOME, '["a","b"]');
+        localStorage.setItem(VOD, '[1,2]');
         await round(2);
         expect(keep).toHaveBeenCalledTimes(1);
     });
@@ -260,7 +277,7 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
     // gone before it loaded starts nothing — no hand-over, no read-back, no
     // listening left behind.
     it('starts nothing when the app goes away before its code loaded', async () => {
-        localStorage.setItem(HOME, '["a"]');
+        localStorage.setItem(VOD, '[1]');
         start();
         TestBed.resetTestingModule();
         await settle();
@@ -271,7 +288,7 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
     });
 
     it('in a browser (no bridge), starts nothing — not even its code on its storage', async () => {
-        localStorage.setItem(HOME, '["a"]');
+        localStorage.setItem(VOD, '[1]');
         const listened = jest.spyOn(document, 'addEventListener');
         const storageRead = jest.spyOn(window, 'localStorage', 'get');
         window.electron = undefined as unknown as typeof window.electron;
@@ -302,7 +319,7 @@ describe('startBackupLists: the window hiding', () => {
         localStorage.clear();
     });
 
-    it('hands the moved list when the window hides, and nothing once stopped', async () => {
+    it('hands the moved lists when the window hides, and nothing once stopped', async () => {
         const keep = jest.fn(() => Promise.resolve());
         const target = new EventTarget();
         const removed = jest.fn(target.removeEventListener.bind(target));
@@ -316,12 +333,13 @@ describe('startBackupLists: the window hiding', () => {
             window,
             document: page as unknown as BackupListsHost['document'],
         };
+        localStorage.setItem(VOD, '[1]');
         localStorage.setItem(HOME, '["a"]');
         const stop = startBackupLists({ firebaseBackupKeepLists: keep }, host);
         await settle();
         expect(keep).toHaveBeenCalledTimes(1);
 
-        localStorage.setItem(HOME, '["a","b"]');
+        localStorage.setItem(VOD, '[1,2]');
         target.dispatchEvent(new Event('visibilitychange'));
         await settle();
         expect(keep).toHaveBeenCalledTimes(1);
@@ -331,7 +349,8 @@ describe('startBackupLists: the window hiding', () => {
         await settle();
         expect(keep).toHaveBeenCalledTimes(2);
         expect((keep.mock.calls[1] as unknown[])[0]).toEqual({
-            homeHidden: '["a","b"]',
+            muted: { [VOD]: '[1,2]' },
+            homeHidden: '["a"]',
         });
 
         expect(jest.getTimerCount()).toBe(1);
@@ -341,7 +360,7 @@ describe('startBackupLists: the window hiding', () => {
             'visibilitychange',
             expect.any(Function)
         );
-        localStorage.setItem(HOME, '["z"]');
+        localStorage.setItem(VOD, '[7]');
         target.dispatchEvent(new Event('visibilitychange'));
         await round(2);
         expect(keep).toHaveBeenCalledTimes(2);
@@ -649,23 +668,54 @@ describe('startBackupLists: a storage or a bridge that misbehaves', () => {
         localStorage.clear();
     });
 
-    it('readWindowLists: the Home list alone, nothing of the ⚠ titles of before, and none when the storage refuses', () => {
+    it('readWindowLists: a storage that fails half-way gives no list at all, never half of one', () => {
         const items = new Map([
-            [OLD_MUTED, '[1]'],
+            [VOD, '[1]'],
             [HOME, '["a"]'],
         ]);
         const storage = mapStorage(items);
-        expect(readWindowLists(storage)).toEqual({ homeHidden: '["a"]' });
-        items.delete(HOME);
-        expect(readWindowLists(storage)).toEqual({});
-        storage.getItem = () => {
-            throw new Error('SecurityError');
+        expect(readWindowLists(storage)).toEqual({
+            muted: { [VOD]: '[1]' },
+            homeHidden: '["a"]',
+        });
+        storage.getItem = (key: string) => {
+            if (key === HOME) throw new Error('SecurityError');
+            return items.get(key) ?? null;
         };
         expect(readWindowLists(storage)).toEqual({});
     });
 
+    it('readWindowLists: a key or a text gone during the read is passed over, the others kept', () => {
+        // The Storage type lets both answer null: a key listed then gone, a
+        // text read after its key left.
+        const keys = [null, VOD, LIVE];
+        const storage = {
+            length: keys.length,
+            key: (index: number) => keys[index] ?? null,
+            getItem: (key: string) => (key === VOD ? '[1]' : null),
+        } as unknown as Storage;
+        expect(readWindowLists(storage)).toEqual({ muted: { [VOD]: '[1]' } });
+    });
+
+    it('the same lists listed by the storage in another order are not handed again', async () => {
+        const items = new Map([
+            [VOD, '[1]'],
+            [LIVE, '[2]'],
+        ]);
+        begin(mapStorage(items));
+        await settle();
+        expect(keep).toHaveBeenCalledTimes(1);
+        items.delete(VOD);
+        items.set(VOD, '[1]'); // the same texts, now listed LIVE first
+        await round();
+        expect(keep).toHaveBeenCalledTimes(1);
+        items.set(VOD, '[1,3]');
+        await round();
+        expect(keep).toHaveBeenCalledTimes(2);
+    });
+
     it('a hand-over that throws at once is a refusal: no error, and handed again at the next round', async () => {
-        localStorage.setItem(HOME, '["a"]');
+        localStorage.setItem(VOD, '[1]');
         keep.mockImplementationOnce(() => {
             throw new Error('gone');
         });
@@ -674,10 +724,10 @@ describe('startBackupLists: a storage or a bridge that misbehaves', () => {
         expect(keep).toHaveBeenCalledTimes(1);
         await round();
         expect(keep).toHaveBeenCalledTimes(2);
-        expect(keep.mock.calls[1][0]).toEqual({ homeHidden: '["a"]' });
+        expect(keep.mock.calls[1][0]).toEqual({ muted: { [VOD]: '[1]' } });
     });
 
-    it('a read-back that throws at once is swallowed, and the next one takes the list', async () => {
+    it('a read-back that throws at once is swallowed, and the next one takes the lists', async () => {
         read.mockImplementationOnce(() => {
             throw new Error('gone');
         });
@@ -709,13 +759,27 @@ describe('startBackupLists: a storage or a bridge that misbehaves', () => {
         expect(homeEvents).not.toHaveBeenCalled();
     });
 
-    it('a read-back whose list is not a text takes nothing, even an array that prints as one', async () => {
-        read.mockResolvedValue({ homeHidden: ['["x"]'] });
+    it('a read-back whose lists are not texts takes nothing, even an array that prints as one', async () => {
+        read.mockResolvedValue({
+            muted: { [VOD]: ['[1]'] },
+            homeHidden: ['["x"]'],
+        });
         begin();
         await settleMerge();
         expect(read).toHaveBeenCalledTimes(1);
+        expect(localStorage.getItem(VOD)).toBeNull();
         expect(localStorage.getItem(HOME)).toBeNull();
         expect(homeEvents).not.toHaveBeenCalled();
+    });
+
+    it('a PC with ⚠ titles of its own takes none read back, not even a list it lacks', async () => {
+        localStorage.setItem(VOD, '[1]');
+        read.mockResolvedValue({ muted: { [LIVE]: '[4]' } });
+        begin();
+        await settle();
+        expect(read).toHaveBeenCalledTimes(1);
+        expect(localStorage.getItem(LIVE)).toBeNull();
+        expect(localStorage.getItem(VOD)).toBe('[1]');
     });
 
     it('a Home list of its own, gone since the launch, is not refilled whole: only the shared marks merge', async () => {
@@ -744,8 +808,9 @@ describe('startBackupLists: a storage or a bridge that misbehaves', () => {
         await settle();
         stop?.();
         stop = undefined;
-        answer.resolve({ homeHidden: '["x"]' });
+        answer.resolve({ muted: { [VOD]: '[3]' }, homeHidden: '["x"]' });
         await settleMerge();
+        expect(localStorage.getItem(VOD)).toBeNull();
         expect(localStorage.getItem(HOME)).toBeNull();
         expect(homeEvents).not.toHaveBeenCalled();
     });
@@ -765,6 +830,14 @@ describe('startBackupLists: a storage or a bridge that misbehaves', () => {
             stop = undefined;
         }
         expect(localStorage.length).toBe(0);
+    });
+
+    it('a read-back whose ⚠ titles are null still takes its Home list', async () => {
+        read.mockResolvedValue({ muted: null, homeHidden: '["x"]' });
+        begin();
+        await settleMerge();
+        expect(localStorage.getItem(HOME)).toBe('["x"]');
+        expect(homeEvents).toHaveBeenCalledTimes(1);
     });
 
     it('a read-back signal that comes after the stop asks the base nothing', async () => {

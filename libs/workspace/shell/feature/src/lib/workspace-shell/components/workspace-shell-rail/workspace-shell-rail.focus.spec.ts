@@ -124,6 +124,8 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
         panel().querySelector(
             'a.rail-more-link[href="/workspace/xtreams/p1/live"]'
         ) as HTMLAnchorElement;
+    const shortcutsButton = (): HTMLButtonElement =>
+        panel().querySelector('button.rail-more-link') as HTMLButtonElement;
     const moreButton = (): HTMLButtonElement =>
         el.querySelector('[data-test-id="rail-more"]') as HTMLButtonElement;
     const click = (target: HTMLElement, init: MouseEventInit = {}): void => {
@@ -189,6 +191,7 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
     it('lists the entries the tests click (the setup itself)', () => {
         expect(overflowLink()).not.toBeNull();
         expect(pageLink()).not.toBeNull();
+        expect(shortcutsButton()).not.toBeNull();
     });
 
     it('1. a screen chosen from « More » gives the focus back to « More », and opens that screen once', () => {
@@ -224,7 +227,23 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
         expect(document.activeElement).toBe(more);
     });
 
-    it('3. a ctrl+click on a screen of « More » moves nothing and keeps the browser’s own behaviour', () => {
+    it('3. the keyboard list opens with the focus already on « More », where the dialog will give it back', () => {
+        const more = moreButton();
+        let focusAtEmit: Element | null = null;
+        const shortcuts = jest.fn(() => {
+            focusAtEmit = document.activeElement;
+        });
+        fixture.componentInstance.shortcutsRequested.subscribe(shortcuts);
+        const button = shortcutsButton();
+
+        button.focus();
+        click(button);
+
+        expect(shortcuts).toHaveBeenCalledTimes(1);
+        expect(focusAtEmit).toBe(more);
+    });
+
+    it('4. a ctrl+click on a screen of « More » moves nothing and keeps the browser’s own behaviour', () => {
         const link = overflowLink();
         let keptForTheBrowser: boolean | undefined;
         // Seen once the bar handled it; then cancelled, as jsdom cannot open
@@ -242,7 +261,7 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
         expect(keptForTheBrowser).toBe(true);
     });
 
-    it('4. never steals a focus already given outside the bar', () => {
+    it('5. never steals a focus already given outside the bar', () => {
         const input = document.createElement('input');
         document.body.appendChild(input);
         try {
@@ -392,7 +411,7 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
 
     // 4-23 (the old Aurora's D602, `lienVise`): ↓ on an open « ⋯ » goes to
     // its first entry, then ↓ ↑ Home End move through it without leaving
-    // it.
+    // it — the keyboard list included, which the old arrows never reached.
     describe('the arrows in an open « ⋯ » (4-23)', () => {
         /** The panel opens or closes as the browser reports it. */
         const setOpen = (state: 'open' | 'closed'): void => {
@@ -421,11 +440,12 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
             const steps: [string, () => HTMLElement][] = [
                 ['ArrowDown', overflowLink],
                 ['ArrowDown', pageLink],
-                ['ArrowDown', pageLink],
-                ['ArrowUp', overflowLink],
-                ['ArrowUp', overflowLink],
-                ['End', pageLink],
+                ['ArrowDown', shortcutsButton],
+                ['ArrowDown', shortcutsButton],
+                ['ArrowUp', pageLink],
                 ['Home', overflowLink],
+                ['ArrowUp', overflowLink],
+                ['End', shortcutsButton],
             ];
             for (const [key, expected] of steps) {
                 // Used: neither the page nor a player's volume moves.
@@ -493,7 +513,7 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
                 press('ArrowDown');
                 expect(document.activeElement).toBe(overflowLink());
                 press('End');
-                expect(document.activeElement).toBe(pageLink());
+                expect(document.activeElement).toBe(shortcutsButton());
                 setOpen('closed');
             }
         });

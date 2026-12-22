@@ -42,7 +42,7 @@
 .context-panel--collapsed {
     width: 0 !important;
     min-width: 0 !important;
-    // !important: the `--route` variant sets its padding
+    // !important: the `--route` / `--sources` variants set their padding
     // later in the cascade at equal specificity, and 22px of padding left a
     // visible empty strip beside the channels rail while "collapsed".
     padding-left: 0 !important;
@@ -53,19 +53,12 @@
     }
 }
 
-// Back on the PC from the phone's drawer, the column's width and padding
-// change at once — the drawer's whole width to the PC's own, or to 0 folded
-// — and the transition above, there for a fold, played that change: the
-// folded column showed again, then slid away, the grid moving about 200 px
-// (3R-COLONNE-CACHEE-REVIENT-EN-ELARGISSANT-F5). `drawer-layout` follows the
-// breakpoint two frames late (drawer-layout.ts): still set at the first
-// style after the drawer is left, it holds the transition off there only.
-// Inside the drawer the column never needs it: its width is forced there.
-:host(.drawer-layout) .context-panel {
-    transition: none;
+.context-panel--route {
+    padding: 12px 10px 10px 12px;
+    overflow: visible;
 }
 
-.context-panel--route {
+.context-panel--sources {
     padding: 12px 10px 10px 12px;
     overflow: visible;
 }
@@ -113,6 +106,13 @@
     overflow: hidden;
 }
 
+.context-panel--sources app-workspace-sources-filters-panel {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
 // Below this width the sidebar leaves the layout entirely and becomes an
 // off-canvas drawer: position: fixed takes the host out of the shell grid, so
 // the route content owns the full pane, and the workspace shell slides the
@@ -148,14 +148,6 @@
         transition:
             transform 200ms ease,
             visibility 0s;
-    }
-
-    // Narrowing from the PC, the column turns into the closed drawer at
-    // once: its slide out, kept for a drawer the user closes, carried the
-    // column over the page for 200 ms. Until `drawer-layout` follows the
-    // breakpoint, two frames on, the drawer has no transition.
-    :host(:not(.drawer-layout)) {
-        transition: none;
     }
 
     :host {
@@ -202,9 +194,6 @@
         height: auto;
         flex: 1 1 auto;
         min-height: 0;
-        // Forced to the drawer's width, the column has nothing to slide
-        // here; entering, its PC width would have slid to the drawer's.
-        transition: none;
     }
 
     // The live layout's collapse toggle folds the panel away beside the
@@ -220,7 +209,8 @@
         display: none;
     }
 
-    .context-panel--route {
+    .context-panel--route,
+    .context-panel--sources {
         overflow: hidden;
     }
 

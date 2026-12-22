@@ -199,7 +199,12 @@ describe('GridListComponent — the old live tiles (auroraTiles)', () => {
             title: 'BOLIVIA',
             tv_archive: 1,
             tv_archive_duration: 3,
-            xtream_id: 3,
+            epgProgram: {
+                title: 'Noticias',
+                start: '2026-11-18 10:00:00',
+                stop: '2026-11-18 11:00:00',
+            },
+            epgProgress: 40,
         },
     ];
     const render = (tiles: boolean, extra: Record<string, unknown> = {}) => {
@@ -482,7 +487,7 @@ describe('GridListComponent — the old live tiles (auroraTiles)', () => {
         expect(cards[2].nativeElement.querySelector(row)).toBeNull();
     });
 
-    it('writes the programme on air, its dot and its bar, only where one is known', () => {
+    it('writes the programme on air, its dot and its bar, only with the EPG', () => {
         let cards = render(true);
         expect(
             (fixture.nativeElement as HTMLElement).querySelector(
@@ -494,21 +499,7 @@ describe('GridListComponent — the old live tiles (auroraTiles)', () => {
             cards[0].nativeElement.querySelector('.channel-tile-now')
         ).not.toBeNull();
 
-        cards = render(true, {
-            tilePrograms: new Map([
-                [
-                    '3',
-                    {
-                        program: {
-                            title: 'Noticias',
-                            start: '2026-11-18 10:00:00',
-                            stop: '2026-11-18 11:00:00',
-                        },
-                        progress: 40,
-                    },
-                ],
-            ]),
-        });
+        cards = render(true, { showEpg: true });
         expect(text(cards[2], '.channel-tile-now-title')).toBe('Noticias');
         expect(
             cards[2].nativeElement.querySelector('.channel-tile-live-dot')

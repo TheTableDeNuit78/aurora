@@ -294,29 +294,7 @@
                         </div>
                     }
 
-                    <!-- A click on the title opens its page, never playing
-                     (Hugo's choice C120 1): a real link, so the keyboard
-                     reaches it too, which the old Aurora's clickable h2
-                     never did. A channel has no page: its title stays. -->
-                    <h2 class="hero__title">
-                        @if (slide.detailLink; as detail) {
-                            <a
-                                class="hero__title-link"
-                                [attr.data-test-id]="
-                                    current ? 'dashboard-hero-title-link' : null
-                                "
-                                [routerLink]="detail.link"
-                                [state]="detail.state ?? {}"
-                                appSheetPrefetch
-                                (sheetPrefetch)="
-                                    prefetchLink(detail.link, $event.urgent)
-                                "
-                                >{{ slide.title }}</a
-                            >
-                        } @else {
-                            <span>{{ slide.title }}</span>
-                        }
-                    </h2>
+                    <h2 class="hero__title">{{ slide.title }}</h2>
 
                     @if (slide.programmeTitle) {
                         <p

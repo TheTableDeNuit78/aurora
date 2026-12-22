@@ -26,16 +26,6 @@
         }
     }
 
-    // 4-14: « 2 pistes de sous-titres seront téléchargées avec le film »,
-    // the old sheet's muted small line, on a line of its own like the caption.
-    ::ng-deep .subtitles-download-note {
-        flex: 0 0 100%;
-        margin: 0;
-        font-size: 0.75rem;
-        line-height: 1.4;
-        color: var(--text-muted);
-    }
-
     // The download button's circular progress: track + value arc, spinning
     // when the total size — and so the percent — is unknown.
     ::ng-deep .download-glyph {

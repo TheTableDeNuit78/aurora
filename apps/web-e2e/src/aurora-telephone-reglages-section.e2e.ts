@@ -303,21 +303,17 @@ test.describe('au téléphone tenu debout', () => {
         for (const ligne of await carte.locator('.server-phone__line').all()) {
             expect((await boite(ligne)).height).toBeGreaterThanOrEqual(54);
         }
-        // « Ton PC » en haut de la section : rien au-dessus (l'en-tête n'y
-        // gardait que l'« À propos » d'IPTVnator, parti : C531 A) ; sous ses
-        // boutons, l'écart de la section (28 px) : la section du formulaire,
-        // vide, ne laisse pas de trou dans la colonne.
-        const section = await boite(
-            page.locator('app-settings-server-section')
-        );
-        await expect(page.locator('.server-page-header')).toHaveCount(0);
+        // Le même écart au-dessus de « Ton PC » et sous ses boutons : la
+        // section du formulaire, vide, ne laisse pas de trou dans la colonne.
+        const haut = await boite(page.locator('.server-page-header'));
         const t = await boite(titre);
-        expect(Math.round(t.y - section.y)).toBe(0);
+        const ecart = Math.round(t.y - (haut.y + haut.height));
+        expect(ecart).toBeLessThanOrEqual(28);
         const boutons = await boite(pc.locator('.server-phone__buttons'));
         const suite = await boite(
             page.locator('app-settings-activity-section')
         );
-        expect(Math.round(suite.y - (boutons.y + boutons.height))).toBe(28);
+        expect(Math.round(suite.y - (boutons.y + boutons.height))).toBe(ecart);
 
         // Le formulaire plié : une seule « Vérifier la connexion ».
         await expect(adresse).toHaveCount(0);

@@ -4,7 +4,7 @@ import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { DataService } from '@iptvnator/services';
-import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
+import { Channel, EpgProgram, VideoPlayer } from '@iptvnator/shared/interfaces';
 import { isObservable, of, Subject, type Observable } from 'rxjs';
 import { ChannelActions, EpgActions } from './actions';
 import { PlaylistEffects } from './effects';
@@ -151,7 +151,7 @@ describe('PlaylistEffects with stored settings that still name MPV or VLC', () =
         epgParams: '',
     } as Channel;
 
-    function setUp(player: string) {
+    function setUp(player: VideoPlayer) {
         const actions$ = new Subject<unknown>();
         const sendIpcEvent = jest.fn();
         const getChannelPrograms = jest.fn();
@@ -207,7 +207,7 @@ describe('PlaylistEffects with stored settings that still name MPV or VLC', () =
     // The old launch waited for the settings read: let it settle.
     const settle = () => new Promise((resolve) => setTimeout(resolve));
 
-    it.each(['mpv', 'vlc'])(
+    it.each([VideoPlayer.MPV, VideoPlayer.VLC])(
         'plays a channel, an archive and back-to-live without opening %s',
         async (player) => {
             const run = setUp(player);

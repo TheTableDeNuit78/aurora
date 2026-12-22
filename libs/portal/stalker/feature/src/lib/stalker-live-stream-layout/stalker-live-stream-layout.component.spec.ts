@@ -26,6 +26,7 @@ import {
     ElectronBridgeApi,
     EpgItem,
     EpgProgram,
+    ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
@@ -172,6 +173,9 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         installElectronBridge({
             platform: 'darwin',
             setUserAgent: jest.fn().mockResolvedValue(true),
+            updateRemoteControlStatus: jest.fn(),
+            onChannelChange: jest.fn(() => jest.fn()),
+            onRemoteControlCommand: jest.fn(() => jest.fn()),
         });
 
         fetchChannelEpg = stalkerStore.fetchChannelEpg;
@@ -398,6 +402,47 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         ).toBe(true);
     });
 
+    it('relays no MPV/VLC fallback from the live player view', async () => {
+        // Every Stalker channel plays in the app (3R-LECTEURS-P18F-2-3): a
+        // fallback request from the player view opens nothing outside it.
+        await component.playChannel(itvChannels()[0]);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const playerView = fixture.debugElement.query(
+            By.directive(StubWebPlayerViewComponent)
+        ).componentInstance as StubWebPlayerViewComponent;
+        const playback: ResolvedPortalPlayback = {
+            streamUrl: 'https://example.com/stalker-fallback.m3u8',
+            title: 'Alpha TV',
+            isLive: true,
+            headers: { Authorization: 'Bearer token' },
+        };
+        // The shape the real view's old output carried (its type left with
+        // U1): the stub still emits it, as a tripwire.
+        const request = {
+            player: 'vlc',
+            playback,
+            trackLaunch: jest.fn(),
+            diagnostic: {
+                code: 'network-error',
+                player: 'html5',
+                source: 'hls',
+                sourceUrl: playback.streamUrl,
+                container: '',
+                mimeType: '',
+                videoCodecs: [],
+                audioCodecs: [],
+            },
+        };
+
+        playerView.externalFallbackRequested.emit(request);
+
+        expect(request.trackLaunch).not.toHaveBeenCalled();
+        expect('handleExternalFallbackRequest' in component).toBe(false);
+        expect('usesEmbeddedPlayer' in component).toBe(false);
+        expect(component.streamUrl()).toBe('https://example.com/alpha.m3u8');
+    });
+
     it('renders every live row with its EPG and details menu — Aurora has no radio rows', () => {
         // Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): the compact
         // no-EPG radio density is gone, so in Electron every row keeps both.
@@ -496,48 +541,54 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         expect(finallySpy).not.toHaveBeenCalled();
     });
 
-    // 3R-TELECOMMANDE-SUPPRIMER-F5 (Hugo #1018: « La télécommande,
-    // supprime-la »): the old bridge left on window.electron is a tripwire.
-    it('neither listens to a remote control nor tells one what plays', async () => {
+    it('does not publish remote-control status when the bridge is incomplete', () => {
         fixture.destroy();
         const updateRemoteControlStatus = jest.fn();
-        const onChannelChange = jest.fn(() => jest.fn());
-        const onRemoteControlCommand = jest.fn(() => jest.fn());
-        // Its three methods are no longer in the bridge's type.
         installElectronBridge({
-            platform: 'darwin',
-            setUserAgent: jest.fn().mockResolvedValue(true),
-            ...({
-                updateRemoteControlStatus,
-                onChannelChange,
-                onRemoteControlCommand,
-            } as unknown as Partial<ElectronBridgeApi>),
-        });
-        resolveItvPlayback.mockResolvedValue({
-            streamUrl: 'https://example.com/alpha.m3u8',
+            updateRemoteControlStatus,
         });
 
         fixture = TestBed.createComponent(StalkerLiveStreamLayoutComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
-        await component.playChannel(itvChannels()[0]);
-        fixture.detectChanges();
-        expect(component.streamUrl()).toBe('https://example.com/alpha.m3u8');
-        fixture.destroy();
 
         expect(updateRemoteControlStatus).not.toHaveBeenCalled();
-        expect(onChannelChange).not.toHaveBeenCalled();
-        expect(onRemoteControlCommand).not.toHaveBeenCalled();
     });
 
-    it('plays the next channel in the app from the player’s « suivant »', async () => {
+    it('plays the next channel in the app from remote channel navigation', async () => {
         selectedItem.set(itvChannels()[0]);
         selectedItvId.set('10001');
         resolveItvPlayback.mockResolvedValue({
             streamUrl: 'https://example.com/beta.m3u8',
         });
 
-        expect(component.zapChannel('next')).toBe(true);
+        (
+            component as unknown as {
+                handleRemoteChannelChange(direction: 'up' | 'down'): void;
+            }
+        ).handleRemoteChannelChange('down');
+        await fixture.whenStable();
+
+        expect(selectedItem()?.id).toBe('10002');
+        expect(component.streamUrl()).toBe('https://example.com/beta.m3u8');
+    });
+
+    it('plays the numbered channel in the app from remote number selection', async () => {
+        resolveItvPlayback.mockResolvedValue({
+            streamUrl: 'https://example.com/beta.m3u8',
+        });
+
+        (
+            component as unknown as {
+                handleRemoteControlCommand(command: {
+                    type: 'channel-select-number';
+                    number: number;
+                }): void;
+            }
+        ).handleRemoteControlCommand({
+            type: 'channel-select-number',
+            number: 2,
+        });
         await fixture.whenStable();
 
         expect(selectedItem()?.id).toBe('10002');
@@ -670,7 +721,7 @@ describe('StalkerLiveStreamLayoutComponent', () => {
     });
 
     it.each([true, false])(
-        'grows the render window for a channel outside it (cached=%s)',
+        'grows the render window for remote/numeric selection (cached=%s)',
         async (cached) => {
             const full = Array.from({ length: 250 }, (_, index) => ({
                 id: `ch-${index}`,

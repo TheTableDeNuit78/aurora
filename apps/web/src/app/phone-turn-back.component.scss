@@ -3,7 +3,7 @@
 // lecteur » ; C411 B, C472 1): on a phone turned on its side, a veil asks to
 // turn it back. The same phone as upright (`TOUCH_PHONE_LANDSCAPE_MEDIA`,
 // written out as the sheets' convention): its short side under 700px; never
-// the PC (a mouse hovers).
+// the PC (a mouse hovers), nor the tablet (its short side is 700px and up).
 // Above the drawer (951) and the CDK overlays (1000): a dialog waits under
 // it, there again once the phone stands up. A player in full screen is in the
 // top layer, above any z-index.

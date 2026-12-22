@@ -14,6 +14,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, of } from 'rxjs';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
+    PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
     STALKER_SIMILAR_ORIGIN,
 } from '@iptvnator/portal/shared/util';
@@ -118,6 +119,10 @@ describe('StalkerSearchComponent playback session key', () => {
                 },
                 { provide: StalkerSessionService, useValue: {} },
                 { provide: StalkerPortalRepairService, useValue: {} },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
+                },
                 {
                     provide: PORTAL_PLAYBACK_POSITIONS,
                     useValue: {
@@ -396,6 +401,10 @@ describe('StalkerSearchComponent result paging', () => {
                         applyOverride: (playlist: unknown) => playlist,
                         shouldAttemptRepair: () => false,
                     },
+                },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
                 },
                 {
                     provide: PORTAL_PLAYBACK_POSITIONS,

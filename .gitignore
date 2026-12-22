@@ -25,6 +25,8 @@ shared/*.js
 playwright-report 
 .nx
 server.js 
+.github/skills
+.github/prompts
 
 # dependencies 
 node_modules
@@ -63,6 +65,7 @@ testem.log
 .DS_Store
 Thumbs.db
 .angular
+.astro
 
 .gemini
 .cursor
@@ -102,6 +105,11 @@ Thumbs.db
 # Native Electron addons
 apps/electron-backend/native/build/
 apps/electron-backend/src/app/options/electron-builder.metadata.generated.json
+vendor/embedded-mpv/*/bin/
+vendor/embedded-mpv/*/include/
+vendor/embedded-mpv/*/lib/
+vendor/embedded-mpv/*/notices/
+vendor/embedded-mpv/*/runtime-manifest.json
 
 # MemPalace per-project files (issue #185)
 mempalace.yaml

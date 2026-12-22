@@ -69,11 +69,11 @@ describe('the phone says what it plays (T3, step 5)', () => {
                 expect(after.expiresInMs).toBeLessThanOrEqual(
                     AURORA_PLAYING_TTL_MS
                 );
-                await put(url, id, { device: 'phone-2', urls: [FILM] });
+                await put(url, id, { device: 'tablet', urls: [FILM] });
                 expect((await read(url, id)).urls.sort()).toEqual(
                     [FILM, TV].sort()
                 );
-                // The phone stopped: the second's stream stays, the first's
+                // The phone stopped: the tablet's stream stays, the phone's
                 // is said stopped (C407 D).
                 await put(url, id, { device: 'phone-1', urls: [] });
                 const phoneStopped = await read(url, id);
@@ -81,7 +81,7 @@ describe('the phone says what it plays (T3, step 5)', () => {
                 expect(phoneStopped.stopped?.map((stop) => stop.url)).toEqual([
                     TV,
                 ]);
-                await put(url, id, { device: 'phone-2', urls: [] });
+                await put(url, id, { device: 'tablet', urls: [] });
                 expect(await read(url, id)).toEqual({
                     urls: [],
                     expiresInMs: null,
@@ -166,48 +166,6 @@ describe('the phone says what it plays (T3, step 5)', () => {
                 expect(stopped?.[0].url).toBe(FILM);
                 expect(stopped?.[0].agoMs).toBeGreaterThanOrEqual(60_000);
                 expect(stopped?.[0].agoMs).toBeLessThan(70_000);
-            });
-        }));
-
-    it('tells what the PC reads now, given to the app, to the phone — never to the PC, each once, none when it reads nothing (4-IDEE-13 2/2)', () =>
-        withTempStorage(async (storage) => {
-            let reading: string[] = [TV, TV];
-            const app = createWebBackendApp({
-                clientOrigins: ['http://localhost:4200'],
-                httpClient: new StubHttpClient(),
-                resolveHostname: resolvePublicHost,
-                storage,
-                accessToken: 'test-token',
-                pcPlaying: () => reading,
-            });
-            await withServer(app, async (url) => {
-                const id = storage.database.instanceId;
-                const readFor = async (except: string) => {
-                    const response = await fetch(
-                        `${url}${AURORA_PLAYING_PATH}?except=${except}`,
-                        { headers: headers(id) }
-                    );
-                    expect(response.status).toBe(200);
-                    return (await response.json()) as AuroraPlayingState;
-                };
-                // The phone hears the PC's reading, each address once; its
-                // own streams' list is not mixed with it.
-                expect(await readFor('phone-1')).toEqual({
-                    urls: [],
-                    expiresInMs: null,
-                    pc: [TV],
-                });
-                // The PC counts its own players itself.
-                expect(await readFor('pc')).toEqual({
-                    urls: [],
-                    expiresInMs: null,
-                });
-                // The PC reads nothing: the answer as before.
-                reading = [];
-                expect(await readFor('phone-1')).toEqual({
-                    urls: [],
-                    expiresInMs: null,
-                });
             });
         }));
 
@@ -393,8 +351,8 @@ describe('the phone says what it plays (T3, step 5)', () => {
                     await tell('phone', [FILM]);
                     await tell('phone', []);
                     clock += 1_000;
-                    await tell('phone-2', [FILM]);
-                    await tell('phone-2', []);
+                    await tell('tablet', [FILM]);
+                    await tell('tablet', []);
                     clock += 1_000;
                     // Read again: its stops stay, the provider keeps them.
                     await tell('phone', [FILM]);
@@ -484,7 +442,7 @@ describe('the phone says what it plays (T3, step 5)', () => {
                     pcList = [{ url: FILM, at: clock - 60_000 }];
                     await tell('phone', [TV]);
                     await tell('phone', []);
-                    await tell('phone-2', [FILM]);
+                    await tell('tablet', [FILM]);
                     // Everything, oldest stop first: the PC's, then the phone's.
                     expect(await now()).toEqual({
                         urls: [FILM],
@@ -499,7 +457,7 @@ describe('the phone says what it plays (T3, step 5)', () => {
                         expiresInMs: AURORA_PLAYING_TTL_MS,
                         stopped: [{ url: FILM, agoMs: 60_000 }],
                     });
-                    expect(await now('phone-2')).toEqual({
+                    expect(await now('tablet')).toEqual({
                         urls: [],
                         expiresInMs: null,
                         stopped: [

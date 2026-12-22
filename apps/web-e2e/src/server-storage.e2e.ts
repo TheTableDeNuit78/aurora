@@ -27,7 +27,6 @@ import {
     sourceRowByTitle,
 } from './sources-pwa.helpers';
 import { openBarTab } from './workspace-bar.helpers';
-import { m3uChannels } from './m3u-channels.helpers';
 
 test.describe('server storage @self-hosted @persistence', () => {
     // Both tests share one server database, and so would the other browser
@@ -268,7 +267,7 @@ test.describe('server storage @self-hosted @persistence', () => {
             // Background source-health calls may precede the identity response.
             // Observe new requests only after the rejection has been applied.
             identityRejected = true;
-            // Opened as Hugo does since R3: its card on « Comptes ».
+            // Opened as Hugo does since S2-6 (no row): the bar's switcher.
             await enterAccount(page, title);
             await expect(page.locator('app-playlist-error-view')).toBeVisible();
             expect(outgoing).toEqual([]);
@@ -385,7 +384,7 @@ test.describe('server storage @self-hosted @persistence', () => {
                     .getByRole('button', { name: 'Close', exact: true })
                     .click();
                 await expect(dialog).toBeHidden();
-                // Opened as Hugo does since R3: its card on « Comptes ».
+                // Opened as Hugo does since S2-6 (no row): the bar's switcher.
                 await enterAccount(page, title);
                 await expect(
                     page.locator('app-playlist-error-view')
@@ -475,7 +474,7 @@ test.describe('server storage @self-hosted @persistence', () => {
                     )
                         laterProxyCalls.push(request.url());
                 });
-                // Opened as Hugo does since R3: its card on « Comptes ».
+                // Opened as Hugo does since S2-6 (no row): the bar's switcher.
                 await enterAccount(page, title);
                 await expect.poll(() => outage).toBe(true);
                 await expect(
@@ -1067,7 +1066,9 @@ test.describe('server storage @self-hosted @persistence', () => {
         await sourceRowByTitle(page, 'Browser only')
             .getByRole('button', { name: /^Browser only,/u })
             .click();
-        await expect(m3uChannels(page).first()).toContainText('Channel');
+        await expect(
+            page.locator('app-channel-list-item').first()
+        ).toContainText('Channel');
         await page.context().close();
     });
     for (const existingServerActivity of [false, true])

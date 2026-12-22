@@ -43,6 +43,8 @@ export class VodSourcesChipComponent {
     readonly title = input('');
     readonly matchKind = input<VodSourceMatchKind>('title-year');
     readonly autoFailoverEnabled = input(false);
+    /** See `VodSourcesMenuComponent.autoFailoverSupported`. */
+    readonly autoFailoverSupported = input(true);
     /** See `VodSourceRowComponent.playbackLive`. */
     readonly playbackLive = input(false);
     readonly resumeLabel = input<string | null>(null);
@@ -69,8 +71,8 @@ export class VodSourcesChipComponent {
      * flips below the chip instead. The strategy re-applies itself on window
      * resize, so the fit holds at any proportion.
      *
-     * Each position stamps its `panelClass` on the pane, for the stylesheet to
-     * undo the pane's minimum height.
+     * Each position stamps its `panelClass` on the pane so the pointer tail
+     * can mirror when the panel flips.
      */
     readonly overlayPositions: ConnectedPosition[] = [
         {

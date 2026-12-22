@@ -145,7 +145,7 @@ fit contract:
   `flex: none`, so they stay visible however short the panel gets.
 - The overlay's `minHeight` (280px) exists for the FLIP decision, not for
   sizing: when less than that remains above the chip, CDK skips the position
-  and the panel opens below instead. As an inline pane style
+  and the panel opens below instead, tail mirrored. As an inline pane style
   that minimum would also stretch a two-source panel to 280px, so the pane
   classes neutralize it visually (`.vod-sources-pop--*`).
 - The position strategy re-applies itself on window resize, so the cap and
@@ -304,9 +304,9 @@ route row without a rediscovery.
 
 Expanding "N copies in this playlist" lists EVERY copy of the group —
 including the one the parent row already shows — as compact
-`app-vod-source-copy-row`s indented under the parent. The
-playlist's name is not repeated: the primary text is the
-provider's own raw stream title, with the copy's parsed language
+`app-vod-source-copy-row`s indented under the parent's text column. The
+playlist's name and monogram are not repeated: the primary text is the
+provider's own raw stream title (mono), with the copy's parsed language
 (`vodSourceLanguage` — title prefix first, category fallback) promoted to a
 chip before it. The tag row shows only values that
 DIFFER from the parent's copy (identical container/codec are omitted), so
@@ -546,6 +546,9 @@ Three details make the position survive:
 - The carried position is the **live** one. `handleInlineTimeUpdate` reports to
   `VodMultiSourceHostService.reportPosition()` _before_ the 15-second
   persistence throttle, so a switch does not rewind by up to 15 seconds.
+  External players have no `timeupdate` at all, so for them the polled
+  `playback_positions` value IS the live one and is reported directly —
+  seeding it would freeze the resume point where playback started.
 - It is a single `.set()`, never `null` then set — a null in between would
   destroy the whole player subtree, including the `WebPlayerView` host that
   owns fullscreen.
@@ -623,19 +626,56 @@ cut. The toast offers Undo, and adds a dub warning when
 `audioDiffersFactually()` is true, which requires **both** sides to state an
 audio track as fact. Two guesses, or a guess against a fact, stay silent.
 
-The HTML5 player is the one engine (C318 c), so this holds for every
-playback.
+Web engines only (HTML5/hls.js, Video.js, ArtPlayer). Embedded MPV suppresses
+shared diagnostics and owns its own error block. External MPV/VLC use managed
+Electron sessions: recovery actions and the global dock report their exact
+launch state without retaining playback headers or credentials.
 
-## External sessions and an alternative source
+## External players and an alternative source
 
-MPV and VLC left the app (C318 c): a switch always plays inline, and no page
-opens an external player. No external session is ever reported
-(`ExternalPlaybackService`), so `matchedExternalPlayback` stays empty. It
-would claim a session that matches either the route's own stream or the
-alternative multi-source says is active
-(`VodDetailsPlaybackBindings.activeSource`): a switch plays a copy in ANOTHER
-playlist, whose ids the session and the position rows then carry. Whose
-content is it?
+A switch goes through the same inline-vs-external fork a normal Play takes, so
+with MPV or VLC configured the alternative opens in the external player — and
+that session carries the OTHER playlist's ids. `matchedExternalPlayback` would
+disown it: the primary button never became Stop, stopping found no session, and
+another click opened a second player. The page therefore claims a session that
+matches either the route's own stream or the alternative multi-source says is
+active (`VodDetailsPlaybackBindings.activeSource`). It also claims the
+credential-free destination identity before awaiting the Electron launch: the
+primary action becomes pending immediately, and a launching or closable-error
+session remains matched before the controller can truthfully mark it active.
+Restart and the provider-source shortcut read the same local pending state, so
+a second activation cannot enter the Electron launch before the first IPC
+response exists; their DOM controls stay mounted and disabled to preserve focus.
+The diagnostic-fallback handler makes that same route-scoped ownership claim
+before invoking MPV/VLC, rather than relying on the later controller commit. It
+also supersedes an older source resolution at that acceptance boundary, so the
+late switch cannot close and replace the newer diagnostic fallback.
+That retained destination is scoped to the initiating playlist/VOD route key,
+so Angular route reuse for a different movie cannot turn its Play action into
+Stop for the previous movie's still-running external session. That new route's
+Play and Resume actions still pass through the shared close-before-replacement
+path, and they recheck their captured route key after teardown, so starting it
+cannot leave the prior detached player running or launch stale content after
+navigation. A diagnostic fallback that resolves after route reuse closes its
+exact returned session instead of adopting it on the new route.
+
+Before an external alternative replaces another external session, teardown of
+the exact old process must be confirmed. If close fails or times out, the
+replacement is cancelled instead of allowing two external players to overlap.
+If the old launch is still opening and has no exact closer yet, a source-row
+replacement is denied before either the multi-source switch token or playback
+generation advances; the only in-flight launch therefore remains owned and is
+not closed as superseded.
+Once that old session is closed, later duplicate Stop/Close delivery is a
+terminal no-op and cannot invoke its saved closer against a newly started MPV
+or VLC process.
+The controller commits the destination row, previous-source pointer, and switch
+notice only after the playback seam accepts that handoff and an external
+Electron launch resolves, so a rejected close or launch leaves the old source
+as the truthful selection. The host's exact switch-owner probe crosses that
+seam too: after teardown but before applying playback, the route rechecks it so
+a newer unresolvable selection cannot leave the older player launched but
+disowned by the controller.
 
 `ownsContent()` answers that question once, for both consumers: the session
 matcher AND the playback-position bridge. They cannot be allowed to disagree —
@@ -643,8 +683,8 @@ a page that shows a Stop button for a session whose progress it discards keeps
 the resume point at wherever playback began, so a switch an hour later rewinds
 the whole session.
 
-The caption itself appears only while the inline player is actually running,
-and not while a playback diagnostic is up.
+The caption itself appears only while a player is actually running — inline or
+a matched external session, and not while a playback diagnostic is up.
 Discovery marks a source active as the page opens, so gating on that alone
 would have the page claim "Playing from …" before Play was pressed, after the
 player was closed, and over the error screen for a stream that would not
@@ -717,27 +757,31 @@ lookup comes back empty, because "never watched" is an answer: the button must
 read Play, not `Resume 42:18` on a stream that starts at zero. A pin on the
 route's own row changes nothing; the loaded position already IS that copy's.
 
-## Menu restart and reset follow the primary button
+## Menu launch and reset follow the primary button
 
-The "…" menu acts on the copy the primary button acts on. MPV and VLC left
-the app (C318 c): the menu has no "Open in external player" row any more.
+The "…" menu acts on the copy the primary button acts on. The shared launch
+rules are in
+[Forced External Launches From Detail Pages](./embedded-inline-playback.md#forced-external-launches-from-detail-pages).
 
-- "Start over" is host-owned (`VodDetailsMenuBindings.restart`); the menu
-  service never builds a playback itself. When the primary button acts on a
-  pinned copy, the route restarts that copy from the beginning
-  (`playPinnedSource` with `replacePlaying`), also while it already plays: it
-  is restarted, never swapped for the route copy. Only an `unavailable` pin
-  falls through to the route copy's Play.
+- "Open in external player" and "Start over" are host-owned
+  (`VodDetailsMenuBindings.openExternal` / `restart`); the menu service never
+  builds a playback itself. The route forces MPV/VLC for the pinned copy from
+  that copy's own resume point (`playPinnedSource` with `player` and
+  `replacePlaying`), also while that copy already plays: it is relaunched,
+  never swapped for the route copy. Only an `unavailable` pin falls through
+  to the route copy's Resume or Play.
 - "Reset progress" clears the row of `primaryTarget`: the pinned copy's own
   row, otherwise the route copy's.
 - Resets in flight are a list of targets
   (`VodDetailsPlaybackService.pendingResets`, `vod-details-reset-target.ts`),
   not one flag: the reused page can show another movie and come back, and
   resets of one copy can overlap, so each reset removes only its own entry.
-- A start is refused (`startResolvedPlayback`) while the list holds the copy
-  the page currently acts on (`resetTarget`). `startBlocked` disables Play
-  and Start over on that condition. A reset still writing for another copy
-  does not block it.
+- A start is refused (`startResolvedPlayback`) while a launch this page made
+  has not settled or the list holds the copy the page currently acts on
+  (`resetTarget`). `startBlocked` disables Play, Start over and the menu
+  launch on those conditions and while a matched session is still
+  `launching`; the menu rows are also held while a start is pending. A reset
+  still writing for another copy does not block it.
 
 ## Provider codec metadata
 
@@ -763,12 +807,23 @@ are explicitly treated as unknown after normalization. This must hold whether
 the runtime's `Intl.Locale` returns no language or preserves `und`: neither
 case establishes a factual dub difference against a known language.
 
-Switching sources goes through `startResolvedPlayback`, the single start path
-a normal Play takes. A start is refused while a reset is writing for the copy
-the page acts on; "Compte plein" may ask first; and a newer pick, or a page
-that moved on meanwhile, wins over a start still waiting (`startGeneration`,
-`isCurrent`). Direct route Play/Resume supersede an older source resolution
-(`supersedePendingSwitch`).
+Switching sources through `startResolvedPlayback` closes the external session
+it LAUNCHED first — tracked separately so refreshes and overlapping handoffs
+cannot disown it within the same route session. The retained identity is ignored
+after the playlist/VOD route key changes. Only after that exact teardown, the
+host ownership checks on both sides of the launch await, and an `opened` or
+`playing` launch result does the controller commit the destination. A launch
+that loses ownership while IPC is pending is closed by its exact returned
+session; a Stop that wins the race returns `closed` and is never committed. A
+partial reusable-player handoff that leaves a closable error retains its
+destination identity so the next source switch closes that exact process before
+trying again. A stale launch whose exact close fails retains the same
+credential-free identity for another close attempt. Direct route Play/Resume
+supersede an older source resolution before waiting for teardown, but update the
+active-source badge, playback evidence, and controller position only after the
+new start succeeds. With MPV or VLC and instance reuse off, applying playback
+earlier would spawn a second detached player, leaving both sources running and
+Stop owning only the newer one.
 
 ## Short titles and Unicode
 
@@ -871,8 +926,8 @@ its own, back a statement in the present tense.
 `VodDetailsRouteComponent.playbackLive` is that statement. Inline, it needs a
 `timeupdate`: `inlinePlayback()` is only the REQUEST to play, non-null while
 the engine is still opening the stream and still non-null after it fails, while
-a timeupdate is the engine reporting frames. Every path that mounts a stream
-clears the latch first —
+a timeupdate is the engine reporting frames. External, it needs the session
+past `launching`. Every path that mounts a stream clears the latch first —
 Play, Restart, and a source switch, which puts a DIFFERENT stream into the
 same host and so cannot inherit the old one's evidence.
 
@@ -942,7 +997,13 @@ remote-download events.
 
 ## Which engines can fail over
 
-The HTML5 player, the one engine (C318 c), raises the playback diagnostic that
-reaches `onPlaybackFailed()`, so auto-failover applies to every playback. Its
-toggle shows in `Settings > Playback` wherever cross-playlist matching exists
-(`supportsVodMultiSource`, Electron only) and in the sources menu.
+Only the built-in web players (HTML5, Video.js, ArtPlayer) raise the playback
+diagnostic that reaches `onPlaybackFailed()`. `WebPlayerViewComponent`
+suppresses it for Embedded MPV, and external MPV/VLC never mount that component
+at all — a stream that dies there is invisible to the app.
+
+So the toggle is hidden, not merely inert, on those engines: in
+`Settings > Playback` (`reportsPlaybackFailures()` gating the row) and in the
+sources menu (`autoFailoverSupported`). Leaving it visible would let a user
+switch on a feature that can never fire. The stored preference is untouched by
+the change — switching back to a web player restores whatever was set.

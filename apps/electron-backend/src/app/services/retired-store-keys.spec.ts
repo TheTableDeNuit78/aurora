@@ -22,22 +22,18 @@ function fakeStore(keys: string[]): RetiredKeysStore & {
 }
 
 describe('forgetRetiredStoreKeys', () => {
-    it('names the keys the embedded MPV player, the outside MPV/VLC, the update channel, the remote control, the muted titles and the zoom kept', () => {
+    it('names the keys the embedded MPV player, the outside MPV/VLC and the update channel kept', () => {
         expect([...RETIRED_STORE_KEYS].sort()).toEqual([
             'APP_UPDATE_CHANNEL',
             'EMBEDDED_MPV_AUTO_RECONNECT',
             'EMBEDDED_MPV_EXTRA_OPTIONS',
             'EMBEDDED_MPV_FRAME_COPY',
-            'HOSTED_MIRROR_MUTED',
             'MPV_PLAYER_ARGUMENTS',
             'MPV_PLAYER_PATH',
             'MPV_REUSE_INSTANCE',
             'VLC_PLAYER_ARGUMENTS',
             'VLC_PLAYER_PATH',
             'VLC_REUSE_INSTANCE',
-            'ZOOM_LEVEL',
-            'remoteControl',
-            'remoteControlPort',
         ]);
     });
 
@@ -78,10 +74,10 @@ describe('forgetRetiredStoreKeys', () => {
         const store = fakeStore([...RETIRED_STORE_KEYS]);
 
         forgetRetiredStoreKeys(store);
-        expect(store.deleted).toHaveLength(14);
+        expect(store.deleted).toHaveLength(10);
         forgetRetiredStoreKeys(store);
 
-        expect(store.deleted).toHaveLength(14);
+        expect(store.deleted).toHaveLength(10);
         expect(store.left.size).toBe(0);
     });
 });

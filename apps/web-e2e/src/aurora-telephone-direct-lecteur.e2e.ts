@@ -1,6 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { chainesQuiJouent } from './live-channels-playing.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addXtreamPortal,
@@ -15,8 +14,7 @@ import {
  * jamais dans la mise en page du PC (la colonne des chaînes au-dessus du
  * lecteur) ; ‹ la met en petit sur les chaînes, avec la pastille « Direct »
  * et sans −10 s ni +10 s (`mini-lecteur.html:151`) ; ✕ l'arrête. Le PC ne
- * change pas. Une chaîne tombée (3R-TEL-MINI-ERREUR-DEBORDE-F5) : le mini le
- * dit en une ligne, sa carte entière revient « en grand ».
+ * change pas.
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-direct-lecteur`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -77,23 +75,6 @@ async function boutonDuMini(page: Page, testId: string): Promise<Locator> {
     }
     await expect(bouton).toBeVisible();
     return bouton;
-}
-
-/**
- * La ligne « Lecture impossible » du mini : sur une ligne, tout entière dans
- * le mini, au-dessus de la pastille « Direct » sans la toucher.
- */
-async function ligneDansLeMini(page: Page, ligne: Locator, largeur: number) {
-    const m = await boite(mini(page));
-    expect(Math.round(m.width)).toBe(largeur);
-    const l = await boite(ligne);
-    expect(l.x).toBeGreaterThanOrEqual(m.x);
-    expect(l.y).toBeGreaterThanOrEqual(m.y);
-    expect(l.x + l.width).toBeLessThanOrEqual(m.x + m.width);
-    expect(l.y + l.height).toBeLessThanOrEqual(m.y + m.height);
-    expect(l.height).toBeLessThan(30);
-    const p = await boite(page.locator('[data-testid="mini-live"]'));
-    expect(l.y + l.height).toBeLessThanOrEqual(p.y);
 }
 
 /** Le lecteur couvre tout l'écran, barres comprises. */
@@ -168,9 +149,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
         test('‹ : la même vidéo en petit sur les chaînes, « Direct », sans −10 s ni +10 s ; en grand, puis ✕', async ({
             page,
         }) => {
-            // La chaîne joue : tombée, le mini n'aurait pas de pause (le
-            // test « une chaîne tombée » plus bas).
-            await chainesQuiJouent(page);
             await leDirect(page);
             const avant = await tuiles(page).count();
             await jouer(page, 0);
@@ -260,66 +238,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await expect(
                 page.locator('.live-player-phone__title')
             ).not.toHaveText(premier);
-        });
-
-        test('une chaîne tombée : le mini le dit en une ligne, sans pause, jusqu’au plus petit ; en grand, la carte entière', async ({
-            page,
-        }, testInfo) => {
-            await leDirect(page);
-            await jouer(page, 0);
-            // Le faux serveur renvoie la chaîne vers une adresse que l'essai
-            // coupe : la carte d'erreur, en grand.
-            const carte = page.getByTestId('playback-diagnostic-banner');
-            await expect(carte).toBeVisible({ timeout: 30_000 });
-            await retour(page).click();
-            await expect(mini(page)).toBeVisible();
-
-            const ligne = page.locator('[data-testid="mini-failure"]');
-            await expect(ligne).toBeVisible();
-            await expect(ligne).toHaveText('Lecture impossible');
-            // La carte reste dans le lecteur, cachée : « en grand » la rend.
-            await expect(carte).toBeAttached();
-            await expect(carte).toBeHidden();
-            // La capture « après » (notes/captures-cases) ; l'« avant » :
-            // 3R-TEL-LECTEUR-DIRECT-F5-mini-apres.png, la carte coupée.
-            await page.screenshot({
-                path:
-                    process.env['CAPTURE_PNG'] ||
-                    testInfo.outputPath('mini-chaine-tombee.png'),
-            });
-            await ligneDansLeMini(page, ligne, 212);
-
-            // Ses boutons : « en grand », ✕ et la poignée ; ni pause ; la
-            // ligne reste par-dessus le voile.
-            await boutonDuMini(page, 'mini-expand');
-            await expect(
-                page.locator('[data-testid="mini-close"]')
-            ).toBeVisible();
-            await expect(
-                page.locator('[data-testid="mini-resize"]')
-            ).toBeVisible();
-            await expect(
-                page.locator('[data-testid="mini-toggle"]')
-            ).toHaveCount(0);
-            await expect(ligne).toBeVisible();
-
-            await (await boutonDuMini(page, 'mini-expand')).click();
-            await toutLEcran(page, DEBOUT);
-            await expect(carte).toBeVisible();
-            await expect(ligne).toHaveCount(0);
-
-            // Le plus petit mini (160 px, gardé d'une fois sur l'autre) : la
-            // même ligne, toujours une seule.
-            await page.evaluate(() =>
-                localStorage.setItem(
-                    'aurora:mini-lecteur',
-                    JSON.stringify({ x: 200, y: 600, width: 160 })
-                )
-            );
-            await retour(page).click();
-            await expect(mini(page)).toBeVisible();
-            await expect(ligne).toBeVisible();
-            await ligneDansLeMini(page, ligne, 160);
         });
     });
 

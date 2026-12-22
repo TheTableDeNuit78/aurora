@@ -430,10 +430,18 @@ test('disabled Live TV and Series favorites and history remain playable without 
                 saved.series
             );
             await startAndConfirmPlayback(page, async () => {
+                await expect(
+                    page
+                        .locator(
+                            '.season-card, .episode-card, .episode-list-item'
+                        )
+                        .first()
+                ).toBeVisible();
+                const season = page.locator('.season-card').first();
+                if (await season.count()) await season.click();
                 const episode = page
                     .locator('.episode-card, .episode-list-item')
                     .first();
-                await expect(episode).toBeVisible();
                 await episode.scrollIntoViewIfNeeded();
                 await episode.click();
             });

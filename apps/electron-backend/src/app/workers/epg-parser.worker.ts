@@ -105,7 +105,6 @@ async function fetchAndParseEpgStreaming(
 
     let decodedStream: Readable | undefined;
     let stats: ReturnType<StreamingEpgParser['finish']>;
-    let faults = 0;
 
     try {
         decodedStream = await openEpgSourceStream(url, options);
@@ -155,7 +154,6 @@ async function fetchAndParseEpgStreaming(
                 });
             }
         );
-        faults = parser.faults;
         if (stats.totalChannels === 0) {
             throw new Error(
                 'EPG parse produced 0 channels — feed may be unreachable or unsupported'
@@ -172,7 +170,7 @@ async function fetchAndParseEpgStreaming(
     }
     epgLogger.log(
         loggerLabel,
-        `Parsing complete: ${stats.totalChannels} channels, ${stats.totalPrograms} programs, ${faults} XML faults passed over`
+        `Parsing complete: ${stats.totalChannels} channels, ${stats.totalPrograms} programs`
     );
     const response: WorkerResponse = { type: 'EPG_COMPLETE', url, stats };
     parentPort?.postMessage(response);

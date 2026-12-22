@@ -27,17 +27,6 @@ const SAVE = '[data-test-id="save-settings"]';
 const DISCARD = '[data-test-id="discard-settings"]';
 const BAR = '[data-test-id="settings-unsaved-bar"]';
 const TAB = 'a.bottom-tab';
-/**
- * The settings' toast, never the one leaving. A save while a toast is up
- * makes MatSnackBar dismiss it and attach the next one at once: until the
- * first one's exit ends, both sit in the overlay — long enough, on a loaded
- * machine, for a plain `.settings-snackbar` to resolve to 2 elements
- * (strict mode). `exit()` sets `mat-exit` on the leaving one at once; Angular
- * Material's own harness finds a snack bar the same way
- * (`MatSnackBarHarness.hostSelector`). The next one counts while it waits to
- * enter: its pane is already placed and already takes pointer events.
- */
-const TOAST = '.settings-snackbar:not([mat-exit])';
 
 interface Edges {
     top: number;
@@ -58,14 +47,14 @@ interface Seen {
 /** Every box and hit test in one go, while nothing moves. */
 function look(page: Page, targets: string[]): Promise<Seen> {
     return page.evaluate(
-        ({ targets, bar, tab, toast }) => {
+        ({ targets, bar, tab }) => {
             const edges = (element: Element | null) => {
                 if (!element) return null;
                 const box = element.getBoundingClientRect();
                 return { top: box.top, bottom: box.bottom };
             };
             const pane = document.querySelector(
-                `.cdk-overlay-pane:has(> ${toast})`
+                '.cdk-overlay-pane:has(> .settings-snackbar)'
             );
             const reached: Record<string, boolean[]> = {};
             for (const target of targets) {
@@ -90,7 +79,7 @@ function look(page: Page, targets: string[]): Promise<Seen> {
                 reached,
             };
         },
-        { targets, bar: BAR, tab: TAB, toast: TOAST }
+        { targets, bar: BAR, tab: TAB }
     );
 }
 
@@ -119,7 +108,7 @@ async function withToast(
     for (let round = 0; round < 4; round++) {
         await page.locator(OFFSET).fill(String(saved + round));
         await page.locator(SAVE).click();
-        await expect(page.locator(TOAST)).toBeVisible();
+        await expect(page.locator('.settings-snackbar')).toBeVisible();
         await act(round);
         const seen = await look(page, targets);
         if (seen.toastUp) return seen;
@@ -155,7 +144,7 @@ async function leaveUnderToast(page: Page): Promise<Seen> {
         await openEpgSettings(page);
         await page.locator(OFFSET).fill(String(40 + round));
         await page.locator(SAVE).click();
-        await expect(page.locator(TOAST)).toBeVisible();
+        await expect(page.locator('.settings-snackbar')).toBeVisible();
         await page.locator(TAB).first().tap();
         await expect(page.locator('.settings-container')).toHaveCount(0);
         const seen = await look(page, [TAB]);

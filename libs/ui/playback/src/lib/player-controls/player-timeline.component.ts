@@ -89,7 +89,7 @@ export class PlayerTimelineComponent {
         });
         // The stylesheet centres the label on its anchor; once laid out, it
         // is moved by its measured width to stay inside the player, which a
-        // long programme title would otherwise overflow.
+        // long programme or chapter title would otherwise overflow.
         afterRenderEffect({
             earlyRead: () => {
                 const percent = this.label().percent();

@@ -1,5 +1,4 @@
 @use '@angular/material' as mat;
-@use '../../../../styles/catalog-toolbar' as toolbar;
 @use '../player-controls/player-palette' as palette;
 // Global styles on purpose (ViewEncapsulation.None): the host page's list is
 // stamped into the panel body through an ng-template, so its nodes carry the
@@ -10,8 +9,14 @@
     // Never take layout space beside the engine; every child is absolutely
     // positioned inside the `.web-player-view` box.
     display: contents;
-    // On video: the edge tab and the panel take the player's focus ring, the
-    // stamped host lists with them.
+    // On video: the edge tab and the panel take the player's focus ring.
+    @include palette.focus-ring-token;
+}
+
+// The panel carries `dark-theme` for its tokens, and that context declares
+// the theme's ring again (`html .dark-theme`); point it back at the player's
+// here, more specifically, for the header and the stamped host lists.
+.fullscreen-channel-panel.dark-theme {
     @include palette.focus-ring-token;
 }
 
@@ -31,25 +36,29 @@
 }
 
 // Slim tab on the edge, drawn only while the pointer is moving over the
-// stage (`--visible`) or resting in the hot zone (`--armed`), on the veil of
-// the mini-player's round buttons (`mini.html`). A CSS chevron rather than an
-// icon glyph keeps the zone free of text and of the icon font.
-// Pointer-transparent: the hot zone stays the event target.
+// stage (`--visible`) or resting in the hot zone (`--armed`). A CSS chevron
+// rather than an icon glyph keeps the zone free of text and of the icon
+// font. Pointer-transparent: the hot zone stays the event target.
 .fullscreen-channel-panel__edge-hint {
     position: absolute;
     top: 50%;
     left: 0;
     width: 22px;
     height: 96px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-left: 0;
     border-radius: 0 12px 12px 0;
-    background: rgba(14, 14, 18, 0.7);
+    background: rgba(12, 16, 23, 0.72);
+    box-shadow: 4px 0 18px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(18px) saturate(1.3);
     opacity: 0;
     transform: translate(-100%, -50%);
     pointer-events: none;
     transition:
         opacity 180ms ease-out,
         transform 180ms ease-out,
-        background-color 150ms ease-out;
+        background-color 150ms ease-out,
+        border-color 150ms ease-out;
 }
 
 .fullscreen-channel-panel__edge-hint::after {
@@ -70,7 +79,8 @@
 }
 
 .fullscreen-channel-panel__edge-hint--armed {
-    background: rgba(14, 14, 18, 0.88);
+    border-color: rgba(255, 255, 255, 0.28);
+    background: rgba(12, 16, 23, 0.88);
 }
 
 .fullscreen-channel-panel__edge-hint--armed::after {
@@ -79,16 +89,18 @@
 
 // ─── Open state ──────────────────────────────────────────────────────────────
 
+// A floating glass card inset from the player edges — the same surface as the
+// player's settings panel (`player-settings-panel.component.scss`): 20px
+// corners, the controls' glass fill, hairline border and blur. The values are
+// literal because the panel sits beside the controls host, outside the scope
+// that declares the `--pc-*` palette.
+
 .fullscreen-channel-panel__scrim {
     position: absolute;
     inset: 0;
     z-index: 6;
 }
 
-// The app's dialogs (`--app-dialog-*`, which only Aurora declares), inset from
-// the player edges. Opaque: the list reads the same over any picture, and the
-// compositor has no blur to redo on every frame of the video behind it.
-// C531 A, 19 Dec 2026.
 .fullscreen-channel-panel {
     position: absolute;
     top: 16px;
@@ -99,11 +111,11 @@
     flex-direction: column;
     box-sizing: border-box;
     width: min(400px, calc(100% - 72px));
-    color: var(--app-heading-color, #eeeef2);
-    border: 1px solid var(--app-dialog-edge, var(--app-separator));
-    border-radius: var(--app-dialog-radius, 14px);
-    background: var(--app-dialog-bg, var(--app-widget-bg));
-    box-shadow: var(--app-dialog-shadow, var(--app-widget-shadow));
+    color: #e7ecf3;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 20px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(18px) saturate(1.3);
     overflow: hidden;
     opacity: 0;
     // Past its own inset, so no rounded corner or shadow peeks in while shut.
@@ -113,6 +125,12 @@
         transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
         opacity 220ms ease-out,
         visibility 0s linear 220ms;
+}
+
+// The controls' glass fill over the video. The panel carries `dark-theme` for
+// its tokens only; the app's dark surface is scoped to body.dark-theme.
+.fullscreen-channel-panel.dark-theme {
+    background: rgba(12, 16, 23, 0.72);
 }
 
 .fullscreen-channel-panel--open {
@@ -132,21 +150,20 @@
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
-    padding: 12px 12px 12px 16px;
+    padding: 14px 12px 12px 16px;
 }
 
 // A host without a search field (`panelSearchEnabled` false) shows its title in
-// the field's place, as high as it (39px), so the header keeps the same height
-// in both shapes. The title of the app's dialogs.
+// the field's place, so the header keeps the same height in both shapes.
 .fullscreen-channel-panel__title {
     flex: 1;
     min-width: 0;
     margin: 0;
-    font-size: var(--app-dialog-title-size, 15px);
-    font-weight: var(--app-dialog-title-weight, 700);
-    letter-spacing: var(--app-dialog-title-tracking, normal);
-    line-height: 39px;
-    color: inherit;
+    padding: 0 4px;
+    line-height: 36px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #e7ecf3;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -158,65 +175,97 @@
     outline: none;
 }
 
-// « Rechercher dans cette liste… », the field of Direct's channel list. Two
-// classes deep, so Material's own 24px icon rule never wins by load order.
-.fullscreen-channel-panel .fullscreen-channel-panel__search {
-    @include toolbar.list-search;
+.fullscreen-channel-panel__search {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 36px;
+    padding: 0 6px 0 10px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    cursor: text;
+    transition:
+        border-color 150ms ease-out,
+        background-color 150ms ease-out;
+}
 
-    & {
-        flex: 1;
-        min-width: 0;
-        cursor: text;
-    }
+.fullscreen-channel-panel__search:focus-within {
+    border-color: color-mix(in srgb, var(--app-focus-ring) 28%, transparent);
+    background: rgba(255, 255, 255, 0.1);
+}
 
-    // The clear button sits inside the field, at its end.
-    input {
-        padding-right: 36px;
-    }
+.fullscreen-channel-panel__search-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.fullscreen-channel-panel__search-input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    color: #ffffff;
+    background: transparent;
+    font: inherit;
+    font-size: 0.9rem;
+    text-overflow: ellipsis;
+}
+
+.fullscreen-channel-panel__search-input::placeholder {
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.fullscreen-channel-panel__search-input::-webkit-search-cancel-button {
+    display: none;
 }
 
 .fullscreen-channel-panel__search-clear {
-    position: absolute;
-    right: 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     width: 26px;
     height: 26px;
     padding: 0;
     border: 0;
     border-radius: 8px;
-    color: var(--app-faint-color, var(--app-muted-color));
+    color: rgba(255, 255, 255, 0.75);
     background: transparent;
     cursor: pointer;
 }
 
 .fullscreen-channel-panel__search-clear:hover,
 .fullscreen-channel-panel__search-clear:focus-visible {
-    color: var(--app-heading-color, #eeeef2);
-    background: var(--app-card-hover-bg);
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.1);
 }
 
 .fullscreen-channel-panel__search-clear mat-icon {
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
 }
 
-// A 32px square with a flat hover fill instead of Material's round state
-// layer.
+// The settings panel's close button: a 32px, 10px-cornered square with a flat
+// hover fill instead of Material's round state layer.
 .fullscreen-channel-panel__close {
     flex-shrink: 0;
     width: 32px;
     height: 32px;
-    padding: 6px;
-    border-radius: 9px;
-    color: var(--app-dialog-close-color, var(--app-muted-color));
+    padding: 4px;
+    border-radius: 10px;
+    color: #e7ecf3;
     @include mat.icon-button-overrides(
         (
             icon-color: currentColor,
             state-layer-size: 32px,
-            container-shape: 9px,
+            container-shape: 10px,
             icon-size: 20px,
             hover-state-layer-opacity: 0,
         )
@@ -230,8 +279,7 @@
 }
 
 .fullscreen-channel-panel__close:hover {
-    color: var(--app-heading-color, #eeeef2);
-    background: var(--app-card-hover-bg);
+    background: rgba(255, 255, 255, 0.1);
 }
 
 // ─── Body ────────────────────────────────────────────────────────────────────
@@ -241,7 +289,7 @@
     flex: 1;
     flex-direction: column;
     min-height: 0;
-    border-top: 1px solid var(--app-separator);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 // The stamped host list is the single scroll owner of the body.
@@ -270,6 +318,7 @@
         bottom: 8px;
         left: 8px;
         width: calc(100% - 52px);
+        border-radius: 16px;
     }
 }
 

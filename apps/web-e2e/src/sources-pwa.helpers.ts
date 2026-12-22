@@ -13,11 +13,6 @@ import {
     XTREAM_MOCK_SERVER,
     type PwaMockIdentity,
 } from './pwa-mock-state';
-import {
-    expectStalkerPortalAdded,
-    openAddPlaylistWithStalker,
-    STALKER_METHOD,
-} from './stalker-portals.helpers';
 import { openAddPlaylist, openBarTab } from './workspace-bar.helpers';
 export {
     STALKER_MOCK_SERVER,
@@ -156,9 +151,9 @@ export async function addStalkerPortal(
     title: string,
     identity: PwaMockIdentity
 ): Promise<void> {
-    // « Stalker portals » switched on first when the dialog lacks it (C546 D).
-    const dialog = await openAddPlaylistWithStalker(page);
-    await dialog.getByRole('radio', { name: STALKER_METHOD }).click();
+    await openAddPlaylistDialog(page);
+    const dialog = page.locator('mat-dialog-container');
+    await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
     await setInputValue(dialog.locator('input#title'), title);
     await setInputValue(dialog.locator('input#portalUrl'), STALKER_PORTAL_URL);
     await setInputValue(
@@ -172,7 +167,7 @@ export async function addStalkerPortal(
     });
     await expect(addButton).toBeEnabled({ timeout: 10_000 });
     await addButton.click();
-    await expectStalkerPortalAdded(dialog);
+    await expect(dialog).toBeHidden();
     await page.waitForURL(/stalker.*vod/);
 }
 

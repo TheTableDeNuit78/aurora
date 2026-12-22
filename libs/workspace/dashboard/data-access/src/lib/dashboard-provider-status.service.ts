@@ -4,7 +4,6 @@ import { DataService, resetHostConnectivityGuard } from '@iptvnator/services';
 import {
     PlaylistMeta,
     isXtreamAccountPlaylist,
-    resolveXtreamPortalExpiration,
     resolveXtreamPortalStatus,
 } from '@iptvnator/shared/interfaces';
 
@@ -20,8 +19,6 @@ export type DashboardProviderProblem = 'unavailable' | 'expired' | 'inactive';
 export interface DashboardProviderVerdict {
     /** Null: the provider answered and the account serves. */
     readonly problem: DashboardProviderProblem | null;
-    /** Unix seconds; null when the provider gives no date, or no answer. */
-    readonly expiresAtSeconds: number | null;
     /** When it was read (ms since the epoch). */
     readonly at: number;
     /** The connection it was read for: an edited account is read again. */
@@ -33,11 +30,6 @@ export interface DashboardProviderVerdict {
  * nothing — the same 30 s as IPTVnator's `PortalStatusService`.
  */
 export const DASHBOARD_PROVIDER_STATUS_TTL_MS = 30_000;
-
-type ProviderAnswer = Pick<
-    DashboardProviderVerdict,
-    'problem' | 'expiresAtSeconds'
->;
 
 type XtreamAccount = PlaylistMeta & {
     serverUrl: string;
@@ -86,16 +78,10 @@ export class DashboardProviderStatusService {
     /** True while « Réessayer » asks again. */
     readonly checking = this.checkingState.asReadonly();
 
-    private readonly inFlight = new Map<string, Promise<ProviderAnswer>>();
-
-    private readonly hiddenEndsState = signal<ReadonlySet<string>>(new Set());
-    /** The « subscription ends » strips put away since the app started. */
-    readonly hiddenEnds = this.hiddenEndsState.asReadonly();
-
-    /** « Masquer » on one of them: kept here, it outlives the page. */
-    hideEnd(key: string): void {
-        this.hiddenEndsState.update((keys) => new Set(keys).add(key));
-    }
+    private readonly inFlight = new Map<
+        string,
+        Promise<DashboardProviderProblem | null>
+    >();
 
     /**
      * Reads each Xtream account of `playlists` whose verdict is missing,
@@ -122,10 +108,10 @@ export class DashboardProviderStatusService {
                 ) {
                     return;
                 }
-                const answer = await this.ask(account, connection);
+                const problem = await this.ask(account, connection);
                 this.verdictsState.update((map) =>
                     new Map(map).set(account._id, {
-                        ...answer,
+                        problem,
                         at: Date.now(),
                         connection,
                     })
@@ -168,7 +154,7 @@ export class DashboardProviderStatusService {
     private ask(
         account: XtreamAccount,
         connection: string
-    ): Promise<ProviderAnswer> {
+    ): Promise<DashboardProviderProblem | null> {
         const pending = this.inFlight.get(connection);
         if (pending) return pending;
         const request = this.api
@@ -182,18 +168,11 @@ export class DashboardProviderStatusService {
                 { suppressErrorLog: true }
             )
             .then(
-                (response): ProviderAnswer => {
+                (response) => {
                     const status = resolveXtreamPortalStatus(response);
-                    return {
-                        problem: status === 'active' ? null : status,
-                        expiresAtSeconds:
-                            resolveXtreamPortalExpiration(response),
-                    };
+                    return status === 'active' ? null : status;
                 },
-                (): ProviderAnswer => ({
-                    problem: 'unavailable',
-                    expiresAtSeconds: null,
-                })
+                () => 'unavailable' as const
             )
             .finally(() => {
                 if (this.inFlight.get(connection) === request) {

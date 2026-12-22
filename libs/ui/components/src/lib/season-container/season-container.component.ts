@@ -28,7 +28,6 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { DetailSectionHeaderComponent } from '../detail-ui/detail-section-header.component';
 import { ExpandableTextComponent } from '../expandable-text/expandable-text.component';
-import { MiniPlayerKeepClearDirective } from '../mini-player-keep-clear/mini-player-keep-clear.directive';
 import {
     EPISODE_INFO_PLAY,
     EpisodeInfoDialogComponent,
@@ -87,7 +86,6 @@ import {
         MatButtonToggleModule,
         MatIcon,
         MatTooltipModule,
-        MiniPlayerKeepClearDirective,
         SeasonTabsComponent,
         TranslateModule,
     ],
@@ -446,8 +444,8 @@ export class SeasonContainerComponent implements OnInit {
         this.episodeRestartRequested.emit(episode);
     }
 
-    /** The menu item it was asked from leaves with its menu: `opener` takes the focus back. */
-    openEpisodeInfo(opener: HTMLElement, episode: XtreamSerieEpisode) {
+    openEpisodeInfo(event: Event, episode: XtreamSerieEpisode) {
+        event.stopPropagation();
         this.dialog
             .open(EpisodeInfoDialogComponent, {
                 ...dialogSize('md'),
@@ -457,10 +455,6 @@ export class SeasonContainerComponent implements OnInit {
                     this.seriesTitle()
                 ),
                 autoFocus: false,
-                restoreFocus: opener,
-                // At once: the menu gives the focus back to « ⋯ » as it
-                // closes, and Space there would open it under the dialog.
-                delayFocusTrap: false,
             })
             .afterClosed()
             .subscribe((result) => {
@@ -470,7 +464,8 @@ export class SeasonContainerComponent implements OnInit {
             });
     }
 
-    toggleWatched(episode: XtreamSerieEpisode) {
+    toggleWatched(event: Event, episode: XtreamSerieEpisode) {
+        event.stopPropagation();
         if (!this.playlistId()) {
             this.logger.warn('Cannot toggle watched: no playlist ID');
             return;

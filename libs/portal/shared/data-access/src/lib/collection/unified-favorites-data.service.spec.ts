@@ -737,33 +737,6 @@ describe('UnifiedFavoritesDataService', () => {
         );
     });
 
-    it('looks an unlinked item up by its saved identity, and keeps its heart empty when no row matches', async () => {
-        const item: UnifiedCollectionItem = {
-            uid: 'xtream::xtream-1::movie:101',
-            name: 'Retained movie',
-            contentType: 'movie',
-            sourceType: 'xtream',
-            playlistId: 'xtream-1',
-            playlistName: 'Xtream One',
-            xtreamId: 101,
-            xtreamIdentity: { tmdbId: 900, releaseYear: 2020 },
-            catalogStatus: 'missing',
-        };
-        databaseService.getContentByXtreamId.mockResolvedValue(null);
-        const collection = TestBed.inject(UnifiedCollectionDataService);
-        await expect(collection.toggleFavorite(item)).rejects.toThrow(
-            'Favorite could not be saved'
-        );
-        expect(databaseService.getContentByXtreamId).toHaveBeenCalledWith(
-            101,
-            'xtream-1',
-            'movie',
-            item.xtreamIdentity
-        );
-        expect(electronApi.dbAddFavorite).not.toHaveBeenCalled();
-        expect(collection.favoriteUidSet().has(item.uid)).toBe(false);
-    });
-
     it('keeps a recent item heart empty when SQLite rejects its saved identity', async () => {
         const item: UnifiedCollectionItem = {
             uid: 'xtream::xtream-1::movie:101',

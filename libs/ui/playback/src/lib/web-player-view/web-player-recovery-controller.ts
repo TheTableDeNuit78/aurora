@@ -8,6 +8,7 @@ import {
 import {
     PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
+    type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
 import {
     VideoPlayer,
@@ -40,8 +41,8 @@ export interface WebPlayerRecoveryControllerDeps {
 
 /**
  * Owns the web player view's diagnostic/recovery surface: diagnostic
- * ownership, retry, and session sync. The component remains the
- * template-facing facade and delegates here.
+ * ownership, recommended-player switching, retry, and session sync. The
+ * component remains the template-facing facade and delegates here.
  */
 export class WebPlayerRecoveryController {
     readonly playbackDiagnostic = signal<PlaybackDiagnostic | null>(null);
@@ -168,6 +169,23 @@ export class WebPlayerRecoveryController {
         this.diagnosticOwnerToken.set(this.diagnosticIntentToken());
         this.playbackDiagnostic.set(issue);
         this.deps.emitPlaybackFailed(issue.code);
+    }
+
+    requestRecommendedPlayer(target: PlaybackRecommendationTarget): void {
+        // HTML5 is the one player (3R-LECTEURS-HTML5-SEUL-F5): a target is
+        // never MPV or VLC (U1 took them out of the type itself).
+        if (!this.visiblePlaybackDiagnostic()) {
+            return;
+        }
+        const offered = this.recommendations().some(
+            (item) => item.action === 'player' && item.target === target
+        );
+        if (offered) {
+            this.deps.recoverySession.beginPlayerSwitch(
+                target,
+                this.deps.resolvedIsLive()
+            );
+        }
     }
 
     retryPlayback(): void {

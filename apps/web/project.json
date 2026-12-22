@@ -23,6 +23,7 @@
                 },
                 "tsConfig": "apps/web/tsconfig.app.json",
                 "inlineStyleLanguage": "scss",
+                "serviceWorker": "ngsw-config.json",
                 "assets": [
                     "apps/web/src/favicon.ico",
                     "apps/web/src/assets",
@@ -117,6 +118,7 @@
                     ]
                 },
                 "development": {
+                    "serviceWorker": false,
                     "optimization": false,
                     "extractLicenses": false,
                     "sourceMap": true,
@@ -129,6 +131,7 @@
                 },
                 "electron-performance": {
                     "baseHref": "./",
+                    "serviceWorker": false,
                     "optimization": {
                         "scripts": true,
                         "styles": {
@@ -149,6 +152,7 @@
                 },
                 "electron-e2e": {
                     "baseHref": "./",
+                    "serviceWorker": false,
                     "optimization": false,
                     "extractLicenses": false,
                     "sourceMap": true,
@@ -159,6 +163,12 @@
                         }
                     ]
                 }
+            }
+        },
+        "build-pwa": {
+            "executor": "nx:run-commands",
+            "options": {
+                "command": "pnpm nx run web:build:pwa"
             }
         },
         "build-hosted": {
@@ -200,12 +210,6 @@
                 },
                 "development": {
                     "buildTarget": "web:build:development"
-                },
-                "e2e": {
-                    "buildTarget": "web:build:development",
-                    "hmr": false,
-                    "liveReload": false,
-                    "watch": false
                 }
             },
             "readyWhen": {

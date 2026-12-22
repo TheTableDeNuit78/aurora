@@ -7,6 +7,7 @@ import {
     PlaybackPositionData,
     PlayerContentInfo,
     playlistDisplayLabel,
+    reportsPlaybackFailures,
     type VodSourceCandidate,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
@@ -226,6 +227,16 @@ export class VodDetailsMultiSourceUiService {
             alternativeCount: this.multiSource.alternativePlaylistCount(),
         };
     });
+
+    /**
+     * Only the built-in web players raise a playback diagnostic, so on MPV,
+     * VLC or Embedded MPV nothing would ever call `onPlaybackFailed()`. The
+     * toggle is hidden there rather than left promising a switch that cannot
+     * happen.
+     */
+    readonly autoFailoverSupported = computed(() =>
+        reportsPlaybackFailures(this.settingsStore.player?.())
+    );
 
     /** A new stream is starting: nothing yet vouches for it. */
     beginPlayback(): void {

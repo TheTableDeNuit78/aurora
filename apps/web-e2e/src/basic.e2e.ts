@@ -1,7 +1,10 @@
-import { m3uChannel } from './m3u-channels.helpers';
 import { join } from 'path';
 import { expect, test } from './fixtures';
-import { expectActiveSource, openAddPlaylist } from './workspace-bar.helpers';
+import {
+    expectActiveSource,
+    openAddPlaylist,
+    openBarMore,
+} from './workspace-bar.helpers';
 
 const fixturePath = join(__dirname, 'fixtures/test.m3u');
 
@@ -34,16 +37,16 @@ test('@web @m3u basic playlist import flow', async ({ page }) => {
         addButton.click(),
     ]);
     await expectActiveSource(page, { name: 'test', detail: '4 channels' });
-    await expect(m3uChannel(page, 'Channel 1')).toBeVisible();
-    await expect(m3uChannel(page, 'HappyKids TV')).toBeVisible();
+    await expect(page.getByText('1. Channel 1')).toBeVisible();
+    await expect(page.getByText('4. HappyKids TV')).toBeVisible();
 
     const importedPlaylistUrl = page.url();
     await page.reload({ waitUntil: 'domcontentloaded' });
 
     await expect(page).toHaveURL(importedPlaylistUrl);
     await expectActiveSource(page, { name: 'test', detail: '4 channels' });
-    await expect(m3uChannel(page, 'Channel 1')).toBeVisible();
-    await expect(m3uChannel(page, 'HappyKids TV')).toBeVisible();
+    await expect(page.getByText('1. Channel 1')).toBeVisible();
+    await expect(page.getByText('4. HappyKids TV')).toBeVisible();
 });
 
 test('@web @auto-detect pasted provider message prefills the Xtream form', async ({
@@ -105,10 +108,7 @@ test('@web @auto-detect keeps the pasted message when switching methods', async 
 
     await openAddPlaylist(page);
     const dialog = page.locator('mat-dialog-container');
-    const stalker = dialog.getByRole('radio', { name: /Stalker portal/i });
     await dialog.getByRole('radio', { name: /Auto-detect/i }).click();
-    // C546 D: « Stalker portals » is off by default and no portal is there.
-    await expect(stalker).toHaveCount(0);
 
     const message = 'Portal: http://stb.example.com/c/\nMAC: 00:1A:79:12:34:56';
     await dialog.locator('[data-test-id="auto-detect-textarea"]').fill(message);
@@ -119,8 +119,9 @@ test('@web @auto-detect keeps the pasted message when switching methods', async 
     await expect(candidate.getByText('00:1A:79:12:34:56')).toBeVisible();
     await candidate.locator('[data-test-id="auto-detect-use"]').click();
 
-    // A pasted portal still opens the Stalker form, its pill drawn and checked.
-    await expect(stalker).toBeChecked();
+    await expect(
+        dialog.getByRole('radio', { name: /Stalker portal/i })
+    ).toBeChecked();
     // Exact: the derive-device-IDs checkbox is labelled "Generate device IDs
     // from the MAC address", which a substring match would also resolve to.
     await expect(dialog.getByLabel('MAC address', { exact: true })).toHaveValue(
@@ -132,11 +133,6 @@ test('@web @auto-detect keeps the pasted message when switching methods', async 
     await expect(
         dialog.locator('[data-test-id="auto-detect-textarea"]')
     ).toHaveValue(message);
-    // Its pill stays to the dialog's end: the Stalker draft is one click away.
-    await stalker.click();
-    await expect(dialog.getByLabel('MAC address', { exact: true })).toHaveValue(
-        '00:1A:79:12:34:56'
-    );
 });
 
 test('@web @m3u reads an existing v1 IndexedDB playlist after application upgrade', async ({
@@ -239,12 +235,16 @@ test('@web @m3u reads an existing v1 IndexedDB playlist after application upgrad
     const playlistPath = `/workspace/playlists/${playlistId}/all`;
     await page.goto(playlistPath, { waitUntil: 'domcontentloaded' });
     await expectActiveSource(page, { name: 'Legacy playlist' });
-    await expect(m3uChannel(page, 'Legacy channel')).toBeVisible();
+    await expect(
+        page.getByText('1. Legacy channel', { exact: true })
+    ).toBeVisible();
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(new RegExp(`${playlistPath}$`));
     await expectActiveSource(page, { name: 'Legacy playlist' });
-    await expect(m3uChannel(page, 'Legacy channel')).toBeVisible();
+    await expect(
+        page.getByText('1. Legacy channel', { exact: true })
+    ).toBeVisible();
 
     const persisted = await page.evaluate(
         (id) =>
@@ -281,4 +281,87 @@ test('@web @m3u reads an existing v1 IndexedDB playlist after application upgrad
         id: playlistId,
         channel: 'Legacy channel',
     });
+});
+
+test('@web keyboard shortcuts help opens from question mark', async ({
+    page,
+}) => {
+    await page.goto('/');
+
+    // Any control but a text field: the bar's "More" button.
+    await page.locator('[data-test-id="rail-more"]').focus();
+    await page.keyboard.press('?');
+
+    const dialog = page.getByRole('dialog');
+    await expect(
+        dialog.getByRole('heading', { name: 'Keyboard shortcuts' })
+    ).toBeVisible();
+    await expect(dialog.getByText('Open command palette')).toBeVisible();
+    await expect(dialog.getByText('Toggle sidebar')).toBeVisible();
+    await expect(dialog.getByText('Mute audio')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+});
+
+test('@web keyboard shortcuts header fits a phone width', async ({ page }) => {
+    // The shell's header-end slot (the platform chip) wraps under the
+    // heading on narrow windows; neither may run into the close button or
+    // past the panel.
+    // The phone layout folds the header's shortcuts button away, so the
+    // dialog opens at desktop width and the window shrinks around it.
+    await page.goto('/');
+    // The keyboard list ends the bar's "More" panel (the old Aurora's bar).
+    await openBarMore(page);
+    await page
+        .locator('#rail-more-panel')
+        .getByRole('button', { name: 'Open keyboard shortcuts' })
+        .click();
+    const dialog = page.getByRole('dialog');
+    const heading = dialog.getByRole('heading', { name: 'Keyboard shortcuts' });
+    await expect(heading).toBeVisible();
+    await page.setViewportSize({ width: 360, height: 740 });
+    await expect
+        .poll(() => dialog.evaluate((el) => el.getBoundingClientRect().width))
+        .toBeLessThanOrEqual(328);
+    const chip = dialog.locator('.app-dialog__header-end');
+    const close = dialog.getByRole('button', {
+        name: 'Close dialog',
+        exact: true,
+    });
+    await expect(close).toBeVisible();
+
+    const bounds = await dialog.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return {
+            left: rect.left,
+            right: rect.right,
+            overflow: el.scrollWidth - el.clientWidth,
+        };
+    });
+    expect(bounds.overflow).toBeLessThanOrEqual(0);
+    for (const part of [heading, chip, close]) {
+        const rect = await part.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top };
+        });
+        expect(rect.left).toBeGreaterThanOrEqual(bounds.left);
+        expect(rect.right).toBeLessThanOrEqual(bounds.right);
+    }
+    const box = (part: typeof heading) =>
+        part.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return { x: r.x, y: r.y, width: r.width, height: r.height };
+        });
+    const headingBox = await box(heading);
+    const chipBox = await box(chip);
+    const closeBox = await box(close);
+    // The chip sits below the heading; the close button stays beside it.
+    expect(chipBox.y).toBeGreaterThanOrEqual(
+        headingBox.y + headingBox.height - 1
+    );
+    expect(closeBox.x).toBeGreaterThan(headingBox.x + headingBox.width - 1);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
 });

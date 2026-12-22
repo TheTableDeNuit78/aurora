@@ -13,7 +13,8 @@ import {
  * pas d'horizontal, sauf pour le lecteur » ; 13:13, C411 : « B et C pour le
  * verrou vertical » ; C472 1) : couché, un voile demande de le redresser ;
  * le grand lecteur, lui, se couche (aurora-telephone-lecteur.e2e.ts). Jamais
- * le PC, même dans une fenêtre basse : il ne le charge même pas.
+ * le PC, même dans une fenêtre basse, ni la tablette couchée (son petit côté
+ * fait 700 px et plus) : eux ne le chargent même pas.
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium --grep @telephone`.
  */
@@ -100,15 +101,27 @@ test.describe('@telephone le téléphone tenu debout', () => {
     });
 });
 
-test.describe('@telephone jamais le PC', () => {
+test.describe('@telephone jamais le PC ni la tablette', () => {
     for (const [nom, ecran] of [
         ['le PC', { viewport: { width: 1280, height: 800 } }],
         ['une fenêtre basse du PC', { viewport: COUCHE }],
+        [
+            'la tablette couchée',
+            {
+                viewport: { width: 1280, height: 800 },
+                hasTouch: true,
+                isMobile: true,
+            },
+        ],
     ] as const) {
         test.describe(`${nom}`, () => {
             test.use(ecran);
 
-            test(`${nom} : pas de voile`, async ({ page }) => {
+            test(`${nom} : pas de voile`, async ({ page, browserName }) => {
+                test.skip(
+                    'hasTouch' in ecran && browserName !== 'chromium',
+                    'Touch-screen emulation (isMobile) targets Chromium'
+                );
                 await preparer(page);
                 await expect(page.getByTestId('bar-tab-home')).toBeVisible();
                 // Jamais chargé : son code et sa feuille restent hors du

@@ -35,26 +35,21 @@
                 />
             }
             <!-- Touching the card off its buttons opens the title's page,
-                 never playing, as a click on the PC's title does (Hugo's
-                 choice C120 1): its title and its picture included. -->
-            @if (slide.detailLink; as detail) {
+                 as the PC's secondary round does. -->
+            @if (slide.secondaryAction; as secondary) {
                 <a
                     class="hero-phone__open"
-                    [attr.data-test-id]="
-                        current ? 'dashboard-hero-title-link' : null
-                    "
-                    [routerLink]="detail.link"
-                    [state]="detail.state ?? {}"
+                    [attr.data-test-id]="current ? secondary.testId : null"
+                    [routerLink]="secondary.link"
+                    [state]="secondary.state ?? {}"
                     appSheetPrefetch
                     (sheetPrefetch)="
                         prefetched.emit({
-                            link: detail.link,
+                            link: secondary.link,
                             urgent: $event.urgent,
                         })
                     "
-                    [attr.aria-label]="
-                        'WORKSPACE.DASHBOARD.HERO_DETAILS' | translate
-                    "
+                    [attr.aria-label]="secondary.labelKey | translate"
                 ></a>
             }
             <div class="hero-phone__body">

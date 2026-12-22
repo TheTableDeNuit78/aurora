@@ -14,7 +14,7 @@ import {
     refreshSource,
     test,
 } from './electron-test-fixtures';
-import { expectTextContrast } from './theme-contrast';
+import { applyTheme, expectTextContrast } from './theme-contrast';
 
 test('legacy SQLite EPG sources preserve provenance and removal through rename, restart and refresh', async ({
     dataDir,
@@ -203,10 +203,13 @@ test('playlist EPG provenance, global scope and detected counts persist in Elect
                 exact: true,
             })
         ).toBeDisabled();
-        await expectTextContrast(row(first).locator('mat-hint'));
-        await page.screenshot({
-            path: testInfo.outputPath('epg-provenance-aurora.png'),
-        });
+        for (const theme of ['light', 'dark'] as const) {
+            await applyTheme(page, theme);
+            await expectTextContrast(row(first).locator('mat-hint'));
+            await page.screenshot({
+                path: testInfo.outputPath(`epg-provenance-${theme}.png`),
+            });
+        }
         await dialog
             .getByTestId('playlist-epg-available')
             .locator('summary')

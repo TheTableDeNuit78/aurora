@@ -16,6 +16,29 @@ export type TmdbDetailsWithImages<T extends TmdbDetails> = T & {
 };
 
 /**
+ * The best backdrop with no text on it: the highest vote average, then the
+ * most votes, then the widest; TMDB's own order breaks a tie. A backdrop with
+ * a title written on it would fight the title the app writes over it (Hugo's
+ * order of images, 17 Nov 2026: the best wide image without text first).
+ */
+export function pickTextlessBackdrop(
+    backdrops: readonly TmdbBackdropImage[] | undefined
+): string | null {
+    return pickTextlessBackdrops(backdrops, 1)[0] ?? null;
+}
+
+/**
+ * The second-best backdrop with no text on it, by the same ranking, never
+ * the first one's file (C261, Hugo, 1 Dec 2026 at 03:36: « Et la deuxième
+ * image, oui »: Films' and Series' showcase fades to it at half time).
+ */
+export function pickSecondTextlessBackdrop(
+    backdrops: readonly TmdbBackdropImage[] | undefined
+): string | null {
+    return pickTextlessBackdrops(backdrops, 2)[1] ?? null;
+}
+
+/**
  * The best `count` textless backdrops, best first, each file once. The sort
  * is stable, so TMDB's own order still breaks a tie.
  */

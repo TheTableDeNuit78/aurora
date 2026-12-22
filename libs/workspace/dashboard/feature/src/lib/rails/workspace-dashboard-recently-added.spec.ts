@@ -1,14 +1,21 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
+import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
+import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
 import {
     AccountTitleCountriesService,
     OpenedSheetsService,
 } from '@iptvnator/portal/shared/util';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import {
+    PlaylistDeleteActionService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
 import { DialogService } from '@iptvnator/ui/components';
 import {
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
@@ -19,6 +26,7 @@ import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import {
     DashboardDataService,
     DashboardRecommendationsService,
+    DashboardSourceExpiryService,
     DashboardTrendingService,
     type DashboardRecentlyAddedItem,
     type GlobalRecentItem,
@@ -69,9 +77,13 @@ describe('dashboard « Nouveautés » cards', () => {
                     useValue: { apart: () => options.apart ?? null },
                 },
                 ...[
+                    MatDialog,
                     MatSnackBar,
                     Router,
+                    Store,
                     DialogService,
+                    PlaylistDeleteActionService,
+                    PlaylistRefreshActionService,
                     WORKSPACE_SHELL_ACTIONS,
                     RuntimeCapabilitiesService,
                     DashboardTrendingService,
@@ -122,6 +134,10 @@ describe('dashboard « Nouveautés » cards', () => {
                 {
                     provide: DashboardLiveEpgPresenter,
                     useValue: { connect: jest.fn() },
+                },
+                {
+                    provide: DashboardSourceExpiryService,
+                    useValue: { facts: signal(new Map()) },
                 },
             ],
         });
@@ -285,18 +301,13 @@ describe('dashboard « Nouveautés » cards', () => {
         const { component } = build({
             accounts: 1,
             items: [added(1, 1)],
-            rails: {
-                ...DEFAULT_DASHBOARD_RAILS_SETTINGS,
-                tmdbTrending: false,
-                recentSources: true,
-            } as DashboardRailsSettings,
+            rails: { ...DEFAULT_DASHBOARD_RAILS_SETTINGS, recentSources: true },
         });
 
-        expect(component.dashboardRails()).toEqual({
-            ...DEFAULT_DASHBOARD_RAILS_SETTINGS,
-            tmdbTrending: false,
-        });
-        expect(component.railSkeletons).not.toHaveProperty('sources');
+        expect(component.dashboardRails().recentSources).toBe(false);
+        expect(component.railSkeletons.sources()).toBe(false);
+        // The other rows keep their setting.
+        expect(component.dashboardRails().xtreamRecentlyAdded).toBe(true);
     });
 
     it('gives a row with no title no « Tout voir › »', () => {
