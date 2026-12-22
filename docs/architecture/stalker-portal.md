@@ -431,7 +431,9 @@ Important store responsibilities:
   The facade splits the resource's loading flag by page: page 0 is the grid
   skeleton, later pages are the tail spinner, and `loadMore()` refuses to
   advance past an unresolved append error (a skipped page would leave a
-  silent hole in the list).
+  silent hole in the list). The content resource reads the categories for the
+  every-item genre only, and only as "none yet": any other read re-fires it
+  when they land late, and asks the portal twice for the page on its way.
 - ITV channel list + pagination (full-list session cache when the portal
   supports it, legacy 14-per-page lazy loading otherwise)
 - Radio category/station list + pagination

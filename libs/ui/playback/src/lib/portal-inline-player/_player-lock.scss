@@ -45,7 +45,6 @@
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
-        -webkit-tap-highlight-color: transparent;
         -webkit-touch-callout: none;
     }
 
@@ -64,7 +63,7 @@
         text-align: center;
         white-space: nowrap;
         pointer-events: none;
-        animation: #{$fade-in} 150ms ease-out both;
+        animation: #{$fade-in} 150ms ease-out -16ms both;
     }
 
     .player-shell__lock-round {
@@ -83,7 +82,6 @@
         cursor: pointer;
         pointer-events: auto;
         touch-action: manipulation;
-        -webkit-tap-highlight-color: transparent;
     }
 
     .player-shell__lock-round:active {

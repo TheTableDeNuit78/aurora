@@ -8,10 +8,15 @@ import {
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DiskWriteError } from './download-disk-write';
 import { reserveAvailablePartialDownloadFile } from './download-file-path';
 import { transferWithReconnects } from './download-reconnect';
 import { acceptsByteRanges } from './download-resume-validation';
-import type { DownloadsDatabase, DownloadTask } from './download-task';
+import {
+    requestDownloadPause,
+    type DownloadsDatabase,
+    type DownloadTask,
+} from './download-task';
 
 // The production thresholds in samples, on 60 ms samples and small files.
 // Windows runs node's timers in steps of about 15.6 ms: two probes 30 ms
@@ -163,7 +168,7 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
         expect(saved.equals(ENTITY)).toBe(true);
     }, 15_000);
 
-    it('never relaunches a response that cannot resume', async () => {
+    it('never relaunches a response that cannot resume, whose pause keeps the validator', async () => {
         rangeSupport = false;
         const task = createTask();
         const reservation = reserveAvailablePartialDownloadFile(
@@ -184,9 +189,15 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
 
         expect(requests).toHaveLength(1);
         expect(task.slowRelaunch).toBeUndefined();
-        task.cancelRequested = true;
-        task.abortController?.abort();
-        await expect(transfer).rejects.toBeDefined();
+
+        // Only a real response shows it: axios and node take it down without
+        // an error of its own. Taken for a refusal of the disk, a pause
+        // dropped the validator Resume continues the file with (If-Range).
+        requestDownloadPause(task);
+        const stopped = await transfer.catch((error: unknown) => error);
+        expect(stopped).toBeInstanceOf(Error);
+        expect(stopped).not.toBeInstanceOf(DiskWriteError);
+        expect(task.resumeValidator).toBe('"movie-24"');
     });
 
     it('tells which responses can resume: a 206, or Accept-Ranges: bytes', () => {

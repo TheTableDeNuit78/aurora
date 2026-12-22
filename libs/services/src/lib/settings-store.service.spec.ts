@@ -798,18 +798,27 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.getSettings().showCoverTitles).toBe(true);
     });
 
-    it('restores a persisted posters-only opt-out and persists it back', async () => {
+    it('restores a persisted posters-only opt-out, shows a change at the click and persists it', async () => {
         storedSettings = { showCoverTitles: false };
         const store = injector.get(SettingsStore);
 
         await store.loadSettings();
         expect(store.getSettings().showCoverTitles).toBe(false);
 
-        await store.updateSettings({ showCoverTitles: true });
+        const saving = store.updateSettings({
+            showCoverTitles: true,
+            coverSize: 'large',
+        });
+        // The posters answer the click, their save still under way (5-FILMS-F3).
         expect(store.showCoverTitles?.()).toBe(true);
+        expect(store.coverSize?.()).toBe('large');
+        await saving;
         expect(storage.set).toHaveBeenLastCalledWith(
             STORE_KEY.Settings,
-            expect.objectContaining({ showCoverTitles: true })
+            expect.objectContaining({
+                showCoverTitles: true,
+                coverSize: 'large',
+            })
         );
 
         await store.updateSettings({
@@ -1146,13 +1155,17 @@ describe('SettingsStore storage failure reporting', () => {
         const store = injector.get(SettingsStore);
         await store.loadSettings();
         expect(store.language()).toBe(Language.ENGLISH);
+        // 5-GESTES-F1: a setting applies before its write, never after it.
+        let duringWrite: Language | undefined;
         storage.set.mockImplementationOnce(() => {
+            duringWrite = store.language();
             throw new Error('quota exceeded');
         });
         await expect(
             store.updateSettings({ language: Language.FRENCH })
         ).rejects.toThrow('quota exceeded');
 
+        expect(duringWrite).toBe(Language.FRENCH);
         expect(store.storageFailure()).toBe('save');
         // Nothing reached disk and the screen kept English: so does the store.
         expect(store.language()).toBe(Language.ENGLISH);

@@ -1,81 +1,8 @@
 {
- "source": "b42165bc6f8a804e5f6eb8085aa7623a57d59a29",
- "lots": [
-  "f5",
-  "guide-coupe.json",
-  "guide-moteur.json"
+ "source": "1ae22fa893220d2307f23ae4b67123927cd2aad1",
+ "lots": [],
+ "verts": [
+  { "e2e": "apps/web-e2e/src/navigation-context.e2e.ts", "sorte": "web", "telephone": false }
  ],
- "base": "9ba833366296bdbf12672e002d7319baf3bb056d",
- "copie": "f5",
- "verts": [],
- "fausses": [],
- "petits": {
-  "verts": [
-   "apps/electron-backend/src/app/events/epg-guide-query.service.spec.ts",
-   "apps/electron-backend/src/app/events/epg-query.service.spec.ts",
-   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/epg.events.spec.ts"
-  ],
-  "fausses": [
-   {
-    "id": "guide-coupe-1",
-    "specs": [
-     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
-    ],
-    "tombe": "schedule up to its newest programme, oldest first",
-    "dit": "le programme coupé à 500 comme avant"
-   },
-   {
-    "id": "guide-coupe-2",
-    "specs": [
-     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
-    ],
-    "tombe": "schedule up to its newest programme, oldest first",
-    "dit": "compté depuis le plus ancien"
-   },
-   {
-    "id": "guide-coupe-3",
-    "specs": [
-     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
-    ],
-    "tombe": "schedule up to its newest programme, oldest first",
-    "dit": "rendu à l’envers, le plus récent en premier"
-   },
-   {
-    "id": "guide-coupe-4",
-    "specs": [
-     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
-    ],
-    "tombe": "schedule up to its newest programme, oldest first",
-    "dit": "les vieilles lignes sans source oubliées"
-   },
-   {
-    "id": "guide-moteur-sonde",
-    "specs": [
-     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
-    ],
-    "tombe": "guide probe",
-    "dit": "une sonde, pas un défaut : les temps sont dans le titre tombé"
-   }
-  ],
-  "formes": [
-   "apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts",
-   "apps/electron-backend/src/app/database/operations/phone-catalog-text.ts",
-   "apps/electron-backend/src/app/database/operations/phone-catalog.operations.ts",
-   "apps/electron-backend/src/app/database/phone-catalog.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/epg-query.service.ts",
-   "apps/electron-backend/src/app/services/database-damage-check.ts",
-   "apps/electron-backend/src/app/services/database-worker-of-its-own.ts",
-   "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts",
-   "apps/electron-backend/src/app/services/french-audio-listening.instance.ts",
-   "apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-catalog-push.ts",
-   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts",
-   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker.types.ts",
-   "apps/electron-backend/src/app/workers/database.worker.ts"
-  ]
- }
+ "fausses": []
 }

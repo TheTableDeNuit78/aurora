@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
+import { machineFaultRetries } from '@iptvnator/shared/testing';
 
 /**
  * The end-of-test screenshots with animations stopped (3O-C530-CAPTURES-
@@ -27,8 +28,9 @@ export default defineConfig({
     fullyParallel: false,
     /* Fail the build on CI if you accidentally left test.only in the source code */
     forbidOnly: !!process.env['CI'],
-    /* Retry on CI only */
-    retries: process.env['CI'] ? 2 : 0,
+    /* Retry on CI only, and only when the machine let go: a failed check is
+     * red at once (libs/shared/testing, machine-fault-retries.ts) */
+    retries: machineFaultRetries(),
     /* Single worker since we're testing an Electron app */
     workers: 1,
     /* Reporter to use */

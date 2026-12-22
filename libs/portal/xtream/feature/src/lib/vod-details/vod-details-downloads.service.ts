@@ -153,11 +153,16 @@ export class VodDetailsDownloadsService {
 
     /**
      * Waiting its turn, not yet downloading: the old « Dans la file »
-     * (MovieDetailPage.tsx:535), where the ring's label said « En cours ».
+     * (MovieDetailPage.tsx:535), where the ring's label said « En cours »;
+     * from the click on « Reprendre » too, before the engine has answered.
      */
-    readonly isQueued = computed(
-        () => this.activeDownload()?.status === 'queued'
-    );
+    readonly isQueued = computed(() => {
+        const status = this.activeDownload()?.status;
+        return (
+            status === 'queued' ||
+            (status === 'paused' && !this.isPausedDownload())
+        );
+    });
 
     /**
      * Real progress percent, or `null` while the total size is unknown — the
@@ -237,11 +242,18 @@ export class VodDetailsDownloadsService {
             return;
         }
 
-        await this.downloadsService.resumeDownloadByContent(
+        const { success } = await this.downloadsService.resumeDownloadByContent(
             this.routeContentId(),
             playlistId,
             'vod'
         );
+        // Refused (no network…): « Reprendre » is back, and it is said.
+        if (!success)
+            this.snackBar.open(
+                this.translateService.instant('DOWNLOADS.ACTION_FAILED'),
+                undefined,
+                { duration: 5000 }
+            );
     }
 
     async start(vodItem: XtreamVodDetails | null): Promise<void> {
