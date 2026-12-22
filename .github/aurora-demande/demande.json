@@ -1,21 +1,46 @@
 {
- "source": "b2ec2ffad98e4b9558f1e08294d6a990cb1efd68",
- "lots": [],
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/sonde-coupure.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "sonde-fin.png",
-    "sonde-rst.png",
-    "sonde-parade-fin.png",
-    "sonde-parade-rst.png",
-    "sonde-retenue.png",
-    "sonde-annulee.png",
-    "sonde-sans-coupure.png"
-   ]
-  }
+ "source": "fcb42f2baddb66fe4311aff17b069fd162760a4f",
+ "lots": [
+  "commit",
+  "reconnexion-tardive.cjs"
  ],
- "fausses": []
+ "base": "1d49dd44792e2df9b0460deec457298da51a4eba",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "reconnexion-tardive-1",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "keeps that panel when the silent connection closes at last, and starts nothing",
+    "dit": "le film repart par-dessus le panneau, comme 1d49dd4479"
+   },
+   {
+    "id": "reconnexion-tardive-2",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "keeps that panel when the silent connection closes at last, and starts nothing",
+    "dit": "« Réessayer » raté sans image, muet"
+   },
+   {
+    "id": "reconnexion-tardive-3",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "shows the failure of a film opened again without a picture for twenty seconds",
+    "dit": "un film reparti après le panneau, puis coupé, muet"
+   }
+  ],
+  "formes": [
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+  ]
+ }
 }

@@ -1,0 +1,83 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index a05e248e..498de094 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -102,8 +102,6 @@ export class WebPlayerCutRestart {
+     private blind = false;
+     /** The provider let this film go, and it was not started since. */
+     private lost = false;
+-    /** Shown as failed while its connection stayed open, no picture since. */
+-    private silent = false;
+     /** One per wait: an answer that comes after it was dropped does nothing. */
+     private ticket = 0;
+     private timer: ReturnType<typeof setTimeout> | null = null;
+@@ -140,8 +138,6 @@ export class WebPlayerCutRestart {
+         }
+         this.lost = true;
+         this.deps.places.placeLost(this.deps.notedUrl());
+-        // The silent connection closed at last: its panel is up already.
+-        if (this.silent) return true;
+         if (issue.moment?.paused) {
+             this.finish('paused');
+             return false;
+@@ -165,7 +161,6 @@ export class WebPlayerCutRestart {
+         if (!playing || this.lost) return;
+         this.played = true;
+         this.playedSinceCut = true;
+-        this.silent = false;
+         this.playingSince ??= Date.now();
+         if (this.phaseState() !== 'starting') return;
+         this.phaseState.set(null);
+@@ -206,7 +201,6 @@ export class WebPlayerCutRestart {
+         this.ticket += 1;
+         if (this.timer !== null) clearTimeout(this.timer);
+         this.timer = null;
+-        this.silent = false;
+         this.phaseState.set(null);
+         this.fullState.set(false);
+         this.finish('left');
+@@ -281,7 +275,6 @@ export class WebPlayerCutRestart {
+         // first picture takes the panel away.
+         this.later(CUT_RESTART_OPENING_MS, async () => {
+             if (this.phaseState() !== 'starting') return;
+-            this.silent = true;
+             this.stopTrying(issue, this.deps.offline() ? 'offline' : 'failed');
+         });
+     }
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+index 4ee3b05b..0857b4a8 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+@@ -216,32 +216,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+         ]);
+     });
+ 
+-    // Seen by the 5th window, 22 Dec 2026: the provider that stayed silent
+-    // closes at last; the film started once more, its round over the panel.
+-    it('keeps that panel when the silent connection closes at last, and starts nothing', async () => {
+-        plays(2918);
+-        cut();
+-        await after(21_000);
+-        expect(shown()).toEqual({ round: false, panel: true });
+-
+-        cut();
+-        expect(shown()).toEqual({ round: false, panel: true });
+-        await after(60_000);
+-        expect(shown()).toEqual({ round: false, panel: true });
+-        expect(component.reloadToken()).toBe(1);
+-        // Said once: the PC's note and the other sources count one failure.
+-        expect(failures).toEqual([PlaybackDiagnosticCode.NetworkError]);
+-        expect(ends()).toEqual([['failed', 'free', 1]]);
+-
+-        // « Réessayer », cut before its first picture: tried again, not mute.
+-        component.retryPlayback();
+-        await after(0);
+-        cut();
+-        expect(shown()).toEqual({ round: true, panel: false });
+-        await after(1_000);
+-        expect(component.reloadToken()).toBe(3);
+-    });
+-
+     it('starts nothing while somebody holds the place, and says « Compte plein »', async () => {
+         place = 'full';
+         plays(2918);
