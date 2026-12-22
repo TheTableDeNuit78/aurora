@@ -1,10 +1,102 @@
 {
- "source": "76813ae2dd9230d414fc988228154a21cc086860",
- "lots": [],
- "verts": [
-  { "e2e": "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts", "sorte": "electron", "telephone": false, "images": ["direct-liste-ouverte.png"] }
+ "source": "7e67ccc41ad4da5fd91b50b4a73c2440ee412f8b",
+ "lots": [
+  "f3",
+  "lot-fiche.json"
  ],
- "fausses": [
-  { "id": "liste-avant", "e2e": "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts", "sorte": "electron", "telephone": false, "nom": "la liste des chaînes comme avant, ouverte en haut", "lieu": { "fichier": "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts", "de": 189, "a": 214 }, "images": ["direct-liste-ouverte.png"] }
- ]
+ "base": "5d78b4e9bf9a9dd3e8968b21c7c97791dc39c2f4",
+ "copie": "f3",
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.favorites.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "fiche-question-avant-les-lignes",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+    ],
+    "tombe": "asks for the rows without waiting to know that the catalog is whole",
+    "dit": ""
+   },
+   {
+    "id": "fiche-pas-gardee-montree",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+    ],
+    "tombe": "drops what it read ahead when a catalog is not fully imported",
+    "dit": ""
+   },
+   {
+    "id": "fiche-jetee-qui-revient",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+    ],
+    "tombe": "asks for the rows without waiting to know that the catalog is whole",
+    "dit": ""
+   },
+   {
+    "id": "fiche-vieille-jette-la-neuve",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+    ],
+    "tombe": "asks for the rows without waiting to know that the catalog is whole",
+    "dit": ""
+   },
+   {
+    "id": "fiche-web-lit-d-avance",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+    ],
+    "tombe": "reads nothing ahead where no database keeps the rows (the browser)",
+    "dit": ""
+   },
+   {
+    "id": "fiche-route-l-un-apres-l-autre",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts"
+    ],
+    "tombe": "row, and shows it once both are there",
+    "dit": ""
+   },
+   {
+    "id": "fiche-route-montre-sans-la-fiche",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts"
+    ],
+    "tombe": "row, and shows it once both are there",
+    "dit": ""
+   },
+   {
+    "id": "fiche-route-sans-reprise",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts"
+    ],
+    "tombe": "lets a failed read-ahead change nothing",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts"
+  ]
+ }
 }

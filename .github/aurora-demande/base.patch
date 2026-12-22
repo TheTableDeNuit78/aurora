@@ -1,0 +1,496 @@
+diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+index 16e74427..b6460fce 100644
+--- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+@@ -147,14 +147,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+         }
+         hooks.upgradeContentTitleFtsTokenizer(sqlite);
+         filter.registerContentLanguageFunctions(sqlite);
+-        // Every query the search sends to the titles is counted.
+-        let reads = 0;
+-        let ordered = 0;
+-        const logQuery = (query) => {
+-            if (query.includes('from "content"')) reads += 1;
+-            if (query.includes('order by')) ordered += 1;
+-        };
+-        const db = drizzle(sqlite, { schema, logger: { logQuery } });
++        const db = drizzle(sqlite, { schema });
+         db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
+         db.insert(schema.categories).values([
+             { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Films', type: 'movies' },
+@@ -167,8 +160,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+             { id: 1000, categoryId: 1, xtreamId: 1000, title: 'The Noel Diary', type: 'movie', added: '1700001000' },
+             { id: 1001, categoryId: 1, xtreamId: 1001, title: 'Joyeux Noel', type: 'movie', added: '1700001001' },
+             { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
+-            { id: 90, categoryId: 1, xtreamId: 90, title: 'Mon Diàry', type: 'movie', added: '1700000090' },
+-            { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
+         ]).run();
+         const search = async (term) =>
+             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
+@@ -176,43 +167,27 @@ it('keeps the titles written as typed ahead of those found without their accents
+         filter.setFrenchContentOnlyFilter(true);
+         const on = await search('noel');
+         filter.setFrenchContentOnlyFilter(false);
+-        const counted = async (term) => {
+-            reads = ordered = 0;
+-            const titles = await search(term);
+-            return { titles, reads, ordered };
+-        };
+-        const precise = await counted('diary');
+-        const many = await counted('noel');
+-        const joined = await search('a&e stories');
+-        // A word of more titles than the index pass reads (2 500).
+-        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
+-        const crowded = await counted('crowded');
+-        const nothing = await counted('crowded diary');
+-        // The index as an open that could not rebuild it leaves it: the plain table, empty.
+-        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content', content_rowid='id', tokenize='trigram')");
+-        const unbuilt = await search('diary');
+-        console.log(JSON.stringify({ off, on, precise, many, joined, crowded, nothing, unbuilt }));
++        console.log(JSON.stringify({ off, on }));
+         sqlite.close();
+     `;
+-    const { off, on, precise, many, joined, crowded, nothing, unbuilt } =
+-        JSON.parse(
+-            execFileSync(
+-                createRequire(__filename)('electron'),
+-                ['--import', 'tsx', '--eval', script],
+-                {
+-                    cwd: process.cwd(),
+-                    encoding: 'utf8',
+-                    env: {
+-                        ...process.env,
+-                        ELECTRON_RUN_AS_NODE: '1',
+-                        TSX_TSCONFIG_PATH: resolve(
+-                            process.cwd(),
+-                            'tsconfig.base.json'
+-                        ),
+-                    },
+-                }
+-            )
+-        );
++    const { off, on } = JSON.parse(
++        execFileSync(
++            createRequire(__filename)('electron'),
++            ['--import', 'tsx', '--eval', script],
++            {
++                cwd: process.cwd(),
++                encoding: 'utf8',
++                env: {
++                    ...process.env,
++                    ELECTRON_RUN_AS_NODE: '1',
++                    TSX_TSCONFIG_PATH: resolve(
++                        process.cwd(),
++                        'tsconfig.base.json'
++                    ),
++                },
++            }
++        )
++    );
+     const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
+     const accentedOnly = (titles: string[]) =>
+         titles.every((title) => /^Joyeux Noël \d+$/.test(title));
+@@ -230,26 +205,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+     // Typed with its accent, its LIKE reaches both spellings, as before.
+     expect(off.accented).toHaveLength(50);
+     expect(new Set(off.accented).size).toBe(50);
+-    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
+-    // instead of a read of every title and then the index — with the title
+-    // written as typed still first, though it is stored last.
+-    expect(precise).toEqual({
+-        titles: ['The Noel Diary', 'Mon Diàry'],
+-        reads: 1,
+-        ordered: 1,
+-    });
+-    // Even when the index gives more titles than one answer holds.
+-    expect(many).toEqual({ titles: off.noel, reads: 1, ordered: 1 });
+-    // A joined word (« a&e »): the index does not hold all the typed pass
+-    // finds, so that pass still runs.
+-    expect(joined).toEqual(['Best of A&E Stories']);
+-    // Too many titles to read them all: the typed pass, which stops at its
+-    // places. No title in the index: none is read.
+-    expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
+-    expect(crowded.titles).toHaveLength(50);
+-    expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
+-    // An index that is not whole is not trusted: every title is read.
+-    expect(unbuilt).toEqual(['The Noel Diary']);
+ });
+ 
+ // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:
+diff --git a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
+index 325abe8a..bbc90b4e 100644
+--- a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
+@@ -136,7 +136,7 @@ it('lists a title heard in French only while its French copy is not there', () =
+         out.off = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
+         const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
+             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
+-        out.copiesPlans = plans('c.xtream_id IN (SELECT value FROM json_each(?))');
++        out.copiesPlans = plans('json_each(?)');
+         out.categoryPlans = plans('CROSS JOIN "categories"');
+         console.log(JSON.stringify(out));
+         sqlite.close();
+diff --git a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
+index 76de1354..e6f20599 100644
+--- a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
+@@ -5,15 +5,12 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
+ 
+ function createSearchDb(query: Promise<unknown[]>) {
+     const limit = jest.fn(() => query);
+-    const orderBy = jest.fn(() => ({ limit }));
+-    const where = jest.fn(() => ({ limit, orderBy }));
++    const where = jest.fn(() => ({ limit }));
+     const innerJoin = jest.fn(() => ({ where }));
+     const from = jest.fn(() => ({ innerJoin }));
+     const select = jest.fn(() => ({ from }));
+-    // The index is whole, and gives two titles.
+-    const all = jest.fn(async () => [{ id: 1, whole: 1 }, { id: 2 }]);
+     return {
+-        db: { select, all } as unknown as AppDatabase,
++        db: { select } as unknown as AppDatabase,
+         select,
+     };
+ }
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index 3eb69971..f99da5dd 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -56,12 +56,6 @@ export { scoreSearchTextMatch } from './content-search.util';
+ 
+ /** The rows one account search reads before its ranking keeps 50. */
+ const SEARCH_CANDIDATE_LIMIT = 200;
+-/**
+- * The titles a search reads through the index alone (`selectThroughIndex`).
+- * On a 153 344-title account, 92 three-letter strings of 10 495 have more
+- * than 2 000 (22 Dec 2026): years, « the », « ing »…
+- */
+-const INDEX_SEARCH_LIMIT = 2_500;
+ 
+ /**
+  * Per-word title conditions, AND-ed by the caller. A word's condition is the
+@@ -92,12 +86,6 @@ const INDEX_SEARCH_LIMIT = 2_500;
+  * (« l'homme » → « l’homme »), and for a short first word typed without its
+  * accent at the start of a name (« a l'homme » → « À l'homme »): a term
+  * with any of them sets `foldsAccents` too.
+- *
+- * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
+- * joined word's intact spelling (« a&e ») is the typed pass's alone.
+- * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
+- * together (« the lion » never reads every « the »); `otherConditions`: the
+- * rest of its conditions, once those titles are known.
+  */
+ function buildContentTitleSearchConditions(
+     searchTerm: string,
+@@ -112,9 +100,7 @@ function buildContentTitleSearchConditions(
+         buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
+             buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
+ 
+-    const plans = getSearchWordPlans(searchTerm);
+-    const indexedWords: string[] = [];
+-    const otherConditions = plans
++    const conditions = getSearchWordPlans(searchTerm)
+         .map((plan) => {
+             const tokenConditions = plan.tokenGroups
+                 .map((tokens) => {
+@@ -131,10 +117,6 @@ function buildContentTitleSearchConditions(
+                               : buildContentTitleFtsTokenMatchQuery(tokens);
+                     if (wordMatchQuery) {
+                         foldsAccents = true;
+-                        if (pass === 'folded' && plan.compound === null) {
+-                            indexedWords.push(wordMatchQuery);
+-                            return undefined;
+-                        }
+                         if (pass === 'folded') {
+                             return sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`;
+                         }
+@@ -199,19 +181,7 @@ function buildContentTitleSearchConditions(
+                 : or(tokenArm, ...compoundConditions);
+         })
+         .filter((condition) => condition !== undefined);
+-    const wordsMatchQuery = indexedWords.join(' AND ');
+-    return {
+-        conditions: wordsMatchQuery
+-            ? [
+-                  sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordsMatchQuery})`,
+-                  ...otherConditions,
+-              ]
+-            : otherConditions,
+-        otherConditions,
+-        wordsMatchQuery,
+-        foldsAccents,
+-        withinFolded: plans.every((plan) => plan.compound === null),
+-    };
++    return { conditions, foldsAccents };
+ }
+ 
+ export type GlobalRecentlyAddedKind = 'all' | 'vod' | 'series';
+@@ -753,64 +723,7 @@ export async function searchContent(
+     // then those found only without their accents, in the places left. One
+     // unordered query for both let SQLite fill all 50 places of « noel » with
+     // « Noël » and drop its 26 « Noel ».
+-    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass reads every title
+-    // of the account, the folded one only those the index gives. When the
+-    // index holds all the typed pass can find, those titles are the whole
+-    // answer: the ones written as typed first, then the others, each in the
+-    // order both passes read them (type, then row). A word of too many titles
+-    // (« the », 23 459) keeps both passes: the first finds its places at
+-    // once, where all of them would be read and sorted here.
+-    const selectThroughIndex = async () => {
+-        if (!typed.withinFolded) return null;
+-        const folded = buildContentTitleSearchConditions(
+-            searchTerm,
+-            'fts',
+-            'folded'
+-        );
+-        if (!folded.wordsMatchQuery) return null;
+-        try {
+-            // An index that could not be rebuilt at open (a full disk) is
+-            // empty, or holds « Noël » under its accent only. The table that
+-            // folds is created and filled in one transaction (connection.ts,
+-            // `upgradeContentTitleFtsTokenizer`): it alone holds every title.
+-            const [index] = (await db.all(
+-                sql`SELECT sql LIKE '%remove_diacritics%' AS whole FROM sqlite_master WHERE type = 'table' AND name = 'content_title_fts'`
+-            )) as { whole: number }[];
+-            if (!index?.whole) return null;
+-            const found = (await db.all(
+-                sql`SELECT rowid AS id FROM content_title_fts WHERE content_title_fts MATCH ${folded.wordsMatchQuery} LIMIT ${INDEX_SEARCH_LIMIT + 1}`
+-            )) as { id: number }[];
+-            if (found.length > INDEX_SEARCH_LIMIT) return null;
+-            if (found.length === 0) return [];
+-            const ids = JSON.stringify(found.map(({ id }) => id));
+-            return await db
+-                .select(selectContentFields())
+-                .from(schema.content)
+-                .innerJoin(
+-                    schema.categories,
+-                    eq(schema.content.categoryId, schema.categories.id)
+-                )
+-                .where(
+-                    and(
+-                        ...sourceConditions,
+-                        sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
+-                        ...folded.otherConditions,
+-                        ...filterConditions
+-                    )
+-                )
+-                .orderBy(
+-                    desc(sql<number>`(${and(...typed.conditions)})`),
+-                    asc(schema.content.type),
+-                    asc(schema.content.id)
+-                )
+-                .limit(SEARCH_CANDIDATE_LIMIT);
+-        } catch {
+-            return null;
+-        }
+-    };
+     const selectOwnNames = async () => {
+-        const indexed = await selectThroughIndex();
+-        if (indexed) return indexed;
+         let asTyped;
+         try {
+             asTyped = await selectCandidates(
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index 1a311725..c9b491ac 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -1769,18 +1769,18 @@ export function withContent() {
+                     const types = getTypesReadAheadForScope(scope);
+                     if (
+                         !ctx ||
+-                        !usesSqlite ||
+                         types.length === 0 ||
+                         store.isContentInitialized() ||
+                         store.activeImportSessionId() ||
+                         hasPendingRestoreOrReadFailure(ctx.playlistId) ||
+-                        hasCancelledPlaylistInitializationLock(ctx.playlistId)
++                        hasCancelledPlaylistInitializationLock(
++                            ctx.playlistId
++                        ) ||
++                        !(await areAllCatalogsWarm(ctx.playlistId)) ||
++                        getCredentialsFromStore()?.playlistId !== ctx.playlistId
+                     ) {
+                         return;
+                     }
+-                    // Asked before the rows, answered with them: a catalog
+-                    // that is not whole drops what was read.
+-                    const allWarm = areAllCatalogsWarm(ctx.playlistId);
+ 
+                     // The page's categories first: the database answers one
+                     // read at a time, and the page waits for both.
+@@ -1810,18 +1810,11 @@ export function withContent() {
+                         read.catch(() => undefined);
+                         reads.set(type, read);
+                     }
+-                    const prefetch = {
++                    warmContentPrefetch = {
+                         playlistId: ctx.playlistId,
+                         reads,
+                         page,
+                     };
+-                    // Set before that answer: what drops it meanwhile (a
+-                    // reset, its categories read again) drops it for good.
+-                    warmContentPrefetch = prefetch;
+-                    const whole = await allWarm;
+-                    if (!whole && warmContentPrefetch === prefetch) {
+-                        warmContentPrefetch = null;
+-                    }
+                 },
+ 
+                 /**
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+index e8aea98c..daf7223d 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+@@ -1,5 +1,4 @@
+ import { TestBed } from '@angular/core/testing';
+-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+ import { PortalStatusType } from '../../xtream-state';
+ import {
+     createContentTestProviders,
+@@ -572,75 +571,14 @@ describe('withContent warm start reads the saved catalogs together', () => {
+             expect(store.isContentInitialized()).toBe(true);
+         });
+ 
+-        it('drops what it read ahead when a catalog is not fully imported', async () => {
++        it('reads nothing ahead when a catalog is not fully imported', async () => {
+             databaseService.getXtreamImportStatus.mockImplementation(
+                 async (_playlistId: string, type: StreamType) =>
+                     type === 'live' ? 'idle' : 'completed'
+             );
+ 
+-            await store.prefetchWarmContent('vod');
+-            await store.publishWarmContent();
+-
+-            expect(store.vodStreams()).toEqual([]);
+-            expect(store.vodCategories()).toEqual([]);
+-        });
+-
+-        it('asks for the rows without waiting to know that the catalog is whole; dropped meanwhile, they stay dropped', async () => {
+-            const dropped = createDeferred<string>();
+-            databaseService.getXtreamImportStatus.mockReturnValue(
+-                dropped.promise
+-            );
+-            const first = store.prefetchWarmContent('vod');
+-            await store.reloadCategories();
+-            dropped.resolve('completed');
+-            await first;
+-            await store.publishWarmContent();
+-            expect(store.vodStreams()).toEqual([]);
+-
+-            const late = createDeferred<string>();
+-            databaseService.getXtreamImportStatus.mockReturnValue(late.promise);
+-            const older = store.prefetchWarmContent('vod');
+-            const marks = createDeferred<string>();
+-            databaseService.getXtreamImportStatus.mockReturnValue(
+-                marks.promise
+-            );
+-            dataSource.getCachedContent.mockClear();
+-            const ahead = store.prefetchWarmContent('vod');
+-            expect(typesOf(dataSource.getCachedContent, 1)).toEqual([
+-                'movie',
+-                'live',
+-            ]);
+-
+-            // The answer of an older read drops that one only.
+-            late.resolve('idle');
+-            await older;
+-            marks.resolve('completed');
+-            await ahead;
+-            await store.publishWarmContent();
+-            expect(store.vodStreams()).toEqual(MOVIES);
+-        });
+-
+-        it('reads nothing ahead where no database keeps the rows (the browser)', async () => {
+-            TestBed.resetTestingModule();
+-            TestBed.configureTestingModule({
+-                providers: [
+-                    createContentTestProviders(TestContentStore, {
+-                        dataSource,
+-                        databaseService,
+-                        xtreamApiService: {},
+-                        pendingRestoreService,
+-                        dataService: {},
+-                    }),
+-                    {
+-                        provide: RuntimeCapabilitiesService,
+-                        useValue: { supportsXtreamSqliteDataSource: false },
+-                    },
+-                ],
+-            });
+-
+-            await TestBed.inject(TestContentStore).prefetchWarmContent('vod');
++            await store.prefetchWarmContent('search');
+ 
+-            expect(dataSource.getCachedCategories).not.toHaveBeenCalled();
+             expect(dataSource.getCachedContent).not.toHaveBeenCalled();
+         });
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts
+index 3f1c0dfb..c1fae99f 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts
+@@ -404,28 +404,6 @@ describe('XtreamWorkspaceRouteSession', () => {
+         }
+     });
+ 
+-    it('asks for the catalog with the account’s row, and shows it once both are there', async () => {
+-        let answer: () => void = () => undefined;
+-        xtreamStore.fetchXtreamPlaylist.mockImplementationOnce(
+-            () => new Promise<void>((resolve) => (answer = resolve))
+-        );
+-
+-        TestBed.inject(XtreamWorkspaceRouteSession);
+-        await flushEffects();
+-        expect(xtreamStore.prefetchWarmContent).toHaveBeenCalledWith('vod');
+-        expect(
+-            xtreamStore.prefetchWarmContent.mock.invocationCallOrder[0]
+-        ).toBeGreaterThan(
+-            xtreamStore.fetchXtreamPlaylist.mock.invocationCallOrder[0]
+-        );
+-        expect(xtreamStore.publishWarmContent).not.toHaveBeenCalled();
+-
+-        answer();
+-        await flushEffects();
+-        expect(xtreamStore.prefetchWarmContent).toHaveBeenCalledTimes(1);
+-        expect(xtreamStore.publishWarmContent).toHaveBeenCalledTimes(1);
+-    });
+-
+     it('lets a failed read-ahead change nothing', async () => {
+         xtreamStore.prefetchWarmContent.mockRejectedValueOnce(
+             new Error('database closed')
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts
+index 9fff7aba..7289e31e 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts
+@@ -323,26 +323,19 @@ export class XtreamWorkspaceRouteSession {
+                 this.xtreamStore.prepareContentLoading(cacheScope);
+             }
+ 
+-            // The account's row first: the provider is asked with it. Nothing
+-            // in the catalog's rows needs it: asked right behind it, not once
+-            // it is there (58-98 ms, 22 Dec 2026).
+-            const account = this.xtreamStore.fetchXtreamPlaylist();
++            await this.xtreamStore.fetchXtreamPlaylist();
+             // A warm catalog is read from the database while the provider
+             // answers (≈165 ms on Hugo's profile, fenêtre 4, 21 nov. 2026),
+             // and the open page's own shows as soon as it is read
+             // (5-FILMS-F3); the path chosen below takes the other reads.
+-            const shownAhead =
++            [portalStatus] = await Promise.all([
++                this.xtreamStore.checkPortalStatus(),
+                 isImportDrivenSection(section) && cacheScope
+                     ? this.xtreamStore
+                           .prefetchWarmContent(cacheScope)
+-                          .then(() => account)
+                           .then(() => this.xtreamStore.publishWarmContent())
+                           .catch(() => undefined)
+-                    : undefined;
+-            await account;
+-            [portalStatus] = await Promise.all([
+-                this.xtreamStore.checkPortalStatus(),
+-                shownAhead,
++                    : undefined,
+             ]);
+             canUseCachedContent =
+                 portalStatus !== 'active' && cacheScope

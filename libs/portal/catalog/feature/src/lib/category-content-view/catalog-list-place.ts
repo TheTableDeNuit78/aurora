@@ -1,12 +1,4 @@
-import {
-    afterNextRender,
-    DestroyRef,
-    ElementRef,
-    inject,
-    Injectable,
-    Injector,
-    untracked,
-} from '@angular/core';
+import { DestroyRef, ElementRef, inject, Injectable } from '@angular/core';
 import type { GridListComponent } from '@iptvnator/portal/shared/ui';
 import { newListScrollTop, scrollForNewList } from './catalog-new-list-scroll';
 
@@ -16,7 +8,7 @@ const KEPT = 8;
 /**
  * 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: a page left right after a pick (on
  * Stalker, « Tout » and a category are two routes, the page built again
- * between them) goes before the render that places the new list: its own
+ * between them) goes before the frame that places the new list: its own
  * offset is saved in the new list's name, and the category opened as far down
  * as « Tout » had gone. The lists a page left so are kept here, for the page
  * that shows them to place them.
@@ -63,7 +55,6 @@ export function createCatalogListPlace(
     listKey: () => string
 ): CatalogListPlace {
     const unplaced = inject(CatalogUnplacedLists);
-    const injector = inject(Injector);
     const host: HTMLElement = inject(ElementRef).nativeElement;
     const gridElement = () => host.querySelector<HTMLElement>('app-grid-list');
     let shown: string | null = null;
@@ -94,14 +85,10 @@ export function createCatalogListPlace(
             } else if (shown !== key) {
                 // 4-11: under the filters, not on the showcase. The offset is
                 // kept at once: a grid already there fires no scroll event.
-                scrollForNewList(
-                    gridElement(),
-                    (top) => {
-                        if (top !== null) lastScrollTop = top;
-                        placed = key;
-                    },
-                    (run) => untracked(() => afterNextRender(run, { injector }))
-                );
+                scrollForNewList(gridElement(), (top) => {
+                    if (top !== null) lastScrollTop = top;
+                    placed = key;
+                });
             }
             shown = key;
         },
