@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+--- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+@@ -522,7 +522,7 @@ export class WorkspaceDashboardRailsComponent {
+         this.runContinueWatchingMutation(() =>
+             this.data
+                 .removeGlobalRecentItem(item)
+-                .finally(() => this.data.releaseGlobalRecentItems([item]))
++                .then(() => this.data.releaseGlobalRecentItems([item]))
+         );
+     }
+ 

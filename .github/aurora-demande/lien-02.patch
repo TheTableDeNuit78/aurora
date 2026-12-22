@@ -1,0 +1,11 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+@@ -310,7 +310,6 @@ export class CatalogCardMenuComponent {
+         request.event.preventDefault();
+         this.item.set(request.item);
+         // Asked for now, it is there once the pointer reaches its row.
+-        this.actions()?.prepareLink?.(request.item);
+         this.position.set({
+             x: `${request.clientX}px`,
+             y: `${request.clientY}px`,

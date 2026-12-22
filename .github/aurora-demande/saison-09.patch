@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
+@@ -217,7 +217,7 @@
+     <app-fullscreen-episode-panel
+         [seasons]="episodePanel.seasons()"
+         [open]="open()"
+-        (seasonPrefetch)="episodePanelSeasonPrefetch.emit($event)"
++        
+         (seasonSelected)="episodePanelSeasonSelected.emit($event)"
+         (episodeSelected)="onPanelEpisodeSelected($event, close)"
+     />

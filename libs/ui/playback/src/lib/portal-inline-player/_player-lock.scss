@@ -45,6 +45,7 @@
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
         -webkit-touch-callout: none;
     }
 
@@ -82,6 +83,7 @@
         cursor: pointer;
         pointer-events: auto;
         touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
     }
 
     .player-shell__lock-round:active {

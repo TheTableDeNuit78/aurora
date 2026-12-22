@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+@@ -245,6 +245,7 @@ export class XtreamKeptSheets {
+         const failed =
+             asked && (await this.slowFailure(asked, performance.now()));
+         if (failed) throw failed.error;
++        await asked?.whole;
+         return this.answeredLately(key)
+             ? this.answersAhead.peek(key)
+             : undefined;

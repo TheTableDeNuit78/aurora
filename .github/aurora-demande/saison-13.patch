@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+@@ -192,7 +192,7 @@
+                     (seriesPlaybackToggleRequested)="
+                         handleSeriesPlaybackToggleRequested($event)
+                     "
+-                    (seasonPrefetch)="prefetchSeason($event)"
++                    
+                     (seasonSelected)="onSeasonSelected($event)"
+                 >
+                     <!-- The old `.serieActions` under the seasons: « ▶ Lire S01E01 »

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+--- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+@@ -198,7 +198,7 @@ export function createXtreamCardActions(
+             prepared = now;
+             // Failed before the click: forgotten, the click asks again.
+             void now.details.catch(() => {
+-                if (prepared === now) prepared = null;
++                logger.warn('Film sheet not ready');
+             });
+         },
+         copyLink: async (item) => {

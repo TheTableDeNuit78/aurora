@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+--- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+@@ -157,7 +157,7 @@ export function createXtreamCardActions(
+     ): Promise<string> => {
+         const own = ownLinkOf(item, account);
+         if (own) return own;
+-        const details = await sheetOf(id, account);
++        const details = await detailsOf(id, account);
+         // A provider answering for another film must not give its link.
+         if (Number(details?.movie_data?.stream_id) !== id) return '';
+         return urls.constructVodUrl(account, details);

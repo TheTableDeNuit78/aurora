@@ -11,10 +11,12 @@
     <app-source-sync-status />
 }
 
-<!-- C228 d, C249 b: the TV's bar (the PC, or the phone through the PC). « On
-     idle » was still the launch: it comes when a TV plays or is chosen. -->
-@defer (when tvBar.asked()) {
-    <app-tv-cast-bar />
+@if (showsTvBar) {
+    <!-- C228 d, C249 b: the TV's bar (the PC, or the phone through the PC),
+         loaded once the app is idle, never at launch. -->
+    @defer (on idle) {
+        <app-tv-cast-bar />
+    }
 }
 
 <!-- 3R-TEL-VERTICAL-F5: a phone turned on its side is asked to stand up

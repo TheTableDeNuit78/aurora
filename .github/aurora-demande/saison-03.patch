@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-tabs.component.html b/libs/ui/components/src/lib/season-container/season-tabs.component.html
+--- a/libs/ui/components/src/lib/season-container/season-tabs.component.html
++++ b/libs/ui/components/src/lib/season-container/season-tabs.component.html
+@@ -27,7 +27,7 @@
+                     [appMenuItemRadio]="seasonKey === selectedSeason()"
+                     appSheetPrefetch
+                     [sheetPrefetchOff]="seasonKey === selectedSeason()"
+-                    (sheetPrefetch)="seasonPrefetch.emit(seasonKey)"
++                    
+                     (click)="selectSeason(seasonKey)"
+                 >
+                     <mat-icon appMenuItemRadioCheck svgIcon="check" />

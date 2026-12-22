@@ -1,0 +1,1315 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts
+index 9b61ec2b..24c6fa9c 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts
+@@ -359,7 +359,6 @@ describe('CatalogCardMenuComponent', () => {
+             isWatched: jest.fn(() => watched()),
+             canToggleWatched: jest.fn(() => canToggle()),
+             toggleWatched: jest.fn(async () => true),
+-            prepareLink: jest.fn(),
+             copyLink: jest.fn(async () => true),
+         } satisfies PortalCatalogCardActions;
+         const dune = { title: 'Dune', xtream_id: 11 };
+@@ -392,7 +391,6 @@ describe('CatalogCardMenuComponent', () => {
+             actions.isWatched.mockClear();
+             actions.canToggleWatched.mockClear();
+             actions.toggleWatched.mockClear();
+-            actions.prepareLink.mockClear();
+             actions.copyLink.mockClear();
+             fixture.componentRef.setInput('hiddenTitles', hiddenTitles);
+             fixture.componentRef.setInput('favorites', favorites);
+@@ -492,8 +490,6 @@ describe('CatalogCardMenuComponent', () => {
+             );
+ 
+             await opened(request(dune));
+-            // What the link needs is asked for before any row is clicked.
+-            expect(actions.prepareLink).toHaveBeenCalledWith(dune);
+             rowOf('open')?.click();
+             expect(opens).toEqual([dune]);
+ 
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+index 7590bbbc..cd6b0159 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+@@ -309,8 +309,6 @@ export class CatalogCardMenuComponent {
+         if (!this.hiddenTitles()?.supported()) return;
+         request.event.preventDefault();
+         this.item.set(request.item);
+-        // Asked for now, it is there once the pointer reaches its row.
+-        this.actions()?.prepareLink?.(request.item);
+         this.position.set({
+             x: `${request.clientX}px`,
+             y: `${request.clientY}px`,
+diff --git a/libs/portal/shared/util/src/lib/portal-catalog-facade.ts b/libs/portal/shared/util/src/lib/portal-catalog-facade.ts
+index 8606d081..7e317f12 100644
+--- a/libs/portal/shared/util/src/lib/portal-catalog-facade.ts
++++ b/libs/portal/shared/util/src/lib/portal-catalog-facade.ts
+@@ -119,8 +119,6 @@ export interface PortalCatalogCardActions {
+     canToggleWatched(item: Record<string, unknown>): boolean;
+     /** Resolves true once the write landed. */
+     toggleWatched(item: Record<string, unknown>): Promise<boolean>;
+-    /** The menu opens on the card: what its link needs is asked for now. */
+-    prepareLink?(item: Record<string, unknown>): void;
+     /** Resolves true once the film's stream link is on the clipboard. */
+     copyLink(item: Record<string, unknown>): Promise<boolean>;
+ }
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
+index e77225db..196847fd 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
+@@ -977,10 +977,7 @@ describe('withContent import state', () => {
+         const initialization = store.initializeContent();
+         await waitForCondition(() => Boolean(store.activeImportSessionId()));
+ 
+-        // Said at the click, before the provider's requests are stopped.
+-        const cancelled = store.cancelImport();
+-        expect(store.isCancellingImport()).toBe(true);
+-        await cancelled;
++        await store.cancelImport();
+ 
+         expect(store.isCancellingImport()).toBe(true);
+         expect(store.contentInitBlockReason()).toBe('cancelled');
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts
+index 3544913a..247b3b54 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts
+@@ -6,11 +6,7 @@ import {
+     requestXtreamDetails,
+     xtreamDetailsAnswerKey,
+ } from './xtream-details-request-guard';
+-import {
+-    XTREAM_SHEET_AHEAD_FRESH_MS,
+-    XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS,
+-    XtreamKeptSheets,
+-} from './xtream-kept-sheets';
++import { XtreamKeptSheets } from './xtream-kept-sheets';
+ 
+ // C145 d1 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible
+ // ect »): after a restart, a sheet opened before is drawn whole at once —
+@@ -182,64 +178,6 @@ describe('XtreamKeptSheets (C145 d1, after a restart)', () => {
+     });
+ });
+ 
+-// 5-FILMS-COPIER-LIEN-DEJA-SU-F4: « Copier le lien » of a hovered card asked
+-// the provider again for the answer its hover had just brought.
+-describe('XtreamKeptSheets.answerJustAhead', () => {
+-    const key = xtreamDetailsAnswerKey('vod', 'p', '42');
+-    const film = '{"movie_data":{"stream_id":42}}';
+-    const read = (kept: XtreamKeptSheets) =>
+-        kept.answerJustAhead('vod', 'p', 42);
+-
+-    beforeEach(() => jest.useFakeTimers());
+-    afterEach(() => jest.useRealTimers());
+-
+-    it('waits for the answer on its way, not for TMDB, and leaves it fresh for its opening; none past a minute', async () => {
+-        const kept = setUp({});
+-        await expect(read(kept)).resolves.toBeUndefined();
+-
+-        const answered = deferred<void>();
+-        kept.askingAhead(
+-            key,
+-            answered.promise,
+-            new Promise<void>(() => undefined)
+-        );
+-        const known = read(kept);
+-        kept.keepAnswerAhead(key, film);
+-        answered.resolve();
+-        await expect(known).resolves.toBe(film);
+-
+-        jest.advanceTimersByTime(XTREAM_SHEET_AHEAD_FRESH_MS - 1);
+-        await expect(read(kept)).resolves.toBe(film);
+-        expect(kept.answers.fresh?.(key)).toBe(true);
+-
+-        kept.keepAnswerAhead(key, film);
+-        jest.advanceTimersByTime(XTREAM_SHEET_AHEAD_FRESH_MS);
+-        await expect(read(kept)).resolves.toBeUndefined();
+-    });
+-
+-    it.each([
+-        ['quickly: asked again', 100, false],
+-        ['out of time: said', XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS, true],
+-    ])('a sheet asked ahead that failed %s', async (_how, failMs, said) => {
+-        const kept = setUp({});
+-        const silent = new Error('timeout of 30000ms exceeded');
+-        const answered = new Promise<void>((_done, fail) =>
+-            setTimeout(() => fail(silent), failMs)
+-        );
+-        kept.askingAhead(key, answered, answered);
+-        const told = read(kept).then(
+-            (answer) => ({ answer, error: null }),
+-            (error: unknown) => ({ answer: null, error })
+-        );
+-        await jest.advanceTimersByTimeAsync(failMs);
+-        await expect(told).resolves.toEqual(
+-            said
+-                ? { answer: null, error: silent }
+-                : { answer: undefined, error: null }
+-        );
+-    });
+-});
+-
+ // H26 4-9, C156 b (Hugo, 27 Nov 2026 at 12:45: « Le choix 156 B »): the route
+ // of a series' sheet waits, 150 ms at most, for a sheet asked ahead before the
+ // button went down only.
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+index 5ffc0391..baadd875 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+@@ -227,59 +227,15 @@ export class XtreamKeptSheets {
+         return asked && asked.at < pressedAt ? this.ready(key) : undefined;
+     }
+ 
+-    /**
+-     * 5-FILMS-COPIER-LIEN-DEJA-SU-F4: the provider's answer of a sheet asked
+-     * ahead just now, waited for while it is on its way, its TMDB merge not —
+-     * « Copier le lien » of a hovered card asked the provider a second time.
+-     * Undefined when none came, or past `XTREAM_SHEET_AHEAD_FRESH_MS`: the
+-     * caller asks. Its opening after it still finds it fresh. Rejects with the
+-     * failure an opening would take as its own (`slowFailure`).
+-     */
+-    async answerJustAhead(
+-        kind: 'series' | 'vod',
+-        playlistId: string,
+-        id: string | number
+-    ): Promise<string | undefined> {
+-        const key = xtreamDetailsAnswerKey(kind, playlistId, id);
+-        const asked = this.askedAhead.get(key);
+-        const failed =
+-            asked && (await this.slowFailure(asked, performance.now()));
+-        if (failed) throw failed.error;
+-        return this.answeredLately(key)
+-            ? this.answersAhead.peek(key)
+-            : undefined;
+-    }
+-
+-    private answeredLately(key: string): boolean {
++    /** Was the sheet's answer asked ahead just now? Told once. */
++    private fresh(key: string): boolean {
+         const at = this.answeredAheadAt.get(key);
++        this.answeredAheadAt.delete(key);
+         return (
+             at !== undefined && Date.now() - at < XTREAM_SHEET_AHEAD_FRESH_MS
+         );
+     }
+ 
+-    /** Was the sheet's answer asked ahead just now? Told once. */
+-    private fresh(key: string): boolean {
+-        const lately = this.answeredLately(key);
+-        this.answeredAheadAt.delete(key);
+-        return lately;
+-    }
+-
+-    /**
+-     * Why a sheet asked ahead did not come, when nothing answered and it was
+-     * waited for since long (`XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS`).
+-     */
+-    private async slowFailure(
+-        asked: SheetAskedAhead,
+-        since: number
+-    ): Promise<XtreamDetailsFailure | undefined> {
+-        const failed = await asked.answered;
+-        return failed &&
+-            gaveNoAnswer(failed.error) &&
+-            performance.now() - since >= XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS
+-            ? failed
+-            : undefined;
+-    }
+-
+     /**
+      * What an opening of the sheet waits for: its playlist read back, then a
+      * sheet asked ahead — its answer, then its merge for at most
+@@ -294,8 +250,14 @@ export class XtreamKeptSheets {
+         if (!asked) return restoring;
+         const openedAt = performance.now();
+         const wait = async () => {
+-            const failed = await this.slowFailure(asked, openedAt);
+-            if (failed) return failed;
++            const failed = await asked.answered;
++            if (
++                failed &&
++                gaveNoAnswer(failed.error) &&
++                performance.now() - openedAt >=
++                    XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS
++            )
++                return failed;
+             await Promise.race([
+                 asked.whole,
+                 new Promise<void>((done) =>
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts
+index d82d8a8d..744c3245 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts
+@@ -50,28 +50,6 @@ describe('SerialDetailsSeasonsService', () => {
+         expect(service.metadataLoading()).toBe(true);
+     });
+ 
+-    // 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: the season waited for TMDB
+-    // after the click only.
+-    it('enriches a season before it is chosen, unless it is whole or the show has no TMDB number yet', () => {
+-        pendingSeasons.add('2');
+-        const shown = signal(item());
+-        service.bind({ selectedItem: shown, detailSeasonKey: signal('1') });
+-
+-        service.prepare('1');
+-        expect(store.enrichSelectedSerialSeason).not.toHaveBeenCalled();
+-        service.prepare('2');
+-        expect(store.enrichSelectedSerialSeason.mock.calls).toEqual([['2']]);
+-        // The rows on screen are season 1's: they stay.
+-        expect(service.metadataLoading()).toBe(false);
+-
+-        shown.set({
+-            info: {},
+-            episodes: { '1': [], '2': [] },
+-        } as unknown as XtreamSerieDetailsView);
+-        service.prepare('2');
+-        expect(store.enrichSelectedSerialSeason).toHaveBeenCalledTimes(1);
+-    });
+-
+     it('stands in with the lowest season before the container reports one', () => {
+         pendingSeasons.add('1');
+         service.bind({ selectedItem: item });
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.ts
+index 9058cdec..318256a5 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.ts
+@@ -92,23 +92,6 @@ export class SerialDetailsSeasonsService {
+         this.bindings.set(bindings);
+     }
+ 
+-    /**
+-     * 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: a season rested on or pressed
+-     * is enriched before the click, so its list is drawn whole at once and
+-     * never as skeletons. Nothing before the show's TMDB number is known (the
+-     * season would count as settled, bare), nor for a season already drawn
+-     * whole. The click asks as it always did: it takes the answer on its way,
+-     * or asks again after a failure.
+-     */
+-    prepare(seasonKey: string): void {
+-        if (
+-            this.selectedItem()?.info?.tmdb_id &&
+-            this.xtreamStore.isTmdbEpisodeMetadataPending(seasonKey)
+-        ) {
+-            this.xtreamStore.enrichSelectedSerialSeason(seasonKey);
+-        }
+-    }
+-
+     select(seasonKey: string): void {
+         // The enrichment call itself runs from the constructor effect keyed
+         // on (tmdb_id, selectedSeasonKey) — see the race note there.
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts
+index e7b73d6a..c65f050e 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts
+@@ -35,12 +35,8 @@ function setup() {
+         order.push(watched ? 'toast:watched' : 'toast:unwatched');
+     });
+     const notifyEpisodeFailed = jest.fn();
+-    const update = jest.fn(() => {
+-        order.push('row');
+-    });
+-    const remove = jest.fn(() => {
+-        order.push('row');
+-    });
++    const update = jest.fn();
++    const remove = jest.fn();
+     const state = {
+         update,
+         remove,
+@@ -87,9 +83,9 @@ describe('SerialDetailsWatchToggles — one episode', () => {
+ 
+         expect(notifyEpisode).toHaveBeenCalledTimes(1);
+         expect(notifyEpisode).toHaveBeenCalledWith(true);
+-        // The row and its words never wait for the account's positions,
+-        // read again after (5-GESTES-F1, line 58).
+-        expect(order).toEqual(['save', 'row', 'toast:watched', 'reload']);
++        expect(order.indexOf('toast:watched')).toBeGreaterThan(
++            order.indexOf('save')
++        );
+     });
+ 
+     it('says « marked as unwatched » once the position is cleared', async () => {
+@@ -102,7 +98,9 @@ describe('SerialDetailsWatchToggles — one episode', () => {
+ 
+         expect(notifyEpisode).toHaveBeenCalledTimes(1);
+         expect(notifyEpisode).toHaveBeenCalledWith(false);
+-        expect(order).toEqual(['clear', 'row', 'toast:unwatched', 'reload']);
++        expect(order.indexOf('toast:unwatched')).toBeGreaterThan(
++            order.indexOf('clear')
++        );
+     });
+ 
+     it.each([
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+index aa5a04ab..517ccaeb 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+@@ -150,7 +150,6 @@
+                 (previousEpisodeRequested)="playPreviousEpisode()"
+                 (nextEpisodeRequested)="playNextEpisode()"
+                 (upNextEpisodeSelected)="playUpNextEpisode($event)"
+-                (episodePanelSeasonPrefetch)="prefetchSeason($event)"
+                 (episodePanelSeasonSelected)="onSeasonSelected($event)"
+             />
+         }
+@@ -192,7 +191,6 @@
+                     (seriesPlaybackToggleRequested)="
+                         handleSeriesPlaybackToggleRequested($event)
+                     "
+-                    (seasonPrefetch)="prefetchSeason($event)"
+                     (seasonSelected)="onSeasonSelected($event)"
+                 >
+                     <!-- The old `.serieActions` under the seasons: « ▶ Lire S01E01 »
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
+index a1cdae8d..dea08188 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
+@@ -17,7 +17,6 @@ import { AccountFullCheckService } from '../account-full/account-full-check.serv
+ import { SerialDetailsComponent } from './serial-details.component';
+ import { SerialDetailsMenuService } from './serial-details-menu.service';
+ import { SerialDetailsPlaybackService } from './serial-details-playback.service';
+-import { SerialDetailsSeasonsService } from './serial-details-seasons.service';
+ import { SerialDetailsTvCastService } from './serial-details-tv-cast.service';
+ import { createPlaybackSessionKey } from '@iptvnator/playback/util';
+ import { OpenedSheetsService } from '@iptvnator/portal/shared/util';
+@@ -151,34 +150,6 @@ describe('SerialDetailsComponent', () => {
+         expect(askPersonAhead.mock.calls).toEqual([[77]]);
+     });
+ 
+-    it('prepares a season told before the click, by the sheet and by the panel of its player', async () => {
+-        fixture.detectChanges();
+-        await fixture.whenStable();
+-        fixture.detectChanges();
+-        const prepare = jest
+-            .spyOn(
+-                fixture.debugElement.injector.get(SerialDetailsSeasonsService),
+-                'prepare'
+-            )
+-            .mockReturnValue(undefined);
+-
+-        const container = fixture.debugElement.query(
+-            By.directive(StubSeasonContainerComponent)
+-        ).componentInstance as StubSeasonContainerComponent;
+-        container.seasonPrefetch.emit('2');
+-        expect(prepare.mock.calls).toEqual([['2']]);
+-
+-        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
+-            {}) as Record<string, Array<{ id: string }>>;
+-        fixture.componentInstance.playEpisode(episodes['1'][1] as never);
+-        fixture.detectChanges();
+-        const player = fixture.debugElement.query(
+-            By.directive(StubPortalInlinePlayerComponent)
+-        ).componentInstance as StubPortalInlinePlayerComponent;
+-        player.episodePanelSeasonPrefetch.emit('3');
+-        expect(prepare.mock.calls).toEqual([['2'], ['3']]);
+-    });
+-
+     // C204 d (C312 b; Hugo, C260 1: « son choix gardé, la carte et la fiche
+     // suivent »): « Choisir la bonne fiche » keeps the choice under
+     // the series' list name, the key of every copy's.
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
+index 6200310e..3ae61039 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
+@@ -321,10 +321,6 @@ export class SerialDetailsComponent implements OnDestroy {
+         this.navigation.prefetchActor(member);
+     }
+ 
+-    prefetchSeason(seasonKey: string): void {
+-        this.seasons.prepare(seasonKey);
+-    }
+-
+     onSeasonSelected(seasonKey: string): void {
+         this.seasons.select(seasonKey);
+     }
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.test-stubs.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.test-stubs.ts
+index 9d14eaf8..52d31896 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.test-stubs.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.test-stubs.ts
+@@ -41,7 +41,6 @@ export class StubSeasonContainerComponent {
+     readonly episodeCastRequested = output<unknown>();
+     readonly playbackToggleRequested = output<unknown>();
+     readonly seasonPlaybackToggleRequested = output<unknown>();
+-    readonly seasonPrefetch = output<string>();
+ }
+ 
+ @Component({
+@@ -73,7 +72,6 @@ export class StubPortalInlinePlayerComponent {
+     readonly nextEpisodeRequested = output<void>();
+     readonly upNextEpisodeSelected = output<unknown>();
+     readonly episodePanelSeasonSelected = output<string>();
+-    readonly episodePanelSeasonPrefetch = output<string>();
+     // « Sur la télé » in the player (Hugo, 1 Dec. 2026 at 14:09).
+     readonly castAvailable = input(false);
+     readonly castBusy = input(false);
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts
+index 8d303149..e1dae627 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts
+@@ -5,7 +5,6 @@ import { TranslateService } from '@ngx-translate/core';
+ import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
+ import {
+     XtreamApiService,
+-    XtreamKeptSheets,
+     XtreamStore,
+     XtreamUrlService,
+ } from '@iptvnator/portal/xtream/data-access';
+@@ -35,8 +34,6 @@ describe('createXtreamCardActions', () => {
+     const savePlaybackPositionOrThrow = jest.fn(async () => undefined);
+     const clearPlaybackPositionOrThrow = jest.fn(async () => undefined);
+     const getVodInfo = jest.fn();
+-    /** What the card's hover brought; undefined: nothing. */
+-    const answerJustAhead = jest.fn();
+     // The real rule: the row's own container, else nothing to build from.
+     const constructVodUrl = jest.fn(
+         (
+@@ -91,7 +88,6 @@ describe('createXtreamCardActions', () => {
+             savePlaybackPositionOrThrow,
+             clearPlaybackPositionOrThrow,
+             getVodInfo,
+-            answerJustAhead,
+             open,
+             writeText,
+         ])
+@@ -123,7 +119,6 @@ describe('createXtreamCardActions', () => {
+                     },
+                 },
+                 { provide: XtreamApiService, useValue: { getVodInfo } },
+-                { provide: XtreamKeptSheets, useValue: { answerJustAhead } },
+                 { provide: XtreamUrlService, useValue: { constructVodUrl } },
+                 { provide: MatSnackBar, useValue: { open } },
+                 {
+@@ -274,7 +269,7 @@ describe('createXtreamCardActions', () => {
+         expect(open).not.toHaveBeenCalled();
+     });
+ 
+-    it("copies the link the film's player opens: the row's own container, else the one its hovered card brought, else the provider's", async () => {
++    it("copies the link the film's player opens: the row's own container, else the provider's", async () => {
+         const actions = create();
+         await expect(
+             actions.copyLink({
+@@ -286,29 +281,9 @@ describe('createXtreamCardActions', () => {
+         expect(writeText).toHaveBeenLastCalledWith(
+             'http://host/movie/u/p/11.mkv'
+         );
+-        expect(answerJustAhead).not.toHaveBeenCalled();
+-
+-        // The account's rows keep no container: the card's hover asked the
+-        // provider for it, not asked twice (5-FILMS-COPIER-LIEN-DEJA-SU-F4).
+-        answerJustAhead.mockResolvedValueOnce(
+-            JSON.stringify({
+-                movie_data: { stream_id: 13, container_extension: 'avi' },
+-            })
+-        );
+-        await expect(
+-            actions.copyLink({ xtream_id: 13, title: 'Ronin' })
+-        ).resolves.toBe(true);
+-        expect(answerJustAhead).toHaveBeenLastCalledWith(
+-            'vod',
+-            'account-1',
+-            13
+-        );
+-        expect(writeText).toHaveBeenLastCalledWith(
+-            'http://host/movie/u/p/13.avi'
+-        );
+         expect(getVodInfo).not.toHaveBeenCalled();
+ 
+-        // No hover brought it: the provider says it.
++        // The account's rows keep no container: the provider says it.
+         getVodInfo.mockResolvedValue({
+             movie_data: { stream_id: 12, container_extension: 'mp4' },
+         });
+@@ -335,48 +310,6 @@ describe('createXtreamCardActions', () => {
+         );
+     });
+ 
+-    it('asks for the link as the menu opens, and nothing more at the click', async () => {
+-        const heat = { xtream_id: 12, title: 'Heat' };
+-        getVodInfo.mockResolvedValue({
+-            movie_data: { stream_id: 12, container_extension: 'mp4' },
+-        });
+-        const actions = create();
+-        actions.prepareLink?.(heat);
+-        await settle();
+-        expect(getVodInfo).toHaveBeenCalledTimes(1);
+-        await expect(actions.copyLink(heat)).resolves.toBe(true);
+-        expect(getVodInfo).toHaveBeenCalledTimes(1);
+-        expect(writeText).toHaveBeenLastCalledWith(
+-            'http://host/movie/u/p/12.mp4'
+-        );
+-
+-        // Another film, or this one in another account: asked for itself.
+-        await expect(actions.copyLink({ xtream_id: 13 })).resolves.toBe(false);
+-        expect(getVodInfo).toHaveBeenCalledTimes(2);
+-        playlist.update((account) => ({ ...account, id: 'account-2' }));
+-        await expect(actions.copyLink(heat)).resolves.toBe(true);
+-        expect(getVodInfo).toHaveBeenCalledTimes(3);
+-
+-        // It failed while the menu was open: the click asks again.
+-        getVodInfo.mockRejectedValueOnce(new Error('offline'));
+-        actions.prepareLink?.(heat);
+-        await settle();
+-        expect(getVodInfo).toHaveBeenCalledTimes(4);
+-        await expect(actions.copyLink(heat)).resolves.toBe(true);
+-        expect(getVodInfo).toHaveBeenCalledTimes(5);
+-
+-        // The row's own container, or a series: nothing to ask for.
+-        actions.prepareLink?.({
+-            xtream_id: 11,
+-            stream_id: 11,
+-            container_extension: 'mkv',
+-        });
+-        type.set('series');
+-        actions.prepareLink?.(heat);
+-        await settle();
+-        expect(getVodInfo).toHaveBeenCalledTimes(5);
+-    });
+-
+     it('says the copy failed when no link comes, and copies nothing', async () => {
+         getVodInfo.mockRejectedValue(new Error('offline'));
+         const actions = create();
+@@ -388,20 +321,6 @@ describe('createXtreamCardActions', () => {
+             movie_data: { stream_id: 99, container_extension: 'mp4' },
+         });
+         await expect(actions.copyLink({ xtream_id: 12 })).resolves.toBe(false);
+-        expect(getVodInfo).toHaveBeenCalledTimes(2);
+-        // Nor from what the card's hover brought.
+-        answerJustAhead.mockResolvedValueOnce(
+-            JSON.stringify({
+-                movie_data: { stream_id: 99, container_extension: 'mp4' },
+-            })
+-        );
+-        await expect(actions.copyLink({ xtream_id: 12 })).resolves.toBe(false);
+-        // The hover ran out of time: said at once, not asked for 30 s more.
+-        answerJustAhead.mockRejectedValueOnce(
+-            new Error('timeout of 30000ms exceeded')
+-        );
+-        await expect(actions.copyLink({ xtream_id: 12 })).resolves.toBe(false);
+-        expect(getVodInfo).toHaveBeenCalledTimes(2);
+         playlist.set(null);
+         await expect(
+             actions.copyLink({
+@@ -412,7 +331,7 @@ describe('createXtreamCardActions', () => {
+         ).resolves.toBe(false);
+ 
+         expect(writeText).not.toHaveBeenCalled();
+-        expect(open).toHaveBeenCalledTimes(5);
++        expect(open).toHaveBeenCalledTimes(3);
+         expect(open).toHaveBeenLastCalledWith(
+             'DOWNLOADS.URL_COPY_FAILED',
+             undefined,
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+index e0e9decd..f84bdb4f 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+@@ -12,7 +12,6 @@ import {
+ import {
+     XtreamApiService,
+     type XtreamCredentials,
+-    XtreamKeptSheets,
+     XtreamStore,
+     XtreamUrlService,
+     hiddenTitleNameOf,
+@@ -25,13 +24,6 @@ import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
+ const WATCHED_TOAST_MS = 5000;
+ const LINK_TOAST_MS = 3000;
+ 
+-/** A film's sheet asked for as the menu opened on its card. */
+-interface PreparedSheet {
+-    readonly id: number;
+-    readonly playlistId: string;
+-    readonly details: Promise<XtreamVodDetails>;
+-}
+-
+ /** A card's film id, as its progress and its star read it. */
+ function vodIdOf(item: Record<string, unknown>): number | null {
+     const id = Number(item['xtream_id'] ?? item['stream_id']);
+@@ -45,8 +37,7 @@ function vodIdOf(item: Record<string, unknown>): number | null {
+  * the same full-progress row, the same refresh of the cards);
+  * « Copier le lien du flux » copies the URL the film's player opens
+  * (`XtreamUrlService`, the provider's container when the account's rows keep
+- * none — the old one wrote `.mp4` for every film), asked for as the menu
+- * opens, unless the card's hover just brought it; « Télécharger » is only
++ * none — the old one wrote `.mp4` for every film); « Télécharger » is only
+  * said possible here, the page opens the film's own download. Called in the
+  * page's injection context, as the star is.
+  */
+@@ -57,7 +48,6 @@ export function createXtreamCardActions(
+     const playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
+     const api = inject(XtreamApiService);
+     const urls = inject(XtreamUrlService);
+-    const kept = inject(XtreamKeptSheets);
+     const downloads = inject(DownloadsService);
+     const snackBar = inject(MatSnackBar);
+     const translate = inject(TranslateService);
+@@ -124,40 +114,17 @@ export function createXtreamCardActions(
+             allowedOutputFormats: playlist.allowedOutputFormats,
+         };
+     };
+-    /**
+-     * The film's sheet: the answer its hovered card brought
+-     * (5-FILMS-COPIER-LIEN-DEJA-SU-F4), else asked of the provider.
+-     */
+-    const detailsOf = async (
+-        id: number,
+-        account: XtreamCredentials
+-    ): Promise<XtreamVodDetails> => {
+-        const playlistId = store.currentPlaylist()?.id;
+-        const known =
+-            playlistId && (await kept.answerJustAhead('vod', playlistId, id));
+-        return known
+-            ? (JSON.parse(known) as XtreamVodDetails)
+-            : api.getVodInfo(account, id);
+-    };
+-    /** The open menu's film: its link is ready by the click. */
+-    let prepared: PreparedSheet | null = null;
+-    const sheetOf = (id: number, account: XtreamCredentials) =>
+-        prepared?.id === id &&
+-        prepared.playlistId === store.currentPlaylist()?.id
+-            ? prepared.details
+-            : detailsOf(id, account);
+-    const ownLinkOf = (
+-        item: Record<string, unknown>,
+-        account: XtreamCredentials
+-    ) => urls.constructVodUrl(account, item as unknown as XtreamVodDetails);
+     const linkOf = async (
+         item: Record<string, unknown>,
+         id: number,
+         account: XtreamCredentials
+     ): Promise<string> => {
+-        const own = ownLinkOf(item, account);
++        const own = urls.constructVodUrl(
++            account,
++            item as unknown as XtreamVodDetails
++        );
+         if (own) return own;
+-        const details = await sheetOf(id, account);
++        const details = await api.getVodInfo(account, id);
+         // A provider answering for another film must not give its link.
+         if (Number(details?.movie_data?.stream_id) !== id) return '';
+         return urls.constructVodUrl(account, details);
+@@ -187,20 +154,6 @@ export function createXtreamCardActions(
+                 stillCurrent: () => store.currentPlaylist()?.id === playlistId,
+             });
+         },
+-        prepareLink: (item) => {
+-            prepared = null;
+-            const id = vodIdOf(item);
+-            const account = credentials();
+-            const playlistId = store.currentPlaylist()?.id;
+-            if (!supported() || id === null || !account || !playlistId) return;
+-            if (ownLinkOf(item, account)) return;
+-            const now = { id, playlistId, details: detailsOf(id, account) };
+-            prepared = now;
+-            // Failed before the click: forgotten, the click asks again.
+-            void now.details.catch(() => {
+-                if (prepared === now) prepared = null;
+-            });
+-        },
+         copyLink: async (item) => {
+             const id = vodIdOf(item);
+             const account = credentials();
+diff --git a/libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts b/libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts
+index 54df9610..58475d51 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts
+@@ -155,33 +155,6 @@ it('asks again a season that failed ahead, and asks nothing ahead while TMDB is
+     expect(fetch).toHaveBeenCalledTimes(2);
+ });
+ 
+-// 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: the click during the hover's request.
+-it('shares a season on its way with whoever asks for it, then asks again one that failed', async () => {
+-    let answer!: (response: Response) => void;
+-    const fetch = jest
+-        .spyOn(globalThis, 'fetch')
+-        .mockImplementationOnce(
+-            () => new Promise<Response>((resolve) => (answer = resolve))
+-        )
+-        .mockImplementation(async () => Response.json({ episodes: [] }));
+-    const client = new TmdbSeasonClient(
+-        runtime,
+-        new TmdbApiClient(),
+-        new TmdbMemoryCache()
+-    );
+-    const hovered = client.getSeason(7, 2);
+-    const clicked = client.getSeason(7, 2);
+-    const other = client.getSeason(7, 3);
+-    await new Promise((resolve) => setTimeout(resolve));
+-    expect(fetch).toHaveBeenCalledTimes(2);
+-    expect(await other).toEqual({ episodes: [] });
+-
+-    answer(new Response('', { status: 503 }));
+-    expect(await Promise.all([hovered, clicked])).toEqual([null, null]);
+-    expect(await client.getSeason(7, 2)).toEqual({ episodes: [] });
+-    expect(fetch).toHaveBeenCalledTimes(3);
+-});
+-
+ it.each(['Episode 1', 'Серия 2', 'Эпизод 3', 'S04E01', '1', ''])(
+     'recognizes a generic episode placeholder %s',
+     (title) => expect(isGenericEpisodeTitle(title)).toBe(true)
+diff --git a/libs/shared/tmdb/src/lib/tmdb-season-client.ts b/libs/shared/tmdb/src/lib/tmdb-season-client.ts
+index 0bbe9037..b1da7d29 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-season-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-season-client.ts
+@@ -22,11 +22,6 @@ export class TmdbSeasonClient {
+         string,
+         Promise<TmdbSeasonDetails | null>
+     >();
+-    /** The seasons being read or asked now, shared by whoever asks. */
+-    private readonly going = new Map<
+-        string,
+-        Promise<TmdbSeasonDetails | null>
+-    >();
+ 
+     constructor(
+         private readonly runtime: TmdbClientRuntime,
+@@ -96,26 +91,7 @@ export class TmdbSeasonClient {
+         }
+     }
+ 
+-    /**
+-     * 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: a season chosen while its
+-     * hover still asks for it takes that answer, never a second request.
+-     */
+-    private fetchSeason(
+-        tmdbId: number,
+-        seasonNumber: number,
+-        language: string
+-    ): Promise<TmdbSeasonDetails | null> {
+-        const key = aheadKey(tmdbId, seasonNumber, language);
+-        const going = this.going.get(key);
+-        if (going) return going;
+-        const asked = this.readSeason(tmdbId, seasonNumber, language).finally(
+-            () => this.going.delete(key)
+-        );
+-        this.going.set(key, asked);
+-        return asked;
+-    }
+-
+-    private async readSeason(
++    private async fetchSeason(
+         tmdbId: number,
+         seasonNumber: number,
+         language: string
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.html b/libs/ui/components/src/lib/season-container/season-container.component.html
+index eb946545..1948d79a 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.html
++++ b/libs/ui/components/src/lib/season-container/season-container.component.html
+@@ -54,7 +54,6 @@
+                 [watchedCounts]="watchedCounts()"
+                 [seasonLoadStates]="seasonLoadStates()"
+                 [playingSeasonKey]="playingSeasonKey()"
+-                (seasonPrefetch)="seasonPrefetch.emit($event)"
+                 (seasonSelected)="selectSeason($event)"
+                 (backToPlayingRequested)="scrollToPlayingEpisode()"
+             />
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.ts b/libs/ui/components/src/lib/season-container/season-container.component.ts
+index 9814801a..28eb71d5 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.component.ts
+@@ -181,8 +181,6 @@ export class SeasonContainerComponent implements OnInit {
+     readonly seriesPlaybackToggleRequested =
+         output<SeasonContainerSeriesPlaybackToggleRequest>();
+     readonly seasonSelected = output<string>();
+-    /** Another season rested on or pressed, before the click (its tabs'). */
+-    readonly seasonPrefetch = output<string>();
+     readonly viewMode = signal<EpisodeViewMode>('list');
+ 
+     readonly sortedSeasonKeys = computed(() =>
+diff --git a/libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts b/libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts
+index 725efe2b..4042a3f6 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts
+@@ -163,23 +163,6 @@ describe('SeasonContainerComponent season picker', () => {
+         expect(seasonImages()).toHaveLength(0);
+     });
+ 
+-    // 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4.
+-    it('tells its host a season pressed, before the click shows it', () => {
+-        const told = jest.fn();
+-        component.seasonPrefetch.subscribe(told);
+-        setRequiredInputs(seasonsOf(3));
+-        fixture.detectChanges();
+-
+-        chips()[2].dispatchEvent(
+-            Object.assign(new Event('pointerdown'), {
+-                button: 0,
+-                isPrimary: true,
+-            })
+-        );
+-        expect(told.mock.calls).toEqual([['3']]);
+-        expect(component.selectedSeason()).toBe('1');
+-    });
+-
+     it('keeps chips at four seasons and switches to the menu at five', () => {
+         setRequiredInputs(seasonsOf(4));
+         fixture.detectChanges();
+diff --git a/libs/ui/components/src/lib/season-container/season-tabs.component.html b/libs/ui/components/src/lib/season-container/season-tabs.component.html
+index 21977180..5f16809b 100644
+--- a/libs/ui/components/src/lib/season-container/season-tabs.component.html
++++ b/libs/ui/components/src/lib/season-container/season-tabs.component.html
+@@ -25,9 +25,6 @@
+                     class="season-tabs__menu-item"
+                     data-testid="season-menu-item"
+                     [appMenuItemRadio]="seasonKey === selectedSeason()"
+-                    appSheetPrefetch
+-                    [sheetPrefetchOff]="seasonKey === selectedSeason()"
+-                    (sheetPrefetch)="seasonPrefetch.emit(seasonKey)"
+                     (click)="selectSeason(seasonKey)"
+                 >
+                     <mat-icon appMenuItemRadioCheck svgIcon="check" />
+@@ -74,9 +71,6 @@
+                     [class.season-tabs__pill--active]="
+                         seasonKey === selectedSeason()
+                     "
+-                    appSheetPrefetch
+-                    [sheetPrefetchOff]="seasonKey === selectedSeason()"
+-                    (sheetPrefetch)="seasonPrefetch.emit(seasonKey)"
+                     (click)="selectSeason(seasonKey)"
+                     (keydown)="onTabKeydown($event, seasonKey)"
+                 >
+diff --git a/libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts b/libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts
+index 2c501126..31e18ecf 100644
+--- a/libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts
++++ b/libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts
+@@ -143,84 +143,6 @@ describe('Season tabs keyboard navigation', () => {
+     });
+ });
+ 
+-// 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: a season's names and images were
+-// asked for after the click only.
+-describe('A season told before the click', () => {
+-    beforeEach(() => jest.useFakeTimers());
+-    afterEach(() => jest.useRealTimers());
+-
+-    function render(seasonCount: number) {
+-        TestBed.configureTestingModule({
+-            imports: [TranslateModule.forRoot()],
+-        });
+-        const fixture = TestBed.createComponent(SeasonTabsComponent);
+-        fixture.componentRef.setInput(
+-            'seasonKeys',
+-            Array.from({ length: seasonCount }, (_, index) => `${index + 1}`)
+-        );
+-        fixture.componentRef.setInput('selectedSeason', '1');
+-        fixture.detectChanges();
+-        const told = jest.fn();
+-        const selected = jest.fn();
+-        fixture.componentInstance.seasonPrefetch.subscribe(told);
+-        fixture.componentInstance.seasonSelected.subscribe(selected);
+-        return { fixture, told, selected };
+-    }
+-    const press = (element: HTMLElement) =>
+-        element.dispatchEvent(
+-            Object.assign(new Event('pointerdown'), {
+-                button: 0,
+-                isPrimary: true,
+-            })
+-        );
+-
+-    it('tells a tab rested on for 0.15 s or pressed, never the season shown nor one only crossed', () => {
+-        const { fixture, told, selected } = render(3);
+-        const tabs = Array.from(
+-            fixture.nativeElement.querySelectorAll('[role="tab"]')
+-        ) as HTMLButtonElement[];
+-
+-        tabs[1].dispatchEvent(new Event('pointerenter'));
+-        jest.advanceTimersByTime(149);
+-        tabs[1].dispatchEvent(new Event('pointerleave'));
+-        tabs[0].dispatchEvent(new Event('pointerenter'));
+-        jest.advanceTimersByTime(1000);
+-        press(tabs[0]);
+-        expect(told).not.toHaveBeenCalled();
+-
+-        tabs[1].dispatchEvent(new Event('pointerenter'));
+-        jest.advanceTimersByTime(150);
+-        expect(told.mock.calls).toEqual([['2']]);
+-        press(tabs[2]);
+-        expect(told.mock.calls).toEqual([['2'], ['3']]);
+-        expect(selected).not.toHaveBeenCalled();
+-        fixture.destroy();
+-    });
+-
+-    it('tells a row of the menu too', () => {
+-        const { fixture, told, selected } = render(6);
+-        (
+-            fixture.nativeElement.querySelector(
+-                '[data-testid="season-dropdown"]'
+-            ) as HTMLButtonElement
+-        ).click();
+-        fixture.detectChanges();
+-        const rows = Array.from(
+-            document.querySelectorAll<HTMLButtonElement>(
+-                '[data-testid="season-menu-item"]'
+-            )
+-        );
+-        expect(rows).toHaveLength(6);
+-
+-        press(rows[0]);
+-        rows[4].dispatchEvent(new Event('pointerenter'));
+-        jest.advanceTimersByTime(150);
+-        expect(told.mock.calls).toEqual([['5']]);
+-        expect(selected).not.toHaveBeenCalled();
+-        fixture.destroy();
+-    });
+-});
+-
+ describe('The old series sheet’s seasons (`look="text"`)', () => {
+     function render(look: 'pills' | 'text' | null) {
+         TestBed.configureTestingModule({
+diff --git a/libs/ui/components/src/lib/season-container/season-tabs.component.ts b/libs/ui/components/src/lib/season-container/season-tabs.component.ts
+index a091e4d5..c7349d98 100644
+--- a/libs/ui/components/src/lib/season-container/season-tabs.component.ts
++++ b/libs/ui/components/src/lib/season-container/season-tabs.component.ts
+@@ -21,7 +21,6 @@ import {
+     MenuItemRadioCheckDirective,
+     MenuItemRadioDirective,
+ } from '../menu-item-radio/menu-item-radio.directive';
+-import { SheetPrefetchDirective } from '../sheet-prefetch/sheet-prefetch.directive';
+ import { phoneUpright } from './phone-upright';
+ 
+ /** Up to this many seasons the picker is a row of chips, beyond it a menu. */
+@@ -70,7 +69,6 @@ export interface SeasonTabsLine {
+         MatMenuModule,
+         MenuItemRadioCheckDirective,
+         MenuItemRadioDirective,
+-        SheetPrefetchDirective,
+         TranslateModule,
+     ],
+ })
+@@ -112,12 +110,6 @@ export class SeasonTabsComponent {
+     readonly look = input<'pills' | 'text'>('pills');
+ 
+     readonly seasonSelected = output<string>();
+-    /**
+-     * 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: another season rested on for
+-     * 0.15 s or pressed, before the click that chooses it; its host has its
+-     * names and images fetched.
+-     */
+-    readonly seasonPrefetch = output<string>();
+     readonly backToPlayingRequested = output<void>();
+ 
+     /**
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html
+index 1035aad8..47b3f45a 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html
+@@ -39,7 +39,6 @@
+                 [watchedCounts]="watchedCounts()"
+                 [seasonLoadStates]="seasonLoadStates()"
+                 [playingSeasonKey]="playingSeasonKey()"
+-                (seasonPrefetch)="seasonPrefetch.emit($event)"
+                 (seasonSelected)="onSeasonSelected($event)"
+                 (backToPlayingRequested)="backToPlaying()"
+             />
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
+index 9fb8768f..4a98cb54 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
+@@ -55,8 +55,6 @@ export class FullscreenEpisodePanelComponent {
+     readonly open = input(false);
+ 
+     readonly seasonSelected = output<string>();
+-    /** Another season rested on or pressed, before the click (its tabs'). */
+-    readonly seasonPrefetch = output<string>();
+     readonly episodeSelected = output<FullscreenEpisodePanelItem>();
+ 
+     /**
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts
+index 578b04b6..fecfe1d1 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts
+@@ -253,23 +253,9 @@ describe('PortalInlinePlayerComponent fullscreen episode panel host', () => {
+         ]);
+         expect(closeCalls).toBe(1);
+ 
+-        // 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: told pressed, then picked.
+-        const seasonsPressed: string[] = [];
+-        component.episodePanelSeasonPrefetch.subscribe((key) =>
+-            seasonsPressed.push(key)
+-        );
+-        const second = body.querySelectorAll(
+-            '.season-tabs__pill'
+-        )[1] as HTMLButtonElement;
+-        second.dispatchEvent(
+-            Object.assign(new Event('pointerdown'), {
+-                button: 0,
+-                isPrimary: true,
+-            })
+-        );
+-        expect(seasonsPressed).toEqual(['2']);
+-        expect(seasonsPicked).toEqual([]);
+-        second.click();
++        (
++            body.querySelectorAll('.season-tabs__pill')[1] as HTMLButtonElement
++        ).click();
+         expect(seasonsPicked).toEqual(['2']);
+     });
+ });
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
+index 268c72c7..76a155f4 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
+@@ -217,7 +217,6 @@
+     <app-fullscreen-episode-panel
+         [seasons]="episodePanel.seasons()"
+         [open]="open()"
+-        (seasonPrefetch)="episodePanelSeasonPrefetch.emit($event)"
+         (seasonSelected)="episodePanelSeasonSelected.emit($event)"
+         (episodeSelected)="onPanelEpisodeSelected($event, close)"
+     />
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+index 0df26a59..7af48ac7 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+@@ -399,8 +399,6 @@ export class PortalInlinePlayerComponent {
+     readonly upNextEpisodeSelected = output<UpNextRailItem>();
+     /** A season tab picked in the fullscreen episode panel (lazy load hook). */
+     readonly episodePanelSeasonSelected = output<string>();
+-    /** A season there rested on or pressed, before the click. */
+-    readonly episodePanelSeasonPrefetch = output<string>();
+ 
+     constructor() {
+         effect((onCleanup) => {
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html
+index 8e0f177d..38270f34 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html
+@@ -457,7 +457,7 @@
+                         type="button"
+                         [disabled]="action.disabled"
+                         [class.app-menu-item--danger]="action.destructive"
+-                        (click)="selectAction(card, action)"
++                        (click)="selectAction(card, action, $event)"
+                     >
+                         <mat-icon [svgIcon]="action.icon" />
+                         <span>{{ action.labelKey | translate }}</span>
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts
+index 6fe6ced8..6884835c 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts
+@@ -1,7 +1,5 @@
+ import { signal } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+-import { MatMenuTrigger } from '@angular/material/menu';
+-import { By } from '@angular/platform-browser';
+ import { provideRouter } from '@angular/router';
+ import { TranslateModule } from '@ngx-translate/core';
+ import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
+@@ -363,35 +361,6 @@ describe('DashboardRailComponent', () => {
+             expect(cards[1].classList).not.toContain('rail__card--has-actions');
+         });
+ 
+-        // 5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4
+-        it('closes the ⋮ at the click on one of its rows, its card still there', async () => {
+-            await renderCards([
+-                card({
+-                    contentType: 'series',
+-                    actions: [
+-                        {
+-                            id: 'mark-watched',
+-                            icon: 'delete',
+-                            labelKey: 'WORKSPACE.DASHBOARD.MARK_WATCHED',
+-                        },
+-                    ],
+-                }),
+-            ]);
+-            const chosen = jest.fn();
+-            renderedFixture?.componentInstance.actionSelected.subscribe(chosen);
+-            const trigger = renderedFixture?.debugElement
+-                .query(By.directive(MatMenuTrigger))
+-                .injector.get(MatMenuTrigger);
+-            trigger?.openMenu();
+-            renderedFixture?.detectChanges();
+-            expect(trigger?.menuOpen).toBe(true);
+-
+-            document.querySelector<HTMLElement>('.mat-mdc-menu-item')?.click();
+-
+-            expect(chosen).toHaveBeenCalledTimes(1);
+-            expect(trigger?.menuOpen).toBe(false);
+-        });
+-
+         // The old Aurora's "Continue watching" cards: wide, with a white
+         // "▶ Resume" pill shown on hover (its CSS) over the watched bar.
+         it('marks a resume rail and puts the resume pill on each card', async () => {
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
+index 055e3981..3e89d458 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
+@@ -580,13 +580,12 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+             : NO_QUALITIES;
+     }
+ 
+-    /**
+-     * A row of the ⋮. Its click goes on to the menu's panel, which closes on
+-     * it: stopped here, the menu stayed open until its card left, so for good
+-     * on a series marked watched, whose card goes on with the next episode
+-     * (5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4).
+-     */
+-    selectAction(card: DashboardRailCard, action: DashboardRailAction): void {
++    selectAction(
++        card: DashboardRailCard,
++        action: DashboardRailAction,
++        event: Event
++    ): void {
++        event.stopPropagation();
+         this.actionSelected.emit({ card, action });
+     }
+ 
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts
+index 8bf1644f..c95b17de 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts
+@@ -220,44 +220,22 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
+         }
+     });
+ 
+-    // 5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4: its card waited for the write,
+-    // then for the whole history read again.
+-    it.each([true, false])(
+-        'takes the one channel whose ⋮ was used off at once, held until its removal is over (saved: %s)',
+-        async (saved) => {
+-            const live = [recent(1, 'live'), recent(2, 'live')];
+-            const { component, data, snackBar } = build({
+-                history: live,
+-                continueWatching: [],
+-            });
+-            let over: () => void = () => undefined;
+-            data.removeGlobalRecentItem.mockReturnValue(
+-                new Promise<void>((resolve, reject) => {
+-                    over = () =>
+-                        saved ? resolve() : reject(new Error('disk full'));
+-                })
+-            );
+-            const card = component.recentLiveCards()[1];
+-
+-            component.onRecentLiveActionSelected({
+-                card,
+-                action: card.actions?.[0],
+-            } as DashboardRailActionSelection);
+-
+-            expect(data.holdGlobalRecentItems).toHaveBeenCalledWith([live[1]]);
+-            expect(data.removeGlobalRecentItem).toHaveBeenCalledTimes(1);
+-            expect(data.removeGlobalRecentItem).toHaveBeenCalledWith(live[1]);
+-            await flush();
+-            expect(data.releaseGlobalRecentItems).not.toHaveBeenCalled();
+-
+-            over();
+-            await flush();
+-            expect(data.releaseGlobalRecentItems).toHaveBeenCalledWith([
+-                live[1],
+-            ]);
+-            expect(snackBar.open).toHaveBeenCalledTimes(saved ? 0 : 1);
+-        }
+-    );
++    it('removes the one channel whose ⋮ was used', () => {
++        const live = [recent(1, 'live'), recent(2, 'live')];
++        const { component, data } = build({
++            history: live,
++            continueWatching: [],
++        });
++        const card = component.recentLiveCards()[1];
++
++        component.onRecentLiveActionSelected({
++            card,
++            action: card.actions?.[0],
++        } as DashboardRailActionSelection);
++
++        expect(data.removeGlobalRecentItem).toHaveBeenCalledTimes(1);
++        expect(data.removeGlobalRecentItem).toHaveBeenCalledWith(live[1]);
++    });
+ 
+     // The old Aurora's message after « Vider » (`accueil.md` 602-603, Hugo,
+     // 24 Nov 2026 at 13:31: « il n'y a pas de bouton « Annuler » comme dans
+@@ -537,9 +515,6 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
+         expect(
+             recommendations.keepAsSeeds.mock.invocationCallOrder[0]
+         ).toBeLessThan(data.removeGlobalRecentItem.mock.invocationCallOrder[0]);
+-        expect(
+-            recommendations.keepAsSeeds.mock.invocationCallOrder[0]
+-        ).toBeLessThan(data.holdGlobalRecentItems.mock.invocationCallOrder[0]);
+     });
+ 
+     it('keeps no seed when « En direct » is emptied: a channel seeds nothing', async () => {
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+index f21912f2..a6033bd3 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+@@ -489,7 +489,9 @@ export class WorkspaceDashboardRailsComponent {
+                 // Out of « Reprendre », still a seed of « Parce que vous
+                 // avez regardé… » (Hugo, 18 Nov 2026 at 02:23).
+                 this.recommendationsService.keepAsSeeds([item]);
+-                this.removeRecentCard(item);
++                this.runContinueWatchingMutation(() =>
++                    this.data.removeGlobalRecentItem(item)
++                );
+                 break;
+         }
+     }
+@@ -508,21 +510,8 @@ export class WorkspaceDashboardRailsComponent {
+         if (!item) {
+             return;
+         }
+-        this.removeRecentCard(item);
+-    }
+-
+-    /**
+-     * One title's ⋮: its card leaves at once, as « Tout retirer » empties
+-     * the row (5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4) — it waited for the
+-     * write, then for the whole history read again. A removal that cannot be
+-     * written gives it back, and says so.
+-     */
+-    private removeRecentCard(item: GlobalRecentItem): void {
+-        this.data.holdGlobalRecentItems([item]);
+         this.runContinueWatchingMutation(() =>
+-            this.data
+-                .removeGlobalRecentItem(item)
+-                .finally(() => this.data.releaseGlobalRecentItems([item]))
++            this.data.removeGlobalRecentItem(item)
+         );
+     }
+ 
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
+index 1092a32d..bec4cc3b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
+@@ -131,7 +131,7 @@
+                             | translate
+                     }}
+                 </p>
+-                @if (canCancel() || cancelling()) {
++                @if (canCancel()) {
+                     <button
+                         class="aurora-loading__cancel"
+                         type="button"
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
+index ea2d2834..4c9c365d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
+@@ -326,7 +326,7 @@ describe('AuroraLoadingScreenComponent', () => {
+         );
+     });
+ 
+-    it('offers to stop the sync only while it can be stopped, then says it is stopping', () => {
++    it('offers to stop the sync only while it can be stopped', () => {
+         render();
+         expect(el('.aurora-loading__cancel')).toBeNull();
+ 
+@@ -337,18 +337,6 @@ describe('AuroraLoadingScreenComponent', () => {
+         cancel.click();
+         expect(service.cancelXtreamImport).toHaveBeenCalledTimes(1);
+ 
+-        // The service's two answers to that click: no session to stop any
+-        // more, and one stopping (5-LANCEMENT-ARRET-DIT-AU-CLIC-F4: the row
+-        // went away without a word).
+-        service.canCancelXtreamImport.set(false);
+-        service.isCancellingXtreamImport.set(true);
+-        fixture.detectChanges();
+-        const stopping = el('.aurora-loading__cancel') as HTMLButtonElement;
+-        expect(stopping?.textContent?.trim()).toBe(
+-            'Arrêt de la synchronisation…'
+-        );
+-        expect(stopping?.disabled).toBe(true);
+-
+         service.isAuroraLoadingReady.set(true);
+         fixture.detectChanges();
+         expect(el('.aurora-loading__cancel')).toBeNull();

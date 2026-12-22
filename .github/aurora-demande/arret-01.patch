@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -1942,6 +1942,7 @@ export function withContent() {
+                     }
+ 
+                     activeImportAbortController?.abort();
++                    await xtreamApiService.cancelSession(activeImportSessionId);
+                     patchState(store, {
+                         isCancellingImport: true,
+                         contentInitBlockReason: 'cancelled',

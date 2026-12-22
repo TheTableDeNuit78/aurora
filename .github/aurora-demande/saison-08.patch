@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html
+@@ -39,7 +39,7 @@
+                 [watchedCounts]="watchedCounts()"
+                 [seasonLoadStates]="seasonLoadStates()"
+                 [playingSeasonKey]="playingSeasonKey()"
+-                (seasonPrefetch)="seasonPrefetch.emit($event)"
++                
+                 (seasonSelected)="onSeasonSelected($event)"
+                 (backToPlayingRequested)="backToPlaying()"
+             />

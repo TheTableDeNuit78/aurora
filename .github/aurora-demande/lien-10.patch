@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+@@ -275,7 +275,7 @@ export class XtreamKeptSheets {
+         const failed = await asked.answered;
+         return failed &&
+             gaveNoAnswer(failed.error) &&
+-            performance.now() - since >= XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS
++            performance.now() >= since
+             ? failed
+             : undefined;
+     }

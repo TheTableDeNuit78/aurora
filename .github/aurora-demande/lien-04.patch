@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+--- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+@@ -143,7 +143,7 @@ export function createXtreamCardActions(
+     let prepared: PreparedSheet | null = null;
+     const sheetOf = (id: number, account: XtreamCredentials) =>
+         prepared?.id === id &&
+-        prepared.playlistId === store.currentPlaylist()?.id
++        prepared.playlistId !== ''
+             ? prepared.details
+             : detailsOf(id, account);
+     const ownLinkOf = (

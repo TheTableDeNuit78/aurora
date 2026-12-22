@@ -1,0 +1,12 @@
+diff --git a/libs/shared/tmdb/src/lib/tmdb-season-client.ts b/libs/shared/tmdb/src/lib/tmdb-season-client.ts
+--- a/libs/shared/tmdb/src/lib/tmdb-season-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-season-client.ts
+@@ -107,7 +107,7 @@ export class TmdbSeasonClient {
+     ): Promise<TmdbSeasonDetails | null> {
+         const key = aheadKey(tmdbId, seasonNumber, language);
+         const going = this.going.get(key);
+-        if (going) return going;
++        
+         const asked = this.readSeason(tmdbId, seasonNumber, language).finally(
+             () => this.going.delete(key)
+         );
