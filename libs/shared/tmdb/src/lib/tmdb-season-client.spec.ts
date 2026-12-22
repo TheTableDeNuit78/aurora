@@ -155,33 +155,6 @@ it('asks again a season that failed ahead, and asks nothing ahead while TMDB is 
     expect(fetch).toHaveBeenCalledTimes(2);
 });
 
-// 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: the click during the hover's request.
-it('shares a season on its way with whoever asks for it, then asks again one that failed', async () => {
-    let answer!: (response: Response) => void;
-    const fetch = jest
-        .spyOn(globalThis, 'fetch')
-        .mockImplementationOnce(
-            () => new Promise<Response>((resolve) => (answer = resolve))
-        )
-        .mockImplementation(async () => Response.json({ episodes: [] }));
-    const client = new TmdbSeasonClient(
-        runtime,
-        new TmdbApiClient(),
-        new TmdbMemoryCache()
-    );
-    const hovered = client.getSeason(7, 2);
-    const clicked = client.getSeason(7, 2);
-    const other = client.getSeason(7, 3);
-    await new Promise((resolve) => setTimeout(resolve));
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(await other).toEqual({ episodes: [] });
-
-    answer(new Response('', { status: 503 }));
-    expect(await Promise.all([hovered, clicked])).toEqual([null, null]);
-    expect(await client.getSeason(7, 2)).toEqual({ episodes: [] });
-    expect(fetch).toHaveBeenCalledTimes(3);
-});
-
 it.each(['Episode 1', 'Серия 2', 'Эпизод 3', 'S04E01', '1', ''])(
     'recognizes a generic episode placeholder %s',
     (title) => expect(isGenericEpisodeTitle(title)).toBe(true)

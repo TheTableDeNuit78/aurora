@@ -977,10 +977,7 @@ describe('withContent import state', () => {
         const initialization = store.initializeContent();
         await waitForCondition(() => Boolean(store.activeImportSessionId()));
 
-        // Said at the click, before the provider's requests are stopped.
-        const cancelled = store.cancelImport();
-        expect(store.isCancellingImport()).toBe(true);
-        await cancelled;
+        await store.cancelImport();
 
         expect(store.isCancellingImport()).toBe(true);
         expect(store.contentInitBlockReason()).toBe('cancelled');

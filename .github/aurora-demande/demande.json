@@ -1,95 +1,27 @@
 {
- "source": "438fc96d5192bbabb65232579bef8d119f5735a9",
+ "source": "b847c4a50756f5987955b59f2db7a1615e530bfe",
  "lots": [
-  "f4",
-  "petits.json"
+  "f2",
+  "channel-initials.util.spec.ts",
+  "petits-faux-circulaire.spec.ts"
  ],
- "base": "8c41bd7456b7f66964b604dfb60aa5877f450785",
- "copie": "f4",
+ "base": "1c1c106ffb4be65d0e2ae8ee59d4a501edf8088b",
+ "copie": "f2",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts",
-   "libs/shared/interfaces/src/lib/vod-details-adapters.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details-hero.state.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details-presentation.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
+   "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts",
+   "libs/shared/m3u-utils/src/lib/petits-faux-circulaire.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "vu-fiche-carte-00",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts"
-    ],
-    "tombe": "does not touch the page after the route moved to another movie",
-    "dit": ""
-   },
-   {
-    "id": "vu-fiche-carte-01",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts"
-    ],
-    "tombe": "marks at the click, then reports a refused write and gives both rows back",
-    "dit": ""
-   },
-   {
-    "id": "vu-fiche-carte-02",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts"
-    ],
-    "tombe": "marks at the click, then reports a refused write and gives both rows back",
-    "dit": ""
-   },
-   {
-    "id": "vu-fiche-carte-03",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts"
-    ],
-    "tombe": "marks at the click, then reports a refused write and gives both rows back",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-playback-positions.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts"
+   "libs/shared/m3u-utils/src/lib/petits-faux-circulaire.spec.ts",
+   "libs/shared/m3u-utils/src/lib/petits-faux-range.ts",
+   "libs/shared/m3u-utils/src/lib/petits-faux-seul.ts",
+   "libs/shared/m3u-utils/src/lib/petits-faux-type.spec.ts",
+   "libs/shared/m3u-utils/src/lib/petits-faux-type.ts",
+   "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.html"
   ]
  }
 }

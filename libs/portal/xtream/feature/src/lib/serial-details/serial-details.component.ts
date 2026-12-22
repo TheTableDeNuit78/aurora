@@ -51,6 +51,7 @@ import {
     TmdbEnrichedCastMember,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
+import { askPlaceAhead } from '../account-full/ask-place-ahead';
 import { createSheetFavoriteTeller } from '../vod-details/sheet-favorite-told';
 import { createSerialDetailRetry } from '../vod-details/vod-details-retry';
 import { watchDetailFailure } from '../detail-failure-watch';
@@ -235,6 +236,10 @@ export class SerialDetailsComponent implements OnDestroy {
 
     constructor() {
         this.playback.bind({ selectedItem: this.selectedItem });
+        askPlaceAhead({
+            playlist: this.xtreamStore.currentPlaylist,
+            startable: computed(() => !!this.quickStartAction()),
+        });
         this.similar.bind({
             selectedItem: this.selectedItem,
             leaveOut: this.creator.bind({ selectedItem: this.selectedItem }),
@@ -315,14 +320,6 @@ export class SerialDetailsComponent implements OnDestroy {
     openActor(member: TmdbEnrichedCastMember): void {
         // A5: the actor page keeps this series behind it (« D'où tu viens »).
         this.navigation.openActor(member, this.tmdbMatch()?.tmdbId);
-    }
-
-    prefetchActor(member: TmdbEnrichedCastMember): void {
-        this.navigation.prefetchActor(member);
-    }
-
-    prefetchSeason(seasonKey: string): void {
-        this.seasons.prepare(seasonKey);
     }
 
     onSeasonSelected(seasonKey: string): void {
