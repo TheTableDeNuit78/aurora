@@ -35,9 +35,9 @@ import {
     CollectionContentType,
     CollectionScope,
     getOpenLiveCollectionItemState,
-    injectListSearchTerm,
     LiveLayoutSidebarStateService,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
+    queryParamSignal,
     routeParamSignal,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
@@ -64,6 +64,7 @@ import { createFavoritesSortState } from './unified-collection-favorites-sort';
 import { frenchOnlyCollectionItems } from './unified-collection-french-only';
 import {
     CollectionViewStateHistory,
+    pushOpenCollectionDetailState,
     setupCollectionViewStateSync,
 } from './unified-collection-history';
 import {
@@ -137,7 +138,9 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly translate = inject(TranslateService);
     private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
     readonly detailTemplate = contentChild(UnifiedCollectionDetailDirective);
-    readonly workspaceSearchTerm = injectListSearchTerm(this.route);
+    readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
+        (value ?? '').trim()
+    );
     /**
      * Favourites' own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2,
      * oui »): while the bar's magnifier looks through the whole account,
@@ -372,7 +375,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         this.viewStateSync.commitCurrent();
 
         if (this.detailState.canOpen(item)) {
-            this.detailState.openOverList(item);
+            pushOpenCollectionDetailState(item);
+            this.detailState.open(item);
             return;
         }
 

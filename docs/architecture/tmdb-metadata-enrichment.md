@@ -453,10 +453,24 @@ While the search runs, `TmdbMetadataClient` already asks the page of the number
 the title's card has (`cardTitle:` row, `askCardMatchAhead`), a film's too; the
 search alone decides what the sheet shows, and two askers of one page share one
 answer. As soon as a show's number is known (that card's, the search's or the
-user's choice, never the provider's own), `onShowMatched` has its first season
-asked too (`TmdbSeasonClient.askAhead`); the next `getSeason` takes that answer
-once, and asks again if it had failed. A season's missing text is still filled
-by `getSeason`, once the show's original language is known.
+user's choice, never the provider's own), `onShowMatched` has the season its
+sheet opens on asked too (`TmdbSeasonClient.askAhead`); the next `getSeason`
+takes that answer once, and asks again if it had failed. A season's missing text
+is still filled by `getSeason`, once the show's original language is known.
+
+That season is the season container's own choice, not the provider's first: both
+read `season-auto-select.util.ts` (`@iptvnator/portal/shared/util`), the sheet
+through `resolveAutoSelectedSeason`, what is asked ahead — at the opening and at
+the hover (`XtreamSheetPrefetch`) — through `openingSeasonKey`, from the rows of
+`XtreamStore.seriesRowsAhead` (in memory for the open playlist, else one local
+read).
+
+A season chosen later is enriched before its click too: its tab, or its row of
+the season menu, rested on for 0.15 s or pressed (`seasonPrefetch`, on the sheet
+and in the fullscreen episode panel) runs the same enrichment
+(`SerialDetailsSeasonsService.prepare`), so the click draws the season whole.
+`TmdbSeasonClient` shares a season on its way: the click takes the hover's
+request. Stalker does not listen to `seasonPrefetch`.
 
 Season enrichment re-fires from the serial detail view after every
 selection write, so its own write is convergent: a repeat cache-served run

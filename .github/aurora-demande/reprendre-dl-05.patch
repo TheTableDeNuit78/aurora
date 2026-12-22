@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-download-presenter.ts b/libs/ui/components/src/lib/season-container/season-download-presenter.ts
+--- a/libs/ui/components/src/lib/season-container/season-download-presenter.ts
++++ b/libs/ui/components/src/lib/season-container/season-download-presenter.ts
+@@ -377,7 +377,7 @@ export class SeasonDownloadPresenter {
+         }
+         if (download?.status === 'paused') {
+             // Pressed: on its way, before the engine has answered.
+-            return this.downloadsService.isResuming(download.id)
++            return this.downloadsService.isResuming(-download.id)
+                 ? EPISODE_DOWNLOAD_STATES.pending
+                 : EPISODE_DOWNLOAD_STATES.resume;
+         }

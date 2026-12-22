@@ -162,16 +162,6 @@ describe('M3uLiveTilesComponent', () => {
             'name-asc'
         );
 
-        // 5-M3U-CHAQUE-LETTRE-F8: the tiles follow each letter, so a letter
-        // filters the sorted channels and never sorts them again.
-        fixture.componentRef.setInput('searchTerm', 't');
-        const sort = jest.spyOn(Array.prototype, 'sort');
-        const found = names(fixture.componentInstance.rows());
-        const sorts = sort.mock.calls.length;
-        sort.mockRestore();
-        expect(found).toEqual(['Arte', 'TF1']);
-        expect(sorts).toBe(0);
-
         fixture.componentRef.setInput('searchTerm', ' ÂRT ');
         fixture.detectChanges();
         expect(names(page().rows())).toEqual(['Arte']);

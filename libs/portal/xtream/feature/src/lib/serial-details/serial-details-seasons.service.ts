@@ -92,6 +92,23 @@ export class SerialDetailsSeasonsService {
         this.bindings.set(bindings);
     }
 
+    /**
+     * 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: a season rested on or pressed
+     * is enriched before the click, so its list is drawn whole at once and
+     * never as skeletons. Nothing before the show's TMDB number is known (the
+     * season would count as settled, bare), nor for a season already drawn
+     * whole. The click asks as it always did: it takes the answer on its way,
+     * or asks again after a failure.
+     */
+    prepare(seasonKey: string): void {
+        if (
+            this.selectedItem()?.info?.tmdb_id &&
+            this.xtreamStore.isTmdbEpisodeMetadataPending(seasonKey)
+        ) {
+            this.xtreamStore.enrichSelectedSerialSeason(seasonKey);
+        }
+    }
+
     select(seasonKey: string): void {
         // The enrichment call itself runs from the constructor effect keyed
         // on (tmdb_id, selectedSeasonKey) — see the race note there.

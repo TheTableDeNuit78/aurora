@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/downloads.service.ts b/libs/services/src/lib/downloads.service.ts
+--- a/libs/services/src/lib/downloads.service.ts
++++ b/libs/services/src/lib/downloads.service.ts
+@@ -226,7 +226,7 @@ export class DownloadsService implements OnDestroy {
+             this.resumingIds.update((ids) =>
+                 ids.filter((id) => id !== downloadId)
+             );
+-        if (result.success) void this.loadDownloads().then(answered);
++        if (result.success) answered();
+         else answered();
+         return result;
+     }

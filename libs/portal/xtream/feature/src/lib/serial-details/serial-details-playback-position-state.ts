@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import {
     stampPlaybackPositionNow,
     type SeriesResumeTarget,
@@ -15,17 +15,80 @@ interface ResumeEpisodeRequest {
     target: SeriesResumeTarget;
 }
 
-export class SerialDetailsPlaybackPositionState {
-    readonly positions = signal<Map<number, PlaybackPositionData>>(new Map());
+/** What a click on « vu » shows for an episode until it is written. */
+interface ClickedRow {
+    readonly row: PlaybackPositionData | null;
+    /** The clicks on it still being written. */
+    readonly clicks: number;
+}
 
+export class SerialDetailsPlaybackPositionState {
+    /** The rows as read, written, or last said by the player. */
+    private readonly saved = signal<Map<number, PlaybackPositionData>>(
+        new Map()
+    );
+    /** The rows clicked, over the saved ones whatever is read meanwhile. */
+    private readonly clicked = signal<ReadonlyMap<number, ClickedRow>>(
+        new Map()
+    );
+    readonly positions = computed(() => {
+        const clicked = this.clicked();
+        if (clicked.size === 0) return this.saved();
+        const shown = new Map(this.saved());
+        for (const [id, { row }] of clicked) {
+            if (row) shown.set(id, row);
+            else shown.delete(id);
+        }
+        return shown;
+    });
+
+    /** The series shown: a click of an earlier one ends without effect. */
+    private visit = 0;
     private loadRequestId = 0;
     private readonly loadedKey = signal<string | null>(null);
     private readonly consumedResumeKey = signal<string | null>(null);
 
     reset(): void {
         this.loadRequestId++;
-        this.positions.set(new Map());
+        this.visit++;
+        this.saved.set(new Map());
+        this.clicked.set(new Map());
         this.loadedKey.set(null);
+    }
+
+    /**
+     * Shows the rows of a click at once, before they are written
+     * (5-VU-AU-CLIC-F4); null shows none. What it gives back ends the
+     * click, written or refused: the saved rows show again, unless a later
+     * click still holds them.
+     */
+    click(
+        rows: Iterable<readonly [number, PlaybackPositionData | null]>
+    ): () => void {
+        const visit = this.visit;
+        const ids: number[] = [];
+        const clicked = new Map(this.clicked());
+        for (const [id, row] of rows) {
+            ids.push(id);
+            clicked.set(id, {
+                row: row && stampPlaybackPositionNow(row),
+                clicks: (clicked.get(id)?.clicks ?? 0) + 1,
+            });
+        }
+        this.clicked.set(clicked);
+        return () => {
+            if (visit !== this.visit) return;
+            const left = new Map(this.clicked());
+            for (const id of ids) {
+                const held = left.get(id);
+                if (held && held.clicks > 1) {
+                    left.set(id, { ...held, clicks: held.clicks - 1 });
+                } else {
+                    left.delete(id);
+                }
+            }
+            this.clicked.set(left);
+        };
     }
 
     async load(
@@ -52,7 +115,7 @@ export class SerialDetailsPlaybackPositionState {
             return;
         }
 
-        this.positions.set(
+        this.saved.set(
             new Map(
                 positions.map((position) => [
                     position.contentXtreamId,
@@ -118,12 +181,12 @@ export class SerialDetailsPlaybackPositionState {
     }
 
     update(position: PlaybackPositionData): void {
-        const updated = new Map(this.positions());
+        const updated = new Map(this.saved());
         updated.set(
             position.contentXtreamId,
             stampPlaybackPositionNow(position)
         );
-        this.positions.set(updated);
+        this.saved.set(updated);
     }
 
     /**
@@ -148,31 +211,31 @@ export class SerialDetailsPlaybackPositionState {
         if (positions.length === 0) {
             return;
         }
-        const updated = new Map(this.positions());
+        const updated = new Map(this.saved());
         for (const position of positions) {
             updated.set(
                 position.contentXtreamId,
                 stampPlaybackPositionNow(position)
             );
         }
-        this.positions.set(updated);
+        this.saved.set(updated);
     }
 
     remove(contentXtreamId: number): void {
-        const updated = new Map(this.positions());
+        const updated = new Map(this.saved());
         updated.delete(contentXtreamId);
-        this.positions.set(updated);
+        this.saved.set(updated);
     }
 
     removeMany(contentXtreamIds: number[]): void {
         if (contentXtreamIds.length === 0) {
             return;
         }
-        const updated = new Map(this.positions());
+        const updated = new Map(this.saved());
         for (const contentXtreamId of contentXtreamIds) {
             updated.delete(contentXtreamId);
         }
-        this.positions.set(updated);
+        this.saved.set(updated);
     }
 
     private createKey(playlistId: string, seriesXtreamId: number): string {

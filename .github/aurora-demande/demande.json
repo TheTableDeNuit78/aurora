@@ -1,90 +1,158 @@
 {
- "source": "3f39a91fa281b57f9f9f09eef4c0f532ced722b0",
+ "source": "1eb0d68e78b10074543165803da0914ef4c07faf",
  "lots": [
-  "f8",
-  "lettres.json"
+  "f4",
+  "petits.json"
  ],
- "base": "5e8569cb55e764d6234ead40c6ac10342c69b45f",
- "copie": "f8",
+ "base": "8413b7b66aef25de0a10690740c800296b7eb30b",
+ "copie": "f4",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/fullscreen-channel-list/m3u-fullscreen-channel-list.component.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.move.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager.order.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager.viewmodel.spec.ts",
    "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts"
+   "libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.spec.ts",
+   "libs/portal/shared/util/src/lib/detail/season-title.spec.ts",
+   "libs/portal/shared/util/src/lib/season-auto-select.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-descriptions.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-posters.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/shared/interfaces/src/lib/season-marker.util.spec.ts",
+   "libs/shared/interfaces/src/lib/vod-details-adapters.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container-look.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-search.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.meta-state.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.progress-colour.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-watch.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.series-watch.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-description.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-watch-toggle.util.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-hero.state.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-presentation.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "lettres-1",
+    "id": "reprendre-dl-00",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+     "libs/services/src/lib/downloads.service.spec.ts"
     ],
-    "tombe": "filters its rows at each letter of its field, before the address has it",
-    "dit": "Téléchargements lit de nouveau le mot dans l’adresse"
+    "tombe": "shows a download resumed from the click, paused again when refused, its true status kept",
+    "dit": ""
    },
    {
-    "id": "lettres-2",
+    "id": "reprendre-dl-01",
     "specs": [
-     "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts"
+     "libs/services/src/lib/downloads.service.spec.ts"
     ],
-    "tombe": "follows the bar at each letter, a host-supplied search term first",
-    "dit": "la colonne M3U lit de nouveau le mot dans l’adresse"
+    "tombe": "shows a download resumed from the click, paused again when refused, its true status kept",
+    "dit": ""
    },
    {
-    "id": "lettres-3",
+    "id": "reprendre-dl-02",
     "specs": [
-     "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts"
+     "libs/services/src/lib/downloads.service.spec.ts"
     ],
-    "tombe": "follows the bar at each letter, a host-supplied search term first",
-    "dit": "la barre passe avant le champ du plein écran"
+    "tombe": "shows a download resumed from the click, paused again when refused, its true status kept",
+    "dit": ""
    },
    {
-    "id": "lettres-4",
+    "id": "reprendre-dl-03",
     "specs": [
-     "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts"
+     "libs/services/src/lib/downloads.service.spec.ts"
     ],
-    "tombe": "hands the tiles the bar’s search, each letter as it is typed",
-    "dit": "les tuiles M3U lisent de nouveau le mot dans l’adresse"
+    "tombe": "shows a download resumed from the click, paused again when refused, its true status kept",
+    "dit": ""
    },
    {
-    "id": "lettres-5",
+    "id": "reprendre-dl-04",
     "specs": [
-     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts"
     ],
-    "tombe": "sorts all channels by playlist order, name ascending, and name descending",
-    "dit": "la liste M3U se retrie à chaque lettre"
+    "tombe": "names a film waiting its turn « Dans la file », not one downloading",
+    "dit": ""
    },
    {
-    "id": "lettres-6",
+    "id": "reprendre-dl-05",
     "specs": [
-     "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts"
+     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
     ],
-    "tombe": "follows the bar’s search, accents and capitals aside, and the list’s sort",
-    "dit": "les tuiles M3U se retrient à chaque lettre"
+    "tombe": "resumes by managed row id and plays the coordinate-matched local file",
+    "dit": ""
+   },
+   {
+    "id": "reprendre-dl-06",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts"
+    ],
+    "tombe": "says a failure, and a film already queued is no failure",
+    "dit": ""
+   },
+   {
+    "id": "reprendre-dl-07",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
+    ],
+    "tombe": "resumes by managed row id and plays the coordinate-matched local file",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb.operations.ts",
-   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.ts",
-   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/services/src/lib/downloads.service.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-download-presenter.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts"
   ]
  }
 }

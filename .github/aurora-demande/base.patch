@@ -1,613 +1,384 @@
-diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
-index ad647329..94ded9e3 100644
---- a/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
-@@ -1,6 +1,4 @@
- import type { TmdbCacheEntry } from '@iptvnator/shared/interfaces';
--import type { SQL } from 'drizzle-orm';
--import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
- import type { AppDatabase } from '../database.types';
- import {
-     clearTmdbMetadata,
-@@ -116,23 +114,17 @@ describe('tmdb.operations', () => {
- describe('tmdb cache maintenance', () => {
-     function createStatsDb(rows: unknown[]) {
-         const all = jest.fn().mockResolvedValue(rows);
--        const run = jest.fn().mockResolvedValue({ changes: rows.length });
-+        const run = jest.fn().mockResolvedValue(undefined);
-         return { db: { all, run } as unknown as AppDatabase, all, run };
-     }
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
+index e77225db..196847fd 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
+@@ -977,10 +977,7 @@ describe('withContent import state', () => {
+         const initialization = store.initializeContent();
+         await waitForCondition(() => Boolean(store.activeImportSessionId()));
  
-     it('reports entry count and payload bytes', async () => {
--        const { db, all } = createStatsDb([{ entries: 42, bytes: 123456 }]);
-+        const { db } = createStatsDb([{ entries: 42, bytes: 123456 }]);
+-        // Said at the click, before the provider's requests are stopped.
+-        const cancelled = store.cancelImport();
+-        expect(store.isCancellingImport()).toBe(true);
+-        await cancelled;
++        await store.cancelImport();
  
-         await expect(getTmdbCacheStats(db)).resolves.toEqual({
-             entries: 42,
-             bytes: 123456,
-         });
--        // 5-GESTES-F1: sized without loading 155,000 payloads. A cast, or
--        // LENGTH() on a blob, would hold the worker again.
--        const [query] = all.mock.calls[0] as [SQL];
--        const text = new SQLiteSyncDialect().sqlToQuery(query).sql;
--        expect(text).toContain('SUM(OCTET_LENGTH(payload))');
--        expect(text).not.toMatch(/CAST/i);
-     });
- 
-     it('reports zeroes for an empty table', async () => {
-@@ -154,15 +146,13 @@ describe('tmdb cache maintenance', () => {
-         });
-     });
- 
--    it('deletes every row and reports how many there were, sizing none first', async () => {
--        const { db, run, all } = createStatsDb([]);
--        run.mockResolvedValueOnce({ changes: 7 });
-+    it('deletes every row and reports how many there were', async () => {
-+        const { db, run } = createStatsDb([{ entries: 7, bytes: 900 }]);
- 
-         await expect(clearTmdbMetadata(db)).resolves.toEqual({
-             success: true,
-             deleted: 7,
-         });
-         expect(run).toHaveBeenCalledTimes(1);
--        expect(all).not.toHaveBeenCalled();
-     });
- });
-diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
-index 512707e0..ae0a37c4 100644
---- a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
-@@ -73,10 +73,8 @@ export async function setTmdbMetadata(
- }
- 
- /**
-- * Row count and payload size for the settings panel. `OCTET_LENGTH()` gives
-- * bytes (`LENGTH()` on TEXT counts characters) without loading the payload:
-- * a cast to BLOB read each of them in full, and the worker, which serves one
-- * request at a time, was held meanwhile (5-GESTES-F1).
-+ * Row count and payload size for the settings panel. `LENGTH()` on TEXT
-+ * counts CHARACTERS, so the cast to BLOB is what makes this bytes.
-  * Negative-match rows have a NULL payload; SUM skips them.
-  */
- export async function getTmdbCacheStats(
-@@ -85,7 +83,7 @@ export async function getTmdbCacheStats(
-     const rows = (await db.all(sql`
-         SELECT
-             COUNT(*) AS entries,
--            COALESCE(SUM(OCTET_LENGTH(payload)), 0) AS bytes
-+            COALESCE(SUM(LENGTH(CAST(payload AS BLOB))), 0) AS bytes
-         FROM tmdb_metadata
-     `)) as { entries: number; bytes: number }[];
- 
-@@ -103,6 +101,7 @@ export async function getTmdbCacheStats(
- export async function clearTmdbMetadata(
-     db: AppDatabase
- ): Promise<{ success: boolean; deleted: number }> {
--    const { changes } = await db.run(sql`DELETE FROM tmdb_metadata`);
--    return { success: true, deleted: changes };
-+    const { entries } = await getTmdbCacheStats(db);
-+    await db.run(sql`DELETE FROM tmdb_metadata`);
-+    return { success: true, deleted: entries };
- }
-diff --git a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts
-index f8f4616f..98266f9e 100644
---- a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts
-@@ -162,16 +162,6 @@ describe('M3uLiveTilesComponent', () => {
-             'name-asc'
-         );
- 
--        // 5-M3U-CHAQUE-LETTRE-F8: the tiles follow each letter, so a letter
--        // filters the sorted channels and never sorts them again.
--        fixture.componentRef.setInput('searchTerm', 't');
--        const sort = jest.spyOn(Array.prototype, 'sort');
--        const found = names(fixture.componentInstance.rows());
--        const sorts = sort.mock.calls.length;
--        sort.mockRestore();
--        expect(found).toEqual(['Arte', 'TF1']);
--        expect(sorts).toBe(0);
--
-         fixture.componentRef.setInput('searchTerm', ' ÂRT ');
-         fixture.detectChanges();
-         expect(names(page().rows())).toEqual(['Arte']);
-diff --git a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts
-index c180595f..22b1441a 100644
---- a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts
-@@ -136,24 +136,20 @@ export class M3uLiveTilesComponent {
-                       !isForeignLanguageItem(channel.group?.title, channel.name)
-               );
-     });
--    /** Sorted once: a letter searched only filters, the order kept. */
--    private readonly sorted = computed(() =>
--        sortPlaylistChannelItems(
--            this.shown(),
--            this.sort().mode(),
--            (channel) => channel.name
--        )
--    );
-     readonly rows = computed(() => {
-         const term = foldSearchText(this.searchTerm().trim());
--        const sorted = this.sorted();
-+        const shown = this.shown();
-         // A group found by its own name keeps all its channels, as in the list.
-         const whole = foldSearchText(this.group() ?? '').includes(term);
--        return whole
--            ? sorted
--            : sorted.filter((channel) =>
--                  foldSearchText(channel.name ?? '').includes(term)
--              );
-+        return sortPlaylistChannelItems(
-+            !whole
-+                ? shown.filter((channel) =>
-+                      foldSearchText(channel.name ?? '').includes(term)
-+                  )
-+                : shown,
-+            this.sort().mode(),
-+            (channel) => channel.name
-+        );
-     });
-     readonly waiting = computed(
-         () => this.loading() && this.shown().length === 0
-diff --git a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts
-index 7d159862..4be71864 100644
---- a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts
-@@ -26,7 +26,6 @@ import {
- import { EpgService } from '@iptvnator/epg/data-access';
- import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
- import {
--    CATALOG_LIST_SEARCH,
-     LiveLayoutSidebarStateService,
-     liveSidebarStateStorageKey,
- } from '@iptvnator/portal/shared/util';
-@@ -84,8 +83,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
-         id: 'playlist-1',
-         view: 'all',
-     });
--    /** What is typed in the bar, the address not written yet. */
--    const typed = signal('');
-+    const queryParams$ = new BehaviorSubject<Record<string, string>>({});
-     const channels$ = new BehaviorSubject<Channel[]>([]);
-     const activeChannel$ = new BehaviorSubject<Channel | null>(null);
-     const currentEpgProgram$ = new BehaviorSubject<EpgProgram | null>(null);
-@@ -158,7 +156,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
-         channels.set([]);
-         channels$.next([]);
-         channelsLoading.set(false);
--        typed.set('');
-+        queryParams$.next({});
-         routeParams$.next({ id: playlistId(), view: 'all' });
- 
-         await TestBed.configureTestingModule({
-@@ -168,7 +166,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
-                     provide: ActivatedRoute,
-                     useValue: {
-                         params: routeParams$.asObservable(),
--                        queryParams: of({}),
-+                        queryParams: queryParams$.asObservable(),
-                         snapshot: {
-                             queryParams: {},
-                         },
-@@ -183,10 +181,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
+         expect(store.isCancellingImport()).toBe(true);
+         expect(store.contentInitBlockReason()).toBe('cancelled');
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
+index 5547a096..220d4b4d 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
+@@ -64,10 +64,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
+                         isPaused: () => false,
+                         getDownloadByContent: () => rows()[0],
+                         startDownload,
+-                        resumeDownloadByContent: jest
+-                            .fn()
+-                            .mockResolvedValueOnce({ success: true })
+-                            .mockResolvedValue({ success: false }),
                      },
                  },
-                 { provide: Store, useValue: storeMock },
--                {
--                    provide: CATALOG_LIST_SEARCH,
--                    useValue: { query: typed, input: jest.fn() },
--                },
-                 translateServiceProvider,
                  {
-                     provide: Overlay,
-@@ -496,16 +490,11 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
-             expect(sidebarState.withoutList()).toBeNull();
+@@ -97,7 +93,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
+                 MOVIE_ALREADY_QUEUED: 'Déjà dans la file',
+                 MOVIE_QUEUE_FAILED:
+                     'Le film n’a pas pu être ajouté aux téléchargements.',
+-                ACTION_FAILED: 'Échec de l’action',
+             },
          });
+         translate.use('fr');
+@@ -143,16 +138,11 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
+         await service.start(film);
+         await service.start(film);
+         await service.start(film);
+-        // « Reprendre »: one taken says nothing, the next is refused.
+-        await service.resumePaused();
+-        expect(open).toHaveBeenCalledTimes(3);
+-        await service.resumePaused();
  
--        // The cause held here (5-M3U-CHAQUE-LETTRE-F8): the tiles read `q`,
--        // which the shell writes 0.3 s after the last letter.
--        it('hands the tiles the bar’s search, each letter as it is typed', () => {
-+        it('hands the tiles the bar’s search', () => {
-             fixture.detectChanges();
-             expect(tiles()?.searchTerm()).toBe('');
- 
--            typed.set('n');
--            fixture.detectChanges();
--            expect(tiles()?.searchTerm()).toBe('n');
--            typed.set('news ');
-+            queryParams$.next({ q: 'news' });
-             fixture.detectChanges();
-             expect(tiles()?.searchTerm()).toBe('news');
-         });
-diff --git a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
-index 4dc0191e..b4be9190 100644
---- a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
-@@ -77,7 +77,6 @@ import {
-     take,
- } from 'rxjs';
- import {
--    CATALOG_LIST_SEARCH,
-     getAdjacentChannelItem,
-     getChannelItemByNumber,
-     isTypingInInput,
-@@ -616,12 +615,13 @@ export class VideoPlayerComponent
-             this.channelsLoading() ||
-             (this.activeView() === 'groups' && !this.groupTold())
-     );
--    private readonly listSearch = inject(CATALOG_LIST_SEARCH);
--    /**
--     * The bar's search, which filters the tiles as it does the list: each
--     * letter as it is typed, the address has it 0.3 s after the last one.
--     */
--    readonly barSearch = computed(() => this.listSearch?.query().trim() ?? '');
-+    /** The bar's search, which filters the tiles as it does the list. */
-+    readonly barSearch = toSignal(
-+        this.activatedRoute.queryParams.pipe(
-+            map((params): string => params['q'] ?? '')
-+        ),
-+        { initialValue: '' }
-+    );
- 
-     playTile(channel: Channel): void {
-         this.store.dispatch(createM3uChannelPlaybackRequest(channel));
-diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
-index a7201f06..8364c495 100644
---- a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
-+++ b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
-@@ -24,8 +24,6 @@ import {
-     PlaylistsService,
- } from '@iptvnator/services';
- import {
--    CATALOG_LIST_SEARCH,
--    type CatalogListSearch,
-     PORTAL_SHELL_ACTIONS,
-     PortalCollectionContextService,
- } from '@iptvnator/portal/shared/util';
-@@ -135,13 +133,10 @@ describe('DownloadsComponent', () => {
-     };
-     let snackBar: { open: jest.Mock };
-     let matDialog: { open: jest.Mock };
--    /** What the shell lends a page built after it is set; none by default. */
--    let listSearch: CatalogListSearch | null;
- 
-     const success = async () => ({ success: true });
- 
-     beforeEach(async () => {
--        listSearch = null;
-         downloads = signal<DownloadItem[]>([]);
-         throughputSnapshot = signal<ThroughputPanelData>({
-             rate: 0,
-@@ -294,10 +289,6 @@ describe('DownloadsComponent', () => {
-                             useValue: navigation,
-                         },
-                         { provide: MatDialog, useValue: matDialog },
--                        {
--                            provide: CATALOG_LIST_SEARCH,
--                            useFactory: () => listSearch,
--                        },
-                         DownloadManagerActionsService,
-                     ],
-                 },
-@@ -721,45 +712,6 @@ describe('DownloadsComponent', () => {
+         expect(open.mock.calls.map(([text]) => text)).toEqual([
+             'Le film n’a pas pu être ajouté aux téléchargements.',
+             'Déjà dans la file',
+             'Le film n’a pas pu être ajouté aux téléchargements.',
+-            'Échec de l’action',
          ]);
+         expect(service.isAdding()).toBe(false);
      });
+@@ -163,9 +153,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
+         ]);
+         const { service } = setup(jest.fn(), rows);
+         expect(service.isQueued()).toBe(true);
+-        // « Reprendre » pressed: still paused for the engine, no longer here.
+-        rows.set([{ status: 'paused' }]);
+-        expect(service.isQueued()).toBe(true);
+         rows.set([{ status: 'downloading' }]);
+         expect(service.isQueued()).toBe(false);
+         rows.set([]);
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
+index 8ec1421d..530d4ddb 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
+@@ -153,16 +153,11 @@ export class VodDetailsDownloadsService {
  
--    // The cause held here (5-TELECHARGEMENTS-CHAQUE-LETTRE-F8): the rows read
--    // `q`, which the shell writes 0.3 s after the last letter.
--    it('filters its rows at each letter of its field, before the address has it', () => {
--        fixture.destroy();
--        const typed = signal('');
--        listSearch = {
--            query: typed,
--            input: (value) => typed.set(value),
--            pageField: signal(true),
--        };
--        downloads.set([
--            download(1, { title: 'Needle movie', status: 'downloading' }),
--            download(2, { title: 'Other movie', status: 'downloading' }),
--        ]);
--        fixture = TestBed.createComponent(DownloadsComponent);
--        fixture.detectChanges();
--        const root = fixture.nativeElement as HTMLElement;
--        const shown = () =>
--            [1, 2].filter((id) =>
--                root.querySelector(`[data-test-id="download-queue-item-${id}"]`)
--            );
--        const type = (letters: string) => {
--            const field = root.querySelector(
--                '[data-test-id="page-list-search"]'
--            ) as HTMLInputElement;
--            field.value = letters;
--            field.dispatchEvent(new Event('input'));
--            fixture.detectChanges();
--        };
--        expect(shown()).toEqual([1, 2]);
--
--        type('nee');
--        expect(shown()).toEqual([1]);
--        type('oth ');
--        expect(shown()).toEqual([2]);
--        type('');
--        expect(shown()).toEqual([1, 2]);
--    });
--
-     // C125 (Hugo, 24 Nov 2026): an old « Enregistrements » address
-     // (`?filter=recording`) opens « En cours » under All, its title
-     // « Téléchargements », with nothing of the recordings.
-diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
-index 3bf7bb94..eb1dc424 100644
---- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
-+++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
-@@ -33,7 +33,6 @@ import {
-     PortalCollectionContextService,
-     buildStandardCollectionCategories,
-     createPortalCollectionContext,
--    injectListSearchTerm,
-     queryParamSignal,
- } from '@iptvnator/portal/shared/util';
- import type { XtreamCategory } from '@iptvnator/shared/interfaces';
-@@ -129,7 +128,9 @@ export class DownloadsComponent {
-         this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
-         { initialValue: this.route.snapshot.params['id'] ?? '' }
-     );
--    readonly searchTerm = injectListSearchTerm(this.route);
-+    readonly searchTerm = queryParamSignal(this.route, 'q', (value) =>
-+        (value ?? '').trim()
-+    );
      /**
-      * The page's own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2, oui »):
-      * while the bar's magnifier looks through the whole account, this one
-diff --git a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
-index f5263a6e..f65c9718 100644
---- a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
-@@ -218,16 +218,6 @@ describe('AllChannelsViewComponent', () => {
-         expect(
-             component.filteredChannels().map((channel) => channel.name)
-         ).toEqual(['Zulu Vision', 'Middle News', 'Alpha Signal']);
--
--        // 5-M3U-CHAQUE-LETTRE-F8: the list follows each letter, so a letter
--        // filters the sorted channels and never sorts them again.
--        fixture.componentRef.setInput('searchTerm', 'si');
--        const sort = jest.spyOn(Array.prototype, 'sort');
--        const found = component.filteredChannels();
--        const sorts = sort.mock.calls.length;
--        sort.mockRestore();
--        expect(found).toEqual([zuluVision, alphaSignal]);
--        expect(sorts).toBe(0);
-     });
- 
-     it('drops the title/sort/collapse header but keeps the persisted sort without it', () => {
-diff --git a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
-index e88cdb84..2e8e9b90 100644
---- a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
-@@ -143,27 +143,24 @@ export class AllChannelsViewComponent {
-         getPlaylistChannelSortModeLabelKey(this.allChannelsSortMode())
-     );
- 
--    /** Sorted once: a letter searched only filters, the order kept. */
--    private readonly sortedChannels = computed(() =>
--        sortPlaylistChannelItems(
--            this.channels(),
--            this.allChannelsSortMode(),
--            (channel) => channel?.name
--        )
--    );
--
-     /**
--     * Sorted and filtered channels. Playlist order keeps the original input
-+     * Filtered and sorted channels. Playlist order keeps the original input
-      * reference when there is no search term, so large lists avoid cloning.
+      * Waiting its turn, not yet downloading: the old « Dans la file »
+-     * (MovieDetailPage.tsx:535), where the ring's label said « En cours »;
+-     * from the click on « Reprendre » too, before the engine has answered.
++     * (MovieDetailPage.tsx:535), where the ring's label said « En cours ».
       */
-     readonly filteredChannels = computed(() => {
-         const term = foldSearchText(this.searchTerm().trim());
--        const channels = this.sortedChannels();
--        return term
-+        const channels = this.channels();
-+        const filteredChannels = term
-             ? channels.filter((ch) =>
-                   foldSearchText(ch.name ?? '').includes(term)
-               )
-             : channels;
-+
-+        return sortPlaylistChannelItems(
-+            filteredChannels,
-+            this.allChannelsSortMode(),
-+            (channel) => channel?.name
-+        );
-     });
- 
-     /**
-diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts
-index e1247901..1ddf93ae 100644
---- a/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts
-@@ -13,7 +13,6 @@ import { BehaviorSubject, firstValueFrom, of, Subject } from 'rxjs';
- import { EpgService } from '@iptvnator/epg/data-access';
- import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
- import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
--import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
- import {
-     PlaylistsService,
-     RuntimeCapabilitiesService,
-@@ -80,8 +79,6 @@ describe('ChannelListContainerComponent', () => {
-     let runtimeCapabilities: { supportsEpg: boolean };
-     let globalEpgUrls: WritableSignal<string[]>;
-     let frenchContentOnly: WritableSignal<boolean>;
--    /** What is typed in the bar, the address not written yet. */
--    let typed: WritableSignal<string>;
- 
-     beforeEach(async () => {
-         const routerEvents$ = new Subject<NavigationEnd>();
-@@ -90,7 +87,6 @@ describe('ChannelListContainerComponent', () => {
-         runtimeCapabilities = { supportsEpg: true };
-         globalEpgUrls = signal([]);
-         frenchContentOnly = signal(true);
--        typed = signal('');
-         epgService = {
-             epgAvailable$: new BehaviorSubject<boolean>(false),
-             getChannelMetadataForChannels: jest
-@@ -132,10 +128,6 @@ describe('ChannelListContainerComponent', () => {
-             imports: [ChannelListContainerComponent],
-             providers: [
-                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
--                {
--                    provide: CATALOG_LIST_SEARCH,
--                    useValue: { query: typed, input: jest.fn() },
--                },
-                 {
-                     provide: TranslateService,
-                     useValue: { instant: (key: string) => key },
-@@ -286,22 +278,16 @@ describe('ChannelListContainerComponent', () => {
-         );
-     });
- 
--    // The cause held here (5-M3U-CHAQUE-LETTRE-F8): the list read `q`, which
--    // the shell writes 0.3 s after the last letter.
--    it('follows the bar at each letter, a host-supplied search term first', () => {
--        const term = () => fixture.componentInstance.workspaceSearchTerm();
--        typed.set('S');
-+    it('prefers a host-supplied search term over the route query parameter', () => {
-         fixture.componentRef.setInput('searchTerm', '  News ');
-         fixture.detectChanges();
--        expect(term()).toBe('news');
-+
-+        expect(fixture.componentInstance.workspaceSearchTerm()).toBe('news');
- 
-         fixture.componentRef.setInput('searchTerm', null);
-         fixture.detectChanges();
--        expect(term()).toBe('s');
--        typed.set('Sport ');
--        expect(term()).toBe('sport');
--        typed.set('');
--        expect(term()).toBe('');
-+
-+        expect(fixture.componentInstance.workspaceSearchTerm()).toBe('');
-     });
- 
-     it('does not enable EPG rows when runtime EPG support is unavailable', () => {
-diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts
-index 1cb03505..34b02c2f 100644
---- a/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts
-@@ -20,7 +20,7 @@ import { Store } from '@ngrx/store';
- import { TranslatePipe } from '@ngx-translate/core';
- import { EpgService } from '@iptvnator/epg/data-access';
- import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
--import { injectListSearchTerm } from '@iptvnator/portal/shared/util';
-+import { queryParamSignal } from '@iptvnator/portal/shared/util';
- import {
-     ChannelActions,
-     FavoritesActions,
-@@ -211,11 +211,18 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
-     readonly sidebarToggleRequested = output<void>();
-     /** Groups view only: the group whose channels are currently listed. */
-     readonly selectedGroupChange = output<string | null>();
--    private readonly barSearchTerm = injectListSearchTerm(this.route);
--    /** The host's own field, else the bar's, each letter as it is typed. */
--    readonly workspaceSearchTerm = computed(() =>
--        foldSearchText((this.searchTerm() ?? this.barSearchTerm()).trim())
-+    private readonly routeSearchTerm = queryParamSignal(
-+        this.route,
-+        'q',
-+        (value) => foldSearchText((value ?? '').trim())
-     );
-+    readonly workspaceSearchTerm = computed(() => {
-+        const hostTerm = this.searchTerm();
-+        if (hostTerm !== null) {
-+            return foldSearchText(hostTerm.trim());
-+        }
-+        return this.routeSearchTerm();
-+    });
- 
-     readonly currentUrl = toSignal(
-         this.router.events.pipe(
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-index b15b871d..3d32c8f9 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-@@ -159,9 +159,7 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="diagnosticReport()"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
--                "
-+                (cdkCopyToClipboardCopied)="onReportCopied($event)"
-                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
-                 data-test-id="playback-copy-diagnostic"
-             >
-@@ -172,9 +170,6 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="playback().streamUrl"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
--                "
-                 [matTooltip]="playback().streamUrl"
-                 data-test-id="playback-copy-url"
-             >
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-index 55a9df5a..dfe37739 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-@@ -978,7 +978,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(JSON.parse(copy.text).code).toBe('network-error');
-     });
- 
--    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
-+    it('always renders Copy URL and Technical details utilities', () => {
-         fixture.detectChanges();
- 
-         const copy = fixture.nativeElement.querySelector(
-@@ -993,14 +993,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(copy.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
-         );
--        fixture.debugElement
--            .query(By.css('[data-test-id="playback-copy-url"]'))
--            .injector.get(CdkCopyToClipboard)
--            .copied.emit(true);
--        fixture.detectChanges();
--        expect(fixture.nativeElement.textContent).toContain(
--            'PORTALS.STREAM_URL_COPIED'
+-    readonly isQueued = computed(() => {
+-        const status = this.activeDownload()?.status;
+-        return (
+-            status === 'queued' ||
+-            (status === 'paused' && !this.isPausedDownload())
 -        );
-         expect(details).not.toBeNull();
-         expect(details.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-index 94a5a949..76536b31 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-@@ -223,8 +223,7 @@ export class PlaybackDiagnosticPanelComponent {
-     private readonly document = inject(DOCUMENT);
-     private readonly copyResult = signal<{
-         issue: PlaybackDiagnostic;
--        /** What was copied, in its own words; null when it was not. */
--        copied: string | null;
-+        success: boolean;
-     } | null>(null);
-     /**
-      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
-@@ -281,14 +280,13 @@ export class PlaybackDiagnosticPanelComponent {
-     readonly copyStatusKey = computed(() => {
-         const result = this.copyResult();
-         if (!result || result.issue !== this.diagnostic()) return '';
--        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
-+        return result.success
-+            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
-+            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
-     });
+-    });
++    readonly isQueued = computed(
++        () => this.activeDownload()?.status === 'queued'
++    );
  
--    onCopied(success: boolean, copied: string): void {
--        this.copyResult.set({
--            issue: this.diagnostic(),
--            copied: success ? copied : null,
--        });
-+    onReportCopied(success: boolean): void {
-+        this.copyResult.set({ issue: this.diagnostic(), success });
+     /**
+      * Real progress percent, or `null` while the total size is unknown — the
+@@ -242,18 +237,11 @@ export class VodDetailsDownloadsService {
+             return;
+         }
+ 
+-        const { success } = await this.downloadsService.resumeDownloadByContent(
++        await this.downloadsService.resumeDownloadByContent(
+             this.routeContentId(),
+             playlistId,
+             'vod'
+         );
+-        // Refused (no network…): « Reprendre » is back, and it is said.
+-        if (!success)
+-            this.snackBar.open(
+-                this.translateService.instant('DOWNLOADS.ACTION_FAILED'),
+-                undefined,
+-                { duration: 5000 }
+-            );
      }
  
-     readonly visibleAlternatives = computed(() =>
+     async start(vodItem: XtreamVodDetails | null): Promise<void> {
+diff --git a/libs/services/src/lib/downloads.service.spec.ts b/libs/services/src/lib/downloads.service.spec.ts
+index 151988d3..86240b67 100644
+--- a/libs/services/src/lib/downloads.service.spec.ts
++++ b/libs/services/src/lib/downloads.service.spec.ts
+@@ -19,7 +19,6 @@ import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
+ 
+ type TestDownloadsService = {
+     downloads: WritableSignal<DownloadItem[]>;
+-    isPaused: DownloadsService['isPaused'];
+     downloadFolder: WritableSignal<string>;
+     isAvailable: () => boolean;
+     isLoadingDownloads: Signal<boolean>;
+@@ -131,7 +130,6 @@ describe('DownloadsService', () => {
+         Object.assign(service, {
+             downloads,
+             downloadFolder,
+-            resumingIds: signal<readonly number[]>([]),
+             isAvailable: () => true,
+             downloadListLoadState,
+             isLoadingDownloads: downloadListLoadState.isLoading,
+@@ -476,50 +474,24 @@ describe('DownloadsService', () => {
+         expect(electron.downloadsPause).toHaveBeenCalledWith(42);
+     });
+ 
+-    it('shows a download resumed from the click, paused again when refused, its true status kept', async () => {
+-        const paused: DownloadItem = {
+-            ...createDownload(42),
+-            status: 'paused',
+-        };
+-        let rows = [paused];
+-        let answer = createDeferred<{ success: boolean }>();
++    it('resolves the authorized folder before resuming a paused download', async () => {
+         const electron = {
+             downloadsGetDefaultFolder: jest.fn(async () => '/downloads'),
+-            downloadsGetList: jest.fn(async () => rows),
+-            downloadsResume: jest.fn<
+-                Promise<{ success: boolean }>,
+-                [number, string]
+-            >(() => answer.promise),
++            downloadsGetList: jest.fn(async () => []),
++            downloadsResume: jest.fn(
++                async (downloadId: number, downloadFolder: string) => ({
++                    success:
++                        downloadId === 42 && downloadFolder === '/downloads',
++                })
++            ),
+         };
+         testWindow.electron = electron;
+-        const service = createService(rows);
+-        const isPaused = () => service.isPaused(42, 'playlist-1', 'vod');
+-
+-        const refused = service.resumeDownload(42);
+-        expect(isPaused()).toBe(false);
+-        answer.resolve({ success: false });
+-        await expect(refused).resolves.toEqual({ success: false });
+-        expect(isPaused()).toBe(true);
+-
+-        answer = createDeferred<{ success: boolean }>();
+-        const resuming = service.resumeDownload(42);
+-        // Another download's progress reads the list meanwhile.
+-        await service.loadDownloads();
+-        expect(isPaused()).toBe(false);
+-        // What the guard of an account's places reads: it runs nowhere yet.
+-        expect(service.downloads()[0].status).toBe('paused');
+-        answer.resolve({ success: true });
+-        await expect(resuming).resolves.toEqual({ success: true });
+-        expect(electron.downloadsResume).toHaveBeenCalledWith(42, '/downloads');
+-        // Nor is it paused again before the list is read.
+-        expect(isPaused()).toBe(false);
++        const service = createService();
+ 
+-        rows = [{ ...paused, status: 'downloading' }];
+-        await service.loadDownloads();
+-        rows = [paused];
+-        await service.loadDownloads();
+-        // Paused by hand since: « Reprendre » is there again.
+-        expect(isPaused()).toBe(true);
++        await expect(service.resumeDownload(42)).resolves.toEqual({
++            success: true,
++        });
++        expect(electron.downloadsResume).toHaveBeenCalledWith(42, '/downloads');
+     });
+ 
+     it('re-downloads a missing completed file by managed id', async () => {
+diff --git a/libs/services/src/lib/downloads.service.ts b/libs/services/src/lib/downloads.service.ts
+index 8d93a4c8..c723b818 100644
+--- a/libs/services/src/lib/downloads.service.ts
++++ b/libs/services/src/lib/downloads.service.ts
+@@ -33,13 +33,6 @@ export class DownloadsService implements OnDestroy {
+     readonly hasAuthoritativeDownloadList =
+         this.downloadListLoadState.hasAuthoritativeList;
+ 
+-    /**
+-     * The rows « Reprendre » was pressed on, until the list read after the
+-     * answer: the engine looks the provider's name up first, seconds without
+-     * a network (5-REPRENDRE-TELECHARGEMENT-AU-CLIC-F4).
+-     */
+-    private readonly resumingIds = signal<readonly number[]>([]);
+-
+     /** Whether the download feature is available (Electron only) */
+     readonly isAvailable = computed(() => this.runtime.supportsDownloads);
+ 
+@@ -220,29 +213,6 @@ export class DownloadsService implements OnDestroy {
+             return { success: false, error: 'Downloads not available' };
+         }
+ 
+-        this.resumingIds.update((ids) => [...ids, downloadId]);
+-        const result = await this.askResume(downloadId);
+-        const answered = () =>
+-            this.resumingIds.update((ids) =>
+-                ids.filter((id) => id !== downloadId)
+-            );
+-        if (result.success) void this.loadDownloads().then(answered);
+-        else answered();
+-        return result;
+-    }
+-
+-    /**
+-     * « Reprendre » pressed, its answer on the way: shown as waiting its
+-     * turn. The row keeps its true status in `downloads`: the guard of an
+-     * account's places pauses every queued row while a film plays.
+-     */
+-    isResuming(downloadId: number): boolean {
+-        return this.resumingIds().includes(downloadId);
+-    }
+-
+-    private async askResume(
+-        downloadId: number
+-    ): Promise<{ success: boolean; error?: string }> {
+         const folder = await this.loadDownloadFolder();
+         if (!folder) {
+             return { success: false, error: 'No download folder configured' };
+@@ -488,7 +458,7 @@ export class DownloadsService implements OnDestroy {
+     }
+ 
+     /**
+-     * Check if content has a paused download, not being resumed
++     * Check if content has a paused download
+      */
+     isPaused(
+         xtreamId: number,
+@@ -500,7 +470,7 @@ export class DownloadsService implements OnDestroy {
+             playlistId,
+             contentType
+         );
+-        return download?.status === 'paused' && !this.isResuming(download.id);
++        return download?.status === 'paused';
+     }
+ 
+     /**
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
+index b936f346..63bc36df 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
+@@ -39,7 +39,6 @@ interface DownloadsServiceStub {
+     readonly loadDownloads: jest.MockedFunction<
+         DownloadsService['loadDownloads']
+     >;
+-    readonly isResuming: jest.MockedFunction<DownloadsService['isResuming']>;
+     readonly resumeDownload: jest.MockedFunction<
+         DownloadsService['resumeDownload']
+     >;
+@@ -204,7 +203,6 @@ describe('SeasonContainerComponent', () => {
+             downloads: signal<DownloadItem[]>([]),
+             startDownload: jest.fn().mockResolvedValue({ success: true }),
+             loadDownloads: jest.fn().mockResolvedValue(undefined),
+-            isResuming: jest.fn().mockReturnValue(false),
+             resumeDownload: jest.fn().mockResolvedValue({ success: true }),
+             playDownload: jest.fn().mockResolvedValue({ success: true }),
+         };
+@@ -994,29 +992,10 @@ describe('SeasonContainerComponent', () => {
+         episodeAction(102).click();
+         await fixture.whenStable();
+ 
+-        // Pressed, the engine not heard yet: on its way, pressed once only.
+-        downloadsServiceStub.isResuming.mockImplementation((id) => id === 71);
+-        downloadsServiceStub.downloads.update((rows) => [...rows]);
+-        fixture.detectChanges();
+-        expect(episodeAction(101).disabled).toBe(true);
+         expect(downloadsServiceStub.resumeDownload).toHaveBeenCalledWith(71);
+         expect(downloadsServiceStub.playDownload).toHaveBeenCalledWith(
+             '/authorized/downloads/local.mp4'
+         );
+-
+-        // Refused: « Reprendre » is there again, and it is said.
+-        expect(snackBarOpen).not.toHaveBeenCalled();
+-        downloadsServiceStub.isResuming.mockImplementation(() => false);
+-        downloadsServiceStub.resumeDownload.mockResolvedValue({
+-            success: false,
+-        });
+-        downloadsServiceStub.downloads.update((rows) => [...rows]);
+-        fixture.detectChanges();
+-        episodeAction(101).click();
+-        await fixture.whenStable();
+-        expect(snackBarOpen).toHaveBeenCalledWith('Action failed', undefined, {
+-            duration: 5000,
+-        });
+     });
+ 
+     it('dispatches one submission for rapid duplicate episode clicks without success feedback', async () => {
+diff --git a/libs/ui/components/src/lib/season-container/season-download-presenter.ts b/libs/ui/components/src/lib/season-container/season-download-presenter.ts
+index 80a9cf71..6dbc5c31 100644
+--- a/libs/ui/components/src/lib/season-container/season-download-presenter.ts
++++ b/libs/ui/components/src/lib/season-container/season-download-presenter.ts
+@@ -334,10 +334,7 @@ export class SeasonDownloadPresenter {
+             Number.isSafeInteger(download.id) &&
+             download.id > 0
+         ) {
+-            const { success } = await this.downloadsService.resumeDownload(
+-                download.id
+-            );
+-            if (!success) this.notify('DOWNLOADS.ACTION_FAILED');
++            await this.downloadsService.resumeDownload(download.id);
+         }
+     }
+ 
+@@ -376,10 +373,7 @@ export class SeasonDownloadPresenter {
+             return EPISODE_DOWNLOAD_STATES.pending;
+         }
+         if (download?.status === 'paused') {
+-            // Pressed: on its way, before the engine has answered.
+-            return this.downloadsService.isResuming(download.id)
+-                ? EPISODE_DOWNLOAD_STATES.pending
+-                : EPISODE_DOWNLOAD_STATES.resume;
++            return EPISODE_DOWNLOAD_STATES.resume;
+         }
+         if (download?.status === 'completed') {
+             if (
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
+index 1092a32d..bec4cc3b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
+@@ -131,7 +131,7 @@
+                             | translate
+                     }}
+                 </p>
+-                @if (canCancel() || cancelling()) {
++                @if (canCancel()) {
+                     <button
+                         class="aurora-loading__cancel"
+                         type="button"
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
+index ea2d2834..4c9c365d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
+@@ -326,7 +326,7 @@ describe('AuroraLoadingScreenComponent', () => {
+         );
+     });
+ 
+-    it('offers to stop the sync only while it can be stopped, then says it is stopping', () => {
++    it('offers to stop the sync only while it can be stopped', () => {
+         render();
+         expect(el('.aurora-loading__cancel')).toBeNull();
+ 
+@@ -337,18 +337,6 @@ describe('AuroraLoadingScreenComponent', () => {
+         cancel.click();
+         expect(service.cancelXtreamImport).toHaveBeenCalledTimes(1);
+ 
+-        // The service's two answers to that click: no session to stop any
+-        // more, and one stopping (5-LANCEMENT-ARRET-DIT-AU-CLIC-F4: the row
+-        // went away without a word).
+-        service.canCancelXtreamImport.set(false);
+-        service.isCancellingXtreamImport.set(true);
+-        fixture.detectChanges();
+-        const stopping = el('.aurora-loading__cancel') as HTMLButtonElement;
+-        expect(stopping?.textContent?.trim()).toBe(
+-            'Arrêt de la synchronisation…'
+-        );
+-        expect(stopping?.disabled).toBe(true);
+-
+         service.isAuroraLoadingReady.set(true);
+         fixture.detectChanges();
+         expect(el('.aurora-loading__cancel')).toBeNull();

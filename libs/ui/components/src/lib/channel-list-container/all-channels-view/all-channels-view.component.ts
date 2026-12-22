@@ -24,7 +24,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { take } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
@@ -71,7 +70,6 @@ const ROWS_ABOVE_PLAYING = 3;
         MenuItemRadioCheckDirective,
         MenuItemRadioDirective,
         ScrollingModule,
-        OnTouchPipe,
         TranslatePipe,
     ],
 })
@@ -143,27 +141,24 @@ export class AllChannelsViewComponent {
         getPlaylistChannelSortModeLabelKey(this.allChannelsSortMode())
     );
 
-    /** Sorted once: a letter searched only filters, the order kept. */
-    private readonly sortedChannels = computed(() =>
-        sortPlaylistChannelItems(
-            this.channels(),
-            this.allChannelsSortMode(),
-            (channel) => channel?.name
-        )
-    );
-
     /**
-     * Sorted and filtered channels. Playlist order keeps the original input
+     * Filtered and sorted channels. Playlist order keeps the original input
      * reference when there is no search term, so large lists avoid cloning.
      */
     readonly filteredChannels = computed(() => {
         const term = foldSearchText(this.searchTerm().trim());
-        const channels = this.sortedChannels();
-        return term
+        const channels = this.channels();
+        const filteredChannels = term
             ? channels.filter((ch) =>
                   foldSearchText(ch.name ?? '').includes(term)
               )
             : channels;
+
+        return sortPlaylistChannelItems(
+            filteredChannels,
+            this.allChannelsSortMode(),
+            (channel) => channel?.name
+        );
     });
 
     /**

@@ -136,24 +136,20 @@ export class M3uLiveTilesComponent {
                       !isForeignLanguageItem(channel.group?.title, channel.name)
               );
     });
-    /** Sorted once: a letter searched only filters, the order kept. */
-    private readonly sorted = computed(() =>
-        sortPlaylistChannelItems(
-            this.shown(),
-            this.sort().mode(),
-            (channel) => channel.name
-        )
-    );
     readonly rows = computed(() => {
         const term = foldSearchText(this.searchTerm().trim());
-        const sorted = this.sorted();
+        const shown = this.shown();
         // A group found by its own name keeps all its channels, as in the list.
         const whole = foldSearchText(this.group() ?? '').includes(term);
-        return whole
-            ? sorted
-            : sorted.filter((channel) =>
-                  foldSearchText(channel.name ?? '').includes(term)
-              );
+        return sortPlaylistChannelItems(
+            !whole
+                ? shown.filter((channel) =>
+                      foldSearchText(channel.name ?? '').includes(term)
+                  )
+                : shown,
+            this.sort().mode(),
+            (channel) => channel.name
+        );
     });
     readonly waiting = computed(
         () => this.loading() && this.shown().length === 0
