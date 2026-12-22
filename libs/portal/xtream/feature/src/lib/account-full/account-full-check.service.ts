@@ -134,12 +134,18 @@ export class AccountFullCheckService {
     /**
      * A player of this app reads from this account now: a new title takes its
      * place, so a zap never waits for the provider (Direct asks this first,
-     * synchronously).
+     * synchronously). Not one whose film the provider cut: its place went to
+     * somebody else (3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1), so the next
+     * start asks.
      */
     holds(account: AccountFullTarget): boolean {
+        const lost = new Set(this.streams.lostUrls());
         return this.streams
             .playingUrls()
-            .some((url) => isXtreamAccountStreamUrl(url, account));
+            .some(
+                (url) =>
+                    !lost.has(url) && isXtreamAccountStreamUrl(url, account)
+            );
     }
 
     /**

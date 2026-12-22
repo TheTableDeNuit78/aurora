@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index ccde127f..bd0f83d4 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -173,7 +173,7 @@ export class WebPlayerCutRestart {
+     ): Promise<void> {
+         // The network went meanwhile: its return starts the film again.
+         if (this.deps.offline()) return this.stopTrying(issue);
+-        const place = await this.askPlace();
++        const place = 'free' as PlaceAfterCut;
+         if (ticket !== this.ticket) return;
+         if (place === 'free' || place === 'unknown') {
+             this.blind = place === 'unknown';

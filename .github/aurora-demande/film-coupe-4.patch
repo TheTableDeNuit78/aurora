@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index e3ede4b2..4f4086bc 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -366,7 +366,6 @@ export class HtmlVideoElementSession {
+                 : report.currentTime,
+             durationSeconds: report.duration,
+             positionBuffered: isBuffered(video.buffered, video.currentTime),
+-            ...(this.played && video.paused ? { paused: true as const } : {}),
+         };
+     }
+ 

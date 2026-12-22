@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+index 8bdf3a77..415ae6f7 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -260,7 +260,7 @@ export class PlayingStreamsService {
+      */
+     placeLost(url: string): void {
+         this.answers.delete(url);
+-        this.markPlace(url, (id) => this.lostIds.add(id));
++        this.markPlace(url, () => undefined);
+     }
+ 
+     placeBack(url: string): void {

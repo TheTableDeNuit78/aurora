@@ -613,7 +613,7 @@ jobs:
 
     releve-jest:
         name: Relevé, jest
-        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') && !startsWith(github.event.head_commit.message, 'Releve parcours') }}
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') && !startsWith(github.event.head_commit.message, 'Releve parcours') && !startsWith(github.event.head_commit.message, 'Releve mobile') }}
         runs-on: windows-latest
         timeout-minutes: 40
         steps:
@@ -743,6 +743,113 @@ jobs:
 
             - name: Les parcours et leur cliquet
               run: node .github/scripts/aurora-releve-parcours.mjs
+    # L'APP MOBILE (la 2, 22 déc. 2026 ; APK-MOBILE.md, 1.9 et 1.14) : construite sous Linux, puis posée, ouverte, essayée et mise à jour sur
+    # deux téléphones simulés sans fenêtre. instantane.sh --releve=mobile. Signée par la clé d'essai publique du modèle : jamais la vraie.
+    mobile-app:
+        name: App mobile, la fabrication
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve mobile') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 40
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile --ignore-scripts
+
+            - name: Java 17
+              uses: actions/setup-java@v6
+              with:
+                  distribution: temurin
+                  java-version: '17'
+
+            # garde les bibliothèques d'un run à l'autre, et vérifie gradle-wrapper.jar contre les sommes publiées par Gradle
+            - name: Gradle
+              uses: gradle/actions/setup-gradle@v6
+
+            - name: La page, les suites Java, trois versions de l'app
+              run: node .github/scripts/aurora-mobile.mjs batir
+
+            - name: Donner l'app aux téléphones simulés
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@v7
+              with:
+                  name: app-mobile
+                  path: dist/mobile
+                  if-no-files-found: error
+                  retention-days: 7
+
+    # Un essai Node ou Java rouge n'empêche pas de voir l'app s'ouvrir : seule l'app pas construite arrête ce job (rien à prendre).
+    mobile-essais:
+        name: App mobile, Android ${{ matrix.android }}
+        needs: mobile-app
+        if: ${{ !cancelled() && startsWith(github.event.head_commit.message, 'Releve mobile') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 40
+        strategy:
+            fail-fast: false
+            matrix:
+                android: ['36', '37.0']
+        env:
+            ANDROID_USER_HOME: /home/runner/.android
+            ANDROID_AVD_HOME: /home/runner/.android/avd
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Prendre l'app
+              uses: actions/download-artifact@v7
+              with:
+                  name: app-mobile
+                  path: dist/mobile
+
+            # l'installation des paquets et le téléphone simulé n'ont rien en commun : ensemble
+            - name: Ouvrir le téléphone simulé
+              shell: bash
+              env:
+                  IMAGE: system-images;android-${{ matrix.android }};google_apis;x86_64
+              run: |
+                  pnpm install --frozen-lockfile > install.txt 2>&1 & INSTALL=$!
+                  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+                  sudo udevadm control --reload-rules
+                  sudo udevadm trigger --name-match=kvm
+                  mkdir -p "$ANDROID_AVD_HOME"
+                  B="$ANDROID_HOME/cmdline-tools/latest/bin"; ADB="$ANDROID_HOME/platform-tools/adb"
+                  tomber() { echo "::error title=Mobile téléphone simulé ${{ matrix.android }} - PANNE::$1 $(tail -c 1800 "$2" | sed 's/%/%25/g' | tr -d '\r' | awk 'BEGIN { ORS = "%0A" } { print }')"; exit 2; }
+                  { yes 2> /dev/null || true; } | "$B/sdkmanager" --licenses > licences.txt 2>&1 || true
+                  "$B/sdkmanager" emulator platform-tools "$IMAGE" > sdk.txt 2>&1 || tomber "l'image ne s'installe pas :" sdk.txt
+                  echo no | "$B/avdmanager" create avd -n aurora -k "$IMAGE" -d pixel_7 --force > avd.txt 2>&1 || tomber "le téléphone ne se crée pas :" avd.txt
+                  nohup "$ANDROID_HOME/emulator/emulator" -avd aurora -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 -camera-back none -camera-front none > emulateur.txt 2>&1 &
+                  EMU=$!
+                  for i in $(seq 1 150); do
+                    if [ "$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then break; fi
+                    kill -0 "$EMU" 2> /dev/null || tomber "il s'est fermé :" emulateur.txt
+                    if [ "$i" = 150 ]; then tomber "pas ouvert en 5 min :" emulateur.txt; fi
+                    sleep 2
+                  done
+                  echo "::notice title=Mobile téléphone simulé ${{ matrix.android }}::ouvert $SECONDS s après le début"
+                  for s in window_animation_scale transition_animation_scale animator_duration_scale; do "$ADB" shell settings put global "$s" 0; done
+                  "$ADB" shell svc power stayon true; "$ADB" shell wm dismiss-keyguard
+                  wait "$INSTALL" || tomber "l'installation des paquets :" install.txt
+
+            - name: Poser l'app, l'ouvrir, l'essayer, la mettre à jour
+              run: node .github/scripts/aurora-mobile.mjs essayer emulator-5554
     # FIN DU RELEVÉ
 
     web-e2e:

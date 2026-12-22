@@ -1,208 +1,94 @@
 {
- "source": "f46fb9b8b0c26d49cf8be157a79edd80aac0a6a2",
+ "source": "fe7156d7669e3dce38cd371190bc5ad3648f94e9",
  "lots": [
-  "f3",
-  "lot-trajet-et-ecoutes.json"
+  "f1",
+  "film-coupe.cjs"
  ],
- "base": "d0ec45088b20b1e68c8fff04d788fda1b3cd4be2",
- "copie": "f3",
+ "base": "494233215ce43eceb398211323acc8fdabada935",
+ "copie": "f1",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/api/main.preload.spec.ts",
-   "apps/electron-backend/src/app/api/main.preload.xtream-performance.contract.spec.ts",
-   "apps/electron-backend/src/app/api/main.preload.xtream-performance.gates.spec.ts",
-   "apps/electron-backend/src/app/database/operations/category-visibility.backup-echo.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
-   "apps/electron-backend/src/app/events/firebase-backup-applied.events.spec.ts",
-   "apps/electron-backend/src/app/events/firebase-backup-listen.events.spec.ts",
-   "apps/electron-backend/src/app/events/firebase-backup-lists.events.spec.ts",
-   "apps/electron-backend/src/app/events/firebase-backup.events.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-base-settings.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-base.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-big-account.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-category-twins.held.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-category-twins.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-clock.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-config.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-crypto.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-newest.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-start.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-lists-mirror.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-manual-send.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-network.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-old-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.two-pcs.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-heard-link.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-retry.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-restore.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.clock.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.key-heard.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.network.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.retry-now.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-send-catchup.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.stop-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.cancel-send.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.key-changed.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.network.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-settings-mirror.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-category-show-again.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-clock.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-hidden-categories.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-listen.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-race.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-watch.category.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-watch.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.fake.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.spec.ts",
-   "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts",
-   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-cancel-receipt.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-operation-lifecycle.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-packaged.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-post-gc-heap.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-progress-throttle.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-zero-delay-cancellation.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-content-selection.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-import-cancellation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-request-ownership.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-standalone-refill.spec.ts",
-   "libs/services/src/lib/database-electron.service.spec.ts",
-   "libs/services/src/lib/playlist-refresh-merge.firebase.spec.ts",
-   "libs/services/src/lib/runtime-capabilities.service.spec.ts",
-   "libs/shared/database/src/lib/backup-items.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-account-lists.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-catalog.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-heard-link.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-heard.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-setting.spec.ts",
-   "libs/shared/database/src/lib/backup-lists.spec.ts",
-   "libs/shared/database/src/lib/backup-outbox.spec.ts",
-   "libs/shared/database/src/lib/backup-read-back.spec.ts",
-   "libs/shared/database/src/lib/backup-restore-items.spec.ts",
-   "libs/shared/database/src/lib/backup-setting-merge.spec.ts",
-   "libs/shared/database/src/lib/backup-settings.spec.ts",
-   "libs/shared/database/src/lib/heard-french-kept.spec.ts",
-   "libs/shared/database/src/lib/heard-french-store.spec.ts",
-   "libs/shared/interfaces/src/lib/xtream-content-columns.util.spec.ts"
+   "apps/web/src/app/app.config.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
   ],
   "fausses": [
    {
-    "id": "trajet-lignes-decalees",
+    "id": "film-coupe-1",
     "specs": [
-     "libs/shared/interfaces/src/lib/xtream-content-columns.util.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "gives back the same rows",
-    "dit": ""
+    "tombe": "starts nothing while somebody holds the place",
+    "dit": "le film relancé sans demander le compte"
    },
    {
-    "id": "trajet-champs-dans-le-desordre",
+    "id": "film-coupe-2",
     "specs": [
-     "libs/shared/interfaces/src/lib/xtream-content-columns.util.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "gives back the same rows",
-    "dit": ""
+    "tombe": "counts no place for a film its provider cut",
+    "dit": "le film coupé compté encore comme le nôtre"
    },
    {
-    "id": "trajet-autre-version-acceptee",
+    "id": "film-coupe-3",
     "specs": [
-     "libs/shared/interfaces/src/lib/xtream-content-columns.util.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
     ],
-    "tombe": "refuses a text of other columns",
-    "dit": ""
+    "tombe": "takes the film the provider cut for somebody else’s place",
+    "dit": "le départ suivant ne demande rien après une coupure"
    },
    {
-    "id": "trajet-champ-ajoute-oublie",
+    "id": "film-coupe-4",
     "specs": [
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts"
     ],
-    "tombe": "answers a whole list as one text when the page asks so",
-    "dit": ""
+    "tombe": "tells what the player was doing",
+    "dit": "la pause pas dite avec la coupure"
    },
    {
-    "id": "trajet-ouvrier-toujours-le-texte",
+    "id": "film-coupe-5",
     "specs": [
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
+     "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts"
     ],
-    "tombe": "answers a whole list as one text when the page asks so",
-    "dit": ""
-   },
-   {
-    "id": "trajet-ouvrier-jamais-le-texte",
-    "specs": [
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
-    ],
-    "tombe": "answers a whole list as one text when the page asks so",
-    "dit": ""
-   },
-   {
-    "id": "trajet-preload-perd-le-mot",
-    "specs": [
-     "apps/electron-backend/src/app/api/main.preload.spec.ts"
-    ],
-    "tombe": "dbGetContent invokes DB_GET_CONTENT",
-    "dit": ""
-   },
-   {
-    "id": "trajet-canal-perd-le-mot",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
-    ],
-    "tombe": "DB_GET_CONTENT",
-    "dit": ""
-   },
-   {
-    "id": "trajet-page-demande-les-lignes",
-    "specs": [
-     "libs/services/src/lib/database-electron.service.spec.ts"
-    ],
-    "tombe": "reads a whole list from one text",
-    "dit": ""
-   },
-   {
-    "id": "trajet-page-perd-les-lignes",
-    "specs": [
-     "libs/services/src/lib/database-electron.service.spec.ts"
-    ],
-    "tombe": "reads a whole list from one text",
-    "dit": ""
+    "tombe": "says « Compte plein » for a cut film",
+    "dit": "le fournisseur muet dit avant « Compte plein »"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/events/database/content.events.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "apps/electron-backend/src/app/workers/database.worker.ts",
-   "libs/services/src/lib/database-electron.service.spec.ts",
-   "libs/services/src/lib/database-electron.service.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/xtream-content-columns.util.spec.ts",
-   "libs/shared/interfaces/src/lib/xtream-content-columns.util.ts"
+   "apps/web/src/app/app.config.ts",
+   "apps/web/src/app/place-after-cut.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/playback/util/src/lib/diagnostics/playback-diagnostics.model.ts",
+   "libs/portal/xtream/feature/src/index.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts",
+   "libs/services/src/index.ts",
+   "libs/services/src/lib/place-after-cut.token.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-view.util.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss",
+   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.scss",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts"
   ]
  }
 }

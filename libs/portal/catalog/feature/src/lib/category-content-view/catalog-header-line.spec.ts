@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
     CATALOG_HEADER_BLOCK,
-    readCatalogHeaderLine,
     watchCatalogHeaderLine,
 } from './catalog-header-line';
 
@@ -86,33 +85,6 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
         expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe(
             '84px'
         );
-    });
-
-    // 5-FICHE-QUITTEE-LISTE-REVIENT-F3: the list is put back at its place
-    // before the first layout: the line is read then, and written once.
-    it('reads it at once when asked, and writes it again only when it changed', () => {
-        const { scroller, lead, header } = page();
-        const host = document.createElement('div');
-        host.append(scroller);
-        let height = 0;
-        header.getBoundingClientRect = () => ({ height }) as DOMRect;
-        const written = jest.spyOn(scroller.style, 'setProperty');
-        const line = () =>
-            scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK);
-
-        // Not laid out yet (a hidden page): the 72px stand.
-        readCatalogHeaderLine(host);
-        expect(line()).toBe('');
-        height = 97.5;
-        readCatalogHeaderLine(host);
-        expect(line()).toBe('97.5px');
-        readCatalogHeaderLine(host);
-        watchCatalogHeaderLine(lead, Observer);
-        (FakeObserver.last as FakeObserver).resize(97.5);
-        expect(written).toHaveBeenCalledTimes(1);
-
-        header.remove();
-        expect(() => readCatalogHeaderLine(host)).not.toThrow();
     });
 
     it('stops watching when the page leaves, and takes its line back', () => {

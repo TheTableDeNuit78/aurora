@@ -197,6 +197,24 @@ describe('AccountFullCheckService (compte plein)', () => {
         await expect(other.service.confirmStart(ACCOUNT)).resolves.toBe(false);
     });
 
+    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35: « il
+    // y avait une deuxième personne sur le compte […] j'ai pas eu la notif »).
+    it('takes the film the provider cut for somebody else’s place: open, then closed', async () => {
+        const { service, streams, open } = setup(FULL);
+        const close = streams.begin(MY_FILM);
+        streams.placeLost(MY_FILM);
+        expect(service.holds(ACCOUNT)).toBe(false);
+        // The next episode, from the page of the cut one.
+        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+        close();
+        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+        expect(open).toHaveBeenCalledTimes(2);
+        expect(open).toHaveBeenLastCalledWith(
+            AccountFullSheetComponent,
+            expect.objectContaining({ data: { kind: 'other-device' } })
+        );
+    });
+
     describe('the place Hugo’s phone just let go (C407 D)', () => {
         afterEach(() => {
             delete page[AURORA_ELSEWHERE_PLAYING_GLOBAL];

@@ -298,6 +298,41 @@ describe('PlayingStreamsService (compte plein)', () => {
         ]);
     });
 
+    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35): the
+    // film a parent cut was counted as his for six minutes, and hid them.
+    it('counts no place for a film its provider cut, open or stopped, until it opens again', () => {
+        const streams = TestBed.inject(PlayingStreamsService);
+        const film = 'http://x/movie/u/p/42.mkv';
+        const kept = () => JSON.stringify(Object.values({ ...localStorage }));
+        const stopFilm = streams.begin(film, () => 1_000);
+        streams.begin('http://x/live/u/p/3.ts', () => 1_000);
+        streams.answered(film, 1_000);
+        expect(kept()).toContain('42.mkv');
+
+        streams.placeLost(film);
+        expect(streams.lostUrls()).toEqual([film]);
+        expect(streams.placesHeld()).toEqual(['http://x/live/u/p/3.ts']);
+        // Still on screen, with its message.
+        expect(streams.playingUrls()).toContain(film);
+        // Neither for the next run (C319 b), nor as an answered failure.
+        expect(kept()).not.toContain('42.mkv');
+        expect(streams.answeredWithin(60_000, 2_000)).toEqual([]);
+
+        stopFilm();
+        expect(streams.lostUrls()).toEqual([]);
+        expect(streams.stoppedWithin(60_000, 2_000)).toEqual([]);
+
+        // Opened again after a cut: his place, and his stop.
+        const stopAgain = streams.begin(film, () => 3_000);
+        streams.placeLost(film);
+        streams.placeBack(film);
+        expect(streams.lostUrls()).toEqual([]);
+        expect(streams.placesHeld()).toContain(film);
+        expect(kept()).toContain('42.mkv');
+        stopAgain();
+        expect(streams.stoppedWithin(60_000, 4_000)).toEqual([film]);
+    });
+
     it('notes a refusal at the first request only — a 4xx or 5xx on the address or its own playlist, or no answer at all, nothing shown', () => {
         const streams = TestBed.inject(PlayingStreamsService);
         const url = signal('http://x/live/u/p/2.m3u8');

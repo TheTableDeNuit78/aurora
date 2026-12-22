@@ -1,0 +1,14 @@
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index e3e98d20..5c820a87 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -347,8 +347,8 @@ export class PlaybackDiagnosticPanelComponent {
+             return this.offersDownloads()
+                 ? `${PLAYBACK_OFFLINE}.DESCRIPTION_DOWNLOADS`
+                 : `${PLAYBACK_OFFLINE}.DESCRIPTION`;
+-        if (this.accountFull()) return `${ACCOUNT_FULL}.DESCRIPTION`;
+         if (this.providerSilent()) return `${PROVIDER_SILENT}.DESCRIPTION`;
++        if (this.accountFull()) return `${ACCOUNT_FULL}.DESCRIPTION`;
+         if (this.providerUnreachable())
+             return `${PROVIDER_UNREACHABLE}.DESCRIPTION`;
+         if (namesAccountInUse(issue, this.accountInUse()))

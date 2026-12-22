@@ -1,289 +1,679 @@
-diff --git a/apps/electron-backend/src/app/api/main.preload.spec-data.ts b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
-index 2cb09fc7..e039f38b 100644
---- a/apps/electron-backend/src/app/api/main.preload.spec-data.ts
-+++ b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
-@@ -229,12 +229,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
-         channel: 'DB_GET_CONTENT',
-         forwardedArgs: [playlistId, 'movie'],
-     },
--    {
--        method: 'dbGetContent',
--        args: [playlistId, 'movie', 'columns'],
--        channel: 'DB_GET_CONTENT',
--        forwardedArgs: [playlistId, 'movie', 'columns'],
--    },
-     {
-         method: 'dbSaveContent',
-         args: [playlistId, streams, 'movie', operationId],
-diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
-index 47ae98cc..8c5c943e 100644
---- a/apps/electron-backend/src/app/api/main.preload.ts
-+++ b/apps/electron-backend/src/app/api/main.preload.ts
-@@ -837,13 +837,8 @@ const electronApi: ElectronBridgeApi = {
-         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
-     dbTitlesToldApartByCountry: (playlistId: string) =>
-         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
--    dbGetContent: (playlistId: string, type: string, form?: 'columns') =>
--        ipcRenderer.invoke(
--            'DB_GET_CONTENT',
--            playlistId,
--            type,
--            ...(form === undefined ? [] : [form])
--        ),
-+    dbGetContent: (playlistId: string, type: string) =>
-+        ipcRenderer.invoke('DB_GET_CONTENT', playlistId, type),
-     dbSaveContent: (
-         playlistId: string,
-         streams: ElectronBridgeXtreamContentStream[],
-diff --git a/apps/electron-backend/src/app/events/database/content.events.ts b/apps/electron-backend/src/app/events/database/content.events.ts
-index 9f661699..c32653fb 100644
---- a/apps/electron-backend/src/app/events/database/content.events.ts
-+++ b/apps/electron-backend/src/app/events/database/content.events.ts
-@@ -46,14 +46,9 @@ handleWorkerRequest(
+diff --git a/apps/web/src/app/app.config.ts b/apps/web/src/app/app.config.ts
+index 2aba3f83..451f4967 100644
+--- a/apps/web/src/app/app.config.ts
++++ b/apps/web/src/app/app.config.ts
+@@ -45,7 +45,6 @@ import {
+     provideXtreamDataSource,
+ } from '@iptvnator/portal/xtream/data-access';
+ import {
+-    ASK_PLACE_AFTER_CUT,
+     DataService,
+     provideHeardFrenchLabels,
+     provideLazySnackBarDefaults,
+@@ -76,7 +75,6 @@ import {
+     waitedSearchesAfterUpdate,
+ } from './xtream-daily-update';
+ import { providePhoneDownloadPause } from './phone-download-pause';
+-import { placeAfterCutFactory } from './place-after-cut';
+ import { provideBackupLists } from './backup-lists.provider';
+ import { provideRemovedIntroSkipCleanup } from './removed-intro-skip';
+ import { provideFirebaseRestoreReload } from './firebase-restore-reload';
+@@ -203,9 +201,6 @@ export const appConfig: ApplicationConfig = {
+             provide: PLAYBACK_ACTIVITY_EVENTS,
+             useFactory: activityEventsFactory,
+         },
+-        // 3R-FILM-COUPE-REPART-SEUL-F1: the account asked before a cut film
+-        // starts again by itself (loaded at the first cut)
+-        { provide: ASK_PLACE_AFTER_CUT, useFactory: placeAfterCutFactory },
+         ...provideSourceSync(),
+         // « FR » on a title of another language heard in French
+         provideHeardFrenchLabels(),
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 99fec148..940bdcb9 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -832,15 +832,6 @@
+             "TITLE": "Playback was cut off",
+             "DESCRIPTION": "This file was playing fine, but it no longer arrives: your provider stopped sending it, or the connection dropped. It is not its format. Try again in a moment."
+         },
+-        "ACCOUNT_FULL": {
+-            "TITLE": "Account full",
+-            "HEADLINE": "This account is already in use on another device",
+-            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. The app restarted nothing, so as not to cut anybody off.",
+-            "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
+-        },
+-        "CUT_RESTART": {
+-            "RECONNECTING": "Reconnecting…"
+-        },
+         "ACCOUNT_IN_USE": {
+             "TITLE": "Somebody is already on this account",
+             "DESCRIPTION": "This account is already in use on another device, and your provider refuses this channel. Stop the other playback, then try again.",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 7413c6ec..eae8223f 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -832,15 +832,6 @@
+             "TITLE": "La lecture s’est coupée",
+             "DESCRIPTION": "Ce fichier jouait bien, mais il n’arrive plus : ton fournisseur ne l’envoie plus, ou la connexion s’est coupée. Ce n’est pas son format. Réessaie dans un moment."
+         },
+-        "ACCOUNT_FULL": {
+-            "TITLE": "Compte plein",
+-            "HEADLINE": "Ce compte est déjà utilisé sur un autre appareil",
+-            "DESCRIPTION": "Ta lecture s’est coupée : quelqu’un regarde ailleurs avec ce compte, ou ton fournisseur n’a pas encore rendu ta place. L’app n’a rien relancé, pour ne couper personne.",
+-            "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
+-        },
+-        "CUT_RESTART": {
+-            "RECONNECTING": "Reconnexion…"
+-        },
+         "ACCOUNT_IN_USE": {
+             "TITLE": "Quelqu’un est déjà sur ce compte",
+             "DESCRIPTION": "Ce compte est déjà utilisé sur un autre appareil, et ton fournisseur refuse cette chaîne. Arrête l’autre lecture, puis réessaie.",
+diff --git a/libs/playback/util/src/lib/diagnostics/playback-diagnostics.model.ts b/libs/playback/util/src/lib/diagnostics/playback-diagnostics.model.ts
+index a7797777..73812282 100644
+--- a/libs/playback/util/src/lib/diagnostics/playback-diagnostics.model.ts
++++ b/libs/playback/util/src/lib/diagnostics/playback-diagnostics.model.ts
+@@ -114,8 +114,6 @@ export interface PlaybackMoment {
+      * to ask the server for new bytes (a jump beyond what it held).
+      */
+     readonly positionBuffered: boolean;
+-    /** Set only when true: he had paused it (never restarted by itself). */
+-    readonly paused?: true;
+ }
  
- handleWorkerRequest(
-     'DB_GET_CONTENT',
--    (
--        playlistId: string,
--        type: 'live' | 'movie' | 'series',
--        form?: 'columns'
--    ) => ({
-+    (playlistId: string, type: 'live' | 'movie' | 'series') => ({
-         playlistId,
-         type,
--        ...(form === undefined ? {} : { form }),
-     })
- );
- 
-diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
-index 085fcf86..a32f74e2 100644
---- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
-+++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
-@@ -248,11 +248,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
-         args: [playlistId, 'movie'],
-         payload: { playlistId, type: 'movie' },
-     },
--    {
--        operation: 'DB_GET_CONTENT',
--        args: [playlistId, 'movie', 'columns'],
--        payload: { playlistId, type: 'movie', form: 'columns' },
--    },
-     {
-         operation: 'DB_GET_GLOBAL_RECENTLY_ADDED',
-         args: ['vod', 50, 'xtream'],
-diff --git a/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts b/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
-index 3ecbdac9..284cacb8 100644
---- a/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
-+++ b/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
-@@ -317,46 +317,6 @@ describe('database worker French-only content', () => {
-         expect(phone).toHaveBeenCalledTimes(2);
+ export const HlsPlaybackDisposition = {
+diff --git a/libs/portal/xtream/feature/src/index.ts b/libs/portal/xtream/feature/src/index.ts
+index 62708c82..3ea5a3aa 100644
+--- a/libs/portal/xtream/feature/src/index.ts
++++ b/libs/portal/xtream/feature/src/index.ts
+@@ -1,4 +1,3 @@
+-export { PlaceAfterCutService } from './lib/account-full/place-after-cut.service';
+ export { PlaybackDownloadPauseService } from './lib/account-full/playback-download-pause.service';
+ export * from './lib/category-management-dialog/category-management-dialog.component';
+ export * from './lib/live-stream-layout/live-stream-layout.component';
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
+index 7fa6a6e5..f363a166 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
+@@ -197,24 +197,6 @@ describe('AccountFullCheckService (compte plein)', () => {
+         await expect(other.service.confirmStart(ACCOUNT)).resolves.toBe(false);
      });
  
--    // 5-TRAJET-DES-LISTES-F3: the text carries every field the base reads for
--    // a list; one added there and forgotten in the text fails here.
--    it('answers a whole list as one text when the page asks so, else as its rows', async () => {
--        const { selectContentFields } =
--            await import('../database/operations/content-fields');
--        const { xtreamContentFromColumns } =
--            await import('@iptvnator/shared/interfaces');
--        const names = Object.keys(selectContentFields());
--        const rows = [1, 2].map((row) =>
--            Object.fromEntries(
--                names.map((name, place) => [
--                    name,
--                    [row, `${name} é ${row}`, null][place % 3],
--                ])
--            )
+-    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35: « il
+-    // y avait une deuxième personne sur le compte […] j'ai pas eu la notif »).
+-    it('takes the film the provider cut for somebody else’s place: open, then closed', async () => {
+-        const { service, streams, open } = setup(FULL);
+-        const close = streams.begin(MY_FILM);
+-        streams.placeLost(MY_FILM);
+-        expect(service.holds(ACCOUNT)).toBe(false);
+-        // The next episode, from the page of the cut one.
+-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+-        close();
+-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+-        expect(open).toHaveBeenCalledTimes(2);
+-        expect(open).toHaveBeenLastCalledWith(
+-            AccountFullSheetComponent,
+-            expect.objectContaining({ data: { kind: 'other-device' } })
 -        );
--        jest.doMock('../database/operations/content.operations', () => ({
--            ...jest.requireActual('../database/operations/content.operations'),
--            getContent: async () => rows,
--        }));
--        const { handle, port } = await startWorker({});
--        const ask = async (payload: object) => {
--            await handle({
--                type: 'request',
--                requestId: 'list-1',
--                operation: 'DB_GET_CONTENT',
--                payload: { playlistId: 'pc-1', type: 'movie', ...payload },
--            });
--            const answer = port.postMessage.mock.calls.at(-1)?.[0];
--            return (answer as { result?: unknown }).result;
--        };
--
--        const text = await ask({ form: 'columns' });
--        expect(text).toEqual(expect.any(String));
--        const read = xtreamContentFromColumns<object>(String(text));
--        expect(read).toEqual(rows);
--        expect(Object.keys(read[0])).toEqual(names);
--        expect(await ask({})).toEqual(rows);
 -    });
 -
-     // 5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5: any other answer is copied, as
-     // before; this one, 43 MB of films, is handed over.
-     it('answers the phone its catalog as text, its memory handed over', async () => {
-diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
-index 506f2d35..225f5978 100644
---- a/apps/electron-backend/src/app/workers/database.worker.ts
-+++ b/apps/electron-backend/src/app/workers/database.worker.ts
-@@ -3,10 +3,6 @@ import {
-     isDatabaseCheckOperation,
-     runDatabaseCheckOperation,
- } from './database-check.worker-ops';
--import {
--    XTREAM_CONTENT_AS_COLUMNS,
--    xtreamContentToColumns,
--} from '@iptvnator/shared/interfaces';
- import type {
-     ElectronBridgeFavoriteReorderUpdate,
-     HeardFrenchEntry,
-@@ -603,19 +599,15 @@ async function executeRequest(
-             const payload = message.payload as {
-                 playlistId: string;
-                 type: 'live' | 'movie' | 'series';
--                form?: typeof XTREAM_CONTENT_AS_COLUMNS;
-             };
-             const capturePhase =
-                 createWorkerPerformancePhaseAdapter(performanceCapture);
--            const rows = await getContent(
-+            return getContent(
-                 db,
-                 payload.playlistId,
-                 payload.type,
-                 capturePhase
-             );
--            return payload.form === XTREAM_CONTENT_AS_COLUMNS
--                ? xtreamContentToColumns(rows)
--                : rows;
-         }
- 
-         case 'DB_GET_GLOBAL_RECENTLY_ADDED': {
-diff --git a/libs/services/src/lib/database-electron.service.spec.ts b/libs/services/src/lib/database-electron.service.spec.ts
-index 32101aed..19c228f8 100644
---- a/libs/services/src/lib/database-electron.service.spec.ts
-+++ b/libs/services/src/lib/database-electron.service.spec.ts
-@@ -1,6 +1,5 @@
- import { materializePendingXtreamFavorites } from './xtream-pending-favorites';
- import { DatabaseService } from './database-electron.service';
--import { xtreamContentToColumns } from '@iptvnator/shared/interfaces';
- import { Injector, runInInjectionContext } from '@angular/core';
- 
- describe('DatabaseService browser guards', () => {
-@@ -68,41 +67,6 @@ describe('DatabaseService browser guards', () => {
-         });
-     });
- 
--    // 5-TRAJET-DES-LISTES-F3: one text instead of 9,484 objects copied thrice.
--    it('reads a whole list from one text, or from the rows a bridge gives', async () => {
--        const film = {
--            id: 7,
--            category_id: 3,
--            title: 'FR - Synthétique',
--            rating: '7.1',
--            added: '1766400000',
--            poster_url: '',
--            epg_channel_id: null,
--            tv_archive: null,
--            tv_archive_duration: null,
--            direct_source: null,
--            xtream_id: 70,
--            type: 'movie',
--        };
--        const dbGetContent = jest
--            .fn()
--            .mockResolvedValueOnce(xtreamContentToColumns([film]))
--            .mockResolvedValueOnce([film]);
--        Object.defineProperty(window, 'electron', {
--            configurable: true,
--            writable: true,
--            value: { dbGetContent },
--        });
--
--        await expect(service.getXtreamContent('p1', 'movie')).resolves.toEqual([
--            film,
--        ]);
--        expect(dbGetContent).toHaveBeenCalledWith('p1', 'movie', 'columns');
--        await expect(service.getXtreamContent('p1', 'movie')).resolves.toEqual([
--            film,
--        ]);
--    });
--
-     it('forwards a local category selector without fabricating metadata identity', async () => {
-         const lookup = jest.fn().mockResolvedValue({ id: 81, category_id: 8 });
-         Object.defineProperty(window, 'electron', {
-diff --git a/libs/services/src/lib/database-electron.service.ts b/libs/services/src/lib/database-electron.service.ts
-index 247bb692..d00eca5f 100644
---- a/libs/services/src/lib/database-electron.service.ts
-+++ b/libs/services/src/lib/database-electron.service.ts
-@@ -8,11 +8,7 @@ import type {
-  */
- 
- import { Injectable } from '@angular/core';
--import {
--    normalizeContentMetadataPatch,
--    XTREAM_CONTENT_AS_COLUMNS,
--    xtreamContentFromColumns,
--} from '@iptvnator/shared/interfaces';
-+import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
- import type {
-     ContentMetadataPatch,
-     PlaylistMeta,
-@@ -542,15 +538,7 @@ export class DatabaseService {
-         playlistId: string,
-         type: 'live' | 'movie' | 'series'
-     ): Promise<XtreamContent[]> {
--        const answer = await window.electron.dbGetContent(
--            playlistId,
--            type,
--            XTREAM_CONTENT_AS_COLUMNS
--        );
--        // Rows: from a bridge that does not know the text.
--        return typeof answer === 'string'
--            ? xtreamContentFromColumns<XtreamContent>(answer)
--            : answer;
-+        return await window.electron.dbGetContent(playlistId, type);
+     describe('the place Hugo’s phone just let go (C407 D)', () => {
+         afterEach(() => {
+             delete page[AURORA_ELSEWHERE_PLAYING_GLOBAL];
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
+index ebd0ac59..8f783f64 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
+@@ -134,18 +134,12 @@ export class AccountFullCheckService {
+     /**
+      * A player of this app reads from this account now: a new title takes its
+      * place, so a zap never waits for the provider (Direct asks this first,
+-     * synchronously). Not one whose film the provider cut: its place went to
+-     * somebody else (3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1), so the next
+-     * start asks.
++     * synchronously).
+      */
+     holds(account: AccountFullTarget): boolean {
+-        const lost = new Set(this.streams.lostUrls());
+         return this.streams
+             .playingUrls()
+-            .some(
+-                (url) =>
+-                    !lost.has(url) && isXtreamAccountStreamUrl(url, account)
+-            );
++            .some((url) => isXtreamAccountStreamUrl(url, account));
      }
  
      /**
-diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
-index fd562033..0751a6fc 100644
---- a/libs/shared/interfaces/src/index.ts
-+++ b/libs/shared/interfaces/src/index.ts
-@@ -83,7 +83,6 @@ export * from './lib/vod-source-language.util';
- export * from './lib/vod-source-match-key.util';
- export * from './lib/xtream-category.interface';
- export * from './lib/xtream-code-actions';
--export * from './lib/xtream-content-columns.util';
- export * from './lib/xtream-detail-answers.interface';
- export * from './lib/xtream-item.interface';
- export * from './lib/xtream-live-stream.interface';
-diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-index ce84fc26..453fde9d 100644
---- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
-+++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-@@ -1329,21 +1329,10 @@ export interface ElectronBridgeApi
-     dbTitlesToldApartByCountry?: (
-         playlistId: string
-     ) => Promise<{ movie: string[]; series: string[] }>;
+diff --git a/libs/services/src/index.ts b/libs/services/src/index.ts
+index 4de59ddf..e06c1601 100644
+--- a/libs/services/src/index.ts
++++ b/libs/services/src/index.ts
+@@ -42,7 +42,6 @@ export * from './lib/xtream-pending-restore.service';
+ // `@iptvnator/services/xtream-daily-refresh`, off the startup files; the
+ // open Xtream stores join this set from the start, where it finds them.
+ export * from './lib/xtream-open-catalogs';
+-export * from './lib/place-after-cut.token';
+ // The new films and series an update brought, counted and said the same way
+ // after the update alone and after « Préparer » (C322 A).
+ export * from './lib/xtream-new-titles';
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts
+index 177a339a..4b237a54 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts
+@@ -139,11 +139,6 @@ describe('HtmlVideoElementSession', () => {
+         video.dispatchEvent(new Event('seeked'));
+ 
+         // It plays: a failure now is the playing's.
+-        let paused = false;
+-        Object.defineProperty(video, 'paused', {
+-            configurable: true,
+-            get: () => paused,
+-        });
+         readyState = 4;
+         buffered = [[1601, 1613]];
+         video.dispatchEvent(new Event('playing'));
+@@ -154,13 +149,6 @@ describe('HtmlVideoElementSession', () => {
+             durationSeconds: 2623.4,
+             positionBuffered: true,
+         });
+-        // 3R-FILM-COUPE-REPART-SEUL-F1: he had paused it — a cut then never
+-        // starts it again.
+-        paused = true;
+-        expect(session.moment()).toEqual(
+-            expect.objectContaining({ phase: 'play', paused: true })
+-        );
+-        paused = false;
+ 
+         // +10 s beyond the download: a jump, new bytes to ask for.
+         video.currentTime = 1615;
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index e3ede4b2..4f4086bc 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -366,7 +366,6 @@ export class HtmlVideoElementSession {
+                 : report.currentTime,
+             durationSeconds: report.duration,
+             positionBuffered: isBuffered(video.buffered, video.currentTime),
+-            ...(this.played && video.paused ? { paused: true as const } : {}),
+         };
+     }
+ 
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+index 20841824..dfe37739 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+@@ -377,36 +377,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         );
+     });
+ 
+-    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35).
+-    it('says « Compte plein » for a cut film, before the provider’s silence, « Réessayer » with its warning', () => {
+-        const host = fixture.nativeElement as HTMLElement;
+-        const said = () =>
+-            [
+-                '.web-player-diagnostic__badge',
+-                '.web-player-diagnostic__headline',
+-                '.web-player-diagnostic__description',
+-                '[data-test-id="playback-retry"] .web-player-diagnostic__player-hint',
+-            ].map((part) => host.querySelector(part)?.textContent?.trim());
+-        fixture.componentRef.setInput('diagnostic', {
+-            ...DIAGNOSTIC,
+-            code: PlaybackDiagnosticCode.NetworkError,
+-            sourceReadBefore: true,
+-        });
+-        fixture.componentRef.setInput('recommendations', [
+-            recommendation('retry', { priority: 'primary' }),
+-        ]);
+-        fixture.componentRef.setInput('accountInUse', true);
+-        fixture.componentRef.setInput('providerSilent', true);
+-        fixture.componentRef.setInput('accountFull', true);
+-        fixture.detectChanges();
+-        expect(said()).toEqual([
+-            'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.TITLE',
+-            'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.HEADLINE',
+-            'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.DESCRIPTION',
+-            'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.RETRY_HINT',
+-        ]);
+-    });
+-
+     // 3R-PC-REPRENDRE-CONTENEUR-F5 (Hugo, 10 Dec 2026 at 02:24: « j'ai le
+     // meme probleme sur pc quand je fais juste reprendre »): his provider
+     // refused every connection, and the panel blamed the .mkv's container.
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index e3e98d20..76536b31 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -50,7 +50,6 @@ import {
+     getDiagnosticDetails,
+     getDiagnosticTitleKey,
+     namesAccountInUse,
+-    ACCOUNT_FULL,
+     ACCOUNT_IN_USE,
+     PROVIDER_SILENT,
+     PROVIDER_UNREACHABLE,
+@@ -100,12 +99,6 @@ export class PlaybackDiagnosticPanelComponent {
+     readonly playbackExternallyTransferable = input.required<boolean>();
+     readonly alternativeSources = input<readonly VodSourceDescriptor[]>([]);
+     readonly pending = input(false);
 -    /**
--     * A whole list. `'columns'`: as one text (`xtreamContentFromColumns`), not
--     * copied row by row on its way (5-TRAJET-DES-LISTES-F3).
+-     * 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1: the film was cut and no place is
+-     * left on its account. Said before the provider's silence: it has just
+-     * answered. « Réessayer » stays — it is « Lancer quand même ».
 -     */
--    dbGetContent: {
--        (
--            playlistId: string,
--            type: string
--        ): Promise<ElectronBridgeXtreamContent[]>;
--        (
--            playlistId: string,
--            type: string,
--            form: 'columns'
--        ): Promise<string | ElectronBridgeXtreamContent[]>;
--    };
-+    dbGetContent: (
-+        playlistId: string,
-+        type: string
-+    ) => Promise<ElectronBridgeXtreamContent[]>;
-     dbSaveContent: (
-         playlistId: string,
-         streams: ElectronBridgeXtreamContentStream[],
+-    readonly accountFull = input(false);
+     /**
+      * C179 (Hugo, 29 Nov 2026 at 02:27: « Pour dire qu'il y a quelqu'un sur
+      * le compte »): the host found somebody else on the account the provider
+@@ -314,7 +307,6 @@ export class PlaybackDiagnosticPanelComponent {
+     readonly shownRecommendations = this.recommendations;
+     readonly diagnosticHeadlineKey = computed(() => {
+         if (this.offline()) return `${PLAYBACK_OFFLINE}.HEADLINE`;
+-        if (this.accountFull()) return `${ACCOUNT_FULL}.HEADLINE`;
+         if (this.providerSilent())
+             return this.playback().contentInfo?.contentType === 'episode'
+                 ? `${PROVIDER_SILENT}.EPISODE`
+@@ -330,7 +322,6 @@ export class PlaybackDiagnosticPanelComponent {
+ 
+     titleKey(issue: PlaybackDiagnostic): string {
+         if (this.offline()) return `${PLAYBACK_OFFLINE}.TITLE`;
+-        if (this.accountFull()) return `${ACCOUNT_FULL}.TITLE`;
+         if (this.providerSilent()) return `${PROVIDER_SILENT}.TITLE`;
+         if (this.providerUnreachable()) return `${PROVIDER_UNREACHABLE}.TITLE`;
+         return namesAccountInUse(issue, this.accountInUse())
+@@ -347,7 +338,6 @@ export class PlaybackDiagnosticPanelComponent {
+             return this.offersDownloads()
+                 ? `${PLAYBACK_OFFLINE}.DESCRIPTION_DOWNLOADS`
+                 : `${PLAYBACK_OFFLINE}.DESCRIPTION`;
+-        if (this.accountFull()) return `${ACCOUNT_FULL}.DESCRIPTION`;
+         if (this.providerSilent()) return `${PROVIDER_SILENT}.DESCRIPTION`;
+         if (this.providerUnreachable())
+             return `${PROVIDER_UNREACHABLE}.DESCRIPTION`;
+@@ -370,7 +360,6 @@ export class PlaybackDiagnosticPanelComponent {
+     reasonKeyFor(offer: PlaybackRecommendation): string {
+         if (offer.action === 'retry') {
+             if (this.offline()) return `${PLAYBACK_OFFLINE}.RETRY_HINT`;
+-            if (this.accountFull()) return `${ACCOUNT_FULL}.RETRY_HINT`;
+             if (this.providerSilent()) return `${PROVIDER_SILENT}.RETRY_HINT`;
+             if (this.providerUnreachable())
+                 return `${PROVIDER_UNREACHABLE}.RETRY_HINT`;
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-view.util.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-view.util.ts
+index 6d091280..0a116a15 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-view.util.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-view.util.ts
+@@ -37,12 +37,6 @@ export function getDiagnosticTitleKey(issue: PlaybackDiagnostic): string {
+  */
+ export const ACCOUNT_IN_USE = 'PLAYBACK_DIAGNOSTICS.ACCOUNT_IN_USE';
+ 
+-/**
+- * 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35): the film
+- * was cut, and its provider counts no free place on the account.
+- */
+-export const ACCOUNT_FULL = 'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL';
+-
+ /**
+  * C425 B (Hugo, 9 Dec 2026 at 02:10: « le film ne marche pas »): the host's
+  * provider answers this film or episode without a byte — the cause, said
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts
+index 1aac86db..10f3f114 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts
+@@ -298,41 +298,6 @@ describe('PlayingStreamsService (compte plein)', () => {
+         ]);
+     });
+ 
+-    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35): the
+-    // film a parent cut was counted as his for six minutes, and hid them.
+-    it('counts no place for a film its provider cut, open or stopped, until it opens again', () => {
+-        const streams = TestBed.inject(PlayingStreamsService);
+-        const film = 'http://x/movie/u/p/42.mkv';
+-        const kept = () => JSON.stringify(Object.values({ ...localStorage }));
+-        const stopFilm = streams.begin(film, () => 1_000);
+-        streams.begin('http://x/live/u/p/3.ts', () => 1_000);
+-        streams.answered(film, 1_000);
+-        expect(kept()).toContain('42.mkv');
+-
+-        streams.placeLost(film);
+-        expect(streams.lostUrls()).toEqual([film]);
+-        expect(streams.placesHeld()).toEqual(['http://x/live/u/p/3.ts']);
+-        // Still on screen, with its message.
+-        expect(streams.playingUrls()).toContain(film);
+-        // Neither for the next run (C319 b), nor as an answered failure.
+-        expect(kept()).not.toContain('42.mkv');
+-        expect(streams.answeredWithin(60_000, 2_000)).toEqual([]);
+-
+-        stopFilm();
+-        expect(streams.lostUrls()).toEqual([]);
+-        expect(streams.stoppedWithin(60_000, 2_000)).toEqual([]);
+-
+-        // Opened again after a cut: his place, and his stop.
+-        const stopAgain = streams.begin(film, () => 3_000);
+-        streams.placeLost(film);
+-        streams.placeBack(film);
+-        expect(streams.lostUrls()).toEqual([]);
+-        expect(streams.placesHeld()).toContain(film);
+-        expect(kept()).toContain('42.mkv');
+-        stopAgain();
+-        expect(streams.stoppedWithin(60_000, 4_000)).toEqual([film]);
+-    });
+-
+     it('notes a refusal at the first request only — a 4xx or 5xx on the address or its own playlist, or no answer at all, nothing shown', () => {
+         const streams = TestBed.inject(PlayingStreamsService);
+         const url = signal('http://x/live/u/p/2.m3u8');
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+index 8bdf3a77..9f236113 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -88,8 +88,6 @@ export class PlayingStreamsService {
+      * the status it gave — null for none.
+      */
+     private readonly refusedIds = new Map<number, number | null>();
+-    /** The players whose place the provider took back ({@link placeLost}). */
+-    private readonly lostIds = new Set<number>();
+     /** This app's stops, the last run's included: read once, at the start. */
+     private stopped: StoppedStream[] = readStoppedStreams(Date.now());
+     /** One more at each stop counted (C407 D: the PC tells its server). */
+@@ -216,10 +214,8 @@ export class PlayingStreamsService {
+         return () => {
+             if (!this.playing.delete(id)) return;
+             this.reading.set([...this.playing.values()]);
+-            // A refused address opened no place, and a lost one went to
+-            // somebody else: nothing to count after either.
+-            const lost = this.lostIds.delete(id);
+-            if (!this.refusedIds.delete(id) && !lost) {
++            // A refused address opened no place: nothing to count after it.
++            if (!this.refusedIds.delete(id)) {
+                 this.stopped.push({ url, at: now() });
+                 this.stopCount.update((count) => count + 1);
+             }
+@@ -241,47 +237,10 @@ export class PlayingStreamsService {
+     placesHeld(): string[] {
+         const held = new Set<string>();
+         for (const [id, url] of this.playing)
+-            if (this.holdsPlace(id)) held.add(url);
++            if (!this.refusedIds.has(id)) held.add(url);
+         return [...held];
+     }
+ 
+-    private holdsPlace(id: number): boolean {
+-        return !this.refusedIds.has(id) && !this.lostIds.has(id);
+-    }
+-
+-    /**
+-     * 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35: « il
+-     * y avait une deuxième personne sur le compte […] j'ai pas eu la notif
+-     * […] compte plein »): the provider cut the film a player here reads on
+-     * `url` — its place went to whoever took it. Counted as ours for the six
+-     * minutes after its stop, it hid that person: « Compte plein » said
+-     * nothing, and his next start cut them. {@link placeBack}: the player
+-     * opens it again.
+-     */
+-    placeLost(url: string): void {
+-        this.answers.delete(url);
+-        this.markPlace(url, (id) => this.lostIds.add(id));
+-    }
+-
+-    placeBack(url: string): void {
+-        this.markPlace(url, (id) => this.lostIds.delete(id));
+-    }
+-
+-    /** The addresses the players show now without a place ({@link placeLost}). */
+-    lostUrls(): string[] {
+-        return [...this.playing]
+-            .filter(([id]) => this.lostIds.has(id))
+-            .map(([, url]) => url);
+-    }
+-
+-    private markPlace(url: string, mark: (id: number) => unknown): void {
+-        for (const [id, playing] of this.playing) if (playing === url) mark(id);
+-        // What the next run would take for its own changes (C319 b), and what
+-        // the PC tells its server (C407 D).
+-        this.stopCount.update((count) => count + 1);
+-        this.save();
+-    }
+-
+     /**
+      * The addresses this app let go less than `withinMs` ago: one per player
+      * stop, then one per stream a probe opened (`openedWithin`).
+@@ -382,7 +341,7 @@ export class PlayingStreamsService {
+     private save(): void {
+         const nowMs = Date.now();
+         const playingAsStopped = [...this.playing]
+-            .filter(([id]) => this.holdsPlace(id))
++            .filter(([id]) => !this.refusedIds.has(id))
+             .map(([, url]) => ({ url, at: nowMs }));
+         writeStoppedStreams([...this.stopped, ...playingAsStopped], nowMs);
+     }
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts b/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts
+index cf1c5c0f..fcc606c3 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts
+@@ -42,13 +42,6 @@ export interface WebPlayerRecoveryControllerDeps {
+     /** The device says now it has no network. */
+     readonly offline: () => boolean;
+     readonly emitPlaybackFailed: (code: PlaybackDiagnosticCode) => void;
+-    /**
+-     * 3R-FILM-COUPE-REPART-SEUL-F1: true when a cut film is being brought
+-     * back — the failure stays unsaid until that is given up.
+-     */
+-    readonly tryCutRestart?: (issue: PlaybackDiagnostic) => boolean;
+-    /** The player took its failure back. */
+-    readonly recovered?: () => void;
+ }
+ 
+ /**
+@@ -174,7 +167,6 @@ export class WebPlayerRecoveryController {
+         if (!issue) {
+             recoverySession.settle(binding);
+             this.clearDiagnostic();
+-            this.deps.recovered?.();
+             return;
+         }
+         if (this.deps.tryAutoLiveFormat?.(issue)) {
+@@ -186,12 +178,6 @@ export class WebPlayerRecoveryController {
+         if (!recoverySession.recordFailure(binding)) {
+             return;
+         }
+-        // The last picture stays: the engine is let go at the restart only.
+-        if (this.deps.tryCutRestart?.(issue)) return;
+-        this.showFailure(issue);
+-    }
+-
+-    showFailure(issue: PlaybackDiagnostic): void {
+         this.failedOffline =
+             readsOverNetwork(issue.sourceUrl) && this.deps.offline();
+         this.diagnosticOwnerToken.set(this.diagnosticIntentToken());
+@@ -199,13 +185,11 @@ export class WebPlayerRecoveryController {
+         this.deps.emitPlaybackFailed(issue.code);
+     }
+ 
+-    /** False when nothing plays here that could start again. */
+-    retryPlayback(): boolean {
++    retryPlayback(): void {
+         if (!this.deps.recoverySession.beginRetry()) {
+-            return false;
++            return;
+         }
+         this.deps.reloadToken.update((value) => value + 1);
+-        return true;
+     }
+ 
+     syncSession(): void {
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+index 39f84517..635a1a9f 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+@@ -40,10 +40,6 @@
+      remount a channel switch causes and stays visible in fullscreen. -->
+ <app-fullscreen-channel-panel [stage]="fullscreenSurface" />
+ 
+-@if (reconnecting()) {
+-    <app-web-player-reconnecting />
+-}
+-
+ @if (visiblePlaybackDiagnostic(); as issue) {
+     <app-playback-diagnostic-panel
+         [diagnostic]="issue"
+@@ -52,7 +48,6 @@
+         [isDesktop]="runtime.isElectron"
+         [playbackExternallyTransferable]="playbackExternallyTransferable()"
+         [alternativeSources]="alternativeSources()"
+-        [accountFull]="accountFull()"
+         [accountInUse]="accountInUse()"
+         [providerSilent]="providerSilent()"
+         [pending]="recoveryPending()"
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.scss b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.scss
+index ef0f7297..6e58fc90 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.scss
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.scss
+@@ -12,11 +12,6 @@
+     background: #000;
+ }
+ 
+-// « Reconnexion… » shows the round itself, at the same place: never two.
+-.web-player-view--reconnecting .player-controls__waiting {
+-    display: none;
+-}
+-
+ app-html-video-player {
+     display: block;
+     height: 100%;
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index f8127c7d..c0c5a249 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -1,8 +1,5 @@
+ import { WebPlayerActivity } from './web-player-activity';
+-import {
+-    notePlayingStream,
+-    PlayingStreamsService,
+-} from './playing-streams.service';
++import { notePlayingStream } from './playing-streams.service';
+ import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
+ import {
+     Component,
+@@ -25,7 +22,6 @@ import {
+     type PlaybackDiagnosticCode,
+ } from '@iptvnator/playback/util';
+ import {
+-    ASK_PLACE_AFTER_CUT,
+     NetworkStatusService,
+     RuntimeCapabilitiesService,
+     SettingsStore,
+@@ -60,10 +56,8 @@ import {
+ } from './web-player-application-ownership';
+ import { createWebPlayerApplicationState } from './web-player-application-state';
+ import { resolveWebPlayerMediaTitle } from './web-player-playback-state';
+-import { WebPlayerCutRestart } from './web-player-cut-restart';
+ import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
+ import { whenOnline } from './web-player-online';
+-import { WebPlayerReconnectingComponent } from './web-player-reconnecting.component';
+ import { WebPlayerRecoveryController } from './web-player-recovery-controller';
+ import { provideWebPlayerResumeOffer } from './web-player-resume-offer';
+ import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
+@@ -75,15 +69,11 @@ import { providePlayerTitleMemory } from './web-player-title-memory';
+     selector: 'app-web-player-view',
+     templateUrl: './web-player-view.component.html',
+     styleUrls: ['./web-player-view.component.scss'],
+-    host: {
+-        class: 'web-player-view',
+-        '[class.web-player-view--reconnecting]': 'reconnecting()',
+-    },
++    host: { class: 'web-player-view' },
+     imports: [
+         FullscreenChannelPanelComponent,
+         HtmlVideoPlayerComponent,
+         PlaybackDiagnosticPanelComponent,
+-        WebPlayerReconnectingComponent,
+     ],
+     providers: [
+         provideWebPlayerSharedControls(),
+@@ -214,22 +204,6 @@ export class WebPlayerViewComponent implements OnDestroy {
+         isPlaybackExternallyTransferable(this.resolvedPlayback())
+     );
+     private readonly network = inject(NetworkStatusService);
+-    /** 3R-FILM-COUPE-REPART-SEUL-F1: a cut film starts again by itself. */
+-    private readonly cutRestart: WebPlayerCutRestart = new WebPlayerCutRestart({
+-        isLive: this.resolvedIsLive,
+-        offline: () => !this.network.check(),
+-        stream: this.resolvedPlayback,
+-        notedUrl: this.streamUrl,
+-        ask: inject(ASK_PLACE_AFTER_CUT),
+-        places: inject(PlayingStreamsService),
+-        restart: () => {
+-            this.recovery.syncSession();
+-            return this.recovery.retryPlayback();
+-        },
+-        giveUp: (issue) => this.recovery.showFailure(issue),
+-    });
+-    readonly reconnecting = computed(() => this.cutRestart.phase() !== null);
+-    readonly accountFull = this.cutRestart.accountFull;
+     private readonly recovery = new WebPlayerRecoveryController({
+         recoverySession: this.recoverySession,
+         applicationHandoff: this.applicationHandoff,
+@@ -248,8 +222,6 @@ export class WebPlayerViewComponent implements OnDestroy {
+             this.noteAnswer();
+             this.playbackFailed.emit(code);
+         },
+-        tryCutRestart: (issue) => this.cutRestart.take(issue),
+-        recovered: () => this.cutRestart.recovered(),
+     });
+     readonly playbackDiagnostic = this.recovery.playbackDiagnostic;
+     readonly hasStartedPlayback = this.recovery.hasStartedPlayback;
+@@ -263,9 +235,7 @@ export class WebPlayerViewComponent implements OnDestroy {
+         )
+     );
+     readonly playbackInteractionEnabled = computed(
+-        () =>
+-            this.visiblePlaybackDiagnostic() === null &&
+-            this.cutRestart.phase() !== 'waiting'
++        () => this.visiblePlaybackDiagnostic() === null
+     );
+     readonly resolvedMediaTitle = computed(() =>
+         resolveWebPlayerMediaTitle(this.mediaTitle(), this.resolvedPlayback())
+@@ -299,10 +269,7 @@ export class WebPlayerViewComponent implements OnDestroy {
+             this.hasStartedPlayback
+         );
+         // Idea 37: the network back restarts what the cut broke, at once.
+-        // Not under « Compte plein »: it would cut whoever took the place.
+-        whenOnline(() => {
+-            if (!this.accountFull()) this.retryFailedPlayback(true);
+-        });
++        whenOnline(() => this.retryFailedPlayback(true));
+         effect(() => this.activity.begin(this.playback()));
+         effect(() => {
+             // Run the session sync before tracking intent, so that a new
+@@ -312,9 +279,7 @@ export class WebPlayerViewComponent implements OnDestroy {
+             void this.recovery.diagnosticIntentToken();
+             const sourceRevision = this.playbackSourceRevisionToken();
+             untracked(() =>
+-                this.cutRestart.applied(
+-                    this.recoverySession.syncSourceRevision(sourceRevision)
+-                )
++                this.recoverySession.syncSourceRevision(sourceRevision)
+             );
+             const token = this.playbackApplicationToken();
+             const playback = untracked(this.resolvedPlayback);
+@@ -334,7 +299,6 @@ export class WebPlayerViewComponent implements OnDestroy {
+     }
+ 
+     ngOnDestroy(): void {
+-        this.cutRestart.cancel();
+         this.activity.flush();
+         this.liveAutoFormat.destroy();
+         this.applicationHandoff.destroy();
+@@ -364,7 +328,6 @@ export class WebPlayerViewComponent implements OnDestroy {
+     ): void {
+         if (!this.ownsApplication(ownership)) return;
+ 
+-        this.cutRestart.heard(event.playing);
+         if (this.recovery.recordTimeUpdate(ownership.token, event.playing))
+             this.playbackStarted.emit(
+                 this.playback() ?? this.resolvedPlayback()
+@@ -400,7 +363,6 @@ export class WebPlayerViewComponent implements OnDestroy {
+     }
+ 
+     retryPlayback(): void {
+-        this.cutRestart.startedByHand();
+         this.recovery.syncSession();
+         this.recovery.retryPlayback();
+     }
