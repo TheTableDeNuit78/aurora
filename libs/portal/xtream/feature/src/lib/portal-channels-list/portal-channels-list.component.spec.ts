@@ -1305,7 +1305,10 @@ describe('PortalChannelsListComponent', () => {
         expect(storeSignals.toggleFavorite).toHaveBeenCalledWith(
             253,
             'playlist-1',
-            'live'
+            'live',
+            undefined,
+            undefined,
+            true
         );
         answer(false);
         await settle();

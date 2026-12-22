@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+index 8e15606..21edcf8 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+@@ -297,7 +297,7 @@ export const withFavorites = function () {
+                                         target,
+                                         playlistId
+                                     );
+-                                else if (!currentStatus && nextStatus)
++                                else if (!currentStatus)
+                                     await dataSource.addFavorite(
+                                         target,
+                                         playlistId,

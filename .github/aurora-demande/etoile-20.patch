@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index e49f5d6..0eafbd3 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -1554,7 +1554,7 @@ export class DashboardDataService {
+             );
+             return shown;
+         } finally {
+-            noted();
++            void noted;
+             release();
+         }
+     }

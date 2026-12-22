@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index e49f5d6..5f95dfc 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -1532,7 +1532,7 @@ export class DashboardDataService {
+                 target,
+                 playlistId
+             );
+-            if (saved && shown) {
++            if (saved) {
+                 await this.xtreamDataSource.removeFavorite(target, playlistId);
+             } else if (!saved && !shown) {
+                 await this.xtreamDataSource.addFavorite(
