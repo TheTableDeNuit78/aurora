@@ -1,19 +1,29 @@
 {
- "source": "e9ebc0f6df6a2f761ed0cf5daa952c66edcb9ecd",
+ "source": "f717ebd62d8194e523716777793cab518b721b42",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-live-layout.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/live-sidebar-collapse.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
@@ -25,15 +35,39 @@
  ],
  "fausses": [
   {
-   "id": "rp1-3",
-   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "id": "rp1-0",
+   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "D : la page du Direct cache son halo sans le couper : poussée de côté, son titre passe sous le bouton",
+   "nom": "ui-consistency, Direct — la marge ôtée d’un coup : les rangées prennent 8 px à la première image",
    "lieu": {
-    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
-    "de": 212,
-    "a": 220
+    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
+    "de": 133,
+    "a": 144
+   }
+  },
+  {
+   "id": "rp1-1",
+   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "ui-consistency, Direct — la colonne des catégories suit le glissement, écrasée",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
+    "de": 133,
+    "a": 144
+   }
+  },
+  {
+   "id": "rp1-2",
+   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "ui-consistency, Direct — le titre devient la liste des catégories dès le clic, et saute de côté",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
+    "de": 133,
+    "a": 144
    }
   }
  ]

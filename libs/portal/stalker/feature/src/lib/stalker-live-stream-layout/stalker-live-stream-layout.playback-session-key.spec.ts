@@ -134,6 +134,7 @@ describe('StalkerLiveStreamLayoutComponent playback session ownership', () => {
                     useValue: {
                         isCollapsedFor: () => signal(false),
                         areCategoriesHiddenFor: () => signal(false),
+                        channelsShowAloneFor: () => signal(false),
                         stateOf: () => signal('expanded'),
                         toggle: jest.fn(),
                         expand: jest.fn(),

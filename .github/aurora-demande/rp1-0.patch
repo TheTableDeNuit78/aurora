@@ -1,0 +1,12 @@
+diff --git a/libs/ui/styles/_portal-layout.scss b/libs/ui/styles/_portal-layout.scss
+index 52f80647f..e53081e4f 100644
+--- a/libs/ui/styles/_portal-layout.scss
++++ b/libs/ui/styles/_portal-layout.scss
+@@ -39,7 +39,6 @@
+             width 0.18s ease,
+             min-width 0.18s ease,
+             // Dropped at once, it gave the rows 8px more for the first image.
+-            padding-inline-end 0.18s ease,
+             border-color 0.18s ease;
+ 
+         @media (min-width: 641px) {
