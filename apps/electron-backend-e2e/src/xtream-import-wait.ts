@@ -120,7 +120,7 @@ export async function waitForXtreamImportCompleted(
 
 /**
  * Leaves Aurora's loading screen by its own « Open Aurora » as soon as it is
- * ready, or returns at once without one. Left alone it stays 0.9 s once ready
+ * ready, or returns at once without one. Left alone it stays 0.3 s once ready
  * and 1.4 s in all, a pause meant for the eye (held by
  * `workspace-shell-xtream-import.service.spec.ts` and
  * `aurora-loading-screen.e2e.ts`) that every added account paid here.

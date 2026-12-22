@@ -151,6 +151,9 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     readonly categoryItemCount = computed(
         () => this.xtreamStore.selectItemsFromSelectedCategory().length
     );
+    readonly catalogTitles = computed<readonly object[]>(() =>
+        this.xtreamStore.getVisibleContentByType()(this.contentType())
+    );
     readonly contentSortMode = computed<PortalCatalogSortMode>(() => {
         const mode = this.xtreamStore.contentSortMode();
 

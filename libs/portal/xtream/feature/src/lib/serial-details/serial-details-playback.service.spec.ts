@@ -223,19 +223,6 @@ describe('episode start on a full account', () => {
         expect(beforeStart).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the newer episode when an older answer comes late', async () => {
-        const answer = sheet();
-        const service = createPage();
-        const first = service.playEpisode(episode(1001));
-        // The next one goes at once (this app reads from the account now).
-        service.playEpisode(episode(1002));
-        answer(true);
-        await first;
-        expect(service.inlinePlayback()?.contentInfo).toEqual(
-            expect.objectContaining({ contentXtreamId: 1002 })
-        );
-    });
-
     it('plays nothing when the answer comes after the page moved on to another series', async () => {
         const answer = sheet();
         const service = createPage();
@@ -320,7 +307,7 @@ describe('episode start on a full account', () => {
             expect(service.startingEpisodeId()).toBeNull();
         });
 
-        it('gives way to a newer start, and an older answer brings it back nowhere', async () => {
+        it('gives way to a newer start and keeps it, an older answer brings the older one back nowhere', async () => {
             const answer = sheet();
             const service = createPage();
             const first = service.playEpisode(episode(1001));

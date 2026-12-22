@@ -29,11 +29,6 @@ export interface VodPlaybackParts {
      * the relay's last resort (3R-REPRISE-BANDEAU-ABSENT).
      */
     readonly savedLengthSeconds?: number;
-    /**
-     * 5-FILM-SON-RETENU-APRES-FERMETURE: the sound the ROUTE copy's row kept,
-     * resuming or not: the provider names none.
-     */
-    readonly savedAudioCodec?: string | null;
 }
 
 /**
@@ -64,10 +59,8 @@ export function buildXtreamVodPlayback(
         contentXtreamId: id,
         contentType: 'vod',
     };
-    // C329 a: the sound the provider's scan names — first: a film with
-    // several sounds starts as it did. Else the one read at a viewing before.
-    const audioCodec =
-        providerVodMetadataOf(vodItem).audioCodec || parts.savedAudioCodec;
+    // C329 a: the sound the provider's scan names.
+    const audioCodec = providerVodMetadataOf(vodItem).audioCodec;
     // 3R-DBZ-NAL-3-OCTETS: the picture's NAL length size the scan states.
     const info: unknown = vodItem.info;
     const videoNalLengthSize =
