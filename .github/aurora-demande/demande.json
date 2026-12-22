@@ -1,75 +1,144 @@
 {
- "source": "08c2de819c601a004cf5a2787013975f2a7f6229",
+ "source": "5060924aac61af528e99c1171a36f6e9b554048b",
  "lots": [
-  "f3",
-  "lot-lot.json"
+  "f1",
+  "film-coupe-3.cjs"
  ],
- "base": "f47ab42e3bef52cf4e76652f7c3ce09e990c039f",
- "copie": "f3",
+ "base": "b5e41220193adfc33f0e2bef15e03d59dc69d807",
+ "copie": "f1",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/heard-french-kept.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-table.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/sound-tracks.sqlite.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-heard-link.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-heard.spec.ts",
-   "libs/shared/database/src/lib/backup-read-back.spec.ts",
-   "libs/shared/database/src/lib/heard-french-kept.spec.ts",
-   "libs/shared/database/src/lib/heard-french-store.spec.ts"
+   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
+   "apps/web-backend/src/app/storage/aurora-playing-router.spec.ts",
+   "apps/web/src/app/phone-download-pause.spec.ts",
+   "apps/web/src/app/services/aurora-playing-report.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.phone.spec.ts",
+   "libs/shared/interfaces/src/lib/aurora-playing.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
   ],
   "fausses": [
    {
-    "id": "lot-relit-toujours",
+    "id": "film-coupe-3-1",
     "specs": [
-     "libs/shared/database/src/lib/heard-french-store.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "reads the whole account again only when a title shown is in the batch",
-    "dit": ""
+    "tombe": "counts no place for a film its provider cut",
+    "dit": "le film coupé pas dit sans place"
    },
    {
-    "id": "lot-regle-d-hier-gardee",
+    "id": "film-coupe-3-2",
     "specs": [
-     "libs/shared/database/src/lib/heard-french-store.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "reads the whole account again only when a title shown is in the batch",
-    "dit": ""
+    "tombe": "counts no place for a film its provider cut",
+    "dit": "le film refusé pas dit sans place"
    },
    {
-    "id": "lot-titre-montre-oublie",
+    "id": "film-coupe-3-3",
     "specs": [
-     "libs/shared/database/src/lib/heard-french-store.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "reads the whole account again only when a title shown is in the batch",
-    "dit": ""
+    "tombe": "tells apart what holds no place on the phone",
+    "dit": "le film coupé au téléphone compté comme tenu par lui"
    },
    {
-    "id": "lot-titre-plus-montre-oublie",
+    "id": "film-coupe-3-4",
     "specs": [
-     "libs/shared/database/src/lib/heard-french-store.spec.ts"
+     "apps/web/src/app/services/aurora-playing-report.spec.ts"
     ],
-    "tombe": "reads the whole account again only when a title shown is in the batch",
-    "dit": ""
+    "tombe": "says which film holds no place",
+    "dit": "la place perdue seule jamais redite"
    },
    {
-    "id": "lot-compte-parti-tenu-pour-relu",
+    "id": "film-coupe-3-5",
     "specs": [
-     "libs/shared/database/src/lib/heard-french-store.spec.ts"
+     "apps/web-backend/src/app/storage/aurora-playing-router.spec.ts"
     ],
-    "tombe": "reads the whole account again only when a title shown is in the batch",
-    "dit": ""
+    "tombe": "gives back no place for a film cut or refused on the phone",
+    "dit": "la place perdue rendue comme la sienne"
+   },
+   {
+    "id": "film-coupe-3-6",
+    "specs": [
+     "apps/web-backend/src/app/storage/aurora-playing-router.spec.ts"
+    ],
+    "tombe": "gives back no place for a film cut or refused on the phone",
+    "dit": "la place tenue par un autre téléphone oubliée"
+   },
+   {
+    "id": "film-coupe-3-7",
+    "specs": [
+     "apps/web-backend/src/app/storage/aurora-playing-router.spec.ts"
+    ],
+    "tombe": "refuses what is not a device and its stream addresses",
+    "dit": "n’importe quelle adresse prise pour une place perdue"
+   },
+   {
+    "id": "film-coupe-3-8",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts"
+    ],
+    "tombe": "sets apart what holds no place on the phone",
+    "dit": "le PC qui ne pose pas la place perdue"
+   },
+   {
+    "id": "film-coupe-3-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
+    ],
+    "tombe": "says somebody else, not his phone, for the film cut on the phone",
+    "dit": "le PC qui dit « ton téléphone » pour le parent"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts",
-   "libs/shared/database/src/lib/heard-french-store.spec.ts",
-   "libs/shared/database/src/lib/heard-french-store.ts"
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/events/player.events.spec.ts",
+   "apps/electron-backend/src/app/events/player.events.ts",
+   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-playing-relay.ts",
+   "apps/web-backend/src/app/storage/aurora-cuts-router.spec.ts",
+   "apps/web-backend/src/app/storage/aurora-cuts-router.ts",
+   "apps/web-backend/src/app/storage/aurora-playing-router.spec.ts",
+   "apps/web-backend/src/app/storage/aurora-playing-router.ts",
+   "apps/web-backend/src/app/storage/mount-server-storage.ts",
+   "apps/web/src/app/app.config.ts",
+   "apps/web/src/app/place-after-cut.ts",
+   "apps/web/src/app/services/aurora-playing-report.spec.ts",
+   "apps/web/src/app/services/aurora-playing-report.ts",
+   "apps/web/src/app/services/playback-cut-report.spec.ts",
+   "apps/web/src/app/services/playback-cut-report.ts",
+   "apps/web/src/app/services/test-stubs/source-server-fetch.stub.ts",
+   "apps/web/src/main.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts",
+   "libs/services/src/index.ts",
+   "libs/services/src/lib/note-playback-cut.token.ts",
+   "libs/services/src/lib/source-sync/source-api.ts",
+   "libs/shared/database/src/index.ts",
+   "libs/shared/database/src/lib/playback-cuts-file.spec.ts",
+   "libs/shared/database/src/lib/playback-cuts-file.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/aurora-playing.spec.ts",
+   "libs/shared/interfaces/src/lib/aurora-playing.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/shared/interfaces/src/lib/ipc-commands.ts",
+   "libs/shared/interfaces/src/lib/playback-cut.ts",
+   "libs/shared/interfaces/src/lib/source-sync.interface.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts"
   ]
  }
 }

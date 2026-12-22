@@ -1,7 +1,7 @@
-import { Location } from '@angular/common';
 import { DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, NavigationStart, Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
@@ -15,14 +15,12 @@ import {
     getRoutePath,
     getRouteQueryParam,
     syncSearchQueryParam,
-    urlWithSearchTerm,
 } from './helpers/workspace-shell-route-utils';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 
 @Injectable()
 export class WorkspaceShellSearchSyncService {
     private readonly router = inject(Router);
-    private readonly location = inject(Location);
     private readonly xtreamStore = inject(XtreamStore);
     private readonly stalkerStore = inject(StalkerStore);
     private readonly destroyRef = inject(DestroyRef);
@@ -50,17 +48,16 @@ export class WorkspaceShellSearchSyncService {
         );
 
         this.router.events
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((event) => {
-                if (event instanceof NavigationEnd) {
-                    this.syncSearchFromUrl(event.urlAfterRedirects);
-                } else if (
-                    event instanceof NavigationStart &&
-                    this.leavesEntryBehind(event)
-                ) {
-                    this.keepTypedTerm();
-                }
-            });
+            .pipe(
+                filter(
+                    (event): event is NavigationEnd =>
+                        event instanceof NavigationEnd
+                ),
+                takeUntilDestroyed(this.destroyRef)
+            )
+            .subscribe((event) =>
+                this.syncSearchFromUrl(event.urlAfterRedirects)
+            );
 
         this.syncSearchFromRoute();
 
@@ -117,12 +114,7 @@ export class WorkspaceShellSearchSyncService {
                 return;
             }
             this.urlTerm = term;
-            const entryTerm = getRouteQueryParam(
-                this.router,
-                this.location.path(),
-                'q'
-            );
-            syncSearchQueryParam(this.router, url, term, entryTerm === term);
+            syncSearchQueryParam(this.router, url, term);
         });
     }
 
@@ -131,8 +123,7 @@ export class WorkspaceShellSearchSyncService {
      * a list already in memory (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4), and
      * its Recherche, on the PC, the app's own database
      * (5-RECHERCHE-FILTRES-F3): they follow every letter at once, and only
-     * the URL waits for the typing to pause. Favourites and History read
-     * what is typed (`injectListSearchTerm`); the other screens ask a server
+     * the URL waits for the typing to pause. The other screens ask a server
      * or read the URL.
      */
     onSearchInput(value: string): void {
@@ -141,40 +132,6 @@ export class WorkspaceShellSearchSyncService {
         if (this.followsEachLetter()) {
             this.appliedSearchQuery.set(value.trim());
         }
-    }
-
-    /**
-     * What was typed, written into the list's own entry the moment it is left
-     * for another: a list follows each letter, its address only the pause
-     * after the last one, so a title opened in between left an entry without
-     * the term, and Back gave the list unfiltered
-     * (5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6). In place, not by a navigation:
-     * one would land on the entry that comes next. Not Settings, whose term
-     * is left out on purpose (`onSearchEnter`).
-     */
-    keepTypedTerm(): void {
-        const { usesQuerySearch, kind } = this.routeState.currentRoute();
-        if (!usesQuerySearch || kind === 'settings') {
-            return;
-        }
-        const url = urlWithSearchTerm(
-            this.router,
-            this.routeState.currentUrl(),
-            this.searchQuery()
-        );
-        if (url !== null) {
-            this.location.replaceState(url, '', window.history.state);
-        }
-    }
-
-    /** A page opened by the app, whose way back is the entry on screen. */
-    private leavesEntryBehind(event: NavigationStart): boolean {
-        return (
-            event.navigationTrigger === 'imperative' &&
-            !this.router.currentNavigation()?.extras.replaceUrl &&
-            getRoutePath(event.url) !==
-                getRoutePath(this.routeState.currentUrl())
-        );
     }
 
     private followsEachLetter(): boolean {

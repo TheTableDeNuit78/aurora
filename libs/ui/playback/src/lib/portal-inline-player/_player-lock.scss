@@ -63,7 +63,7 @@
         text-align: center;
         white-space: nowrap;
         pointer-events: none;
-        animation: #{$fade-in} 150ms ease-out -16ms both;
+        animation: #{$fade-in} 150ms ease-out both;
     }
 
     .player-shell__lock-round {
@@ -192,7 +192,7 @@
             right: 0;
             display: flex;
             align-items: center;
-            transition: opacity 200ms ease-out -16ms;
+            transition: opacity 200ms ease-out;
         }
 
         .player-shell__fullscreen-top .player-shell__phone-corner {

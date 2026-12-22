@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/app/storage/aurora-playing-router.ts b/apps/web-backend/src/app/storage/aurora-playing-router.ts
+index 1a2ab225..ee85ad78 100644
+--- a/apps/web-backend/src/app/storage/aurora-playing-router.ts
++++ b/apps/web-backend/src/app/storage/aurora-playing-router.ts
+@@ -91,7 +91,7 @@ export function createAuroraPlayingRouter(
+             except === AURORA_PLAYING_PC_DEVICE
+                 ? []
+                 : [...new Set(pcPlaying())];
+-        const lost = [...urls].filter((url) => !held.has(url));
++        const lost = [...devices.values()].reduce<string[]>((all, report) => [...all, ...report.lost], []);
+         return {
+             urls: [...urls],
+             expiresInMs: first === null ? null : first - at,

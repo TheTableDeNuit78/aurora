@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
+index 4b27aaf1..dcc3f8b1 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
+@@ -277,7 +277,7 @@ export class AccountFullCheckService {
+             // (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1). Not a film cut
+             // there: whoever cut it holds the place, not his phone
+             // (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1).
+-            phone: this.anywhere.elsewhereHeldNow().filter(ours),
++            phone: this.anywhere.elsewhereNow().filter(ours),
+             // On the phone, what its PC said it reads, in the same read as
+             // its stops (2/2: « ton PC »); none on the PC. Left in `others`:
+             // the pause never counts the PC's players among its own.

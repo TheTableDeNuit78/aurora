@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/app/storage/aurora-playing-router.ts b/apps/web-backend/src/app/storage/aurora-playing-router.ts
+index 1a2ab225..3a316540 100644
+--- a/apps/web-backend/src/app/storage/aurora-playing-router.ts
++++ b/apps/web-backend/src/app/storage/aurora-playing-router.ts
+@@ -134,7 +134,7 @@ export function createAuroraPlayingRouter(
+         const at = now();
+         const before = devices.get(device);
+         for (const url of before?.urls ?? [])
+-            if (!urls.includes(url) && !before?.lost.includes(url))
++            if (!urls.includes(url))
+                 stopped.push({ url, at, device });
+         // Full: the oldest go, the newest matter.
+         stopped = stopped.slice(-AURORA_PLAYING_MAX_STOPPED);

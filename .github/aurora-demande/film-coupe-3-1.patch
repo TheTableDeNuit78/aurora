@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+index 151becb4..ed2d3ab5 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -305,7 +305,6 @@ export class PlayingStreamsService {
+ 
+     private markPlace(url: string, mark: (id: number) => unknown): void {
+         for (const [id, playing] of this.playing) if (playing === url) mark(id);
+-        this.tellPlaces();
+         // What the next run would take for its own changes (C319 b), and what
+         // the PC tells its server (C407 D).
+         this.stopCount.update((count) => count + 1);

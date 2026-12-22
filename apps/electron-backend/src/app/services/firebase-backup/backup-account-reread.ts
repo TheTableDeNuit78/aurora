@@ -51,8 +51,6 @@ export interface BackupReadBack {
     readonly accounts: readonly string[] | null;
     /** The items `apply` left waiting (a title not in its catalog yet). */
     readonly waiting: number;
-    /** The kinds checked already (`heardApart`): not for `verify`, nor their date. */
-    readonly checked?: readonly string[];
 }
 
 /** A read-back that could not even start. */
@@ -85,8 +83,6 @@ export async function readBackOnce(
     let places: BackupRemotePlaces | null = null;
     let accounts: readonly string[] | null = null;
     let waiting = 0;
-    let checked: readonly string[] = [];
-    const heardApart = rest.heardApart;
     try {
         const outcome = await restoreBackup({
             ...rest,
@@ -102,22 +98,13 @@ export async function readBackOnce(
                 waiting = applied.waiting;
                 return applied;
             },
-            heardApart:
-                heardApart === undefined
-                    ? undefined
-                    : async (json, ties) => {
-                          if (stopped()) return { ...NOTHING_APPLIED, read: 0 };
-                          const reply = await heardApart(json, ties);
-                          checked = ['heard'];
-                          return reply;
-                      },
             onLocalError: (failure) =>
                 log('the read-back failed on this PC', failure),
             onPlaces: (read) => {
                 places = read;
             },
         });
-        return { error: outcome.error, places, accounts, waiting, checked };
+        return { error: outcome.error, places, accounts, waiting };
     } catch (failure) {
         log('the read-back failed', failure);
         return NOT_READ;
@@ -235,10 +222,7 @@ export class AccountRereads {
             );
             return;
         }
-        this.deps.took(
-            read.places,
-            NOT_UNDER_AN_ACCOUNT.concat(read.checked ?? [])
-        );
+        this.deps.took(read.places, NOT_UNDER_AN_ACCOUNT);
         this.settle(read.accounts, before, read.waiting);
     }
 

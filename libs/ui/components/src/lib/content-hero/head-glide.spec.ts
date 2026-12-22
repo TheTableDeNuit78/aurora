@@ -119,7 +119,7 @@ describe('HeadGlide (C145 d3)', () => {
 
         expect(summary.animate).toHaveBeenCalledWith(
             [{ opacity: 0 }, { opacity: 1 }],
-            expect.objectContaining({ duration: HEAD_GLIDE_MS, delay: -16 })
+            expect.objectContaining({ duration: HEAD_GLIDE_MS })
         );
     });
 
