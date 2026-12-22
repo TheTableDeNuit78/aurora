@@ -233,7 +233,7 @@ function loadLoader(env) {
     const preloads = [];
     const fake = {
         app: Object.assign(app, {
-            commandLine: { appendSwitch: (name) => switches.push(name) },
+            commandLine: { appendSwitch: (...args) => switches.push(args) },
         }),
         screen: { getPrimaryDisplay: () => ({ workArea: switchedOff }) },
         session: {
@@ -285,7 +285,7 @@ function loadLoader(env) {
 /** Lets the loader's real `later` (setImmediate) run. */
 const afterTheAppSetUp = () => new Promise((resolve) => setImmediate(resolve));
 
-test('the e2e main loader gives the main window back its size on a switched-off screen, and still mutes and preloads', async () => {
+test('the e2e main loader gives the main window back its size on a switched-off screen, and still mutes, declares the mouse and preloads', async () => {
     const loaded = loadLoader({});
     await afterTheAppSetUp();
     assert.deepEqual(loaded.main.getBounds(), {
@@ -294,7 +294,14 @@ test('the e2e main loader gives the main window back its size on a switched-off 
         width: 1280,
         height: 720,
     });
-    assert.deepEqual(loaded.switches, ['mute-audio']);
+    assert.deepEqual(loaded.switches, [
+        ['mute-audio'],
+        // Hovers, with a fine pointer: a GitHub runner has no mouse of its own.
+        [
+            'blink-settings',
+            'primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
+        ],
+    ]);
     assert.deepEqual(loaded.preloads, [
         'iptvnator-e2e-english-ui',
         'aurora-e2e-no-intro',

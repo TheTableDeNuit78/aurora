@@ -43,6 +43,12 @@
  * itself (`useSystemClipboard`, e2e-locks.ts); `IPTVNATOR_E2E_CLIPBOARD=system`
  * leaves the preload out for a whole launch.
  *
+ * The mouse: Aurora on a PC is used with one, and the app reads it from the
+ * media queries (the star of a poster, Material's tooltips). A machine with
+ * none plugged in — GitHub's Windows runners — answers `(hover: none)`: those
+ * tests then hover for real and see nothing. The mouse is declared to
+ * Chromium, so the suite never depends on the machine's.
+ *
  * The content trace: a launch given AURORA_E2E_CONTENT_TRACE_FILE (by
  * `launchElectronApp`, when AURORA_E2E_CONTENT_TRACE names a folder) starts
  * Electron's contentTracing at the native `ready`, before the app's own
@@ -71,6 +77,13 @@ app.commandLine.appendSwitch(
     process.env.IPTVNATOR_E2E_AUDIO === 'fake-output'
         ? 'disable-audio-output'
         : 'mute-audio'
+);
+
+// Blink's own values: hover 2 = hovers (1 = none), pointer 4 = fine, a mouse
+// (1 = none, 2 = a finger).
+app.commandLine.appendSwitch(
+    'blink-settings',
+    'primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'
 );
 
 if (process.env.IPTVNATOR_E2E_APP_LANGUAGE !== 'app-default') {
