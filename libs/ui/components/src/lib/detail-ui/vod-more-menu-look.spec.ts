@@ -58,7 +58,7 @@ describe('VodMoreMenuComponent — the old list’s look', () => {
 
     it('rises 6 px into view in 130 ms, unless Windows asks for less motion', () => {
         expect(rule('.more-menu')).toContain(
-            'animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1);'
+            'animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;'
         );
         expect(css).toMatch(
             /@keyframes vod-more-menu-rise \{ from \{ opacity: 0; transform: translateY\(6px\); \} to \{ opacity: 1; transform: none; \} \}/

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+index 8e15606..c2187f0 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+@@ -292,7 +292,7 @@ export const withFavorites = function () {
+                             // changed elsewhere since, the base may hold it.
+                             let nextStatus = shown ?? !currentStatus;
+                             try {
+-                                if (currentStatus && !nextStatus)
++                                if (currentStatus)
+                                     await dataSource.removeFavorite(
+                                         target,
+                                         playlistId

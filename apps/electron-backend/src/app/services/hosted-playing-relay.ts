@@ -1,5 +1,4 @@
 import {
-    AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_EVENT,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
@@ -19,7 +18,6 @@ import {
  * `PlayingAnywhereService` hands it on (the downloads' pause).
  * C407 D: with what the phone SAID it stopped, set on the PC's clock — the
  * provider keeps its place ~5 min, which « Compte plein » counts as its own.
- * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: and which of its streams hold no place.
  */
 
 /** After a failed read: try again in 5 s. */
@@ -58,10 +56,9 @@ export interface PlayingRelay {
 /** The script that sets what the phone reads, and said it stopped, in the page. */
 export function elsewherePlayingScript(
     urls: readonly string[],
-    stops: readonly AuroraElsewhereStop[],
-    lost: readonly string[] = []
+    stops: readonly AuroraElsewhereStop[]
 ): string {
-    return `(() => { window[${JSON.stringify(AURORA_ELSEWHERE_PLAYING_GLOBAL)}] = ${JSON.stringify(urls)}; window[${JSON.stringify(AURORA_ELSEWHERE_STOPPED_GLOBAL)}] = ${JSON.stringify(stops)}; window[${JSON.stringify(AURORA_ELSEWHERE_LOST_GLOBAL)}] = ${JSON.stringify(lost)}; window.dispatchEvent(new CustomEvent(${JSON.stringify(AURORA_ELSEWHERE_PLAYING_EVENT)})); })()`;
+    return `(() => { window[${JSON.stringify(AURORA_ELSEWHERE_PLAYING_GLOBAL)}] = ${JSON.stringify(urls)}; window[${JSON.stringify(AURORA_ELSEWHERE_STOPPED_GLOBAL)}] = ${JSON.stringify(stops)}; window.dispatchEvent(new CustomEvent(${JSON.stringify(AURORA_ELSEWHERE_PLAYING_EVENT)})); })()`;
 }
 
 export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
@@ -98,8 +95,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
     const show = async (
         urls: readonly string[],
         stops: readonly AuroraElsewhereStop[],
-        gen: number,
-        lost: readonly string[] = []
+        gen: number
     ) => {
         if (gen !== generation) return;
         // Empty twice: nothing to say. Not empty: said again each time, so a
@@ -113,7 +109,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             return;
         const page = deps.page();
         if (!page) return;
-        await page.executeJavaScript(elsewherePlayingScript(urls, stops, lost));
+        await page.executeJavaScript(elsewherePlayingScript(urls, stops));
         shown = urls;
         shownStops = stops;
     };
@@ -137,7 +133,6 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         if (!response.ok) throw new Error(`phone playing: ${response.status}`);
         const body = (await response.json()) as {
             urls?: unknown;
-            lost?: unknown;
             expiresInMs?: unknown;
             stopped?: unknown;
         } | null;
@@ -155,7 +150,6 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         );
         return {
             urls: parseAuroraPlayingUrls(body?.urls),
-            lost: parseAuroraPlayingUrls(body?.lost),
             stops,
             expiresInMs,
         };
@@ -178,7 +172,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             if (gen !== generation) return;
             knownUntil =
                 state.expiresInMs === null ? 0 : now() + state.expiresInMs;
-            await show(state.urls, state.stops, gen, state.lost);
+            await show(state.urls, state.stops, gen);
             schedule(
                 state.expiresInMs === null
                     ? null

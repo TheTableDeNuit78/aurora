@@ -135,7 +135,15 @@ describe('injectXtreamGridFavorites', () => {
         grid.toggle({ xtream_id: 13, title: 'Dune' });
         await settle();
 
-        expect(toggleFavorite).toHaveBeenCalledWith(13, 'account-1', 'movie');
+        // The store writes what this star shows since the click.
+        expect(toggleFavorite).toHaveBeenCalledWith(
+            13,
+            'account-1',
+            'movie',
+            undefined,
+            undefined,
+            true
+        );
         expect([...(grid.ids() ?? [])]).toEqual(['11', '12', '13']);
         expect(notify).toHaveBeenCalledWith({
             playlistId: 'account-1',
@@ -146,6 +154,22 @@ describe('injectXtreamGridFavorites', () => {
         // Its own news is not read back from the database.
         expect(getFavorites).toHaveBeenCalledTimes(1);
         window.removeEventListener('iptvnator-favorites-changed', changed);
+    });
+
+    it('lights the star at the click, and takes it back when nothing was written', async () => {
+        let answer: (isFavorite: boolean) => void = () => undefined;
+        toggleFavorite.mockReturnValue(
+            new Promise<boolean>((resolve) => (answer = resolve))
+        );
+        const grid = create();
+        await settle();
+
+        grid.toggle({ xtream_id: 13 });
+        expect([...(grid.ids() ?? [])]).toEqual(['11', '12', '13']);
+
+        answer(false);
+        await settle();
+        expect([...(grid.ids() ?? [])]).toEqual(['11', '12']);
     });
 
     it('tells nobody when the write did not change anything', async () => {

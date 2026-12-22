@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+index 8e15606..637446f 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+@@ -165,9 +165,6 @@ export const withFavorites = function () {
+                         if (click && --click.left === 0) clicks.delete(item);
+                     }
+                     // Read again wherever a star is shown, here included.
+-                    window.dispatchEvent(
+-                        new Event('iptvnator-favorites-changed')
+-                    );
+                 };
+                 writing = writeLeft();
+                 const methods = {

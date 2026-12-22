@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+index 8e15606..7d585b9 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+@@ -169,7 +169,7 @@ export const withFavorites = function () {
+                         new Event('iptvnator-favorites-changed')
+                     );
+                 };
+-                writing = writeLeft();
++                void writeLeft;
+                 const methods = {
+                     /**
+                      * `starred`: what a list's own star shows since the

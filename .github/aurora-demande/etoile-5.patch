@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+index 8e15606..5171fc2 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+@@ -290,7 +290,7 @@ export const withFavorites = function () {
+                             );
+                             // What the star shows, never its contrary:
+                             // changed elsewhere since, the base may hold it.
+-                            let nextStatus = shown ?? !currentStatus;
++                            let nextStatus = !currentStatus;
+                             try {
+                                 if (currentStatus && !nextStatus)
+                                     await dataSource.removeFavorite(

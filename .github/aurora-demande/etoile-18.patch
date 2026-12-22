@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index e49f5d6..144152d 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -1509,7 +1509,7 @@ export class DashboardDataService {
+             playlistId,
+             type,
+             xtreamId,
+-            starred: !shown,
++            starred: shown,
+             backdropUrl: item.backdrop_url,
+         });
+         const previous = this.starWriting;

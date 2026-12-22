@@ -1,53 +1,279 @@
 {
- "source": "01e67c23911c4bda0ed3ba2ea7e06964f9f4e75f",
- "lots": [],
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "film-coupe-reconnexion.png",
-    "film-coupe-compte-plein.png"
-   ]
-  }
+ "source": "9147e6c6f0a2f61d17b9d4dbd191a41fac2f739e",
+ "lots": [
+  "f5",
+  "etoile.json"
  ],
- "fausses": [
-  {
-   "id": "film-coupe-ecran-plein",
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le film coupé repart alors que la place est prise",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-    "de": 407,
-    "a": 420
+ "base": "1cf5b73d57c7006014266d730d57821fa3b195af",
+ "copie": "f5",
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/shared/data-access/src/lib/collection/history-archive-notification.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-identity.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-order.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-source-capability.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone-column.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.reload-feedback.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.detail-failure.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/with-favorites.feature.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-preview-program.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refill-limiter.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-grid-favorites.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-history-removal.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-series-identity.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "etoile-1",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "is written at the next start, and shown until then",
+    "dit": "rien n’est écrit au démarrage suivant"
+   },
+   {
+    "id": "etoile-2",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "is written at the next start, and shown until then",
+    "dit": "l’étoile laissée n’est pas montrée d’ici là"
+   },
+   {
+    "id": "etoile-3",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "is written at the next start, and shown until then",
+    "dit": "les autres étoiles ne sont pas prévenues"
+   },
+   {
+    "id": "etoile-4",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "leaves nothing once written or refused, and only the last of a double click",
+    "dit": "la ligne reste après l’écriture"
+   },
+   {
+    "id": "etoile-5",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "writes what a list's own star shows, whatever the base held already",
+    "dit": "un clic écrit l’inverse de la base"
+   },
+   {
+    "id": "etoile-6",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "writes what a list's own star shows, whatever the base held already",
+    "dit": "une étoile déjà ajoutée est ôtée puis dite ajoutée"
+   },
+   {
+    "id": "etoile-7",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "writes what a list's own star shows, whatever the base held already",
+    "dit": "une étoile déjà ôtée est ajoutée"
+   },
+   {
+    "id": "etoile-8",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "writes what a list's own star shows, whatever the base held already",
+    "dit": "la fiche ne connaît pas le clic d’une liste"
+   },
+   {
+    "id": "etoile-9",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "is kept when the closing page itself breaks off its write",
+    "dit": "une page qui se ferme efface sa ligne"
+   },
+   {
+    "id": "etoile-10",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "is kept when the closing page itself breaks off its write",
+    "dit": "une page revenue n’efface plus rien"
+   },
+   {
+    "id": "etoile-11",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "leaves nothing once written or refused, and only the last of a double click",
+    "dit": "la fin d’un clic efface la ligne du suivant"
+   },
+   {
+    "id": "etoile-12",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "waits for a start that can write it, a week at most, and gives way to another title under its number",
+    "dit": "une ligne trop vieille est écrite"
+   },
+   {
+    "id": "etoile-13",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "waits for a start that can write it, a week at most, and gives way to another title under its number",
+    "dit": "une ligne de moins d’une semaine est jetée"
+   },
+   {
+    "id": "etoile-14",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "gives way to a click made while it is being written",
+    "dit": "le rejeu passe sur un clic neuf"
+   },
+   {
+    "id": "etoile-15",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "waits for a start that can write it, a week at most, and gives way to another title under its number",
+    "dit": "le rejeu écrit pour un compte absent"
+   },
+   {
+    "id": "etoile-16",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "waits for a start that can write it, a week at most, and gives way to another title under its number",
+    "dit": "un numéro repris par un autre titre reste à écrire"
+   },
+   {
+    "id": "etoile-17",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts"
+    ],
+    "tombe": "waits for a start that can write it, a week at most, and gives way to another title under its number",
+    "dit": "une base occupée fait oublier l’étoile"
+   },
+   {
+    "id": "etoile-18",
+    "specs": [
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+    ],
+    "tombe": "lights the star at the click, and keeps it while the favorites are read again",
+    "dit": "Accueil : la ligne dit l’inverse du clic"
+   },
+   {
+    "id": "etoile-19",
+    "specs": [
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+    ],
+    "tombe": "lights the star at the click, and keeps it while the favorites are read again",
+    "dit": "Accueil : la ligne reste après l’écriture"
+   },
+   {
+    "id": "etoile-20",
+    "specs": [
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+    ],
+    "tombe": "writes nothing when the base already holds what the click asks for",
+    "dit": "Accueil : un film déjà en favori est ôté"
+   },
+   {
+    "id": "etoile-21",
+    "specs": [
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+    ],
+    "tombe": "writes nothing when the base already holds what the click asks for",
+    "dit": "Accueil : un film déjà ôté est ajouté"
+   },
+   {
+    "id": "etoile-22",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
+    ],
+    "tombe": "of a xtream row are written at the click",
+    "dit": "Historique : le clic attend tous les favoris"
+   },
+   {
+    "id": "etoile-23",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
+    ],
+    "tombe": "of a stalker row are written at the click",
+    "dit": "Historique : Stalker n’attend plus"
+   },
+   {
+    "id": "etoile-24",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
+    ],
+    "tombe": "of a xtream row are written at the click",
+    "dit": "Historique : la ligne reste après l’écriture"
+   },
+   {
+    "id": "etoile-25",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
+    ],
+    "tombe": "of a m3u row are written at the click",
+    "dit": "Historique : un titre M3U est noté"
+   },
+   {
+    "id": "etoile-26",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-grid-favorites.spec.ts"
+    ],
+    "tombe": "toggles through the store, then tells the lists and the pages",
+    "dit": "les affiches ne disent pas ce que leur étoile montre"
+   },
+   {
+    "id": "etoile-27",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+    ],
+    "tombe": "lights the star at the click, takes it back when nothing was written",
+    "dit": "les chaînes ne disent pas ce que leur étoile montre"
    }
-  },
-  {
-   "id": "film-coupe-ecran-avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "rien ne repart, comme l'ancien code",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-    "de": 379,
-    "a": 391
-   }
-  },
-  {
-   "id": "film-coupe-ecran-index",
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l'ancien clip, son index à la fin : le film rouvert ne joue jamais (la cause du rouge de 23:24)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-    "de": 393,
-    "a": 398
-   }
-  }
- ]
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts",
+   "libs/portal/xtream/data-access/src/index.ts",
+   "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/clicked-star-notes.ts",
+   "libs/portal/xtream/data-access/src/lib/clicked-star-replay.ts",
+   "libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-grid-favorites.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-grid-favorites.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts"
+  ]
+ }
 }

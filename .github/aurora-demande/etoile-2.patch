@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+index 8e15606..6a1c7de 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+@@ -142,7 +142,7 @@ export const withFavorites = function () {
+                         itemOf(note.playlistId, note.type, note.xtreamId)
+                     );
+                     left.forEach(({ starred }, i) =>
+-                        clicks.set(items[i], {
++                        new Map(clicks).set(items[i], {
+                             left: 1,
+                             saved: !starred,
+                             shown: starred,

@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 1e26cf1..4288672 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -725,8 +725,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+                 playlistId,
+                 contentType,
+                 undefined,
+-                undefined,
+-                starred
++                undefined
+             )
+             .then((result: boolean) => {
+                 if (result) {
