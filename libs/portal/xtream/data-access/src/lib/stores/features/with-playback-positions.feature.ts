@@ -17,15 +17,7 @@ import {
     XTREAM_DATA_SOURCE,
 } from '../../data-sources/xtream-data-source.interface';
 
-/**
- * `loading`: no read of this account's rows has landed, or the last failed.
- * `refreshing`: the last one landed, its rows stay shown while read again.
- */
-export type PositionsLoadState =
-    'idle' | 'loading' | 'refreshing' | 'ready' | 'error';
-/** Whether the maps hold the account's rows, being read again or not. */
-export const positionsKnown = (state: PositionsLoadState): boolean =>
-    state === 'ready' || state === 'refreshing';
+export type PositionsLoadState = 'idle' | 'loading' | 'ready' | 'error';
 export interface PlaybackPositionsState {
     playbackPositions: Map<string, PlaybackPositionData>;
     seriesPositions: Map<number, PlaybackPositionData[]>;
@@ -119,13 +111,7 @@ export function withPlaybackPositions() {
                     const generation = ++loadGeneration;
                     const writes = new Map<string, PlaybackPositionData>();
                     pendingWrites = writes;
-                    patchState(store, {
-                        positionsLoadState: positionsKnown(
-                            store.positionsLoadState()
-                        )
-                            ? 'refreshing'
-                            : 'loading',
-                    });
+                    patchState(store, { positionsLoadState: 'loading' });
                     try {
                         const rows =
                             await dataSource.getAllPlaybackPositions(

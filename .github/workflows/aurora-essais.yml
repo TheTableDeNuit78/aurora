@@ -848,8 +848,29 @@ jobs:
                   "$ADB" shell svc power stayon true; "$ADB" shell wm dismiss-keyguard
                   wait "$INSTALL" || tomber "l'installation des paquets :" install.txt
 
-            - name: Poser l'app, l'ouvrir, l'essayer, la mettre à jour
+            - name: Poser l'app, l'ouvrir, l'essayer
+              id: essayer
               run: node .github/scripts/aurora-mobile.mjs essayer emulator-5554
+
+            - name: La mettre à jour, ses données gardées
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs mises-a-jour emulator-5554
+
+            - name: Les écrans, 1 sur 4
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 1
+
+            - name: Les écrans, 2 sur 4
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 2
+
+            - name: Les écrans, 3 sur 4
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 3
+
+            - name: Les écrans, 4 sur 4
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 4
     # FIN DU RELEVÉ
 
     web-e2e:

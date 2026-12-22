@@ -1,13 +1,16 @@
 // L'APP MOBILE, CONSTRUITE ET ESSAYÉE SUR GITHUB (la 2, 22 déc. 2026 ; Hugo #316, 22:11 ; APK-MOBILE.md, 1.9 et 1.14).
 //
-//   node .github/scripts/aurora-mobile.mjs batir              la page, les suites Java, trois versions de l'app (N, N+1, N+2) → dist/mobile/
-//   node .github/scripts/aurora-mobile.mjs essayer <série>    sur le téléphone simulé déjà ouvert : l'ouverture, les quatre essais du
-//                                                             modèle, la mise à jour par-dessus, la version ratée réparée
+//   node .github/scripts/aurora-mobile.mjs batir                 la page, les suites Java, trois versions de l'app (N, N+1, N+2) → dist/mobile/
+//   node .github/scripts/aurora-mobile.mjs essayer <série>       sur le téléphone simulé déjà ouvert : l'ouverture, les quatre essais du
+//                                                                modèle, l'écran d'erreur, et l'image de chaque écran
+//   node .github/scripts/aurora-mobile.mjs mises-a-jour <série>  la mise à jour par-dessus, la marche arrière refusée, la version ratée réparée
+//   node .github/scripts/aurora-mobile.mjs images <1 à 4>        la planche des écrans, en morceaux que lire-image.cjs recolle
 //
 // L'app essayée est l'app FINIE (assembleRelease), jamais une version de débogage : l'outil qui la rétrécit peut casser une partie. Playwright
 // ne pilote sa page que si son réglage « webDebug » est mis : on l'écrit en root, ce que seules les images « google_apis » permettent.
 // SA VRAIE CLÉ N'EST JAMAIS ICI : la clé d'essai publique du modèle signe, donnée par les quatre variables de la fabrication.
-// Chaque résultat est une annotation (lue sans connexion, lire-run-page.cjs) : 4 096 octets, 10 par étape et par genre.
+// Chaque résultat est une annotation (lue sans connexion, lire-run-page.cjs) : 4 096 octets, 10 PAR ÉTAPE ET PAR GENRE, 50 par job — une 11e se
+// perd sans bruit : compter avant d'en ajouter une.
 // Codes : 0 tout juste ; 1 un essai tombé ; 2 une panne (pas construite, pas ouverte).
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -17,7 +20,10 @@ import { pathToFileURL } from 'node:url';
 
 const APP = 'mobile-shell';
 const SORTIE = 'dist/mobile';
+const VUES = 'dist/vues';
 const PLACE = 3800;
+const PAR_ETAPE = 9;
+const ETAPES_D_IMAGES = 4;
 
 export function tenir(texte, place = PLACE) {
     if (Buffer.byteLength(texte) <= place) return texte;
@@ -40,13 +46,15 @@ export function cause(sortie) {
         .split('\n')
         .map((x) => x.trimEnd().slice(0, 400))
         .filter(Boolean);
-    const dites = l.filter((x) => /error|FAIL|failed|exception|assert|what went wrong|refus|Error:/i.test(x)).slice(0, 25);
+    const dites = l.filter((x) => /error|FAIL|failed|exception|assert|what went wrong|refus|Error:|^not ok/i.test(x)).slice(0, 25);
     return [...dites, '— la fin —', ...l.slice(-25)].join('\n');
 }
+const lignes = (motif) => (s) => s.split('\n').filter((l) => motif.test(l)).join('\n');
+const BILAN_NODE = lignes(/^(#|ℹ) (tests|pass|fail|skipped)/);
 
 let tombes = 0;
 /** Une étape : la commande jouée, son temps, son annotation. Rend sa sortie ; une étape « vitale » ratée arrête tout. */
-async function etape(titre, commande, { env = {}, cwd, vitale = true, dit } = {}) {
+async function etape(titre, commande, { env = {}, cwd, vitale = true, dit, muet = false } = {}) {
     const t = Date.now();
     const morceaux = [];
     const status = await new Promise((fini) => {
@@ -66,7 +74,7 @@ async function etape(titre, commande, { env = {}, cwd, vitale = true, dit } = {}
     console.log('##[endgroup]');
     const s = ((Date.now() - t) / 1000).toFixed(0);
     if (status === 0) {
-        dire('notice', `Mobile ${titre} : JUSTE (${s} s)`, dit ? dit(sortie) : commande);
+        if (!muet) dire('notice', `Mobile ${titre} : JUSTE (${s} s)`, dit ? dit(sortie) : commande);
         return sortie;
     }
     tombes++;
@@ -79,7 +87,7 @@ async function etape(titre, commande, { env = {}, cwd, vitale = true, dit } = {}
 export function identifiant(racine = '.') {
     const g = readFileSync(path.join(racine, APP, 'android/app/build.gradle'), 'utf8');
     const id = /applicationId\s*=?\s*['"]([^'"]+)['"]/.exec(g)?.[1];
-    if (!id) throw new Error("applicationId introuvable dans build.gradle : la fabrication a changé de forme");
+    if (!id) throw new Error('applicationId introuvable dans build.gradle : la fabrication a changé de forme');
     return id;
 }
 
@@ -92,18 +100,19 @@ const cleDEssai = () => ({
 });
 
 const mo = (f) => `${(statSync(f).size / 1048576).toFixed(2)} Mo`;
+const essaisDe = (dossier) => (existsSync(dossier) ? readdirSync(dossier).filter((f) => f.endsWith('.test.mjs')).map((f) => `${dossier}/${f}`) : []);
 
+// 9 annotations justes au plus : essais Node, essais du contrôle, la page, les suites Java, la page dans l'app, la clé, ce que l'app déclare, le contrôle
 async function batir() {
     mkdirSync(SORTIE, { recursive: true });
-    const javaEssais = readdirSync(path.join(APP, 'tests')).filter((f) => f.endsWith('.test.mjs'));
-    // trois choses sans rien de commun : ensemble
-    const essaisNode = etape('essais Node', `node --test ${javaEssais.map((f) => `${APP}/tests/${f}`).join(' ')}`, {
-        vitale: false,
-        dit: (s) => s.split('\n').filter((l) => /^(#|ℹ) (tests|pass|fail|skipped)/.test(l)).join('\n'),
-    });
+    // quatre choses sans rien de commun : ensemble
+    const essaisNode = etape('essais Node', `node --test ${essaisDe(`${APP}/tests`).join(' ')}`, { vitale: false, dit: BILAN_NODE });
+    // le contrôle de l'app construite (1.10, la 8) : dont une vraie petite app qui demande le droit d'installer, à refuser
+    const outils = essaisDe(`${APP}/tools`);
+    const essaisOutils = outils.length ? etape('essais du contrôle', `node --test ${outils.join(' ')}`, { vitale: false, dit: BILAN_NODE }) : null;
     const page = etape('la page', 'pnpm nx build web --configuration=pwa --skip-nx-cache && test -f dist/apps/web/index.html', {
         env: { NX_TASKS_RUNNER_DYNAMIC_OUTPUT: 'false' },
-        dit: (s) => s.split('\n').filter((l) => /Initial total|bundle generation|Successfully ran/i.test(l)).join('\n'),
+        dit: lignes(/Initial total|bundle generation|Successfully ran/i),
     });
     const android = path.join(APP, 'android');
     // GitHub rend le script sans son droit de partir si le commit vient de Windows
@@ -112,19 +121,19 @@ async function batir() {
         vitale: false,
         dit: (s) => s.split('\n').filter((l) => /PASS|passed|tests?\b.*\d|BUILD/i.test(l)).slice(-30).join('\n'),
     });
-    await Promise.all([essaisNode, page, java]);
+    await Promise.all([essaisNode, essaisOutils, page, java]);
     await etape('la page dans l’app', `bash ${APP}/scripts/bundle-pwa.sh dist/apps/web`, { dit: (s) => s.trim().split('\n').at(-1) });
     // la clé (1.6) : pas de clé, une variable oubliée, deux clés à la fois : refusé ; l'essai ôte lui-même les variables
-    if (existsSync(path.join(APP, 'tests/release-key.mjs')))
-        await etape('la clé', `node ${APP}/tests/release-key.mjs`, { vitale: false, dit: (s) => s.split('\n').filter((l) => /^ok/.test(l)).join('\n') });
+    if (existsSync(path.join(APP, 'tests/release-key.mjs'))) await etape('la clé', `node ${APP}/tests/release-key.mjs`, { vitale: false, dit: lignes(/^ok/) });
     const n = Math.floor(Date.now() / 60000);
     const tailles = [];
     // 1 : la bonne ; 2 : la suivante ; 3 : l'ancien code refait sous un numéro plus haut (1.14)
     for (const [nom, code] of [['v1', n], ['v2', n + 1], ['v3', n + 2]]) {
-        await etape(`l’app ${nom}`, './gradlew :app:assembleRelease', {
+        const t = Date.now();
+        const sortie = await etape(`l’app ${nom}`, './gradlew :app:assembleRelease', {
             cwd: android,
             env: { ...cleDEssai(), TVSHELL_VERSION_CODE: String(code) },
-            dit: (s) => s.split('\n').filter((l) => /BUILD|warning:/i.test(l)).slice(0, 12).join('\n'),
+            muet: true,
         });
         const dossier = path.join(android, 'app/build/outputs/apk/release');
         const apk = readdirSync(dossier).filter((f) => f.endsWith('.apk'));
@@ -134,34 +143,23 @@ async function batir() {
         }
         const vers = path.join(SORTIE, `${nom}.apk`);
         copyFileSync(path.join(dossier, apk[0]), vers);
-        tailles.push(`${nom} : numéro ${code}, ${mo(vers)}`);
+        tailles.push(`${nom} : numéro ${code}, ${mo(vers)}, construite en ${((Date.now() - t) / 1000).toFixed(0)} s`);
+        if (nom === 'v1') tailles.push(...sortie.split('\n').filter((l) => /warning:/i.test(l)).slice(0, 6));
     }
     writeFileSync(path.join(SORTIE, 'versions.json'), JSON.stringify({ id: identifiant(), v1: n, v2: n + 1, v3: n + 2 }));
-    const outils = `$(ls -d "$ANDROID_HOME"/build-tools/3[5-7].*.0 | sort -V | tail -1)`;
-    await etape('ce que l’app déclare', `"${outils}/aapt2" dump badging ${SORTIE}/v1.apk | grep -E "^(package|sdkVersion|targetSdkVersion|minSdkVersion|uses-permission|application-label:|application:|launchable)" ; "${outils}/apksigner" verify --print-certs ${SORTIE}/v1.apk | head -4`, {
+    const google = `$(ls -d "$ANDROID_HOME"/build-tools/3[5-7].*.0 | sort -V | tail -1)`;
+    await etape('ce que l’app déclare', `"${google}/aapt2" dump badging ${SORTIE}/v1.apk | grep -E "^(package|sdkVersion|targetSdkVersion|minSdkVersion|uses-permission|application-label:|application:|launchable)" ; "${google}/apksigner" verify --print-certs ${SORTIE}/v1.apk | head -4`, {
         vitale: false,
         dit: (s) => `${tailles.join('\n')}\n${s.trim()}`,
     });
+    // refusée : chaque raison sur une ligne « REFUS : » ; l'app part quand même aux téléphones simulés, pour tout voir d'un coup
+    if (existsSync(path.join(APP, 'tools/check-apk.mjs')))
+        await etape('le contrôle de l’app', `node ${APP}/tools/check-apk.mjs ${SORTIE}/v1.apk`, { vitale: false, dit: (s) => s.trim() });
     return tombes ? 1 : 0;
 }
 
-/** L'image de l'écran, en annotations : une JPEG de 360 points de large, en morceaux que lire-image.cjs recolle. */
-async function photo(adb, nom) {
-    const { default: sharp } = await import('sharp');
-    const png = spawnSync(adb.bin, ['-s', adb.serie, 'exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }).stdout;
-    let jpg;
-    // au plus 8 morceaux : l'image se réduit jusqu'à tenir
-    for (const q of [60, 45, 32, 22, 14]) {
-        jpg = await sharp(png).resize({ width: 360 }).jpeg({ quality: q, mozjpeg: true }).toBuffer();
-        if (jpg.length * (4 / 3) <= 8 * PLACE) break;
-    }
-    const b = jpg.toString('base64');
-    const n = Math.ceil(b.length / PLACE);
-    if (n > 9) return dire('warning', `Mobile image ${nom} : TROP GROSSE`, `${jpg.length} octets`);
-    for (let i = 0; i < n; i++) console.log(`::notice title=Image ${nom} ${i + 1}/${n}::${b.slice(i * PLACE, (i + 1) * PLACE)}`);
-}
-
-async function essayer(serie) {
+/** Le téléphone simulé et l'app : ce dont les deux parties se servent. */
+async function telephone(serie) {
     const SDK = process.env.ANDROID_HOME;
     if (!serie?.startsWith('emulator-') || !SDK) throw new Error('un téléphone simulé (emulator-…) et ANDROID_HOME');
     const { _android } = await import('@playwright/test');
@@ -170,34 +168,82 @@ async function essayer(serie) {
         const r = spawnSync(bin, ['-s', serie, ...a], { encoding: 'utf8', timeout: 180000 });
         return `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();
     };
-    adb.bin = bin;
-    adb.serie = serie;
     const { id, ...codes } = JSON.parse(readFileSync(path.join(SORTIE, 'versions.json'), 'utf8'));
-    const poser = (v) => adb('install', '-r', path.join(SORTIE, `${v}.apk`));
-    const numero = () => Number(/versionCode=(\d+)/.exec(adb('shell', 'dumpsys', 'package', id))?.[1]);
     const lancer = () => adb('shell', 'am', 'start', '-W', '-n', `${id}/.ui.MainActivity`);
-    const appareil = async () => {
-        const d = (await _android.devices({ omitDriverInstall: true })).find((x) => x.serial() === serie);
-        if (!d) throw new Error('Playwright ne voit pas le téléphone simulé');
-        return d;
+    return {
+        adb,
+        id,
+        codes,
+        lancer,
+        fermer: () => adb('shell', 'am', 'force-stop', id),
+        poser: (v) => adb('install', '-r', path.join(SORTIE, `${v}.apk`)),
+        numero: () => Number(/versionCode=(\d+)/.exec(adb('shell', 'dumpsys', 'package', id))?.[1]),
+        /** Les mots écrits à l'écran, avec leur place. */
+        mots() {
+            adb('shell', 'uiautomator', 'dump', '/data/local/tmp/ui.xml');
+            const vus = [...adb('shell', 'cat', '/data/local/tmp/ui.xml').matchAll(/<node [^>]*>/g)].map(([n]) => ({
+                mot: / text="([^"]+)"/.exec(n)?.[1] ?? / content-desc="([^"]+)"/.exec(n)?.[1],
+                place: /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n)?.slice(1).map(Number),
+            }));
+            return vus.filter((v) => v.mot && v.place);
+        },
+        /** La page de l'app, une fois montrée. */
+        async avecLaPage(corps) {
+            const d = (await _android.devices({ omitDriverInstall: true })).find((x) => x.serial() === serie);
+            if (!d) throw new Error('Playwright ne voit pas le téléphone simulé');
+            try {
+                const page = await (await d.webView({ pkg: id }, { timeout: 40000 })).page();
+                await page.waitForFunction(() => !document.getElementById('initial-splash'), null, { timeout: 60000 });
+                return await corps(page);
+            } finally {
+                await d.close();
+            }
+        },
+        /** L'écran, gardé en fichier pour la planche ; « place » : la même image coupée là, à côté. */
+        async photo(nom, place) {
+            mkdirSync(VUES, { recursive: true });
+            const png = spawnSync(bin, ['-s', serie, 'exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }).stdout;
+            if (!png?.length) return;
+            const rang = String(readdirSync(VUES).length + 1).padStart(2, '0');
+            writeFileSync(path.join(VUES, `${rang} ${nom}.png`), png);
+            if (!place) return;
+            const { default: sharp } = await import('sharp');
+            const [x1, y1, x2, y2] = place;
+            await sharp(png)
+                .extract({ left: x1, top: y1, width: x2 - x1, height: y2 - y1 })
+                .toFile(path.join(VUES, `${rang} ${nom} de près.png`));
+        },
+        async essai(titre, corps) {
+            const t = Date.now();
+            try {
+                const dit = await corps();
+                dire('notice', `Mobile ${titre} : JUSTE (${((Date.now() - t) / 1000).toFixed(1)} s)`, dit ?? '');
+                return true;
+            } catch (e) {
+                tombes++;
+                const journal = adb('logcat', '-d', '-t', '400').split('\n').filter((l) => /AndroidRuntime|chromium|TvShell|tvshell|FATAL|Aurora/i.test(l)).slice(-14).join('\n');
+                dire('error', `Mobile ${titre} : TOMBÉ`, `${String(e.message ?? e).slice(0, 1800)}\n— le journal du téléphone —\n${journal}`);
+                return false;
+            }
+        },
     };
-    const essai = async (titre, corps) => {
-        const t = Date.now();
-        try {
-            const dit = await corps();
-            dire('notice', `Mobile ${titre} : JUSTE (${((Date.now() - t) / 1000).toFixed(1)} s)`, dit ?? '');
-            return true;
-        } catch (e) {
-            tombes++;
-            const journal = adb('logcat', '-d', '-t', '400').split('\n').filter((l) => /AndroidRuntime|chromium|TvShell|tvshell|FATAL|Aurora/i.test(l)).slice(-14).join('\n');
-            dire('error', `Mobile ${titre} : TOMBÉ`, `${String(e.message ?? e).slice(0, 1800)}\n— le journal du téléphone —\n${journal}`);
-            return false;
-        }
-    };
-    const vrai = (c, m) => {
-        if (!c) throw new Error(m);
-    };
-    dire('notice', 'Mobile le téléphone simulé', [['Android', 'ro.build.version.release'], ['niveau', 'ro.build.version.sdk'], ['image', 'ro.build.fingerprint']].map(([n, p]) => `${n} ${adb('shell', 'getprop', p)}`).join('\n') + `\nmoteur de la page ${/versionName=([^\s]+)/.exec(adb('shell', 'dumpsys', 'package', 'com.google.android.webview'))?.[1] ?? 'inconnu'}\nécran ${adb('shell', 'wm', 'size')}`);
+}
+const vrai = (c, m) => {
+    if (!c) throw new Error(m);
+};
+
+// 9 annotations justes : le téléphone, la pose, l'ouverture, le réglage, les quatre essais du modèle, l'écran d'erreur
+async function essayer(serie) {
+    const { adb, id, codes, lancer, fermer, poser, numero, mots, avecLaPage, photo, essai } = await telephone(serie);
+    dire(
+        'notice',
+        'Mobile le téléphone simulé',
+        [
+            ...[['Android', 'ro.build.version.release'], ['niveau', 'ro.build.version.sdk'], ['image', 'ro.build.fingerprint']].map(([n, p]) => `${n} ${adb('shell', 'getprop', p)}`),
+            `moteur de la page ${/versionName=([^\s]+)/.exec(adb('shell', 'dumpsys', 'package', 'com.google.android.webview'))?.[1] ?? 'inconnu'}`,
+            `écran ${adb('shell', 'wm', 'size')}`,
+        ].join('\n')
+    );
 
     // 1. la 1re ouverture, l'app telle que Hugo la reçoit : aucun réglage touché
     const pose = await essai('1re pose', () => {
@@ -207,6 +253,15 @@ async function essayer(serie) {
         return `numéro ${codes.v1}`;
     });
     if (!pose) return 2;
+    // l'icône dans la liste des apps
+    const [large, haut] = (/(\d+)x(\d+)/.exec(adb('shell', 'wm', 'size')) ?? [0, 1080, 2400]).slice(1).map(Number);
+    adb('shell', 'input', 'keyevent', 'HOME');
+    await attendre(1500);
+    adb('shell', 'input', 'swipe', `${large / 2}`, `${Math.round(haut * 0.8)}`, `${large / 2}`, `${Math.round(haut * 0.15)}`, '150');
+    await attendre(2000);
+    await photo('icône', mots().find((m) => m.mot === 'Aurora')?.place);
+    adb('shell', 'input', 'keyevent', 'HOME');
+    await attendre(1000);
     await essai('1re ouverture', async () => {
         const r = lancer();
         vrai(/Status: ok/.test(r), r);
@@ -215,14 +270,21 @@ async function essayer(serie) {
         vrai(devant.includes(id), `devant : ${devant}`);
         return r.split('\n').filter((l) => /Time|State/.test(l)).join(' ; ');
     });
-    await photo(adb, 'ouverture');
+    await photo('ouverture');
+    // l'écran de départ : l'app fermée, relancée sans attendre, vue aussitôt
+    fermer();
+    await attendre(1000);
+    adb('shell', 'am', 'start', '-n', `${id}/.ui.MainActivity`);
+    await attendre(500);
+    await photo('écran de départ');
+    await attendre(6000);
 
     // 2. le réglage qui ouvre la page à Playwright, écrit en root dans l'app finie
     await essai('réglage de l’essai', async () => {
         adb('root');
         adb('wait-for-device');
         await attendre(1500);
-        adb('shell', 'am', 'force-stop', id);
+        fermer();
         const prefs = `/data/data/${id}/shared_prefs/tvshell.xml`;
         const avant = adb('shell', 'cat', prefs);
         vrai(/<map/.test(avant), `le fichier des réglages ne se lit pas : ${avant.slice(0, 300)}`);
@@ -235,14 +297,9 @@ async function essayer(serie) {
         adb('shell', `cat /data/local/tmp/tvshell.xml > ${prefs}`);
         vrai(/webDebug/.test(adb('shell', 'cat', prefs)), 'le réglage ne s’est pas écrit');
         lancer();
-        const d = await appareil();
-        try {
-            const page = await (await d.webView({ pkg: id }, { timeout: 40000 })).page();
-            await page.waitForFunction(() => !document.getElementById('initial-splash'), null, { timeout: 60000 });
-            return JSON.stringify(await page.evaluate(() => ({ adresse: location.href, titre: document.title, largeur: innerWidth, hauteur: innerHeight, points: devicePixelRatio, langue: navigator.language, identite: navigator.userAgent, texte: document.body.innerText.slice(0, 400) })), null, 1);
-        } finally {
-            await d.close();
-        }
+        return avecLaPage(async (page) =>
+            JSON.stringify(await page.evaluate(() => ({ adresse: location.href, titre: document.title, largeur: innerWidth, hauteur: innerHeight, points: devicePixelRatio, langue: navigator.language, identite: navigator.userAgent, texte: document.body.innerText.slice(0, 400) })), null, 1)
+        );
     });
 
     // 3. les quatre essais du modèle, tels qu'écrits dans le dossier de l'app
@@ -250,20 +307,43 @@ async function essayer(serie) {
     if (existsSync(faux)) spawnSync('bash', ['-c', `nohup node ${faux} --port 43331 > faux-fournisseur.txt 2>&1 &`]);
     await attendre(1500);
     for (const f of readdirSync(path.join(APP, 'tests')).filter((x) => /^android-.*\.mjs$/.test(x)).sort()) {
-        adb('shell', 'am', 'force-stop', id);
+        fermer();
         await attendre(500);
-        await etape(f, `timeout 240 node ${APP}/tests/${f} ${serie}`, { vitale: false, dit: (s) => s.split('\n').filter((l) => /^PASS/.test(l)).join('\n') });
-        if (tombes) await photo(adb, f.replace(/\.mjs$/, ''));
+        const avantLui = tombes;
+        await etape(f, `timeout 240 node ${APP}/tests/${f} ${serie}`, { vitale: false, dit: lignes(/^PASS/) });
+        if (tombes > avantLui) await photo(f.replace(/\.mjs$/, ''));
     }
 
-    // 4. la mise à jour par-dessus garde tout ; la marche arrière est refusée ; l'ancien code sous un numéro plus haut passe (1.14)
+    // 4. l'écran d'erreur : le moteur de la page coupé, l'app n'a plus rien pour s'afficher ; puis remis
+    await essai('écran d’erreur', async () => {
+        const moteur = /Current WebView package \(name, version\): \(([\w.]+),/.exec(adb('shell', 'dumpsys', 'webviewupdate'))?.[1];
+        vrai(moteur, 'le moteur de la page ne se lit pas');
+        fermer();
+        const coupe = adb('shell', 'pm', 'disable-user', '--user', '0', moteur);
+        try {
+            await attendre(1500);
+            lancer();
+            await attendre(4000);
+            await photo('écran d’erreur');
+            const vus = mots().map((m) => m.mot);
+            vrai(vus.length, `aucun mot à l’écran ; ${coupe}`);
+            return vus.join(' | ').slice(0, 900);
+        } finally {
+            adb('shell', 'pm', 'enable', moteur);
+            fermer();
+            await attendre(3000);
+        }
+    });
+    return tombes ? 1 : 0;
+}
+
+/** La mise à jour par-dessus garde tout ; la marche arrière est refusée ; l'ancien code sous un numéro plus haut passe (1.14). */
+async function misesAJour(serie) {
+    const { codes, lancer, poser, numero, avecLaPage, essai } = await telephone(serie);
     const lire = async (ecrire) => {
         lancer();
-        const d = await appareil();
-        try {
-            const page = await (await d.webView({ pkg: id }, { timeout: 40000 })).page();
-            await page.waitForFunction(() => !document.getElementById('initial-splash'), null, { timeout: 60000 });
-            return await page.evaluate(async (e) => {
+        return avecLaPage((page) =>
+            page.evaluate(async (e) => {
                 const base = () => new Promise((ok, non) => {
                     const r = indexedDB.open('essai-mise-a-jour', 1);
                     r.onupgradeneeded = () => r.result.createObjectStore('t');
@@ -286,10 +366,8 @@ async function essayer(serie) {
                 });
                 b.close();
                 return `${localStorage.getItem('essai-mise-a-jour')}/${v}/${location.origin}`;
-            }, ecrire ?? null);
-        } finally {
-            await d.close();
-        }
+            }, ecrire ?? null)
+        );
     };
     let avant;
     await essai('mise à jour par-dessus (v2)', async () => {
@@ -315,18 +393,53 @@ async function essayer(serie) {
         vrai(/Success/.test(r), r);
         vrai(numero() === codes.v3, `numéro ${numero()}`);
         const apres = await lire();
-        vrai(apres === avant, `avant ${avant}, après ${apres}`);
+        vrai(avant && apres === avant, `avant ${avant}, après ${apres}`);
         return `${apres} gardé, numéro ${codes.v3}`;
     });
     return tombes ? 1 : 0;
 }
 
+/** Les écrans côte à côte, chacun sous son nom, en une JPEG qui tient dans les morceaux permis. */
+async function faireLaPlanche(vers) {
+    const { default: sharp } = await import('sharp');
+    const noms = existsSync(VUES) ? readdirSync(VUES).filter((f) => f.endsWith('.png')).sort() : [];
+    if (!noms.length) return false;
+    const [L, H, E, V] = [330, 734, 26, 8];
+    const cases = await Promise.all(noms.map((f) => sharp(path.join(VUES, f)).resize({ width: L, height: H, fit: 'contain', background: '#808080' }).png().toBuffer()));
+    const large = noms.length * (L + V) - V;
+    const mots = noms.map((f, i) => `<text x="${i * (L + V) + 4}" y="18" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#fff">${f.replace('.png', '')}</text>`);
+    const plein = await sharp({ create: { width: large, height: H + E, channels: 3, background: '#303030' } })
+        .composite([
+            { input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${large}" height="${E}">${mots.join('')}</svg>`), left: 0, top: 0 },
+            ...cases.map((input, i) => ({ input, left: i * (L + V), top: E })),
+        ])
+        .png()
+        .toBuffer();
+    for (const quality of [72, 60, 48, 36, 26, 18, 10]) {
+        const jpg = await sharp(plein).jpeg({ quality, mozjpeg: true }).toBuffer();
+        writeFileSync(vers, jpg);
+        if (Math.ceil(jpg.length / 3) * 4 <= ETAPES_D_IMAGES * PAR_ETAPE * PLACE) return true;
+    }
+    dire('error', 'Mobile la planche : TROP GROSSE', `${statSync(vers).size} octets, ${noms.length} écrans`);
+    return false;
+}
+async function images(rang) {
+    const planche = path.join(VUES, 'planche.jpg');
+    if (rang === 1 && !(await faireLaPlanche(planche))) return;
+    if (!existsSync(planche)) return;
+    const b = readFileSync(planche).toString('base64');
+    const n = Math.ceil(b.length / PLACE);
+    for (let i = (rang - 1) * PAR_ETAPE; i < Math.min(n, rang * PAR_ETAPE); i++) console.log(`::notice title=Image planche ${i + 1}/${n}::${b.slice(i * PLACE, (i + 1) * PLACE)}`);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-    const [ordre, serie] = process.argv.slice(2);
+    const [ordre, quoi] = process.argv.slice(2);
     try {
         if (ordre === 'batir') process.exitCode = await batir();
-        else if (ordre === 'essayer') process.exitCode = await essayer(serie);
-        else throw new Error('usage : node aurora-mobile.mjs batir | essayer <emulator-…>');
+        else if (ordre === 'essayer') process.exitCode = await essayer(quoi);
+        else if (ordre === 'mises-a-jour') process.exitCode = await misesAJour(quoi);
+        else if (ordre === 'images') await images(Number(quoi));
+        else throw new Error('usage : node aurora-mobile.mjs batir | essayer <emulator-…> | mises-a-jour <emulator-…> | images <1 à 4>');
     } catch (e) {
         dire('error', 'Mobile : PANNE', String(e.stack ?? e));
         process.exitCode = 2;
