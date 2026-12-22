@@ -125,6 +125,47 @@ export class HeardFrenchLeftOut {
         return left ?? NONE;
     }
 
+    /**
+     * The titles of `left` (what `now` gave) that one film of an account
+     * hides — the film named `names` there is one of their copies, or the
+     * heard title that goes before them —, then the ones those hide in turn;
+     * each with the name it was heard under. The film's « Sources » offer
+     * them (C614 A, Hugo, 21 Dec 2026 at 22:11: « vous prenez le meilleurs »).
+     * A copy is known by its id AND its name: a number the provider gave to
+     * another film since hides nothing.
+     */
+    beside(
+        left: ReadonlySet<string>,
+        playlistId: string,
+        type: HeardType,
+        film: { readonly xtreamId: number; readonly names: readonly string[] }
+    ): { xtreamId: number; title: string }[] {
+        const titles = this.accounts
+            .get(playlistId)
+            ?.find((account) => account.type === type)?.titles;
+        if (!titles || left.size === 0) return [];
+        const prefix = `${playlistId}\u0000${type}\u0000`;
+        const hidden = new Map<number, string>();
+        const hiders = film.names.map((name) => copyKey(film.xtreamId, name));
+        for (let at = 0; at < hiders.length; at++) {
+            const hider = hiders[at];
+            for (const [id, { n, c, h = [] }] of titles) {
+                const own = Number(id.slice(prefix.length));
+                if (!left.has(id) || own === film.xtreamId || hidden.has(own))
+                    continue;
+                if (
+                    ![...c, ...h].some(
+                        ([copy, title]) => copyKey(copy, title) === hider
+                    )
+                )
+                    continue;
+                hidden.set(own, n);
+                hiders.push(copyKey(own, n));
+            }
+        }
+        return [...hidden].map(([xtreamId, title]) => ({ xtreamId, title }));
+    }
+
     private shownCopies({
         playlistId,
         type,

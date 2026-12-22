@@ -6,6 +6,11 @@ import { CatalogTopTitleMemory } from './catalog-top-title-memory';
 export interface CatalogTopTitleReturn {
     /** Notes the grid's title at the top, at its offset: before a detail opens. */
     note(grid: HTMLElement): void;
+    /**
+     * True from a detail's note until a scroll ends: the offset saved with
+     * it still goes with its title, and the page leaving keeps it.
+     */
+    heldForDetail(): boolean;
     /** Back on the page: that title at its place, else the px as before. */
     restore(scrollTop: number): void;
 }
@@ -16,6 +21,15 @@ export interface CatalogTopTitleReturn {
  * context, apart from the page (its file holds 400 lines). The title is noted
  * once a scroll ends — never on each scroll event — and before a detail
  * opens; on destroy the view is detached: the last note stands.
+ *
+ * 3R-RETOUR-FICHE-TITRE-DU-HAUT-DECALE-F2: a card opened at the bottom of
+ * the list, the next page came before the page left — the browser's scroll
+ * anchoring moved the offset, a scroll with no `scrollend`. A film's sheet
+ * is a route of its own that selects its item once its answer comes: the
+ * page leaving saved that moved offset over the card's, the title noted
+ * with the card's no longer matched it, and the px came back, on a page
+ * made anew — the card cut under the header (1 traced run in 12, 21 Dec
+ * 2026). Until a scroll ends, the offset saved with the card's note stands.
  */
 export function createCatalogTopTitleReturn(
     gridList: () => GridListComponent | undefined,
@@ -23,6 +37,7 @@ export function createCatalogTopTitleReturn(
 ): CatalogTopTitleReturn {
     const memory = inject(CatalogTopTitleMemory);
     const host: HTMLElement = inject(ElementRef).nativeElement;
+    let heldForDetail = false;
     const note = (grid: HTMLElement) => {
         const anchor = gridList()?.topTitle.anchor() ?? null;
         memory.note(list(), anchor && { ...anchor, scrollTop: grid.scrollTop });
@@ -30,6 +45,7 @@ export function createCatalogTopTitleReturn(
     const noteOnScrollEnd = (event: Event) => {
         const target = event.target;
         if (target instanceof HTMLElement && target.matches('app-grid-list')) {
+            heldForDetail = false;
             note(target);
         }
     };
@@ -43,8 +59,15 @@ export function createCatalogTopTitleReturn(
         })
     );
     return {
-        note,
+        note(grid) {
+            note(grid);
+            heldForDetail = true;
+        },
+        heldForDetail: () => heldForDetail,
         restore(scrollTop) {
+            // Stalker's sheet opens in this same page: once it closes and
+            // its offset is given back, the page leaving saves its own.
+            heldForDetail = false;
             const grid = gridList();
             const title = memory.at(list(), scrollTop);
             if (!title || !grid?.topTitle.restore(title)) {

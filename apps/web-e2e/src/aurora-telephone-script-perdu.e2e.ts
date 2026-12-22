@@ -80,65 +80,64 @@ test.describe('@telephone le script principal n’arrive jamais', () => {
         isMobile: true,
     });
 
-    test('après 15 s, la page dit quoi vérifier ; « Réessayer » garde l’adresse, et relance l’app', async ({
+    test('après 15 s, la page dit quoi vérifier, et « Réessayer » relance l’app', async ({
         page,
     }) => {
-        test.setTimeout(90_000);
-        await test.step('« Réessayer » garde la page ouverte et le code du QR', async () => {
-            await ouvrirSansScript(page, `${PAGE}#c=746918`);
-            await poserLeTemps(page, 15_001);
-            await reessayer(page);
+        await ouvrirSansScript(page, PAGE);
 
-            const adresse = new URL(page.url());
-            expect(adresse.pathname).toBe(PAGE);
-            expect(adresse.hash).toBe('#c=746918');
-            // La page neuve attend de nouveau ses 15 s.
-            await poserLeTemps(page, 14_999);
-            await expect(message(page)).toBeHidden();
-        });
+        // read once: le temps est posé à la main, le nombre d'animations ne bouge plus
+        expect(await poserLeTemps(page, 14_999)).toBe(1);
+        await expect(message(page)).toBeHidden();
+        const marque = attente(page).locator('.splash-mark');
+        const avant = await marque.boundingBox();
 
-        await test.step('après 15 s, la page dit quoi vérifier, et « Réessayer » relance l’app', async () => {
-            await ouvrirSansScript(page, PAGE);
+        await poserLeTemps(page, 15_001);
+        await expect(message(page)).toBeVisible();
+        await expect(message(page)).toContainText(
+            'Vérifie que ton PC est allumé, avec Aurora ouverte, et ta connexion.'
+        );
+        const dossier = process.env['CAPTURE_DIR'];
+        if (dossier)
+            await page.screenshot({
+                path: `${dossier}/3R-SCRIPT-PERDU-telephone-${process.env['CAPTURE_TAG'] ?? 'apres'}.png`,
+            });
 
-            // read once: le temps est posé à la main, le nombre d'animations ne bouge plus
-            expect(await poserLeTemps(page, 14_999)).toBe(1);
-            await expect(message(page)).toBeHidden();
-            const marque = attente(page).locator('.splash-mark');
-            const avant = await marque.boundingBox();
+        // L'attente n'a pas bougé ; le message est dessous, en entier à l'écran.
+        // read once: « Aurora » n'est pas animée, et le message est déjà posé
+        expect(await marque.boundingBox()).toEqual(avant);
+        const rond = await attente(page)
+            .locator('.splash-spinner')
+            .boundingBox();
+        const texte = await message(page).locator('p').boundingBox();
+        const bouton = await message(page).locator('button').boundingBox();
+        if (!rond || !texte || !bouton) throw new Error('une boîte manque');
+        // Le rond tourne : sa boîte déborde de ses 28 px, son milieu non.
+        expect(texte.y).toBeGreaterThan(rond.y + rond.height / 2 + 14);
+        expect(texte.x).toBeGreaterThanOrEqual(0);
+        expect(texte.x + texte.width).toBeLessThanOrEqual(390);
+        expect(bouton.height).toBeGreaterThanOrEqual(44);
+        expect(bouton.y + bouton.height).toBeLessThanOrEqual(844);
 
-            await poserLeTemps(page, 15_001);
-            await expect(message(page)).toBeVisible();
-            await expect(message(page)).toContainText(
-                'Vérifie que ton PC est allumé, avec Aurora ouverte, et ta connexion.'
-            );
-            const dossier = process.env['CAPTURE_DIR'];
-            if (dossier)
-                await page.screenshot({
-                    path: `${dossier}/3R-SCRIPT-PERDU-telephone-${process.env['CAPTURE_TAG'] ?? 'apres'}.png`,
-                });
+        // Le PC répond de nouveau : l'app démarre, l'attente et le message partent.
+        await page.unroute(SCRIPT_PRINCIPAL);
+        await reessayer(page);
+        await expect(page.locator('app-root > *').first()).toBeAttached();
+        await expect(attente(page)).toHaveCount(0, { timeout: 15_000 });
+    });
 
-            // L'attente n'a pas bougé ; le message est dessous, en entier à l'écran.
-            // read once: « Aurora » n'est pas animée, et le message est déjà posé
-            expect(await marque.boundingBox()).toEqual(avant);
-            const rond = await attente(page)
-                .locator('.splash-spinner')
-                .boundingBox();
-            const texte = await message(page).locator('p').boundingBox();
-            const bouton = await message(page).locator('button').boundingBox();
-            if (!rond || !texte || !bouton) throw new Error('une boîte manque');
-            // Le rond tourne : sa boîte déborde de ses 28 px, son milieu non.
-            expect(texte.y).toBeGreaterThan(rond.y + rond.height / 2 + 14);
-            expect(texte.x).toBeGreaterThanOrEqual(0);
-            expect(texte.x + texte.width).toBeLessThanOrEqual(390);
-            expect(bouton.height).toBeGreaterThanOrEqual(44);
-            expect(bouton.y + bouton.height).toBeLessThanOrEqual(844);
+    test('« Réessayer » garde la page ouverte et le code du QR', async ({
+        page,
+    }) => {
+        await ouvrirSansScript(page, `${PAGE}#c=746918`);
+        await poserLeTemps(page, 15_001);
+        await reessayer(page);
 
-            // Le PC répond de nouveau : l'app démarre, l'attente et le message partent.
-            await page.unroute(SCRIPT_PRINCIPAL);
-            await reessayer(page);
-            await expect(page.locator('app-root > *').first()).toBeAttached();
-            await expect(attente(page)).toHaveCount(0, { timeout: 15_000 });
-        });
+        const adresse = new URL(page.url());
+        expect(adresse.pathname).toBe(PAGE);
+        expect(adresse.hash).toBe('#c=746918');
+        // La page neuve attend de nouveau ses 15 s.
+        await poserLeTemps(page, 14_999);
+        await expect(message(page)).toBeHidden();
     });
 });
 
