@@ -1,8 +1,8 @@
 {
- "source": "dd8e9a6d945bdd72c32055aec3eb5ea3319d953b",
+ "source": "097657ad5e688ce7d8f5153cd6ff423aabd54f9a",
  "lots": [
   "f8",
-  "mobile-ecran.json"
+  "mobile-ecran-bas.json"
  ],
  "base": "fab9284e313e6b79398515261e5fdad191627c10",
  "copie": "f8",
@@ -10,116 +10,44 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/phone-turn-back.component.spec.ts",
-   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
    "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
    "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
   ],
   "fausses": [
    {
-    "id": "mobile-ecran-1",
-    "specs": [
-     "libs/shared/interfaces/src/lib/phone-app.spec.ts"
-    ],
-    "tombe": "is null in a browser, and for a name that is not the app",
-    "dit": "une page qui porte ce nom sans être l’app est prise pour elle"
-   },
-   {
-    "id": "mobile-ecran-2",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
-    ],
-    "tombe": "tells the app each time the big player comes and goes, once",
-    "dit": "le grand lecteur ne se dit plus à l’app"
-   },
-   {
-    "id": "mobile-ecran-3",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
-    ],
-    "tombe": "tells the app each time the big player comes and goes, once",
-    "dit": "le mini-lecteur compte comme un grand"
-   },
-   {
-    "id": "mobile-ecran-4",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
-    ],
-    "tombe": "says nothing of a player in its page (a mouse), nor in a browser",
-    "dit": "un lecteur dans sa page (une souris) compte aussi"
-   },
-   {
-    "id": "mobile-ecran-5",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
-    ],
-    "tombe": "tells the app each time the big player comes and goes, once",
-    "dit": "l’app l’entend même quand rien n’a changé"
-   },
-   {
-    "id": "mobile-ecran-6",
+    "id": "mobile-ecran-bas-1",
     "specs": [
      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
      "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
      "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts"
     ],
-    "tombe": "keeps ‹, the title, the corner and the dock out of the notch, turned",
-    "dit": "le titre et « ‹ » passent sous l’encoche (la fiche)"
+    "tombe": "covers the whole screen, black, without the PC header",
+    "dit": "les commandes de la fiche passent sous la barre d’Android"
    },
    {
-    "id": "mobile-ecran-7",
+    "id": "mobile-ecran-bas-2",
     "specs": [
      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
      "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
      "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts"
     ],
-    "tombe": "puts ‹ and the corner, then the name, then the extra line upright; ‹ · the name · the corner turned",
-    "dit": "le titre et « ‹ » passent sous l’encoche (le Direct)"
+    "tombe": "covers the whole screen, black, without the PC header",
+    "dit": "le mini-lecteur garde le bord noir"
    },
    {
-    "id": "mobile-ecran-8",
+    "id": "mobile-ecran-bas-3",
     "specs": [
      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
      "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
      "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts"
     ],
-    "tombe": "keeps ‹, the title, the corner and the dock out of the notch, turned",
-    "dit": "le bout de la barre d’avancement passe sous l’encoche"
-   },
-   {
-    "id": "mobile-ecran-9",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
-     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
-     "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts"
-    ],
-    "tombe": "keeps ‹, the title, the corner and the dock out of the notch, turned",
-    "dit": "le cadenas du plein écran passe sous l’encoche"
-   },
-   {
-    "id": "mobile-ecran-10",
-    "specs": [
-     "apps/web/src/app/phone-turn-back.component.spec.ts"
-    ],
-    "tombe": "never shows in the phone app, which keeps the phone upright itself",
-    "dit": "le voile « remets ton téléphone debout » se montre dans l’app"
+    "tombe": "covers the whole screen, black, above the shell’s bars, fading in",
+    "dit": "les commandes du Direct passent sous la barre d’Android"
    }
   ],
   "formes": [
@@ -139,6 +67,7 @@
    "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.ts",
    "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss",
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss",
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
   ]

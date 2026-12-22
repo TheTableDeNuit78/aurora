@@ -32,13 +32,15 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
     }
 
     // The whole screen, black; the picture in the middle (the `<video>`
-    // keeps its own shape inside the full-screen box).
+    // keeps its own shape inside the full-screen box). Android's own bar at
+    // the bottom stays over the border: everything in the player is above it.
     .player-shell--phone {
         position: fixed;
         inset: 0;
         z-index: 100;
         display: block;
         margin: 0;
+        border-bottom: env(safe-area-inset-bottom, 0px) solid #000;
         background: #000;
         color: #eeeef2;
         animation: player-shell-phone-in 220ms

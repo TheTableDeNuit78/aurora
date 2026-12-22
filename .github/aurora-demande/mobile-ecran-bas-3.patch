@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+index c5a0215..2f856c9 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+@@ -68,7 +68,6 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+         min-height: 0;
+         margin: 0;
+         overflow: hidden;
+-        border-bottom: env(safe-area-inset-bottom, 0px) solid #000;
+         background: #000;
+         color: #eeeef2;
+         animation: live-player-phone-in 220ms

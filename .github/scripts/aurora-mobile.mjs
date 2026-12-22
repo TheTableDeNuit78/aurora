@@ -265,7 +265,7 @@ async function essayer(serie) {
     adb('shell', 'input', 'keyevent', 'HOME');
     await attendre(1000);
     await essai('1re ouverture', async () => {
-        const r = lancer();
+        const r = lancer('-W');
         vrai(/Status: ok/.test(r), r);
         await attendre(12000);
         const devant = adb('shell', 'dumpsys', 'activity', 'activities').split('\n').find((l) => /topResumedActivity/.test(l)) ?? '';
@@ -276,7 +276,7 @@ async function essayer(serie) {
     // l'écran de départ : l'app fermée, relancée sans attendre, vue aussitôt
     fermer();
     await attendre(1000);
-    adb('shell', 'am', 'start', '-n', `${id}/.ui.MainActivity`);
+    lancer();
     await attendre(500);
     await photo('écran de départ');
     await attendre(6000);
@@ -298,7 +298,7 @@ async function essayer(serie) {
         // cat > garde le propriétaire et l'étiquette du fichier
         adb('shell', `cat /data/local/tmp/tvshell.xml > ${prefs}`);
         vrai(/webDebug/.test(adb('shell', 'cat', prefs)), 'le réglage ne s’est pas écrit');
-        lancer();
+        lancer('-W');
         return avecLaPage(async (page) =>
             JSON.stringify(await page.evaluate(() => ({ adresse: location.href, titre: document.title, largeur: innerWidth, hauteur: innerHeight, points: devicePixelRatio, langue: navigator.language, identite: navigator.userAgent, texte: document.body.innerText.slice(0, 400) })), null, 1)
         );
@@ -324,7 +324,7 @@ async function essayer(serie) {
         const coupe = adb('shell', 'pm', 'disable-user', '--user', '0', moteur);
         try {
             await attendre(1500);
-            lancer();
+            lancer('-W');
             await attendre(4000);
             await photo('écran d’erreur');
             const vus = mots().map((m) => m.mot);
@@ -343,7 +343,7 @@ async function essayer(serie) {
 async function misesAJour(serie) {
     const { codes, lancer, poser, numero, avecLaPage, essai } = await telephone(serie);
     const lire = async (ecrire) => {
-        lancer();
+        lancer('-W');
         return avecLaPage((page) =>
             page.evaluate(async (e) => {
                 const base = () => new Promise((ok, non) => {

@@ -378,6 +378,19 @@ describe('the fiches’ player on a phone: its sheets', () => {
         expect(shell).toContain('position: fixed');
         expect(shell).toContain('inset: 0');
         expect(shell).toContain('background: #000');
+        // Above Android's own bar; the mini has no such room to keep.
+        expect(shell).toContain(
+            'border-bottom: env(safe-area-inset-bottom, 0px) solid #000'
+        );
+        const mini = read(
+            resolve(LIB, 'portal-inline-player/portal-inline-player-mini.scss')
+        );
+        expect(
+            declarations(
+                mini.phone,
+                ':host(.portal-inline-player--mini) .player-shell--phone'
+            )
+        ).toContain('border-bottom: 0;');
         expect(
             declarations(
                 player.phone,

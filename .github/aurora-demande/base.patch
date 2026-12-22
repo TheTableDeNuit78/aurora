@@ -83,7 +83,7 @@ index 50439523..0751a6fc 100644
  export { sourceIdentity } from './lib/playlist-source-identity.util';
  
 diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
-index 60d22fdb..a8650468 100644
+index c5a02157..a8650468 100644
 --- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
 +++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
 @@ -14,7 +14,6 @@
@@ -94,7 +94,27 @@ index 60d22fdb..a8650468 100644
  @use '../portal-inline-player/player-lock' as lock;
  
  $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
-@@ -269,8 +268,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+@@ -57,9 +56,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+ 
+     // The whole screen, black, above the shell's bars (`styles.scss` lifts
+     // `.workspace-content` while a `.player-shell--phone` is in it); the
+-    // picture in the middle, at its own shape, above Android's own bar (the
+-    // border, as the fiches'). Windows' reduced motion cuts the fade like
+-    // every animation of the app (`styles.scss`, C162 c).
++    // picture in the middle, at its own shape. Windows' reduced motion cuts
++    // the fade like every animation of the app (`styles.scss`, C162 c).
+     #{$big} {
+         position: fixed;
+         inset: 0;
+@@ -68,7 +66,6 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+         min-height: 0;
+         margin: 0;
+         overflow: hidden;
+-        border-bottom: env(safe-area-inset-bottom, 0px) solid #000;
+         background: #000;
+         color: #eeeef2;
+         animation: live-player-phone-in 220ms
+@@ -271,8 +268,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
  // the upright block: a small phone matching both keeps one line.
  @media #{$phone-turned} {
      .live-player-phone__top {
@@ -105,10 +125,26 @@ index 60d22fdb..a8650468 100644
          grid-template-areas:
              'back title corner'
 diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
-index 84aa8a0f..b6d9faeb 100644
+index 8a83f3c1..b6d9faeb 100644
 --- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
 +++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
-@@ -168,11 +168,6 @@ describe('Direct’s player on a phone: its sheet', () => {
+@@ -121,7 +121,6 @@ describe('Direct’s player on a phone: its sheet', () => {
+             'inset: 0',
+             'z-index: 100',
+             'background: #000',
+-            'border-bottom: env(safe-area-inset-bottom, 0px) solid #000',
+             'animation: live-player-phone-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both',
+         ]) {
+             expect(big).toContain(line);
+@@ -130,7 +129,6 @@ describe('Direct’s player on a phone: its sheet', () => {
+ 
+     it('makes the mini a rounded box that takes every touch, the picture under it inert', () => {
+         const mini = declarations(sheet.both, MINI);
+-        expect(mini).not.toContain('border-bottom');
+         for (const line of [
+             'position: fixed',
+             'border-radius: 12px',
+@@ -170,11 +168,6 @@ describe('Direct’s player on a phone: its sheet', () => {
          expect(turned).toContain(
              'grid-template-columns: auto minmax(0, 1fr) auto'
          );
@@ -286,8 +322,20 @@ index cf1ebf99..d96a71e5 100644
          inject(DestroyRef).onDestroy(() => {
              if (runningKeeps === ownKeeps) {
                  runningKeeps = null;
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss
+index 9590a547..3b5ab6ed 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss
+@@ -10,7 +10,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+     :host(.portal-inline-player--mini) .player-shell--phone {
+         inset: auto;
+         overflow: hidden;
+-        border-bottom: 0;
+         border-radius: 12px;
+         box-shadow:
+             0 0 0 1px rgba(255, 255, 255, 0.12),
 diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
-index 525bff9f..f9bdc854 100644
+index 7b9b5b3f..f9bdc854 100644
 --- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
 +++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
 @@ -10,7 +10,6 @@
@@ -298,7 +346,24 @@ index 525bff9f..f9bdc854 100644
  @use './player-lock' as lock;
  
  $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
-@@ -204,8 +203,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+@@ -32,15 +31,13 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+     }
+ 
+     // The whole screen, black; the picture in the middle (the `<video>`
+-    // keeps its own shape inside the full-screen box). Android's own bar at
+-    // the bottom stays over the border: everything in the player is above it.
++    // keeps its own shape inside the full-screen box).
+     .player-shell--phone {
+         position: fixed;
+         inset: 0;
+         z-index: 100;
+         display: block;
+         margin: 0;
+-        border-bottom: env(safe-area-inset-bottom, 0px) solid #000;
+         background: #000;
+         color: #eeeef2;
+         animation: player-shell-phone-in 220ms
+@@ -206,8 +203,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
  // the upright block: a small phone matching both keeps one line.
  @media #{$phone-turned} {
      .player-shell__phone-top {
@@ -309,7 +374,7 @@ index 525bff9f..f9bdc854 100644
          grid-template-areas: 'back title corner';
      }
 diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
-index e417bed9..dd9f0fad 100644
+index 849378bf..dd9f0fad 100644
 --- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
 +++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
 @@ -122,54 +122,6 @@ describe('the fiches’ player on a phone: its sheets', () => {
@@ -367,3 +432,23 @@ index e417bed9..dd9f0fad 100644
      // 3R-ENLEVER-INFOS-DU-FLUX-F4: the corner can be empty; the phone's top row
      // (‹, the title, the lock) keeps its scrim, the PC has none to keep.
      it('keeps the scrim of the top row on the phone alone (lecteur.html:88-89)', () => {
+@@ -378,19 +330,6 @@ describe('the fiches’ player on a phone: its sheets', () => {
+         expect(shell).toContain('position: fixed');
+         expect(shell).toContain('inset: 0');
+         expect(shell).toContain('background: #000');
+-        // Above Android's own bar; the mini has no such room to keep.
+-        expect(shell).toContain(
+-            'border-bottom: env(safe-area-inset-bottom, 0px) solid #000'
+-        );
+-        const mini = read(
+-            resolve(LIB, 'portal-inline-player/portal-inline-player-mini.scss')
+-        );
+-        expect(
+-            declarations(
+-                mini.phone,
+-                ':host(.portal-inline-player--mini) .player-shell--phone'
+-            )
+-        ).toContain('border-bottom: 0;');
+         expect(
+             declarations(
+                 player.phone,
