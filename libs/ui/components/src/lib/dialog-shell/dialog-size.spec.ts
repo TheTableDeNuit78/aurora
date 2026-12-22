@@ -11,7 +11,7 @@ class AnyDialogComponent {}
 /** The arguments of every `dialog.open(…)` of a source file. */
 function openings(source: string): string[] {
     const open =
-        /(?<!trailer|programme)\b(?:mat)?dialogs?\s*\.open\b\s*(?:<[^()]*?>)?\s*\(/gi;
+        /(?<!trailer|programme)\b(?:mat)?dialogs?\)?\s*\.open\b\s*(?:<[^()]*?>)?\s*\(/gi;
     return [...source.matchAll(open)].map((match) => {
         const start = match.index + match[0].length;
         let depth = 1;
@@ -38,6 +38,14 @@ function sources(directory: string): string[] {
         if (entry.isDirectory()) return sources(path);
         return /(?<!\.(?:spec|stub|d))\.ts$/.test(entry.name) ? [path] : [];
     });
+}
+
+/** A file without its comments: naming the option there closes nothing. */
+function codeOf(file: string): string {
+    return readFileSync(file, 'utf8').replace(
+        /(^|\s)(?:\/\*[\s\S]*?\*\/|\/\/.*$)/gm,
+        '$1'
+    );
 }
 
 describe('dialogSize', () => {
@@ -88,7 +96,7 @@ describe('dialogSize', () => {
     it('closes every dialog of the app at once', () => {
         const files = ['apps/web/src', 'libs']
             .flatMap((root) => sources(join(process.cwd(), root)))
-            .map((file) => ({ file, source: readFileSync(file, 'utf8') }));
+            .map((file) => ({ file, source: codeOf(file) }));
         const declared = (name: string) =>
             files.some(({ source }) => {
                 const at = source.search(
