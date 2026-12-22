@@ -3,17 +3,7 @@
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
    "e2e": "apps/web-e2e/src/aurora-live-view.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/icon-button-names.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
@@ -24,7 +14,7 @@
    "e2e": "apps/web-e2e/src/aurora-live-view.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "R24 vue-fausse : le document rechargé 6 s plus tard, l’attente à 5 s",
+   "nom": "R24 vue-fausse : le catalogue retenu 8 s après le rechargement, l’attente à 5 s",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-live-view.e2e.ts",
     "de": 106,
@@ -42,56 +32,6 @@
     "de": 106,
     "a": 119
    }
-  },
-  {
-   "id": "rp1-2",
-   "e2e": "apps/web-e2e/src/icon-button-names.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "R24 icones-fausse : chaque requête Xtream 3 s plus tard, sans importFini",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/icon-button-names.e2e.ts",
-    "de": 142,
-    "a": 184
-   }
-  },
-  {
-   "id": "rp1-3",
-   "e2e": "apps/web-e2e/src/icon-button-names.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "R24 icones-témoin (doit PASSER) : la même lenteur, importFini gardé",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/icon-button-names.e2e.ts",
-    "de": 142,
-    "a": 184
-   }
-  }
- ],
- "tours": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-live-view.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 18,
-   "fois": 20,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/icon-button-names.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 142,
-   "fois": 20,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 387,
-   "fois": 20,
-   "workers": 2
   }
  ]
 }

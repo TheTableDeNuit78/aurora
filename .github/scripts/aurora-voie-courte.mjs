@@ -57,19 +57,21 @@ export function verifier(d) {
 
 /**
  * Le message d'une chute, en 400 lettres. Un lancement raté (electron.launch) les perdait toutes dans sa ligne de commande : à sa
- * place, le code de sortie du programme et ses dernières lignes.
+ * place, le code de sortie du programme et les dernières lignes du lancement (900 lettres). « tué par Playwright » : la liaison a raté
+ * d'abord, et ce code est celui de `taskkill`, jamais celui de l'app.
  */
 export function direMessage(texte) {
     const l = sansCouleurs(texte).split('\n').filter((x) => x.trim());
     if (!l.some((x) => x.includes('<launching>'))) return l.slice(0, 4).join(' | ').slice(0, 400);
     const sortie = /exitCode=(\w+), signal=(\w+)/.exec(texte);
     const code = sortie?.[1] === 'null' ? `signal ${sortie[2]}` : sortie && `code ${sortie[1]}${+sortie[1] > 255 ? ` (0x${(+sortie[1]).toString(16)})` : ''}`;
+    const tue = sortie && /<(kill|forcefully close)>/.test(texte.slice(0, sortie.index));
     const lignes = l.slice(1)
-        .filter((x) => !/<launch(ing|ed)>|did exit|temporary directories cleanup|^\s*(Browser logs|Call log):\s*$/.test(x))
-        .map((x) => x.replace(/^\s*(- )?(\[pid=\d+\])?(\[(out|err)\])?\s*/, '').slice(0, 130))
+        .filter((x) => !/<launch(ing|ed)>|did exit|<(kill|forcefully close)>|temporary directories cleanup|^\s*at |^\s*(Browser logs|Call log):\s*$/.test(x))
+        .map((x) => x.replace(/^\s*(- )?(\[pid=\d+\])?(\[(out|err)\])?\s*/, '').replace(/ws:\/\/\S+/g, 'ws://…').slice(0, 130))
         .filter(Boolean);
-    const fin = [...new Set(lignes)].slice(-2).join(' | ');
-    return `${l[0].slice(0, 100)} | ${code ? `sorti : ${code}` : 'sortie pas dite'} | ${fin || 'le programme n\'a rien écrit'}`.slice(0, 400);
+    const fin = [...new Set(lignes)].slice(-8).join(' | ');
+    return `${l[0].slice(0, 100)} | ${code ? `${tue ? 'tué par Playwright, ' : ''}sorti : ${code}` : 'sortie pas dite'} | ${fin || 'le programme n\'a rien écrit'}`.slice(0, 900);
 }
 
 /**

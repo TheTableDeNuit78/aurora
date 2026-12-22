@@ -1,5 +1,5 @@
 diff --git a/apps/web-e2e/src/aurora-live-view.e2e.ts b/apps/web-e2e/src/aurora-live-view.e2e.ts
-index fc4d4e953..780f79c59 100644
+index fc4d4e953..1a39953d6 100644
 --- a/apps/web-e2e/src/aurora-live-view.e2e.ts
 +++ b/apps/web-e2e/src/aurora-live-view.e2e.ts
 @@ -105,9 +105,9 @@ test('@xtream Direct switches its tiles to rows, and its sizes set the tiles’
@@ -7,7 +7,7 @@ index fc4d4e953..780f79c59 100644
      // Kept for Direct's next visit. The reload reads the catalogue again: on
      // a loaded machine that outlasts the default 5 s.
 -    await page.reload();
-+    const lent = page.url(); await page.route((url) => url.href === lent, async (route) => { await new Promise((fini) => setTimeout(fini, 6000)); await route.fallback(); }); await page.reload();
++    let ouvrir = () => undefined; const porte = new Promise((fini) => { ouvrir = () => fini(undefined); }); await page.route('**/localhost:3000/xtream**', async (route) => { await porte; await route.fallback(); }); await page.reload(); setTimeout(() => ouvrir(), 8000);
      await expect(grid.locator('mat-card.grid-card--row').first()).toBeVisible({
 -        timeout: 30_000,
 +        timeout: 5_000,
