@@ -3,7 +3,6 @@ import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addStalkerPortal,
-    fillStalkerPortalForm,
     interceptStalkerRequests,
     MOCK_SERVER,
 } from './stalker-portal.fixture';
@@ -118,7 +117,7 @@ test.describe('@telephone un portail Stalker qui ne répond plus', () => {
             await page.route(chemin, tombe);
             return () => page.unroute(chemin, tombe);
         };
-    test('le fournisseur ne répond pas, de trois façons : un seul bandeau à chaque fois, en mots simples, sans code ni adresse', async ({
+    test('le fournisseur ne répond pas, de quatre façons : un seul bandeau à chaque fois, en mots simples, sans code ni adresse', async ({
         page,
     }) => {
         test.setTimeout(150_000);
@@ -142,8 +141,7 @@ test.describe('@telephone un portail Stalker qui ne répond plus', () => {
                     status: 502,
                 }),
             ],
-            // À une requête, ce corps suit le chemin d'ECONNREFUSED
-            // (host-unreachable.util.spec.ts).
+            ['le PC ne trouve pas le nom du portail', repondre(nomIntrouvable)],
             [
                 "le PC ne trouve pas le nom du portail à l'enregistrement de son adresse",
                 (page: Page) => refuserLEnregistrement(page, nomIntrouvable),
@@ -376,7 +374,7 @@ test.describe('@telephone un portail Stalker qui ne répond plus', () => {
         await showStalkerPortals(page);
         const bandeaux = await releverLesBandeaux(page);
         await page.reload();
-        await fillStalkerPortalForm(page, { name: 'Portail introuvable' });
+        await addStalkerPortal(page, { name: 'Portail introuvable' });
 
         const simple = 'Your provider is not answering right now';
         await expect(

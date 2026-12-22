@@ -16,9 +16,8 @@ import {
  * l'app » recharge la fenêtre.
  *
  * Le plantage est un vrai : le gabarit de la vraie page jette à chaque
- * rafraîchissement, pris dans la table où Angular range ses vues (l'app
- * construite l'a aussi, pas l'outil de débogage `ng`) — rien dans le code de
- * l'app.
+ * rafraîchissement, par l'outil de débogage d'Angular (`ng`, présent dans la
+ * version de développement que servent les e2e) — rien dans le code de l'app.
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium --grep @secours`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -48,24 +47,6 @@ function pageDuShell(page: Page) {
     return page.locator('main.workspace-content > router-outlet + *');
 }
 
-/** La table des vues d'Angular, vue à la 1re qu'il y range : `__vues`. */
-async function montrerLesVues(page: Page): Promise<void> {
-    await page.addInitScript(() => {
-        const ranger = Map.prototype.set;
-        Map.prototype.set = function (
-            this: Map<unknown, unknown>,
-            cle: unknown,
-            valeur: unknown
-        ) {
-            if (Array.isArray(valeur) && valeur[1]?.blueprint) {
-                (window as unknown as { __vues?: unknown }).__vues = this;
-                Map.prototype.set = ranger;
-            }
-            return ranger.call(this, cle, valeur);
-        };
-    });
-}
-
 /**
  * Le gabarit de la page posée dans la sortie du shell jette à chaque
  * rafraîchissement ; `__reparer()` le remet. Le focus quitte la page avant,
@@ -74,25 +55,27 @@ async function montrerLesVues(page: Page): Promise<void> {
 async function casser(page: Page): Promise<void> {
     await page.evaluate((message) => {
         type Gabarit = (rf: number, ctx: unknown) => void;
-        // Une vue d'Angular : son élément (0), son gabarit (1 ; `true` : une
-        // boîte de vues), ses drapeaux (2), sa mère (3), son planificateur (10).
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        type Vue = any[];
+        interface Outils {
+            getComponent(element: Element): object | null;
+            applyChanges(component: object): void;
+        }
         const fenetre = window as unknown as {
-            __vues?: Map<unknown, Vue>;
+            ng?: Outils;
             __reparer?: () => void;
         };
+        const ng = fenetre.ng;
         const hote = document.querySelector(
             'main.workspace-content > router-outlet + *'
-        ) as (Element & { __ngContext__?: unknown }) | null;
-        const vue = fenetre.__vues
-            ?.get(hote?.__ngContext__)
-            ?.map((x) => (Array.isArray(x) && x[1] === true ? x[0] : x))
-            .find((x) => Array.isArray(x) && x[0] === hote) as Vue | undefined;
-        if (!vue) {
-            throw new Error('aucune vue d’Angular pour la page dans la sortie');
+        );
+        const composant = hote && ng ? ng.getComponent(hote) : null;
+        if (!ng || !composant) {
+            throw new Error('ni outil de débogage, ni page dans la sortie');
         }
-        const tView = vue[1] as { template: Gabarit };
+        const tView = (
+            composant.constructor as unknown as {
+                ɵcmp: { tView: { template: Gabarit } };
+            }
+        ).ɵcmp.tView;
         const original = tView.template;
         tView.template = (rf, ctx) => {
             // 2 : le passage de mise à jour (1 : la création).
@@ -103,12 +86,7 @@ async function casser(page: Page): Promise<void> {
             tView.template = original;
         };
         (document.activeElement as HTMLElement | null)?.blur();
-        // À rafraîchir, elle et celles qui la portent, comme après un geste
-        // (`markViewDirty` d'Angular) ; l'app s'en charge aussitôt.
-        for (let v: Vue | null = vue; v; v = v[3]) {
-            if (v[1] !== true) v[2] |= 64 | 1024;
-        }
-        vue[10].changeDetectionScheduler.notify(3);
+        ng.applyChanges(composant);
     }, MESSAGE);
 }
 
@@ -137,7 +115,6 @@ test.beforeEach(async ({ page, request }) => {
     );
     await page.route('https://**', (route) => route.abort());
     await configureMockProviderBackend(page);
-    await montrerLesVues(page);
     await page.goto('/');
     await interceptXtreamRequests(page);
 });

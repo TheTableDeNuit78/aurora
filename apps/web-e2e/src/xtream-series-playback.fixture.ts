@@ -8,7 +8,6 @@ import {
     interceptProviderTargetRegistration,
 } from './provider-target-route';
 import { openAddPlaylist } from './workspace-bar.helpers';
-import { keepXtreamAccount } from './kept-account.helpers';
 
 /**
  * Shared Xtream helpers for `xtream.e2e.ts` and `xtream-series-playback.e2e.ts`:
@@ -53,7 +52,9 @@ export async function interceptXtreamRequests(page: Page): Promise<void> {
     });
 }
 
-/** An Xtream account, opened on Movies; by its form only on a server's page. */
+/**
+ * Add an Xtream portal via the UI.
+ */
 export async function addXtreamPortal(
     page: Page,
     options: { name?: string; username?: string; password?: string } = {}
@@ -63,8 +64,6 @@ export async function addXtreamPortal(
         username = DEFAULT_USERNAME,
         password = DEFAULT_PASSWORD,
     } = options;
-    const account = { title: name, serverUrl: MOCK_SERVER, username, password };
-    if (await keepXtreamAccount(page, account)) return;
 
     await openAddPlaylist(page);
     const dialog = page.locator('mat-dialog-container');

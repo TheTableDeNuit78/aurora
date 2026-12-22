@@ -54,7 +54,6 @@ import {
     createLogger,
     consumeStalkerReturnMarker,
     detailYearLabel,
-    portalStartSeconds,
     resolveStalkerBackNavigation,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -539,15 +538,12 @@ export class StalkerSeriesViewComponent implements OnDestroy {
                 // Reconciliation attaches positions by exact or legacy
                 // tracking id only; an episode found by coordinates still
                 // resumes at the offset the dashboard card displayed.
-                const savedOffset = portalStartSeconds(
-                    this.positions
-                        .rawSeriesPositions()
-                        .find(
-                            (position) =>
-                                position.contentXtreamId ===
-                                target.contentXtreamId
-                        )
-                );
+                const savedOffset = this.positions
+                    .rawSeriesPositions()
+                    .find(
+                        (position) =>
+                            position.contentXtreamId === target.contentXtreamId
+                    )?.positionSeconds;
                 untracked(() => this.onEpisodeClicked(episode, savedOffset));
                 return;
             }
@@ -942,9 +938,8 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         const trackingId = Number(mappedEpisode.id);
         const startTime = fromStart
             ? 0
-            : (portalStartSeconds(
-                  this.episodePlaybackPositions().get(trackingId)
-              ) ?? startTimeOverride);
+            : (this.episodePlaybackPositions().get(trackingId)
+                  ?.positionSeconds ?? startTimeOverride);
 
         void this.startPlayback(
             command,

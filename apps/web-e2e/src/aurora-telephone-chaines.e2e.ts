@@ -174,3 +174,29 @@ test.describe('@telephone les chaînes du Direct, téléphone tenu debout', () =
         ).toBe(16);
     });
 });
+
+// 3R-TEL-VERTICAL-F5 (C411 B) : le téléphone couché n'a plus de Direct à lui
+// (l'app lui demande de se redresser) ; le PC garde ses tuiles.
+test.describe('@telephone le PC garde ses tuiles', () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+
+    test('le PC : des tuiles de 78 px à coins de 14 px, pas des lignes', async ({
+        page,
+    }) => {
+        const grille = await ouvrirLeDirect(page);
+        const tuiles = grille.locator('mat-card.grid-card--tile');
+        const x = new Set<number>();
+        for (let i = 0; i < 4; i++) {
+            const b = await boite(tuiles.nth(i));
+            expect(Math.round(b.height)).toBe(78);
+            x.add(Math.round(b.x));
+        }
+        // Plusieurs colonnes.
+        expect(x.size).toBeGreaterThan(1);
+        expect(
+            await tuiles
+                .first()
+                .evaluate((t) => getComputedStyle(t).borderTopLeftRadius)
+        ).toBe('14px');
+    });
+});

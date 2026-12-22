@@ -12,13 +12,11 @@ import type { PlayerControlsState } from './player-controls.model';
 
 /** Resumed past this many seconds, the player offers to start over (the old player's 10 s). */
 export const RESUME_OFFER_MIN_SECONDS = 10;
-/** How long « Recommencer à 0:00 » stays once it shows. */
+/** How long « Recommencer depuis le début » stays once it shows. */
 export const RESUME_OFFER_SECONDS = 10;
 
 /**
- * « Tu reprends à 1:23:45 — Recommencer à 0:00 » (C143 a; each part names its
- * own second since 3R-RECOMMENCER-PAS-A-ZERO-F1: « Reprise à 1:23:45 —
- * Recommencer depuis le début » read as starting over at 1:23:45), held by the
+ * « Reprise à 1:23:45 — Recommencer depuis le début » (C143 a), held by the
  * player view rather than by the controls: the view outlives the engine
  * remount a recovery or a source switch causes, so one launch offers it once
  * and a remount neither shows it again nor restarts its 10 s (the old
@@ -69,8 +67,8 @@ export function resumeOf(controls: ResumeControls): ControlsResumeDeps {
 }
 
 /**
- * What the bandeau says. `offer`: « Tu reprends à … — Recommencer à
- * 0:00 ». C491 A (Hugo, 10 Dec 2026 at 21:50: « 491A »), on a film its
+ * What the bandeau says. `offer`: « Reprise à … — Recommencer depuis le
+ * début ». C491 A (Hugo, 10 Dec 2026 at 21:50: « 491A »), on a film its
  * server lets jump nowhere (`jumpsBlocked`), in place of an offer that would
  * lie — the film already plays from its start: `resume-refused`, « Ce film ne
  * peut pas reprendre à … : son serveur ne permet pas d'avancer. Il part du
@@ -157,7 +155,7 @@ export class ControlsResume {
         });
     }
 
-    /** « Recommencer à 0:00 »: back to 0, and the bandeau goes. */
+    /** « Recommencer depuis le début »: back to 0, and the bandeau goes. */
     restart(): void {
         this.deps.seekTo(0);
         this.offer?.dismiss();

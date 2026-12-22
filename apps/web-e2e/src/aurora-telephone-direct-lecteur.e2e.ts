@@ -134,33 +134,6 @@ async function ligneDansLeMini(page: Page, ligne: Locator, largeur: number) {
     expect(l.y + l.height).toBeLessThanOrEqual(p.y);
 }
 
-/**
- * L'émission en cours (5-BARRE-PROGRAMME-F5), debout : sa barre sur toute la
- * ligne ; dessous, son début à gauche, sa fin puis « Direct » à droite.
- */
-async function lEmissionEnCours(page: Page) {
-    const ligne = lecteur(page).locator('app-player-timeline');
-    const heure = (bout: string) =>
-        ligne.getByTestId(`player-controls-programme-${bout}`);
-    await expect(heure('start')).toHaveText(/^\s*\d{2}:\d{2}\s*$/);
-    await expect(heure('stop')).toHaveText(/^\s*\d{2}:\d{2}\s*$/);
-    const l = await boite(ligne);
-    const barre = await boite(ligne.getByTestId('player-controls-programme'));
-    const debut = await boite(heure('start'));
-    const fin = await boite(heure('stop'));
-    const direct = await boite(ligne.locator('.player-controls__live-badge'));
-    expect(Math.abs(barre.width - l.width)).toBeLessThan(1);
-    for (const dessous of [debut, fin, direct]) {
-        expect(dessous.y).toBeGreaterThanOrEqual(barre.y + barre.height - 0.5);
-    }
-    expect(Math.abs(debut.x - l.x)).toBeLessThan(1);
-    expect(Math.abs(direct.x + direct.width - (l.x + l.width))).toBeLessThan(1);
-    expect(fin.x).toBeGreaterThan(debut.x + debut.width);
-    const entre = direct.x - (fin.x + fin.width);
-    expect(entre).toBeGreaterThan(0);
-    expect(entre).toBeLessThan(20);
-}
-
 /** Le lecteur couvre tout l'écran, barres comprises. */
 async function toutLEcran(
     page: Page,
@@ -206,7 +179,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
 
         test('une chaîne joue sur tout l’écran : ‹ puis son nom dessous, ni la colonne des chaînes ni le guide ; ‹ : la même vidéo en petit sur les chaînes ; en grand, puis ✕ ; le retour d’Android la met en petit ; une autre chaîne touchée joue en grand ; couché, ‹ et le nom sur une seule ligne', async ({
             page,
-        }, testInfo) => {
+        }) => {
             test.setTimeout(90_000);
             // La chaîne joue : tombée, le mini n'aurait pas de pause (le
             // test « une chaîne tombée » plus bas).
@@ -224,10 +197,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             expect(b.width).toBe(44);
             expect(b.height).toBe(44);
             expect(n.y).toBeGreaterThanOrEqual(b.y + b.height);
-            await page.screenshot({
-                path: testInfo.outputPath('direct-emission-en-cours.png'),
-            });
-            await lEmissionEnCours(page);
             // La page du PC n'est plus là : ni la colonne, ni le guide.
             await expect(
                 page.locator('app-live-stream-layout .sidebar')
@@ -383,26 +352,16 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
     test.describe('le PC', () => {
         test.use({ viewport: PC });
 
-        test('rien ne change : la colonne des chaînes et le lecteur, sans ‹ ni cadenas', async ({
+        test('rien ne change : la colonne des chaînes et le lecteur, sans ‹', async ({
             page,
         }) => {
-            // La chaîne joue : tombée, sa carte ôterait aussi le cadenas.
-            await chainesQuiJouent(page);
             await leDirect(page);
             await jouer(page, 0);
             await expect(
                 page.locator('app-live-stream-layout .sidebar')
             ).toBeVisible();
-            await expect(lecteur(page)).not.toHaveClass(
-                /live-player-phone|player-shell--locked/
-            );
+            await expect(lecteur(page)).not.toHaveClass(/live-player-phone/);
             await expect(retour(page)).toHaveCount(0);
-            await expect(
-                page.getByRole('button', { name: 'Verrouiller l’écran' })
-            ).toHaveCount(0);
-            await expect(
-                page.locator('[data-testid="live-player-lock-layer"]')
-            ).toHaveCount(0);
             await expect(mini(page)).toHaveCount(0);
             const b = await boite(lecteur(page));
             expect(b.width).toBeLessThan(PC.width);

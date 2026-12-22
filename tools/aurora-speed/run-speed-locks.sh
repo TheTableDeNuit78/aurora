@@ -10,34 +10,14 @@
 # window 4's C158 a: about 30 s, 7 rounds, measured by window 4 at 19:30 on 27 Nov), then « Actualiser »'s in-place update
 # (refresh-speed.sh, window 5's R5-mesure, 30 Nov), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
-# --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
-# ecrans, series, son, liste, import, fond, actualiser, guide; a part not asked for counts as held. Without it: all of them, as before.
-# Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
-# Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
+# Usage: bash tools/aurora-speed/run-speed-locks.sh [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
 # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
 # lock fell, 2 its probe failed, 3 loaded, 5 Hugo plays, 6 he played meanwhile), else the side list's when the sound held too (1 a
 # lock fell, 2 no e2e build, 3 loaded, 5 Hugo plays), else the import's when the list held too (1 a lock fell, 2 the bench failed,
 # 3 loaded, 5 Hugo plays, 6 he played meanwhile), else the backdrop fill's when the import held too (the same codes), else the
 # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
-# (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
+# (the same codes), or 4 when a pass failed.
 set -u
-ALL_PARTS=ecrans,series,son,liste,import,fond,actualiser,guide
-PARTS=$ALL_PARTS
-case "${1:-}" in
-    --parties=*)
-        PARTS=${1#--parties=}
-        shift
-        ;;
-    --*) echo "run-speed-locks.sh : argument inconnu « $1 » — rien lancé" >&2; exit 64 ;;
-esac
-[ -n "$PARTS" ] || { echo "run-speed-locks.sh : --parties est vide (parmi : $ALL_PARTS) — rien lancé" >&2; exit 64; }
-for part in ${PARTS//,/ }; do
-    case ",$ALL_PARTS," in
-        *",$part,"*) ;;
-        *) echo "run-speed-locks.sh : partie inconnue « $part » (parmi : $ALL_PARTS) — rien lancé" >&2; exit 64 ;;
-    esac
-done
-wanted() { case ",$PARTS," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 . "$HERE/main-folder.sh"
@@ -45,63 +25,46 @@ MAIN=$(aurora_main_folder "$ROOT")
 EXE=${1:-$MAIN/.aurora/exe-a-tester}
 OUT=$MAIN/.aurora/speed-locks/$(date +%Y%m%d-%H%M)-${2:-exe}
 mkdir -p "$OUT"
-echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
+echo "exe : $EXE ; sortie : $OUT"
 failed=0
-code=0 premiere=0 son=0 liste=0 import=0 fond=0 actualiser=0 guide=0
-if wanted ecrans; then
-    for n in 1 2 3; do
-        bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
-        SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/reduit" "$EXE" || failed=1
-    done
-    node "$HERE/check-speed-locks.mjs" "$OUT/normal" "$OUT/reduit" | tee "$OUT/verrous.txt"
-    code=${PIPESTATUS[0]}
-fi
+for n in 1 2 3; do
+    bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
+    SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/reduit" "$EXE" || failed=1
+done
+node "$HERE/check-speed-locks.mjs" "$OUT/normal" "$OUT/reduit" | tee "$OUT/verrous.txt"
+code=${PIPESTATUS[0]}
 # Series visited first (#11 A, window 1): 3 short passes without animations (Series, Live, Series again), judged on their own
 # ceilings — series-first-ceilings-f1.json, which no ceilings-*.json glob takes. No cost lock there: the same directory is given
 # twice. About 1 min 15 more.
-if wanted series; then
-    for n in 1 2 3; do
-        MESURE_SERIES_D_ABORD=1 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/series-d-abord" "$EXE" || failed=1
-    done
-    node "$HERE/check-speed-locks.mjs" "$OUT/series-d-abord" "$OUT/series-d-abord" "$HERE/series-first-ceilings-f1.json" |
-        tee "$OUT/series-d-abord.txt"
-    premiere=${PIPESTATUS[0]}
-fi
+for n in 1 2 3; do
+    MESURE_SERIES_D_ABORD=1 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/series-d-abord" "$EXE" || failed=1
+done
+node "$HERE/check-speed-locks.mjs" "$OUT/series-d-abord" "$OUT/series-d-abord" "$HERE/series-first-ceilings-f1.json" |
+    tee "$OUT/series-d-abord.txt"
+premiere=${PIPESTATUS[0]}
 [ "$code" = 0 ] && code=$premiere
-if wanted son; then
-    bash "$HERE/audio-relay-start.sh" "$OUT/son" | tee "$OUT/son.txt"
-    son=${PIPESTATUS[0]}
-fi
-if wanted liste; then
-    bash "$HERE/live-list-speed.sh" "$OUT/liste" | tee "$OUT/liste.txt"
-    liste=${PIPESTATUS[0]}
-fi
+bash "$HERE/audio-relay-start.sh" "$OUT/son" | tee "$OUT/son.txt"
+son=${PIPESTATUS[0]}
+bash "$HERE/live-list-speed.sh" "$OUT/liste" | tee "$OUT/liste.txt"
+liste=${PIPESTATUS[0]}
 # The series import (window 4's 4-R4, 27 Nov 2026): this copy's Electron as node on in-memory databases, judged on
 # import-ceilings-f4.json against a witness that runs none of the app's code. About 12 s more.
-if wanted import; then
-    bash "$HERE/import-speed.sh" "$OUT/import" | tee "$OUT/import-verrou.txt"
-    import=${PIPESTATUS[0]}
-fi
+bash "$HERE/import-speed.sh" "$OUT/import" | tee "$OUT/import-verrou.txt"
+import=${PIPESTATUS[0]}
 # The series backdrop fill (window 4's C158 a, 27 Nov 2026): the database worker's longest block while it fills the backdrops
 # once per account, the same way, judged on backdrop-fill-ceilings-f4.json. About 30 s more.
-if wanted fond; then
-    bash "$HERE/backdrop-fill-speed.sh" "$OUT/fond" | tee "$OUT/fond-verrou.txt"
-    fond=${PIPESTATUS[0]}
-fi
+bash "$HERE/backdrop-fill-speed.sh" "$OUT/fond" | tee "$OUT/fond-verrou.txt"
+fond=${PIPESTATUS[0]}
 # « Actualiser »'s in-place update (window 5's R5-mesure, 30 Nov 2026): this copy's Electron as node on in-memory databases, the
 # update of a catalog the size of Hugo's movies judged on refresh-ceilings-f5.json against a witness that runs none of the
 # app's code. No window, no network.
-if wanted actualiser; then
-    bash "$HERE/refresh-speed.sh" "$OUT/actualiser" | tee "$OUT/actualiser-verrou.txt"
-    actualiser=${PIPESTATUS[0]}
-fi
+bash "$HERE/refresh-speed.sh" "$OUT/actualiser" | tee "$OUT/actualiser-verrou.txt"
+actualiser=${PIPESTATUS[0]}
 # The guide refresh (window 4's 4-17, 12 Dec 2026): this copy's Electron as node on database files in the temporary folder, the
 # re-import of a guide whose every programme is already held, judged on epg-refresh-ceilings-f4.json against a witness that runs
 # none of the app's code. No window, no network.
-if wanted guide; then
-    bash "$HERE/epg-refresh-speed.sh" "$OUT/guide" | tee "$OUT/guide-verrou.txt"
-    guide=${PIPESTATUS[0]}
-fi
+bash "$HERE/epg-refresh-speed.sh" "$OUT/guide" | tee "$OUT/guide-verrou.txt"
+guide=${PIPESTATUS[0]}
 [ "$code" = 0 ] && code=$son
 [ "$code" = 0 ] && code=$liste
 [ "$code" = 0 ] && code=$import

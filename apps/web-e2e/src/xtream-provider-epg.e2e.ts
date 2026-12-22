@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
     playXtreamLiveChannel,
@@ -17,110 +16,6 @@ import {
  * the guide: "Timezone News" in "EPG Focus" airs "Global Headlines" now.
  */
 const EPG_PORTAL = { name: 'EPG Portal', username: 'epg', password: 'epg' };
-
-/**
- * After the provider's own programmes: four of 5 minutes, which the « day »
- * zoom groups, then one of 22: at « detail » its card has 47px for its two
- * hours, less than they ever take (50 to 80px).
- */
-async function addShortProgrammes(page: Page): Promise<void> {
-    await page.route('**/localhost:3000/xtream**', async (route) => {
-        const original = new URL(route.request().url());
-        if (original.searchParams.get('action') !== 'get_simple_data_table')
-            return route.fallback();
-        const url = new URL(`${MOCK_SERVER}/xtream`);
-        original.searchParams.forEach((value, key) => {
-            if (key !== 'targetId') url.searchParams.set(key, value);
-        });
-        const response = await route.fetch({ url: url.toString() });
-        const body = await response.json();
-        let start = Math.floor(Date.now() / 1000) + 80 * 60;
-        for (const [index, minutes] of [5, 5, 5, 5, 22].entries()) {
-            const stop = start + minutes * 60;
-            body.payload.epg_listings.push({
-                id: `short-${index}`,
-                title: Buffer.from(`Short ${index}`).toString('base64'),
-                description: '',
-                start_timestamp: String(start),
-                stop_timestamp: String(stop),
-            });
-            start = stop;
-        }
-        await route.fulfill({ response, json: body });
-    });
-}
-
-/**
- * What the cards of the guide under the player show wrong, at each height of
- * their panel (180 to 264px, and below it down to the ribbon's floor, where the
- * schedule-only notice takes it): a line of text cut through, or no title.
- */
-function wrongCards(page: Page): Promise<string[]> {
-    return page
-        .locator('app-live-stream-layout .epg--inline')
-        .evaluate((panel: HTMLElement) => {
-            const wrong: string[] = [];
-            panel.style.transition = 'none';
-            const shownLines = (card: Element, height: number): number => {
-                let titles = 0;
-                const texts = document.createTreeWalker(
-                    card,
-                    NodeFilter.SHOW_TEXT
-                );
-                while (texts.nextNode()) {
-                    const holder = texts.currentNode.parentElement;
-                    if (!holder) continue;
-                    const range = document.createRange();
-                    range.selectNodeContents(texts.currentNode);
-                    for (const line of Array.from(range.getClientRects())) {
-                        let { top, bottom } = line;
-                        for (
-                            let box: Element | null = holder;
-                            box && box !== card.parentElement;
-                            box = box.parentElement
-                        ) {
-                            if (getComputedStyle(box).overflowY === 'visible')
-                                continue;
-                            const clip = box.getBoundingClientRect();
-                            top = Math.max(top, clip.top);
-                            bottom = Math.min(bottom, clip.bottom);
-                        }
-                        // Under 2px, a font's own margin around its letters.
-                        if (bottom - top < 2) continue;
-                        if (line.height - (bottom - top) > 2)
-                            wrong.push(`${height}px: ${holder.className} cut`);
-                        // Both hours, or the start alone: never « 13:00 – 13:4 ».
-                        const hours = holder.closest(
-                            '.epg-timeline__block-time'
-                        );
-                        if (
-                            hours &&
-                            line.right > hours.getBoundingClientRect().right + 1
-                        )
-                            wrong.push(`${height}px: hours cut on the right`);
-                        if (
-                            holder.matches(
-                                '.epg-timeline__block-title, .epg-timeline__group-count'
-                            )
-                        )
-                            titles++;
-                    }
-                }
-                return titles;
-            };
-            for (let height = 140; height <= 264; height++) {
-                panel.style.setProperty('--epg-inline-height', `${height}px`);
-                for (const card of Array.from(
-                    panel.querySelectorAll(
-                        '.epg-timeline__block:is([data-tier="wide"], [data-tier="med"]), .epg-timeline__group'
-                    )
-                ))
-                    if (!shownLines(card, height))
-                        wrong.push(`${height}px: ${card.className} untitled`);
-            }
-            return wrong;
-        });
-}
 
 test.beforeEach(async ({ page, request }) => {
     await request.post(`${MOCK_SERVER}/reset?username=epg&password=epg`);
@@ -523,7 +418,6 @@ test('@xtream @epg @collections PWA shows the provider guide in the channel list
     const portalUrl = page.url();
 
     await test.step('the provider guide in the channel list and beside the player', async () => {
-        await addShortProgrammes(page);
         await page.getByRole('link', { name: 'Live TV', exact: true }).click();
         await page
             .locator('.context-panel .category-item')
@@ -547,39 +441,15 @@ test('@xtream @epg @collections PWA shows the provider guide in the channel list
         await expect
             .poll(() => proxiedActions, { timeout: 10_000 })
             .toContain('get_short_epg');
-        const timeline = page.locator(
-            'app-live-stream-layout app-epg-timeline'
-        );
-        const onNow = timeline
-            .locator('.epg-timeline__block')
-            .filter({ hasText: 'Global Headlines' })
-            .first();
-        await expect(onNow).toBeVisible({ timeout: 20_000 });
-        expect(proxiedActions).toContain('get_simple_data_table');
-
-        // Its texts seldom all fit: whole lines or nothing, the title first
-        // (22 Dec 2026: the title of what was on now was cut through).
-        await timeline.locator('.epg-timeline__zoom').click();
-        await timeline.locator('.epg-timeline__jump').click();
-        await expect(onNow).toHaveAttribute('data-tier', 'med');
         await expect(
-            timeline.getByRole('button', { name: 'Short 4', exact: true })
-        ).toHaveAttribute('data-tier', 'med');
-        await expect(
-            timeline
-                .locator('[data-tier="wide"] .epg-timeline__block-desc')
+            page
+                .locator(
+                    'app-live-stream-layout app-epg-timeline .epg-timeline__block'
+                )
+                .filter({ hasText: 'Global Headlines' })
                 .first()
-        ).toBeAttached();
-        await expect
-            .poll(() => wrongCards(page), { message: 'The cards of the guide' })
-            .toEqual([]);
-        await timeline.locator('.epg-timeline__zoom').click();
-        await expect(timeline.locator('.epg-timeline__group')).toBeAttached();
-        await expect
-            .poll(() => wrongCards(page), {
-                message: 'The group of short ones',
-            })
-            .toEqual([]);
+        ).toBeVisible({ timeout: 20_000 });
+        expect(proxiedActions).toContain('get_simple_data_table');
     });
 
     await test.step('a favorite starts playing while the provider guide is pending', async () => {

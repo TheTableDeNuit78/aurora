@@ -29,7 +29,6 @@ import {
     ACKNOWLEDGE_PLAYLIST_OPEN_REQUEST,
     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
     OPEN_FILE,
-    DATABASE_CHECK_RUNNING,
     WINDOW_BACK_REQUESTED,
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
@@ -486,7 +485,6 @@ const electronApi: ElectronBridgeApi = {
     setMiniFloatOnTop: (onTop: boolean) =>
         ipcRenderer.invoke(WINDOW_MINI_FLOAT_ON_TOP, onTop === true),
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
-    databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
     onWindowBackRequested: (
         callback: (source: ElectronBridgeBackGestureSource) => void
     ) => {

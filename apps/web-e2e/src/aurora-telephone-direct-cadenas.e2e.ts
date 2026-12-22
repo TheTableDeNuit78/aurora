@@ -25,6 +25,7 @@ const COMPTE = { username: 'marketing', password: 'marketing' };
 const LANGUE = 'iptvnator:preferred-language';
 const DEBOUT = { width: 390, height: 844 };
 const COUCHE = { width: 844, height: 390 };
+const PC = { width: 1280, height: 800 };
 
 const lecteur = (page: Page) =>
     page.locator(
@@ -234,18 +235,12 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
                         ),
                     testId
                 );
-            // L'app y pose le cadenas à « fullscreenchange », qui part après
-            // que `fullscreenElement` a changé : on l'attend.
-            await expect
-                .poll(() => dansLePleinEcran('live-player-lock'))
-                .toBe(true);
+            expect(await dansLePleinEcran('live-player-lock')).toBe(true);
             await expect(cadenas(page)).toHaveCount(1);
 
             await toucherEnHaut(page, cadenas(page));
             await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
-            await expect
-                .poll(() => dansLePleinEcran('live-player-lock-layer'))
-                .toBe(true);
+            expect(await dansLePleinEcran('live-player-lock-layer')).toBe(true);
             await expect(couche(page)).toHaveCount(1);
             await expect(
                 lecteur(page).locator('button').filter({ visible: true })
@@ -320,6 +315,20 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
             await expect(mini(page)).toBeVisible();
             await expect(couche(page)).toHaveCount(0);
             await expect(cadenas(page)).toHaveCount(0);
+        });
+    });
+
+    test.describe('le PC', () => {
+        test.use({ viewport: PC });
+
+        test('aucun cadenas, rien ne change', async ({ page }) => {
+            await leDirect(page);
+            await tuiles(page).first().click();
+            await expect(lecteur(page)).toBeVisible({ timeout: 15_000 });
+            await expect(lecteur(page)).not.toHaveClass(/live-player-phone/);
+            await expect(cadenas(page)).toHaveCount(0);
+            await expect(couche(page)).toHaveCount(0);
+            await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
         });
     });
 });

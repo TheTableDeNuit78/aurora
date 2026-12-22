@@ -147,8 +147,3 @@ export const FIREBASE_BACKUP_READ_SETTINGS = 'FIREBASE_BACKUP:READ_SETTINGS';
 // read by a window that has none of its own (a new PC).
 export const FIREBASE_BACKUP_KEEP_LISTS = 'FIREBASE_BACKUP:KEEP_LISTS';
 export const FIREBASE_BACKUP_READ_LISTS = 'FIREBASE_BACKUP:READ_LISTS';
-
-// 4-24C-MESURE-RECONSTRUCTION-F4: whether a base marked damaged is being
-// checked (and rebuilt if it must), asked by the startup screen that waits
-// for it; answered without the base.
-export const DATABASE_CHECK_RUNNING = 'DATABASE:CHECK_RUNNING';

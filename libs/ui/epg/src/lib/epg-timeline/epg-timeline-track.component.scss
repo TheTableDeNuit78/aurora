@@ -2,22 +2,6 @@
 @use '../epg-channel-panel' as panel;
 @use '../../../../styles/focus-ring';
 
-// One line of each text of a card: the @container rules (« whole lines »)
-// count with them.
-$clock-line: 15px; // the hours, the badge, « show »: 11.5px, as the font has it
-$title-line: 16.25px; // 12.5px × 1.3
-$desc-line: 15.525px; // 11.5px × 1.35
-$count-line: 18px; // 15px, as the font has it
-$label-line: 13.8px; // 11.5px × 1.2
-$text-gap: 3px;
-$foot-gap: 6px;
-$group-gap: 2px;
-
-@mixin lines($count) {
-    -webkit-line-clamp: $count;
-    line-clamp: $count;
-}
-
 // The programmes of one channel, drawn as a row of the Guide TV
 // (`epg-guide-row.component.scss`, `.i2-p`). Every width and the two edges
 // (38px above, 18px under) are the ribbon's own: `epg-timeline-render.util.ts`
@@ -81,7 +65,7 @@ $group-gap: 2px;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    container: epg-block / size;
+    gap: 6px;
     padding: 10px 12px;
     border-radius: 9px;
     overflow: hidden;
@@ -176,26 +160,16 @@ $group-gap: 2px;
 }
 
 /* block-top fills the card height so the title can use every line that fits;
-   the foot is pinned at the bottom. Both horizontal tiers measure it: see
-   « whole lines » below. */
+   the foot is pinned at the bottom. */
 .epg-timeline__block-top {
     position: relative;
     z-index: 1;
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: $text-gap;
+    gap: 3px;
     min-height: 0;
     overflow: hidden;
-
-    .epg-timeline__block:is([data-tier='wide'], [data-tier='med']) > & {
-        container: epg-text / size;
-
-        // Never squeezed to a part of a line.
-        > .epg-timeline__block-title {
-            flex-shrink: 0;
-        }
-    }
 }
 
 .epg-timeline__block-foot {
@@ -205,27 +179,17 @@ $group-gap: 2px;
     flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
-    margin-top: $foot-gap;
 }
 
 .epg-timeline__block-time {
     @include panel.clock;
-    flex: 0 0 auto;
-    // One line, whole: an end that does not fit wraps under it, out of sight
-    // (22 Dec 2026: « 13:00 – 13:4 »); the tooltip has both hours. No width to
-    // count with: DM Sans has no tabular digits, they take 50 to 80px.
-    height: $clock-line;
-    overflow: hidden;
-    line-height: $clock-line;
-}
-
-.epg-timeline__block-end {
     white-space: nowrap;
 }
 
 .epg-timeline__block-title {
-    /* wrap onto as many lines as the card height allows, then an ellipsis:
-       « whole lines » below lowers this clamp to what really fits. */
+    /* wrap onto as many lines as the card height allows, then clip (the
+       parent block-top has overflow:hidden). The generous line-clamp only
+       adds an ellipsis to genuinely long titles. */
     display: -webkit-box;
     overflow: hidden;
     font-size: 12.5px;
@@ -234,81 +198,43 @@ $group-gap: 2px;
     color: $text-primary;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
-    @include lines(8);
+    -webkit-line-clamp: 8;
+    line-clamp: 8;
 }
 
 /* Wide-tier cards with a short title have spare vertical room — fill it with a
    dimmed description preview that sits under the title. Only rendered for
-   tier=wide (see template). The box takes the room the title leaves; the words
-   inside take its whole lines, three at most. */
+   tier=wide (see template). */
 .epg-timeline__block-desc {
-    container: epg-desc / size;
-    flex: 1 1 0;
+    display: -webkit-box;
+    flex: 0 0 auto;
     min-height: 0;
     margin: 0;
     overflow: hidden;
     font-size: 11.5px;
     line-height: 1.35;
     color: panel.$faint;
-
-    span {
-        display: -webkit-box;
-        overflow: hidden;
-        overflow-wrap: anywhere;
-        -webkit-box-orient: vertical;
-        @include lines(3);
-    }
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
 }
 
-.epg-timeline__block[data-tier='wide'] .epg-timeline__block-title {
-    @include lines(2);
-}
-
-/* ── whole lines ── */
-/* Beside the player the panel is 180 to 264px high, its ribbon down to 96px:
-   the texts of a card seldom all fit. Each shows whole lines or nothing, never
-   the top half of one (22 Dec 2026: the title of what is on now was cut
-   through its middle at 1264 × 681, the description at 1440 × 860). The title
-   comes first, then the hours, then the description. */
-@for $lines from 7 through 2 {
-    @container epg-text (height < #{$clock-line + $text-gap + ($lines + 1) * $title-line}) {
-        .epg-timeline__block-title {
-            @include lines($lines);
-        }
-    }
-}
-
-@container epg-text (height < #{$clock-line + $text-gap + 2 * $title-line}) {
+/* Whole-line clipping for wide cards: lock time/title/desc with flex-shrink:0 so
+   flexbox can never shrink them to a fractional (mid-line) height — each element
+   self-clips on whole lines with an ellipsis (via -webkit-line-clamp) instead of
+   being cut mid-line by the parent's overflow:hidden. The title takes ≤2 lines,
+   the description ≤3, leaving the rest as clean empty space above the foot. */
+.epg-timeline__block[data-tier='wide'] {
+    .epg-timeline__block-time,
     .epg-timeline__block-title,
-    .epg-timeline__block[data-tier='wide'] .epg-timeline__block-title {
-        @include lines(1);
+    .epg-timeline__block-desc {
+        flex: 0 0 auto;
     }
-}
 
-@container epg-text (height < #{$clock-line + $text-gap + $title-line}) {
-    .epg-timeline__block-time {
-        display: none;
-    }
-}
-
-// « Regarder » (26px) under the pointer, in the lowest cards.
-@container epg-text (height < #{$title-line}) {
     .epg-timeline__block-title {
-        display: none;
-    }
-}
-
-@for $lines from 2 through 1 {
-    @container epg-desc (height < #{($lines + 1) * $desc-line}) {
-        .epg-timeline__block-desc span {
-            @include lines($lines);
-        }
-    }
-}
-
-@container epg-desc (height < #{$desc-line}) {
-    .epg-timeline__block-desc span {
-        display: none;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
     }
 }
 
@@ -393,7 +319,6 @@ $group-gap: 2px;
     gap: 6px;
     font-size: 11.5px;
     font-weight: 600;
-    line-height: $clock-line;
     white-space: nowrap;
 
     &.is-now {
@@ -407,18 +332,6 @@ $group-gap: 2px;
 
     &.is-arch {
         color: $accent-text;
-    }
-}
-
-// Room for one line only: the title keeps it. The red line and the iris bar
-// still say what is on now, the toolbar what plays from the archive.
-@container epg-block (height < #{$title-line + $foot-gap + $clock-line}) {
-    .epg-timeline__block-foot {
-        margin-top: 0;
-    }
-
-    .epg-timeline__tag {
-        display: none;
     }
 }
 
@@ -491,8 +404,7 @@ $group-gap: 2px;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    container: epg-group / size;
-    gap: $group-gap;
+    gap: 2px;
     padding: 10px;
     border: 0;
     border-radius: 9px;
@@ -521,53 +433,19 @@ $group-gap: 2px;
 .epg-timeline__group-count {
     font-size: 15px;
     font-weight: 600;
-    line-height: $count-line;
 }
 
 .epg-timeline__group-label {
-    display: -webkit-box;
-    flex: 0 0 auto;
-    overflow: hidden;
     font-size: 11.5px;
     line-height: 1.2;
     color: panel.$faint;
-    -webkit-box-orient: vertical;
-    @include lines(5);
 }
 
 .epg-timeline__group-hint {
     margin-top: auto;
     font-size: 11.5px;
-    line-height: $clock-line;
     color: $accent-text;
     white-space: nowrap;
-}
-
-// « Whole lines » here too: the count first, then its label, then « show ».
-@for $lines from 4 through 2 {
-    @container epg-group (height < #{$count-line + $clock-line + 2 * $group-gap + ($lines + 1) * $label-line}) {
-        .epg-timeline__group-label {
-            @include lines($lines);
-        }
-    }
-}
-
-@container epg-group (height < #{$count-line + $clock-line + 2 * ($group-gap + $label-line)}) {
-    .epg-timeline__group-hint {
-        display: none;
-    }
-}
-
-@container epg-group (height < #{$count-line + $group-gap + 2 * $label-line}) {
-    .epg-timeline__group-label {
-        @include lines(1);
-    }
-}
-
-@container epg-group (height < #{$count-line + $group-gap + $label-line}) {
-    .epg-timeline__group-label {
-        display: none;
-    }
 }
 
 /* ── now: the Guide TV's badge and line (`.i2-maintenant`) ── */

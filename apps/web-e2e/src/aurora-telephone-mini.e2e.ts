@@ -248,21 +248,11 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
 });
 
 test.describe('@telephone le mini-lecteur sur le PC', () => {
-    test('aucun cadenas ; « Fermer le lecteur » ferme, jamais de mini', async ({
-        page,
-    }) => {
+    test('« Fermer le lecteur » ferme, jamais de mini', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 800 });
         await lesFilms(page);
         await ouvrirFiche(page, 0);
         await lire(page);
-        await expect(page.locator('.player-shell__header')).toHaveCount(1);
-        await expect(
-            page.getByRole('button', { name: 'Verrouiller l’écran' })
-        ).toHaveCount(0);
-        await expect(
-            page.locator('[data-testid="inline-player-lock-layer"]')
-        ).toHaveCount(0);
-        await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
         await page
             .locator('.player-shell__actions button')
             .filter({ hasText: 'Fermer le lecteur' })

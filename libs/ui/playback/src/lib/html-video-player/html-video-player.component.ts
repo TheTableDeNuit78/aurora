@@ -57,7 +57,6 @@ import {
 } from './html-video-audio-relay';
 import { PLAYER_TITLE_SOURCE } from '../player-controls/controls-title-memory';
 import { PLAYER_PREFERRED_LANGUAGES } from '../player-controls/preferred-language';
-import { isTouchPhone } from '../player-controls/touch-phone';
 import { titleWantedSound } from './html-video-wanted-sound';
 import { HtmlVideoElementSession } from './html-video-element-session';
 import { noPictureNotice } from './html-video-no-picture';
@@ -243,10 +242,12 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             );
         }
         if (changes['volume']?.currentValue !== undefined) {
-            // A phone's volume is its own keys' (`ControlsVolume`).
-            const volume = isTouchPhone() ? 1 : changes['volume'].currentValue;
-            debugHtmlPlayer('Setting HTML5 player volume to:', volume);
-            this.videoPlayer.nativeElement.volume = volume;
+            debugHtmlPlayer(
+                'Setting HTML5 player volume to:',
+                changes['volume'].currentValue
+            );
+            this.videoPlayer.nativeElement.volume =
+                changes['volume'].currentValue;
         }
     }
 

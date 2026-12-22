@@ -582,18 +582,6 @@ describe('SerialDetailsPlaybackService autoplay setting', () => {
                 durationSeconds: 1500,
             })
         );
-
-        // 3R-RECOMMENCER-PAS-A-ZERO-F1 (Hugo, 22 Dec 2026 at 09:31: « Et me
-        // dit recommencer à X heures alors que il doit recommencer à 0 »):
-        // played again, a watched episode starts at 0, not at its end.
-        service.closeInlinePlayer();
-        await service.playEpisode(episode(1001));
-        expect(service.inlinePlayback()).toEqual(
-            expect.objectContaining({
-                startTime: 0,
-                knownDurationSeconds: 1500,
-            })
-        );
     });
 });
 

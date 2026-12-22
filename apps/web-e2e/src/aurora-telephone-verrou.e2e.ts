@@ -451,3 +451,19 @@ const oublierOrientation = (page: Page) =>
             .__orientation;
         if (appels) appels.length = 0;
     });
+
+test.describe('@telephone le cadenas sur le PC', () => {
+    test('aucun cadenas, rien ne change', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await lireUnFilm(page);
+        await expect(page.locator('.player-shell__header')).toHaveCount(1);
+        // PC
+        await expect(
+            page.getByRole('button', { name: 'Verrouiller l’écran' })
+        ).toHaveCount(0);
+        await expect(
+            page.locator('[data-testid="inline-player-lock-layer"]')
+        ).toHaveCount(0);
+        await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
+    });
+});

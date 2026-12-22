@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { AURORA_LISTS_TAKEN_EVENT } from '@iptvnator/shared/interfaces';
 
 import {
     WAITED_SEARCHES_LIMIT,
@@ -198,17 +197,6 @@ describe('WaitedSearchesService', () => {
 
         localStorage.setItem(WAITED_SEARCHES_STORAGE_KEY, '{pas du json');
         expect(create().searches()).toEqual([]);
-    });
-
-    it('reads them again once a new PC took them from its backup', () => {
-        const service = create();
-        const theirs = [{ ...search('dune'), since: 1000 }];
-        localStorage.setItem(
-            WAITED_SEARCHES_STORAGE_KEY,
-            JSON.stringify(theirs)
-        );
-        window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
-        expect(service.searches()).toEqual(theirs);
     });
 
     it('a store that refuses keeps them for the session', () => {

@@ -231,23 +231,18 @@ describe('RelayFilmAudio (C416 A)', () => {
         expect(bridge.listAudioRelayTracks).toHaveBeenCalledTimes(1);
     });
 
-    it('reads a null answer as unread, without an error; ⚙ told when the read starts and when it ends (3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5)', () => {
+    it('reads a null answer as unread, without an error', () => {
         const answer = Promise.resolve<AudioRelayFilmTracks | null>(null);
         const then = jest.spyOn(answer, 'then');
         const bridge = phoneBridge();
         bridge.listAudioRelayTracks.mockReturnValue(answer);
         const { audio, host } = fakeHost(phoneVideo(), bridge);
-        expect(audio.reading()).toBe(false);
-        // What ⚙ reads each time it is told.
-        const told: boolean[] = [];
-        host.onChange.mockImplementation(() => told.push(audio.reading()));
         audio.list();
-        expect(told).toEqual([true]);
         const onAnswer = then.mock.calls[0]?.[0];
         expect(onAnswer).toEqual(expect.any(Function));
         expect(() => onAnswer?.(null)).not.toThrow();
         expect(audio.menu()).toEqual([]);
-        expect(told).toEqual([true, false]);
+        expect(host.onChange).not.toHaveBeenCalled();
     });
 
     it('lets the failed question of the film before not ask twice for the next', async () => {
@@ -260,18 +255,14 @@ describe('RelayFilmAudio (C416 A)', () => {
                 })
             )
             .mockReturnValueOnce(new Promise(() => undefined));
-        const { audio, host, state } = fakeHost(phoneVideo(), bridge);
+        const { audio, state } = fakeHost(phoneVideo(), bridge);
         audio.list();
         audio.reset(`${FILM}?next`);
-        expect(audio.reading()).toBe(false);
         state.film = filmPayload({ url: `${FILM}?next` });
         audio.list();
-        host.onChange.mockClear();
         fail(new Error('down'));
         await flush();
-        expect(host.onChange).not.toHaveBeenCalled();
         // The next film's question still waits: no second one.
-        expect(audio.reading()).toBe(true);
         audio.list();
         expect(bridge.listAudioRelayTracks).toHaveBeenCalledTimes(2);
     });
@@ -299,25 +290,20 @@ describe('RelayFilmAudio (C416 A)', () => {
         expect(bridge.listAudioRelayTracks).toHaveBeenCalledWith(
             filmPayload({ url: FILM })
         );
-        // ⚙ is told of each read's start and end, failed or not.
-        expect(host.onChange).toHaveBeenCalledTimes(1);
         await flush();
-        expect(host.onChange).toHaveBeenCalledTimes(2);
+        expect(host.onChange).not.toHaveBeenCalled();
 
         bridge.listAudioRelayTracks.mockRejectedValueOnce(new Error('down'));
         audio.list();
-        expect(audio.reading()).toBe(true);
         await flush();
-        expect(audio.reading()).toBe(false);
-        expect(host.onChange).toHaveBeenCalledTimes(4);
+        expect(host.onChange).not.toHaveBeenCalled();
 
         bridge.listAudioRelayTracks.mockResolvedValueOnce(TWO);
         audio.list();
         await flush();
-        expect(host.onChange).toHaveBeenCalledTimes(6);
+        expect(host.onChange).toHaveBeenCalledTimes(1);
         // Read: no fourth ask.
         audio.list();
-        expect(audio.reading()).toBe(false);
         expect(bridge.listAudioRelayTracks).toHaveBeenCalledTimes(3);
         expect(audio.menu()).toHaveLength(2);
     });
@@ -326,7 +312,6 @@ describe('RelayFilmAudio (C416 A)', () => {
         const { audio, host } = fakeHost();
         audio.list();
         audio.reset(`${FILM}?next`);
-        host.onChange.mockClear();
         await flush();
         expect(host.onChange).not.toHaveBeenCalled();
         expect(audio.menu()).toEqual([]);
@@ -334,7 +319,7 @@ describe('RelayFilmAudio (C416 A)', () => {
 
     it('asks nothing without a film, of a relayed or opening one, nor of the PC', async () => {
         const bridge = phoneBridge();
-        const { audio, host, state } = fakeHost(phoneVideo(), bridge);
+        const { audio, state } = fakeHost(phoneVideo(), bridge);
         state.film = null;
         audio.list();
         state.film = filmPayload({ url: FILM });
@@ -345,8 +330,6 @@ describe('RelayFilmAudio (C416 A)', () => {
         audio.list();
         fakeHost(phoneVideo({ length: 2 }), bridge).audio.list();
         expect(bridge.listAudioRelayTracks).not.toHaveBeenCalled();
-        expect(audio.reading()).toBe(false);
-        expect(host.onChange).not.toHaveBeenCalled();
 
         const pc: AudioRelayBridge = {
             openAudioRelay: jest.fn(),
@@ -492,9 +475,6 @@ describe('HtmlVideoAudioRelay — the phone chooses its language (C416 A)', () =
         relay.filmAudio.list();
         await flush();
         relay.filmAudio.select(1);
-        // 3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5: the relay opening, a touch
-        // on the subtitles line would do nothing: none to touch.
-        expect(relay.filmSubtitlesState()).toBe('loading');
         await flush();
         expect(bridge.openAudioRelay).toHaveBeenCalledTimes(1);
         expect(sourceOf(video)).toBeUndefined();
@@ -726,8 +706,7 @@ describe('RelayFilmAudio, the film subtitles (3R-TEL-SOUS-TITRES-EMBLEE-F5)', ()
 
         audio.list();
         await flush();
-        // The read's start, its end.
-        expect(host.onChange).toHaveBeenCalledTimes(2);
+        expect(host.onChange).toHaveBeenCalledTimes(1);
         expect(audio.filmSubtitles()).toEqual(SUBS);
         const lines = audio.subtitleLines();
         expect(lineIds(lines)).toEqual([0, 2]);
@@ -826,27 +805,16 @@ describe('HtmlVideoAudioRelay — the film subtitles listed at once on the phone
         return bridge;
     }
 
-    it('says « loading » while the PC reads, never a line to touch first (3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5), then names them before any relay; one chosen opens one relay, that one wanted', async () => {
+    it('names them at ⚙ before any relay; one chosen opens one relay, that one wanted', async () => {
         const want = jest.spyOn(WebVideoFilmSubtitles.prototype, 'want');
         const bridge = readingSubs();
         const { relay, onChange } = phoneRelay(bridge);
         relay.watch({ url: FILM });
         expect(relay.filmSubtitlesState()).toBe('offer');
 
-        // A read that fails: the line to touch is back, the way left.
-        const told: unknown[] = [];
-        onChange.mockImplementation(() =>
-            told.push(relay.filmSubtitlesState())
-        );
-        bridge.listAudioRelayTracks.mockResolvedValueOnce(null);
         relay.filmAudio.list();
         await flush();
-        expect(told).toEqual(['loading', 'offer']);
-
-        relay.filmAudio.list();
-        expect(relay.filmSubtitlesState()).toBe('loading');
-        await flush();
-        expect(told).toEqual(['loading', 'offer', 'loading', 'offer']);
+        expect(relay.filmSubtitlesState()).toBe('offer');
         expect(lineIds(relay.filmAudio.subtitleLines())).toEqual([0, 2]);
         expect(bridge.openAudioRelay).not.toHaveBeenCalled();
 

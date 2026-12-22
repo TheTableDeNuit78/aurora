@@ -1,12 +1,13 @@
 import { type Page } from '@playwright/test';
-import { APP_URL } from './app-url';
 
 interface ProviderTargetPayload {
     readonly url: string;
 }
 
 const BACKEND_ORIGIN = 'http://localhost:3000';
-const APP_ORIGIN = new URL(APP_URL).origin;
+const APP_ORIGIN = process.env['BASE_URL']
+    ? new URL(process.env['BASE_URL']).origin
+    : 'http://localhost:4200';
 const CORS_HEADERS = {
     'access-control-allow-headers': 'content-type',
     'access-control-allow-methods': 'POST, OPTIONS',
