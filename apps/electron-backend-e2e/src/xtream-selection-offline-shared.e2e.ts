@@ -22,20 +22,17 @@ import {
     recordCatalogRequests,
 } from './xtream-selection.e2e-support';
 
-test('Live-only backup restores a complete selected cache offline and keeps Movie state dormant; offline disabled catalog bookmarks settle category loading without importing data', async ({
+test('Live-only backup restores a complete selected cache offline and keeps Movie state dormant', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(180000);
+    test.setTimeout(120000);
     const recorder = await recordCatalogRequests();
-    const emptySource = await recordCatalogRequests();
     const movie = await fetchXtreamVodFixture(request);
-    let app = await launchElectronApp(dataDir);
-    let page = app.mainWindow;
+    const app = await launchElectronApp(dataDir);
+    const page = app.mainWindow;
     const title = 'Offline selective backup';
-    const emptyTitle = 'Offline empty source';
     let closed = false;
-    let emptyClosed = false;
     try {
         await addXtreamPortal(page, {
             name: title,
@@ -161,11 +158,24 @@ test('Live-only backup restores a complete selected cache offline and keeps Movi
                 saved.id
             )
         ).toBe(true);
+    } finally {
+        await closeElectronApp(app);
+        if (!closed) await recorder.close();
+    }
+});
 
-        // Another account, none of its catalogs ticked, its server gone too.
+test('offline disabled catalog bookmarks settle category loading without importing data', async ({
+    dataDir,
+}) => {
+    const recorder = await recordCatalogRequests();
+    let app = await launchElectronApp(dataDir);
+    let page = app.mainWindow;
+    const title = 'Offline empty source';
+    let closed = false;
+    try {
         await addXtreamPortal(page, {
-            name: emptyTitle,
-            serverUrl: emptySource.url,
+            name: title,
+            serverUrl: recorder.url,
             contentTypes: [],
         });
         const id = await page.evaluate(
@@ -173,13 +183,13 @@ test('Live-only backup restores a complete selected cache offline and keeps Movi
                 (await window.electron.dbGetAppPlaylists()).find(
                     (row) => row.title === title
                 )!._id,
-            emptyTitle
+            title
         );
-        await emptySource.close();
-        emptyClosed = true;
+        await recorder.close();
+        closed = true;
         app = await restartElectronApp(app, dataDir);
         page = app.mainWindow;
-        await enterAccountFirstSection(page, emptyTitle);
+        await enterAccountFirstSection(page, title);
         // A bookmark can still name a section disabled by the saved selection.
         await page.evaluate((id) => {
             const root = location.pathname.split('/workspace/')[0];
@@ -189,11 +199,11 @@ test('Live-only backup restores a complete selected cache offline and keeps Movi
         await expect(page).toHaveURL(/\/vod$/);
         // The bookmarked source is the current one. The bar no longer names
         // it (R3 took the switcher out), so its title is read, not seen.
-        await expectActiveAccount(page, emptyTitle, { exact: true });
+        await expectActiveAccount(page, title, { exact: true });
         await expect(
             page.locator('app-workspace-context-panel .context-skeleton')
         ).toHaveCount(0);
-        expect(catalogActions(emptySource.actions)).toEqual([]);
+        expect(catalogActions(recorder.actions)).toEqual([]);
         expect(
             await page.evaluate(
                 (id) => window.electron.dbHasContent(id, 'movie'),
@@ -203,6 +213,5 @@ test('Live-only backup restores a complete selected cache offline and keeps Movi
     } finally {
         await closeElectronApp(app);
         if (!closed) await recorder.close();
-        if (!emptyClosed) await emptySource.close();
     }
 });

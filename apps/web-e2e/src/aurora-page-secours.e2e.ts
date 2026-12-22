@@ -119,10 +119,9 @@ test.beforeEach(async ({ page, request }) => {
     await interceptXtreamRequests(page);
 });
 
-test('@secours une page qui plante : l’écran de secours à sa place, la barre vivante, « Réessayer » la redonne ; un autre écran s’ouvre ; « Recharger l’app » recharge', async ({
+test('@secours une page qui plante : l’écran de secours à sa place, la barre vivante, « Réessayer » la redonne', async ({
     page,
 }) => {
-    test.setTimeout(120_000);
     await preparer(page);
     const adresse = page.url();
 
@@ -220,36 +219,36 @@ test('@secours une page qui plante : l’écran de secours à sa place, la barre
     await expect(secours(page)).toHaveCount(0);
     await expect(pageDuShell(page)).toHaveCount(1);
     expect(page.url()).toBe(adresse);
+});
 
-    await test.step('un autre écran s’ouvre d’un clic dans la barre', async () => {
-        await casser(page);
-        await expect(secours(page)).toBeVisible();
+test('@secours une page qui plante : un autre écran s’ouvre d’un clic dans la barre', async ({
+    page,
+}) => {
+    await preparer(page);
+    await casser(page);
+    await expect(secours(page)).toBeVisible();
 
-        await onglet(page, 'Favoris').click();
+    await onglet(page, 'Favoris').click();
 
-        await expect(page).toHaveURL(/\/workspace\/global-favorites/);
-        await expect(secours(page)).toHaveCount(0);
-        await expect(pageDuShell(page)).toHaveCount(1);
-        await capture(page, 'AUTRE-ECRAN');
-    });
+    await expect(page).toHaveURL(/\/workspace\/global-favorites/);
+    await expect(secours(page)).toHaveCount(0);
+    await expect(pageDuShell(page)).toHaveCount(1);
+    await capture(page, 'AUTRE-ECRAN');
+});
 
-    // Films garde son gabarit cassé : réparé avant d’y revenir.
-    await reparer(page);
-    await onglet(page, 'Films').click();
-    await page.waitForURL(/\/vod/);
-    await expect(page.locator('app-grid-list mat-card').first()).toBeVisible();
+test('@secours une page qui plante : « Recharger l’app » recharge la fenêtre', async ({
+    page,
+}) => {
+    await preparer(page);
+    await casser(page);
+    await expect(secours(page)).toBeVisible();
 
-    await test.step('« Recharger l’app » recharge la fenêtre', async () => {
-        await casser(page);
-        await expect(secours(page)).toBeVisible();
+    await Promise.all([
+        page.waitForEvent('load'),
+        secours(page).getByTestId('page-rescue-reload').click(),
+    ]);
 
-        await Promise.all([
-            page.waitForEvent('load'),
-            secours(page).getByTestId('page-rescue-reload').click(),
-        ]);
-
-        await expect(onglet(page, 'Films')).toBeVisible();
-        await expect(secours(page)).toHaveCount(0);
-        await expect(pageDuShell(page)).toHaveCount(1);
-    });
+    await expect(onglet(page, 'Films')).toBeVisible();
+    await expect(secours(page)).toHaveCount(0);
+    await expect(pageDuShell(page)).toHaveCount(1);
 });

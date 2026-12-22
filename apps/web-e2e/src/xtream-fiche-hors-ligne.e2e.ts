@@ -37,36 +37,53 @@ test.beforeEach(async ({ page, request }) => {
     await interceptXtreamRequests(page);
 });
 
+/** Les cartes de la grille ouverte. */
+const lesCartes = (page: Page) => page.locator('app-grid-list mat-card');
+
+/** L'adresse d'une fiche de `section`. */
+const adresseDeFiche = (section: 'vod' | 'series') =>
+    new RegExp(`/${section}/[^/]+/[^/]+`);
+
 /**
  * Le compte ajouté, en français, sur `section` (films ou séries) ; un premier
- * titre ouvert EN LIGNE (le code de la fiche est alors chargé, comme sur le
- * PC où il est sur le disque : sans lui, hors ligne, la fiche ne s'ouvrirait
- * pas du tout — une autre panne), puis la connexion coupée et la 4e carte
- * ouverte. Rend le nom de cette carte et de quoi rendre le réseau.
+ * titre ouvert EN LIGNE, puis la grille : le code de la fiche est alors chargé,
+ * comme sur le PC où il est sur le disque (sans lui, hors ligne, la fiche ne
+ * s'ouvrirait pas du tout — une autre panne).
  */
-async function ouvrirHorsLigne(
+async function ouvrirEnLigne(
     page: Page,
-    context: BrowserContext,
     section: 'vod' | 'series'
-): Promise<{ titre: string; rendreLeReseau: () => Promise<void> }> {
+): Promise<void> {
+    const cartes = lesCartes(page);
     await addXtreamPortal(page, COMPTE);
     await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
     const base = page.url().replace(/\/vod.*$/, '');
     await page.goto(`${base}/${section}`);
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
-    const cartes = page.locator('app-grid-list mat-card');
     await expect(cartes.first()).toBeVisible({ timeout: 20_000 });
-    const fiche = new RegExp(`/${section}/[^/]+/[^/]+`);
 
     await cartes.first().click();
-    await page.waitForURL(fiche, { timeout: 15_000 });
+    await page.waitForURL(adresseDeFiche(section), { timeout: 15_000 });
     await waitForSheetHeadSettled(page);
     await page.goBack();
-    await expect(cartes.nth(3)).toBeVisible({ timeout: 20_000 });
+}
+
+/**
+ * La connexion coupée, puis la carte de `rang` ouverte, de la grille. Rend le
+ * nom de cette carte et de quoi rendre le réseau.
+ */
+async function couperPuisOuvrir(
+    page: Page,
+    context: BrowserContext,
+    section: 'vod' | 'series',
+    rang: number
+): Promise<{ titre: string; rendreLeReseau: () => Promise<void> }> {
+    const carte = lesCartes(page).nth(rang);
+    await expect(carte).toBeVisible({ timeout: 20_000 });
     // Le pointeur hors des cartes : leur survol demande leur fiche d'avance
-    // (C145 d2, `sheet-prefetch.directive.ts`) ; la 4e, jamais survolée,
-    // n'est pas gardée — si elle l'était, elle s'ouvrirait entière et
-    // l'essai le dirait (pas de faux vert).
+    // (C145 d2, `sheet-prefetch.directive.ts`) ; celle de `rang`, jamais
+    // survolée, n'est pas gardée — si elle l'était, elle s'ouvrirait entière
+    // et l'essai le dirait (pas de faux vert).
     await page.mouse.move(1, 1);
 
     // La connexion coupée : le navigateur le sait (navigator.onLine faux),
@@ -79,11 +96,11 @@ async function ouvrirHorsLigne(
 
     const titre =
         (
-            await cartes.nth(3).locator('mat-card-actions .title').textContent()
+            await carte.locator('mat-card-actions .title').textContent()
         )?.trim() ?? '';
     expect(titre).toBeTruthy();
-    await cartes.nth(3).click();
-    await page.waitForURL(fiche, { timeout: 15_000 });
+    await carte.click();
+    await page.waitForURL(adresseDeFiche(section), { timeout: 15_000 });
     return {
         titre,
         rendreLeReseau: async () => {
@@ -144,118 +161,129 @@ async function verifierHorsLigne(
     ).toHaveCount(0);
 }
 
-test('un film sans connexion : la fiche garde sa tête, dit pourquoi, et revient entière seule avec le réseau', async ({
-    page,
-    context,
-}) => {
-    const { titre, rendreLeReseau } = await ouvrirHorsLigne(
-        page,
-        context,
-        'vod'
-    );
-    await verifierHorsLigne(page, 'vod', titre, 'fiche-hors-ligne.png');
-    // « Lire » grisé : le film n'est pas téléchargé, rien à lire sans sa
-    // fiche ; il ne reste pas appuyé jusqu'au retour du réseau.
-    await expect(
-        page.locator('button[data-testid="vod-primary-action"]')
-    ).toBeDisabled();
-
-    // Le réseau revient : la fiche complète arrive seule — à l'événement
-    // `online` quand Chromium l'envoie, sinon au prochain essai espacé
-    // (15 s) ; aucun clic.
-    await rendreLeReseau();
-    await expect(
-        page.locator('[data-testid="vod-detail-failure"]')
-    ).toHaveCount(0, { timeout: 20_000 });
-    await waitForSheetHeadSettled(page);
-    await expect(
-        page.locator('app-content-hero .details__description')
-    ).toBeVisible();
-    await expect(
-        page.locator('button[data-testid="vod-primary-action"]')
-    ).toBeEnabled();
-    await page.screenshot({
-        path: test.info().outputPath('fiche-revenue.png'),
-    });
-});
-
 /** Le bandeau du téléphone (Material), le dernier ouvert. */
 const leBandeau = (page: Page) =>
     page.locator('mat-snack-bar-container').last();
 
-/**
- * 3R-TEL-BANDEAU-HORS-LIGNE-F5 (la 5, 11 déc. 2026, vu sur les captures de
- * 3R-FICHE-HORS-LIGNE-F5) : sans connexion, le bandeau disait « Ton PC ne
- * répond pas » à côté de la fiche qui dit « Pas de connexion Internet » —
- * deux raisons pour une seule panne. Il dit la connexion, comme la fiche.
- */
-test('sans connexion, le bandeau dit la connexion, comme la fiche — pas le PC', async ({
+test('un film sans connexion : la fiche garde sa tête, dit pourquoi, et revient entière seule avec le réseau, le bandeau de la panne parti avec elle', async ({
     page,
     context,
 }) => {
-    await ouvrirHorsLigne(page, context, 'series');
-    const bandeau = leBandeau(page);
-    await expect(bandeau).toBeVisible({ timeout: 15_000 });
-    await page.screenshot({
-        path: test.info().outputPath('bandeau-hors-ligne.png'),
+    test.setTimeout(90_000);
+    await ouvrirEnLigne(page, 'vod');
+
+    await test.step('la fiche garde sa tête, dit pourquoi, et revient entière seule avec le réseau', async () => {
+        const { titre, rendreLeReseau } = await couperPuisOuvrir(
+            page,
+            context,
+            'vod',
+            3
+        );
+        await verifierHorsLigne(page, 'vod', titre, 'fiche-hors-ligne.png');
+        // « Lire » grisé : le film n'est pas téléchargé, rien à lire sans sa
+        // fiche ; il ne reste pas appuyé jusqu'au retour du réseau.
+        await expect(
+            page.locator('button[data-testid="vod-primary-action"]')
+        ).toBeDisabled();
+
+        // Le réseau revient : la fiche complète arrive seule — à l'événement
+        // `online` quand Chromium l'envoie, sinon au prochain essai espacé
+        // (15 s) ; aucun clic.
+        await rendreLeReseau();
+        await expect(
+            page.locator('[data-testid="vod-detail-failure"]')
+        ).toHaveCount(0, { timeout: 20_000 });
+        await waitForSheetHeadSettled(page);
+        await expect(
+            page.locator('app-content-hero .details__description')
+        ).toBeVisible();
+        await expect(
+            page.locator('button[data-testid="vod-primary-action"]')
+        ).toBeEnabled();
+        await page.screenshot({
+            path: test.info().outputPath('fiche-revenue.png'),
+        });
     });
-    await expect(bandeau).toContainText('Pas de connexion Internet');
-    await expect(bandeau).toContainText('réessaie quand elle revient');
-    await expect(bandeau).not.toContainText('Ton PC');
+
+    // 3R-TEL-BANDEAU-RESTE-APRES-RETOUR-F5 (la 5, 11 déc. 2026, vu sur les mêmes
+    // captures) : le réseau revenu, la fiche revient seule, mais le bandeau de la
+    // panne restait jusqu'à 5 s à côté d'elle, faux. Il part avec la réponse qui
+    // la ramène.
+    await test.step('le réseau revenu, le bandeau de la panne part avec la fiche revenue', async () => {
+        // La carte d'à côté : celle d'avant est gardée, elle s'ouvrirait entière. Et
+        // plus aucun bandeau de la 1re panne, qu'on prendrait pour celui de la 2e.
+        await page.goBack();
+        await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
+        const { rendreLeReseau } = await couperPuisOuvrir(
+            page,
+            context,
+            'vod',
+            4
+        );
+        await expect(leBandeau(page)).toBeVisible({ timeout: 15_000 });
+        const vu = Date.now();
+        await rendreLeReseau();
+        await expect(
+            page.locator('[data-testid="vod-detail-failure"]')
+        ).toHaveCount(0, { timeout: 20_000 });
+        // Pas de faux vert : revenue tard, le bandeau serait parti de lui-même
+        // (5 s), sur l'ancien code aussi.
+        expect(
+            Date.now() - vu,
+            'la fiche revient avant la fin du bandeau (5 s)'
+        ).toBeLessThan(2_500);
+        await expect(page.locator('mat-snack-bar-container')).toHaveCount(0, {
+            timeout: 1_500,
+        });
+        await waitForSheetHeadSettled(page);
+        await page.screenshot({
+            path: test.info().outputPath('fiche-revenue-sans-bandeau.png'),
+        });
+    });
 });
 
-/**
- * 3R-TEL-BANDEAU-RESTE-APRES-RETOUR-F5 (la 5, 11 déc. 2026, vu sur les mêmes
- * captures) : le réseau revenu, la fiche revient seule, mais le bandeau de la
- * panne restait jusqu'à 5 s à côté d'elle, faux. Il part avec la réponse qui
- * la ramène.
- */
-test('le réseau revenu, le bandeau de la panne part avec la fiche revenue', async ({
+test('une série sans connexion : le bandeau dit la connexion, comme la fiche — pas le PC ; la ligne à la place des épisodes, puis les épisodes seuls avec le réseau', async ({
     page,
     context,
 }) => {
-    const { rendreLeReseau } = await ouvrirHorsLigne(page, context, 'vod');
-    await expect(leBandeau(page)).toBeVisible({ timeout: 15_000 });
-    const vu = Date.now();
-    await rendreLeReseau();
-    await expect(
-        page.locator('[data-testid="vod-detail-failure"]')
-    ).toHaveCount(0, { timeout: 20_000 });
-    // Pas de faux vert : revenue tard, le bandeau serait parti de lui-même
-    // (5 s), sur l'ancien code aussi.
-    expect(
-        Date.now() - vu,
-        'la fiche revient avant la fin du bandeau (5 s)'
-    ).toBeLessThan(2_500);
-    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0, {
-        timeout: 1_500,
-    });
-    await waitForSheetHeadSettled(page);
-    await page.screenshot({
-        path: test.info().outputPath('fiche-revenue-sans-bandeau.png'),
-    });
-});
-
-test('une série sans connexion : la ligne à la place des épisodes, puis les épisodes seuls avec le réseau', async ({
-    page,
-    context,
-}) => {
-    const { titre, rendreLeReseau } = await ouvrirHorsLigne(
+    test.setTimeout(60_000);
+    await ouvrirEnLigne(page, 'series');
+    const { titre, rendreLeReseau } = await couperPuisOuvrir(
         page,
         context,
-        'series'
+        'series',
+        3
     );
-    await verifierHorsLigne(page, 'series', titre, 'serie-hors-ligne.png');
-    await expect(page.locator('app-season-container')).toHaveCount(0);
 
-    await rendreLeReseau();
-    await expect(
-        page.locator('[data-testid="series-detail-failure"]')
-    ).toHaveCount(0, { timeout: 20_000 });
-    await expect(page.locator('app-season-container')).toBeVisible({
-        timeout: 10_000,
+    // 3R-TEL-BANDEAU-HORS-LIGNE-F5 (la 5, 11 déc. 2026, vu sur les captures de
+    // 3R-FICHE-HORS-LIGNE-F5) : sans connexion, le bandeau disait « Ton PC ne
+    // répond pas » à côté de la fiche qui dit « Pas de connexion Internet » —
+    // deux raisons pour une seule panne. Il dit la connexion, comme la fiche.
+    // Lu d'abord : il ne reste que 5 s.
+    await test.step('le bandeau dit la connexion, comme la fiche — pas le PC', async () => {
+        const bandeau = leBandeau(page);
+        await expect(bandeau).toBeVisible({ timeout: 15_000 });
+        await page.screenshot({
+            path: test.info().outputPath('bandeau-hors-ligne.png'),
+        });
+        await expect(bandeau).toContainText('Pas de connexion Internet');
+        await expect(bandeau).toContainText('réessaie quand elle revient');
+        await expect(bandeau).not.toContainText('Ton PC');
     });
-    await page.screenshot({
-        path: test.info().outputPath('serie-revenue.png'),
+
+    await test.step('la ligne à la place des épisodes, puis les épisodes seuls avec le réseau', async () => {
+        await verifierHorsLigne(page, 'series', titre, 'serie-hors-ligne.png');
+        await expect(page.locator('app-season-container')).toHaveCount(0);
+
+        await rendreLeReseau();
+        await expect(
+            page.locator('[data-testid="series-detail-failure"]')
+        ).toHaveCount(0, { timeout: 20_000 });
+        await expect(page.locator('app-season-container')).toBeVisible({
+            timeout: 10_000,
+        });
+        await page.screenshot({
+            path: test.info().outputPath('serie-revenue.png'),
+        });
     });
 });

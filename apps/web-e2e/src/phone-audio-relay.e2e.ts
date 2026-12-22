@@ -119,12 +119,7 @@ async function joinAndPlayFirstEpisode(
         .first();
     await expect(seriesCard).toBeVisible({ timeout: 15_000 });
     await seriesCard.click();
-    return playEpisode(page, 0);
-}
-
-/** The `rank`-th episode of the open series' sheet, in the relay's player. */
-async function playEpisode(page: Page, rank: number): Promise<Locator> {
-    const episode = page.locator('.episode-item').nth(rank);
+    const episode = page.locator('.episode-item').first();
     await expect(episode).toBeVisible({ timeout: 15_000 });
     await episode.click();
     // C316 b: a phone never set plays in the HTML5 player, the relay's.
@@ -138,16 +133,17 @@ const playedSeconds = (video: Locator) =>
     video.evaluate((v: HTMLVideoElement) => v.currentTime);
 
 test.describe('phone sound through the PC relay @self-hosted', () => {
+    test.describe.configure({ mode: 'serial' });
     test.skip(
         ({ browserName }) => browserName !== 'chromium',
         'One shared server database'
     );
 
-    test('an episode announced in AC-3 plays from the relay, with its sound, and the provider is read by the PC alone; without the PC relay, it plays as it is', async ({
+    test('an episode announced in AC-3 plays from the relay, with its sound, and the provider is read by the PC alone', async ({
         browser,
         request,
     }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(90_000);
         const clip = makeSoundClip();
         const { instanceId } = await (
             await request.get(`${AURORA_STORAGE_BACKEND_URL}/v1/instance`)
@@ -235,7 +231,6 @@ test.describe('phone sound through the PC relay @self-hosted', () => {
             // The episode left goes on in the mini (4b-1: this browser has a
             // mouse), through the same relay; closed there, the PC stops its
             // ffmpeg.
-            const sheet = page.url();
             await page.goBack();
             const close = page.locator('[data-testid="mini-close"]');
             await expect(close).toBeVisible();
@@ -249,26 +244,37 @@ test.describe('phone sound through the PC relay @self-hosted', () => {
             await expect
                 .poll(() => closed, { timeout: 10_000 })
                 .toEqual(['DELETE']);
+        } finally {
+            await page.context().close();
+            await request.delete(
+                `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+            );
+        }
+    });
 
-            // Without the PC relay, the announced episode plays as it is: the
-            // sheet opened again (the app starts over) and its 2nd episode,
-            // the 1st one having played.
+    test('without the PC relay, the announced episode plays as it is', async ({
+        browser,
+        request,
+    }) => {
+        test.setTimeout(90_000);
+        await seedPortal(request);
+        const page = await newAuroraServerPage(browser);
+        try {
             const asked: string[] = [];
             page.on('request', (sent) => {
                 if (sent.url() === RELAY && sent.method() === 'POST')
                     asked.push(sent.url());
             });
+            await announceAc3(page);
             await routeEpisodeClip(page);
+
             // This server is not the PC's: no relay answers.
-            await page.unroute(RELAY);
-            await page.goto(sheet);
-            const asItIs = await playEpisode(page, 1);
+            const video = await joinAndPlayFirstEpisode(page, request);
 
             await expect.poll(() => asked.length, { timeout: 20_000 }).toBe(1);
             await expect
                 .poll(
-                    () =>
-                        asItIs.evaluate((v: HTMLVideoElement) => v.currentSrc),
+                    () => video.evaluate((v: HTMLVideoElement) => v.currentSrc),
                     { timeout: 15_000 }
                 )
                 .toMatch(
@@ -277,7 +283,7 @@ test.describe('phone sound through the PC relay @self-hosted', () => {
                     )
                 );
             await expect
-                .poll(() => playedSeconds(asItIs), { timeout: 20_000 })
+                .poll(() => playedSeconds(video), { timeout: 20_000 })
                 .toBeGreaterThan(1);
         } finally {
             await page.context().close();

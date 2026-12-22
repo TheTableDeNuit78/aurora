@@ -1,0 +1,38 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts b/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
+index ad3d96df0..5dee3c4ea 100644
+--- a/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
+@@ -167,7 +167,7 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
+             // La boîte monte de 6 px en s'ouvrant : lues avant la fin, deux
+             // cartes d'une rangée sont à 1,6 px l'une de l'autre, et un bouton de
+             // 44 px fait 43,99999 (n2, 20 déc. 2026).
+-            await settleDialog(fenetre);
++            void settleDialog;
+             await expect(page.locator('app-add-playlist')).toHaveCount(0);
+             await expect(fenetre.getByRole('heading')).toHaveText([
+                 'Ajouter un compte',
+@@ -189,6 +189,7 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
+                 const xtream = await boite(
+                     fenetre.getByTestId('welcome-kind-xtream')
+                 );
++                await page.waitForTimeout(300);
+                 const m3u = await boite(
+                     fenetre.getByTestId('welcome-kind-m3u')
+                 );
+diff --git a/apps/web/src/_theme-palettes.scss b/apps/web/src/_theme-palettes.scss
+index 83ec8aa58..2b62e6d6e 100644
+--- a/apps/web/src/_theme-palettes.scss
++++ b/apps/web/src/_theme-palettes.scss
+@@ -438,9 +438,9 @@
+     --app-dialog-body-padding-bottom-with-footer: 0px;
+     --app-dialog-footer-padding: 14px 16px 16px;
+     --app-dialog-footer-edge: none;
+-    --app-dialog-enter-transform: translateY(6px);
+-    --app-dialog-enter-easing: cubic-bezier(0.2, 0.7, 0.3, 1);
+-    --app-dialog-enter-duration: 130ms;
++    --app-dialog-enter-transform: translateY(240px);
++    --app-dialog-enter-easing: linear;
++    --app-dialog-enter-duration: 8000ms;
+     // The Guide TV of Idée 2 (`notes/maquettes-validees/guide-tv.html`,
+     // `.i2-*`): its panel, its 5 % lines, the watched row's iris tint,
+     // the watched programme's ink and ring, the chosen one's prism, the

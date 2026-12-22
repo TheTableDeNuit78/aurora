@@ -12,52 +12,37 @@ import {
     holdIpcChannel,
     launchElectronWithChannelHolds,
 } from './ipc-channel-hold';
-import {
-    expectRendererReloadedOnRoute,
-    reloadFromRenderer,
-} from './renderer-reload.support';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 const recentChannel = 'DB_GET_RECENTLY_VIEWED';
 const playlistRecentChannel = 'DB_GET_RECENT_ITEMS';
 
-test('dashboard series, then movie details keep the detail skeleton through collection loading', async ({
-    dataDir,
-    request,
-}, testInfo) => {
-    test.setTimeout(240_000);
-    await resetMockServers(request, ['xtream']);
-    const app = await launchElectronWithChannelHolds(dataDir, [
-        recentChannel,
-        playlistRecentChannel,
-    ]);
-    const page = app.mainWindow;
-    try {
-        // `nouveautes` dates its series in epoch seconds, as real panels
-        // do: the default mock's YYYY-MM-DD series never count as added,
-        // and its films carry no wide image, so with TMDB off the series
-        // being watched — whose list sent its backdrop (H26 4-8) — was
-        // the only title the showcase could feature (27 Nov 2026).
-        await addXtreamPortal(page, {
-            username: 'nouveautes',
-            password: 'nouveautes',
-        });
-        await waitForXtreamWorkspaceReady(page);
-        const playlistId = xtreamPlaylistIdFromUrl(page.url());
-        if (!playlistId) throw new Error('Xtream playlist route is missing');
-
-        // The series first: alone in the history, it is the one that took
-        // the whole showcase.
-        for (const contentType of ['series', 'movie'] as const) {
-            if (contentType === 'movie') {
-                // The page loaded anew: no collection in its memory.
-                await goToDashboard(page);
-                await reloadFromRenderer(app);
-                await expectRendererReloadedOnRoute(
-                    page,
-                    /\/workspace\/dashboard$/
-                );
-            }
+for (const contentType of ['movie', 'series'] as const) {
+    test(`dashboard ${contentType} details keep the detail skeleton through collection loading`, async ({
+        dataDir,
+        request,
+    }, testInfo) => {
+        test.setTimeout(120_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronWithChannelHolds(dataDir, [
+            recentChannel,
+            playlistRecentChannel,
+        ]);
+        const page = app.mainWindow;
+        try {
+            // `nouveautes` dates its series in epoch seconds, as real panels
+            // do: the default mock's YYYY-MM-DD series never count as added,
+            // and its films carry no wide image, so with TMDB off the series
+            // being watched — whose list sent its backdrop (H26 4-8) — was
+            // the only title the showcase could feature (27 Nov 2026).
+            await addXtreamPortal(page, {
+                username: 'nouveautes',
+                password: 'nouveautes',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            const playlistId = xtreamPlaylistIdFromUrl(page.url());
+            if (!playlistId)
+                throw new Error('Xtream playlist route is missing');
             const title = await page.evaluate(
                 async ({ id, type }) => {
                     const [item] = await window.electron.dbGetContent(id, type);
@@ -156,8 +141,8 @@ test('dashboard series, then movie details keep the detail skeleton through coll
             ).toBeVisible();
             await expect(page.getByTestId('hero-skeleton')).toHaveCount(0);
             await hold.release();
+        } finally {
+            await closeElectronApp(app);
         }
-    } finally {
-        await closeElectronApp(app);
-    }
-});
+    });
+}

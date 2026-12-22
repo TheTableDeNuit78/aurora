@@ -137,16 +137,6 @@ async function measureActions(dialog: Locator): Promise<ActionRow> {
     });
 }
 
-/** « Cancel », then the staged size given back: the next round asks anew. */
-async function giveBack(page: Page, dialog: Locator) {
-    await dialog.locator('[data-test-id="unsaved-dialog-stay"]').click();
-    await expect(dialog).toBeHidden();
-    await page.locator('[data-test-id="discard-settings"]').click();
-    await expect(page.locator('[data-test-id="settings-trial"]')).toHaveCount(
-        0
-    );
-}
-
 function expectReadableLabels(row: ActionRow) {
     expect(row.buttons.map((button) => button.testId)).toEqual([
         'unsaved-dialog-stay',
@@ -175,41 +165,37 @@ async function startWithAccount(page: Page) {
 }
 
 test.describe('Settings unsaved-changes dialog layout', () => {
-    test('@settings @web the unsaved-changes actions keep one row in English and French, and stack full width on a phone', async ({
-        page,
-    }) => {
-        test.setTimeout(120_000);
-        await startWithAccount(page);
-        await openSettings(page);
-        for (const locale of LOCALES) {
-            await test.step(`the actions keep one row (${locale})`, async () => {
-                await useLanguage(page, locale);
-                await page
-                    .locator('[data-test-id="settings-section-appearance"]')
-                    .click();
-                const dialog = await openUnsavedDialog(page, locale);
+    for (const locale of LOCALES) {
+        test(`@settings @web keeps the actions on one row (${locale})`, async ({
+            page,
+        }) => {
+            await startWithAccount(page);
+            await openSettings(page);
+            await useLanguage(page, locale);
+            await page
+                .locator('[data-test-id="settings-section-appearance"]')
+                .click();
+            const dialog = await openUnsavedDialog(page, locale);
 
-                const row = await measureActions(dialog);
-                expectReadableLabels(row);
-                const [first] = row.buttons;
-                for (const button of row.buttons) {
-                    expect(
-                        Math.abs(button.top - first.top),
-                        `${button.testId} left the row`
-                    ).toBeLessThanOrEqual(1);
-                }
+            const row = await measureActions(dialog);
+            expectReadableLabels(row);
+            const [first] = row.buttons;
+            for (const button of row.buttons) {
+                expect(
+                    Math.abs(button.top - first.top),
+                    `${button.testId} left the row`
+                ).toBeLessThanOrEqual(1);
+            }
+        });
+    }
 
-                await giveBack(page, dialog);
-                // General again, where the language is picked.
-                await page
-                    .locator('[data-test-id="settings-section-general"]')
-                    .click();
-            });
-        }
-
-        // In French, kept by the last round.
-        const locale = 'fr';
-        await test.step('the actions stack full width on a phone', async () => {
+    for (const locale of ['fr'] as const) {
+        test(`@settings @web stacks the actions full width on a phone (${locale})`, async ({
+            page,
+        }) => {
+            await startWithAccount(page);
+            await openSettings(page);
+            await useLanguage(page, locale);
             await page
                 .locator('[data-test-id="settings-section-appearance"]')
                 .click();
@@ -233,5 +219,5 @@ test.describe('Settings unsaved-changes dialog layout', () => {
                 }
             });
         });
-    });
+    }
 });

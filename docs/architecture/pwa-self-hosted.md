@@ -48,15 +48,11 @@ any inherited values so the worker always uses its dedicated server profile.
 The worker clears `IPTVNATOR_E2E_DATA_DIR`, which otherwise takes
 precedence over the hosted data directory during Electron tests.
 
-The desktop package includes `web-backend:build` and `web:hosted-from-build`.
-The latter copies the desktop's production build (`dist/apps/web`) to
-`dist/apps/hosted-pwa` and writes the phone's `<base href="/">`: the two
-configurations compile the same sources with the same options, so a second
-Angular build only cost time. `electron-package-identity.test.mjs` fails if
-`production` and `pwa` stop being the same but for their base. The Electron
-e2e keep `web:build-hosted`, a separate build: their `dist/apps/web` is a
-development build. The hosted server reads the PWA shell at startup and reuses
-it for browser navigation requests.
+The desktop package includes `web-backend:build` and `web:build-hosted`. The
+latter emits a separate PWA bundle, so the Electron renderer and the hosted
+PWA keep their own build outputs. The outer Nx graph builds shared
+dependencies once for both renderer builds. The hosted server reads the PWA
+shell at startup and reuses it for browser navigation requests.
 
 ## Runtime Backend Configuration
 

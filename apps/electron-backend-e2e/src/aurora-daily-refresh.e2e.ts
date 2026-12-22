@@ -224,6 +224,82 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
     });
     test.afterEach(async () => portal.close());
 
+    test('« Actualiser » updates Films in place: same screen, ids and favorites kept, the list read again', async ({
+        dataDir,
+    }) => {
+        test.setTimeout(240_000);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await addXtreamPortal(page, {
+                name: PORTAL,
+                serverUrl: portal.origin,
+            });
+            await waitForXtreamWorkspaceReady(page);
+            await page.getByTestId('bar-tab-movies').click();
+            const cards = page.locator(
+                'app-category-content-view app-grid-list mat-card'
+            );
+            await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+            const playlistId = xtreamPlaylistIdFromUrl(page.url()) as string;
+            expect(playlistId).toBeTruthy();
+
+            // The film on the first card is renamed; its favorite must stay.
+            const shown = await filmOnFirstCard(
+                page,
+                cards,
+                playlistId,
+                portal
+            );
+            const before = await filmRow(page, playlistId, shown.stream_id);
+            expect(before).not.toBeNull();
+            await page.evaluate(
+                ({ contentId, id }) =>
+                    window.electron.dbAddFavorite(contentId, id),
+                { contentId: before!.id, id: playlistId }
+            );
+            const gone = portal.lastFilms().at(-1)!.stream_id;
+            const listsBefore = portal.filmLists();
+
+            portal.set('changed', shown.stream_id);
+            const button = page.locator('[data-test-id="catalog-refresh"]');
+            await expect(button).toBeEnabled();
+            await button.click();
+            await watchUntilIdle(page, button);
+
+            expect(portal.filmLists()).toBe(listsBefore + 1);
+            // The changed list adds one film: the message says so (C322 A).
+            await expect(toast(page)).toContainText(
+                `${PORTAL} is up to date: 1 new movie`
+            );
+            const after = await filmRow(page, playlistId, shown.stream_id);
+            expect(after?.id).toBe(before!.id);
+            expect(after?.title).toBe(RENAMED);
+            expect(await filmRow(page, playlistId, ADDED_ID)).not.toBeNull();
+            expect(await filmRow(page, playlistId, gone)).toBeNull();
+            const favorites = await page.evaluate(
+                (id) => window.electron.dbGetFavorites(id),
+                playlistId
+            );
+            expect(
+                favorites.some(
+                    (row) => Number(row.xtream_id) === shown.stream_id
+                )
+            ).toBe(true);
+            // R5-cache: the open list shows the new name, without a relaunch.
+            await expect(cards.filter({ hasText: RENAMED })).toHaveCount(1, {
+                timeout: 15_000,
+            });
+            await expect(cards.filter({ hasText: shown.name })).toHaveCount(0);
+            await page.screenshot({
+                path: test.info().outputPath('actualiser-en-place.png'),
+            });
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     test('the day’s update runs at the launch, once the account is a day old: no screen, no route', async ({
         dataDir,
     }) => {
@@ -368,7 +444,53 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
         }
     });
 
-    test('an empty film list, then a short one, keep the catalog and say so; « Appliquer quand même » applies the short one only on Hugo’s click (C221 c)', async ({
+    for (const [mode, said] of [
+        [
+            'empty',
+            `${PORTAL}: a list could not be read. Your catalog is kept as it is; try again later.`,
+        ],
+        [
+            'half',
+            `${PORTAL}: the provider sent a much shorter list than usual. Your catalog is kept as it is.`,
+        ],
+    ] as const) {
+        test(`a film list that comes back ${mode} keeps the catalog, and says so`, async ({
+            dataDir,
+        }) => {
+            test.setTimeout(240_000);
+            const app = await launchElectronApp(dataDir);
+            const page = app.mainWindow;
+            try {
+                await addXtreamPortal(page, {
+                    name: PORTAL,
+                    serverUrl: portal.origin,
+                });
+                await waitForXtreamWorkspaceReady(page);
+                await page.getByTestId('bar-tab-movies').click();
+                const button = page.locator('[data-test-id="catalog-refresh"]');
+                await expect(button).toBeEnabled({ timeout: 30_000 });
+                const playlistId = xtreamPlaylistIdFromUrl(
+                    page.url()
+                ) as string;
+                const last = portal.lastFilms().at(-1)!.stream_id;
+
+                portal.set(mode);
+                await button.click();
+                await watchUntilIdle(page, button);
+
+                await expect(toast(page)).toContainText(said);
+                expect(await filmRow(page, playlistId, last)).not.toBeNull();
+                // C221 c: only a short list may be applied anyway, never an empty one.
+                await expect(applyAnyway(page)).toHaveCount(
+                    mode === 'half' ? 1 : 0
+                );
+            } finally {
+                await closeElectronApp(app);
+            }
+        });
+    }
+
+    test('« Appliquer quand même » applies the short list only on Hugo’s click (C221 c)', async ({
         dataDir,
     }) => {
         test.setTimeout(240_000);
@@ -389,26 +511,14 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
             const kept = films[0]!.stream_id;
             const before = await filmRow(page, playlistId, kept);
             const last = films.at(-1)!.stream_id;
-
-            // An empty list: the catalog is kept, and nothing is offered.
-            portal.set('empty');
-            await button.click();
-            await watchUntilIdle(page, button);
-            await expect(toast(page)).toContainText(
-                `${PORTAL}: a list could not be read. Your catalog is kept as it is; try again later.`
-            );
-            expect(await filmRow(page, playlistId, last)).not.toBeNull();
-            await expect(applyAnyway(page)).toHaveCount(0);
-
-            // Cut in half: kept too, but this one may be applied anyway.
             const listsBefore = portal.filmLists();
+
             portal.set('half');
             await button.click();
             await watchUntilIdle(page, button);
             await expect(toast(page)).toContainText(
-                `${PORTAL}: the provider sent a much shorter list than usual. Your catalog is kept as it is.`
+                'the provider sent a much shorter list than usual'
             );
-            await expect(applyAnyway(page)).toHaveCount(1);
             // Refused until he clicks: nothing changed yet.
             expect(await filmRow(page, playlistId, last)).not.toBeNull();
             expect(portal.filmLists()).toBe(listsBefore + 1);
@@ -441,7 +551,7 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
     // 12:27: « me prévenir quand il arrive à un titre attendu »): a search
     // that finds nothing is kept with its account; the update that brings
     // its film says it once « à jour » is gone, and « Voir » opens it.
-    test('a search that finds nothing waits for its film: « Actualiser » updates Films in place (same screen, ids and favorites kept, the list read again) and brings it, « Arrivé » after « à jour », « Voir » opens it (4-15)', async ({
+    test('a search that finds nothing waits for its film: « Actualiser » brings it, « Arrivé » after « à jour », « Voir » opens it (4-15)', async ({
         dataDir,
     }) => {
         test.setTimeout(240_000);
@@ -521,61 +631,17 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
                 path: test.info().outputPath('prevenir-tu-attends.png'),
             });
 
-            // « Actualiser » on Films: the provider now lists it, and renames
-            // the film on the first card, whose favorite must stay.
+            // « Actualiser » on Films: the provider now lists it.
+            portal.set('changed');
             await page.getByTestId('bar-tab-movies').click();
-            const cards = page.locator(
-                'app-category-content-view app-grid-list mat-card'
-            );
-            await expect(cards.first()).toBeVisible({ timeout: 30_000 });
-            const shown = await filmOnFirstCard(
-                page,
-                cards,
-                playlistId,
-                portal
-            );
-            const before = await filmRow(page, playlistId, shown.stream_id);
-            expect(before).not.toBeNull();
-            await page.evaluate(
-                ({ contentId, id }) =>
-                    window.electron.dbAddFavorite(contentId, id),
-                { contentId: before!.id, id: playlistId }
-            );
-            const gone = portal.lastFilms().at(-1)!.stream_id;
-            const listsBefore = portal.filmLists();
-
-            portal.set('changed', shown.stream_id);
             const button = page.locator('[data-test-id="catalog-refresh"]');
             await expect(button).toBeEnabled({ timeout: 30_000 });
             await button.click();
             await watchUntilIdle(page, button);
-            // The changed list adds one film: the message says so (C322 A).
             await expect(toast(page)).toContainText(
                 `${PORTAL} is up to date: 1 new movie`
             );
-            expect(portal.filmLists()).toBe(listsBefore + 1);
-            const after = await filmRow(page, playlistId, shown.stream_id);
-            expect(after?.id).toBe(before!.id);
-            expect(after?.title).toBe(RENAMED);
             expect(await filmRow(page, playlistId, ADDED_ID)).not.toBeNull();
-            expect(await filmRow(page, playlistId, gone)).toBeNull();
-            const favorites = await page.evaluate(
-                (id) => window.electron.dbGetFavorites(id),
-                playlistId
-            );
-            expect(
-                favorites.some(
-                    (favorite) => Number(favorite.xtream_id) === shown.stream_id
-                )
-            ).toBe(true);
-            // R5-cache: the open list shows the new name, without a relaunch.
-            await expect(cards.filter({ hasText: RENAMED })).toHaveCount(1, {
-                timeout: 15_000,
-            });
-            await expect(cards.filter({ hasText: shown.name })).toHaveCount(0);
-            await page.screenshot({
-                path: test.info().outputPath('actualiser-en-place.png'),
-            });
 
             // « à jour » first; once it is gone, the arrival, which stays.
             const arrival = page.getByTestId('xtream-new-titles-toast');

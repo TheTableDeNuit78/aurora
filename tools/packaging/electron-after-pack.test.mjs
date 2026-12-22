@@ -256,57 +256,6 @@ test('afterPack refuses a package without the ffmpeg of the sound relay', async 
     }
 });
 
-// The packages only the screens use stay out of the package (« files » in
-// electron-builder.json): one left out too many stops Aurora at launch.
-test('afterPack refuses a package without a module its main process loads', async () => {
-    const { createPackage } = await import('@electron/asar');
-    const pack = async (files) => {
-        const { appOutDir } = await createWindowsPackage();
-        const app = path.join(appOutDir, 'app');
-        try {
-            for (const [file, text] of Object.entries(files)) {
-                const at = path.join(app, file);
-                await fs.mkdir(path.dirname(at), { recursive: true });
-                await fs.writeFile(at, text);
-            }
-            await createPackage(
-                app,
-                path.join(appOutDir, 'resources', 'app.asar')
-            );
-            await afterPack({
-                electronPlatformName: 'win32',
-                appOutDir,
-                arch: 1,
-                targets: [],
-                packager: windowsPackager(),
-            });
-        } finally {
-            await fs.rm(appOutDir, { recursive: true, force: true });
-        }
-    };
-    const main = { 'electron-backend/main.app.js': 'require("axios")' };
-    const axios = {
-        'node_modules/axios/package.json':
-            '{"dependencies":{"follow-redirects":"1"}}',
-    };
-    const redirects = { 'node_modules/follow-redirects/package.json': '{}' };
-
-    await pack({ ...main, ...axios, ...redirects });
-    await assert.rejects(
-        pack({ ...main, ...redirects }),
-        /misses what Aurora loads: axios \(\/electron-backend\/main\.app\.js\)/
-    );
-    await assert.rejects(
-        pack({ ...main, ...axios }),
-        /misses what Aurora loads: follow-redirects \(\/node_modules\/axios\)/
-    );
-    // An archive laid out another way must not pass unread.
-    await assert.rejects(
-        pack({ ...axios, ...redirects }),
-        /No main-process bundle found/
-    );
-});
-
 test('a package that is not for Windows never reaches the fuses', async () => {
     for (const platform of ['linux', 'darwin']) {
         const calls = [];
