@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aurora</string>
+    <string name="file_picker_unavailable">Ton téléphone n’a aucune app pour choisir un fichier.</string>
+    <string name="loading">Aurora s’ouvre</string>
+    <string name="load_error_title">Aurora n’a pas pu s’ouvrir</string>
+    <string name="load_error">Erreur\u00a0: %1$s (code %2$s)</string>
+    <string name="server_error">Une autre app occupe la place dont Aurora a besoin. Ferme tes autres apps, puis réessaie.</string>
+    <string name="load_timeout">Aurora met trop de temps à s’ouvrir. «\u00a0Android System WebView\u00a0», l’app d’Android qui affiche ses écrans, est peut-être trop vieille (il faut la version 94 ou plus)\u00a0: mets-la à jour dans le Play Store, puis réessaie. Le diagnostic est ci-dessous.</string>
+    <string name="webview_unavailable">«\u00a0Android System WebView\u00a0», l’app d’Android qui affiche les écrans d’Aurora, est en train de se mettre à jour, ou désactivée. Réessaie dans une minute, ou mets-la à jour dans le Play Store.</string>
+    <string name="webview_bridge_unavailable">Mets à jour «\u00a0Android System WebView\u00a0» dans le Play Store\u00a0: sans ça, certaines commandes d’Aurora ne marchent pas.</string>
+    <string name="port_fallback">Une autre app occupe la place d’Aurora (port %1$d)\u00a0: elle s’ouvre sur le port %2$d pour l’instant. Tes listes reviennent quand tu rouvres Aurora, une fois le port %1$d libre.</string>
+    <string name="no_stream_to_open">Rien à ouvrir</string>
+    <string name="renderer_restarted">Ton téléphone manquait de mémoire\u00a0: Aurora a rouvert sa page.</string>
+    <string name="renderer_gone_loop">La page d’Aurora s’arrête sans cesse, sans doute par manque de mémoire. Ferme tes autres apps, puis réessaie. Si ça continue, essaie une liste plus petite, ou efface les données d’Aurora dans ses réglages.</string>
+    <string name="retry">Réessayer</string>
+    <string name="settings_title">Réglages d’Aurora</string>
+    <string name="done">Terminé</string>
+    <string name="cannot_open_link">Aucune app de ton téléphone ne peut ouvrir ce lien.</string>
+    <string name="press_back_again">Fais encore Retour pour quitter</string>
+    <string name="no_external_player">Aucun lecteur vidéo trouvé. Installe VLC pour Android.</string>
+    <string name="external_prompt_title">Ouvrir dans un autre lecteur\u00a0?</string>
+    <string name="external_prompt_title_error">Cette vidéo ne se lit pas ici</string>
+    <string name="external_prompt_message">%1$s\n\nLe lecteur d’Aurora ne sait pas lire ce format. L’ouvrir dans un autre lecteur installé (VLC…)\u00a0?</string>
+    <string name="external_prompt_open">Ouvrir dans un lecteur</string>
+    <string name="external_prompt_cancel">Annuler</string>
+    <string name="setting_width">Taille de l’interface</string>
+    <string name="setting_width_hint">Largeur de la page. Plus le texte est grand, moins il y a de choses à l’écran.</string>
+    <string name="width_960">Grande (960)</string>
+    <string name="width_1280">Normale (1280)</string>
+    <string name="width_1600">Dense (1600)</string>
+    <string name="setting_external">Autre lecteur</string>
+    <string name="setting_prompt_external">Proposer un autre lecteur quand une vidéo ne se lit pas</string>
+    <string name="setting_player_hint">Le lecteur à ouvrir\u00a0:</string>
+    <string name="player_system_chooser">Demander à chaque fois</string>
+    <string name="setting_advanced">Avancé</string>
+    <string name="setting_web_debug">Autoriser le débogage de la page depuis un PC (chrome://inspect, par ADB)</string>
+    <string name="reset_title">Effacer les données d’Aurora</string>
+    <string name="reset_message">Tes comptes, tes listes, tes favoris et tes réglages seront effacés de ce téléphone.</string>
+    <string name="reset_confirm">Effacer</string>
+    <string name="reset_done">Données effacées</string>
+    <string name="setting_diagnostics">Diagnostic</string>
+    <string name="diagnostics">WebView (moteur Chrome)\u00a0: %1$s %2$s\nTéléphone\u00a0: %3$s — Android %4$s\nPort du serveur de l’app\u00a0: %5$s\nÉcran\u00a0: %6$s</string>
+</resources>

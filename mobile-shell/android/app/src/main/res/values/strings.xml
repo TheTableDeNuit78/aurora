@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aurora</string>
+    <string name="file_picker_unavailable">This phone has no app to pick a file.</string>
+    <string name="loading">Aurora is opening</string>
+    <string name="load_error_title">Aurora could not open</string>
+    <string name="load_error">Error: %1$s (code %2$s)</string>
+    <string name="server_error">Another app is using the ports Aurora needs. Close your other apps, then try again.</string>
+    <string name="load_timeout">Aurora is taking too long to open. Android System WebView, the Android app that draws its screens, may be too old (version 94 or newer is required): update it in the Play Store, then try again. The diagnostics are below.</string>
+    <string name="webview_unavailable">Android System WebView, the Android app that draws Aurora’s screens, is being updated, or disabled. Try again in a minute, or update it in the Play Store.</string>
+    <string name="webview_bridge_unavailable">Update Android System WebView in the Play Store: some of Aurora’s controls need it.</string>
+    <string name="port_fallback">Another app is using Aurora’s port (%1$d): it runs on port %2$d for now. Your lists come back when you reopen Aurora once port %1$d is free.</string>
+    <string name="no_stream_to_open">Nothing to open</string>
+    <string name="renderer_restarted">Your phone ran out of memory: Aurora reopened its page.</string>
+    <string name="renderer_gone_loop">Aurora’s page keeps stopping, probably out of memory. Close your other apps, then try again. If it goes on, try a smaller list, or erase Aurora’s data in its settings.</string>
+    <string name="retry">Try again</string>
+    <string name="settings_title">Aurora settings</string>
+    <string name="done">Done</string>
+    <string name="cannot_open_link">No app on your phone can open this link.</string>
+    <string name="press_back_again">Go back once more to leave</string>
+    <string name="no_external_player">No video player found. Install VLC for Android.</string>
+    <string name="external_prompt_title">Open in another player?</string>
+    <string name="external_prompt_title_error">This video cannot be played here</string>
+    <string name="external_prompt_message">%1$s\n\nAurora’s player does not support this format. Open it in another installed player (VLC…)?</string>
+    <string name="external_prompt_open">Open in a player</string>
+    <string name="external_prompt_cancel">Cancel</string>
+    <string name="setting_width">Interface size</string>
+    <string name="setting_width_hint">Width of the page. Larger text means less on the screen.</string>
+    <string name="width_960">Large (960)</string>
+    <string name="width_1280">Normal (1280)</string>
+    <string name="width_1600">Dense (1600)</string>
+    <string name="setting_external">Other player</string>
+    <string name="setting_prompt_external">Offer another player when a video cannot be played</string>
+    <string name="setting_player_hint">The player to open:</string>
+    <string name="player_system_chooser">Ask every time</string>
+    <string name="setting_advanced">Advanced</string>
+    <string name="setting_web_debug">Allow debugging the page from a PC (chrome://inspect, over ADB)</string>
+    <string name="reset_title">Erase Aurora’s data</string>
+    <string name="reset_message">Your accounts, lists, favourites and settings will be erased from this phone.</string>
+    <string name="reset_confirm">Erase</string>
+    <string name="reset_done">Data erased</string>
+    <string name="setting_diagnostics">Diagnostics</string>
+    <string name="diagnostics">WebView (Chrome engine): %1$s %2$s\nPhone: %3$s — Android %4$s\nApp server port: %5$s\nScreen: %6$s</string>
+</resources>

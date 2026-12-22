@@ -1,22 +1,27 @@
 {
- "source": "0106c3f65d1eaf07ffcd8d98c2ce6a9ac91cfec1",
- "lots": [],
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
-   "sorte": "synchro",
-   "telephone": false
-  }
+ "source": "f70997448f9ceac67589f02d428cc1b428d2ec92",
+ "lots": [
+  "f7",
+  "all-channels-view.component.spec.ts"
  ],
+ "base": "8f681275aecb5c5d49db25af9bd351ba1d7ace83",
+ "copie": "f7",
+ "verts": [],
  "fausses": [],
- "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
-   "sorte": "synchro",
-   "telephone": false,
-   "ligne": 86,
-   "fois": 6,
-   "workers": 1
-  }
- ]
+ "petits": {
+  "verts": [
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts",
+   "libs/ui/components/src/index.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-opening.ts"
+  ]
+ }
 }

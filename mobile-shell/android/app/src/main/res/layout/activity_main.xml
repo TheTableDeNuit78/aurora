@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/aurora_page">
+
+    <!-- The WebView is created in code and inserted first (MainActivity.onCreate): inflating one
+         while the system WebView is being updated would throw before the error panel can show. -->
+
+    <!-- Covers the page until it reports its first render. The very picture of Android's start screen
+         (theme), which hands over to it: same colour, same logo, 288 dp as Android draws it. Hence no
+         text, no spinner, and no inset: Android centres its own on the whole screen. -->
+    <FrameLayout
+        android:id="@+id/splash"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/aurora_page"
+        android:clickable="true">
+
+        <ImageView
+            android:layout_width="288dp"
+            android:layout_height="288dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/loading"
+            android:src="@drawable/aurora_logo" />
+    </FrameLayout>
+
+    <ScrollView
+        android:id="@+id/error_panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/aurora_page"
+        android:clickable="true"
+        android:fillViewport="true"
+        android:fitsSystemWindows="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/load_error_title"
+                android:textColor="@color/aurora_text"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/error_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="20dp"
+                android:gravity="center"
+                android:textColor="@color/aurora_text_soft"
+                android:textSize="15sp" />
+
+            <Button
+                android:id="@+id/error_retry"
+                style="@style/ErrorButton"
+                android:backgroundTint="@color/aurora_violet"
+                android:text="@string/retry"
+                android:textColor="#ffffff" />
+
+            <Button
+                android:id="@+id/error_settings"
+                style="@style/ErrorButton"
+                android:text="@string/settings_title" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>
