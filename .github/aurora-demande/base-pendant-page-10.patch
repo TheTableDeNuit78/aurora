@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/database-worker-client.ts b/apps/electron-backend/src/app/services/database-worker-client.ts
+--- a/apps/electron-backend/src/app/services/database-worker-client.ts
++++ b/apps/electron-backend/src/app/services/database-worker-client.ts
+@@ -156,7 +156,7 @@ export class DatabaseWorkerClient {
+      */
+     loaded(): Promise<boolean> {
+         if (!this.readyPromise) return Promise.resolve(false);
+-        return this.readyPromise.then(
++        return Promise.resolve(true).then(
+             () => true,
+             () => false
+         );

@@ -6,7 +6,6 @@ import {
     announceContentLanguageChange,
 } from '@iptvnator/services';
 import type { TmdbTrendingEntry } from '@iptvnator/services';
-import { hiddenTitleKeysOf } from '@iptvnator/portal/xtream/data-access';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
 import {
@@ -47,14 +46,8 @@ describe('DashboardTrendingService', () => {
     let isEnabled: jest.Mock;
     /** The accounts being deleted, or gone (3B-SUPPR-COMPTE-RAILS). */
     const gone = signal<ReadonlySet<string>>(new Set());
-    /** The titles hidden by hand from Films or Series. */
-    const hidden = signal(hiddenTitleKeysOf([]));
-    const data: Pick<
-        DashboardDataService,
-        'isPresentSource' | 'hiddenTitleKeys'
-    > = {
+    const data: Pick<DashboardDataService, 'isPresentSource'> = {
         isPresentSource: (playlistId) => !playlistId || !gone().has(playlistId),
-        hiddenTitleKeys: hidden,
     };
 
     function createService(
@@ -81,7 +74,6 @@ describe('DashboardTrendingService', () => {
 
     beforeEach(() => {
         gone.set(new Set());
-        hidden.set(hiddenTitleKeysOf([]));
         isEnabled = jest.fn().mockReturnValue(true);
         getTrendingWeek = jest.fn().mockResolvedValue([entry()]);
         matchTitles = jest.fn().mockResolvedValue([match()]);
@@ -212,38 +204,6 @@ describe('DashboardTrendingService', () => {
                 Array.from({ length: 18 }, (_, i) => i + 2)
             );
         });
-    });
-
-    // 3R-ACCUEIL-TMDB-TITRE-MASQUE-F3: C77 A took a title hidden by hand
-    // off the new additions and the showcase only; this rail showed it again.
-    it('gives the place of a title hidden by hand to the next found, until it is shown again', async () => {
-        const titles = Array.from({ length: 19 }, (_, i) => `Title ${i + 1}`);
-        getTrendingWeek.mockResolvedValue(
-            titles.map((title, i) =>
-                entry({ tmdbId: i + 1, title, year: 2026 })
-            )
-        );
-        matchTitles.mockResolvedValue(
-            titles.map((title, i) =>
-                match({
-                    queryTitle: title,
-                    xtreamId: i + 1,
-                    catalogTitle: `FR - ${title} (2026)`,
-                })
-            )
-        );
-        const service = createService();
-        await service.load();
-        const shown = () => service.items().map((item) => item.title);
-        expect(shown()).toEqual(titles.slice(0, TRENDING_SHOWN));
-
-        hidden.set(
-            hiddenTitleKeysOf([{ type: 'vod', name: 'FR - Title 3 (2026)' }])
-        );
-        expect(shown()).toEqual(titles.filter((title) => title !== 'Title 3'));
-
-        hidden.set(hiddenTitleKeysOf([]));
-        expect(shown()).toEqual(titles.slice(0, TRENDING_SHOWN));
     });
 
     it('picks the year-compatible row when the catalog holds several', async () => {

@@ -325,10 +325,7 @@ describe('DownloadsService', () => {
         testWindow.electron = electron;
         const service = createService();
 
-        const selected = service.selectFolder();
-        // 5-AUTRES-ECRANS-F1: nothing is waited for before the dialog opens.
-        expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
-        await expect(selected).resolves.toBe('/selected');
+        await expect(service.selectFolder()).resolves.toBe('/selected');
         expect(service.downloadFolder()).toBe('/selected');
         expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
     });

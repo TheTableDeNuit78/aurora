@@ -1,4 +1,4 @@
-import { effect, signal, type WritableSignal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -14,7 +14,6 @@ import {
 } from '@iptvnator/services';
 import {
     AURORA_ELSEWHERE_PLAYING_EVENT,
-    AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
     AURORA_PLAYING_STOPPED_MS,
@@ -29,7 +28,6 @@ import {
     AccountFullCheckService,
 } from './account-full-check.service';
 import { AccountFullSheetComponent } from './account-full-sheet.component';
-import { ACCOUNT_AHEAD_FRESH_MS } from './account-place-ahead';
 import { PlaybackDownloadPauseService } from './playback-download-pause.service';
 
 const ACCOUNT = {
@@ -85,14 +83,9 @@ const FULL = { active_cons: '1', max_connections: '1' };
 
 const page = window as unknown as Record<string, unknown>;
 /** What the PC's main process sets when the phone reports (C407 D). */
-const phoneSays = (
-    reads: string[],
-    stopped: { url: string; at: number }[],
-    lost: string[] = []
-) => {
+const phoneSays = (reads: string[], stopped: { url: string; at: number }[]) => {
     page[AURORA_ELSEWHERE_PLAYING_GLOBAL] = reads;
     page[AURORA_ELSEWHERE_STOPPED_GLOBAL] = stopped;
-    page[AURORA_ELSEWHERE_LOST_GLOBAL] = lost;
     window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
 };
 
@@ -203,27 +196,8 @@ describe('AccountFullCheckService (compte plein)', () => {
         await expect(other.service.confirmStart(ACCOUNT)).resolves.toBe(false);
     });
 
-    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35: « il
-    // y avait une deuxième personne sur le compte […] j'ai pas eu la notif »).
-    it('takes the film the provider cut for somebody else’s place: open, then closed', async () => {
-        const { service, streams, open } = setup(FULL);
-        const close = streams.begin(MY_FILM);
-        streams.placeLost(MY_FILM);
-        expect(service.holds(ACCOUNT)).toBe(false);
-        // The next episode, from the page of the cut one.
-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
-        close();
-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
-        expect(open).toHaveBeenCalledTimes(2);
-        expect(open).toHaveBeenLastCalledWith(
-            AccountFullSheetComponent,
-            expect.objectContaining({ data: { kind: 'other-device' } })
-        );
-    });
-
     describe('the place Hugo’s phone just let go (C407 D)', () => {
         afterEach(() => {
-            delete page[AURORA_ELSEWHERE_LOST_GLOBAL];
             delete page[AURORA_ELSEWHERE_PLAYING_GLOBAL];
             delete page[AURORA_ELSEWHERE_STOPPED_GLOBAL];
         });
@@ -264,16 +238,6 @@ describe('AccountFullCheckService (compte plein)', () => {
             expect(reading.open).toHaveBeenCalledWith(
                 AccountFullSheetComponent,
                 expect.objectContaining({ data: { kind: 'phone' } })
-            );
-        });
-
-        it('says somebody else, not his phone, for the film cut on the phone (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1)', async () => {
-            const { service, open } = setup(FULL);
-            phoneSays([MY_FILM], [], [MY_FILM]);
-            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
-            expect(open).toHaveBeenCalledWith(
-                AccountFullSheetComponent,
-                expect.objectContaining({ data: { kind: 'other-device' } })
             );
         });
 
@@ -642,148 +606,6 @@ describe('AccountFullCheckService (compte plein)', () => {
             crowd.streams.begin(MY_FILM);
             TestBed.tick();
             expect(crowd.pauseDownload).toHaveBeenCalledWith(3);
-        });
-    });
-
-    // 5-LECTEUR-F5 (window 4, 22 Dec 2026): the click on « Lire » waited for
-    // the provider's answer, 2 s at most, before it asked for the film.
-    describe('the account read ahead of the click (5-LECTEUR-F5)', () => {
-        const FREE = { active_cons: '0', max_connections: '1' };
-        const { _id: id, ...credentials } = ACCOUNT;
-        const PLAYLIST = { ...credentials, id };
-        const download: DownloadItem = {
-            id: 3,
-            playlistId: 'mine',
-            xtreamId: 3,
-            contentType: 'vod',
-            title: 'Le film',
-            url: 'http://x.example/movie/u/p/3.mp4',
-            status: 'downloading',
-        };
-        const downloadsList = () =>
-            TestBed.inject(DownloadsService).downloads as WritableSignal<
-                DownloadItem[]
-            >;
-        beforeEach(() => jest.useFakeTimers());
-        /** A fiche looked at, its account's answer there. */
-        const looked = async (...args: Parameters<typeof setup>) => {
-            const app = setup(...args);
-            app.service.askAhead(PLAYLIST);
-            await jest.advanceTimersByTimeAsync(0);
-            expect(app.getAccountInfo).toHaveBeenCalledTimes(1);
-            return app;
-        };
-
-        it('starts in the same tick on a free place, asked once however often the fiche asks', async () => {
-            const { service, getAccountInfo, open } = await looked(FREE);
-            service.askAhead(PLAYLIST);
-            await jest.advanceTimersByTimeAsync(ACCOUNT_AHEAD_FRESH_MS - 1);
-            // `true` itself, not a promise — no wait.
-            expect(service.beforeStart(PLAYLIST, MY_FILM)).toBe(true);
-            expect(getAccountInfo).toHaveBeenCalledTimes(1);
-            expect(open).not.toHaveBeenCalled();
-        });
-
-        it('lets one start go: the next one asks, the place may be taken (his TV)', async () => {
-            const { service, getAccountInfo } = await looked(FREE);
-            expect(service.beforeStart(PLAYLIST, MY_FILM)).toBe(true);
-            getAccountInfo.mockResolvedValue({ user_info: FULL });
-            await expect(service.beforeStart(PLAYLIST, MY_FILM)).resolves.toBe(
-                false
-            );
-            expect(getAccountInfo).toHaveBeenCalledTimes(2);
-        });
-
-        it('never believes a full account: the click asks again, then shows the sheet or starts', async () => {
-            const full = await looked(FULL);
-            const asked = full.service.beforeStart(PLAYLIST, MY_FILM);
-            expect(asked).toBeInstanceOf(Promise);
-            await expect(asked).resolves.toBe(false);
-            expect(full.getAccountInfo).toHaveBeenCalledTimes(2);
-            expect(full.open).toHaveBeenCalledTimes(1);
-            TestBed.resetTestingModule();
-
-            // The other device let go meanwhile.
-            const freed = await looked(FULL);
-            freed.getAccountInfo.mockResolvedValue({ user_info: FREE });
-            await expect(
-                freed.service.beforeStart(PLAYLIST, MY_FILM)
-            ).resolves.toBe(true);
-            expect(freed.open).not.toHaveBeenCalled();
-        });
-
-        it('joins the question still on its way: one in all, its sheet included', async () => {
-            const { service, getAccountInfo, open } = setup(FULL);
-            service.askAhead(PLAYLIST);
-            await expect(service.beforeStart(PLAYLIST, MY_FILM)).resolves.toBe(
-                false
-            );
-            expect(getAccountInfo).toHaveBeenCalledTimes(1);
-            expect(open).toHaveBeenCalledTimes(1);
-        });
-
-        it('asks again once the answer is too old, says nothing, or is another account’s', async () => {
-            const old = await looked(FREE);
-            await jest.advanceTimersByTimeAsync(ACCOUNT_AHEAD_FRESH_MS);
-            await old.service.beforeStart(PLAYLIST, MY_FILM);
-            expect(old.getAccountInfo).toHaveBeenCalledTimes(2);
-            TestBed.resetTestingModule();
-
-            const silent = await looked(null);
-            const asked = silent.service.beforeStart(PLAYLIST, MY_FILM);
-            expect(asked).toBeInstanceOf(Promise);
-            await asked;
-            expect(silent.getAccountInfo).toHaveBeenCalledTimes(2);
-            TestBed.resetTestingModule();
-
-            const other = await looked(FREE);
-            await other.service.confirmStart({ ...ACCOUNT, username: 'w' });
-            expect(other.getAccountInfo).toHaveBeenCalledTimes(2);
-        });
-
-        it('asks again when what this app holds has changed: a film stopped, a download started', async () => {
-            const stopped = await looked(FREE);
-            stopped.streams.begin(MY_FILM)();
-            await stopped.service.beforeStart(PLAYLIST, MY_FILM);
-            expect(stopped.getAccountInfo).toHaveBeenCalledTimes(2);
-            TestBed.resetTestingModule();
-
-            const pulling = await looked(FREE);
-            downloadsList().set([download]);
-            await pulling.service.beforeStart(PLAYLIST, MY_FILM);
-            expect(pulling.getAccountInfo).toHaveBeenCalledTimes(2);
-        });
-
-        it('asks nothing without an account, nor while a player of this app reads from it', () => {
-            const { service, streams, getAccountInfo } = setup(FREE);
-            service.askAhead(null);
-            streams.begin(MY_FILM);
-            service.askAhead(PLAYLIST);
-            expect(getAccountInfo).not.toHaveBeenCalled();
-        });
-
-        it('pauses this app’s download as a start that asked does (C226 b)', async () => {
-            const { service, pauseDownload, open } = await looked(FULL, false, [
-                download,
-            ]);
-            expect(pauseDownload).not.toHaveBeenCalled();
-            expect(service.beforeStart(PLAYLIST, MY_FILM)).toBe(true);
-            expect(pauseDownload).toHaveBeenCalledWith(3);
-            expect(open).not.toHaveBeenCalled();
-        });
-
-        it('never makes the effect that starts a title follow the downloads', async () => {
-            const { service } = await looked(FREE);
-            const starts: unknown[] = [];
-            TestBed.runInInjectionContext(() =>
-                effect(() => {
-                    starts.push(service.beforeStart(PLAYLIST, MY_FILM));
-                })
-            );
-            TestBed.tick();
-            downloadsList().set([download]);
-            TestBed.tick();
-            expect(starts).toEqual([true]);
         });
     });
 });

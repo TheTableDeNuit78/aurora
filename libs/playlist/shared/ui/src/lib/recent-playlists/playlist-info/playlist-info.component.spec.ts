@@ -206,7 +206,7 @@ describe('PlaylistInfoComponent', () => {
         component = fixture.componentInstance;
     }
 
-    it('opens on what the app knows, reading nothing, and saves Xtream playlist details through playlist metadata in the browser context', async () => {
+    it('saves Xtream playlist details through playlist metadata in the browser context', async () => {
         const xtreamPlaylist = {
             ...playlist,
             title: 'Old Xtream',
@@ -219,9 +219,6 @@ describe('PlaylistInfoComponent', () => {
             useValue: xtreamPlaylist,
         });
         createComponent();
-        expect(component.playlistDetails.value.title).toBe('Old Xtream');
-        expect(component.isHydratingStalkerPlaylist()).toBe(false);
-        expect(playlistsService.getPlaylistById).not.toHaveBeenCalled();
 
         const updatedPlaylist = {
             ...metaBase,

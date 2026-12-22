@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import type {
     DbWorkerIncomingMessage,
     DbWorkerMessage,
-    DbWorkerRequestMessage,
 } from './database-worker.types';
 import { createParentPortHarness } from './worker-performance-cancellation.test-helpers';
 
@@ -52,10 +51,6 @@ describe('database worker French-only content', () => {
             './database.worker-connection',
             '../database/operations/phone-catalog.operations',
             '../database/operations/content.operations',
-            '../database/operations/tmdb-card-titles.operations',
-            '../database/operations/placeholder-playlists',
-            '../database/operations/french-audio-candidates.operations',
-            '../database/operations/sound-tracks.operations',
         ]) {
             jest.dontMock(mocked);
         }
@@ -184,78 +179,6 @@ describe('database worker French-only content', () => {
         );
     });
 
-    // 5-BASE-TRAVAUX-DE-FOND-A-PART: a worker of its own goes once it
-    // answered. The French names its searches would need are read for nothing,
-    // and the deletion of an « Imported Playlist » source would be cut short.
-    it('prepares no search and deletes no source for a question asked of a worker of its own', async () => {
-        const names = jest.fn();
-        const scanOnce = jest.fn();
-        jest.doMock(
-            '../database/operations/tmdb-card-titles.operations',
-            () => ({
-                ...jest.requireActual(
-                    '../database/operations/tmdb-card-titles.operations'
-                ),
-                readFrenchNamesOnce: names,
-            })
-        );
-        jest.doMock('../database/operations/placeholder-playlists', () => ({
-            createPlaceholderPlaylistCleanup: () => ({ scanOnce }),
-        }));
-        jest.doMock(
-            '../database/operations/french-audio-candidates.operations',
-            () => ({
-                ...jest.requireActual(
-                    '../database/operations/french-audio-candidates.operations'
-                ),
-                getFrenchAudioCandidates: async () => ['listened next'],
-            })
-        );
-        jest.doMock('../database/operations/sound-tracks.operations', () => ({
-            ...jest.requireActual(
-                '../database/operations/sound-tracks.operations'
-            ),
-            soundTracksToRead: () => ['read next'],
-        }));
-        jest.doMock('../database/operations/phone-catalog.operations', () => ({
-            ...jest.requireActual(
-                '../database/operations/phone-catalog.operations'
-            ),
-            getPhoneCatalogText: async () => ({ count: 0, parts: [] }),
-        }));
-        const { handle, port } = await startWorker({ frenchContentOnly: true });
-        const ask = async (
-            operation: DbWorkerRequestMessage['operation'],
-            payload: object
-        ) => {
-            await handle({
-                type: 'request',
-                requestId: operation,
-                operation,
-                payload,
-            });
-            return port.postMessage.mock.calls.at(-1)?.[0];
-        };
-
-        expect(await ask('DB_FRENCH_AUDIO_CANDIDATES', {})).toMatchObject({
-            success: true,
-            result: ['listened next'],
-        });
-        expect(
-            await ask('DB_SOUND_TRACKS_TO_READ', { limit: 30, except: [] })
-        ).toMatchObject({ success: true, result: ['read next'] });
-        expect(
-            await ask('DB_PHONE_CATALOG', { playlistId: 'pc-1', type: 'live' })
-        ).toMatchObject({ success: true, result: { count: 0 } });
-        expect(names).not.toHaveBeenCalled();
-        expect(scanOnce).not.toHaveBeenCalled();
-
-        // The app's worker, at its first request, as before.
-        await ask('DB_RELOAD_HEARD_FRENCH', {});
-        expect(names).toHaveBeenCalledTimes(1);
-        expect(scanOnce).toHaveBeenCalledTimes(1);
-    });
-
     // 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the PC's push asks the newest for the
     // phone with the rule forced (`frenchRule`), whatever the PC's box; the
     // PC's own Home asks without it, as before.
@@ -301,45 +224,5 @@ describe('database worker French-only content', () => {
         await ask('all', { kind: 'all', limit: 24, frenchRule: true });
         expect(pc).toHaveBeenLastCalledWith({}, 'all', 24, undefined);
         expect(phone).toHaveBeenCalledTimes(2);
-    });
-
-    // 5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5: any other answer is copied, as
-    // before; this one, 43 MB of films, is handed over.
-    it('answers the phone its catalog as text, its memory handed over', async () => {
-        const parts = [new Uint8Array(3), new Uint8Array(5)];
-        const read = jest
-            .fn()
-            .mockResolvedValue({ version: 'v', count: 1, parts });
-        jest.doMock('../database/operations/phone-catalog.operations', () => ({
-            ...jest.requireActual(
-                '../database/operations/phone-catalog.operations'
-            ),
-            getPhoneCatalogText: read,
-        }));
-        const { handle, port } = await startWorker({});
-        const ask = async (operation: DbWorkerRequestMessage['operation']) => {
-            port.postMessage.mockClear();
-            await handle({
-                type: 'request',
-                requestId: 'phone-1',
-                operation,
-                payload: { playlistId: 'pc-1', type: 'movie' },
-            });
-            return port.postMessage.mock.calls as unknown[][];
-        };
-
-        expect(await ask('DB_PHONE_CATALOG')).toEqual([
-            [
-                expect.objectContaining({
-                    success: true,
-                    result: { version: 'v', count: 1, parts },
-                }),
-                parts.map((part) => part.buffer),
-            ],
-        ]);
-        expect(read).toHaveBeenCalledWith({}, 'pc-1', 'movie');
-        expect(await ask('DB_RELOAD_HEARD_FRENCH')).toEqual([
-            [expect.objectContaining({ success: true, result: true })],
-        ]);
     });
 });

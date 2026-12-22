@@ -35,7 +35,9 @@ jest.mock('../app', () => ({
     default: { onMainWindowCreated: jest.fn() },
 }));
 jest.mock('../database/connection', () => ({
+    getDatabasePath: jest.fn(() => 'his/iptvnator.db'),
     initDatabase: jest.fn(),
+    isDatabaseFileCurrent: jest.fn(() => false),
 }));
 jest.mock('../events/database.events', () =>
     mockEvents('bootstrapDatabaseEvents')
@@ -80,6 +82,7 @@ jest.mock('../events/connectivity-guard.events', () => ({
 jest.mock('../services/debug-trace', () => ({ traceStartupPhase: jest.fn() }));
 jest.mock('../services/database-worker-client', () => ({
     databaseWorkerClient: {
+        loaded: jest.fn(async () => false),
         prewarm: jest.fn(),
         shutdown: jest.fn(),
     },
@@ -212,6 +215,80 @@ describe('deferred startup without automatic updates', () => {
         await deferred.finishStartupAfterFirstLoad();
         expect(databaseWorkerClient.prewarm).toHaveBeenCalledTimes(1);
         expect(initDatabase).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the base while the window loads, once the worker has loaded, only when its open is short (5-LANCEMENT-BASE-OUVERTE-PENDANT-LA-PAGE-F4)', async () => {
+        const deferred = require('./deferred-events');
+        const {
+            databaseWorkerClient,
+        } = require('../services/database-worker-client');
+        const {
+            initDatabase,
+            isDatabaseFileCurrent,
+        } = require('../database/connection');
+        const turn = () => new Promise((next) => setImmediate(next));
+
+        // Not before the worker's « ready »: the page still asks for its
+        // files, and this open holds the main process.
+        let ready!: (loaded: boolean) => void;
+        databaseWorkerClient.loaded.mockReturnValueOnce(
+            new Promise<boolean>((resolve) => (ready = resolve))
+        );
+        isDatabaseFileCurrent.mockReturnValueOnce(true);
+        deferred.bootstrapDeferredEvents();
+        await turn();
+        expect(initDatabase).not.toHaveBeenCalled();
+        ready(true);
+        await turn();
+        expect(isDatabaseFileCurrent).toHaveBeenCalledWith('his/iptvnator.db');
+        expect(initDatabase).toHaveBeenCalledTimes(1);
+
+        // A base to update, to check or to ask about: its open would keep
+        // the window hidden, so it waits for the page.
+        initDatabase.mockClear();
+        databaseWorkerClient.loaded.mockResolvedValueOnce(true);
+        isDatabaseFileCurrent.mockReturnValueOnce(false);
+        deferred.bootstrapDeferredEvents();
+        await turn();
+        expect(initDatabase).not.toHaveBeenCalled();
+        await deferred.finishStartupAfterFirstLoad();
+        expect(initDatabase).toHaveBeenCalledTimes(1);
+
+        // No worker: the base waits for the page too.
+        initDatabase.mockClear();
+        isDatabaseFileCurrent.mockClear();
+        deferred.bootstrapDeferredEvents();
+        await turn();
+        expect(isDatabaseFileCurrent).not.toHaveBeenCalled();
+        expect(initDatabase).not.toHaveBeenCalled();
+    });
+
+    it('an early open that fails says nothing: the one after the load opens again, and says why', async () => {
+        const deferred = require('./deferred-events');
+        const notice = require('../services/database-set-aside-notice');
+        const {
+            databaseWorkerClient,
+        } = require('../services/database-worker-client');
+        const {
+            initDatabase,
+            isDatabaseFileCurrent,
+        } = require('../database/connection');
+        const busy = Object.assign(new Error('database is locked'), {
+            code: 'SQLITE_BUSY',
+        });
+        databaseWorkerClient.loaded.mockResolvedValueOnce(true);
+        isDatabaseFileCurrent.mockReturnValueOnce(true);
+        initDatabase.mockRejectedValueOnce(busy);
+
+        // Jest fails this test by itself on a rejection left unhandled.
+        deferred.bootstrapDeferredEvents();
+        await new Promise((next) => setImmediate(next));
+        expect(initDatabase).toHaveBeenCalledTimes(1);
+        expect(notice.explainDatabaseNotKept).not.toHaveBeenCalled();
+
+        await deferred.finishStartupAfterFirstLoad();
+        expect(initDatabase).toHaveBeenCalledTimes(2);
+        expect(notice.announceDatabaseSetAside).toHaveBeenCalledTimes(1);
     });
 
     it('registers the audio relay, and stops its ffmpeg with the other services', () => {

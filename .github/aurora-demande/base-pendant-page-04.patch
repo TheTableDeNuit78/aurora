@@ -1,0 +1,11 @@
+diff --git a/libs/shared/database/src/lib/database-file-current.ts b/libs/shared/database/src/lib/database-file-current.ts
+--- a/libs/shared/database/src/lib/database-file-current.ts
++++ b/libs/shared/database/src/lib/database-file-current.ts
+@@ -28,7 +28,6 @@ const USER_VERSION_OFFSET = 60;
+  */
+ export function isDatabaseFileCurrent(filePath: string): boolean {
+     try {
+-        if (isDatabaseMarkedForCheck(filePath)) return false;
+         const journal = statSync(`${filePath}-wal`, { throwIfNoEntry: false });
+         if (journal && journal.size > 0) return false;
+         const header = readHeader(filePath);

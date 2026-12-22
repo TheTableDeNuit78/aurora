@@ -14,7 +14,6 @@ export * from './lib/download-queue-order.service';
 export * from './lib/download-speed-verdict';
 export * from './lib/playback-position-runtime-bridge.service';
 export * from './lib/playback-position.service';
-export * from './lib/tv-bar-gate';
 export * from './lib/tv-cast.service';
 // C329 a: the phone's sound, through the PC's relay.
 export * from './lib/hosted-audio-relay-bridge';
@@ -42,8 +41,6 @@ export * from './lib/xtream-pending-restore.service';
 // `@iptvnator/services/xtream-daily-refresh`, off the startup files; the
 // open Xtream stores join this set from the start, where it finds them.
 export * from './lib/xtream-open-catalogs';
-export * from './lib/place-after-cut.token';
-export * from './lib/note-playback-cut.token';
 // The new films and series an update brought, counted and said the same way
 // after the update alone and after « Préparer » (C322 A).
 export * from './lib/xtream-new-titles';

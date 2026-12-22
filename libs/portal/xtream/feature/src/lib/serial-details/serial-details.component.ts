@@ -51,7 +51,6 @@ import {
     TmdbEnrichedCastMember,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
-import { askPlaceAhead } from '../account-full/ask-place-ahead';
 import { createSheetFavoriteTeller } from '../vod-details/sheet-favorite-told';
 import { createSerialDetailRetry } from '../vod-details/vod-details-retry';
 import { watchDetailFailure } from '../detail-failure-watch';
@@ -236,10 +235,6 @@ export class SerialDetailsComponent implements OnDestroy {
 
     constructor() {
         this.playback.bind({ selectedItem: this.selectedItem });
-        askPlaceAhead({
-            playlist: this.xtreamStore.currentPlaylist,
-            startable: computed(() => !!this.quickStartAction()),
-        });
         this.similar.bind({
             selectedItem: this.selectedItem,
             leaveOut: this.creator.bind({ selectedItem: this.selectedItem }),

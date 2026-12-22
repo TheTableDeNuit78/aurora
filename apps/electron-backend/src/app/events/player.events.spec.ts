@@ -8,16 +8,8 @@ jest.mock('../services/playback-keep-awake.service', () => ({
     setPlaybackKeepAwake: jest.fn(),
 }));
 
-jest.mock('@iptvnator/shared/database', () => ({
-    keepPlaybackCut: jest.fn(),
-}));
-
 import { ipcMain } from 'electron';
-import { keepPlaybackCut } from '@iptvnator/shared/database';
-import {
-    PLAYBACK_NOTE_CUT,
-    PLAYBACK_SET_KEEP_AWAKE,
-} from '@iptvnator/shared/interfaces';
+import { PLAYBACK_SET_KEEP_AWAKE } from '@iptvnator/shared/interfaces';
 import { setPlaybackKeepAwake } from '../services/playback-keep-awake.service';
 import PlayerEvents from './player.events';
 
@@ -41,11 +33,8 @@ describe('player.events', () => {
         (setPlaybackKeepAwake as jest.Mock).mockClear();
     });
 
-    it('registers the keep-awake and the cut commands alone: no MPV or VLC command is left (3R-LECTEURS-P18F-2-3)', () => {
-        expect(registered).toEqual([
-            PLAYBACK_SET_KEEP_AWAKE,
-            PLAYBACK_NOTE_CUT,
-        ]);
+    it('registers the keep-awake command alone: no MPV or VLC command is left (3R-LECTEURS-P18F-2-3)', () => {
+        expect(registered).toEqual([PLAYBACK_SET_KEEP_AWAKE]);
         for (const gone of [
             'GET_EXTERNAL_PLAYER_AVAILABILITY',
             'OPEN_MPV_PLAYER',
@@ -76,11 +65,5 @@ describe('player.events', () => {
             [sender, false],
             [sender, false],
         ]);
-    });
-
-    it('hands a cut film over to be kept (C647 B)', () => {
-        const cut = { positionSeconds: 2918, end: 'full' };
-        handlerFor(PLAYBACK_NOTE_CUT)({}, cut);
-        expect(keepPlaybackCut).toHaveBeenCalledWith(cut);
     });
 });
