@@ -1919,7 +1919,6 @@
             "APP_CLOSED": "The app was closed during this download. Try again.",
             "REFUSED": "Your provider refuses this download for now. Try again in a moment.",
             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
-            "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
