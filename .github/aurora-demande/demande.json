@@ -1,149 +1,58 @@
 {
- "source": "955fe2fcfc7487ba8cf519232ba1ec53c24d8be6",
+ "source": "3f79000c623087c0de8c65c6d9b50ce5427c10e9",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
    "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/dialog-accessibility.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
-   "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "rp1-8",
-   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
-   "sorte": "web",
+   "id": "rp1-0",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "3O-CHASSE-WEB-XTREAM-F4 : la liste mesurée pendant le fondu de sa saison, 3 s, sans l'attendre",
+   "nom": "history-clear, l'effacement : l'app ne demande plus l'écriture de l'archive avant de vider l'historique",
    "lieu": {
-    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
-    "de": 822,
-    "a": 873
+    "fichier": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+    "de": 188,
+    "a": 196
    }
   },
   {
-   "id": "rp1-9",
-   "e2e": "apps/web-e2e/src/dialog-accessibility.e2e.ts",
-   "sorte": "web",
+   "id": "rp1-1",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "3R-E2E-DIALOG-ACCESSIBILITY-INSTABLE-F2 : la touche « baisser le son » ne fait plus rien",
+   "nom": "recovery-ack, l'accusé : l'app ne demande plus l'écriture de l'archive résolue avant d'effacer le journal",
    "lieu": {
-    "fichier": "apps/web-e2e/src/dialog-accessibility.e2e.ts",
-    "de": 138,
-    "a": 192
-   }
-  },
-  {
-   "id": "rp2-3",
-   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "xtream, l'en-tête des saisons : son texte à 40 px des épisodes au lieu de 24",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
-    "de": 822,
-    "a": 873
-   }
-  },
-  {
-   "id": "rp2-4",
-   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "xtream, la série vue : elle ne marque que la saison choisie",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
-    "de": 873,
-    "a": 932
-   }
-  },
-  {
-   "id": "rp2-16",
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "stalker, le guide redemandé à chaque chaîne",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
-    "de": 721,
-    "a": 725
-   }
-  },
-  {
-   "id": "rp2-19",
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "stalker, le guide refusé : un message d'erreur s'affiche",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
-    "de": 737,
-    "a": 768
-   }
-  },
-  {
-   "id": "rp2-22",
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "stalker, le favori : l'épisode sorti depuis n'arrive pas",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
-    "de": 905,
-    "a": 951
+    "fichier": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
+    "de": 193,
+    "a": 213
    }
   }
  ],
  "tours": [
   {
-   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 124,
+   "ligne": 18,
    "fois": 20,
    "workers": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 38,
-   "fois": 20,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 689,
-   "fois": 20,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/dialog-accessibility.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 138,
+   "ligne": 17,
    "fois": 20,
    "workers": 2
   }

@@ -306,7 +306,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         playChannel();
         fixture.detectChanges();
 
-        const header = query('.sidebar > .sidebar-header');
+        const header = query('.sidebar .sidebar-header');
         expect(header?.nextElementSibling?.tagName.toLowerCase()).toBe(
             'app-live-list-search'
         );

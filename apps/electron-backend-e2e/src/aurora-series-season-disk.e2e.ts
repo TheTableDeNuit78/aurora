@@ -344,11 +344,11 @@ async function closeSnack(page: Page): Promise<void> {
 const slashes = (path: string) => path.replace(/\\/g, '/').replace(/\/+$/, '');
 
 test.describe('Series sheet « ⬇ Télécharger ▾ »: the season on the disk (C262)', () => {
-    test('@downloads @xtream @electron « Supprimer la saison du disque » asks once for the whole season, then every file goes to the recycle bin and the group leaves the menu', async ({
+    test('@downloads @xtream @electron « Supprimer la saison du disque » asks once for the whole season, then every file goes to the recycle bin and the group leaves the menu; « Retélécharger la saison » bins each old file and queues each episode again, once', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(240_000);
+        test.setTimeout(300_000);
         await resetMockServers(request, ['xtream']);
         const seriesFixture = await fetchXtreamSeriesFixture(
             request,
@@ -364,202 +364,191 @@ test.describe('Series sheet « ⬇ Télécharger ▾ »: the season on the disk 
         try {
             const playlistId = await getPlaylistId(page);
 
-            // Nothing on the disk yet: the season's download row, no disk
-            // group.
-            await openMenu(page);
-            await expect(menuRow(page, 'download-season')).toBeVisible();
-            await expect(menuRow(page, 'season-remove-from-disk')).toHaveCount(
-                0
-            );
-            await expect(menuRow(page, 'season-redownload')).toHaveCount(0);
-            await page.keyboard.press('Escape');
+            await test.step('« Supprimer la saison du disque » asks once for the whole season, then every file goes to the recycle bin and the group leaves the menu', async () => {
+                // Nothing on the disk yet: the season's download row, no disk
+                // group.
+                await openMenu(page);
+                await expect(menuRow(page, 'download-season')).toBeVisible();
+                await expect(
+                    menuRow(page, 'season-remove-from-disk')
+                ).toHaveCount(0);
+                await expect(menuRow(page, 'season-redownload')).toHaveCount(0);
+                await page.keyboard.press('Escape');
 
-            await downloadSeason(
-                page,
-                playlistId,
-                folder,
-                servers,
-                seriesTitle
-            );
-            const files = await finished(page, playlistId);
-            for (const file of files) {
-                expect(file.filePath.startsWith(folder)).toBe(true);
-            }
-            const paths = files.map((file) => file.filePath).sort();
-            expect(new Set(paths).size).toBe(EPISODE_IDS.length);
+                await downloadSeason(
+                    page,
+                    playlistId,
+                    folder,
+                    servers,
+                    seriesTitle
+                );
+                const files = await finished(page, playlistId);
+                for (const file of files) {
+                    expect(file.filePath.startsWith(folder)).toBe(true);
+                }
+                const paths = files.map((file) => file.filePath).sort();
+                expect(new Set(paths).size).toBe(EPISODE_IDS.length);
 
-            // The 2nd group, its count the season's files on the disk, the
-            // removal in the danger colour.
-            await openMenu(page);
-            const remove = menuRow(page, 'season-remove-from-disk');
-            const again = menuRow(page, 'season-redownload');
-            await expect(again).toHaveText(
-                new RegExp(
-                    `Download the season again \\(${EPISODE_IDS.length}\\)`
-                )
-            );
-            await expect(remove).toHaveText(
-                new RegExp(
-                    `Delete the season from disk \\(${EPISODE_IDS.length}\\)`
-                )
-            );
-            const colour = await remove.evaluate((element) => {
-                const probe = document.createElement('span');
-                probe.style.color = 'var(--app-danger-text)';
-                element.appendChild(probe);
-                const danger = getComputedStyle(probe).color;
-                probe.remove();
-                return { row: getComputedStyle(element).color, danger };
+                // The 2nd group, its count the season's files on the disk, the
+                // removal in the danger colour.
+                await openMenu(page);
+                const remove = menuRow(page, 'season-remove-from-disk');
+                const again = menuRow(page, 'season-redownload');
+                await expect(again).toHaveText(
+                    new RegExp(
+                        `Download the season again \\(${EPISODE_IDS.length}\\)`
+                    )
+                );
+                await expect(remove).toHaveText(
+                    new RegExp(
+                        `Delete the season from disk \\(${EPISODE_IDS.length}\\)`
+                    )
+                );
+                const colour = await remove.evaluate((element) => {
+                    const probe = document.createElement('span');
+                    probe.style.color = 'var(--app-danger-text)';
+                    element.appendChild(probe);
+                    const danger = getComputedStyle(probe).color;
+                    probe.remove();
+                    return { row: getComputedStyle(element).color, danger };
+                });
+                expect(colour.row).toBe(colour.danger);
+
+                // ONE dialog for the whole season, its title the season and its
+                // count, its path a folder that holds every file. Cancel touches
+                // nothing.
+                await watchDialogs(page);
+                await remove.click();
+                const box = dialogBox(page);
+                await expect(box).toContainText(
+                    `Delete “Season ${SEASON} · ${EPISODE_IDS.length} episodes” from the disk?`
+                );
+                const shownPath = box.getByTestId('disk-removal-path');
+                await expect(shownPath).toContainText('e2e-season-rm');
+                const shown = slashes(
+                    (await shownPath.textContent())?.trim() ?? ''
+                );
+                for (const path of paths) {
+                    expect(slashes(path).startsWith(`${shown}/`)).toBe(true);
+                }
+                await expect(
+                    box.getByTestId('disk-removal-cancel')
+                ).toBeFocused();
+                await box.getByTestId('disk-removal-cancel').click();
+                await expect(box).toHaveCount(0);
+                expect(await dialogsOpened(page)).toBe(1);
+                for (const path of paths) {
+                    expect(existsSync(path)).toBe(true);
+                }
+                expect(await binTaken(app)).toEqual([]);
+                expect(await episodeRows(page, playlistId)).toHaveLength(
+                    EPISODE_IDS.length
+                );
+
+                // The bin: every file of the season, after ONE answer and in ONE
+                // message.
+                await watchDialogs(page);
+                await openMenu(page);
+                await menuRow(page, 'season-remove-from-disk').click();
+                await expect(box).toHaveCount(1);
+                await box.getByTestId('disk-removal-trash').click();
+                await expect(snack(page)).toContainText(
+                    `${EPISODE_IDS.length} episode(s) in the recycle bin`
+                );
+                await expect(box).toHaveCount(0);
+                expect(await dialogsOpened(page)).toBe(1);
+                for (const path of paths) {
+                    expect(existsSync(path)).toBe(false);
+                }
+                expect(await binTaken(app)).toEqual(paths);
+                expect(readdirSync(bin)).toHaveLength(EPISODE_IDS.length);
+                await expect
+                    .poll(
+                        async () => (await episodeRows(page, playlistId)).length
+                    )
+                    .toBe(0);
+                await closeSnack(page);
+
+                // Nothing of the season left on the disk: the group is gone, the
+                // season's download row stays.
+                await openMenu(page);
+                await expect(menuRow(page, 'download-season')).toBeVisible();
+                await expect(
+                    menuRow(page, 'season-remove-from-disk')
+                ).toHaveCount(0);
+                await expect(menuRow(page, 'season-redownload')).toHaveCount(0);
+                await page.keyboard.press('Escape');
+                expect(await dialogsOpened(page)).toBe(1);
             });
-            expect(colour.row).toBe(colour.danger);
 
-            // ONE dialog for the whole season, its title the season and its
-            // count, its path a folder that holds every file. Cancel touches
-            // nothing.
-            await watchDialogs(page);
-            await remove.click();
-            const box = dialogBox(page);
-            await expect(box).toContainText(
-                `Delete “Season ${SEASON} · ${EPISODE_IDS.length} episodes” from the disk?`
-            );
-            const shownPath = box.getByTestId('disk-removal-path');
-            await expect(shownPath).toContainText('e2e-season-rm');
-            const shown = slashes(
-                (await shownPath.textContent())?.trim() ?? ''
-            );
-            for (const path of paths) {
-                expect(slashes(path).startsWith(`${shown}/`)).toBe(true);
-            }
-            await expect(box.getByTestId('disk-removal-cancel')).toBeFocused();
-            await box.getByTestId('disk-removal-cancel').click();
-            await expect(box).toHaveCount(0);
-            expect(await dialogsOpened(page)).toBe(1);
-            for (const path of paths) {
-                expect(existsSync(path)).toBe(true);
-            }
-            expect(await binTaken(app)).toEqual([]);
-            expect(await episodeRows(page, playlistId)).toHaveLength(
-                EPISODE_IDS.length
-            );
+            await test.step('« Retélécharger la saison » puts every old file in the recycle bin and queues each episode again, once', async () => {
+                await closeSnack(page);
+                const binned = await binTaken(app);
+                await downloadSeason(
+                    page,
+                    playlistId,
+                    folder,
+                    servers,
+                    seriesTitle
+                );
+                const before = await finished(page, playlistId);
+                const oldPaths = before.map((file) => file.filePath);
+                const inBin = [...binned, ...oldPaths].sort();
 
-            // The bin: every file of the season, after ONE answer and in ONE
-            // message.
-            await watchDialogs(page);
-            await openMenu(page);
-            await menuRow(page, 'season-remove-from-disk').click();
-            await expect(box).toHaveCount(1);
-            await box.getByTestId('disk-removal-trash').click();
-            await expect(snack(page)).toContainText(
-                `${EPISODE_IDS.length} episode(s) in the recycle bin`
-            );
-            await expect(box).toHaveCount(0);
-            expect(await dialogsOpened(page)).toBe(1);
-            for (const path of paths) {
-                expect(existsSync(path)).toBe(false);
-            }
-            expect(await binTaken(app)).toEqual(paths);
-            expect(readdirSync(bin)).toHaveLength(EPISODE_IDS.length);
-            await expect
-                .poll(async () => (await episodeRows(page, playlistId)).length)
-                .toBe(0);
-            await closeSnack(page);
+                await openMenu(page);
+                const again = menuRow(page, 'season-redownload');
+                await expect(again).toHaveText(
+                    new RegExp(
+                        `Download the season again \\(${EPISODE_IDS.length}\\)`
+                    )
+                );
+                await again.hover();
+                await expect(page.locator('.mat-mdc-tooltip')).toContainText(
+                    'Moves the season files to the recycle bin, then downloads its episodes again',
+                    { timeout: 5_000 }
+                );
 
-            // Nothing of the season left on the disk: the group is gone, the
-            // season's download row stays.
-            await openMenu(page);
-            await expect(menuRow(page, 'download-season')).toBeVisible();
-            await expect(menuRow(page, 'season-remove-from-disk')).toHaveCount(
-                0
-            );
-            await expect(menuRow(page, 'season-redownload')).toHaveCount(0);
-            await page.keyboard.press('Escape');
-            expect(await dialogsOpened(page)).toBe(1);
-        } finally {
-            await closeElectronApp(app);
-            await Promise.all(servers.map((server) => server.close()));
-        }
-    });
+                // No dialog: straight to the queue, in ONE message.
+                await watchDialogs(page);
+                await again.click();
+                await expect(snack(page)).toContainText(
+                    `${EPISODE_IDS.length} episode(s) queued again, their old file in the recycle bin`
+                );
+                await expect(dialogBox(page)).toHaveCount(0);
+                expect(await dialogsOpened(page)).toBe(0);
+                await expect.poll(() => binTaken(app)).toEqual(inBin);
 
-    test('@downloads @xtream @electron « Retélécharger la saison » puts every old file in the recycle bin and queues each episode again, once', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(240_000);
-        await resetMockServers(request, ['xtream']);
-        const seriesFixture = await fetchXtreamSeriesFixture(
-            request,
-            credentials
-        );
-        const seriesTitle = readFirstSeriesTitle(seriesFixture);
-        const servers = await mediaServers('R');
-        const { app, page, folder, bin } = await prepare(
-            dataDir,
-            'season-again',
-            seriesFixture
-        );
-        try {
-            const playlistId = await getPlaylistId(page);
-            await downloadSeason(
-                page,
-                playlistId,
-                folder,
-                servers,
-                seriesTitle
-            );
-            const before = await finished(page, playlistId);
-            const oldPaths = before.map((file) => file.filePath).sort();
+                // The same rows come back finished, each file on the disk again;
+                // no row more.
+                const after = await finished(page, playlistId);
+                expect(after.map((file) => file.id)).toEqual(
+                    before.map((file) => file.id)
+                );
+                // A late second queueing would add a row or trash a file again:
+                // the queue is read again after a while.
+                await new Promise((resolve) => setTimeout(resolve, 1_500));
+                const settledRows = await episodeRows(page, playlistId);
+                expect(settledRows.map((row) => row.xtreamId)).toEqual([
+                    ...EPISODE_IDS,
+                ]);
+                expect(settledRows.map((row) => row.status)).toEqual(
+                    EPISODE_IDS.map(() => 'completed')
+                );
+                await expect.poll(() => binTaken(app)).toEqual(inBin);
+                expect(readdirSync(bin)).toHaveLength(inBin.length);
+                await closeSnack(page);
 
-            await openMenu(page);
-            const again = menuRow(page, 'season-redownload');
-            await expect(again).toHaveText(
-                new RegExp(
-                    `Download the season again \\(${EPISODE_IDS.length}\\)`
-                )
-            );
-            await again.hover();
-            await expect(page.locator('.mat-mdc-tooltip')).toContainText(
-                'Moves the season files to the recycle bin, then downloads its episodes again',
-                { timeout: 5_000 }
-            );
-
-            // No dialog: straight to the queue, in ONE message.
-            await watchDialogs(page);
-            await again.click();
-            await expect(snack(page)).toContainText(
-                `${EPISODE_IDS.length} episode(s) queued again, their old file in the recycle bin`
-            );
-            await expect(dialogBox(page)).toHaveCount(0);
-            expect(await dialogsOpened(page)).toBe(0);
-            expect(await binTaken(app)).toEqual(oldPaths);
-
-            // The same rows come back finished, each file on the disk again;
-            // no row more.
-            const after = await finished(page, playlistId);
-            expect(after.map((file) => file.id)).toEqual(
-                before.map((file) => file.id)
-            );
-            // A late second queueing would add a row or trash a file again:
-            // the queue is read again after a while.
-            await new Promise((resolve) => setTimeout(resolve, 1_500));
-            const settledRows = await episodeRows(page, playlistId);
-            expect(settledRows.map((row) => row.xtreamId)).toEqual([
-                ...EPISODE_IDS,
-            ]);
-            expect(settledRows.map((row) => row.status)).toEqual(
-                EPISODE_IDS.map(() => 'completed')
-            );
-            expect(await binTaken(app)).toEqual(oldPaths);
-            expect(readdirSync(bin)).toHaveLength(EPISODE_IDS.length);
-            await closeSnack(page);
-
-            // On the disk again: the group is back, with its count.
-            await openMenu(page);
-            await expect(menuRow(page, 'season-remove-from-disk')).toHaveText(
-                new RegExp(
-                    `Delete the season from disk \\(${EPISODE_IDS.length}\\)`
-                )
-            );
-            await page.keyboard.press('Escape');
+                // On the disk again: the group is back, with its count.
+                await openMenu(page);
+                await expect(
+                    menuRow(page, 'season-remove-from-disk')
+                ).toHaveText(
+                    new RegExp(
+                        `Delete the season from disk \\(${EPISODE_IDS.length}\\)`
+                    )
+                );
+                await page.keyboard.press('Escape');
+            });
         } finally {
             await closeElectronApp(app);
             await Promise.all(servers.map((server) => server.close()));

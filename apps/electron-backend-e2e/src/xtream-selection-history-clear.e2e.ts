@@ -11,6 +11,7 @@ import {
     waitForSourceRowIdle,
 } from './electron-test-fixtures';
 import { terminateElectronProcess } from './electron-process-termination';
+import { waitForLocalStorageOnDisk } from './support/local-storage-on-disk';
 import { recordCatalogRequests } from './xtream-selection.e2e-support';
 
 for (const scope of ['source', 'global'] as const)
@@ -96,8 +97,8 @@ for (const scope of ['source', 'global'] as const)
                     id
                 )
             ).toBeNull();
-            // Persist the settled archive first, then stop immediately after
-            // the user's native clear commits, before its UI reply is delivered.
+            // Persist the settled archive first, then stop as soon as the clear
+            // the app flushed is on disk, before its UI reply is delivered.
             await app.electronApp.evaluate(
                 ({ BrowserWindow, ipcMain }, scope) => {
                     BrowserWindow.getAllWindows()[0].webContents.session.flushStorageData();
@@ -133,13 +134,18 @@ for (const scope of ['source', 'global'] as const)
             // DatabaseService's source/global clear updates dormant history
             // before invoking this bridge (covered by its service units).
             // Exercise that native durability boundary without an active journal.
+            const revision = `cleared-${scope}-history`;
             await page.evaluate(
-                ({ id, scope }) => {
+                ({ id, scope, revision }) => {
                     const key = `xtream-catalog-restore-${id}`;
                     const state = JSON.parse(localStorage.getItem(key)!);
                     localStorage.setItem(
                         key,
-                        JSON.stringify({ ...state, recentlyViewed: [] })
+                        JSON.stringify({
+                            ...state,
+                            revision,
+                            recentlyViewed: [],
+                        })
                     );
                     const clear =
                         scope === 'source'
@@ -147,7 +153,7 @@ for (const scope of ['source', 'global'] as const)
                             : window.electron.dbClearRecentlyViewed();
                     void clear.catch(() => undefined);
                 },
-                { id, scope }
+                { id, scope, revision }
             );
             await expect
                 .poll(() =>
@@ -169,6 +175,7 @@ for (const scope of ['source', 'global'] as const)
                 id
             );
             expect(current.recentlyViewed).toEqual([]);
+            await waitForLocalStorageOnDisk(dataDir, revision);
             const child = app.electronApp.process();
             const exited = new Promise<void>((resolve) =>
                 child.once('exit', () => resolve())

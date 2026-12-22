@@ -200,25 +200,12 @@ test.describe('@telephone « Français seul » au téléphone', () => {
     // « Préparation de la bibliothèque » (app-startup-status). Seul, 16,6 s
     // pour 5 ; sous la charge d'un passage, 30 s n'ont pas suffi
     // (3R-E2E-AURORA-TELEPHONE-LANGUE-INSTABLE-F1).
-    test('Films : coché, seul le français ; décoché, tout revient', async ({
+    test('Films et Séries : coché, seul le français ; décoché, tout revient ; recoché, seul le français', async ({
         page,
     }) => {
         test.setTimeout(90_000);
         await ouvrirFilms(page, LANGUES);
         await seulementLeFrancais(page);
-
-        await francaisSeul(page, false);
-        await toutRevient(page);
-
-        await francaisSeul(page, true);
-        await seulementLeFrancais(page);
-    });
-
-    test('Séries : coché, seul le français ; décoché, tout revient', async ({
-        page,
-    }) => {
-        test.setTimeout(90_000);
-        await ouvrirFilms(page, LANGUES);
         await page.getByTestId('bottom-tab-series').tap();
         await expect(page).toHaveURL(/\/series/);
         await seulementLeFrancais(page);
@@ -226,6 +213,12 @@ test.describe('@telephone « Français seul » au téléphone', () => {
         await francaisSeul(page, false);
         await expect(page).toHaveURL(/\/series/);
         await toutRevient(page);
+        await page.getByTestId('bottom-tab-movies').tap();
+        await expect(page).toHaveURL(/\/vod/);
+        await toutRevient(page);
+
+        await francaisSeul(page, true);
+        await seulementLeFrancais(page);
     });
 
     test('une catégorie d’une autre langue quitte les pastilles, et revient décoché', async ({

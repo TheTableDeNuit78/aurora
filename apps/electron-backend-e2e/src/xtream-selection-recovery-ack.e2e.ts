@@ -11,6 +11,7 @@ import {
 } from './electron-test-fixtures';
 import { enterAccountFirstSection } from './support/open-active-account';
 import { terminateElectronProcess } from './electron-process-termination';
+import { waitForLocalStorageOnDisk } from './support/local-storage-on-disk';
 import { recordCatalogRequests } from './xtream-selection.e2e-support';
 
 test('crash after recovery acknowledgment cannot resurrect removed dormant history', async ({
@@ -168,6 +169,9 @@ test('crash after recovery acknowledgment cannot resurrect removed dormant histo
                 (row: { contentType: string }) => row.contentType
             )
         ).toEqual(['series']);
+        // The app's own mark on the archive it flushed before acknowledging.
+        expect(current.revision).toEqual(expect.any(String));
+        await waitForLocalStorageOnDisk(dataDir, current.revision);
         const child = app.electronApp.process();
         const exited = new Promise<void>((resolve) =>
             child.once('exit', () => resolve())

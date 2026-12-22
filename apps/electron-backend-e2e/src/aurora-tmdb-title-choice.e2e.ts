@@ -43,16 +43,19 @@ function gridTitles(page: Page) {
     return page.locator('.category-content-layout mat-card .title');
 }
 
-test('@electron @tmdb @tmdb-match C204 d: a sheet choice renames its card at once, and says it holds for every copy', async ({
+test('@electron @tmdb @tmdb-match C204 d: a sheet choice renames its card at once, and says it holds for every copy; each row shown says who made it, asked for the rows shown only', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     await resetMockServers(request, ['xtream']);
     const fixture = await fetchXtreamVodFixture(request);
     const title = getXtreamTitle(fixture.items[0]);
     const providerName = title.split(':')[0];
     expect(fold(providerName)).not.toContain(fold(FOUND_NAME));
+    // A page of namesakes, as TMDB answers a common title: 20 rows.
+    const ids = Array.from({ length: 20 }, (_, index) => 5000 + index);
+    const credits: number[] = [];
 
     const app = await launchElectronApp(dataDir, {
         env: { AURORA_TMDB_CARD_TITLES_START_MS: '0' },
@@ -61,9 +64,35 @@ test('@electron @tmdb @tmdb-match C204 d: a sheet choice renames its card at onc
         const page = app.mainWindow;
         await page.route('https://api.themoviedb.org/**', (route) => {
             const url = new URL(route.request().url());
+            const made = Number(
+                url.pathname.match(/\/movie\/(\d+)\/credits$/)?.[1]
+            );
+            if (ids.includes(made)) {
+                credits.push(made);
+                return route.fulfill({
+                    json: {
+                        crew: [
+                            { job: 'Director', name: `Director ${made}` },
+                            { job: 'Writer', name: 'Some Writer' },
+                        ],
+                    },
+                });
+            }
             if (url.pathname.includes('/search/')) {
                 const query = fold(url.searchParams.get('query') ?? '');
                 const isMovie = url.pathname.endsWith('/search/movie');
+                if (query.includes('namesake')) {
+                    return route.fulfill({
+                        json: {
+                            results: ids.map((id, index) => ({
+                                id,
+                                title: 'Synthetic Namesake',
+                                original_title: 'Synthetic Namesake',
+                                release_date: `${1990 + index}-01-01`,
+                            })),
+                        },
+                    });
+                }
                 return route.fulfill({
                     json: {
                         results: !isMovie
@@ -182,90 +211,12 @@ test('@electron @tmdb @tmdb-match C204 d: a sheet choice renames its card at onc
         );
         await expect(card(FOUND_NAME)).toHaveCount(1, { timeout: 20_000 });
         await expect(card(CHOSEN_NAME)).toHaveCount(0);
-    } finally {
-        await closeElectronApp(app);
-    }
-});
 
-/**
- * C204 d (Hugo, C260 1: « les homonymes avec leur affiche, leur année ET leur
- * réalisateur »): each row of the correction says who made it, asked for the
- * rows shown only — a page of 20 namesakes asks no 20 credits at once.
- */
-test('@electron @tmdb @tmdb-match C204 d: each row shown says who made it, asked for the rows shown only', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(150_000);
-    await resetMockServers(request, ['xtream']);
-    const fixture = await fetchXtreamVodFixture(request);
-    const title = getXtreamTitle(fixture.items[0]);
-    // A page of namesakes, as TMDB answers a common title: 20 rows.
-    const ids = Array.from({ length: 20 }, (_, index) => 5000 + index);
-    const credits: number[] = [];
-    const app = await launchElectronApp(dataDir);
-    try {
-        const page = app.mainWindow;
-        await page.route('https://api.themoviedb.org/**', (route) => {
-            const url = new URL(route.request().url());
-            const made = url.pathname.match(/\/movie\/(\d+)\/credits$/);
-            if (made) {
-                credits.push(Number(made[1]));
-                return route.fulfill({
-                    json: {
-                        crew: [
-                            { job: 'Director', name: `Director ${made[1]}` },
-                            { job: 'Writer', name: 'Some Writer' },
-                        ],
-                    },
-                });
-            }
-            if (url.pathname.includes('/search/')) {
-                const query = fold(url.searchParams.get('query') ?? '');
-                return route.fulfill({
-                    json: {
-                        results: query.includes('namesake')
-                            ? ids.map((id, index) => ({
-                                  id,
-                                  title: 'Synthetic Namesake',
-                                  original_title: 'Synthetic Namesake',
-                                  release_date: `${1990 + index}-01-01`,
-                              }))
-                            : [],
-                    },
-                });
-            }
-            return route.fulfill({
-                json: {
-                    id: 1,
-                    title,
-                    original_title: title,
-                    overview: 'Synthetic description.',
-                    credits: { cast: [], crew: [] },
-                },
-            });
-        });
-        await addXtreamPortal(page, {
-            username: 'minimal',
-            password: 'minimal',
-        });
-        await waitForXtreamWorkspaceReady(page);
-        await openSettings(page);
-        await openSettingsSection(page, 'tmdb');
-        await setSwitch(
-            page.getByTestId('tmdb-enabled').getByRole('switch'),
-            true
-        );
-        await page.getByTestId('tmdb-api-key').fill('fictional-e2e-key');
-        await saveSettings(page);
-        await page.goBack();
-        await expect(page).toHaveURL(/\/workspace\/xtreams\//);
-        await openWorkspaceSection(page, 'Movies');
-        await clickCategoryByNameExact(page, fixture.categoryName);
-        await gridTitles(page)
-            .filter({ hasText: title.split(':')[0] })
-            .first()
-            .click();
+        // C204 d (Hugo, C260 1: « les homonymes avec leur affiche, leur
+        // année ET leur réalisateur »): each row of the correction says who
+        // made it, asked for the rows shown only — a page of 20 namesakes
+        // asks no 20 credits at once.
+        await card(FOUND_NAME).click();
         await page.locator('[data-testid="vod-more-menu"]').click();
         await page.getByTestId('tmdb-match-menu').click();
         const dialog = page.getByRole('dialog');
@@ -273,7 +224,7 @@ test('@electron @tmdb @tmdb-match C204 d: each row shown says who made it, asked
         const rows = dialog.locator('.match-result');
         await expect(rows).toHaveCount(20);
         await expect(rows.first()).toContainText(
-            `Directed by Director ${ids[0]}`
+            `Réalisation : Director ${ids[0]}`
         );
         // The measure: how many rows the dialog shows at once, its own
         // scrolling and the window both clipping.
@@ -312,14 +263,14 @@ test('@electron @tmdb @tmdb-match C204 d: each row shown says who made it, asked
         // Scrolled to the last: it is asked then, and says who made it.
         await rows.last().scrollIntoViewIfNeeded();
         await expect(rows.last()).toContainText(
-            `Directed by Director ${ids[19]}`
+            `Réalisation : Director ${ids[19]}`
         );
         expect(credits).toContain(ids[19]);
         // Typed again: the names come back, nothing is asked twice.
         await dialog.locator('.match-search input').fill('Synthetic Namesakes');
         await expect(rows).toHaveCount(20);
         await expect(rows.first()).toContainText(
-            `Directed by Director ${ids[0]}`
+            `Réalisation : Director ${ids[0]}`
         );
         expect(credits).toHaveLength(new Set(credits).size);
     } finally {
