@@ -1,13 +1,13 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
-index 21c4676e2..465bffbb3 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
-@@ -107,7 +107,7 @@ export function setupCollectionViewStateSync(options: {
-                     window.history.state
-                 );
-                 sessionStorage.removeItem(COLLECTION_RELOAD_STATE_KEY);
--                if (collectionViewState) {
-+                if (collectionViewState && !window.location.href.includes('global-recent')) {
-                     sessionStorage.setItem(
-                         COLLECTION_RELOAD_STATE_KEY,
-                         JSON.stringify({
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days-phone.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days-phone.scss
+index a35919f26..e97876d46 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days-phone.scss
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days-phone.scss
+@@ -18,7 +18,7 @@ $progress: var(--app-offline-color, #4ea8f5);
+ // The screen's ground, inside each day's ring (the mock's `--fond`).
+ $ground: var(--app-shell-bg, #0b0b11);
+ // The day's title: 15 px on the mock's 1.35 lines (`appareils.css:76`).
+-$day-font: 15px;
++$day-font: 16px;
+ $day-line: 1.35;
+ 
+ @media (hover: none) and (pointer: coarse) and (max-width: 699px) {

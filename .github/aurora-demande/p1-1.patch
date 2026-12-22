@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
+index 1a5816b0b..0fff7531e 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
+@@ -382,7 +382,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
+     }
+ 
+     async onRemoveItem(item: UnifiedCollectionItem): Promise<void> {
+-        await this.data.removeItem(this.mode(), item);
++        await Promise.resolve(item);
+     }
+ 
+     async onFavoriteToggled(item: UnifiedCollectionItem): Promise<void> {

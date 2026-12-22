@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss
+index fe42f4fb2..715ab12bd 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss
+@@ -126,7 +126,7 @@
+     // the page's whole height: the content under them, basis 0, was left 0px
+     // tall and every card, row and the empty screen cut away.
+     .fav-pills {
+-        flex: none;
++        flex: 1 1 100%;
+         box-sizing: border-box;
+         width: auto;
+         max-width: none;

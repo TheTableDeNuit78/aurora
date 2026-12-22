@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss
+index 88bbd7d50..a478c0d7d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss
+@@ -33,7 +33,7 @@
+         margin-top: 12px;
+         padding: 16px;
+         border: 1px solid var(--app-separator);
+-        border-radius: 22px;
++        border-radius: 20px;
+         background: var(--app-widget-bg);
+     }
+ 

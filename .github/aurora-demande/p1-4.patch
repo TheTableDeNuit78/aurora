@@ -1,13 +1,12 @@
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts b/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
-index 81346a5c7..1d71f2cbb 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
-@@ -97,7 +97,7 @@ export function injectXtreamDetailNavigation(
-                                     parent[2],
-                                     contentType
-                                 ));
--                            categoryId = item?.category_id;
-+                            categoryId = routeItem ? routeItem.category_id : item && route.snapshot.params['categoryId'];
-                         } catch {
-                             // An unavailable row still has a safe catalog root.
-                         }
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss
+index fe42f4fb2..2bc936931 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss
+@@ -200,6 +200,7 @@
+     }
+ 
+     .fav-empty__title {
++        visibility: hidden;
+         margin: 12px 32px 0;
+         font-size: 20px;
+         font-weight: 700;

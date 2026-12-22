@@ -1,0 +1,15 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/search-layout/search-layout-phone.scss b/libs/portal/shared/ui/src/lib/components/search-layout/search-layout-phone.scss
+index c11fb25fa..d98dba5e6 100644
+--- a/libs/portal/shared/ui/src/lib/components/search-layout/search-layout-phone.scss
++++ b/libs/portal/shared/ui/src/lib/components/search-layout/search-layout-phone.scss
+@@ -81,8 +81,8 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+         .empty-icon-container {
+         display: grid;
+         place-items: center;
+-        width: 72px;
+-        height: 72px;
++        width: 64px;
++        height: 64px;
+         margin: 0 auto 12px;
+         border-radius: 50%;
+         background: color-mix(in srgb, $violet 20%, transparent);

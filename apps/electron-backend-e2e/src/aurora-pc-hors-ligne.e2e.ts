@@ -2,7 +2,6 @@ import { createServer, request } from 'node:http';
 import type { Socket } from 'node:net';
 import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
 import type { Locator, Page } from '@playwright/test';
-import { goBackFromDetail } from './dashboard-e2e-flows';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -198,24 +197,26 @@ async function cardNeverSent(
     throw new Error(`Each card's sheet was sent: ${[...sent].join(' ; ')}`);
 }
 
-const filmCards = (page: Page) =>
-    page
-        .locator('app-grid-list.category-content-grid--showcase')
-        .locator('mat-card');
-
 /**
- * From the film tab: the provider cut and the PC offline, then a card whose
- * sheet never came — never hovered, never read ahead — opened. Its toast is
- * captured as soon as it shows, whatever the code: on the old one, the same
- * capture is the « before » (C495 C).
+ * Aurora on the film tab with its provider behind `provider`; then the
+ * provider cut and the PC offline, and a card whose sheet never came —
+ * never hovered, never read ahead — opened. Its toast is captured as soon as
+ * it shows, whatever the code: on the old one, the same capture is the
+ * « before » (C495 C).
  */
 async function openOffline(
     page: Page,
     provider: Awaited<ReturnType<typeof providerServer>>,
     capture: string
 ): Promise<Locator> {
-    const cards = filmCards(page);
+    const cards = page
+        .locator('app-grid-list.category-content-grid--showcase')
+        .locator('mat-card');
     const toast = page.locator('mat-snack-bar-container');
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await addXtreamPortal(page, { serverUrl: provider.url });
+    await waitForXtreamWorkspaceReady(page);
+    await page.getByTestId('bar-tab-movies').click();
     await expect(cards.nth(3)).toBeVisible({ timeout: 30_000 });
     await expect(toast).toBeHidden();
     // The pointer off the cards: hovering asks a card's sheet ahead
@@ -234,7 +235,7 @@ async function openOffline(
 }
 
 test.describe('Aurora: the PC without any network — the toast says so, and goes with the sheet that comes back (3R-PC-BANDEAU-HORS-LIGNE-F5)', () => {
-    test('the network back: the toast goes with the sheet that came back, not 5 s later; offline again, it says no Internet connection, never the provider', async ({
+    test('a film’s card opened offline: the toast says no Internet connection, never the provider', async ({
         dataDir,
         request: api,
     }) => {
@@ -244,11 +245,50 @@ test.describe('Aurora: the PC without any network — the toast says so, and goe
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
-            await page.setViewportSize({ width: 1600, height: 900 });
-            await addXtreamPortal(page, { serverUrl: provider.url });
-            await waitForXtreamWorkspaceReady(page);
-            await page.getByTestId('bar-tab-movies').click();
+            const toast = await openOffline(
+                page,
+                provider,
+                'bandeau-pc-hors-ligne.png'
+            );
+            await expect(toast).toContainText(
+                'No Internet connection: try again once it is back.'
+            );
+            await expect(toast).not.toContainText('provider');
+            // The sheet says the same (detail-failure-cause.ts).
+            await expect(
+                page.locator('[data-testid="vod-detail-failure-text"]')
+            ).toContainText('No Internet connection', { timeout: 30_000 });
+            // Every toast of the card's failed requests, the same sentence.
+            await expect(toast).toHaveCount(0, { timeout: 30_000 });
+            const { texts } = await seenSoFar(page);
+            test.info().annotations.push({
+                type: 'toasts',
+                description: JSON.stringify(texts),
+            });
+            expect(texts.length).toBeGreaterThan(0);
+            for (const text of texts) {
+                expect(text).toContain('No Internet connection');
+                expect(text).not.toMatch(
+                    /provider|Xtream request failed|XTREAM_REQUEST|127\.0\.0\.1/
+                );
+            }
+        } finally {
+            await setNetwork(page, true).catch(() => undefined);
+            await closeElectronApp(app);
+            await provider.close();
+        }
+    });
 
+    test('the network back: the toast goes with the sheet that came back, not 5 s later', async ({
+        dataDir,
+        request: api,
+    }) => {
+        test.setTimeout(240_000);
+        await resetMockServers(api, ['xtream']);
+        const provider = await providerServer(xtreamMockServer);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
             await openOffline(page, provider, 'bandeau-pc-avant-retour.png');
             await expect(
                 page.locator('[data-testid="vod-detail-failure"]')
@@ -287,37 +327,6 @@ test.describe('Aurora: the PC without any network — the toast says so, and goe
                     .info()
                     .outputPath('fiche-pc-revenue-sans-bandeau.png'),
             });
-
-            // A second outage, on another card: nothing comes back, its toast
-            // lives its own time.
-            await goBackFromDetail(page);
-            const toast = await openOffline(
-                page,
-                provider,
-                'bandeau-pc-hors-ligne.png'
-            );
-            await expect(toast).toContainText(
-                'No Internet connection: try again once it is back.'
-            );
-            await expect(toast).not.toContainText('provider');
-            // The sheet says the same (detail-failure-cause.ts).
-            await expect(
-                page.locator('[data-testid="vod-detail-failure-text"]')
-            ).toContainText('No Internet connection', { timeout: 30_000 });
-            // Every toast of the card's failed requests, the same sentence.
-            await expect(toast).toHaveCount(0, { timeout: 30_000 });
-            const { texts } = await seenSoFar(page);
-            test.info().annotations.push({
-                type: 'toasts',
-                description: JSON.stringify(texts),
-            });
-            expect(texts.length).toBeGreaterThan(0);
-            for (const text of texts) {
-                expect(text).toContain('No Internet connection');
-                expect(text).not.toMatch(
-                    /provider|Xtream request failed|XTREAM_REQUEST|127\.0\.0\.1/
-                );
-            }
         } finally {
             await setNetwork(page, true).catch(() => undefined);
             await closeElectronApp(app);
