@@ -1,94 +1,35 @@
 {
- "source": "fe7156d7669e3dce38cd371190bc5ad3648f94e9",
- "lots": [
-  "f1",
-  "film-coupe.cjs"
+ "source": "0106c3f65d1eaf07ffcd8d98c2ce6a9ac91cfec1",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/portal-request-logging.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
  ],
- "base": "494233215ce43eceb398211323acc8fdabada935",
- "copie": "f1",
- "verts": [],
  "fausses": [],
- "petits": {
-  "verts": [
-   "apps/web/src/app/app.config.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-  ],
-  "fausses": [
-   {
-    "id": "film-coupe-1",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "starts nothing while somebody holds the place",
-    "dit": "le film relancé sans demander le compte"
-   },
-   {
-    "id": "film-coupe-2",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
-    ],
-    "tombe": "counts no place for a film its provider cut",
-    "dit": "le film coupé compté encore comme le nôtre"
-   },
-   {
-    "id": "film-coupe-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
-    ],
-    "tombe": "takes the film the provider cut for somebody else’s place",
-    "dit": "le départ suivant ne demande rien après une coupure"
-   },
-   {
-    "id": "film-coupe-4",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts"
-    ],
-    "tombe": "tells what the player was doing",
-    "dit": "la pause pas dite avec la coupure"
-   },
-   {
-    "id": "film-coupe-5",
-    "specs": [
-     "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts"
-    ],
-    "tombe": "says « Compte plein » for a cut film",
-    "dit": "le fournisseur muet dit avant « Compte plein »"
-   }
-  ],
-  "formes": [
-   "apps/web/src/app/app.config.ts",
-   "apps/web/src/app/place-after-cut.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/playback/util/src/lib/diagnostics/playback-diagnostics.model.ts",
-   "libs/portal/xtream/feature/src/index.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts",
-   "libs/services/src/index.ts",
-   "libs/services/src/lib/place-after-cut.token.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-view.util.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss",
-   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.scss",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts"
-  ]
- }
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 86,
+   "fois": 6,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/portal-request-logging.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 63,
+   "fois": 6,
+   "workers": 2
+  }
+ ]
 }

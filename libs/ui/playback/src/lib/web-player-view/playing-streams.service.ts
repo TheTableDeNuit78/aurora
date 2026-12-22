@@ -88,8 +88,6 @@ export class PlayingStreamsService {
      * the status it gave — null for none.
      */
     private readonly refusedIds = new Map<number, number | null>();
-    /** The players whose place the provider took back ({@link placeLost}). */
-    private readonly lostIds = new Set<number>();
     /** This app's stops, the last run's included: read once, at the start. */
     private stopped: StoppedStream[] = readStoppedStreams(Date.now());
     /** One more at each stop counted (C407 D: the PC tells its server). */
@@ -216,10 +214,8 @@ export class PlayingStreamsService {
         return () => {
             if (!this.playing.delete(id)) return;
             this.reading.set([...this.playing.values()]);
-            // A refused address opened no place, and a lost one went to
-            // somebody else: nothing to count after either.
-            const lost = this.lostIds.delete(id);
-            if (!this.refusedIds.delete(id) && !lost) {
+            // A refused address opened no place: nothing to count after it.
+            if (!this.refusedIds.delete(id)) {
                 this.stopped.push({ url, at: now() });
                 this.stopCount.update((count) => count + 1);
             }
@@ -241,45 +237,8 @@ export class PlayingStreamsService {
     placesHeld(): string[] {
         const held = new Set<string>();
         for (const [id, url] of this.playing)
-            if (this.holdsPlace(id)) held.add(url);
+            if (!this.refusedIds.has(id)) held.add(url);
         return [...held];
-    }
-
-    private holdsPlace(id: number): boolean {
-        return !this.refusedIds.has(id) && !this.lostIds.has(id);
-    }
-
-    /**
-     * 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35: « il
-     * y avait une deuxième personne sur le compte […] j'ai pas eu la notif
-     * […] compte plein »): the provider cut the film a player here reads on
-     * `url` — its place went to whoever took it. Counted as ours for the six
-     * minutes after its stop, it hid that person: « Compte plein » said
-     * nothing, and his next start cut them. {@link placeBack}: the player
-     * opens it again.
-     */
-    placeLost(url: string): void {
-        this.answers.delete(url);
-        this.markPlace(url, (id) => this.lostIds.add(id));
-    }
-
-    placeBack(url: string): void {
-        this.markPlace(url, (id) => this.lostIds.delete(id));
-    }
-
-    /** The addresses the players show now without a place ({@link placeLost}). */
-    lostUrls(): string[] {
-        return [...this.playing]
-            .filter(([id]) => this.lostIds.has(id))
-            .map(([, url]) => url);
-    }
-
-    private markPlace(url: string, mark: (id: number) => unknown): void {
-        for (const [id, playing] of this.playing) if (playing === url) mark(id);
-        // What the next run would take for its own changes (C319 b), and what
-        // the PC tells its server (C407 D).
-        this.stopCount.update((count) => count + 1);
-        this.save();
     }
 
     /**
@@ -382,7 +341,7 @@ export class PlayingStreamsService {
     private save(): void {
         const nowMs = Date.now();
         const playingAsStopped = [...this.playing]
-            .filter(([id]) => this.holdsPlace(id))
+            .filter(([id]) => !this.refusedIds.has(id))
             .map(([, url]) => ({ url, at: nowMs }));
         writeStoppedStreams([...this.stopped, ...playingAsStopped], nowMs);
     }

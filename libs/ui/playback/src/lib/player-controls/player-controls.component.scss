@@ -71,7 +71,7 @@
     font-variant-numeric: tabular-nums;
     pointer-events: none;
     z-index: 3;
-    animation: player-controls-feedback 700ms ease-out forwards;
+    animation: player-controls-feedback 700ms ease-out -16ms forwards;
 }
 
 .player-controls__feedback mat-icon {
@@ -94,7 +94,6 @@
     }
     100% {
         opacity: 0;
-        transform: translate(-50%, -50%) scale(1);
     }
 }
 
@@ -149,7 +148,7 @@
     );
     // Fades with the controls, but does not slide: a moving scrim edge is
     // visible against video in a way a moving control is not.
-    transition: opacity 200ms ease-out;
+    transition: opacity 200ms ease-out -16ms;
 }
 
 .player-controls__top-scrim--visible {
@@ -191,13 +190,13 @@
         rgba(var(--pc-scrim-ink), 0) 100%
     );
     transition:
-        opacity 200ms ease-out,
+        opacity 200ms ease-out -16ms,
         height 0s linear 200ms;
 }
 
 .player-controls__bottom-scrim--visible {
     opacity: 1;
-    transition: opacity 200ms ease-out;
+    transition: opacity 200ms ease-out -16ms;
 }
 
 .player-controls__title {
@@ -216,7 +215,7 @@
     pointer-events: none;
     transform: translateY(-8px);
     transition:
-        opacity 200ms ease-out,
+        opacity 200ms ease-out -16ms,
         transform 220ms ease-out;
 }
 
@@ -271,7 +270,7 @@
     pointer-events: none;
     transform: translateY(-8px);
     transition:
-        opacity 200ms ease-out,
+        opacity 200ms ease-out -16ms,
         transform 220ms ease-out;
 }
 
@@ -296,7 +295,7 @@
     pointer-events: none;
     transform: translateY(8px);
     transition:
-        opacity 200ms ease-out,
+        opacity 200ms ease-out -16ms,
         transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 

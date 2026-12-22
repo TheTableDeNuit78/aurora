@@ -50,7 +50,6 @@ import {
     getDiagnosticDetails,
     getDiagnosticTitleKey,
     namesAccountInUse,
-    ACCOUNT_FULL,
     ACCOUNT_IN_USE,
     PROVIDER_SILENT,
     PROVIDER_UNREACHABLE,
@@ -100,12 +99,6 @@ export class PlaybackDiagnosticPanelComponent {
     readonly playbackExternallyTransferable = input.required<boolean>();
     readonly alternativeSources = input<readonly VodSourceDescriptor[]>([]);
     readonly pending = input(false);
-    /**
-     * 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1: the film was cut and no place is
-     * left on its account. Said before the provider's silence: it has just
-     * answered. « Réessayer » stays — it is « Lancer quand même ».
-     */
-    readonly accountFull = input(false);
     /**
      * C179 (Hugo, 29 Nov 2026 at 02:27: « Pour dire qu'il y a quelqu'un sur
      * le compte »): the host found somebody else on the account the provider
@@ -314,7 +307,6 @@ export class PlaybackDiagnosticPanelComponent {
     readonly shownRecommendations = this.recommendations;
     readonly diagnosticHeadlineKey = computed(() => {
         if (this.offline()) return `${PLAYBACK_OFFLINE}.HEADLINE`;
-        if (this.accountFull()) return `${ACCOUNT_FULL}.HEADLINE`;
         if (this.providerSilent())
             return this.playback().contentInfo?.contentType === 'episode'
                 ? `${PROVIDER_SILENT}.EPISODE`
@@ -330,7 +322,6 @@ export class PlaybackDiagnosticPanelComponent {
 
     titleKey(issue: PlaybackDiagnostic): string {
         if (this.offline()) return `${PLAYBACK_OFFLINE}.TITLE`;
-        if (this.accountFull()) return `${ACCOUNT_FULL}.TITLE`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.TITLE`;
         if (this.providerUnreachable()) return `${PROVIDER_UNREACHABLE}.TITLE`;
         return namesAccountInUse(issue, this.accountInUse())
@@ -347,7 +338,6 @@ export class PlaybackDiagnosticPanelComponent {
             return this.offersDownloads()
                 ? `${PLAYBACK_OFFLINE}.DESCRIPTION_DOWNLOADS`
                 : `${PLAYBACK_OFFLINE}.DESCRIPTION`;
-        if (this.accountFull()) return `${ACCOUNT_FULL}.DESCRIPTION`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.DESCRIPTION`;
         if (this.providerUnreachable())
             return `${PROVIDER_UNREACHABLE}.DESCRIPTION`;
@@ -370,7 +360,6 @@ export class PlaybackDiagnosticPanelComponent {
     reasonKeyFor(offer: PlaybackRecommendation): string {
         if (offer.action === 'retry') {
             if (this.offline()) return `${PLAYBACK_OFFLINE}.RETRY_HINT`;
-            if (this.accountFull()) return `${ACCOUNT_FULL}.RETRY_HINT`;
             if (this.providerSilent()) return `${PROVIDER_SILENT}.RETRY_HINT`;
             if (this.providerUnreachable())
                 return `${PROVIDER_UNREACHABLE}.RETRY_HINT`;

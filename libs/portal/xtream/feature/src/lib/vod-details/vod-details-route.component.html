@@ -27,6 +27,9 @@
                 (previewFailed && !isDownloaded())
             "
             testId="vod-primary-action"
+            appSheetPrefetch
+            [sheetPrefetchOff]="isDownloaded()"
+            (sheetPrefetch)="multiSource.askPinnedAhead()"
             (pressed)="
                 previewing && !previewFailed
                     ? playWhenDetailArrives()
@@ -86,6 +89,8 @@
                     icon="play_arrow"
                     [disabled]="previewing || startBlocked()"
                     testId="vod-play-provider"
+                    appSheetPrefetch
+                    (sheetPrefetch)="multiSource.askPinnedAhead()"
                     (pressed)="playFromProviderSource(playableItem)"
                 />
             } @else if (isDownloading()) {

@@ -377,36 +377,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         );
     });
 
-    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35).
-    it('says « Compte plein » for a cut film, before the provider’s silence, « Réessayer » with its warning', () => {
-        const host = fixture.nativeElement as HTMLElement;
-        const said = () =>
-            [
-                '.web-player-diagnostic__badge',
-                '.web-player-diagnostic__headline',
-                '.web-player-diagnostic__description',
-                '[data-test-id="playback-retry"] .web-player-diagnostic__player-hint',
-            ].map((part) => host.querySelector(part)?.textContent?.trim());
-        fixture.componentRef.setInput('diagnostic', {
-            ...DIAGNOSTIC,
-            code: PlaybackDiagnosticCode.NetworkError,
-            sourceReadBefore: true,
-        });
-        fixture.componentRef.setInput('recommendations', [
-            recommendation('retry', { priority: 'primary' }),
-        ]);
-        fixture.componentRef.setInput('accountInUse', true);
-        fixture.componentRef.setInput('providerSilent', true);
-        fixture.componentRef.setInput('accountFull', true);
-        fixture.detectChanges();
-        expect(said()).toEqual([
-            'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.TITLE',
-            'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.HEADLINE',
-            'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.DESCRIPTION',
-            'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.RETRY_HINT',
-        ]);
-    });
-
     // 3R-PC-REPRENDRE-CONTENEUR-F5 (Hugo, 10 Dec 2026 at 02:24: « j'ai le
     // meme probleme sur pc quand je fais juste reprendre »): his provider
     // refused every connection, and the panel blamed the .mkv's container.
