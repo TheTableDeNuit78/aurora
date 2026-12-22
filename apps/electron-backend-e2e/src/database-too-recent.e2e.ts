@@ -139,6 +139,47 @@ test('a base of a newer Aurora: Quit leaves it byte for byte, and Aurora quits',
     expect(setAsideFolders(databases)).toEqual([]);
 });
 
+test('a base of a newer Aurora: a fresh base on request, the newer one kept whole', async ({
+    dataDir,
+}) => {
+    test.setTimeout(90_000);
+    const databases = join(dataDir, 'databases');
+    const base = join(databases, 'iptvnator.db');
+    mkdirSync(databases, { recursive: true });
+    const newer = newerGenerationBase();
+    writeFileSync(base, newer);
+
+    let app: LaunchedElectronApp | undefined;
+    try {
+        app = await launchElectronApp(dataDir, {
+            entryPoint: writeAnsweringEntry(dataDir, 1),
+        });
+        await openSources(app.mainWindow);
+        expect(await savedSourceCount(app)).toBe(0);
+
+        const folders = setAsideFolders(databases);
+        expect(folders).toHaveLength(1);
+        expect(folders[0]).toMatch(
+            /^base-plus-recente-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/
+        );
+        expect(
+            readFileSync(join(databases, folders[0], 'iptvnator.db')).equals(
+                newer
+            )
+        ).toBe(true);
+        expect(readFileSync(base).equals(newer)).toBe(false);
+
+        // The question, then where the newer base is kept.
+        const boxes = recordedBoxes(dataDir);
+        expect(boxes).toHaveLength(2);
+        expect(boxes[0].buttons).toHaveLength(2);
+        expect(boxes[1].type).toBe('warning');
+        expect(boxes[1].detail).toContain(folders[0]);
+    } finally {
+        if (app) await closeElectronApp(app);
+    }
+});
+
 /**
  * The base as an Aurora before the generations left it: the next start
  * copies his data first. In Electron as plain node: the runner has no
@@ -186,53 +227,20 @@ async function heldFilms(page: Page, playlistId: string) {
     }, playlistId);
 }
 
-test('a base of a newer Aurora: a fresh base on request, the newer one kept whole; then his data of the copy back, and Films loads its whole catalogue', async ({
+test('a base of a newer Aurora: his data of the copy back, and Films loads its whole catalogue', async ({
     dataDir,
     request,
 }) => {
-    // Three launches: the fresh base, the account and its import, then the
-    // copy, then « take back ».
+    // Three launches: the account and its import, the copy, « take back ».
     test.setTimeout(240_000);
     await resetMockServers(request, ['xtream']);
     const databases = join(dataDir, 'databases');
     const base = join(databases, 'iptvnator.db');
 
-    // First the fresh base (once its own test, « a fresh base on request, the
-    // newer one kept whole »): it holds no account, as a new profile's.
-    mkdirSync(databases, { recursive: true });
-    const newer = newerGenerationBase();
-    writeFileSync(base, newer);
-
-    let app = await launchElectronApp(dataDir, {
-        entryPoint: writeAnsweringEntry(dataDir, 1),
-    });
-    let keptFolder = '';
+    let app = await launchElectronApp(dataDir);
     let playlistId = '';
     let before: Awaited<ReturnType<typeof heldFilms>>;
     try {
-        await openSources(app.mainWindow);
-        expect(await savedSourceCount(app)).toBe(0);
-
-        const folders = setAsideFolders(databases);
-        expect(folders).toHaveLength(1);
-        expect(folders[0]).toMatch(
-            /^base-plus-recente-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/
-        );
-        expect(
-            readFileSync(join(databases, folders[0], 'iptvnator.db')).equals(
-                newer
-            )
-        ).toBe(true);
-        expect(readFileSync(base).equals(newer)).toBe(false);
-        keptFolder = folders[0];
-
-        // The question, then where the newer base is kept.
-        const boxes = recordedBoxes(dataDir);
-        expect(boxes).toHaveLength(2);
-        expect(boxes[0].buttons).toHaveLength(2);
-        expect(boxes[1].type).toBe('warning');
-        expect(boxes[1].detail).toContain(folders[0]);
-
         await addXtreamPortal(app.mainWindow);
         await waitForXtreamWorkspaceReady(app.mainWindow);
         playlistId = xtreamPlaylistIdFromUrl(app.mainWindow.url()) as string;
@@ -272,8 +280,6 @@ test('a base of a newer Aurora: a fresh base on request, the newer one kept whol
     for (const suffix of ['-wal', '-shm'])
         rmSync(base + suffix, { force: true });
     writeFileSync(base, newerGenerationBase());
-    // Only this launch's boxes, and its own folder, from here.
-    rmSync(join(dataDir, 'boxes.jsonl'));
 
     app = await launchElectronApp(dataDir, {
         entryPoint: writeAnsweringEntry(dataDir, 1),
@@ -293,11 +299,7 @@ test('a base of a newer Aurora: a fresh base on request, the newer one kept whol
                 .nth(2)
         ).toBeVisible({ timeout: 30_000 });
 
-        const aside = setAsideFolders(databases).filter(
-            (name) => name !== keptFolder
-        );
-        expect(aside).toHaveLength(1);
-        const [folder] = aside;
+        const [folder] = setAsideFolders(databases);
         const boxes = recordedBoxes(dataDir);
         expect(boxes).toHaveLength(2);
         expect(boxes[0].buttons).toHaveLength(3);

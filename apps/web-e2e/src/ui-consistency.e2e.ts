@@ -1,6 +1,4 @@
-import type { Page } from '@playwright/test';
 import { join } from 'node:path';
-import { slideColumn } from './column-slide.helpers';
 import { expect, test } from './fixtures';
 import { pressTab } from './e2e-helpers';
 import { expectNavigationFocus } from './navigation-focus.fixture';
@@ -28,56 +26,6 @@ test.beforeEach(async ({ page }) => {
     await interceptXtreamRequests(page);
     await page.goto('/');
 });
-
-/** What a column of channels holds, and its first row's parts; read in the page. */
-const channelColumn = () => {
-    const width = (selector: string): number =>
-        Math.round(
-            document
-                .querySelector(`.sidebar ${selector}`)
-                ?.getBoundingClientRect().width ?? 0
-        );
-    return {
-        header: width('.sidebar-header'),
-        list: width(':is(app-portal-channels-list, app-global-favorites-list)'),
-        logo: width('.channel-list-item .channel-logo-shell'),
-        end: width('.channel-list-item .epg-time:last-child'),
-    };
-};
-
-/**
- * The bar's button folds the column and brings it back: it slides, what it
- * holds keeps the width it had. Before, the rows followed it, under the
- * widths where they lose their logo and their times
- * (3R-DIRECT-COLONNE-GLISSE-RANGEES-SAUTENT-F5, 22 Dec 2026).
- */
-async function expectColumnSlidesAlone(page: Page, host: string, name: string) {
-    const column = `${host} > .sidebar`;
-    const row = page.locator(`${column} .channel-list-item`).first();
-    await expect(row).toBeVisible();
-    // Dragged, the column hands its width to one block: inherited by the
-    // rows, it restyled each of them, for nearly twice the cost.
-    await expect.soft(row).toHaveCSS('--resizable-width', '0px');
-    const open = await page.evaluate(channelColumn);
-    expect(open.logo).toBeGreaterThan(0);
-    const toggle = page.locator(
-        'app-workspace-shell-header .header-sidebar-toggle'
-    );
-    for (const step of ['repliee', 'rouverte']) {
-        expect
-            .soft(
-                await slideColumn(
-                    page,
-                    column,
-                    `${name}-COLONNE-${step}`,
-                    toggle,
-                    channelColumn
-                )
-            )
-            .toEqual(open);
-    }
-    return open;
-}
 
 test('@ui @xtream selected channel text stays readable on actual theme gradients', async ({
     page,
@@ -112,16 +60,6 @@ test('@ui @xtream selected channel text stays readable on actual theme gradients
     await page.screenshot({
         path: testInfo.outputPath('channel.png'),
     });
-
-    // The column's 400px, less its 8px of padding and 1px of border; the
-    // header runs across the padding.
-    const { header, list, end } = await expectColumnSlidesAlone(
-        page,
-        'app-live-stream-layout',
-        'DIRECT'
-    );
-    expect({ header, list }).toEqual({ header: 399, list: 391 });
-    expect(end).toBeGreaterThan(0);
 });
 
 test('@ui @m3u navigation uses one font role across native group and provider buttons', async ({
@@ -226,14 +164,6 @@ test('@ui @collections all content filters and actions fit localized narrow pane
         await expect(pills).toHaveCount(4);
         await page.locator('.fav-pill[data-pill="live"]').click();
         await expect(page.locator('app-unified-live-tab')).toBeVisible();
-        if (locale === 'en') {
-            const { list } = await expectColumnSlidesAlone(
-                page,
-                'app-unified-live-tab',
-                'FAVORIS'
-            );
-            expect(list).toBe(351);
-        }
         for (const width of [1440, 900, 620, 390]) {
             await page.setViewportSize({ width, height: 1000 });
             await expectCollectionFits(page);

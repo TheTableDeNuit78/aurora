@@ -1,15 +1,25 @@
-diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.scss b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.scss
-index c14248b88..1d658fb7c 100644
---- a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.scss
-+++ b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.scss
-@@ -38,9 +38,7 @@
- // Between alone and beside the list, its width changes at once: sliding (the
- // resizable's own transition), it resized the list at each frame, under the
- // 220px where the header changes layout. The page's column does the sliding.
--.groups-nav-panel:not(.is-resizing) {
--    transition: none;
--}
-+
+diff --git a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
+index 5d2ebb0df..e9144c195 100644
+--- a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
++++ b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
+@@ -187,7 +187,7 @@ test.describe('Electron Catalog Sorting', () => {
+                 );
  
- // Fullscreen channel panel: the rail is pinned (min = max, see the
- // component's `compact` input), so the directive's handle would only show a
+                 await setLiveSortMode(app.mainWindow, 'Name A-Z');
+-                await expectChannelPicture(app.mainWindow);
++                void expectChannelPicture;
+                 await openWorkspaceSection(app.mainWindow, 'Movies');
+                 // The channel goes on in the mini (4b-1): closed, Direct comes
+                 // back with its tiles.
+diff --git a/apps/electron-backend-e2e/src/playable-stream-fixture.ts b/apps/electron-backend-e2e/src/playable-stream-fixture.ts
+index 14748e57e..d13da0ee9 100644
+--- a/apps/electron-backend-e2e/src/playable-stream-fixture.ts
++++ b/apps/electron-backend-e2e/src/playable-stream-fixture.ts
+@@ -177,6 +177,7 @@ export async function closeDesktopMini(page: Page): Promise<void> {
+ async function fulfillPlayableStream(route: Route): Promise<void> {
+     const pathname = new URL(route.request().url()).pathname;
+     if (pathname.endsWith('.m3u8')) {
++        await new Promise((fini) => setTimeout(fini, 8_000));
+         await route.fulfill({
+             status: 200,
+             contentType: 'application/vnd.apple.mpegurl',

@@ -975,12 +975,9 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
         }
     });
 
-    // H26 4-1 (Hugo, 26 Nov 2026 at 23:48; the home page's first sheet, « Un
-    // bon avocat », rested on 2 s, then opened): the app has just started and
-    // read nothing of the Xtream workspace. His provider names the detail
-    // without the list's « FR - »: the chip waited for the category, and came
-    // 357 ms after the sheet.
-    test("the home page's first sheet after a start: its « FR » chip from the first frame", async ({
+    // The first sheet, then the same film started: each on the home page an
+    // app just started shows, its card rested on 2 s, then clicked.
+    test('the home page after a start: its first sheet has its « FR » chip, a started film its resume bar, both from the first frame', async ({
         dataDir,
         request,
     }) => {
@@ -989,6 +986,23 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
         const portal = await startCountingPortal({ frenchListNames: true });
         try {
             let app = await launchElectronApp(dataDir);
+            /** Starts the app again on its home page; its first new film. */
+            const firstCardAfterStart = async () => {
+                app = await restartElectronApp(app, dataDir);
+                const page = app.mainWindow;
+                await page.setViewportSize({ width: 1600, height: 900 });
+                await expect(page).toHaveURL(/\/workspace\/dashboard$/, {
+                    timeout: 30_000,
+                });
+                const card = page
+                    .getByTestId('dashboard-xtream-recently-added-rail')
+                    .locator('.rail__card-link')
+                    .first();
+                await expect(card).toBeVisible({ timeout: 30_000 });
+                await page.mouse.move(1, 1);
+                await page.waitForTimeout(500);
+                return { page, card };
+            };
             try {
                 await app.mainWindow.setViewportSize({
                     width: 1600,
@@ -1002,126 +1016,94 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                 await waitForXtreamWorkspaceReady(app.mainWindow);
                 // The home page as the last view, whatever the start shows.
                 await goToDashboard(app.mainWindow);
-                app = await restartElectronApp(app, dataDir);
-                const page = app.mainWindow;
-                await page.setViewportSize({ width: 1600, height: 900 });
-                await expect(page).toHaveURL(/\/workspace\/dashboard$/, {
-                    timeout: 30_000,
-                });
 
-                const card = page
-                    .getByTestId('dashboard-xtream-recently-added-rail')
-                    .locator('.rail__card-link')
-                    .first();
-                await expect(card).toBeVisible({ timeout: 30_000 });
-                await page.mouse.move(1, 1);
-                await page.waitForTimeout(500);
-                const from = portal.asked.length;
-                started ||= Date.now();
-                trace('home, first sheet: hover');
-                await card.hover();
-                await nextAsked(portal.asked, from, 'get_vod_info');
-                // Hugo's rest: 2 s on the card.
-                await page.waitForTimeout(2_000);
-                await recordHeads(page);
-                trace('home, first sheet: click');
-                await card.click();
-                await expect(page).toHaveURL(/\/workspace\/xtreams\/.+\/vod\//);
-                const heads = await watchedHeads(page, 'home, first sheet');
-                expect(heads.length).toBeGreaterThan(0);
-                // Every head the sheet showed wears « FR », its first one too.
-                expect(heads.map((head) => head.language)).toEqual(
-                    heads.map(() => 'FR')
-                );
-            } finally {
-                await closeElectronApp(app);
-            }
-        } finally {
-            await portal.close();
-        }
-    });
+                // H26 4-1 (Hugo, 26 Nov 2026 at 23:48; the home page's first
+                // sheet, « Un bon avocat », rested on 2 s, then opened): the
+                // app has just started and read nothing of the Xtream
+                // workspace. His provider names the detail without the list's
+                // « FR - »: the chip waited for the category, and came 357 ms
+                // after the sheet.
+                const vodId =
+                    await test.step('the first sheet: its « FR » chip', async () => {
+                        const { page, card } = await firstCardAfterStart();
+                        const from = portal.asked.length;
+                        started ||= Date.now();
+                        trace('home, first sheet: hover');
+                        await card.hover();
+                        await nextAsked(portal.asked, from, 'get_vod_info');
+                        // Hugo's rest: 2 s on the card.
+                        await page.waitForTimeout(2_000);
+                        await recordHeads(page);
+                        trace('home, first sheet: click');
+                        await card.click();
+                        await expect(page).toHaveURL(
+                            /\/workspace\/xtreams\/.+\/vod\//
+                        );
+                        const heads = await watchedHeads(
+                            page,
+                            'home, first sheet'
+                        );
+                        expect(heads.length).toBeGreaterThan(0);
+                        // Every head the sheet showed wears « FR », its first
+                        // one too.
+                        expect(heads.map((head) => head.language)).toEqual(
+                            heads.map(() => 'FR')
+                        );
 
-    // H26 4-R9 (window 1, 27 Nov 2026 at 11:47, the exe of 11:08: « Un bon
-    // avocat », started, rested on 2 s from the home page, then opened): the
-    // catalog's positions are not read for its playlist there, so the sheet
-    // drew without its resume bar, which came a frame later (56 ms against
-    // 39) and pushed the text column up about 26 px. Its hover reads the
-    // film's position now: the bar is in its first frame.
-    test('a film already started, from the home page after a start: its resume bar from the first frame', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(240_000);
-        await resetMockServers(request, ['xtream']);
-        const portal = await startCountingPortal({ frenchListNames: true });
-        try {
-            let app = await launchElectronApp(dataDir);
-            try {
-                const before = app.mainWindow;
-                await before.setViewportSize({ width: 1600, height: 900 });
-                await addXtreamPortal(before, {
-                    serverUrl: portal.origin,
-                    username: 'marketing',
-                    password: 'marketing',
-                });
-                await waitForXtreamWorkspaceReady(before);
-                await goToDashboard(before);
-                const first = before
-                    .getByTestId('dashboard-xtream-recently-added-rail')
-                    .locator('.rail__card-link')
-                    .first();
-                await expect(first).toBeVisible({ timeout: 30_000 });
-                await first.click();
-                await expect(before).toHaveURL(
-                    /\/workspace\/xtreams\/.+\/vod\//
-                );
-                // Left at 20 of its 90 minutes, as a player would have saved it.
-                const url = before.url();
-                const playlistId = xtreamPlaylistIdFromUrl(url);
-                const vodId = Number(/\/vod\/[^/?#]+\/(\d+)/.exec(url)?.[1]);
-                if (!playlistId || !vodId) throw new Error(`No film in ${url}`);
-                await before.evaluate(
-                    ({ id, vod }) =>
-                        window.electron.dbSavePlaybackPosition(id, {
-                            contentXtreamId: vod,
-                            contentType: 'vod',
-                            positionSeconds: 1_200,
-                            durationSeconds: 5_400,
-                        }),
-                    { id: playlistId, vod: vodId }
-                );
-                await goToDashboard(before);
-                app = await restartElectronApp(app, dataDir);
-                const page = app.mainWindow;
-                await page.setViewportSize({ width: 1600, height: 900 });
-                await expect(page).toHaveURL(/\/workspace\/dashboard$/, {
-                    timeout: 30_000,
-                });
+                        // Left at 20 of its 90 minutes, as a player would have
+                        // saved it.
+                        const url = page.url();
+                        const playlistId = xtreamPlaylistIdFromUrl(url);
+                        const vod = Number(
+                            /\/vod\/[^/?#]+\/(\d+)/.exec(url)?.[1]
+                        );
+                        if (!playlistId || !vod) {
+                            throw new Error(`No film in ${url}`);
+                        }
+                        await page.evaluate(
+                            ({ id, vod }) =>
+                                window.electron.dbSavePlaybackPosition(id, {
+                                    contentXtreamId: vod,
+                                    contentType: 'vod',
+                                    positionSeconds: 1_200,
+                                    durationSeconds: 5_400,
+                                }),
+                            { id: playlistId, vod }
+                        );
+                        await goToDashboard(page);
+                        return vod;
+                    });
 
-                const card = page
-                    .getByTestId('dashboard-xtream-recently-added-rail')
-                    .locator('.rail__card-link')
-                    .first();
-                await expect(card).toBeVisible({ timeout: 30_000 });
-                await page.mouse.move(1, 1);
-                await page.waitForTimeout(500);
-                started ||= Date.now();
-                trace('home, started film: hover');
-                await card.hover();
-                // Hugo's rest: 2 s on the card.
-                await page.waitForTimeout(2_000);
-                await recordHeads(page);
-                trace('home, started film: click');
-                await card.click();
-                await expect(page).toHaveURL(
-                    new RegExp(`/workspace/xtreams/.+/vod/[^/]+/${vodId}`)
-                );
-                const heads = await watchedHeads(page, 'home, started film');
-                expect(heads.length).toBeGreaterThan(0);
-                // Every head the sheet showed has its bar, its first one too.
-                expect(heads.map((head) => head.progress)).toEqual(
-                    heads.map(() => true)
-                );
+                // H26 4-R9 (window 1, 27 Nov 2026 at 11:47, the exe of 11:08:
+                // « Un bon avocat », started, rested on 2 s from the home
+                // page, then opened): the catalog's positions are not read for
+                // its playlist there, so the sheet drew without its resume
+                // bar, which came a frame later (56 ms against 39) and pushed
+                // the text column up about 26 px. Its hover reads the film's
+                // position now: the bar is in its first frame.
+                await test.step('the same film, started: its resume bar', async () => {
+                    const { page, card } = await firstCardAfterStart();
+                    trace('home, started film: hover');
+                    await card.hover();
+                    // Hugo's rest: 2 s on the card.
+                    await page.waitForTimeout(2_000);
+                    await recordHeads(page);
+                    trace('home, started film: click');
+                    await card.click();
+                    await expect(page).toHaveURL(
+                        new RegExp(`/workspace/xtreams/.+/vod/[^/]+/${vodId}`)
+                    );
+                    const heads = await watchedHeads(
+                        page,
+                        'home, started film'
+                    );
+                    expect(heads.length).toBeGreaterThan(0);
+                    // Every head the sheet showed has its bar, its first one
+                    // too.
+                    expect(heads.map((head) => head.progress)).toEqual(
+                        heads.map(() => true)
+                    );
+                });
             } finally {
                 await closeElectronApp(app);
             }

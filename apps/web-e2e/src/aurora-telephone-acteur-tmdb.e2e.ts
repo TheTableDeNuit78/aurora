@@ -45,106 +45,94 @@ async function seedPortal(request: APIRequestContext): Promise<void> {
 }
 
 test.describe('@telephone la fiche acteur par le TMDB du PC @self-hosted', () => {
+    test.describe.configure({ mode: 'serial' });
     test.skip(
         ({ browserName }) => browserName !== 'chromium',
         'One shared server database'
     );
 
-    test('le PC sans TMDB : « pas prêt » ; le PC prête TMDB : la fiche acteur passe par lui, sans clé', async ({
+    test('le serveur sans TMDB au PC : « pas prêt », 503, et rien hors de la liste', async ({
+        request,
+    }) => {
+        const status = await request.get(`${RELAY}/status`);
+        expect(status.ok()).toBe(true);
+        expect(await status.json()).toEqual({ available: false });
+        expect(
+            (await request.get(`${RELAY}/3/person/${PERSON}`)).status()
+        ).toBe(503);
+        // Hors de la liste fermée : jamais transmis, même avec une clé.
+        expect((await request.get(`${RELAY}/3/account`)).status()).toBe(404);
+        expect((await request.get(`${RELAY}/3/person/abc`)).status()).toBe(404);
+        expect(
+            (await request.post(`${RELAY}/3/person/${PERSON}`)).status()
+        ).toBe(405);
+    });
+
+    test('le PC prête TMDB : la fiche acteur passe par lui, sans clé, jamais vers TMDB', async ({
         browser,
         request,
     }) => {
         test.setTimeout(90_000);
-        await test.step('le serveur sans TMDB au PC : « pas prêt », 503, et rien hors de la liste', async () => {
-            const status = await request.get(`${RELAY}/status`);
-            expect(status.ok()).toBe(true);
-            expect(await status.json()).toEqual({ available: false });
-            expect(
-                (await request.get(`${RELAY}/3/person/${PERSON}`)).status()
-            ).toBe(503);
-            // Hors de la liste fermée : jamais transmis, même avec une clé.
-            expect((await request.get(`${RELAY}/3/account`)).status()).toBe(
-                404
+        await seedPortal(request);
+        const page = await newAuroraServerPage(browser);
+        try {
+            const relayed: string[] = [];
+            const direct: string[] = [];
+            page.on('request', (sent) => {
+                if (new URL(sent.url()).hostname === 'api.themoviedb.org')
+                    direct.push(sent.url());
+            });
+            await page.route('https://**', (route) => route.abort());
+            await page.route(`${RELAY}/status`, (route) =>
+                route.fulfill({ json: { available: true } })
             );
-            expect((await request.get(`${RELAY}/3/person/abc`)).status()).toBe(
-                404
+            await page.route(`${RELAY}/3/**`, async (route) => {
+                relayed.push(route.request().url());
+                expect(route.request().headers()['authorization']).toBe(
+                    `Bearer ${CODE}`
+                );
+                await route.fulfill({
+                    json: {
+                        id: PERSON,
+                        name: 'Example Actor',
+                        biography: 'Une biographie venue du PC.',
+                        known_for_department: 'Acting',
+                        combined_credits: { cast: [], crew: [] },
+                    },
+                });
+            });
+
+            await page.goto(`/#c=${CODE}`);
+            await expect.poll(() => new URL(page.url()).hash).toBe('');
+            await expect(page.locator('html')).toHaveAttribute('lang', 'en', {
+                timeout: 20_000,
+            });
+            await enterAccount(page, PORTAL.title, 'Movies');
+            // The bar's tab navigates after its click: the account's own
+            // address once Movies is open (still the dashboard's before).
+            await page.waitForURL(
+                new RegExp(`/xtreams/${PORTAL.id}/vod(/|\\?|$)`)
             );
-            expect(
-                (await request.post(`${RELAY}/3/person/${PERSON}`)).status()
-            ).toBe(405);
-        });
+            const base = new URL(page.url()).pathname.replace(/\/vod.*$/, '');
+            await page.goto(`${base}/actor/${PERSON}`);
 
-        await test.step('le PC prête TMDB : la fiche acteur passe par lui, sans clé, jamais vers TMDB', async () => {
-            await seedPortal(request);
-            const page = await newAuroraServerPage(browser);
-            try {
-                const relayed: string[] = [];
-                const direct: string[] = [];
-                page.on('request', (sent) => {
-                    if (new URL(sent.url()).hostname === 'api.themoviedb.org')
-                        direct.push(sent.url());
-                });
-                await page.route('https://**', (route) => route.abort());
-                await page.route(`${RELAY}/status`, (route) =>
-                    route.fulfill({ json: { available: true } })
-                );
-                await page.route(`${RELAY}/3/**`, async (route) => {
-                    relayed.push(route.request().url());
-                    expect(route.request().headers()['authorization']).toBe(
-                        `Bearer ${CODE}`
-                    );
-                    await route.fulfill({
-                        json: {
-                            id: PERSON,
-                            name: 'Example Actor',
-                            biography: 'Une biographie venue du PC.',
-                            known_for_department: 'Acting',
-                            combined_credits: { cast: [], crew: [] },
-                        },
-                    });
-                });
-
-                await page.goto(`/#c=${CODE}`);
-                await expect.poll(() => new URL(page.url()).hash).toBe('');
-                await expect(page.locator('html')).toHaveAttribute(
-                    'lang',
-                    'en',
-                    {
-                        timeout: 20_000,
-                    }
-                );
-                await enterAccount(page, PORTAL.title, 'Movies');
-                // The bar's tab navigates after its click: the account's own
-                // address once Movies is open (still the dashboard's before).
-                await page.waitForURL(
-                    new RegExp(`/xtreams/${PORTAL.id}/vod(/|\\?|$)`)
-                );
-                const base = new URL(page.url()).pathname.replace(
-                    /\/vod.*$/,
-                    ''
-                );
-                await page.goto(`${base}/actor/${PERSON}`);
-
-                await expect(page.locator('app-actor-view h1')).toHaveText(
-                    'Example Actor',
-                    { timeout: 20_000 }
-                );
-                expect(relayed.length).toBeGreaterThan(0);
-                for (const url of relayed) {
-                    expect(new URL(url).pathname).toMatch(/^\/tmdb\/3\//);
-                    expect(new URL(url).searchParams.has('api_key')).toBe(
-                        false
-                    );
-                }
-                expect(direct).toEqual([]);
-                // La clé du PC n'est jamais gardée par le téléphone.
-                const stored = await page.evaluate(() =>
-                    JSON.stringify({ ...localStorage })
-                );
-                expect(stored).not.toMatch(/api_key|tmdbApiKey":"[^"]/);
-            } finally {
-                await page.context().close();
+            await expect(page.locator('app-actor-view h1')).toHaveText(
+                'Example Actor',
+                { timeout: 20_000 }
+            );
+            expect(relayed.length).toBeGreaterThan(0);
+            for (const url of relayed) {
+                expect(new URL(url).pathname).toMatch(/^\/tmdb\/3\//);
+                expect(new URL(url).searchParams.has('api_key')).toBe(false);
             }
-        });
+            expect(direct).toEqual([]);
+            // La clé du PC n'est jamais gardée par le téléphone.
+            const stored = await page.evaluate(() =>
+                JSON.stringify({ ...localStorage })
+            );
+            expect(stored).not.toMatch(/api_key|tmdbApiKey":"[^"]/);
+        } finally {
+            await page.context().close();
+        }
     });
 });

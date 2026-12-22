@@ -1,15 +1,20 @@
 {
- "source": "1d64f4df5167b0cf36f679944dade694c424908d",
+ "source": "d886588a73e81fce28988d86556022d879b9d44a",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-list-search.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/live-sidebar-collapse.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/compositing.e2e.ts",
    "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
+   "sorte": "synchro",
    "telephone": false
   },
   {
@@ -18,27 +23,12 @@
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
+   "e2e": "apps/web-e2e/src/icon-button-names.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
@@ -48,12 +38,12 @@
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/mobile-layout.e2e.ts",
+   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/player-settings-panel.e2e.ts",
+   "e2e": "apps/web-e2e/src/sources-pwa.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
@@ -63,12 +53,22 @@
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker-similar.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-live-format.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
@@ -76,91 +76,227 @@
  "fausses": [
   {
    "id": "rp1-0",
-   "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "m3u-group-header — le contenu suit la largeur de la colonne",
+   "nom": "3R-E2E-SIDEBAR-WIDTH-INSTABLE-F4 : le flux 8 s en retard, sans attendre l’image",
    "lieu": {
-    "fichier": "apps/web-e2e/src/m3u-group-header.e2e.ts",
-    "de": 131,
-    "a": 141
+    "fichier": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
+    "de": 124,
+    "a": 170
    }
   },
   {
    "id": "rp1-1",
-   "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "m3u-group-header — les groupes glissent à leur tour",
+   "nom": "3R-E2E-SIDEBAR-WIDTH-INSTABLE-F4, son jumeau catalog-sorting : le flux 8 s en retard, sans attendre l’image",
    "lieu": {
-    "fichier": "apps/web-e2e/src/m3u-group-header.e2e.ts",
-    "de": 131,
-    "a": 141
+    "fichier": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+    "de": 160,
+    "a": 216
    }
   },
   {
    "id": "rp1-2",
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
+   "sorte": "synchro",
    "telephone": false,
-   "nom": "ui-consistency, Direct — les rangées suivent la largeur de la colonne",
+   "nom": "3R-E2E-FAVORITES-SYNC-INSTABLE-F4 : le titre lu pendant le squelette (« titre, 8.2 », le nom de la carte)",
    "lieu": {
-    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
-    "de": 118,
-    "a": 127
+    "fichier": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
+    "de": 86,
+    "a": 602
    }
   },
   {
    "id": "rp1-3",
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "ui-consistency, Favoris — les rangées suivent la largeur de la colonne",
+   "nom": "3R-E2E-TELEPHONE-COMPTES-44PX-FLOTTANT-F4 : la boîte monte de 60 px en 1,5 s, mesurée sans attendre",
    "lieu": {
-    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
-    "de": 230,
-    "a": 237
+    "fichier": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+    "de": 144,
+    "a": 193
    }
   },
   {
    "id": "rp1-4",
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "ui-consistency — la largeur héritée par chaque rangée (la souris deux fois plus chère)",
+   "nom": "3R-E2E-STALKER-INSTABLE-F4 : le message « without validation » encore là, le filtre ôté",
    "lieu": {
-    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
-    "de": 54,
-    "a": 61
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 732,
+    "a": 737
    }
   },
   {
-   "id": "rp2-13",
-   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "id": "rp1-5",
+   "e2e": "apps/electron-backend-e2e/src/compositing.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "3R-E2E-COMPOSITING-FICHE-BANDE-FONDU-F4 : la bande claire garde son flou",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/compositing.e2e.ts",
+    "de": 135,
+    "a": 168
+   }
+  },
+  {
+   "id": "rp1-6",
+   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "stalker-injoignable — le bandeau mord de 2 px sur la barre d’onglets",
+   "nom": "3R-E2E-PLAYLIST-EDITOR-ECHAP-DEUX-FENETRES-F4 : la boîte met 5 s à partir, rouverte sans attendre",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
-    "de": 311,
-    "a": 367
+    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
+    "de": 437,
+    "a": 496
+   }
+  },
+  {
+   "id": "rp1-7",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "3R-E2E-STALKER-LIVE-OVERVIEW-INSTABLE-F4 : la colonne repliée revient puis glisse sous la souris, sans l’attendre",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+    "de": 202,
+    "a": 300
+   }
+  },
+  {
+   "id": "rp2-0",
+   "e2e": "apps/web-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "xtream-live-format, le format m3u8 choisi à la main passe quand même au TS",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream-live-format.e2e.ts",
+    "de": 132,
+    "a": 146
+   }
+  },
+  {
+   "id": "rp2-1",
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "m3u-movie-details, TMDB jamais allumé : la fiche s’ouvre quand même",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+    "de": 289,
+    "a": 296
+   }
+  },
+  {
+   "id": "rp2-2",
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "m3u-movie-details, le volume : « Lire » reprend celui d’avant",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+    "de": 362,
+    "a": 435
+   }
+  },
+  {
+   "id": "rp2-3",
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "m3u-movie-details, les fiches éteintes : le réglage est ignoré",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+    "de": 475,
+    "a": 490
    }
   }
  ],
  "tours": [
   {
-   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "ligne": 444,
+   "ligne": 124,
    "fois": 20,
    "workers": 2
   },
   {
-   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 38,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
+   "sorte": "synchro",
+   "telephone": false,
+   "ligne": 86,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "ligne": 1169,
+   "ligne": 542,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/compositing.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 49,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 437,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 127,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-similar.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 82,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 21,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 34,
    "fois": 20,
    "workers": 2
   }

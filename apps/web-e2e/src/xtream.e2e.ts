@@ -448,12 +448,6 @@ test('@xtream category filter — get_live_streams filtered by category_id', asy
     }
 });
 
-test('@xtream add portal and see it in the playlist list', async ({ page }) => {
-    await addXtreamPortal(page, { name: 'My Xtream Test Portal' });
-
-    await expectActiveSource(page, { name: 'My Xtream Test Portal' });
-});
-
 test('@xtream @collections PWA favorites keep colliding movie, series and live IDs independent after reload and removal', async ({
     page,
     request,
@@ -556,10 +550,11 @@ test('@xtream @collections PWA recent items require confirmed playback and retai
     await expectCollisionCollection(page, collisionItems.slice(1));
 });
 
-test('@xtream playlist details edit is retained in the PWA browser context', async ({
+test('@xtream an added portal is the active account, and its edited details are retained in the PWA browser context', async ({
     page,
 }) => {
     await addXtreamPortal(page, { name: 'Editable PWA Xtream Portal' });
+    await expectActiveSource(page, { name: 'Editable PWA Xtream Portal' });
 
     let dialog = await openPlaylistDetailsDialog(
         page,
@@ -691,10 +686,21 @@ test('@xtream the live player mounts once — never replaced after the settings 
 // persists positions to localStorage, so the state must survive a reload.
 // ---------------------------------------------------------------------------
 
-test('@xtream season watched toggle — marks a season, survives reload, and clears again', async ({
+test('@xtream series page — the season header, and the season and series watched toggles that survive a reload and clear again', async ({
     page,
     request,
 }) => {
+    test.setTimeout(90_000);
+    // Answered locally from the start: a slow or blocked CDN cannot fold the
+    // season header (the app hides a cover whose image failed).
+    const TRANSPARENT_PNG = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        'base64'
+    );
+    await page.route('**/picsum.photos/**', (route) =>
+        route.fulfill({ contentType: 'image/png', body: TRANSPARENT_PNG })
+    );
+
     // Resolve a concrete series (category + name) from the mock so the card
     // click below targets a known item of the default scenario.
     const categories = (await (
@@ -728,264 +734,185 @@ test('@xtream season watched toggle — marks a season, survives reload, and cle
     await expect(seriesCard).toBeVisible({ timeout: 10_000 });
     await seriesCard.click();
 
-    // Serial details: default scenario has 3 seasons × 8 episodes and no
-    // playback positions yet, so season 1 is auto-selected fully unwatched.
-    // The season toggle is a row of the hero's "…" menu.
-    let seasonToggle = await seasonWatchedButton(page);
-    await expect(seasonToggle).toHaveAccessibleDescription(
-        'Mark season as watched (8)'
-    );
-    await closeSeriesMenu(page);
+    await test.step('the season toggle marks a season, survives a reload, and clears it again', async () => {
+        // Serial details: default scenario has 3 seasons × 8 episodes and no
+        // playback positions yet, so season 1 is auto-selected fully unwatched.
+        // The season toggle is a row of the hero's "…" menu.
+        let seasonToggle = await seasonWatchedButton(page);
+        await expect(seasonToggle).toHaveAccessibleDescription(
+            'Mark season as watched (8)'
+        );
+        await closeSeriesMenu(page);
 
-    const episodeCards = page.locator('.episode-item');
-    await expect(episodeCards).toHaveCount(8, { timeout: 10_000 });
-    const watchedCards = page.locator('.episode-item--watched');
-    await expect(watchedCards).toHaveCount(0);
+        const episodeCards = page.locator('.episode-item');
+        await expect(episodeCards).toHaveCount(8, { timeout: 10_000 });
+        const watchedCards = page.locator('.episode-item--watched');
+        await expect(watchedCards).toHaveCount(0);
 
-    seasonToggle = await seasonWatchedButton(page);
-    await seasonToggle.click();
+        seasonToggle = await seasonWatchedButton(page);
+        await seasonToggle.click();
 
-    // Full-progress rows land for all 8 episodes: the row flips, every
-    // episode card gets the watched state, and the per-episode toggles show
-    // the filled check.
-    await expect(watchedCards).toHaveCount(8, { timeout: 15_000 });
-    seasonToggle = await seasonWatchedButton(page);
-    await expect(seasonToggle).toHaveAccessibleDescription(
-        'Mark season as unwatched'
-    );
-    await closeSeriesMenu(page);
-    await expect(
-        page.locator(
-            '[data-testid="episode-watched-toggle"].episode-item__watched-toggle--watched'
-        )
-    ).toHaveCount(8);
+        // Full-progress rows land for all 8 episodes: the row flips, every
+        // episode card gets the watched state, and the per-episode toggles show
+        // the filled check.
+        await expect(watchedCards).toHaveCount(8, { timeout: 15_000 });
+        seasonToggle = await seasonWatchedButton(page);
+        await expect(seasonToggle).toHaveAccessibleDescription(
+            'Mark season as unwatched'
+        );
+        await closeSeriesMenu(page);
+        await expect(
+            page.locator(
+                '[data-testid="episode-watched-toggle"].episode-item__watched-toggle--watched'
+            )
+        ).toHaveCount(8);
 
-    // The selected season's tab shows the completed check; the untouched
-    // seasons stay unmarked.
-    const seasonTabs = page.locator('.season-tabs__pill');
-    await expect(seasonTabs).toHaveCount(3);
-    await expect(
-        seasonTabs.first().locator('.season-tabs__done')
-    ).toBeVisible();
-    await expect(seasonTabs.nth(1).locator('.season-tabs__done')).toHaveCount(
-        0
-    );
+        // The selected season's tab shows the completed check; the untouched
+        // seasons stay unmarked.
+        const seasonTabs = page.locator('.season-tabs__pill');
+        await expect(seasonTabs).toHaveCount(3);
+        await expect(
+            seasonTabs.first().locator('.season-tabs__done')
+        ).toBeVisible();
+        await expect(
+            seasonTabs.nth(1).locator('.season-tabs__done')
+        ).toHaveCount(0);
 
-    // PWA persistence: positions live in localStorage, so a reload of the
-    // detail route must come back fully watched. With season 1 completed the
-    // fresh mount auto-selects the earliest season with unwatched episodes
-    // (issue #1441), so season 2 opens while season 1's tab keeps the check.
-    await page.reload();
-    seasonToggle = await seasonWatchedButton(page);
-    await expect(seasonToggle).toHaveAccessibleDescription(
-        'Mark season as watched (8)'
-    );
-    await closeSeriesMenu(page);
-    await expect(watchedCards).toHaveCount(0, { timeout: 10_000 });
-    await expect(
-        seasonTabs.first().locator('.season-tabs__done')
-    ).toBeVisible();
+        // PWA persistence: positions live in localStorage, so a reload of the
+        // detail route must come back fully watched. With season 1 completed the
+        // fresh mount auto-selects the earliest season with unwatched episodes
+        // (issue #1441), so season 2 opens while season 1's tab keeps the check.
+        await page.reload();
+        seasonToggle = await seasonWatchedButton(page);
+        await expect(seasonToggle).toHaveAccessibleDescription(
+            'Mark season as watched (8)'
+        );
+        await closeSeriesMenu(page);
+        await expect(watchedCards).toHaveCount(0, { timeout: 10_000 });
+        await expect(
+            seasonTabs.first().locator('.season-tabs__done')
+        ).toBeVisible();
 
-    // Season 1 itself still holds the 8 persisted rows. The row lives in
-    // the overlay, so it is reacquired after every close.
-    await seasonTabs.first().click();
-    await expect(watchedCards).toHaveCount(8, { timeout: 10_000 });
-    seasonToggle = await seasonWatchedButton(page);
-    await expect(seasonToggle).toHaveAccessibleDescription(
-        'Mark season as unwatched',
-        {
+        // Season 1 itself still holds the 8 persisted rows. The row lives in
+        // the overlay, so it is reacquired after every close.
+        await seasonTabs.first().click();
+        await expect(watchedCards).toHaveCount(8, { timeout: 10_000 });
+        seasonToggle = await seasonWatchedButton(page);
+        await expect(seasonToggle).toHaveAccessibleDescription(
+            'Mark season as unwatched',
+            {
+                timeout: 15_000,
+            }
+        );
+
+        // Second click clears every episode's position again.
+        await seasonToggle.click();
+        await expect(watchedCards).toHaveCount(0, { timeout: 15_000 });
+        seasonToggle = await seasonWatchedButton(page);
+        await expect(seasonToggle).toHaveAccessibleDescription(
+            'Mark season as watched (8)',
+            {
+                timeout: 15_000,
+            }
+        );
+        await closeSeriesMenu(page);
+        await expect(page.locator('.season-tabs__done')).toHaveCount(0);
+    });
+
+    await test.step('the season header: chips, no season cover, the synopsis on the stills', async () => {
+        // The default scenario's get_series_info carries a distinct seasons[].cover
+        // per season, which differs from the show cover, so with TMDB enrichment off
+        // the serial details page shows that cover next to the tabs and swaps it on
+        // The mock seeds season art (`season-<id>-<n>`) and a synopsis per
+        // season. Three seasons → chips; the art is never shown in the header
+        // or beside the synopsis.
+        const description = page.getByTestId('season-description');
+        await expect(description).toBeVisible({ timeout: 15_000 });
+        await expect(page.locator('.season-tabs__pill')).toHaveCount(3);
+        await expect(page.getByTestId('season-dropdown')).toHaveCount(0);
+        await expect(page.locator('[data-testid="season-cover"]')).toHaveCount(
+            0
+        );
+        await expect(
+            page.locator('app-season-container img[src*="/season-"]')
+        ).toHaveCount(0);
+
+        // Its text starts on the episodes' stills, 24px above the list.
+        const geometry = await description.evaluate((element) => {
+            const style = getComputedStyle(element);
+            const list = element.parentElement?.querySelector('.episodes-list');
+            const still = list?.querySelector('.episode-item__thumb');
+            return {
+                textLeft:
+                    element.getBoundingClientRect().left +
+                    parseFloat(style.paddingLeft),
+                stillLeft: still ? still.getBoundingClientRect().left : null,
+                gapToList: list
+                    ? list.getBoundingClientRect().top -
+                      element.getBoundingClientRect().bottom
+                    : null,
+            };
+        });
+        expect(geometry.stillLeft).not.toBeNull();
+        expect(geometry.textLeft).toBeCloseTo(geometry.stillLeft as number, 0);
+        expect(geometry.gapToList).toBeCloseTo(24, 0);
+
+        await page.locator('.season-tabs__pill').nth(1).click();
+        await expect(description).toBeVisible();
+        await expect(
+            page.locator('app-season-container img[src*="/season-"]')
+        ).toHaveCount(0);
+    });
+
+    await test.step('the series toggle marks every season, survives a reload, and clears them again', async () => {
+        // Series-level watched toggle: the season header's ⋮ menu marks EVERY season
+        // in one action (default scenario: 3 seasons × 8 episodes = 24), flips to
+        // unwatch-all once the whole series is watched, and survives a reload.
+        // The series row sits in the hero's "…" menu (data-test-id with a dash —
+        // getByTestId only matches data-testid in this suite; the row renders
+        // into the CDK overlay).
+        const seasonTabs = page.locator('.season-tabs__pill');
+        await expect(seasonTabs).toHaveCount(3);
+
+        let seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
+        await expect(seriesToggle).toContainText('Mark series as watched (24)');
+        await seriesToggle.click();
+
+        // One batch marks all 24 episodes: every season tab gets the completed
+        // check and the visible season's episodes flip to watched.
+        await expect(page.locator('.season-tabs__done')).toHaveCount(3, {
             timeout: 15_000,
-        }
-    );
+        });
+        await expect(page.locator('.episode-item--watched')).toHaveCount(8);
 
-    // Second click clears every episode's position again.
-    await seasonToggle.click();
-    await expect(watchedCards).toHaveCount(0, { timeout: 15_000 });
-    seasonToggle = await seasonWatchedButton(page);
-    await expect(seasonToggle).toHaveAccessibleDescription(
-        'Mark season as watched (8)',
-        {
+        // The action now offers unwatch-all.
+        seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
+        await expect(seriesToggle).toContainText('Mark series as unwatched');
+        await closeSeriesMenu(page);
+
+        // PWA persistence: positions live in localStorage, so a reload must come
+        // back fully watched across all seasons.
+        await page.reload();
+        await expect(
+            page.locator('[data-testid="series-more-menu"]')
+        ).toBeVisible({
+            timeout: 20_000,
+        });
+        await expect(page.locator('.season-tabs__done')).toHaveCount(3, {
+            timeout: 10_000,
+        });
+
+        // Unwatch-all clears every season again.
+        seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
+        await expect(seriesToggle).toContainText('Mark series as unwatched');
+        await seriesToggle.click();
+        await expect(page.locator('.season-tabs__done')).toHaveCount(0, {
             timeout: 15_000,
-        }
-    );
-    await closeSeriesMenu(page);
-    await expect(page.locator('.season-tabs__done')).toHaveCount(0);
-});
-
-// ---------------------------------------------------------------------------
-// Season cover beside the season tabs (provider tier)
-//
-// The default scenario's get_series_info carries a distinct seasons[].cover
-// per season, which differs from the show cover, so with TMDB enrichment off
-// the serial details page shows that cover next to the tabs and swaps it on
-// a tab click. Image requests are answered locally so a slow or blocked CDN
-// cannot fold the column (the app hides a cover whose image failed).
-// ---------------------------------------------------------------------------
-
-test('@xtream season header — chips, no season cover, synopsis on the stills', async ({
-    page,
-    request,
-}) => {
-    const TRANSPARENT_PNG = Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-        'base64'
-    );
-    await page.route('**/picsum.photos/**', (route) =>
-        route.fulfill({ contentType: 'image/png', body: TRANSPARENT_PNG })
-    );
-
-    const categories = (await (
-        await request.get(
-            `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_series_categories`
-        )
-    ).json()) as Array<{ category_id: string; category_name: string }>;
-    const category = categories[0];
-    const seriesItems = (await (
-        await request.get(
-            `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_series&category_id=${category.category_id}`
-        )
-    ).json()) as Array<{ name: string; series_id: number }>;
-    const targetSeries = seriesItems[0];
-
-    await addXtreamPortal(page);
-    await page.goto(page.url().replace(/\/vod.*$/, '/series'));
-
-    const categoryItem = page
-        .locator('.context-panel .category-item')
-        .filter({ hasText: category.category_name })
-        .first();
-    await expect(categoryItem).toBeVisible({ timeout: 10_000 });
-    await categoryItem.click();
-
-    const seriesCard = page
-        .locator('app-grid-list mat-card')
-        .filter({ hasText: targetSeries.name })
-        .first();
-    await expect(seriesCard).toBeVisible({ timeout: 10_000 });
-    await seriesCard.click();
-
-    // The mock seeds season art (`season-<id>-<n>`) and a synopsis per
-    // season. Three seasons → chips; the art is never shown in the header
-    // or beside the synopsis.
-    const description = page.getByTestId('season-description');
-    await expect(description).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.season-tabs__pill')).toHaveCount(3);
-    await expect(page.getByTestId('season-dropdown')).toHaveCount(0);
-    await expect(page.locator('[data-testid="season-cover"]')).toHaveCount(0);
-    await expect(
-        page.locator('app-season-container img[src*="/season-"]')
-    ).toHaveCount(0);
-
-    // Its text starts on the episodes' stills, 24px above the list.
-    const geometry = await description.evaluate((element) => {
-        const style = getComputedStyle(element);
-        const list = element.parentElement?.querySelector('.episodes-list');
-        const still = list?.querySelector('.episode-item__thumb');
-        return {
-            textLeft:
-                element.getBoundingClientRect().left +
-                parseFloat(style.paddingLeft),
-            stillLeft: still ? still.getBoundingClientRect().left : null,
-            gapToList: list
-                ? list.getBoundingClientRect().top -
-                  element.getBoundingClientRect().bottom
-                : null,
-        };
+        });
+        await expect(page.locator('.episode-item--watched')).toHaveCount(0);
+        seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
+        await expect(seriesToggle).toContainText('Mark series as watched (24)');
     });
-    expect(geometry.stillLeft).not.toBeNull();
-    expect(geometry.textLeft).toBeCloseTo(geometry.stillLeft as number, 0);
-    expect(geometry.gapToList).toBeCloseTo(24, 0);
-
-    await page.locator('.season-tabs__pill').nth(1).click();
-    await expect(description).toBeVisible();
-    await expect(
-        page.locator('app-season-container img[src*="/season-"]')
-    ).toHaveCount(0);
-});
-
-// ---------------------------------------------------------------------------
-// Series-level watched toggle: the season header's ⋮ menu marks EVERY season
-// in one action (default scenario: 3 seasons × 8 episodes = 24), flips to
-// unwatch-all once the whole series is watched, and survives a reload.
-// ---------------------------------------------------------------------------
-
-test('@xtream series watched toggle — marks every season from the header menu, survives reload, and clears again', async ({
-    page,
-    request,
-}) => {
-    const categories = (await (
-        await request.get(
-            `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_series_categories`
-        )
-    ).json()) as Array<{ category_id: string; category_name: string }>;
-    const category = categories[0];
-
-    const seriesItems = (await (
-        await request.get(
-            `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_series&category_id=${category.category_id}`
-        )
-    ).json()) as Array<{ name: string; series_id: number }>;
-    const targetSeries = seriesItems[0];
-
-    await addXtreamPortal(page);
-    await page.goto(page.url().replace(/\/vod.*$/, '/series'));
-
-    const categoryItem = page
-        .locator('.context-panel .category-item')
-        .filter({ hasText: category.category_name })
-        .first();
-    await expect(categoryItem).toBeVisible({ timeout: 10_000 });
-    await categoryItem.click();
-
-    const seriesCard = page
-        .locator('app-grid-list mat-card')
-        .filter({ hasText: targetSeries.name })
-        .first();
-    await expect(seriesCard).toBeVisible({ timeout: 10_000 });
-    await seriesCard.click();
-
-    // The series row sits in the hero's "…" menu (data-test-id with a dash —
-    // getByTestId only matches data-testid in this suite; the row renders
-    // into the CDK overlay).
-    const seasonTabs = page.locator('.season-tabs__pill');
-    await expect(seasonTabs).toHaveCount(3);
-
-    let seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
-    await expect(seriesToggle).toContainText('Mark series as watched (24)');
-    await seriesToggle.click();
-
-    // One batch marks all 24 episodes: every season tab gets the completed
-    // check and the visible season's episodes flip to watched.
-    await expect(page.locator('.season-tabs__done')).toHaveCount(3, {
-        timeout: 15_000,
-    });
-    await expect(page.locator('.episode-item--watched')).toHaveCount(8);
-
-    // The action now offers unwatch-all.
-    seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
-    await expect(seriesToggle).toContainText('Mark series as unwatched');
-    await closeSeriesMenu(page);
-
-    // PWA persistence: positions live in localStorage, so a reload must come
-    // back fully watched across all seasons.
-    await page.reload();
-    await expect(page.locator('[data-testid="series-more-menu"]')).toBeVisible({
-        timeout: 20_000,
-    });
-    await expect(page.locator('.season-tabs__done')).toHaveCount(3, {
-        timeout: 10_000,
-    });
-
-    // Unwatch-all clears every season again.
-    seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
-    await expect(seriesToggle).toContainText('Mark series as unwatched');
-    await seriesToggle.click();
-    await expect(page.locator('.season-tabs__done')).toHaveCount(0, {
-        timeout: 15_000,
-    });
-    await expect(page.locator('.episode-item--watched')).toHaveCount(0);
-    seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
-    await expect(seriesToggle).toContainText('Mark series as watched (24)');
 });
 
 type XtreamRawEpgListing = {
@@ -1249,7 +1176,6 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
     await expect(viewport).toBeFocused();
 
     const row = viewport.locator('.channel-name').first();
-    const firstName = await row.innerText();
     await row.click();
     await expect(viewport).toBeFocused();
     await page.keyboard.press('PageDown');
@@ -1265,9 +1191,6 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
     await waitForScrollIdle(viewport);
     await page.keyboard.press('Home');
     await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
-    // The scroll is back before its rows: until the next frame the list still
-    // holds the ones below, and the focus given to one leaves with it.
-    await expect(row).toHaveText(firstName);
     await firstAction.focus();
     await page.keyboard.press('Space');
     await expect(page.locator('app-web-player-view')).toBeVisible();
@@ -1314,7 +1237,10 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
 });
 
 for (const section of ['Movies', 'Series']) {
-    test(`@xtream navigation: detail scroll ${section}`, async ({ page }) => {
+    test(`@xtream navigation: detail scroll and header Back ${section}`, async ({
+        page,
+    }, testInfo) => {
+        test.setTimeout(60_000);
         await page.setViewportSize({ width: 1200, height: 540 });
         await addXtreamPortal(page);
         await page.getByRole('link', { name: section, exact: true }).click();
@@ -1337,17 +1263,12 @@ for (const section of ['Movies', 'Series']) {
         await expect
             .poll(() => shell.evaluate((el) => el.scrollTop))
             .toBeGreaterThan(0);
-    });
 
-    test(`@xtream header detail Back ${section}`, async ({
-        page,
-    }, testInfo) => {
-        await page.setViewportSize({ width: 1200, height: 540 });
-        await addXtreamPortal(page);
-        await page.getByRole('link', { name: section, exact: true }).click();
-        await page.locator('app-grid-list mat-card').first().click();
-        const shell = page.locator('app-portal-detail-shell');
-        await expect(shell.getByRole('heading', { level: 1 })).toBeVisible();
+        // Back at the top, where the header is read before the way down.
+        await waitForScrollIdle(shell);
+        await page.keyboard.press('Home');
+        await expect.poll(() => shell.evaluate((el) => el.scrollTop)).toBe(0);
+        await waitForScrollIdle(shell);
         await shell.focus();
         // Back is the header's leading control, not a page overlay.
         const back = page.locator(

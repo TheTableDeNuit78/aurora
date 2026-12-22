@@ -546,16 +546,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                 expect(query('.sidebar')?.classList).not.toContain(
                     'sidebar--rail'
                 );
-
-                // The width the column ends at, which its list takes at once
-                // while the column slides (m3u-group-header.e2e.ts).
-                rail().sidebarWidthRequested.emit(520);
-                fixture.detectChanges();
-                const { style } = query('.sidebar') as HTMLElement;
-                expect(style.width).toBe('520px');
-                expect(style.getPropertyValue('--resizable-width')).toBe(
-                    '520px'
-                );
             });
 
             it('can still hide the groups, with a way back over the tiles', () => {

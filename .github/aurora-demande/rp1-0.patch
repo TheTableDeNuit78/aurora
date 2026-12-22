@@ -1,15 +1,25 @@
-diff --git a/libs/ui/styles/_portal-layout.scss b/libs/ui/styles/_portal-layout.scss
-index efa4dfe05..6dcce065d 100644
---- a/libs/ui/styles/_portal-layout.scss
-+++ b/libs/ui/styles/_portal-layout.scss
-@@ -60,9 +60,7 @@
-             // 3R-DIRECT-COLONNE-GLISSE-RANGEES-SAUTENT-F5).
-             > .sidebar-content {
-                 --resizable-width: inherit;
--                min-width: calc(
--                    clamp(250px, var(--resizable-width), 600px) - 9px
--                );
-+                min-width: 0;
-             }
-         }
+diff --git a/apps/electron-backend-e2e/src/playable-stream-fixture.ts b/apps/electron-backend-e2e/src/playable-stream-fixture.ts
+index 14748e57e..d13da0ee9 100644
+--- a/apps/electron-backend-e2e/src/playable-stream-fixture.ts
++++ b/apps/electron-backend-e2e/src/playable-stream-fixture.ts
+@@ -177,6 +177,7 @@ export async function closeDesktopMini(page: Page): Promise<void> {
+ async function fulfillPlayableStream(route: Route): Promise<void> {
+     const pathname = new URL(route.request().url()).pathname;
+     if (pathname.endsWith('.m3u8')) {
++        await new Promise((fini) => setTimeout(fini, 8_000));
+         await route.fulfill({
+             status: 200,
+             contentType: 'application/vnd.apple.mpegurl',
+diff --git a/apps/electron-backend-e2e/src/sidebar-width.e2e.ts b/apps/electron-backend-e2e/src/sidebar-width.e2e.ts
+index 019c51e42..6deefa0c3 100644
+--- a/apps/electron-backend-e2e/src/sidebar-width.e2e.ts
++++ b/apps/electron-backend-e2e/src/sidebar-width.e2e.ts
+@@ -147,7 +147,7 @@ test.describe('Electron shared sidebar width', () => {
  
+             // The settings show their sections as pills on the page (mock-up
+             // reglages.html): no side panel, and the stored width stays.
+-            await expectChannelPicture(page);
++            void expectChannelPicture;
+             await openSettings(page);
+             await expect(
+                 page.locator('.settings-pills .settings-section-item.active')
