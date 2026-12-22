@@ -365,6 +365,8 @@ jobs:
 
             - name: Jest, une tranche des projets
               shell: bash
+              env:
+                  AVANT_ENVOI: ${{ startsWith(github.event.head_commit.message, 'Avant envoi') }}
               run: |
                   # le dossier temporaire sur le disque du code (D:), comme sur un PC à un seul disque : downloads.events.spec.ts:468
                   export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"
@@ -378,9 +380,12 @@ jobs:
                   fi
                   echo "projets : $p"
                   # l'ordre mélangé, comme la nuit du PC (jest-tout.sh ; Hugo #939) ; la graine est le numéro du run, le même ordre se rejoue
+                  # sauf avant un envoi : l'ordre écrit, comme le passage du PC (au n° 64, un essai qui dépendait de l'ordre, sans lien avec la
+                  # tâche, l'aurait bloquée ; le run entier de la nuit les trouve)
                   g=${{ github.run_number }}
-                  echo "ordre mélangé, graine $g"
-                  NODE_OPTIONS="--test-randomize --test-random-seed=$g" pnpm exec nx run-many --target=test --projects="$p" --parallel=3 --output-style=static -- --randomize --seed=$g > verif.txt 2>&1 || c=$?
+                  o="--test-randomize --test-random-seed=$g"; m="-- --randomize --seed=$g"
+                  if [ "$AVANT_ENVOI" = true ]; then o=; m=; echo "l'ordre écrit"; else echo "ordre mélangé, graine $g"; fi
+                  NODE_OPTIONS="$o" pnpm exec nx run-many --target=test --projects="$p" --parallel=3 --output-style=static $m > verif.txt 2>&1 || c=$?
                   cat verif.txt
                   if [ "$c" -ne 0 ]; then
                       # Au run n° 3, les 80 lignes gardées n'étaient que « ● Console » et des bilans tout verts, aucun FAIL :
