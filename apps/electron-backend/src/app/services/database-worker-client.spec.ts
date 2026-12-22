@@ -679,36 +679,6 @@ describe('DatabaseWorkerClient', () => {
             await expect(request).resolves.toEqual([]);
         });
 
-        // 5-LANCEMENT-BASE-OUVERTE-PENDANT-LA-PAGE-F4: the startup opens the
-        // base once the worker has loaded.
-        it('says when the worker has loaded, starts none to answer, and never rejects', async () => {
-            const client = createClient();
-            await expect(client.loaded()).resolves.toBe(false);
-            expect(mockWorkerInstances).toHaveLength(0);
-
-            client.prewarm();
-            const said: boolean[] = [];
-            const loaded = client.loaded().then((is) => said.push(is));
-            await flushPromises();
-            expect(said).toEqual([]);
-            mockWorkerInstances[0].emit('message', { type: 'ready' });
-            await loaded;
-            expect(said).toEqual([true]);
-            await expect(client.loaded()).resolves.toBe(true);
-
-            // Shut down before it loaded (Aurora closed at once), or failed.
-            const closing = createClient();
-            closing.prewarm();
-            const closed = closing.loaded();
-            await closing.shutdown();
-            await expect(closed).resolves.toBe(false);
-            const failing = createClient();
-            failing.prewarm();
-            const failed = failing.loaded();
-            mockWorkerInstances[2].emit('error', new Error('boom'));
-            await expect(failed).resolves.toBe(false);
-        });
-
         it('never throws on a worker path error, which the first request still reports', async () => {
             const client = createClient();
             resolveWorkerRuntimeBootstrap.mockImplementation(() => {

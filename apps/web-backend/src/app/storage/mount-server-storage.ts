@@ -13,6 +13,7 @@ import { createFavoriteRouter } from './favorites-router';
 import { createActivityRouter } from './activity-router';
 import { createAuroraHomeHiddenRouter } from './aurora-home-hidden-router';
 import { createAuroraPlayingRouter } from './aurora-playing-router';
+import { createAuroraCutsRouter } from './aurora-cuts-router';
 import { createAuroraCatalogRouter } from './aurora-catalog-router';
 import { createAuroraRecentRouter } from './aurora-recent-router';
 import { createAuroraTvRouter } from './aurora-tv-router';
@@ -69,6 +70,8 @@ export function mountServerStorage(
                 options.pcPlaying
             )
         );
+        // C647 B: the films cut on the phone, kept on the PC.
+        app.use('/v1', createAuroraCutsRouter(options.storage));
         // 3R-TEL-CATALOGUE: the PC's catalog, for its phone, from its base.
         app.use('/v1', createAuroraCatalogRouter(options.storage));
         // 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the PC Home's newest, for its phone.

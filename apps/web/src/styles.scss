@@ -147,8 +147,14 @@
 // Native UI (scrollbars, form controls, popups) must follow the app theme,
 // not the OS preference. Chromium colors unstyled/native scrollbars from the
 // element's color-scheme, so declare it explicitly for both themes.
+// `-webkit-tap-highlight-color`: Chrome on Android flashes a blue rectangle,
+// square corners and all, over whatever a finger touches; the phone's mock-ups
+// cut it for the whole page (`maquettes/appareils.css`). It inherits and
+// Chromium's own sheet never sets it back: once here, never in a component.
+// Guarded by `styles.phone-scrollbar.spec.ts`.
 html {
     color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
 }
 
 // The root scroller (html) sits outside body.dark-theme, so flip it via
@@ -295,16 +301,41 @@ body.dark-theme {
     backdrop-filter: var(--app-dialog-backdrop-filter, blur(6px));
 }
 
+// A closed dialog leaves at once, as the old modal. Material takes the box and
+// its veil away in its next task (dialog-size.ts); an image that falls before
+// already shows neither: here the veil, in m3-theme.scss the box.
+.cdk-overlay-dark-backdrop,
+.account-full-backdrop,
+.catalog-choice-backdrop {
+    &:not(.cdk-overlay-backdrop-showing) {
+        transition: none;
+    }
+}
+
+// One dialog after another (« Add an account », then the kind chosen), one
+// veil to the eye. The first's holds until Material takes it away.
+.cdk-overlay-dark-backdrop.app-dialog-veil-holds:not(
+        .cdk-overlay-backdrop-showing
+    ) {
+    transition: opacity 1s step-end;
+}
+
+// The second's is there from its first image: even a 1ms fade would paint its
+// start, the bare page.
+.cdk-overlay-dark-backdrop.app-dialog-veil-follows {
+    transition: none;
+}
+
 // The old veil faded in with its box (`fadeUp`, 130ms); the CDK's takes
 // 400ms. Not under reduced motion, nor with the animations off: the CDK's
 // own 1ms and `transition: none` stay.
 @media (prefers-reduced-motion: no-preference) {
-    .cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(
-            + .cdk-global-overlay-wrapper app-dialog-shell
-        ),
-    .cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(
-            ~ .cdk-overlay-pane app-dialog-shell
-        ) {
+    .cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(
+            .cdk-overlay-backdrop-noop-animation
+        ):has(+ .cdk-global-overlay-wrapper app-dialog-shell),
+    .cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(
+            .cdk-overlay-backdrop-noop-animation
+        ):has(~ .cdk-overlay-pane app-dialog-shell) {
         transition-duration: var(--app-dialog-enter-duration, 400ms);
         transition-timing-function: var(
             --app-dialog-enter-easing,
@@ -527,6 +558,20 @@ body.dark-theme {
     ::view-transition-old(*),
     ::view-transition-new(*) {
         animation: none !important;
+    }
+}
+
+// The phone app's phone is hot or short of battery (`phone.js` sets the class;
+// the mobile app, 3.22): nothing is blurred any more. What is under a blur is
+// blurred again at each image that moves there. Every one of them has its own
+// ground: a bar at 90 %, a dark veil. Guarded by
+// `styles.phone-scrollbar.spec.ts`.
+.phone-calm {
+    &,
+    *,
+    *::before,
+    *::after {
+        backdrop-filter: none !important;
     }
 }
 

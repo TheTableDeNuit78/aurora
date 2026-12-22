@@ -9,6 +9,7 @@ import {
     normalizeTitleKeys,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
+import { injectShownRecommendations } from '../shown-recommendations.util';
 import {
     SimilarCatalogItem,
     matchRecommendationsToCatalog,
@@ -74,15 +75,21 @@ export class VodDetailsSimilarService {
             : [];
     });
 
+    /** Without the films hidden by hand (3R-SIMILAIRES-TITRE-MASQUE-F3). */
+    private readonly recommendations = injectShownRecommendations(
+        'vod',
+        () => this.vodInfo()?.tmdb_recommendations
+    );
+
     /** TMDB recommendations matched against the loaded VOD catalog. */
     readonly similarItems = computed<SimilarCatalogItem[]>(() => {
-        const info = this.vodInfo();
-        if (!info?.tmdb_recommendations?.length) {
+        const recommendations = this.recommendations();
+        if (!recommendations.length) {
             return [];
         }
 
         return matchRecommendationsToCatalog(
-            info.tmdb_recommendations,
+            recommendations,
             this.scopedVodStreams(),
             {
                 excludeId: this.routeContentId(),
@@ -95,7 +102,7 @@ export class VodDetailsSimilarService {
     private readonly crossPortalItems = trackCrossPortalSimilar(
         this.crossPortalSimilar,
         () => ({
-            recommendations: this.vodInfo()?.tmdb_recommendations,
+            recommendations: this.recommendations(),
             type: 'movie',
             excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
         })

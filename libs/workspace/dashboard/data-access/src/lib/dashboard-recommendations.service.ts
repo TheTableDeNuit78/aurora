@@ -10,6 +10,7 @@ import {
     withoutForeignLanguageTitles,
 } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
+import { hiddenTitleLookup } from './dashboard-hidden-titles.util';
 import { toDateTimestamp } from './dashboard-mappers';
 import {
     DashboardTmdbLookupItem,
@@ -21,6 +22,7 @@ import {
     RecommendationCandidate,
     buildLoadKey,
     buildRecommendationItems,
+    candidateLookup,
     isExcludedCandidate,
     toCandidates,
     trustedReleaseYear,
@@ -165,11 +167,20 @@ export class DashboardRecommendationsService {
         const { candidates, matches } = this.loaded();
         // An account being deleted, or gone, leaves at once: its titles are
         // no card (3B-SUPPR-COMPTE-RAILS).
+        const present = matches.filter((match) =>
+            this.data.isPresentSource(match.playlistId)
+        );
+        // Nor is a title hidden by hand from Films or Series, until it is
+        // shown again (3R-ACCUEIL-TMDB-TITRE-MASQUE-F3).
+        const isHidden = hiddenTitleLookup(
+            present,
+            this.data.hiddenTitleKeys()
+        );
         const visible = buildRecommendationItems(
-            candidates,
-            matches.filter((match) =>
-                this.data.isPresentSource(match.playlistId)
+            candidates.filter(
+                (candidate) => !isHidden(candidateLookup(candidate))
             ),
+            present,
             MAX_ITEMS
         );
         return visible.length < MIN_RECOMMENDATION_MATCHES ? [] : visible;

@@ -11,6 +11,7 @@ import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import {
     WorkspaceBackTarget,
     WorkspaceHeaderAction,
@@ -30,6 +31,7 @@ import { LayoutSlideDirective } from '../../layout-slide.directive';
         MatIcon,
         MatIconButton,
         MatTooltip,
+        OnTouchPipe,
         TranslatePipe,
     ],
     templateUrl: './workspace-shell-header.component.html',

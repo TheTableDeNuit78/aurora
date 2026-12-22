@@ -54,6 +54,9 @@ describe('hosted server settings', () => {
         expect(component.shareLan()).toBe(false);
         control.mockResolvedValueOnce({ state: 'running', localUrl });
         component.start();
+        // 5-GESTES-F1: the card answers the click, not the server.
+        expect(component.busy()).toBe(true);
+        expect(component.status().state).toBe('starting');
         component.start();
         expect(control.mock.calls).toEqual([['status'], [{ start: true }]]);
         await jest.advanceTimersByTimeAsync(0);
@@ -61,6 +64,10 @@ describe('hosted server settings', () => {
             state: 'running',
             localUrl,
         });
+        const stopped = component.control('stop');
+        expect(component.status().state).toBe('stopping');
+        await stopped;
+        expect(component.status().state).toBe('stopped');
     });
 
     // C531 A (Hugo #2347): its « Comment lancer un serveur sur cet

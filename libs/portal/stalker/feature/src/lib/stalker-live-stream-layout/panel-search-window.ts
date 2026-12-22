@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 interface PanelSearchMemo<T> {
     readonly term: string;
     readonly source: readonly T[];
-    readonly result: T[];
+    readonly result: readonly T[];
 }
 
 /** What a scroll near the end of a stamped channel list should do next. */
@@ -74,7 +74,10 @@ export class PanelSearchWindow<T> {
 
     constructor(
         private readonly chunk: number,
-        private readonly matches: (item: T, term: string) => boolean
+        private readonly search: (
+            source: readonly T[],
+            term: string
+        ) => readonly T[]
     ) {}
 
     /**
@@ -90,7 +93,7 @@ export class PanelSearchWindow<T> {
         const result =
             memo && memo.term === term && memo.source === source
                 ? memo.result
-                : source.filter((item) => this.matches(item, term));
+                : this.search(source, term);
         this.memo = { term, source, result };
         return result.slice(0, this.limitFor(term));
     }
