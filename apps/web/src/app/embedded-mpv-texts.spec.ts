@@ -64,7 +64,6 @@ const LEFT_WITH_IT = [
     'EMBEDDED_MPV.PLAYER.LOADING_STREAM',
     'EMBEDDED_MPV.PLAYER.TRACK_DEFAULT',
     'EMBEDDED_MPV.PLAYER.AUDIO_TRACK_FALLBACK',
-    'EMBEDDED_MPV.PLAYER.ASPECT_TOOLTIP',
     'EMBEDDED_MPV.PLAYER.NOT_AVAILABLE',
 ];
 
@@ -75,7 +74,10 @@ describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
     const en = read('en');
 
     it('keeps none of the texts only the embedded MPV read', () => {
-        expect(LEFT_WITH_IT).toHaveLength(24);
+        // 23 since 3R-FORMAT-IMAGE-LECTEUR-F1: ASPECT_TOOLTIP came back, read
+        // by the HTML5 player's picture format button (it is in the list of
+        // the texts these controls read, below).
+        expect(LEFT_WITH_IT).toHaveLength(23);
         for (const texts of [fr, en]) {
             expect(
                 LEFT_WITH_IT.filter((key) => at(texts, key) !== undefined)
@@ -99,6 +101,7 @@ describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
                 'EMBEDDED_MPV.PLAYER.PAUSE',
                 'EMBEDDED_MPV.PLAYER.VOLUME',
                 'EMBEDDED_MPV.PLAYER.QUALITY_AUTO',
+                'EMBEDDED_MPV.PLAYER.ASPECT_TOOLTIP',
             ]) {
                 expect(typeof at(texts, key)).toBe('string');
             }

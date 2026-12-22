@@ -57,7 +57,7 @@ export interface XtreamIterationProcessEvidenceOptions extends XtreamLaunchIdent
 /**
  * The child Playwright spawned must be the Electron main process. On Windows
  * Playwright spawns Electron through the shell (`shell: true`, playwright-core
- * 1.66.1 coreBundle.js), so its child is cmd.exe and the main process is that
+ * 1.64 coreBundle.js), so its child is cmd.exe and the main process is that
  * child's own child: there the launcher must be the main process's parent.
  * The recorded PID is always the main process's; one the run saw before is
  * refused until the exit of its earlier process was observed.

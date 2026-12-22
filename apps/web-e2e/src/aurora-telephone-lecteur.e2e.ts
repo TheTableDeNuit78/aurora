@@ -598,9 +598,11 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         // du son au téléphone, et le film à plein volume.
         await expect(page.locator('.player-controls__volume')).toHaveCount(0);
         const film = lecteur(page).locator('video');
-        expect(
-            await film.evaluate((v: HTMLVideoElement) => [v.volume, v.muted])
-        ).toEqual([1, false]);
+        await expect
+            .poll(() =>
+                film.evaluate((v: HTMLVideoElement) => [v.volume, v.muted])
+            )
+            .toEqual([1, false]);
         // 3R-FORMAT-IMAGE-LECTEUR-F1 (à 09:27 : « mettre un bouton directement
         // sur le lecteur, quand j'appuie ça change le format ») : le film 16:9
         // sur l'écran plus large du téléphone, un toucher le remplit.

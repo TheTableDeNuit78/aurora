@@ -22,7 +22,7 @@ type TraceOptions = {
 };
 
 type Tracing = {
-    // Playwright 1.66.1 resolves a Disposable; nothing here reads it.
+    // Playwright 1.64 resolves a Disposable; nothing here reads it.
     start(options: TraceOptions): Promise<unknown>;
     stop(options: { path: string }): Promise<void>;
 };
