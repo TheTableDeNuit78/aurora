@@ -1,0 +1,16 @@
+diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
+index 4b606792a..74e0dc80b 100644
+--- a/apps/web/src/app/settings/settings-form.utils.ts
++++ b/apps/web/src/app/settings/settings-form.utils.ts
+@@ -176,7 +176,10 @@ export function createSettingsFromFormValue(
+         language: value.language ?? DEFAULT_APP_LANGUAGE,
+         showCaptions: value.showCaptions ?? false,
+         showDashboard: value.showDashboard ?? true,
+-        dashboardRails: normalizeDashboardRailsSettings(value.dashboardRails),
++        dashboardRails: normalizeDashboardRailsSettings({
++            ...value.dashboardRails,
++            tmdbRecommendations: true,
++        }),
+         startupBehavior: value.startupBehavior ?? StartupBehavior.FirstView,
+         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),
+         stripCountryPrefix: value.stripCountryPrefix ?? false,

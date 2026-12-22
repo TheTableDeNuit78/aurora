@@ -4,7 +4,6 @@ import {
     createMutableTextServer,
     expect,
     importM3uPlaylistFromUrl,
-    launchElectronApp,
     openSourceEditor,
     openSources,
     restartElectronApp,
@@ -24,6 +23,8 @@ import {
 } from './playlist-refresh-write-gate';
 
 const autoRefreshSourceName = 'auto-refresh-source.m3u';
+/** No User-Agent asked: any request gets it. */
+const plainSourceName = 'auto-refresh-plain.m3u';
 
 function buildAutoRefreshM3u(channelName: string): string {
     return `#EXTM3U
@@ -39,25 +40,36 @@ function snackBarLabel(page: Page, text: string): Locator {
         .last();
 }
 
-async function openAutoRefreshPlaylistCatalog(page: Page): Promise<void> {
+async function openAutoRefreshPlaylistCatalog(
+    page: Page,
+    sourceName = autoRefreshSourceName
+): Promise<void> {
     await openSources(page);
-    await sourceRowByTitle(page, autoRefreshSourceName)
+    await sourceRowByTitle(page, sourceName)
         .first()
-        .getByRole('button', { name: titledName(autoRefreshSourceName) })
+        .getByRole('button', { name: titledName(sourceName) })
         .click();
     await waitForM3uCatalog(page);
 }
 
 test.describe('Electron startup playlist auto-refresh', () => {
-    test('imports a protected URL with User-Agent and reuses it for manual and startup refresh', async ({
+    test('imports a protected URL with User-Agent, reuses it for manual and startup refresh, and reports failed playlists instead of an unconditional success toast', async ({
         dataDir,
     }) => {
+        test.setTimeout(120_000);
         const userAgent = 'IPTVnator-Test/1.0';
         const urlServer = await createMutableTextServer(
             buildAutoRefreshM3u('Original UA Channel'),
             {
                 resourcePath: `/${autoRefreshSourceName}`,
                 requiredUserAgent: userAgent,
+            }
+        );
+        const plainServer = await createMutableTextServer(
+            buildAutoRefreshM3u('Original Auto Channel'),
+            {
+                contentType: 'application/vnd.apple.mpegurl',
+                resourcePath: `/${plainSourceName}`,
             }
         );
         const app = await launchElectronWithWriteGate(dataDir);
@@ -108,7 +120,23 @@ test.describe('Electron startup playlist auto-refresh', () => {
                 })
             ).toHaveCount(1);
 
+            await importM3uPlaylistFromUrl(
+                app.mainWindow,
+                plainServer.resourceUrl
+            );
+            await openSources(app.mainWindow);
+            const plainDialog = await openSourceEditor(
+                app.mainWindow,
+                plainSourceName
+            );
+            await updateSourceDialog(plainDialog, { autoRefresh: true });
+            await saveSourceDialog(app.mainWindow, plainDialog);
+
+            // Reachable sources: the startup run really refreshes both.
+            // Asserted through the persisted catalog rather than the 2s success
+            // toast, which is too short-lived to poll for reliably.
             urlServer.setBody(buildAutoRefreshM3u('Startup UA Channel'));
+            plainServer.setBody(buildAutoRefreshM3u('Refreshed Auto Channel'));
             const restarted = await restartElectronApp(app, dataDir);
             app.electronApp = restarted.electronApp;
             app.mainWindow = restarted.mainWindow;
@@ -129,46 +157,13 @@ test.describe('Electron startup playlist auto-refresh', () => {
                     exact: true,
                 })
             ).toHaveValue(userAgent);
-        } finally {
-            await closeElectronApp(app);
-            await urlServer.close();
-        }
-    });
+            await app.mainWindow.keyboard.press('Escape');
+            await expect(savedDialog).toBeHidden();
 
-    test('reports failed playlists instead of an unconditional success toast', async ({
-        dataDir,
-    }) => {
-        const urlServer = await createMutableTextServer(
-            buildAutoRefreshM3u('Original Auto Channel'),
-            {
-                contentType: 'application/vnd.apple.mpegurl',
-                resourcePath: `/${autoRefreshSourceName}`,
-            }
-        );
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            await importM3uPlaylistFromUrl(
+            await openAutoRefreshPlaylistCatalog(
                 app.mainWindow,
-                urlServer.resourceUrl
+                plainSourceName
             );
-            await openSources(app.mainWindow);
-            const dialog = await openSourceEditor(
-                app.mainWindow,
-                autoRefreshSourceName
-            );
-            await updateSourceDialog(dialog, { autoRefresh: true });
-            await saveSourceDialog(app.mainWindow, dialog);
-
-            // Reachable source: the startup run really refreshes the playlist.
-            // Asserted through the persisted catalog rather than the 2s success
-            // toast, which is too short-lived to poll for reliably.
-            urlServer.setBody(buildAutoRefreshM3u('Refreshed Auto Channel'));
-            const successfulRestart = await restartElectronApp(app, dataDir);
-            app.electronApp = successfulRestart.electronApp;
-            app.mainWindow = successfulRestart.mainWindow;
-
-            await openAutoRefreshPlaylistCatalog(app.mainWindow);
             await expect(
                 m3uChannels(app.mainWindow).filter({
                     hasText: 'Refreshed Auto Channel',
@@ -179,6 +174,7 @@ test.describe('Electron startup playlist auto-refresh', () => {
             // result, so the startup toast must say so instead of claiming
             // everything was updated.
             await urlServer.close();
+            await plainServer.close();
 
             const failedRestart = await restartElectronApp(app, dataDir);
             app.electronApp = failedRestart.electronApp;
@@ -194,7 +190,10 @@ test.describe('Electron startup playlist auto-refresh', () => {
             ).toHaveCount(0);
 
             // A failed refresh must not wipe the previously imported channels.
-            await openAutoRefreshPlaylistCatalog(app.mainWindow);
+            await openAutoRefreshPlaylistCatalog(
+                app.mainWindow,
+                plainSourceName
+            );
             await expect(
                 m3uChannels(app.mainWindow).filter({
                     hasText: 'Refreshed Auto Channel',
@@ -202,9 +201,10 @@ test.describe('Electron startup playlist auto-refresh', () => {
             ).toHaveCount(1);
         } finally {
             await closeElectronApp(app);
-            // The test closes the server mid-run to make the source
+            // The test closes both servers mid-run to make the sources
             // unreachable; a second close rejects with ERR_SERVER_NOT_RUNNING.
             await urlServer.close().catch(() => undefined);
+            await plainServer.close().catch(() => undefined);
         }
     });
 });

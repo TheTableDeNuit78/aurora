@@ -16,7 +16,8 @@ export interface ControlsShortcutHandlers {
     canSeek: () => boolean;
     canAdjustVolume: () => boolean;
     canToggleFullscreen: () => boolean;
-    onEscape: () => void;
+    /** `true` when it closed something: the key is then used up. */
+    onEscape: () => boolean | void;
     togglePaused: () => void;
     toggleFullscreen: () => void;
     seekBy: (deltaSeconds: number) => void;
@@ -26,6 +27,9 @@ export interface ControlsShortcutHandlers {
 
 export const PLAYER_SHORTCUTS_SUSPENDED_SELECTOR =
     '[inert], [data-player-shortcuts-suspended]';
+
+const VISIBLE_TOOLTIP_SELECTOR = '.mat-mdc-tooltip-show';
+const OVERLAY_SELECTOR = '.cdk-overlay-container';
 
 const INTERACTIVE_SELECTOR = [
     'a[href]',
@@ -56,6 +60,8 @@ export class ControlsShortcuts {
 
     private handlers: ControlsShortcutHandlers | null = null;
     private readonly listener = (event: KeyboardEvent) => this.handle(event);
+    private readonly captureListener = (event: KeyboardEvent) =>
+        this.escapeUnderTooltip(event);
 
     attach(handlers: ControlsShortcutHandlers): void {
         this.handlers = handlers;
@@ -63,6 +69,7 @@ export class ControlsShortcuts {
         ControlsShortcuts.active ??= this;
         if (typeof document !== 'undefined') {
             document.addEventListener('keydown', this.listener);
+            document.addEventListener('keydown', this.captureListener, true);
         }
     }
 
@@ -75,11 +82,40 @@ export class ControlsShortcuts {
     detach(): void {
         if (typeof document !== 'undefined') {
             document.removeEventListener('keydown', this.listener);
+            document.removeEventListener('keydown', this.captureListener, true);
         }
         this.handlers = null;
         ControlsShortcuts.instances.delete(this);
         if (ControlsShortcuts.active === this) {
             ControlsShortcuts.active = ControlsShortcuts.lastAttachedInstance();
+        }
+    }
+
+    /**
+     * A visible tooltip takes Escape on `<body>` and stops it there
+     * (Material): with the mouse resting on a button, the first press closed
+     * the tooltip alone and left the player's panel open. While one shows,
+     * the key is read on its way down, and stopped if it closed something
+     * here (one press, one level); otherwise the tooltip has it, as before.
+     * Typed inside an overlay (a dialog opened over the player), the key is
+     * that overlay's.
+     */
+    private escapeUnderTooltip(event: KeyboardEvent): void {
+        const handlers = this.handlers;
+        if (
+            event.key !== 'Escape' ||
+            !handlers ||
+            !document.querySelector(VISIBLE_TOOLTIP_SELECTOR) ||
+            (event.target as Element | null)?.closest?.(OVERLAY_SELECTOR) ||
+            handlers
+                .hostElement?.()
+                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR)
+        ) {
+            return;
+        }
+        if (handlers.onEscape() === true) {
+            event.preventDefault();
+            event.stopPropagation();
         }
     }
 

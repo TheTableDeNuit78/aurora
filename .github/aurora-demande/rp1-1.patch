@@ -1,13 +1,13 @@
-diff --git a/apps/web-e2e/src/aurora-live-view.e2e.ts b/apps/web-e2e/src/aurora-live-view.e2e.ts
-index fc4d4e953..39aefac65 100644
---- a/apps/web-e2e/src/aurora-live-view.e2e.ts
-+++ b/apps/web-e2e/src/aurora-live-view.e2e.ts
-@@ -105,7 +105,7 @@ test('@xtream Direct switches its tiles to rows, and its sizes set the tiles’
+diff --git a/apps/electron-backend/src/app/workers/epg-optional-gunzip.ts b/apps/electron-backend/src/app/workers/epg-optional-gunzip.ts
+index d777d3b57..b626ca6bb 100644
+--- a/apps/electron-backend/src/app/workers/epg-optional-gunzip.ts
++++ b/apps/electron-backend/src/app/workers/epg-optional-gunzip.ts
+@@ -105,7 +105,7 @@ async function decodeRemainingFile(
+         return;
+     }
  
-     // Kept for Direct's next visit. The reload reads the catalogue again: on
-     // a loaded machine that outlasts the default 5 s.
--    await page.reload();
-+    let ouvrir = () => undefined; const porte = new Promise((fini) => { ouvrir = () => fini(undefined); }); await page.route('**/localhost:3000/xtream**', async (route) => { await porte; await route.fallback(); }); await page.reload(); setTimeout(() => ouvrir(), 8000);
-     await expect(grid.locator('mat-card.grid-card--row').first()).toBeVisible({
-         timeout: 30_000,
+-    const decoder = isGzip ? createGunzip() : new PassThrough();
++    const decoder = createGunzip();
+     pipeline(replay, decoder, output, (error) => {
+         if (error) output.destroy(error);
      });

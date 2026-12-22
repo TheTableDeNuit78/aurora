@@ -46,12 +46,18 @@ const channelColumn = () => {
 };
 
 /**
- * The bar's button folds the column and brings it back: it slides, what it
- * holds keeps the width it had. Before, the rows followed it, under the
+ * `press` folds the column and brings it back — the bar's button, or the
+ * page's own: a collection has none in the bar. It slides, what it holds
+ * keeps the width it had. Before, the rows followed it, under the
  * widths where they lose their logo and their times
  * (3R-DIRECT-COLONNE-GLISSE-RANGEES-SAUTENT-F5, 22 Dec 2026).
  */
-async function expectColumnSlidesAlone(page: Page, host: string, name: string) {
+async function expectColumnSlidesAlone(
+    page: Page,
+    host: string,
+    name: string,
+    press: string
+) {
     const column = `${host} > .sidebar`;
     const row = page.locator(`${column} .channel-list-item`).first();
     await expect(row).toBeVisible();
@@ -60,9 +66,8 @@ async function expectColumnSlidesAlone(page: Page, host: string, name: string) {
     await expect.soft(row).toHaveCSS('--resizable-width', '0px');
     const open = await page.evaluate(channelColumn);
     expect(open.logo).toBeGreaterThan(0);
-    const toggle = page.locator(
-        'app-workspace-shell-header .header-sidebar-toggle'
-    );
+    const toggle = page.locator(press);
+    await expect(toggle).toBeVisible();
     for (const step of ['repliee', 'rouverte']) {
         expect
             .soft(
@@ -118,7 +123,8 @@ test('@ui @xtream selected channel text stays readable on actual theme gradients
     const { header, list, end } = await expectColumnSlidesAlone(
         page,
         'app-live-stream-layout',
-        'DIRECT'
+        'DIRECT',
+        'app-workspace-shell-header .header-sidebar-toggle'
     );
     expect({ header, list }).toEqual({ header: 399, list: 391 });
     expect(end).toBeGreaterThan(0);
@@ -230,7 +236,8 @@ test('@ui @collections all content filters and actions fit localized narrow pane
             const { list } = await expectColumnSlidesAlone(
                 page,
                 'app-unified-live-tab',
-                'FAVORIS'
+                'FAVORIS',
+                '.collection-sidebar-toggle'
             );
             expect(list).toBe(351);
         }

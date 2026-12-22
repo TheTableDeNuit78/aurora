@@ -121,10 +121,15 @@ async function telephone(
     return { page, questions: () => questions };
 }
 
-/** Joint au PC, la fiche du film ouverte, « Lire » touché : la feuille. */
+/** Joint au PC, puis {@link lireLaFiche}. */
 async function lireSurLeTelephone(page: Page, fiche: string): Promise<void> {
     await page.goto(`/#c=${CODE}`);
     await expect.poll(() => new URL(page.url()).hash).toBe('');
+    await lireLaFiche(page, fiche);
+}
+
+/** La fiche du film ouverte (l'app relancée), « Lire » touché : la feuille. */
+async function lireLaFiche(page: Page, fiche: string): Promise<void> {
     await page.goto(fiche);
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
     const lire = page.locator('[data-testid="vod-primary-action"]');
@@ -150,13 +155,15 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         );
     });
 
-    test('le PC lit un film du compte : la feuille dit « ton PC »', async ({
+    test('le PC lit un film du compte : la feuille dit « ton PC » ; un autre compte : elle garde « un autre appareil »', async ({
         browser,
         request,
     }, testInfo) => {
         test.setTimeout(90_000);
         const { fiche, flux } = await premierFilm(request);
-        const { page, questions } = await telephone(browser, [flux]);
+        /** Ce que le PC lit, relu à chaque question du téléphone. */
+        const pc = [flux];
+        const { page, questions } = await telephone(browser, pc);
         try {
             await lireSurLeTelephone(page, fiche);
             // La capture d'abord : sur l'ancien code aussi (la fausse), pour
@@ -209,27 +216,16 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
             await expect(page.locator('app-portal-inline-player')).toHaveCount(
                 0
             );
-        } finally {
-            await page.context().close();
-        }
-    });
 
-    test('le PC lit un autre compte : la feuille garde « un autre appareil »', async ({
-        browser,
-        request,
-    }) => {
-        test.setTimeout(90_000);
-        const { fiche } = await premierFilm(request);
-        const { page, questions } = await telephone(browser, [
-            `${MOCK_SERVER}/movie/autre/autre/1.mkv`,
-        ]);
-        try {
-            await lireSurLeTelephone(page, fiche);
+            // Le PC lit un autre compte : la feuille garde « un autre appareil ».
+            pc.splice(0, pc.length, `${MOCK_SERVER}/movie/autre/autre/1.mkv`);
+            await lireLaFiche(page, fiche);
             await expect(feuille(page)).toContainText(
                 'Ce compte est déjà utilisé sur un autre appareil.'
             );
             await expect(feuille(page)).not.toContainText('ton PC');
-            expect(questions()).toBe(1);
+            // Une question de plus : une par feuille.
+            expect(questions()).toBe(2);
         } finally {
             await page.context().close();
         }

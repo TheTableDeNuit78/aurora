@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/epg-worker.service.ts b/apps/electron-backend/src/app/events/epg-worker.service.ts
+index e2583fa15..7cbab2dec 100644
+--- a/apps/electron-backend/src/app/events/epg-worker.service.ts
++++ b/apps/electron-backend/src/app/events/epg-worker.service.ts
+@@ -147,7 +147,6 @@ export class EpgWorkerService {
+             return inFlight;
+         }
+ 
+-        if (force) this.fetchedUrls.delete(url);
+         if (this.fetchedUrls.has(url)) {
+             epgLogger.log(
+                 this.loggerLabel,
