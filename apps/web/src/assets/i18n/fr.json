@@ -772,7 +772,6 @@
             "FILM_SUBTITLES": "Sous-titres du film",
             "FILM_SUBTITLES_LOADING": "Recherche des sous-titres du film…",
             "FILM_SUBTITLES_NONE": "Ce film n'a pas de sous-titres",
-            "FILM_SUBTITLES_PICTURES": "Ce film n'a que des sous-titres en image : Aurora ne sait pas encore les afficher",
             "FILM_SUBTITLES_FAILED": "Les sous-titres du film n'ont pas pu être lus",
             "SETTINGS": "Réglages",
             "UP_NEXT": "À suivre",
@@ -1912,12 +1911,6 @@
             "RESTART_ARCHIVE": "Retélécharger {{title}} depuis le début"
         },
         "DOWNLOAD_AGAIN": "Retélécharger",
-        "FAILURE": {
-            "DISK_FULL": "Ton disque est plein : fais de la place, puis réessaie.",
-            "DISK_WRITE": "Ton disque n’a pas pu écrire ce fichier : vérifie qu’il est bien branché, puis réessaie.",
-            "CONNECTION_LOST": "La connexion s’est coupée avant la fin. Réessaie.",
-            "APP_CLOSED": "L’app s’est fermée pendant ce téléchargement. Réessaie."
-        },
         "ARCHIVE_RESTART_NOTE": "Après une interruption, le téléchargement de l’archive reprend depuis le début.",
         "ORDER": {
             "UP": "Monter",

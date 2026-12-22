@@ -4,7 +4,6 @@ import {
     removePartialFile,
 } from './download-file-finalize';
 import { cleanupStoredCatchupPartial } from './download-catchup-removal';
-import { DiskWriteError } from './download-disk-write';
 import { promoteCatchupDownload } from './download-catchup-completion';
 import { recoverCatchupCompletion } from './download-catchup-finalize';
 import { writeSubtitlesAfterFilm } from './download-subtitles-store';
@@ -41,22 +40,20 @@ export async function handleDownloadFailure(
     reservation: ReservedPartialDownloadFile | undefined,
     error: unknown
 ): Promise<void> {
-    const retained =
-        error instanceof TruncatedTransferError ||
-        error instanceof InterruptedTransferError ||
-        error instanceof DiskWriteError
-            ? error.progress
-            : null;
-    if (retained && reservation) {
+    if (
+        (error instanceof TruncatedTransferError ||
+            error instanceof InterruptedTransferError) &&
+        reservation
+    ) {
         // The recoverable partial is retained so a retry can continue the
         // transfer via Range instead of starting over.
         await persistCompletedPartialFailure(
             db,
             task,
             {
-                bytesDownloaded: retained.bytesDownloaded,
+                bytesDownloaded: error.progress.bytesDownloaded,
                 filePath: reservation.path,
-                totalBytes: retained.totalBytes,
+                totalBytes: error.progress.totalBytes,
             },
             error
         );

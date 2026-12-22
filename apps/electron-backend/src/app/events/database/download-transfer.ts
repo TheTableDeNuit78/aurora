@@ -3,7 +3,6 @@ import { truncate } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
-import { toDiskWriteError, watchDiskRefusal } from './download-disk-write';
 import {
     getPartialDownloadSize,
     type ReservedPartialDownloadFile,
@@ -22,7 +21,6 @@ import {
     acceptsByteRanges,
     getIndeterminateRangeEnd,
     getResponseValidator,
-    getResumeOffset,
     getTotalBytes,
     getUnsatisfiedRangeTotal,
     validateResumeResponse,
@@ -304,7 +302,6 @@ export async function transferToPartialFile(
     const output = createWriteStream(reservation.partialPath, {
         flags: appendsToRetained ? 'a' : 'w',
     });
-    const diskRefused = watchDiskRefusal(readable, output);
     const abortStream = () => {
         readable.destroy(new Error('Download aborted'));
     };
@@ -438,12 +435,6 @@ export async function transferToPartialFile(
                 interruptedProgress.networkCode
             );
         }
-        if (diskRefused()) {
-            throw toDiskWriteError(error, task, reservation, {
-                totalBytes: provenTotal(),
-                writtenBytes: progressFloor + output.bytesWritten,
-            });
-        }
         throw error;
     } finally {
         stopIdleTimeout();
@@ -527,4 +518,19 @@ export async function transferToPartialFile(
         });
     }
     return { bytesDownloaded, totalBytes: settledTotal };
+}
+
+function getResumeOffset(
+    task: DownloadTask,
+    reservation: ReservedPartialDownloadFile
+): number {
+    const resumeOffset = getPartialDownloadSize(reservation.path);
+    if (
+        task.totalBytes !== null &&
+        task.totalBytes !== undefined &&
+        resumeOffset > task.totalBytes
+    ) {
+        throw new Error('Partial download is larger than expected');
+    }
+    return resumeOffset;
 }

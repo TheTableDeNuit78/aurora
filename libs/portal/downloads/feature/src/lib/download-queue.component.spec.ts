@@ -44,12 +44,6 @@ const TEST_TRANSLATIONS = {
         COPY_URL: 'Copy download URL',
         REMOVE_FROM_MANAGER: 'Remove from manager',
         ARCHIVE_RESTART_NOTE: 'An archive restarts from its beginning',
-        FAILURE: {
-            DISK_FULL: 'Your disk is full',
-            DISK_WRITE: 'Your disk refused the file',
-            CONNECTION_LOST: 'The connection was cut',
-            APP_CLOSED: 'The app was closed',
-        },
         STATUS: {
             QUEUED: 'Queued',
             DOWNLOADING: 'Downloading',
@@ -757,36 +751,6 @@ describe('DownloadQueueComponent', () => {
                 ?.textContent?.replace(/\s+/g, ' ')
                 .trim()
         ).toBe('0 B');
-    });
-
-    // 3R-TELECHARGEMENT-DISQUE-PLEIN-EFFACE-F2: these came up as the main
-    // process writes them, in English and behind a code.
-    it.each([
-        [
-            'DOWNLOAD_DISK_FULL (ENOSPC): Free some space, then Retry',
-            'Your disk is full',
-        ],
-        ['ENOSPC: no space left on device, copyfile', 'Your disk is full'],
-        [
-            'DOWNLOAD_DISK_WRITE_FAILED (EIO): Check the disk, then Retry',
-            'Your disk refused the file',
-        ],
-        [
-            'DOWNLOAD_NETWORK_INTERRUPTED (ECONNRESET): Retry to continue from the saved partial file',
-            'The connection was cut',
-        ],
-        ['Transfer ended before the advertised size', 'The connection was cut'],
-        ['Download interrupted by application restart', 'The app was closed'],
-    ])('says « %s » in the language', (errorMessage, shown) => {
-        renderOne(
-            createRow(24, 'failed', {
-                item: createItem(24, 'failed', { errorMessage }),
-            })
-        );
-
-        expect(
-            row(24).querySelector('.download-queue__error')?.textContent?.trim()
-        ).toBe(shown);
     });
 
     it('tells under an archive that it restarts, and never opens it', () => {
