@@ -121,6 +121,7 @@ describe('Direct’s player on a phone: its sheet', () => {
             'inset: 0',
             'z-index: 100',
             'background: #000',
+            'border-bottom: env(safe-area-inset-bottom, 0px) solid #000',
             'animation: live-player-phone-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both',
         ]) {
             expect(big).toContain(line);
@@ -129,6 +130,7 @@ describe('Direct’s player on a phone: its sheet', () => {
 
     it('makes the mini a rounded box that takes every touch, the picture under it inert', () => {
         const mini = declarations(sheet.both, MINI);
+        expect(mini).not.toContain('border-bottom');
         for (const line of [
             'position: fixed',
             'border-radius: 12px',
@@ -168,6 +170,11 @@ describe('Direct’s player on a phone: its sheet', () => {
         expect(turned).toContain(
             'grid-template-columns: auto minmax(0, 1fr) auto'
         );
+        // Out of the camera's hole, as the fiches' (the phone app).
+        expect(turned).toContain(
+            'padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));'
+        );
+        expect(upright).not.toContain('safe-area');
         // The corner's own margin clears the controls' own, as the fiches'.
         expect(turned).not.toContain('padding-right');
         expect(
@@ -187,12 +194,15 @@ describe('Direct’s player on a phone: its sheet', () => {
         ).toContain('display: none');
     });
 
-    it('draws ‹ as a 44 px glass round that alone takes a tap in its row', () => {
+    it('draws ‹ as a 44 px round that alone takes a tap in its row', () => {
         const back = declarations(sheet.both, '.live-player-phone__back');
         expect(back).toContain('width: 44px');
         expect(back).toContain('height: 44px');
         expect(back).toContain('border-radius: 50%');
         expect(back).toContain('pointer-events: auto');
+        // No blur: over a film, it would be made again at each image.
+        expect(back).toContain('background: rgba(20, 20, 28, 0.84)');
+        expect(back).not.toContain('backdrop-filter');
         expect(declarations(sheet.both, '.live-player-phone__top')).toContain(
             'pointer-events: none'
         );

@@ -374,12 +374,6 @@ export interface IXtreamDataSource {
         excludeHidden?: boolean
     ): Promise<XtreamContentItem[]>;
 
-    /**
-     * The search page is open on lists already read: the phone folds their
-     * titles ahead. Absent on the PC, whose database has its own index.
-     */
-    prepareSearch?(playlistId: string): void;
-
     // =========================================================================
     // Favorites Operations
     // =========================================================================

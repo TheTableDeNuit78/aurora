@@ -716,18 +716,13 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
 
         const favoriteKey = this.favoriteKeyFor(item);
         const contentType = this.getContentTypeForItem(item);
-        const starred = !this.isFavoriteShown(item);
-        const over = this.clickedStars.click(favoriteKey, starred);
+        const over = this.clickedStars.click(
+            favoriteKey,
+            !this.isFavoriteShown(item)
+        );
 
         void this.xtreamStore
-            .toggleFavorite(
-                item.xtream_id,
-                playlistId,
-                contentType,
-                undefined,
-                undefined,
-                starred
-            )
+            .toggleFavorite(item.xtream_id, playlistId, contentType)
             .then((result: boolean) => {
                 if (result) {
                     this.favorites.set(favoriteKey, true);

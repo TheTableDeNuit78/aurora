@@ -393,6 +393,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 // Avant la limite de l'app (20 s) : c'est bien le film.
                 await expect(reconnexion).toHaveCount(0, { timeout: 15_000 });
                 // À la même seconde : du début, il en faudrait trois de plus.
+                // read once: attendre laisserait un film reparti du début y arriver
                 expect(await seconde()).toBeGreaterThan(3);
                 await expect(panneau).toHaveCount(0);
             });

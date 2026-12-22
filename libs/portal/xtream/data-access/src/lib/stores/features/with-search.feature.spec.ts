@@ -273,18 +273,6 @@ describe('withSearch results and errors', () => {
         }
     );
 
-    // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the phone folds its titles ahead; the
-    // PC's source has nothing to ready (its database has its index).
-    it('readies the search of its account where the source can', () => {
-        expect(() => store.prepareSearch()).not.toThrow();
-
-        const prepareSearch = jest.fn();
-        Object.assign(TestBed.inject(XTREAM_DATA_SOURCE), { prepareSearch });
-        store.prepareSearch();
-        expect(prepareSearch.mock.calls).toEqual([['playlist-1']]);
-        expect(searchContent).not.toHaveBeenCalled();
-    });
-
     it('clears a previous error when the query is cleared', async () => {
         searchContent.mockRejectedValueOnce(new Error('offline'));
         await store.searchContent('news', ['live']);
