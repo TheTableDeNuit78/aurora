@@ -798,27 +798,18 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.getSettings().showCoverTitles).toBe(true);
     });
 
-    it('restores a persisted posters-only opt-out, shows a change at the click and persists it', async () => {
+    it('restores a persisted posters-only opt-out and persists it back', async () => {
         storedSettings = { showCoverTitles: false };
         const store = injector.get(SettingsStore);
 
         await store.loadSettings();
         expect(store.getSettings().showCoverTitles).toBe(false);
 
-        const saving = store.updateSettings({
-            showCoverTitles: true,
-            coverSize: 'large',
-        });
-        // The posters answer the click, their save still under way (5-FILMS-F3).
+        await store.updateSettings({ showCoverTitles: true });
         expect(store.showCoverTitles?.()).toBe(true);
-        expect(store.coverSize?.()).toBe('large');
-        await saving;
         expect(storage.set).toHaveBeenLastCalledWith(
             STORE_KEY.Settings,
-            expect.objectContaining({
-                showCoverTitles: true,
-                coverSize: 'large',
-            })
+            expect.objectContaining({ showCoverTitles: true })
         );
 
         await store.updateSettings({

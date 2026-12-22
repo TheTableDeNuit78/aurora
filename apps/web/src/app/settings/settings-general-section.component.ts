@@ -18,6 +18,7 @@ import { markSectionForCheckOnFormEvents } from './settings-section-form-render'
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { SettingsHiddenTitlesComponent } from './settings-hidden-titles.component';
 import { SettingChangedDirective } from './setting-changed.directive';
+import { touchPhone } from '@iptvnator/workspace/shell/util';
 
 /**
  * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d): the 4 choices, the hour
@@ -78,6 +79,8 @@ export function offeredAppLanguages(
 })
 export class SettingsGeneralSectionComponent {
     readonly form = input.required<FormGroup>();
+    /** A phone held upright: « Titres masqués » speaks of the finger. */
+    readonly phone = touchPhone();
 
     constructor() {
         // Parent patches (Discard, backup import) change the form outside

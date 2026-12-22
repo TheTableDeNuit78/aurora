@@ -1,74 +1,57 @@
 {
- "source": "494a84332e403536d3af8f2641a2e284b2343feb",
+ "source": "bc895d33874669adde4cbb02d41b1deb349e8bf1",
  "lots": [
-  "f3",
-  "recherche.json"
+  "f6",
+  "petits.json"
  ],
- "base": "e6640758efd536f17bfb628a9380efb23d287b47",
- "copie": "f3",
+ "base": "11479bda900c731f553e4c000e3ff8af364967de",
+ "copie": "f6",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.spec.ts"
   ],
   "fausses": [
    {
-    "id": "recherche-sans-index",
+    "id": "s1-lignes-muettes",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed",
+    "tombe": "at once when pressed; a channel asks nothing",
     "dit": ""
    },
    {
-    "id": "recherche-mot-compose",
+    "id": "s2-cartes-muettes",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed",
+    "tombe": "at once when pressed; a channel asks nothing",
     "dit": ""
    },
    {
-    "id": "recherche-sans-borne",
+    "id": "s3-appui-pas-presse",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed",
+    "tombe": "at once when pressed; a channel asks nothing",
     "dit": ""
    },
    {
-    "id": "recherche-un-mot-perdu",
+    "id": "s4-chaine-notee",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "recherche-ordre",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "recherche-index-pas-entier",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
+    "tombe": "at once when pressed; a channel asks nothing",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts"
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts"
   ]
  }
 }

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts
+index b76cd63..adefde4 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts
+@@ -369,7 +369,7 @@ export class UnifiedHistoryDaysComponent {
+      * day had been left out.
+      */
+     prefetch(item: UnifiedCollectionItem, urgent: boolean): void {
+-        prefetchCollectionSheet(this.sheetPrefetch, item, urgent);
++        prefetchCollectionSheet(this.sheetPrefetch, item, false);
+     }
+ 
+     openSection(): void {

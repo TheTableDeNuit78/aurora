@@ -1,292 +1,189 @@
-diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-index 16e74427..b6460fce 100644
---- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-@@ -147,14 +147,7 @@ it('keeps the titles written as typed ahead of those found without their accents
-         }
-         hooks.upgradeContentTitleFtsTokenizer(sqlite);
-         filter.registerContentLanguageFunctions(sqlite);
--        // Every query the search sends to the titles is counted.
--        let reads = 0;
--        let ordered = 0;
--        const logQuery = (query) => {
--            if (query.includes('from "content"')) reads += 1;
--            if (query.includes('order by')) ordered += 1;
--        };
--        const db = drizzle(sqlite, { schema, logger: { logQuery } });
-+        const db = drizzle(sqlite, { schema });
-         db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
-         db.insert(schema.categories).values([
-             { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Films', type: 'movies' },
-@@ -167,8 +160,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-             { id: 1000, categoryId: 1, xtreamId: 1000, title: 'The Noel Diary', type: 'movie', added: '1700001000' },
-             { id: 1001, categoryId: 1, xtreamId: 1001, title: 'Joyeux Noel', type: 'movie', added: '1700001001' },
-             { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
--            { id: 90, categoryId: 1, xtreamId: 90, title: 'Mon Diàry', type: 'movie', added: '1700000090' },
--            { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
-         ]).run();
-         const search = async (term) =>
-             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
-@@ -176,43 +167,27 @@ it('keeps the titles written as typed ahead of those found without their accents
-         filter.setFrenchContentOnlyFilter(true);
-         const on = await search('noel');
-         filter.setFrenchContentOnlyFilter(false);
--        const counted = async (term) => {
--            reads = ordered = 0;
--            const titles = await search(term);
--            return { titles, reads, ordered };
--        };
--        const precise = await counted('diary');
--        const many = await counted('noel');
--        const joined = await search('a&e stories');
--        // A word of more titles than the index pass reads (2 500).
--        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
--        const crowded = await counted('crowded');
--        const nothing = await counted('crowded diary');
--        // The index as an open that could not rebuild it leaves it: the plain table, empty.
--        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content', content_rowid='id', tokenize='trigram')");
--        const unbuilt = await search('diary');
--        console.log(JSON.stringify({ off, on, precise, many, joined, crowded, nothing, unbuilt }));
-+        console.log(JSON.stringify({ off, on }));
-         sqlite.close();
-     `;
--    const { off, on, precise, many, joined, crowded, nothing, unbuilt } =
--        JSON.parse(
--            execFileSync(
--                createRequire(__filename)('electron'),
--                ['--import', 'tsx', '--eval', script],
--                {
--                    cwd: process.cwd(),
--                    encoding: 'utf8',
--                    env: {
--                        ...process.env,
--                        ELECTRON_RUN_AS_NODE: '1',
--                        TSX_TSCONFIG_PATH: resolve(
--                            process.cwd(),
--                            'tsconfig.base.json'
--                        ),
--                    },
--                }
--            )
--        );
-+    const { off, on } = JSON.parse(
-+        execFileSync(
-+            createRequire(__filename)('electron'),
-+            ['--import', 'tsx', '--eval', script],
-+            {
-+                cwd: process.cwd(),
-+                encoding: 'utf8',
-+                env: {
-+                    ...process.env,
-+                    ELECTRON_RUN_AS_NODE: '1',
-+                    TSX_TSCONFIG_PATH: resolve(
-+                        process.cwd(),
-+                        'tsconfig.base.json'
-+                    ),
-+                },
-+            }
-+        )
-+    );
-     const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
-     const accentedOnly = (titles: string[]) =>
-         titles.every((title) => /^Joyeux Noël \d+$/.test(title));
-@@ -230,26 +205,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-     // Typed with its accent, its LIKE reaches both spellings, as before.
-     expect(off.accented).toHaveLength(50);
-     expect(new Set(off.accented).size).toBe(50);
--    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
--    // instead of a read of every title and then the index — with the title
--    // written as typed still first, though it is stored last.
--    expect(precise).toEqual({
--        titles: ['The Noel Diary', 'Mon Diàry'],
--        reads: 1,
--        ordered: 1,
--    });
--    // Even when the index gives more titles than one answer holds.
--    expect(many).toEqual({ titles: off.noel, reads: 1, ordered: 1 });
--    // A joined word (« a&e »): the index does not hold all the typed pass
--    // finds, so that pass still runs.
--    expect(joined).toEqual(['Best of A&E Stories']);
--    // Too many titles to read them all: the typed pass, which stops at its
--    // places. No title in the index: none is read.
--    expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
--    expect(crowded.titles).toHaveLength(50);
--    expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
--    // An index that is not whole is not trusted: every title is read.
--    expect(unbuilt).toEqual(['The Noel Diary']);
- });
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html
+index 6a3f5ad2..5cec7fa2 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html
+@@ -74,8 +74,6 @@
+                         [attr.title]="card.item.name"
+                         (click)="resume(card)"
+                         (keydown.enter)="onResumeKey($event, card)"
+-                        appSheetPrefetch
+-                        (sheetPrefetch)="prefetch(card.item, $event.urgent)"
+                     >
+                         <span
+                             class="hist-poster hist-resume__poster"
+@@ -184,11 +182,6 @@
+                                 class="hist-main"
+                                 [disabled]="unavailable"
+                                 (click)="open(item)"
+-                                appSheetPrefetch
+-                                [sheetPrefetchOff]="
+-                                    unavailable || item.contentType === 'live'
+-                                "
+-                                (sheetPrefetch)="prefetch(item, $event.urgent)"
+                             >
+                                 <span
+                                     class="hist-poster"
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts
+index fa47c634..045d72e2 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts
+@@ -11,10 +11,8 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import {
+     PORTAL_PLAYBACK_POSITIONS,
+-    PORTAL_SHEET_PREFETCH,
+     UnifiedCollectionItem,
+ } from '@iptvnator/portal/shared/util';
+-import { SheetPrefetchWait } from '@iptvnator/ui/components';
+ import { ContentCardCategoryNames } from '../content-card/content-card-category-names';
+ import {
+     historyEmptyView,
+@@ -500,7 +498,6 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
+         async (playlistId: string): Promise<PlaybackPositionData[]> =>
+             positionsByAccount[playlistId] ?? []
+     );
+-    const askSheet = jest.fn();
  
- // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:
-diff --git a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
-index 325abe8a..bbc90b4e 100644
---- a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
-@@ -136,7 +136,7 @@ it('lists a title heard in French only while its French copy is not there', () =
-         out.off = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
-         const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
-             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
--        out.copiesPlans = plans('c.xtream_id IN (SELECT value FROM json_each(?))');
-+        out.copiesPlans = plans('json_each(?)');
-         out.categoryPlans = plans('CROSS JOIN "categories"');
-         console.log(JSON.stringify(out));
-         sqlite.close();
-diff --git a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
-index 76de1354..e6f20599 100644
---- a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
-@@ -5,15 +5,12 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
+     const ALIEN = row('Alien', 'movie', at(50), { xtreamId: 1 });
+     const DARK = row('Dark', 'series', at(40), { xtreamId: 900 });
+@@ -530,12 +527,7 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
+                 provide: PORTAL_PLAYBACK_POSITIONS,
+                 useValue: { getAllPlaybackPositions: read },
+             },
+-            {
+-                provide: PORTAL_SHEET_PREFETCH,
+-                useValue: { prefetch: askSheet },
+-            },
+         ]);
+-        askSheet.mockReset();
+     });
  
- function createSearchDb(query: Promise<unknown[]>) {
-     const limit = jest.fn(() => query);
--    const orderBy = jest.fn(() => ({ limit }));
--    const where = jest.fn(() => ({ limit, orderBy }));
-+    const where = jest.fn(() => ({ limit }));
-     const innerJoin = jest.fn(() => ({ where }));
-     const from = jest.fn(() => ({ innerJoin }));
-     const select = jest.fn(() => ({ from }));
--    // The index is whole, and gives two titles.
--    const all = jest.fn(async () => [{ id: 1, whole: 1 }, { id: 2 }]);
-     return {
--        db: { select, all } as unknown as AppDatabase,
-+        db: { select } as unknown as AppDatabase,
-         select,
-     };
- }
-diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
-index f0b8f253..5428408a 100644
---- a/apps/electron-backend/src/app/database/operations/content.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
-@@ -56,12 +56,6 @@ export { scoreSearchTextMatch } from './content-search.util';
+     /** Lets the positions' read end and the page draw what it brought. */
+@@ -735,56 +727,6 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
+         expect(opened).toHaveBeenCalledTimes(2);
+     });
  
- /** The rows one account search reads before its ranking keeps 50. */
- const SEARCH_CANDIDATE_LIMIT = 200;
--/**
-- * The titles a search reads through the index alone (`selectThroughIndex`).
-- * On a 153 344-title account, 92 three-letter strings of 10 495 have more
-- * than 2 000 (22 Dec 2026): years, « the », « ing »…
-- */
--const INDEX_SEARCH_LIMIT = 2_500;
- 
- /**
-  * Per-word title conditions, AND-ed by the caller. A word's condition is the
-@@ -92,12 +86,6 @@ const INDEX_SEARCH_LIMIT = 2_500;
-  * (« l'homme » → « l’homme »), and for a short first word typed without its
-  * accent at the start of a name (« a l'homme » → « À l'homme »): a term
-  * with any of them sets `foldsAccents` too.
-- *
-- * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
-- * joined word's intact spelling (« a&e ») is the typed pass's alone.
-- * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
-- * together (« the lion » never reads every « the »); `otherConditions`: the
-- * rest of its conditions, once those titles are known.
-  */
- function buildContentTitleSearchConditions(
-     searchTerm: string,
-@@ -112,9 +100,7 @@ function buildContentTitleSearchConditions(
-         buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
-             buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
- 
--    const plans = getSearchWordPlans(searchTerm);
--    const indexedWords: string[] = [];
--    const otherConditions = plans
-+    const conditions = getSearchWordPlans(searchTerm)
-         .map((plan) => {
-             const tokenConditions = plan.tokenGroups
-                 .map((tokens) => {
-@@ -131,10 +117,6 @@ function buildContentTitleSearchConditions(
-                               : buildContentTitleFtsTokenMatchQuery(tokens);
-                     if (wordMatchQuery) {
-                         foldsAccents = true;
--                        if (pass === 'folded' && plan.compound === null) {
--                            indexedWords.push(wordMatchQuery);
--                            return undefined;
--                        }
-                         if (pass === 'folded') {
-                             return sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`;
-                         }
-@@ -199,19 +181,7 @@ function buildContentTitleSearchConditions(
-                 : or(tokenArm, ...compoundConditions);
-         })
-         .filter((condition) => condition !== undefined);
--    const wordsMatchQuery = indexedWords.join(' AND ');
--    return {
--        conditions: wordsMatchQuery
--            ? [
--                  sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordsMatchQuery})`,
--                  ...otherConditions,
--              ]
--            : otherConditions,
--        otherConditions,
--        wordsMatchQuery,
--        foldsAccents,
--        withinFolded: plans.every((plan) => plan.compound === null),
--    };
-+    return { conditions, foldsAccents };
- }
- 
- export type GlobalRecentlyAddedKind = 'all' | 'vod' | 'series';
-@@ -755,64 +725,7 @@ export async function searchContent(
-     // then those found only without their accents, in the places left. One
-     // unordered query for both let SQLite fill all 50 places of « noel » with
-     // « Noël » and drop its 26 « Noel ».
--    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass reads every title
--    // of the account, the folded one only those the index gives. When the
--    // index holds all the typed pass can find, those titles are the whole
--    // answer: the ones written as typed first, then the others, each in the
--    // order both passes read them (type, then row). A word of too many titles
--    // (« the », 23 459) keeps both passes: the first finds its places at
--    // once, where all of them would be read and sorted here.
--    const selectThroughIndex = async () => {
--        if (!typed.withinFolded) return null;
--        const folded = buildContentTitleSearchConditions(
--            searchTerm,
--            'fts',
--            'folded'
--        );
--        if (!folded.wordsMatchQuery) return null;
+-    // 5-HISTORIQUE-FICHE-DES-LE-SURVOL-F6 (C145 d2): the rows by day asked
+-    // nothing before the click, when every other card of the app did.
+-    it('asks a row’s or a card’s sheet after 0.15 s of hover, at once when pressed; a channel asks nothing', async () => {
+-        const host = await render({ items: [ALIEN, DARK, TF1] });
+-        const card = host.querySelector('.hist-resume__card') as HTMLElement;
+-        const [alien, dark, tf1] =
+-            host.querySelectorAll<HTMLElement>('.hist-main');
+-        const press = (element: HTMLElement) =>
+-            element.dispatchEvent(
+-                Object.assign(new MouseEvent('pointerdown', { button: 0 }), {
+-                    isPrimary: true,
+-                })
+-            );
+-        const film = expect.objectContaining({
+-            kind: 'vod',
+-            id: 1,
+-            playlistId: 'p1',
+-        });
+-        const series = expect.objectContaining({
+-            kind: 'series',
+-            id: 900,
+-            playlistId: 'p1',
+-        });
+-        jest.useFakeTimers();
 -        try {
--            // An index that could not be rebuilt at open (a full disk) is
--            // empty, or holds « Noël » under its accent only. The table that
--            // folds is created and filled in one transaction (connection.ts,
--            // `upgradeContentTitleFtsTokenizer`): it alone holds every title.
--            const [index] = (await db.all(
--                sql`SELECT sql LIKE '%remove_diacritics%' AS whole FROM sqlite_master WHERE type = 'table' AND name = 'content_title_fts'`
--            )) as { whole: number }[];
--            if (!index?.whole) return null;
--            const found = (await db.all(
--                sql`SELECT rowid AS id FROM content_title_fts WHERE content_title_fts MATCH ${folded.wordsMatchQuery} LIMIT ${INDEX_SEARCH_LIMIT + 1}`
--            )) as { id: number }[];
--            if (found.length > INDEX_SEARCH_LIMIT) return null;
--            if (found.length === 0) return [];
--            const ids = JSON.stringify(found.map(({ id }) => id));
--            return await db
--                .select(selectContentFields())
--                .from(schema.content)
--                .innerJoin(
--                    schema.categories,
--                    eq(schema.content.categoryId, schema.categories.id)
--                )
--                .where(
--                    and(
--                        ...sourceConditions,
--                        sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
--                        ...folded.otherConditions,
--                        ...filterConditions
--                    )
--                )
--                .orderBy(
--                    desc(sql<number>`(${and(...typed.conditions)})`),
--                    asc(schema.content.type),
--                    asc(schema.content.id)
--                )
--                .limit(SEARCH_CANDIDATE_LIMIT);
--        } catch {
--            return null;
+-            card.dispatchEvent(new Event('pointerenter'));
+-            jest.advanceTimersByTime(149);
+-            expect(askSheet).not.toHaveBeenCalled();
+-            jest.advanceTimersByTime(1);
+-            expect(askSheet.mock.calls).toEqual([[film, false]]);
+-
+-            alien.dispatchEvent(new Event('pointerenter'));
+-            jest.advanceTimersByTime(150);
+-            press(dark);
+-            const wait = TestBed.inject(SheetPrefetchWait);
+-            const pressedAt = wait.lastPress();
+-            tf1.dispatchEvent(new Event('pointerenter'));
+-            jest.advanceTimersByTime(150);
+-            press(tf1);
+-            expect(askSheet.mock.calls.slice(1)).toEqual([
+-                [film, false],
+-                [series, true],
+-            ]);
+-            // Nor is a channel pressed noted as a sheet about to open.
+-            expect(wait.lastPress()).toBe(pressedAt);
+-        } finally {
+-            jest.useRealTimers();
 -        }
--    };
-     const selectOwnNames = async () => {
--        const indexed = await selectThroughIndex();
--        if (indexed) return indexed;
-         let asTyped;
-         try {
-             asTyped = await selectCandidates(
+-    });
+-
+     it('draws a thin bar on a started row only', async () => {
+         const host = await render({ items: [ALIEN, DARK, TF1, BLADE] });
+         const rows = host.querySelectorAll('.hist-row');
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts
+index b76cd635..08446b0c 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts
+@@ -24,16 +24,11 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import {
+     PORTAL_PLAYBACK_POSITIONS,
+-    PORTAL_SHEET_PREFETCH,
+     PortalPlaybackPositions,
+     RemainingTimeLabel,
+     UnifiedCollectionItem,
+ } from '@iptvnator/portal/shared/util';
+-import {
+-    posterInitials,
+-    PosterTwins,
+-    SheetPrefetchDirective,
+-} from '@iptvnator/ui/components';
++import { posterInitials, PosterTwins } from '@iptvnator/ui/components';
+ import {
+     ContentCardCategoryNames,
+     shownCardName,
+@@ -44,7 +39,6 @@ import {
+ } from '../grid-list/grid-poster-artwork';
+ import { PosterDrawnDirective } from '../grid-list/poster-drawn.directive';
+ import { FavoritesEmptyPill } from './unified-collection-favorites-empty';
+-import { prefetchCollectionSheet } from './unified-collection-prefetch';
+ import { collectionItemHolds } from './unified-collection-search';
+ import { groupHistoryByDay, historyRowTime } from './unified-history-days';
+ import {
+@@ -148,13 +142,7 @@ export function historyEmptyView(options: {
+         './unified-history-days-phone.scss',
+     ],
+     changeDetection: ChangeDetectionStrategy.OnPush,
+-    imports: [
+-        MatIconModule,
+-        MatTooltip,
+-        PosterDrawnDirective,
+-        SheetPrefetchDirective,
+-        TranslatePipe,
+-    ],
++    imports: [MatIconModule, MatTooltip, PosterDrawnDirective, TranslatePipe],
+ })
+ export class UnifiedHistoryDaysComponent {
+     /** The rows of the pill on, every account's or this one's. */
+@@ -178,9 +166,6 @@ export class UnifiedHistoryDaysComponent {
+     private readonly translate = inject(TranslateService);
+     private readonly tmdbPosters = inject(TmdbCardPostersService);
+     private readonly cardNames = inject(ContentCardCategoryNames);
+-    private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {
+-        optional: true,
+-    });
+     /** The pictures that broke: the next address is drawn, then initials. */
+     protected readonly artwork = new GridPosterArtwork(inject(PosterTwins));
+     private readonly language = toSignal(
+@@ -363,15 +348,6 @@ export class UnifiedHistoryDaysComponent {
+         }
+     }
+ 
+-    /**
+-     * C145 d2: a row or a « Reprendre » card rested on (`urgent` once
+-     * pressed) asks its sheet ahead, as every other card does; the rows by
+-     * day had been left out.
+-     */
+-    prefetch(item: UnifiedCollectionItem, urgent: boolean): void {
+-        prefetchCollectionSheet(this.sheetPrefetch, item, urgent);
+-    }
+-
+     openSection(): void {
+         const path = this.sectionPath();
+         if (path) void this.router.navigate([...path]);

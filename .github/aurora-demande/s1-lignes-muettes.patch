@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html
+index 6a3f5ad..b89936d 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html
+@@ -188,7 +188,7 @@
+                                 [sheetPrefetchOff]="
+                                     unavailable || item.contentType === 'live'
+                                 "
+-                                (sheetPrefetch)="prefetch(item, $event.urgent)"
++                                
+                             >
+                                 <span
+                                     class="hist-poster"

@@ -53,21 +53,13 @@ describe('CoverTitlesService', () => {
         expect(service.postersOnly()).toBe(true);
     });
 
-    it('ignores the opt-out on touch-only devices where nothing can hover', () => {
-        hoverMatches = false;
-        const service = TestBed.inject(CoverTitlesService);
-        showCoverTitles.set(false);
-
-        expect(service.postersOnly()).toBe(false);
-    });
-
     it('reads any-hover, not hover, so a touch-first device with a mouse keeps the wall', () => {
         TestBed.inject(CoverTitlesService);
 
         expect(window.matchMedia).toHaveBeenCalledWith('(any-hover: hover)');
     });
 
-    it('follows the hover capability when a pointer is attached or removed', () => {
+    it('ignores the opt-out where nothing can hover, and follows a pointer attached or removed', () => {
         hoverMatches = false;
         const service = TestBed.inject(CoverTitlesService);
         showCoverTitles.set(false);
