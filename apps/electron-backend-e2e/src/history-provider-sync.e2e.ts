@@ -281,8 +281,8 @@ for (const provider of ['xtream', 'stalker'] as const)
                             title: 'Synthetic shared history',
                             autoRefresh: false,
                             connection: {
-                                serverUrl: source.serverUrl,
-                                username: source.username,
+                                serverUrl: source.serverUrl as string,
+                                username: source.username as string,
                                 password: source.password,
                             },
                             userState: {
