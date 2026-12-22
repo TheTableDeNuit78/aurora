@@ -26,7 +26,7 @@ const playlist = [
     `${streamHost}/two.webm`,
 ].join('\n');
 
-for (const player of ['html5', 'videojs', 'artplayer']) {
+for (const player of ['html5']) {
     for (const sharedControls of [false, true]) {
         test(`@playback @electron closes ${player} PiP on channel change (shared controls: ${sharedControls})`, async ({
             dataDir,
@@ -36,16 +36,14 @@ for (const player of ['html5', 'videojs', 'artplayer']) {
             try {
                 await openSettings(page);
                 await openSettingsSection(page, 'playback');
-                await page.getByTestId('select-video-player').click();
-                await page.getByTestId(player).click();
                 const sharedControlsSwitch = page
                     .getByTestId('web-player-shared-controls-setting')
                     .getByRole('switch');
                 await setSwitch(sharedControlsSwitch, sharedControls);
-                // A fresh profile defaults to Video.js with shared controls.
-                // For changed settings, await the save control through the
-                // helper; an immediate isVisible() can miss Angular rendering it.
-                if (player !== 'videojs' || !sharedControls) {
+                // A fresh profile defaults to HTML5 (C316 b) with shared
+                // controls. For changed settings, await the save control through
+                // the helper; an immediate isVisible() can miss Angular rendering it.
+                if (player !== 'html5' || !sharedControls) {
                     await saveSettings(page);
                 }
                 const playlistPath = join(dataDir, 'pip.m3u');

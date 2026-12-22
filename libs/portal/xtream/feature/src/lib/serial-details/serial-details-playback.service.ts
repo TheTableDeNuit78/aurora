@@ -275,8 +275,11 @@ export class SerialDetailsPlaybackService {
 
     /**
      * `player` forces MPV/VLC (the "…" menu); history and the launch position
-     * are recorded either way. `fromStart` ignores the saved position (the
-     * episode menu's "Play from beginning").
+     * are recorded either way. `fromStart` starts at 0 despite the saved
+     * position (the episode menu's "Play from beginning"); only its offset is
+     * dropped, its measured length still goes to the inline player, whose
+     * sound relay falls back on it — MPV and VLC never receive it
+     * (3R-REPRISE-BANDEAU-ABSENT).
      */
     playEpisode(
         episode: XtreamSerieEpisode,
@@ -317,6 +320,7 @@ export class SerialDetailsPlaybackService {
             episode,
             streamUrl,
             startTime: fromStart ? 0 : position?.positionSeconds,
+            knownDurationSeconds: position?.durationSeconds,
         });
         return this.startPlayback(playback, episodeState, player);
     }

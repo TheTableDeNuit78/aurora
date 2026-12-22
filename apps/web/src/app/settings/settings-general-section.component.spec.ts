@@ -12,7 +12,10 @@ import {
 } from './settings-general-section.component';
 
 describe('SettingsGeneralSectionComponent language select', () => {
-    async function render(language: string) {
+    async function render(
+        language: string,
+        extra: Record<string, FormControl> = {}
+    ) {
         await TestBed.configureTestingModule({
             imports: [
                 SettingsGeneralSectionComponent,
@@ -33,6 +36,7 @@ describe('SettingsGeneralSectionComponent language select', () => {
             stripCountryPrefix: new FormControl(false),
             showFrenchContentOnly: new FormControl(true),
             showLiveSectionTitles: new FormControl(false),
+            ...extra,
         });
         const fixture = TestBed.createComponent(
             SettingsGeneralSectionComponent
@@ -135,6 +139,58 @@ describe('SettingsGeneralSectionComponent language select', () => {
                 ?.querySelector('app-settings-hidden-titles')
                 ?.getAttribute('aria-labelledby')
         ).toBe('hidden-titles-label');
+    });
+
+    // 3R-NOUVEAUTES-REGLAGE (Hugo, 7 Dec 2026 at 02:20): the « Nouveautés »
+    // card's row has its own title, never the card's title said twice.
+    it('titles the new-titles row apart from its card', async () => {
+        const { fixture } = await render(Language.FRENCH, {
+            xtreamUpdatePeriod: new FormControl('1h'),
+        });
+        // The app on the PC (Electron): the row is shown.
+        fixture.componentRef.setInput('supportsXtreamUpdatePeriod', true);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const card = host.querySelector(
+            '[data-test-id="xtream-update-period-setting"]'
+        );
+        const h3 = card?.querySelector('h3')?.textContent?.trim();
+        const h4 = card
+            ?.querySelector('[data-setting-id="xtream-update-period"] h4')
+            ?.textContent?.trim();
+
+        expect(h3).toBe('SETTINGS.XTREAM_UPDATE_PERIOD');
+        expect(h4).toBe('SETTINGS.XTREAM_UPDATE_PERIOD_LABEL');
+    });
+
+    // « Nouveautés » in the app on the PC only: the update runs in Electron
+    // alone, so in any browser, phone or PC, the row would change nothing
+    // (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
+    it('shows no « Nouveautés » row outside the app on the PC', async () => {
+        const { fixture } = await render(Language.FRENCH, {
+            xtreamUpdatePeriod: new FormControl('1h'),
+        });
+        const host = fixture.nativeElement as HTMLElement;
+
+        // The input's default: a browser.
+        expect(
+            host.querySelector('[data-setting-id="xtream-update-period"]')
+        ).toBeNull();
+        expect(
+            host.querySelector('[data-test-id="xtream-update-period-setting"]')
+        ).toBeNull();
+
+        fixture.componentRef.setInput('supportsXtreamUpdatePeriod', true);
+        fixture.detectChanges();
+        expect(
+            host.querySelector('[data-setting-id="xtream-update-period"]')
+        ).not.toBeNull();
+
+        fixture.componentRef.setInput('supportsXtreamUpdatePeriod', false);
+        fixture.detectChanges();
+        expect(
+            host.querySelector('[data-setting-id="xtream-update-period"]')
+        ).toBeNull();
     });
 
     it('offers French only to a French profile: no English to pick', async () => {

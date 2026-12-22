@@ -247,6 +247,24 @@ describe('PlayerControlsComponent dock', () => {
             expect(badge?.getAttribute('aria-label')).toBe('Live stream');
         });
 
+        // 3R-DIRECT-COMPTEUR-TEMPS: « 0:21 » on a live channel was the time
+        // watched since the click (no figure of what he watches).
+        it('shows no position on a live channel, only the LIVE badge', () => {
+            setState({ canSeek: false, isLive: true, positionSeconds: 21 });
+            fixture.detectChanges();
+            expect(query('.player-controls__time--current')).toBeNull();
+            expect(
+                query('.player-controls__live-badge')?.textContent?.trim()
+            ).toBe('LIVE');
+
+            // A stream of unknown length that is not live keeps its position.
+            setState({ canSeek: false, isLive: false, positionSeconds: 21 });
+            fixture.detectChanges();
+            expect(query('.player-controls__time--current')?.textContent).toBe(
+                '0:21'
+            );
+        });
+
         it('draws the progress fill and knob from the timeline progress', () => {
             setCapabilities({ seek: true });
             setState({
@@ -564,7 +582,7 @@ describe('PlayerControlsComponent dock', () => {
                 canSeek: true,
                 canNextEpisode: true,
                 // Five minutes left of a 20-minute episode: still too early
-                // for its 48 s adaptive lead.
+                // for the 30 s lead.
                 durationSeconds: 1200,
                 positionSeconds: 1200 - 5 * 60,
             });

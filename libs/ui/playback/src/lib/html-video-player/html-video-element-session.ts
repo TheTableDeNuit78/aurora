@@ -27,15 +27,41 @@ export interface HtmlVideoElementSessionConfig {
     } | null;
 }
 
+/**
+ * What a failed `<source>` tells: nothing but its failure. The element's own
+ * `error` said MEDIA_ERR_SRC_NOT_SUPPORTED (4) for a file set on `src`.
+ */
+const SOURCE_FAILURE = { code: 4 } as const;
+
 export class HtmlVideoElementSession {
     private attached = false;
 
-    private readonly handleNativePlaybackError = (): void => {
+    /**
+     * Heard in the capture phase: an `error` does not bubble, and a `<source>`
+     * that cannot load raises its error on itself, never on the element, whose
+     * `error` stays null (html-video-audio-relay-element.ts, its
+     * `loadRelayStream`). Listening on the element alone left a file the
+     * browser cannot read black at 0:00, without the notice nor MPV and VLC
+     * (3 Dec 2026, C316 b: HTML5 became the default player).
+     */
+    private readonly handleNativePlaybackError = (event: Event): void => {
         const video = this.config.video;
+        const target = event.target;
+        if (
+            target !== video &&
+            // A replaced <source> is out of the element: its error never
+            // reaches here.
+            (!(target instanceof HTMLSourceElement) ||
+                // The audio relay's own <source>: it tries a refused jump
+                // again, or gives the film back.
+                this.config.timeline?.())
+        ) {
+            return;
+        }
         const url = this.config.getChannelUrl() ?? video.currentSrc;
         this.config.emitPlaybackIssue(
             classifyNativePlaybackIssue(
-                video.error,
+                target === video ? video.error : SOURCE_FAILURE,
                 createPlaybackSourceMetadata({
                     url,
                     player: InlinePlaybackPlayer.Html5,
@@ -94,7 +120,6 @@ export class HtmlVideoElementSession {
         ['volumechange', this.handleVolumeChange],
         ['loadedmetadata', this.handleLoadedMetadata],
         ['timeupdate', this.handleTimeUpdate],
-        ['error', this.handleNativePlaybackError],
         ['loadeddata', this.clearPlaybackIssue],
         ['playing', this.handlePlaying],
         ['ended', this.handlePlaybackEnded],
@@ -110,6 +135,11 @@ export class HtmlVideoElementSession {
         for (const [event, listener] of this.listeners) {
             this.config.video.addEventListener(event, listener);
         }
+        this.config.video.addEventListener(
+            'error',
+            this.handleNativePlaybackError,
+            true
+        );
     }
 
     play(): void {
@@ -132,5 +162,10 @@ export class HtmlVideoElementSession {
         for (const [event, listener] of this.listeners) {
             this.config.video.removeEventListener(event, listener);
         }
+        this.config.video.removeEventListener(
+            'error',
+            this.handleNativePlaybackError,
+            true
+        );
     }
 }

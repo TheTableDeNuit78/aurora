@@ -9,16 +9,30 @@ import {
 import {
     hiddenMutedIds,
     indexLiveVersions,
+    liveListOrder,
     liveMutedStillShown,
+    liveMutedTiles,
+    liveTileFaces,
     mutedTitleIdOf,
     type LiveVersionRow,
     type ShownListStore,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { LiveChannelChecker } from '@iptvnator/portal/xtream/muted-titles';
+import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { XtreamMutedTitlesService } from '../xtream-muted-titles';
-import { injectLiveRefusalCheck } from './live-channel-refusal';
+import {
+    askAgainOncePlaceFreed,
+    injectLivePlaceWait,
+    injectLiveRefusalCheck,
+} from './live-channel-refusal';
 import { injectLiveMutedBackground } from './live-muted-background';
+
+/**
+ * 3R-WARN-DES-ECHEC: a failure tells its server's answer in the same turn
+ * (`notePlayingStream`); an answer older than this is another attempt's.
+ */
+export const LIVE_FAILED_ANSWER_MS = 2_000;
 
 /** A channel as the muted list reads its id (`xtream_id`, else `stream_id`). */
 type MutedChannel = Pick<
@@ -88,10 +102,19 @@ export function injectLiveMutedChannels(
     // C179 (Hugo, 29 Nov 2026 at 02:27): the address a 407 met while somebody
     // else is on the account, for the player's message; null once one plays.
     const accountInUse = signal<string | null>(null);
+    // 3R-C361A-EXE-SANS-WARN: the addresses whose last 407 met only our own
+    // player's place (`'ours'`) — asked again once the provider lets it go.
+    const ownPlace = new Set<string>();
     const refusalIsTheChannels = injectLiveRefusalCheck((url, verdict) => {
+        if (verdict === 'ours') ownPlace.add(url);
         if (verdict === 'others') accountInUse.set(url);
         else if (accountInUse() === url) accountInUse.set(null);
     });
+    const placeFreed = injectLivePlaceWait();
+    const streams = inject(PlayingStreamsService);
+    // 3R-WARN-DES-ECHEC: the channels whose fresh ask since their failure
+    // gave a verdict — the ⚠ of the failure never comes after it.
+    const settled = new Set<number>();
 
     // Films reads its lists back on its catalog's entry; Direct has its own.
     effect(() => {
@@ -137,12 +160,31 @@ export function injectLiveMutedChannels(
         const list = liveIds();
         return list.size > 0 ? new Set([...list].map(String)) : null;
     });
-    /** The account's channels, read once per list for their versions (C236 a). */
+    /** « Tout »'s channels, read once per list: the hourglass reads them. */
     const versions = computed(() =>
         indexLiveVersions(
             store.liveRootContent() as unknown as readonly LiveVersionRow[]
         )
     );
+    /** The account's raw channels, in its order. */
+    const accountRows = () =>
+        store.liveStreams() as unknown as readonly LiveVersionRow[];
+    /**
+     * C336 a, 3R-MASQUER-N-EXE: the index the ⚠ are read on — the account's
+     * raw channels, as a click reads its versions (C236 a): « Tout » holds
+     * one version per name, and what the switch hides never changes which ⚠
+     * it hides.
+     */
+    const account = computed(() => indexLiveVersions(accountRows()));
+    /** « Tout »'s tiles: the version each name shows (`groupLiveTwins`). */
+    const faces = computed(() =>
+        liveTileFaces(
+            store.liveRootContent() as unknown as readonly LiveVersionRow[]
+        )
+    );
+    /** The account's order, read only while the switch hides. */
+    const order = computed(() => liveListOrder(accountRows()));
+    const hidden = computed(() => muted.hiddenOn('live'));
     /** Checked of late with a clear answer, and not muted (C236 a's « works »). */
     const works = (xtreamId: number): boolean => {
         checker.version();
@@ -153,21 +195,43 @@ export function injectLiveMutedChannels(
             checker.checked(playlistId, xtreamId)
         );
     };
+    /**
+     * C236 a (with the 1st window's T2): the ⚠ that stay — a muted channel
+     * with a version of its own country that works shows none.
+     */
+    const shownIds = computed(() =>
+        liveMutedStillShown(ids(), account(), (row) => works(row.xtream_id))
+    );
+    /**
+     * 3R-MASQUER-N-EXE: the tiles drawn with a ⚠ — each read on the version
+     * it shows — and their muted versions.
+     */
+    const tiles = computed(() =>
+        liveMutedTiles(
+            shownIds(),
+            ids(),
+            account().byId,
+            faces(),
+            hidden() ? order() : null
+        )
+    );
+    // C336 a (Hugo, 4 Dec 2026 at 00:15: « (a) Seulement les ⚠ vus »): the
+    // switch hides only the ⚠ shown, the grid's and the guide's alike — each
+    // such tile whole —, handed to the store for the account shown (`idsOf`
+    // reads its list only); the same ids again write nothing there.
+    effect(() => {
+        const playlistId = store.currentPlaylist()?.id;
+        const channelIds = tiles().ids;
+        if (!playlistId) return;
+        untracked(() => store.setMutedLiveShown(playlistId, channelIds));
+    });
     return {
         /**
          * The tiles' muted channels, as the grid reads ids; null fades none.
          * Raw: Direct never switches to a muted version (C236 a).
          */
         ids,
-        /**
-         * C236 a (with the 1st window's T2): the ⚠ that stay — a muted channel
-         * with a version of its own country that works shows none.
-         */
-        shownIds: computed(() =>
-            liveMutedStillShown(ids(), versions(), (row) =>
-                works(row.xtream_id)
-            )
-        ),
+        shownIds,
         works,
         /**
          * C232 a′: the account's channels not checked yet (never asked, or
@@ -183,8 +247,12 @@ export function injectLiveMutedChannels(
                     unchecked.add(id);
             return unchecked.size > 0 ? unchecked : null;
         }),
-        count: computed(() => liveIds().size),
-        hidden: computed(() => muted.hiddenOn('live')),
+        /**
+         * C336 a: the toolbar's (N) — the tiles drawn with a ⚠, as its
+         * switch hides them (3R-MASQUER-N-EXE).
+         */
+        count: computed(() => tiles().count),
+        hidden,
         setHidden: (value: boolean) => muted.setEnabled(value, 'live'),
         /** The address refused while somebody else is on the account (C179). */
         accountInUse: accountInUse.asReadonly(),
@@ -194,25 +262,53 @@ export function injectLiveMutedChannels(
         /** The 50 tiles after the screen: asked next (C232 a′). */
         onAhead: (items: readonly Record<string, unknown>[]) =>
             background.onAhead(items),
-        /** The channel stopped for good: ask its provider again. */
+        /**
+         * The channel stopped for good: ask its provider again. A 407 that
+         * met only our own player's place (`'ours'`) says nothing yet: once
+         * the provider lets that place go, it is asked once more.
+         */
         stopped(
             account: MutedChannelAccount,
             channel: MutedChannel,
             streamUrl: string
         ): void {
-            void ask(account, channelIdOf(channel), streamUrl, true);
+            const id = channelIdOf(channel);
+            ownPlace.delete(streamUrl);
+            settled.delete(id);
+            void askAgainOncePlaceFreed(
+                () =>
+                    ask(account, id, streamUrl, true).then((verdict) => {
+                        if (verdict !== null) settled.add(id);
+                        return verdict;
+                    }),
+                () => ownPlace.delete(streamUrl),
+                () => placeFreed(account, streamUrl)
+            );
         },
         /**
-         * Video.js still waits on the channel, 15 s without a byte (VHS never
-         * gives up): ask its provider, unless it was asked these 10 min — a
-         * channel that keeps catching up and stalling is asked once.
+         * 3R-WARN-DES-ECHEC: its server answered our player (a 2xx) right
+         * before it failed — a 407 or no answer never did.
          */
-        stalled(
+        answeredNow(streamUrl: string): boolean {
+            const at = streams.answeredAt(streamUrl);
+            return at !== undefined && Date.now() - at < LIVE_FAILED_ANSWER_MS;
+        },
+        /**
+         * 3R-WARN-DES-ECHEC (C361 a's choice (b), taken by the 5th window
+         * the night of 5 Dec 2026): it failed after its server answered,
+         * with no picture, and no other address nor twin took over — its ⚠
+         * at once: the provider still counts the failed player about 70 s,
+         * so the fresh ask's verdict comes a minute later. That verdict, or
+         * the recheck of the ⚠, takes it away if the channel answers; never
+         * set once the fresh ask has spoken.
+         */
+        failedWithoutPicture(
             account: MutedChannelAccount,
-            channel: MutedChannel,
-            streamUrl: string
+            channel: MutedChannel
         ): void {
-            void ask(account, channelIdOf(channel), streamUrl, false);
+            const id = channelIdOf(channel);
+            if (settled.has(id) || muted.isMuted('live', id)) return;
+            muted.recordVerdict('live', account.id, id, true);
         },
         /** Its picture came: a muted channel leaves the list, the account message goes. */
         playing(account: MutedChannelAccount, channel: MutedChannel) {

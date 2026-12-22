@@ -572,6 +572,11 @@ test.describe('server storage @self-hosted @persistence', () => {
                 });
             });
             await page.reload();
+            // 3R-TEL-CODE6 (Hugo, 1 Dec 2026 at 14:57): refused at the first
+            // answer, the page goes by itself to the code field, taken.
+            await expect(page).toHaveURL(/\/workspace\/settings\/server$/);
+            const code = page.locator('[data-test-id="source-server-token"]');
+            await expect(code).toBeFocused();
             const status = page.locator('[data-test-id="source-sync-status"]');
             const settings = status.getByRole('link', {
                 name: 'Open server settings',
@@ -579,15 +584,16 @@ test.describe('server storage @self-hosted @persistence', () => {
             await expect(settings).toBeVisible();
             await expect(status.locator('input')).toHaveCount(0);
             expect(credentials).toEqual([undefined]);
+            // The banner's link stays, and keeps the page on the code field.
             await settings.click();
-            await expect(page).toHaveURL(/\/workspace\/settings\/server$/);
-            await page
-                .locator('[data-test-id="source-server-token"]')
-                .fill('new-instance-token');
+            await code.fill('new-instance-token');
             await page
                 .locator('[data-test-id="source-server-connect"]')
                 .click();
             await expect(status).toHaveCount(0);
+            // The code taken: back to the page it was sent from.
+            await expect(page).toHaveURL(/\/workspace\/sources$/);
+            await page.goto('/workspace/settings/server');
             await page
                 .locator('[data-test-id="source-server-refresh"]')
                 .click();

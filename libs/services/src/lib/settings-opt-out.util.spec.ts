@@ -14,9 +14,7 @@ describe('default-on settings coercion', () => {
             epgEnabled: true,
             webPlayerSharedControls: false,
             portalConnectivityGuard: true,
-            embeddedMpvAutoReconnect: true,
             seriesAutoplay: true,
-            autoSkipIntro: true,
             showCoverTitles: true,
             showFrenchContentOnly: true,
         });
@@ -39,28 +37,12 @@ describe('default-on settings coercion', () => {
         ).toEqual({ showFrenchContentOnly: false });
     });
 
-    // Idea 16 (the window 4's #13): « Passer le générique tout seul », on by default like the old app.
-    it('keeps the automatic intro skip on unless explicitly turned off', () => {
-        expect(resolveDefaultOnSettings({}).autoSkipIntro).toBe(true);
-        expect(
-            resolveDefaultOnSettings({
-                autoSkipIntro: 'false' as unknown as boolean,
-            }).autoSkipIntro
-        ).toBe(true);
-        expect(
-            resolveDefaultOnSettings({ autoSkipIntro: false }).autoSkipIntro
-        ).toBe(false);
-        expect(
-            coerceProvidedDefaultOnSettings({ autoSkipIntro: false })
-        ).toEqual({ autoSkipIntro: false });
-    });
-
     it('coerces only the flags an update actually carries', () => {
         expect(
             coerceProvidedDefaultOnSettings({
                 showCoverTitles: false,
                 seriesAutoplay: false,
-                embeddedMpvAutoReconnect: undefined,
+                epgEnabled: undefined,
                 language: undefined,
             })
         ).toEqual({ showCoverTitles: false, seriesAutoplay: false });

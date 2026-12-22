@@ -10,12 +10,7 @@ import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
-import {
-    EmbeddedMpvSupport,
-    PlaylistMeta,
-    Theme,
-    VideoPlayer,
-} from '@iptvnator/shared/interfaces';
+import { PlaylistMeta, Theme } from '@iptvnator/shared/interfaces';
 import { MockStore } from '@ngrx/store/testing';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
 import { SettingsComponent } from './settings.component';
@@ -25,7 +20,6 @@ import {
     createElectronStub,
     createEpgBridgeStub,
     createPlaylistMeta,
-    DEFAULT_SETTINGS,
     MockRouter,
     MockSettingsStore,
     setSettingsSearchQuery,
@@ -117,10 +111,6 @@ describe('SettingsComponent', () => {
             lifecycleComponent.form,
             'loadSettings'
         );
-        const embeddedMpvLoad = jest.spyOn(
-            lifecycleComponent.embeddedMpv,
-            'load'
-        );
         const contextReset = jest.spyOn(
             TestBed.inject(SettingsContextService),
             'reset'
@@ -141,7 +131,6 @@ describe('SettingsComponent', () => {
         await loadSettings.mock.results[0].value;
         await lifecycleFixture.whenStable();
 
-        expect(embeddedMpvLoad).toHaveBeenCalled();
         expect(
             lifecycleComponent.remoteControl.fetchLocalIpAddresses
         ).toHaveBeenCalled();
@@ -419,6 +408,16 @@ describe('SettingsComponent', () => {
                 false
             );
             expect(back.back).not.toHaveBeenCalled();
+            // An Escape a part of the page already took (the « Restaurer ? »
+            // question of the Firebase backup): no Back either.
+            const question = document.createElement('div');
+            question.addEventListener('keydown', (event) =>
+                event.preventDefault()
+            );
+            page().appendChild(question);
+            expect(press(question).defaultPrevented).toBe(true);
+            question.remove();
+            expect(back.back).not.toHaveBeenCalled();
 
             expect(press(document).defaultPrevented).toBe(true);
             expect(back.back).toHaveBeenCalledTimes(1);
@@ -550,89 +549,25 @@ describe('SettingsComponent', () => {
     });
 
     describe('Runtime capabilities', () => {
-        it('hides the embedded mpv option when the desktop support probe reports unsupported', async () => {
+        // C318 c (Hugo: the HTML5 player is the only built-in player): the
+        // embedded MPV left the app; even a desktop bridge that still answers
+        // its old probe never brings it back among the players.
+        it('never asks whether the embedded MPV is supported', async () => {
+            const probe = jest
+                .fn()
+                .mockResolvedValue({ supported: true, platform: 'win32' });
             window.electron = {
                 ...window.electron,
-                getEmbeddedMpvSupport: jest.fn().mockResolvedValue({
-                    supported: false,
-                    platform: 'darwin',
-                    reason: 'hidden harness',
-                }),
+                getEmbeddedMpvSupport: probe,
             } as unknown as typeof window.electron;
 
             await component.ngOnInit();
             await fixture.whenStable();
 
-            expect(
-                component
-                    .players()
-                    .some((player) => player.id === VideoPlayer.EmbeddedMpv)
-            ).toBe(false);
+            expect(probe).not.toHaveBeenCalled();
         });
 
-        it.each(['darwin', 'win32', 'linux'] as const)(
-            'shows the embedded mpv option when the %s desktop support probe reports supported',
-            async (platform) => {
-                window.electron = {
-                    ...window.electron,
-                    getEmbeddedMpvSupport: jest.fn().mockResolvedValue({
-                        supported: true,
-                        platform,
-                    }),
-                } as unknown as typeof window.electron;
-
-                await component.ngOnInit();
-                await fixture.whenStable();
-
-                expect(
-                    component
-                        .players()
-                        .some((player) => player.id === VideoPlayer.EmbeddedMpv)
-                ).toBe(true);
-            }
-        );
-
-        it('does not block settings initialization while embedded mpv support is pending', async () => {
-            let resolveSupport:
-                ((value: EmbeddedMpvSupport) => void) | undefined;
-            window.electron = {
-                ...window.electron,
-                getEmbeddedMpvSupport: jest.fn(
-                    () =>
-                        new Promise((resolve) => {
-                            resolveSupport = resolve;
-                        })
-                ),
-            } as unknown as typeof window.electron;
-
-            await expect(component.ngOnInit()).resolves.toBeUndefined();
-
-            expect(component.settingsForm.value).toEqual(DEFAULT_SETTINGS);
-            expect(window.electron.getEmbeddedMpvSupport).toHaveBeenCalled();
-            expect(
-                component
-                    .players()
-                    .some((player) => player.id === VideoPlayer.EmbeddedMpv)
-            ).toBe(false);
-
-            if (!resolveSupport) {
-                throw new Error('Expected embedded MPV support probe to start');
-            }
-
-            resolveSupport({
-                supported: true,
-                platform: 'darwin',
-            });
-            await fixture.whenStable();
-
-            expect(
-                component
-                    .players()
-                    .some((player) => player.id === VideoPlayer.EmbeddedMpv)
-            ).toBe(true);
-        });
-
-        it('hides external player path settings when the Electron bridge is incomplete', () => {
+        it('hides the EPG import and remote control when the Electron bridge is incomplete', () => {
             fixture.destroy();
             epgBridge.supportsImport = false;
             window.electron = {
@@ -649,12 +584,6 @@ describe('SettingsComponent', () => {
             partialBridgeFixture.detectChanges();
 
             expect(partialBridgeComponent.isDesktop).toBe(true);
-            expect(partialBridgeComponent.supportsManagedExternalPlayers).toBe(
-                false
-            );
-            expect(
-                partialBridgeComponent.supportsExternalPlayerPathSettings
-            ).toBe(false);
             expect(partialBridgeComponent.supportsEpg).toBe(false);
             expect(partialBridgeComponent.supportsRemoteControl).toBe(false);
             expect(
@@ -670,16 +599,6 @@ describe('SettingsComponent', () => {
                     (section) => section.id === 'remote-control'
                 )
             ).toBeUndefined();
-            expect(
-                partialBridgeComponent
-                    .players()
-                    .some((player) => player.id === VideoPlayer.MPV)
-            ).toBe(false);
-            expect(
-                partialBridgeComponent
-                    .players()
-                    .some((player) => player.id === VideoPlayer.VLC)
-            ).toBe(false);
         });
 
         it('shows the EPG page with only its display settings in the browser PWA', () => {
@@ -724,41 +643,6 @@ describe('SettingsComponent', () => {
             expect(
                 pwaComponent.settingsForm.get('preferUploadedEpgOverXtream')
             ).toBeNull();
-        });
-
-        it('keeps external player choices when launch support exists without path settings', () => {
-            fixture.destroy();
-            window.electron = {
-                getAppVersion: jest.fn().mockResolvedValue('1.0.0'),
-                openInMpv: jest.fn(),
-                openInVlc: jest.fn(),
-                platform: 'linux',
-                updateSettings: jest.fn().mockResolvedValue(undefined),
-            } as unknown as typeof window.electron;
-
-            const launchOnlyBridgeFixture =
-                TestBed.createComponent(SettingsComponent);
-            const launchOnlyBridgeComponent =
-                launchOnlyBridgeFixture.componentInstance;
-            stubSettingsSideEffects(launchOnlyBridgeComponent);
-            launchOnlyBridgeFixture.detectChanges();
-
-            expect(
-                launchOnlyBridgeComponent.supportsManagedExternalPlayers
-            ).toBe(true);
-            expect(
-                launchOnlyBridgeComponent.supportsExternalPlayerPathSettings
-            ).toBe(false);
-            expect(
-                launchOnlyBridgeComponent
-                    .players()
-                    .some((player) => player.id === VideoPlayer.MPV)
-            ).toBe(true);
-            expect(
-                launchOnlyBridgeComponent
-                    .players()
-                    .some((player) => player.id === VideoPlayer.VLC)
-            ).toBe(true);
         });
 
         // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la

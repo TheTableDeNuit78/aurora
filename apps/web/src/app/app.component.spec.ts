@@ -70,7 +70,7 @@ class StartupStatusStub {
 }
 
 const DEFAULT_SETTINGS: Settings = {
-    player: VideoPlayer.VideoJs,
+    player: VideoPlayer.Html5Player,
     epgUrl: [],
     streamFormat: StreamFormat.AutoStreamFormat,
     openStreamOnDoubleClick: false,
@@ -405,6 +405,30 @@ describe('AppComponent', () => {
             expect(snackBar.open).not.toHaveBeenCalled();
         }
     );
+
+    it('says nothing at launch when every guide is already fresh (C387 A)', async () => {
+        // Hugo, 7 Dec 2026 at 16:17: « quand je relance l'app quand j'ai mis
+        // une source epg j'ai toujours la notif au lancemeent :epg a jour
+        // aucune syncho necessaire » ; 16:32: « je veux pas la notif ».
+        const urls = [guideUrl];
+        jest.spyOn(TestBed.inject(SettingsStore), 'epgUrl').mockReturnValue(
+            urls
+        );
+        epgBridge.checkFreshness = jest.fn().mockResolvedValue({
+            freshUrls: urls,
+            staleUrls: [],
+        });
+        settingsService.getValueFromLocalStorage.mockReturnValue(
+            of({ ...DEFAULT_SETTINGS, epgUrl: urls })
+        );
+
+        component.initSettings();
+        await fixture.whenStable();
+
+        expect(epgBridge.checkFreshness).toHaveBeenCalledWith(urls, 12);
+        expect(epgService.fetchEpg).not.toHaveBeenCalled();
+        expect(snackBar.open).not.toHaveBeenCalled();
+    });
 
     it('opens in French when the saved language is no longer shipped', () => {
         const settings: Settings = {

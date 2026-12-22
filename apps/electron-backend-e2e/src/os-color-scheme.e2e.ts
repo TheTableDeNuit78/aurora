@@ -72,6 +72,32 @@ async function finishTransitions(page: Page): Promise<void> {
     );
 }
 
+/**
+ * 3B-SAUVEGARDE-FICHIER, 3B-SAUVEGARDE-1ER-ECRAN: the one backup line of a
+ * first screen sits inside it, never cut by its overflow: hidden.
+ */
+async function expectRestoreLineInside(
+    page: Page,
+    screen: Locator
+): Promise<Locator> {
+    const restore = screen.locator('.welcome-restore');
+    await expect(restore).toHaveCount(1);
+    await expect(restore).toBeVisible();
+    await finishTransitions(page);
+    const [frame, line] = await Promise.all([
+        screen.boundingBox(),
+        restore.boundingBox(),
+    ]);
+    expect(frame && line).toBeTruthy();
+    if (frame && line) {
+        expect(line.y).toBeGreaterThanOrEqual(frame.y);
+        expect(line.y + line.height).toBeLessThanOrEqual(
+            frame.y + frame.height
+        );
+    }
+    return restore;
+}
+
 interface Surface {
     name: string;
     scope: Locator;
@@ -82,6 +108,26 @@ interface Surface {
     texts: Locator[];
     /** Cards whose hover changes their fill, with the text to re-measure. */
     hovered?: { card: Locator; texts: Locator[] }[];
+}
+
+/**
+ * 3B-BIENVENUE-MAQUETTE: both first screens are the welcome of the maquette
+ * (IPTVnator's hero, feature and source cards are gone); its words, on the
+ * card and in the column of checks, stay legible.
+ */
+function welcomeTexts(scope: Locator): Locator[] {
+    return [
+        scope.locator('.welcome-account__title'),
+        scope.locator('.welcome-field__label').first(),
+        scope.locator('[data-test-id="welcome-backup-add"]'),
+        scope.locator('.welcome-checks__label'),
+        scope.locator('.welcome-check__title').first(),
+        scope.locator('.welcome-check__detail').first(),
+        scope.locator('.welcome-french__text'),
+        // Its grey end, in its own colour: measured on its own.
+        scope.locator('.welcome-french__hint'),
+        scope.locator('[data-test-id="welcome-lock"]'),
+    ];
 }
 
 /**
@@ -193,6 +239,10 @@ test.describe('App theme over the OS colour scheme', () => {
                     'app-empty-state .welcome-dashboard'
                 );
                 await expect(dashboard).toBeVisible();
+                const dashboardRestore = await expectRestoreLineInside(
+                    page,
+                    dashboard
+                );
                 record(
                     'welcome-dashboard',
                     theme,
@@ -200,30 +250,12 @@ test.describe('App theme over the OS colour scheme', () => {
                         name: 'welcome-dashboard',
                         scope: dashboard,
                         texts: [
-                            dashboard.locator('.welcome-dashboard__tagline'),
-                            dashboard.locator(
-                                '.welcome-dashboard__description'
+                            dashboardRestore.locator(
+                                '.welcome-restore__question'
                             ),
-                            dashboard.locator('.feature-card__title').first(),
-                            dashboard.locator('.feature-card__desc').first(),
-                            dashboard.locator(
-                                '.welcome-dashboard__cta .mdc-button__label'
-                            ),
-                        ],
-                        hovered: [
-                            {
-                                card: dashboard
-                                    .locator('.feature-card')
-                                    .first(),
-                                texts: [
-                                    dashboard
-                                        .locator('.feature-card__title')
-                                        .first(),
-                                    dashboard
-                                        .locator('.feature-card__desc')
-                                        .first(),
-                                ],
-                            },
+                            dashboardRestore.locator('.welcome-restore__link'),
+                            dashboardRestore.locator('.welcome-restore__hint'),
+                            ...welcomeTexts(dashboard),
                         ],
                     })
                 );
@@ -233,6 +265,10 @@ test.describe('App theme over the OS colour scheme', () => {
                     'app-empty-state .welcome-sources'
                 );
                 await expect(sources).toBeVisible();
+                const sourcesRestore = await expectRestoreLineInside(
+                    page,
+                    sources
+                );
                 record(
                     'welcome-sources',
                     theme,
@@ -240,29 +276,12 @@ test.describe('App theme over the OS colour scheme', () => {
                         name: 'welcome-sources',
                         scope: sources,
                         texts: [
-                            sources.locator('.welcome-sources__body'),
-                            sources.locator('.source-card__name').first(),
-                            sources.locator('.source-card__needs').first(),
-                            sources.locator('.source-card__chip').first(),
-                            sources
-                                .locator('.source-card__cta .mdc-button__label')
-                                .first(),
-                        ],
-                        hovered: [
-                            {
-                                card: sources.locator('.source-card').first(),
-                                texts: [
-                                    sources
-                                        .locator('.source-card__name')
-                                        .first(),
-                                    sources
-                                        .locator('.source-card__needs')
-                                        .first(),
-                                    sources
-                                        .locator('.source-card__chip')
-                                        .first(),
-                                ],
-                            },
+                            sourcesRestore.locator(
+                                '.welcome-restore__question'
+                            ),
+                            sourcesRestore.locator('.welcome-restore__link'),
+                            sourcesRestore.locator('.welcome-restore__hint'),
+                            ...welcomeTexts(sources),
                         ],
                     })
                 );

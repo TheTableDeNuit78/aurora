@@ -23,4 +23,23 @@ export interface ResolvedPortalPlayback {
     referer?: string;
     origin?: string;
     drm?: ChannelDrm;
+    /**
+     * The sound the provider announces for this film or episode (`eac3`,
+     * `ac3`, `aac`…), when it says one: a sound the browser drops goes to
+     * the sound relay before the file loads (C329 a).
+     */
+    audioCodec?: string;
+    /**
+     * 3R-DBZ-NAL-3-OCTETS: the byte length of the NAL unit sizes of an
+     * H.264 picture, as the provider's scan gives it (`nal_length_size`);
+     * 3, which Chromium never decodes, sends the film to the relay before
+     * the file loads, its picture re-wrapped.
+     */
+    videoNalLengthSize?: number;
+    /**
+     * The film's or episode's length measured at a viewing before — the
+     * saved position's: the sound relay takes it when neither the element
+     * nor its probe gives one (3R-REPRISE-BANDEAU-ABSENT).
+     */
+    knownDurationSeconds?: number;
 }

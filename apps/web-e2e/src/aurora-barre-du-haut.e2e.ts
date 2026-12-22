@@ -36,9 +36,33 @@ const ECRANS_WEB = [
     'Direct',
     'Favoris',
     'Historique',
-    'Playlists M3U',
     'Comptes',
 ];
+
+/**
+ * Les écrans du cadre, ceux qui passent dans « ⋯ » faute de place : tous,
+ * sauf « Comptes », épinglé juste après lui et toujours visible ; « Playlists
+ * M3U » a quitté la barre pour « ⋯ » (Hugo, 3 déc. 2026 à 11:47,
+ * 3B-COMPTES-VISIBLE).
+ */
+const ECRANS_DU_CADRE = ECRANS_WEB.filter((nom) => nom !== 'Comptes');
+
+/** L'adresse de chaque écran du cadre, sur le compte de `preparer`. */
+const ADRESSES: Record<string, RegExp> = {
+    Accueil: /\/workspace\/dashboard/,
+    Films: /\/vod/,
+    Séries: /\/series/,
+    Direct: /\/live/,
+    Favoris: /\/workspace\/global-favorites/,
+    Historique: /\/workspace\/global-recent/,
+};
+
+/**
+ * Une fenêtre où des écrans du cadre ne tiennent plus. 900 px n'y suffit
+ * plus à coup sûr depuis que « Playlists M3U » a quitté la barre (environ
+ * 136 px de moins) : 780 px garde la même pression sur le cadre.
+ */
+const ETROITE = { width: 780, height: 800 };
 
 async function boite(locator: Locator) {
     const b = await locator.boundingBox();
@@ -50,6 +74,28 @@ const onglets = (page: Page) => page.locator('.bar-tab');
 const plus = (page: Page) => page.locator('[data-test-id="rail-more"]');
 const panneau = (page: Page) =>
     page.locator('[data-test-id="rail-more-panel"]');
+
+/**
+ * « Comptes » dans la barre, entier dans la fenêtre, jamais sous « ⋯ »
+ * (3B-COMPTES-VISIBLE), quelle que soit la largeur.
+ */
+async function comptesEntier(page: Page): Promise<void> {
+    await expect(
+        page.locator('[data-test-id="bar-tab-accounts"]')
+    ).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('[data-test-id="bar-tab-accounts"]')).toHaveCount(
+        1
+    );
+    await expect(page.getByTestId('bar-tab-accounts')).not.toHaveClass(
+        /is-overflowing/
+    );
+    await expect(
+        page.locator('.rail-scroller [data-test-id="bar-tab-accounts"]')
+    ).toHaveCount(0);
+    await expect(
+        panneau(page).locator('.rail-more-link', { hasText: 'Comptes' })
+    ).toHaveCount(0);
+}
 
 /** Le compte ajouté, l'app en français, sur la page des films du compte. */
 async function preparer(page: Page): Promise<void> {
@@ -122,6 +168,16 @@ test('@barre une seule barre en haut : « Aurora », les écrans écrits, la rou
     await expect(actif).toHaveText('Films');
     await expect(actif.locator('.bar-pastille')).toHaveCount(1);
 
+    // « Comptes » finit la barre, juste après le cadre, entier ; « Playlists
+    // M3U » n'y est plus (3B-COMPTES-VISIBLE).
+    await comptesEntier(page);
+    await expect(page.locator('.rail-pinned').getByRole('link')).toHaveText(
+        'Comptes'
+    );
+    await expect(
+        page.locator('.app-rail .bar-tab', { hasText: 'Playlists M3U' })
+    ).toHaveCount(0);
+
     // La barre d'IPTVnator est partie : ni « Tableau de bord » ni « Sources »,
     // ni son « + », son sélecteur de compte ou son bouton clavier en vue.
     await expect(
@@ -150,10 +206,12 @@ test('@barre « ⋯ » ne garde que les raccourcis : ni compte, ni ajout, ni rec
     // R3 (Hugo, 29 nov. 2026 à 20:15, 20:42 et 20:48 ; C206 a, C215 a) : en
     // partent « Ajouter une source », « Recherche avancée », « Récemment
     // ajoutés », « Recherche globale » et le compte en tête ; restent les
-    // écrans qui débordent (aucun à 1600 px) et « Raccourcis clavier ».
+    // écrans qui débordent (aucun à 1600 px), « Playlists M3U », qui vit là
+    // (Hugo, 3 déc. 2026 à 11:47), et « Raccourcis clavier ».
     const liens = panneau(page).locator('.rail-more-link');
-    await expect(liens).toHaveCount(1);
-    await expect(liens.first()).toHaveAccessibleName(
+    await expect(liens).toHaveCount(2);
+    await expect(liens.first()).toHaveAccessibleName('Playlists M3U');
+    await expect(liens.last()).toHaveAccessibleName(
         'Ouvrir les raccourcis clavier'
     );
     await expect(
@@ -171,12 +229,65 @@ test('@barre « ⋯ » ne garde que les raccourcis : ni compte, ni ajout, ni rec
     }
 
     // Son bouton clavier : la liste des raccourcis.
-    await liens.first().click();
+    await liens.last().click();
     await expect(
         page.getByRole('dialog').getByRole('heading', {
             name: 'Raccourcis clavier',
         })
     ).toBeVisible();
+});
+
+test('@barre « Playlists M3U » sous « ⋯ » ouvre les sources M3U, « Comptes » reste dans la barre', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await preparer(page);
+    await comptesEntier(page);
+
+    // « ⋯ » → « Playlists M3U » : la page Sources, filtrée M3U ; la liste se
+    // ferme, « ⋯ » se marque ouvert, « Comptes » non (3B-COMPTES-VISIBLE).
+    await plus(page).click();
+    await expect(panneau(page)).toBeVisible();
+    await panneau(page)
+        .getByRole('link', { name: 'Playlists M3U', exact: true })
+        .click();
+    await expect(panneau(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/workspace\/sources/);
+    await expect(page.locator('.sources-page')).toHaveClass(
+        /sources-page--m3u/
+    );
+    await expect(plus(page)).toHaveClass(/is-active/);
+    await expect(page.getByTestId('bar-tab-accounts')).not.toHaveAttribute(
+        'aria-current',
+        'page'
+    );
+    await comptesEntier(page);
+
+    // « Comptes » : la même page, sans le filtre, et lui marqué ouvert.
+    await page.getByTestId('bar-tab-accounts').click();
+    await expect(page.locator('.sources-page')).not.toHaveClass(
+        /sources-page--m3u/
+    );
+    await expect(page.getByTestId('bar-tab-accounts')).toHaveAttribute(
+        'aria-current',
+        'page'
+    );
+    await expect(plus(page)).not.toHaveClass(/is-active/);
+
+    // Ouverte et fermée plusieurs fois, « ⋯ » ne double rien.
+    for (let tour = 0; tour < 3; tour++) {
+        await plus(page).click();
+        await expect(panneau(page)).toBeVisible();
+        await expect(
+            panneau(page).getByRole('link', {
+                name: 'Playlists M3U',
+                exact: true,
+            })
+        ).toHaveCount(1);
+        await page.keyboard.press('Escape');
+        await expect(panneau(page)).toBeHidden();
+    }
+    await expect(page.getByTestId('bar-tab-accounts')).toHaveCount(1);
 });
 
 test('@barre Ctrl+K ne mène plus à ce qui est parti de « ⋯ »', async ({
@@ -208,28 +319,33 @@ test('@barre ce qui ne tient pas passe dans « ⋯ », et en revient', async ({
 }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await preparer(page);
-    await page.setViewportSize({ width: 900, height: 800 });
+    await page.setViewportSize(ETROITE);
 
     const caches = page.locator('.bar-tab.is-overflowing');
     // The bar measures itself after the resize (ResizeObserver): wait for it.
     await expect(caches).not.toHaveCount(0);
     const nCaches = await caches.count();
     expect(nCaches).toBeGreaterThan(0);
-    // Les derniers écrans partent les premiers : l'ordre de la barre reste.
+    // Les derniers écrans du cadre partent les premiers : l'ordre de la barre
+    // reste ; « Comptes » ne part jamais.
     const nomsCaches = (await caches.allTextContents()).map((t) => t.trim());
-    expect(nomsCaches).toEqual(ECRANS_WEB.slice(-nCaches));
+    expect(nomsCaches).toEqual(ECRANS_DU_CADRE.slice(-nCaches));
 
     // Les écrans restés dans la barre y tiennent en entier ; les autres ne se
     // voient pas et ne prennent pas le clavier.
     const cadre = await boite(page.locator('.rail-scroller'));
     for (const onglet of await page
-        .locator('.bar-tab:not(.is-overflowing)')
+        .locator('.rail-scroller .bar-tab:not(.is-overflowing)')
         .all()) {
         const b = await boite(onglet);
         expect(b.x).toBeGreaterThanOrEqual(cadre.x - 0.5);
         expect(b.x + b.width).toBeLessThanOrEqual(cadre.x + cadre.width + 0.5);
     }
     await expect(caches.first()).toBeHidden();
+    // « Comptes » reste, entier, juste après le cadre (3B-COMPTES-VISIBLE).
+    await comptesEntier(page);
+    const comptes = await boite(page.getByTestId('bar-tab-accounts'));
+    expect(comptes.x).toBeGreaterThanOrEqual(cadre.x + cadre.width - 0.5);
 
     // « ⋯ » les liste d'abord, dans l'ordre, sous son bouton.
     await plus(page).click();
@@ -239,10 +355,12 @@ test('@barre ce qui ne tient pas passe dans « ⋯ », et en revient', async ({
         els.map((e) => e.querySelector('span')?.textContent?.trim())
     );
     expect(noms.slice(0, nCaches)).toEqual(nomsCaches);
+    // Puis « Playlists M3U », qui vit là.
+    expect(noms[nCaches]).toBe('Playlists M3U');
     const bPlus = await boite(plus(page));
     const bPanneau = await boite(panneau(page));
     expect(bPanneau.y).toBeGreaterThanOrEqual(bPlus.y + bPlus.height);
-    expect(bPanneau.x + bPanneau.width).toBeLessThanOrEqual(900);
+    expect(bPanneau.x + bPanneau.width).toBeLessThanOrEqual(ETROITE.width);
 
     // Échap le ferme.
     await page.keyboard.press('Escape');
@@ -253,7 +371,7 @@ test('@barre ce qui ne tient pas passe dans « ⋯ », et en revient', async ({
     await plus(page).click();
     await liens.nth(nCaches - 1).click();
     await expect(panneau(page)).toBeHidden();
-    await expect(page).toHaveURL(/\/workspace\/sources/);
+    await expect(page).toHaveURL(ADRESSES[nomsCaches[nCaches - 1]]);
     await expect(page.locator('.bar-tab[aria-current="page"]')).toHaveText(
         nomsCaches[nCaches - 1]
     );
@@ -270,7 +388,7 @@ test('@barre la barre ne défile jamais : les premiers écrans restent à leur p
 }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await preparer(page);
-    await page.setViewportSize({ width: 900, height: 800 });
+    await page.setViewportSize(ETROITE);
     await expect(page.locator('.bar-tab.is-overflowing')).not.toHaveCount(0);
     const premier = onglets(page).first();
     await expect(premier).toBeVisible();
@@ -283,7 +401,11 @@ test('@barre la barre ne défile jamais : les premiers écrans restent à leur p
     const defile = await page.evaluate(() => {
         const cadre = document.querySelector<HTMLElement>('.rail-scroller');
         const barre = document.querySelector<HTMLElement>('.app-rail');
-        const liens = document.querySelectorAll<HTMLElement>('.bar-tab');
+        // Le dernier écran du cadre (« Comptes », épinglé après lui, tient
+        // toujours).
+        const liens = document.querySelectorAll<HTMLElement>(
+            '.rail-scroller .bar-tab'
+        );
         if (!cadre || !barre || liens.length === 0) return null;
         cadre.scrollLeft = 10_000;
         liens[liens.length - 1].scrollIntoView({ inline: 'end' });
@@ -325,9 +447,9 @@ test('@barre au téléphone, les écrans sur une ligne, l’en-tête dessous', a
     // Les écrans tiennent en hauteur dans leur cadre (avec trop de marge,
     // tous passaient dans « Plus » : relevé du 17 nov. 2026, 05:10).
     expect(premier.height).toBeLessThanOrEqual(cadre.height);
-    await expect(page.locator('.bar-tab:not(.is-overflowing)')).not.toHaveCount(
-        0
-    );
+    await expect(
+        page.locator('.rail-scroller .bar-tab:not(.is-overflowing)')
+    ).not.toHaveCount(0);
     await expect(plus(page)).toBeVisible();
     await expect(page.getByTestId('bar-settings')).toBeVisible();
 
@@ -349,6 +471,17 @@ test('@barre au téléphone, les écrans sur une ligne, l’en-tête dessous', a
             expect(b.y).toBeCloseTo(ligne.y, 0);
             expect(b.x + b.width).toBeLessThanOrEqual(width + 0.5);
         }
+        // « Comptes », entier, sur la ligne des écrans, avant « ⋯ »
+        // (3B-COMPTES-VISIBLE) — jusqu'à 320 px, la plus étroite.
+        await comptesEntier(page);
+        const comptes = await boite(page.getByTestId('bar-tab-accounts'));
+        expect(comptes.y).toBeGreaterThanOrEqual(ligne.y - 0.5);
+        expect(comptes.y + comptes.height).toBeLessThanOrEqual(
+            ligne.y + ligne.height + 0.5
+        );
+        expect(comptes.x + comptes.width).toBeLessThanOrEqual(
+            (await boite(plus(page))).x + 0.5
+        );
         const enTete = await boite(page.locator('app-workspace-shell-header'));
         expect(enTete.y).toBeGreaterThanOrEqual(ligne.y + ligne.height - 0.5);
         expect((await boite(page.locator('.app-rail'))).height).toBeLessThan(

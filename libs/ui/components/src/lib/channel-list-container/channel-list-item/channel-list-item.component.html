@@ -5,6 +5,7 @@
     [cdkDragDisabled]="!isDraggable()"
     cdkDragPreviewContainer="parent"
     [class.active]="selected()"
+    [attr.aria-busy]="starting() ? 'true' : null"
     (click)="onClick($event)"
     (dblclick)="onDoubleClick()"
     (contextmenu)="onContextMenu($event)"
@@ -57,6 +58,15 @@
                     [src]="logo()"
                     (error)="onLogoError($event)"
                     alt=""
+                />
+            }
+            @if (starting()) {
+                <!-- 3R-CASE-ROND-SONDE: it starts — over the logo, as on its
+                     tile; shown after 300 ms (no flash on a quick start). -->
+                <mat-spinner
+                    class="channel-list-item-starting"
+                    data-test-id="channel-list-starting"
+                    diameter="22"
                 />
             }
         </div>

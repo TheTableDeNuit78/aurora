@@ -33,6 +33,8 @@ export interface SettingsOverviewCard {
     readonly size: number;
     /** Values on the page that differ from their default. */
     readonly changed: number;
+    /** The section's navigation group, absent when it has none. */
+    readonly group?: string;
 }
 
 export interface SettingsOverview {
@@ -78,6 +80,8 @@ export function buildSettingsOverview(
         icon: SETTINGS_SECTION_ICONS[section.id] ?? section.icon,
         size: sizes?.[section.id] ?? 0,
         changed: changedBySection.get(section.id) ?? 0,
+        // The phone's summary groups its lines by it (T-REGLAGES).
+        ...(section.group ? { group: section.group } : {}),
     }));
     return {
         settings: cards.reduce((total, card) => total + card.size, 0),

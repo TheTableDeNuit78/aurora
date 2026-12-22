@@ -568,8 +568,8 @@
         --app-guide-soft: #b6b6c4;
         // No key strip under the maquette's grid (the keys still work).
         --app-guide-keys-display: none;
-        // The « Bibliothèque » of Idée 4 (`notes/maquettes-validees/
-        // bibliotheque.html`, `.pas`, `.pas.on`): its page, its pills' ink,
+        // « Sur le disque » (`notes/maquettes-validees/telechargements.html`,
+        // `.pas`, `.pas.on`): its page, its pills' ink,
         // their counts, the chosen pill's iris gradient, the filter's ink.
         // Only Aurora declares them: the other themes keep their own.
         --app-library-page-bg: #0e0e12;
@@ -629,7 +629,10 @@
         // (`--bg-hover`, `--border-strong`), the inks (`--text`, `--text-dim`,
         // `--text-faint`), the states (`--ok`, `--warn`, `--danger`,
         // `--etat-cours`), the accent and the live panel's fixed gradient.
-        --app-downloads-page-bg: #0e0e12;
+        // The page itself has none (Hugo, 1 Dec 2026 at 14:13: « Téléchargement,
+        // c'est le bas qui est en bloc noir »): the window's #0e0e12 and its
+        // halos run under it, one surface (C263 a); its panels keep theirs.
+        --app-downloads-page-bg: transparent;
         --app-downloads-panel-bg: #15151c;
         --app-downloads-frise: #131318;
         --app-downloads-line: #24242e;

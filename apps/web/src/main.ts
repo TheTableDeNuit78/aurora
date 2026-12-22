@@ -15,11 +15,14 @@ import {
     QR_SYNC_PENDING_KEY,
     enableSyncAfterQr,
     pairFromQr,
+    reloadOnQrCode,
     syncLoaders,
 } from './qr-pairing';
 
 // The first frame in the preset's colours and typeface (`early-theme.ts`).
 applyEarlyThemePreset(window);
+// The PC's copied address pasted into this open tab joins too (T3).
+if (!window.electron) reloadOnQrCode(window);
 
 const restoredHref = resolveRestoredRendererRoute(
     window.location.href,
@@ -79,7 +82,7 @@ Promise.all([
         if (!window.electron)
             void Promise.all([
                 import('./app/services/aurora-muted-sync'),
-                import('@iptvnator/services/source-sync'),
+                import('./app/services/source-sync.lazy'),
             ]).then(([{ startAuroraMutedSync }, { requestSourceServer }]) =>
                 startAuroraMutedSync(window, {
                     storage: localStorage,
@@ -87,12 +90,25 @@ Promise.all([
                     instanceId: () => sourceConnection()?.instanceId,
                 })
             );
+        // C277 b1: « Retirer de ton accueil », shared with the PC's server.
+        if (!window.electron)
+            void Promise.all([
+                import('./app/services/aurora-home-hidden-sync'),
+                import('./app/services/source-sync.lazy'),
+            ]).then(
+                ([{ startAuroraHomeHiddenSync }, { requestSourceServer }]) =>
+                    startAuroraHomeHiddenSync(window, {
+                        storage: localStorage,
+                        request: requestSourceServer,
+                        instanceId: () => sourceConnection()?.instanceId,
+                    })
+            );
         // What the phone reads, told to the PC's server, so the PC's ⚠
         // checker waits while it reads (T3, step 5).
         if (!window.electron)
             void Promise.all([
                 import('./app/services/aurora-playing-report'),
-                import('@iptvnator/services/source-sync'),
+                import('./app/services/source-sync.lazy'),
                 import('@iptvnator/ui/playback/playing-streams'),
             ]).then(
                 ([

@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { SettingsStore } from '@iptvnator/services';
 import type { CoverSize, Settings } from '@iptvnator/shared/interfaces';
 import { CategoryContentViewComponent } from '../category-content-view.component';
+import { registerCatalogCategoryPillCases } from './category-catalog-category-pills.cases';
 
 /** The cover-size setting the toolbar's size pill reads and writes. */
 export function createFakeCoverSizeSettings() {
@@ -36,7 +37,10 @@ export function registerCatalogPillCases({
     getFixture(): ComponentFixture<CategoryContentViewComponent>;
     render(): Promise<void>;
     query(selector: string): HTMLElement | null;
-    catalog: { contentType: WritableSignal<string> };
+    catalog: {
+        contentType: WritableSignal<string>;
+        selectedCategoryTitle: WritableSignal<string | null>;
+    };
 }) {
     it('turns the cards into rows from the toolbar pill, kept per screen', async () => {
         localStorage.clear();
@@ -73,6 +77,34 @@ export function registerCatalogPillCases({
             catalog.contentType.set('vod');
             localStorage.clear();
         }
+    });
+
+    // T-CATALOGUE-B (Hugo, 7 Dec 2026 at 21:10, #2184: « termine aussi toute
+    // la maquette du téléphone »): the tools in one box, so a phone can slide
+    // them sideways; the field before it and the count after it stay out.
+    it('holds the tools in one box, between the field and the count', async () => {
+        await render();
+        const tools = query('[data-test-id="catalog-toolbar-tools"]');
+        expect(tools).not.toBeNull();
+        const header = tools?.parentElement;
+        expect(header?.classList).toContain('catalog-toolbar');
+        // Every button and list of the toolbar is in the box; the field is
+        // not (it heads the header, `category-content-view.component.spec`).
+        const controls = [
+            ...(header?.querySelectorAll('button, select') ?? []),
+        ];
+        expect(controls.length).toBeGreaterThanOrEqual(3);
+        expect(controls.every((control) => tools?.contains(control))).toBe(
+            true
+        );
+        expect(
+            tools?.querySelector('[data-test-id="catalog-refresh"]')
+        ).not.toBeNull();
+        expect(
+            tools?.querySelector('[data-test-id="catalog-view-toggle"]')
+        ).not.toBeNull();
+        expect(tools?.querySelector('.category-meta')).toBeNull();
+        expect(tools?.nextElementSibling?.matches('.category-meta')).toBe(true);
     });
 
     it('sets the cover size from the toolbar, its pill hidden in the list view', async () => {
@@ -266,4 +298,9 @@ export function registerCatalogPillCases({
             delete facade.mergeDuplicates;
         }
     });
+
+    // T-CATEGORIES-PASTILLES: on a phone held upright, the column's
+    // categories as one row of pills above these tools (a file of their own:
+    // this one stays under its 400 lines).
+    registerCatalogCategoryPillCases({ getFixture, render, query, catalog });
 }

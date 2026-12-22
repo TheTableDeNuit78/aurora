@@ -6,9 +6,14 @@ import {
     input,
     output,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import {
+    injectTranslationTick,
+    PlaylistStorageBackend,
+} from '@iptvnator/services';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { touchPhone } from '@iptvnator/workspace/shell/util';
 import { AccountFactsService } from './account-facts.service';
 import {
     accountBackupCount,
@@ -66,15 +71,42 @@ interface AccountCard {
  */
 @Component({
     selector: 'app-account-poster',
-    imports: [TranslatePipe],
+    imports: [NgTemplateOutlet, TranslatePipe],
     templateUrl: './account-poster.component.html',
-    styleUrl: './account-poster.component.scss',
+    // The phone's sheet after the PC's: its rules, all in the phone's
+    // query, win by coming later (`comptes.html`).
+    styleUrls: [
+        './account-poster.component.scss',
+        './account-poster-phone.scss',
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountPosterComponent {
     private readonly facts = inject(AccountFactsService);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
+    private readonly storage = inject(PlaylistStorageBackend);
+
+    /**
+     * A phone held upright (`TOUCH_PHONE_MEDIA`), followed as it turns: the
+     * account in a card, the mock-up's legend and boxes (`comptes.html`).
+     */
+    readonly phone = touchPhone();
+
+    /**
+     * A phone held upright whose accounts live on the PC (`kind()` other than
+     * IndexedDB: `PlaylistsService` writes them there). Editing, deleting,
+     * adding and cleaning would write on the PC: they stay there, with the
+     * passwords, and the mock-up's note says so (`comptes.html:113-116`) —
+     * the rule of the Settings' Backup, hidden on the phone (Hugo, 7 Dec 2026
+     * at 21:36: « les trucs utiles pour letel pour les reglages met le pareil
+     * pour les autres ecrans »). A method, not a `computed`: `kind()` reads
+     * no signal, so it is asked again at each check; a phone that keeps its
+     * own library, the PC and a phone on its side keep every button.
+     */
+    pcOwned(): boolean {
+        return this.phone() && this.storage.kind() !== 'indexeddb';
+    }
 
     readonly account = input.required<PlaylistMeta>();
     readonly others = input<readonly PlaylistMeta[]>([]);

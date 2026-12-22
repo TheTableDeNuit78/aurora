@@ -13,11 +13,7 @@ const { extractFile, listPackage } = require('@electron/asar');
 const {
     linuxUnpackedDirArch,
     resolveConfiguredLinuxTargetNames,
-    validatePackagedEmbeddedMpv,
-} = require('./embedded-mpv-packaging.cjs');
-const {
-    validateLinuxProfileTargets,
-} = require('./linux-frame-copy-profile.cjs');
+} = require('./linux-package-targets.cjs');
 const { resolveLinuxLauncherLayout } = require('./linux-launcher-layout.cjs');
 const {
     validateFlatpakLauncher,
@@ -60,11 +56,6 @@ const electronBuilderConfig = JSON.parse(
 const flatpakFinishArgs = electronBuilderConfig.flatpak?.finishArgs ?? [];
 const linuxExecutableArgs = electronBuilderConfig.linux?.executableArgs ?? [];
 const snapConfigInspection = loadSnapConfigInspection();
-const embeddedMpvRequired = isTruthy(
-    process.env.IPTVNATOR_REQUIRE_EMBEDDED_MPV
-);
-const linuxFrameCopyProfile =
-    process.env.IPTVNATOR_LINUX_FRAME_COPY_PROFILE?.trim() || undefined;
 const workerRelativeDir = path.join(
     'dist',
     'apps',
@@ -97,14 +88,6 @@ function directoryExists(directoryPath) {
 
 function fileExists(filePath) {
     return fs.existsSync(filePath) && fs.statSync(filePath).isFile();
-}
-
-function isTruthy(value) {
-    return ['1', 'true', 'yes', 'on'].includes(
-        String(value ?? '')
-            .trim()
-            .toLowerCase()
-    );
 }
 
 function getMacResourceDirs() {
@@ -722,24 +705,35 @@ function verifyNoEmbeddedMpvNativeArchiveEntries(resourceDir, errors) {
     if (nativeEntries.length > 0) {
         errors.push(
             [
-                `Packaged app.asar must not contain embedded MPV native payloads; afterPack exclusively owns the profile-specific unpacked directory in ${asarPath}.`,
+                `Packaged app.asar must not contain embedded MPV native payloads; the embedded MPV player left Aurora (C318 c) in ${asarPath}.`,
                 ...nativeEntries.map((entry) => `- ${entry}`),
             ].join('\n')
         );
     }
 }
 
-// Official Linux frame-copy support is x64-only. Every arm64/armv7l output
-// must carry the unavailable marker instead of native frame-copy artifacts.
-function isForeignArchLinuxResourceDir(resourceDir) {
-    if (platform !== 'linux') {
-        return false;
-    }
-
-    const dirArch = linuxUnpackedDirArch(
-        path.basename(path.dirname(resourceDir))
+// C318 c (3b3b2b): the embedded MPV player left Aurora. No package carries
+// an unpacked electron-backend/native folder (addon, runtime or marker), on
+// any platform; afterPack refuses one too (electron-after-pack.cjs).
+function verifyNoEmbeddedMpvNativeFolder(resourceDir, errors) {
+    const nativeDir = path.join(
+        resourceDir,
+        'app.asar.unpacked',
+        'electron-backend',
+        'native'
     );
-    return Boolean(dirArch) && dirArch !== 'x64';
+    let present = false;
+    try {
+        fs.lstatSync(nativeDir);
+        present = true;
+    } catch {
+        present = false;
+    }
+    if (present) {
+        errors.push(
+            `Packaged resources must not carry the embedded MPV native folder: ${nativeDir}`
+        );
+    }
 }
 
 function verifyResourceDir(resourceDir) {
@@ -788,14 +782,6 @@ function verifyResourceDir(resourceDir) {
                 electronBuilderConfig.linux?.target,
                 resourceArch
             );
-            if (linuxFrameCopyProfile) {
-                errors.push(
-                    ...validateLinuxProfileTargets(
-                        linuxFrameCopyProfile,
-                        linuxTargetNames
-                    )
-                );
-            }
         } catch (error) {
             errors.push(
                 `Unable to resolve selected Linux package targets: ${error.message}`
@@ -813,16 +799,7 @@ function verifyResourceDir(resourceDir) {
         verifyLinuxLauncher(resourceDir, linuxTargetNames, errors);
     }
 
-    errors.push(
-        ...validatePackagedEmbeddedMpv(resourceDir, {
-            platform,
-            required: embeddedMpvRequired,
-            foreignArch: isForeignArchLinuxResourceDir(resourceDir),
-            profile: linuxFrameCopyProfile,
-            targetNames: linuxTargetNames,
-            executableName: linuxExecutableName,
-        })
-    );
+    verifyNoEmbeddedMpvNativeFolder(resourceDir, errors);
 
     return {
         resourceDir,

@@ -16,6 +16,7 @@
  * `FirebaseBackupError`; its message is made of its code and HTTP status
  * only — never the password, a token, the API key or an address.
  */
+import { boundedExchange } from './bounded-exchange';
 
 export interface FirebaseProjectConfig {
     /** The project's web API key. */
@@ -41,6 +42,7 @@ export type FirebaseErrorCode =
     | 'offline'
     | 'timeout'
     | 'not-configured'
+    | 'sign-in-disabled'
     | 'email-exists'
     | 'wrong-credentials'
     | 'weak-password'
@@ -92,19 +94,27 @@ const ESCAPED_CHARS = '.$#[]/%';
 /** Refused in a database key (plus the control characters). */
 const FORBIDDEN_KEY_CHARS = '.$#[]/';
 
-// The Identity Toolkit and Secure Token messages behind three error codes.
-// ADMIN_ONLY_OPERATION: e-mail sign-up is switched off in the project.
-const NOT_CONFIGURED = (
-    'API_KEY_INVALID CONFIGURATION_NOT_FOUND OPERATION_NOT_ALLOWED ' +
-    'PROJECT_NOT_FOUND ADMIN_ONLY_OPERATION'
-).split(' ');
+// The Identity Toolkit and Secure Token messages behind four error codes.
+const NOT_CONFIGURED = ['API_KEY_INVALID', 'PROJECT_NOT_FOUND'];
+// The key and the project are right, but e-mail sign-in is not on:
+// CONFIGURATION_NOT_FOUND, Authentication never started in the console;
+// OPERATION_NOT_ALLOWED, its e-mail/password provider is off;
+// ADMIN_ONLY_OPERATION, its sign-up is switched off.
+const SIGN_IN_DISABLED =
+    'CONFIGURATION_NOT_FOUND OPERATION_NOT_ALLOWED ADMIN_ONLY_OPERATION'.split(
+        ' '
+    );
 const WRONG_CREDENTIALS = (
     'EMAIL_NOT_FOUND INVALID_PASSWORD INVALID_LOGIN_CREDENTIALS ' +
     'INVALID_EMAIL MISSING_EMAIL MISSING_PASSWORD USER_NOT_FOUND'
 ).split(' ');
+// CREDENTIAL_TOO_OLD_LOGIN_AGAIN (last below): a password change on a
+// sign-in too old (3R-FIREBASE-CHANGER-MDP) — a clean refusal, nothing
+// changed; never read as an unclear answer (`bad-response`).
 const SIGNED_OUT = (
     'TOKEN_EXPIRED INVALID_REFRESH_TOKEN USER_NOT_FOUND USER_DISABLED ' +
-    'INVALID_GRANT_TYPE MISSING_REFRESH_TOKEN INVALID_ID_TOKEN'
+    'INVALID_GRANT_TYPE MISSING_REFRESH_TOKEN INVALID_ID_TOKEN ' +
+    'CREDENTIAL_TOO_OLD_LOGIN_AGAIN'
 ).split(' ');
 
 export class FirebaseRestClient {
@@ -125,11 +135,28 @@ export class FirebaseRestClient {
 
     /** Creates the account (`email-exists` when it is taken). */
     signUp(email: string, password: string): Promise<FirebaseSession> {
-        return this.passwordSession('signUp', email, password);
+        return this.passwordSession('signUp', { email, password }, email);
     }
 
     signIn(email: string, password: string): Promise<FirebaseSession> {
-        return this.passwordSession('signInWithPassword', email, password);
+        const fields = { email, password };
+        return this.passwordSession('signInWithPassword', fields, email);
+    }
+
+    /**
+     * 3R-FIREBASE-CHANGER-MDP: the account's new password. Firebase revokes
+     * every refresh token of the account, `session`'s own included: keep the
+     * session this returns. `weak-password` under 6 characters or against the
+     * project's password rules; `signed-out` when the token is refused or the
+     * sign-in is too old; `wrong-credentials` when the account is gone
+     * (USER_NOT_FOUND); `denied` when it is disabled.
+     */
+    changePassword(
+        session: FirebaseSession,
+        password: string
+    ): Promise<FirebaseSession> {
+        const fields = { idToken: session.idToken, password };
+        return this.passwordSession('update', fields, session.email);
     }
 
     /** A new id token for the same user; `signed-out` when refused. */
@@ -215,10 +242,11 @@ export class FirebaseRestClient {
         return (await this.database(session, 'DELETE', path)).session;
     }
 
+    /** `fields`: the e-mail and password, or the token and new password. */
     private async passwordSession(
-        action: 'signUp' | 'signInWithPassword',
-        email: string,
-        password: string
+        action: 'signUp' | 'signInWithPassword' | 'update',
+        fields: Readonly<Record<string, string>>,
+        email: string
     ): Promise<FirebaseSession> {
         const url = `${serviceUrl(
             this.config.identityUrl ?? DEFAULT_IDENTITY_URL
@@ -227,7 +255,7 @@ export class FirebaseRestClient {
         const reply = await this.exchange(url, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ email, password, returnSecureToken: true }),
+            body: JSON.stringify({ ...fields, returnSecureToken: true }),
         });
         if (!isOk(reply.status)) throw authError(reply, false);
         const body = asRecord(parseJson(reply.text));
@@ -293,15 +321,10 @@ export class FirebaseRestClient {
         }
     }
 
-    /** The request and its whole body within `timeoutMs`. */
+    /** The request and its whole body within `timeoutMs`, signal or not. */
     private async exchange(url: string, init: RequestInit): Promise<Exchange> {
-        const send = this.send;
         try {
-            const response = await send(url, {
-                ...init,
-                signal: AbortSignal.timeout(this.timeoutMs),
-            });
-            return { status: response.status, text: await response.text() };
+            return await boundedExchange(this.send, url, init, this.timeoutMs);
         } catch (error) {
             // The original error is dropped on purpose: undici's may quote
             // the address, and with it `?auth=` or `?key=`.
@@ -393,7 +416,7 @@ function checkChangePaths(paths: readonly string[]): void {
 }
 
 /** An address without its last `/`: https, or plain http to this PC. */
-function serviceUrl(raw: string | undefined): string {
+export function serviceUrl(raw: string | undefined): string {
     let url: URL;
     try {
         url = new URL(typeof raw === 'string' ? raw.trim() : '');
@@ -425,9 +448,11 @@ function authErrorCode(
     const word = message.split(/[\s:]/)[0];
     const keyRefused = /API key not valid|API_KEY_INVALID/.test(message);
     if (keyRefused || NOT_CONFIGURED.includes(word)) return 'not-configured';
+    if (SIGN_IN_DISABLED.includes(word)) return 'sign-in-disabled';
     if (word === 'TOO_MANY_ATTEMPTS_TRY_LATER') return 'too-many-attempts';
     if (word === 'EMAIL_EXISTS') return 'email-exists';
-    if (word === 'WEAK_PASSWORD') return 'weak-password';
+    if (/^(WEAK_PASSWORD|PASSWORD_DOES_NOT_MEET_REQUIREMENTS)$/.test(word))
+        return 'weak-password';
     if (renewing)
         // Any refused renewal means signing in again.
         return SIGNED_OUT.includes(word) || status === 400
@@ -439,7 +464,7 @@ function authErrorCode(
     return statusCode(status);
 }
 
-function statusCode(status: number): FirebaseErrorCode {
+export function statusCode(status: number): FirebaseErrorCode {
     if (status === 401 || status === 403) return 'denied';
     // 404: no database at that address; 423: the database is disabled.
     if (status === 404 || status === 423) return 'not-configured';
@@ -448,7 +473,7 @@ function statusCode(status: number): FirebaseErrorCode {
 }
 
 /** The database's `{ "error": "Auth token is expired" }`. */
-function isExpiredToken(text: string): boolean {
+export function isExpiredToken(text: string): boolean {
     const error = asRecord(parseJson(text)).error;
     return typeof error === 'string' && /expired/i.test(error);
 }

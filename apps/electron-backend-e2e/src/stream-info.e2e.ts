@@ -29,7 +29,7 @@ const playlist = [
 test('@playback @electron stream info popover reports the playing stream', async ({
     dataDir,
 }) => {
-    // A fresh profile already defaults to Video.js with shared controls on.
+    // A fresh profile already defaults to HTML5 (C316 b) with shared controls on.
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
     try {

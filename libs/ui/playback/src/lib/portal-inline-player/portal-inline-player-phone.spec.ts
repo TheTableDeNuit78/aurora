@@ -1,0 +1,953 @@
+import { Component, input, output } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslateModule } from '@ngx-translate/core';
+import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
+import {
+    INLINE_PLAYER_PHONE_MEDIA,
+    InlinePlayerPhone,
+    readPhoneChrome,
+} from './inline-player-phone';
+
+// The fiches' player on a phone (T-TEL-LECTEUR; Hugo, 7 Dec 2026 at 21:10,
+// #2184: « termine aussi toute la maquette du téléphone »): the whole black
+// screen above the shell's bars, ‹ / the title / the corner on top, the
+// controls at 44 px. Only inside the phone's two queries; compiled from the
+// real stylesheets, as `category-showcase-phone.spec.ts`.
+const ROOT = process.cwd();
+const LIB = resolve(ROOT, 'libs/ui/playback/src/lib');
+const { compile } = createRequire(
+    resolve(ROOT, 'node_modules/@angular/build/package.json')
+)('sass') as {
+    compile(
+        path: string,
+        options: { loadPaths: string[]; quietDeps: boolean }
+    ): { css: string };
+};
+
+/** The shell's `TOUCH_PHONE_MEDIA`, and its turned twin. */
+const UPRIGHT = '(hover: none) and (pointer: coarse) and (max-width: 699px)';
+const TURNED = '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+interface Rules {
+    /** The insides of every block whose queries are all the phone's. */
+    phone: string;
+    /** Only the upright ones (`UPRIGHT` alone), and only the turned ones. */
+    upright: string;
+    turned: string;
+    /** Every rule's selector outside them (an `@media` counts as one). */
+    horsTelephone: string[];
+    /** The rules outside them, as `selector { body }`. */
+    outside: string;
+}
+
+/** The phone blocks' insides, and the rest of the sheet, by braces. */
+function split(css: string): Rules {
+    const rules: Rules = {
+        phone: '',
+        upright: '',
+        turned: '',
+        horsTelephone: [],
+        outside: '',
+    };
+    let from = 0;
+    for (const match of css.matchAll(/@media([^{]+)\{/g)) {
+        const start = match.index ?? 0;
+        const queries = match[1].split(',').map(squash);
+        const phoneOnly = queries.every((q) => q === UPRIGHT || q === TURNED);
+        if (start < from || !phoneOnly) continue;
+        rules.outside += css.slice(from, start);
+        let depth = 1;
+        let end = start + match[0].length;
+        for (; end < css.length && depth > 0; end++) {
+            if (css[end] === '{') depth++;
+            if (css[end] === '}') depth--;
+        }
+        const inside = css.slice(start + match[0].length, end - 1) + '\n';
+        rules.phone += inside;
+        if (queries.length === 1 && queries[0] === UPRIGHT) {
+            rules.upright += inside;
+        }
+        if (queries.length === 1 && queries[0] === TURNED) {
+            rules.turned += inside;
+        }
+        from = end;
+    }
+    rules.outside += css.slice(from);
+    rules.horsTelephone = [...rules.outside.matchAll(/([^{}]+)\{/g)]
+        .map(([, selectors]) => squash(selectors))
+        .filter((selectors) => selectors !== '');
+    return rules;
+}
+
+/** Every declaration of the rules of `css` that name exactly `selector`. */
+function declarations(css: string, selector: string): string {
+    return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter(([, selectors]) =>
+            selectors
+                .split(',')
+                .map((s) => squash(s))
+                .includes(selector)
+        )
+        .map(([, , body]) => squash(body))
+        .join(' ');
+}
+
+const read = (sheet: string) =>
+    split(
+        compile(resolve(ROOT, sheet), {
+            loadPaths: [resolve(ROOT, 'node_modules')],
+            quietDeps: true,
+        }).css.replace(/\/\*[\s\S]*?\*\//g, '')
+    );
+
+describe('the fiches’ player on a phone: its sheets', () => {
+    const player = read(
+        resolve(LIB, 'portal-inline-player/portal-inline-player-phone.scss')
+    );
+    const controls = read(
+        resolve(LIB, 'player-controls/player-controls-phone.scss')
+    );
+    const HOST = ':host-context(.player-shell--phone)';
+
+    it('keeps every rule of both sheets inside the phone queries', () => {
+        expect(player.horsTelephone).toEqual([]);
+        expect(controls.horsTelephone).toEqual([]);
+        expect(player.phone).not.toBe('');
+        expect(controls.phone).not.toBe('');
+    });
+
+    it('keeps the mini-player’s sheets inside the phone queries (T-TEL-MINI-LECTEUR)', () => {
+        for (const sheet of [
+            'portal-inline-player/portal-inline-player-mini.scss',
+            'portal-inline-player/inline-player-mini.component.scss',
+        ]) {
+            const mini = read(resolve(LIB, sheet));
+            // Outside them, only the progress token its bar reads
+            // (player-progress.palette.spec.ts wants it on a top-level
+            // `:host`): a custom property, nothing drawn on the PC.
+            const token = sheet.endsWith('inline-player-mini.component.scss');
+            expect(mini.horsTelephone).toEqual(token ? [':host'] : []);
+            if (token) {
+                expect(declarations(mini.outside, ':host')).toMatch(
+                    /^--pc-progress: ?#[0-9a-f]{6};?$/i
+                );
+            }
+            expect(mini.phone).not.toBe('');
+        }
+    });
+
+    it('keeps the lock’s sheet inside the phone queries; its layer takes every touch over the player (3R-TEL-LECTEUR-VERROU)', () => {
+        const lock = read(
+            resolve(LIB, 'portal-inline-player/portal-inline-player-lock.scss')
+        );
+        expect(lock.horsTelephone).toEqual([]);
+        const layer = declarations(lock.phone, '.player-shell__lock-layer');
+        expect(layer).toContain('position: absolute');
+        expect(layer).toContain('inset: 0');
+        expect(layer).toContain('touch-action: none');
+        // Above the player's stack (z 1) and the top row (z 2).
+        expect(layer).toContain('z-index: 3');
+        expect(
+            declarations(
+                player.phone,
+                '.player-shell--phone .player-shell__viewport'
+            )
+        ).not.toContain('z-index');
+        const hidden = declarations(
+            lock.phone,
+            '.player-shell--locked ::ng-deep app-player-controls'
+        );
+        expect(hidden).toContain('visibility: hidden');
+        expect(
+            declarations(
+                lock.phone,
+                '.player-shell--locked ::ng-deep app-series-playback-navigation-controls'
+            )
+        ).toContain('visibility: hidden');
+        // The round, centred low (lecteur.html:105-106).
+        const hint = declarations(lock.phone, '.player-shell__lock-hint');
+        expect(hint).toContain('left: 50%');
+        expect(hint).toContain('bottom: 12%');
+        expect(hint).toContain('transform: translateX(-50%)');
+        expect(hint).toContain('z-index: 4');
+        const round = declarations(lock.phone, '.player-shell__lock-round');
+        expect(round).toContain('width: 56px');
+        expect(round).toContain('height: 56px');
+        expect(round).toContain('border-radius: 50%');
+        expect(round).toContain('pointer-events: auto');
+    });
+
+    it('covers the whole screen, black, without the PC header', () => {
+        const shell = declarations(player.phone, '.player-shell--phone');
+        expect(shell).toContain('position: fixed');
+        expect(shell).toContain('inset: 0');
+        expect(shell).toContain('background: #000');
+        expect(
+            declarations(
+                player.phone,
+                '.player-shell--phone .player-shell__header'
+            )
+        ).toContain('display: none');
+        const stage = declarations(
+            player.phone,
+            '.player-shell--phone .player-shell__viewport'
+        );
+        expect(stage).toContain('height: 100%');
+        expect(stage).toContain('max-height: none');
+        expect(stage).toContain('aspect-ratio: auto');
+    });
+
+    it('draws ‹ as a 44 px round, the corner’s buttons at 44 px', () => {
+        const back = declarations(player.phone, '.player-shell__phone-back');
+        expect(back).toContain('width: 44px');
+        expect(back).toContain('height: 44px');
+        expect(back).toContain('border-radius: 50%');
+        const copy = declarations(
+            player.phone,
+            '.player-shell__phone-corner > .mat-mdc-icon-button'
+        );
+        expect(copy).toContain('width: 44px');
+        expect(copy).toContain('height: 44px');
+        expect(
+            declarations(
+                player.phone,
+                '.player-shell__phone-corner > app-vod-sources-chip'
+            )
+        ).toContain('height: 44px');
+        expect(
+            declarations(player.phone, '.player-shell__phone-corner')
+        ).toContain('--mat-button-outlined-container-height: 44px');
+    });
+
+    it('puts the title under ‹ upright, beside it turned', () => {
+        expect(
+            declarations(player.upright, '.player-shell__phone-top')
+        ).toContain('grid-template-areas: "back corner" "title title"');
+        expect(
+            declarations(player.turned, '.player-shell__phone-top')
+        ).toContain('grid-template-areas: "back title corner"');
+    });
+
+    it('sizes the controls’ buttons at 44 px, play larger', () => {
+        for (const part of ['bar', 'corner']) {
+            const button = declarations(
+                controls.phone,
+                `${HOST} .player-controls__${part} button[mat-icon-button]`
+            );
+            expect(button).toContain('width: 44px');
+            expect(button).toContain('height: 44px');
+            expect(button).toContain(
+                '--mat-icon-button-state-layer-size: 44px'
+            );
+        }
+        const play = declarations(
+            controls.phone,
+            `${HOST} .player-controls__play`
+        );
+        expect(play).toContain('width: 56px');
+        expect(play).toContain('height: 56px');
+        expect(
+            declarations(controls.upright, `${HOST} .player-controls__play`)
+        ).toContain('width: 64px');
+    });
+
+    it('moves the transport to the middle upright, keeps the PC row turned', () => {
+        const upright = declarations(
+            controls.upright,
+            `${HOST} .player-controls__transport`
+        );
+        expect(upright).toContain('position: absolute');
+        expect(upright).toContain('left: 50%');
+        const turned = declarations(
+            controls.turned,
+            `${HOST} .player-controls__transport`
+        );
+        expect(turned).toContain('position: static');
+        expect(turned).toContain('transform: none');
+    });
+
+    it('lifts the page over the shell’s bars only in the phone queries', () => {
+        const styles = read('apps/web/src/styles.scss');
+        expect(
+            declarations(
+                styles.phone,
+                'app-workspace-shell:has(.player-shell--phone) .workspace-content'
+            )
+        ).toContain('z-index: 3');
+        const elsewhere = [
+            ...styles.outside.matchAll(/([^{}]+)\{([^{}]*)\}/g),
+        ].filter(
+            ([, selectors, body]) =>
+                selectors.includes('workspace-content') &&
+                body.includes('z-index')
+        );
+        expect(elsewhere).toEqual([]);
+    });
+});
+
+/** A `window.matchMedia` that answers the phone's query only on a phone;
+ * the listeners of that query land in `listeners`. */
+function fakeMatchMedia(
+    onPhone: boolean,
+    listeners: ((event: MediaQueryListEvent) => void)[] = []
+): typeof window.matchMedia {
+    return (query: string) =>
+        ({
+            matches: onPhone && query === INLINE_PLAYER_PHONE_MEDIA,
+            media: query,
+            onchange: null,
+            addListener: () => undefined,
+            removeListener: () => undefined,
+            addEventListener: (
+                _type: string,
+                listener: (event: MediaQueryListEvent) => void
+            ) => {
+                if (query === INLINE_PLAYER_PHONE_MEDIA) {
+                    listeners.push(listener);
+                }
+            },
+            removeEventListener: () => undefined,
+            dispatchEvent: () => false,
+        }) as MediaQueryList;
+}
+
+function setMatchMedia(value: typeof window.matchMedia | undefined): void {
+    Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value,
+    });
+}
+
+@Component({
+    selector: 'app-web-player-view',
+    template: '',
+})
+class StubWebPlayerViewComponent {
+    readonly playbackSessionKey = input<unknown>();
+    readonly streamUrl = input<unknown>();
+    readonly title = input<unknown>();
+    readonly mediaTitle = input<unknown>();
+    readonly upNext = input<unknown>();
+    readonly playback = input<unknown>();
+    readonly volume = input<unknown>();
+    readonly playerOverride = input<unknown>();
+    readonly startTime = input<unknown>();
+    readonly seriesNavigation = input<unknown>();
+    readonly alternativeSources = input<unknown>();
+    readonly alternativeSourceRequested = output<string>();
+    readonly sourceCheckRequested = output<string>();
+    readonly playbackFailed = output<unknown>();
+    readonly timeUpdate = output<unknown>();
+    readonly playbackEnded = output<void>();
+    readonly previousEpisodeRequested = output<void>();
+    readonly nextEpisodeRequested = output<void>();
+    readonly externalFallbackRequested = output<unknown>();
+}
+
+const PLAYBACK: ResolvedPortalPlayback = {
+    streamUrl: 'https://example.test/movie/7.mp4',
+    title: 'Allen',
+};
+
+describe('the fiches’ player on a phone: ‹', () => {
+    let fixture: ComponentFixture<PortalInlinePlayerComponentInstance>;
+    let listeners: ((event: MediaQueryListEvent) => void)[];
+
+    async function mount(
+        matchMedia: typeof window.matchMedia | undefined
+    ): Promise<HTMLElement> {
+        setMatchMedia(matchMedia);
+        const { PortalInlinePlayerComponent } =
+            await import('./portal-inline-player.component');
+        const { WebPlayerViewComponent } =
+            await import('../web-player-view/web-player-view.component');
+        await TestBed.configureTestingModule({
+            imports: [PortalInlinePlayerComponent, TranslateModule.forRoot()],
+        })
+            .overrideComponent(PortalInlinePlayerComponent, {
+                remove: { imports: [WebPlayerViewComponent] },
+                add: { imports: [StubWebPlayerViewComponent] },
+            })
+            .compileComponents();
+        fixture = TestBed.createComponent(PortalInlinePlayerComponent);
+        fixture.componentRef.setInput('playbackSessionKey', 'phone-session');
+        fixture.componentRef.setInput('playback', PLAYBACK);
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    beforeEach(() => {
+        listeners = [];
+    });
+
+    afterEach(() => {
+        fixture?.destroy();
+        TestBed.resetTestingModule();
+        delete (window as unknown as { matchMedia?: unknown }).matchMedia;
+    });
+
+    /** Our own `history.back()` lands before the next test (jsdom keeps it). */
+    const historySettled = () =>
+        new Promise((resolve) => setTimeout(resolve, 20));
+
+    it('shrinks the player from ‹ on a phone into the mini, the PC header gone', async () => {
+        const host = await mount(fakeMatchMedia(true, listeners));
+        const closed = jest.fn();
+        fixture.componentInstance.closed.subscribe(closed);
+
+        const shell = host.querySelector('.player-shell');
+        expect(shell?.classList.contains('player-shell--phone')).toBe(true);
+        expect(host.querySelector('.player-shell__header')).toBeNull();
+        expect(
+            host.querySelector('.player-shell__phone-title-primary')
+                ?.textContent
+        ).toContain('Allen');
+        const back = host.querySelector<HTMLButtonElement>(
+            '[data-testid="inline-player-phone-back"]'
+        );
+        expect(back).not.toBeNull();
+        expect(
+            host.querySelector(
+                '.player-shell__phone-corner [aria-label="PORTALS.COPY_STREAM_URL"]'
+            )
+        ).not.toBeNull();
+
+        back?.click();
+        fixture.detectChanges();
+        expect(closed).not.toHaveBeenCalled();
+        expect(host.classList).toContain('portal-inline-player--mini');
+        expect(host.parentElement?.classList).toContain('mini-parking');
+        expect(
+            host.querySelector('[data-testid="mini-player"]')
+        ).not.toBeNull();
+        expect(host.querySelector('app-inline-player-mini')).not.toBeNull();
+        // The mini shows the picture alone: no top row, no PC header.
+        expect(
+            host.querySelector('[data-testid="inline-player-phone-back"]')
+        ).toBeNull();
+        expect(host.querySelector('.player-shell__header')).toBeNull();
+        await historySettled();
+    });
+
+    it('closes the player from its PC « Fermer », never into a mini', async () => {
+        const host = await mount(fakeMatchMedia(false, listeners));
+        const closed = jest.fn();
+        fixture.componentInstance.closed.subscribe(closed);
+        host.querySelector<HTMLButtonElement>(
+            '.player-shell__header button[mat-flat-button]'
+        )?.click();
+        fixture.detectChanges();
+        expect(closed).toHaveBeenCalledTimes(1);
+        expect(host.classList).not.toContain('portal-inline-player--mini');
+        expect(document.querySelector('.mini-parking *')).toBeNull();
+    });
+
+    it("shrinks on the phone's back gesture while big, the same <video> ten times over", async () => {
+        const host = await mount(fakeMatchMedia(true, listeners));
+        const closed = jest.fn();
+        fixture.componentInstance.closed.subscribe(closed);
+        const video = host
+            .querySelector('app-web-player-view')
+            ?.appendChild(document.createElement('video'));
+        // Paused (jsdom never plays): the mini keeps its buttons shown.
+        video?.dispatchEvent(new Event('pause'));
+        const home = host.parentElement;
+
+        const popped = new Promise((resolve) =>
+            window.addEventListener('popstate', resolve, { once: true })
+        );
+        history.back();
+        await popped;
+        fixture.detectChanges();
+        expect(host.classList).toContain('portal-inline-player--mini');
+        expect(document.querySelector('.mini-parking video')).toBe(video);
+
+        for (let turn = 0; turn < 10; turn += 1) {
+            host.querySelector<HTMLButtonElement>(
+                '[data-testid="mini-expand"]'
+            )?.click();
+            fixture.detectChanges();
+            expect(host.classList).not.toContain('portal-inline-player--mini');
+            expect(host.parentElement).toBe(home);
+            await historySettled();
+            host.querySelector<HTMLButtonElement>(
+                '[data-testid="inline-player-phone-back"]'
+            )?.click();
+            fixture.detectChanges();
+            expect(document.querySelector('.mini-parking video')).toBe(video);
+            expect(document.querySelectorAll('video')).toHaveLength(1);
+            await historySettled();
+        }
+        expect(closed).not.toHaveBeenCalled();
+    });
+
+    it('has no ‹ on the PC: no phone query, or none that matches', async () => {
+        let host = await mount(undefined);
+        expect(
+            host.querySelector('[data-testid="inline-player-phone-back"]')
+        ).toBeNull();
+        expect(host.querySelector('.player-shell--phone')).toBeNull();
+        expect(
+            host.querySelector(
+                '.player-shell__actions [aria-label="PORTALS.COPY_STREAM_URL"]'
+            )
+        ).not.toBeNull();
+        fixture.destroy();
+        TestBed.resetTestingModule();
+
+        host = await mount(fakeMatchMedia(false));
+        expect(
+            host.querySelector('[data-testid="inline-player-phone-back"]')
+        ).toBeNull();
+        expect(host.querySelector('.player-shell__header')).not.toBeNull();
+    });
+
+    it('asks only the phone’s two queries, never the tablet’s', async () => {
+        const asked: string[] = [];
+        const phone = fakeMatchMedia(true, listeners);
+        await mount((query: string) => {
+            asked.push(query);
+            return phone(query);
+        });
+        expect(asked).toContain(INLINE_PLAYER_PHONE_MEDIA);
+        expect(asked).not.toContain('(hover: none) and (pointer: coarse)');
+        expect(INLINE_PLAYER_PHONE_MEDIA).toBe(
+            '(hover: none) and (pointer: coarse) and (max-width: 699px), ' +
+                '(hover: none) and (pointer: coarse) and (max-height: 499px)'
+        );
+    });
+
+    it('drops back to the PC layout when the query stops matching', async () => {
+        const host = await mount(fakeMatchMedia(true, listeners));
+        expect(listeners.length).toBe(1);
+        listeners[0]({ matches: false } as MediaQueryListEvent);
+        fixture.detectChanges();
+        expect(
+            host.querySelector('[data-testid="inline-player-phone-back"]')
+        ).toBeNull();
+        expect(host.querySelector('.player-shell__header')).not.toBeNull();
+    });
+});
+
+describe('the fiches’ player on a phone: the lock (3R-TEL-LECTEUR-VERROU)', () => {
+    let fixture: ComponentFixture<PortalInlinePlayerComponentInstance>;
+    let listeners: ((event: MediaQueryListEvent) => void)[];
+    /** What the controls would do on the surface: pause, show themselves. */
+    let paused: jest.Mock;
+    let shown: jest.Mock;
+    let host: HTMLElement;
+
+    async function mount(onPhone: boolean): Promise<void> {
+        setMatchMedia(fakeMatchMedia(onPhone, listeners));
+        const { PortalInlinePlayerComponent } =
+            await import('./portal-inline-player.component');
+        const { WebPlayerViewComponent } =
+            await import('../web-player-view/web-player-view.component');
+        await TestBed.configureTestingModule({
+            imports: [PortalInlinePlayerComponent, TranslateModule.forRoot()],
+        })
+            .overrideComponent(PortalInlinePlayerComponent, {
+                remove: { imports: [WebPlayerViewComponent] },
+                add: { imports: [StubWebPlayerViewComponent] },
+            })
+            .compileComponents();
+        fixture = TestBed.createComponent(PortalInlinePlayerComponent);
+        fixture.componentRef.setInput('playbackSessionKey', 'lock-session');
+        fixture.componentRef.setInput('playback', PLAYBACK);
+        fixture.detectChanges();
+        host = fixture.nativeElement as HTMLElement;
+        // The controls' surface (`ControlsSurface`): a click pauses, a
+        // pointer that is not a touch shows the controls, as theirs do.
+        const surface = document.createElement('div');
+        surface.className = 'html-video-player-shell';
+        surface.addEventListener('click', paused);
+        surface.addEventListener('pointerdown', shown);
+        surface.addEventListener('pointermove', (event) => {
+            if ((event as PointerEvent).pointerType !== 'touch') {
+                shown(event);
+            }
+        });
+        host.querySelector('app-web-player-view')?.appendChild(surface);
+    }
+
+    const q = (selector: string) => host.querySelector<HTMLElement>(selector);
+    const lockButton = () => q('[data-testid="inline-player-lock"]');
+    const layer = () => q('[data-testid="inline-player-lock-layer"]');
+    const round = () => q('[data-testid="inline-player-unlock"]');
+    const locked = () =>
+        q('.player-shell')?.classList.contains('player-shell--locked') === true;
+
+    /** Where a finger lands on the picture: the topmost of the player's
+     * layers — the lock's when it is there (z 3), else the surface. */
+    const underFinger = () => layer() ?? q('.html-video-player-shell');
+
+    /** A finger's tap: down, up, then the click it completes into. */
+    function tap(target: HTMLElement | null): void {
+        for (const type of ['pointerdown', 'touchstart', 'pointerup']) {
+            target?.dispatchEvent(
+                new Event(type, { bubbles: true, cancelable: true })
+            );
+        }
+        target?.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, cancelable: true })
+        );
+        fixture.detectChanges();
+    }
+
+    function lockNow(): void {
+        lockButton()?.click();
+        fixture.detectChanges();
+    }
+
+    /** Our own `history.back()` lands before the next test (jsdom keeps it). */
+    const historySettled = () =>
+        new Promise((resolve) => setTimeout(resolve, 20));
+
+    beforeEach(() => {
+        listeners = [];
+        paused = jest.fn();
+        shown = jest.fn();
+    });
+
+    afterEach(async () => {
+        jest.useRealTimers();
+        fixture?.destroy();
+        TestBed.resetTestingModule();
+        delete (window as unknown as { matchMedia?: unknown }).matchMedia;
+        await historySettled();
+    });
+
+    it('puts the lock in the corner, last — right before the controls’ ⓘ', async () => {
+        await mount(true);
+        const corner = q('.player-shell__phone-corner');
+        expect(lockButton()).not.toBeNull();
+        expect(corner?.lastElementChild).toBe(lockButton());
+        expect(lockButton()?.getAttribute('aria-label')).toBe(
+            'PORTALS.INLINE_PLAYER_LOCK.LOCK'
+        );
+        // ⓘ is the controls' (their corner): the row's corner steps left
+        // of it, its last button beside it.
+        const controlsCorner = document.createElement('div');
+        controlsCorner.className = 'player-controls__corner';
+        controlsCorner.appendChild(document.createElement('button'));
+        q('app-web-player-view')?.appendChild(controlsCorner);
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(
+            q('.player-shell__phone-top')?.style.getPropertyValue(
+                '--controls-corner-buttons'
+            )
+        ).toBe('1');
+        expect(locked()).toBe(false);
+        expect(layer()).toBeNull();
+    });
+
+    it('has no lock on the PC', async () => {
+        await mount(false);
+        expect(lockButton()).toBeNull();
+        expect(q('[aria-label="PORTALS.INLINE_PLAYER_LOCK.LOCK"]')).toBeNull();
+        expect(layer()).toBeNull();
+        expect(locked()).toBe(false);
+    });
+
+    it('locks: no top row, and a tap or a swipe on the picture neither pauses nor shows the controls', async () => {
+        await mount(true);
+        tap(underFinger());
+        // Unlocked, the tap reaches the surface (the guard of this test).
+        expect(paused).toHaveBeenCalledTimes(1);
+        paused.mockClear();
+        shown.mockClear();
+
+        lockNow();
+        expect(locked()).toBe(true);
+        expect(q('.player-shell__phone-top')).toBeNull();
+        expect(q('[data-testid="inline-player-phone-back"]')).toBeNull();
+
+        const outside = jest.fn();
+        document.addEventListener('pointerdown', outside);
+        document.addEventListener('touchmove', outside);
+        tap(underFinger());
+        const swipe = new Event('touchmove', {
+            bubbles: true,
+            cancelable: true,
+        });
+        underFinger()?.dispatchEvent(swipe);
+        underFinger()?.dispatchEvent(
+            new MouseEvent('dblclick', { bubbles: true, cancelable: true })
+        );
+        document.removeEventListener('pointerdown', outside);
+        document.removeEventListener('touchmove', outside);
+
+        expect(paused).not.toHaveBeenCalled();
+        expect(shown).not.toHaveBeenCalled();
+        expect(outside).not.toHaveBeenCalled();
+        expect(swipe.defaultPrevented).toBe(true);
+        expect(locked()).toBe(true);
+        expect(layer()).not.toBeNull();
+    });
+
+    it('a touch shows the round 3 s: still at 2 999 ms, gone at 3 000 ms; a 2nd at 2 000 ms keeps it to 5 000 ms', async () => {
+        await mount(true);
+        lockNow();
+        jest.useFakeTimers();
+        expect(round()).toBeNull();
+
+        tap(underFinger());
+        expect(round()?.getAttribute('aria-label')).toBe(
+            'PORTALS.INLINE_PLAYER_LOCK.UNLOCK'
+        );
+        expect(q('.player-shell__lock-word')?.textContent).toContain(
+            'PORTALS.INLINE_PLAYER_LOCK.LOCKED'
+        );
+        expect(q('.player-shell__lock-help')?.textContent).toContain(
+            'PORTALS.INLINE_PLAYER_LOCK.HINT'
+        );
+        jest.advanceTimersByTime(2999);
+        fixture.detectChanges();
+        expect(round()).not.toBeNull();
+        jest.advanceTimersByTime(1);
+        fixture.detectChanges();
+        expect(round()).toBeNull();
+
+        tap(underFinger());
+        jest.advanceTimersByTime(2000);
+        tap(underFinger());
+        jest.advanceTimersByTime(2999);
+        fixture.detectChanges();
+        expect(round()).not.toBeNull();
+        jest.advanceTimersByTime(1);
+        fixture.detectChanges();
+        expect(round()).toBeNull();
+        expect(locked()).toBe(true);
+        expect(paused).not.toHaveBeenCalled();
+    });
+
+    it('the round unlocks: the top row back, the controls shown, a tap pauses again', async () => {
+        await mount(true);
+        for (let turn = 0; turn < 3; turn += 1) {
+            lockNow();
+            tap(underFinger());
+            shown.mockClear();
+            round()?.click();
+            fixture.detectChanges();
+            expect(locked()).toBe(false);
+            expect(layer()).toBeNull();
+            expect(round()).toBeNull();
+            expect(
+                q('[data-testid="inline-player-phone-back"]')
+            ).not.toBeNull();
+            expect(shown).toHaveBeenCalledTimes(1);
+        }
+        tap(underFinger());
+        expect(paused).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls in the mini (the back gesture); made big again, it is not locked', async () => {
+        await mount(true);
+        lockNow();
+        // What the back gesture's `popstate` calls (mini-player.service.ts,
+        // `onPopState`): jsdom's history, shared by every test of this
+        // file, is not this test's to rely on.
+        const { MiniPlayerService } = await import('./mini-player.service');
+        const mini = TestBed.inject(MiniPlayerService);
+        expect(mini.shrink(true)).toBe(true);
+        fixture.detectChanges();
+        expect(host.classList).toContain('portal-inline-player--mini');
+        expect(locked()).toBe(false);
+        expect(layer()).toBeNull();
+        expect(lockButton()).toBeNull();
+
+        // « En grand » (the mini's own button, `mini-expand`).
+        mini.expand();
+        fixture.detectChanges();
+        expect(host.classList).not.toContain('portal-inline-player--mini');
+        expect(locked()).toBe(false);
+        expect(layer()).toBeNull();
+        expect(lockButton()).not.toBeNull();
+        await historySettled();
+    });
+
+    // 3R-TEL-CADENAS-BOUTONS-F5 (Hugo, 8 Dec 2026 at 14:35: « les boutons
+    // en bas ils ne sont pas verrouillés alors que le but du cadenas c'est
+    // de tout verrouiller »): the back gesture's `popstate` reaches the mini
+    // player's own listener, the one that acts (mini-player.service.ts,
+    // `onPopState`); a made-up one, as jsdom's history is shared here.
+    it('locked, the back gesture shows the round and stays big and locked; unlocked, it goes small as before', async () => {
+        await mount(true);
+        const back = () => {
+            window.dispatchEvent(
+                new PopStateEvent('popstate', { state: null })
+            );
+            fixture.detectChanges();
+        };
+        lockNow();
+        for (let turn = 0; turn < 2; turn += 1) {
+            back();
+            expect(host.classList).not.toContain('portal-inline-player--mini');
+            expect(locked()).toBe(true);
+            expect(round()).not.toBeNull();
+        }
+
+        round()?.click();
+        fixture.detectChanges();
+        expect(locked()).toBe(false);
+        back();
+        expect(host.classList).toContain('portal-inline-player--mini');
+        await historySettled();
+    });
+
+    it('falls when the player closes; reopened, it is not locked', async () => {
+        await mount(true);
+        lockNow();
+        fixture.componentRef.setInput('playback', null);
+        fixture.detectChanges();
+        expect(q('.player-shell')).toBeNull();
+        fixture.componentRef.setInput('playback', PLAYBACK);
+        fixture.detectChanges();
+        expect(q('.player-shell')).not.toBeNull();
+        expect(locked()).toBe(false);
+        expect(layer()).toBeNull();
+    });
+
+    it('falls on the error card, which stays touchable, and offers no lock while it shows', async () => {
+        await mount(true);
+        lockNow();
+        const card = document.createElement('app-playback-diagnostic-panel');
+        q('app-web-player-view')?.appendChild(card);
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(locked()).toBe(false);
+        expect(layer()).toBeNull();
+        expect(q('[data-testid="inline-player-phone-back"]')).not.toBeNull();
+        expect(lockButton()).toBeNull();
+
+        card.remove();
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(lockButton()).not.toBeNull();
+        expect(locked()).toBe(false);
+    });
+
+    it('stays locked when the phone turns and when the next episode starts', async () => {
+        await mount(true);
+        lockNow();
+        listeners[0]({ matches: true } as MediaQueryListEvent);
+        fixture.componentRef.setInput('playback', {
+            streamUrl: 'https://example.test/series/8.mp4',
+            title: 'Allen 2',
+        });
+        fixture.detectChanges();
+        expect(locked()).toBe(true);
+        expect(layer()).not.toBeNull();
+    });
+
+    it('falls when the phone layout goes (the query stops matching)', async () => {
+        await mount(true);
+        lockNow();
+        listeners[0]({ matches: false } as MediaQueryListEvent);
+        fixture.detectChanges();
+        expect(locked()).toBe(false);
+        expect(layer()).toBeNull();
+        expect(q('.player-shell__header')).not.toBeNull();
+    });
+
+    it('stops the round’s timer with the player (its own clearTimeout)', async () => {
+        await mount(true);
+        lockNow();
+        jest.useFakeTimers();
+        const before = jest.getTimerCount();
+        const started = jest.spyOn(globalThis, 'setTimeout');
+        tap(underFinger());
+        expect(jest.getTimerCount()).toBe(before + 1);
+        const roundCall = started.mock.calls.findIndex(([, ms]) => ms === 3000);
+        expect(roundCall).toBeGreaterThanOrEqual(0);
+        const timer = started.mock.results[roundCall]?.value;
+        const cleared = jest.spyOn(globalThis, 'clearTimeout');
+        fixture.destroy();
+        expect(cleared).toHaveBeenCalledWith(timer);
+        started.mockRestore();
+        cleared.mockRestore();
+    });
+});
+
+describe('the phone’s top row follows the controls', () => {
+    function controls(barClass: string | null, cornerButtons = 1): HTMLElement {
+        const root = document.createElement('div');
+        if (barClass !== null) {
+            const bar = document.createElement('div');
+            bar.className = barClass;
+            root.appendChild(bar);
+        }
+        if (cornerButtons > 0) {
+            const corner = document.createElement('div');
+            corner.className = 'player-controls__corner';
+            for (let i = 0; i < cornerButtons; i++) {
+                corner.appendChild(document.createElement('button'));
+            }
+            root.appendChild(corner);
+        }
+        return root;
+    }
+
+    it('shows with the dock, hides with it', () => {
+        expect(
+            readPhoneChrome(
+                controls('player-controls__bar player-controls__bar--visible')
+            )
+        ).toEqual({ visible: true, cornerButtons: 1, statsOpen: false });
+        expect(readPhoneChrome(controls('player-controls__bar')).visible).toBe(
+            false
+        );
+    });
+
+    it('stays shown with no dock (loading) and on the error card', () => {
+        expect(readPhoneChrome(controls(null, 0))).toEqual({
+            visible: true,
+            cornerButtons: 0,
+            statsOpen: false,
+        });
+        const root = controls('player-controls__bar');
+        root.appendChild(
+            document.createElement('app-playback-diagnostic-panel')
+        );
+        expect(readPhoneChrome(root).visible).toBe(true);
+    });
+
+    it('steps the title aside while ⓘ’s panel is open', () => {
+        const root = controls('player-controls__bar', 2);
+        const panel = document.createElement('div');
+        panel.className = 'player-controls__stats-popover';
+        root.querySelector('.player-controls__corner')?.appendChild(panel);
+        expect(readPhoneChrome(root)).toEqual({
+            visible: false,
+            cornerButtons: 2,
+            statsOpen: true,
+        });
+    });
+
+    it('follows a class change, and stops when told', async () => {
+        const phone = new InlinePlayerPhone();
+        const root = controls('player-controls__bar');
+        const stop = phone.watch(root);
+        expect(phone.chrome().visible).toBe(false);
+
+        root.querySelector('.player-controls__bar')?.classList.add(
+            'player-controls__bar--visible'
+        );
+        await Promise.resolve();
+        expect(phone.chrome().visible).toBe(true);
+
+        stop();
+        root.querySelector('.player-controls__bar')?.classList.remove(
+            'player-controls__bar--visible'
+        );
+        await Promise.resolve();
+        expect(phone.chrome().visible).toBe(true);
+        phone.dispose();
+    });
+});

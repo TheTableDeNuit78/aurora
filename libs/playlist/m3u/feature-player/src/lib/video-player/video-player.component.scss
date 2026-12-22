@@ -47,9 +47,7 @@
 .video-player {
     background: #000;
 
-    > app-vjs-player,
-    > app-html-video-player,
-    > app-art-player {
+    > app-html-video-player {
         flex: 1;
         min-height: 0;
         display: block;

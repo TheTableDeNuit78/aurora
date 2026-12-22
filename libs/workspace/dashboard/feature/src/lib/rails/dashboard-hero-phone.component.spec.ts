@@ -1,0 +1,235 @@
+import { signal } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
+import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
+import { DashboardHeroPhoneComponent } from './dashboard-hero-phone.component';
+import { heroPhoneIndexAt } from './dashboard-hero-phone.utils';
+import { DashboardHeroComponent } from './dashboard-hero.component';
+import {
+    DASHBOARD_HERO_IMAGE_DECODER,
+    type DashboardHeroImageDecoder,
+} from './dashboard-hero-image-decoder';
+import { DASHBOARD_HERO_CLOCK } from './dashboard-hero-rotation-clock';
+import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
+import type { DashboardHeroSlide } from './dashboard-hero.utils';
+
+/** A media query list whose answer the test turns, like a phone rotated. */
+class FakeMediaQueryList extends EventTarget {
+    constructor(
+        readonly media: string,
+        public matches: boolean
+    ) {
+        super();
+    }
+
+    turn(matches: boolean): void {
+        this.matches = matches;
+        this.dispatchEvent(new Event('change'));
+    }
+}
+
+const slide = (
+    id: string,
+    title: string,
+    favorite: DashboardHeroSlide['favorite'] = null
+): DashboardHeroSlide => ({
+    id,
+    kind: 'continue',
+    contentType: 'movie',
+    title,
+    language: null,
+    newThisWeek: false,
+    technical: '4K',
+    favorite,
+    typeLabelKey: 'WORKSPACE.DASHBOARD.TYPE_MOVIE',
+    reasonLabelKey: 'WORKSPACE.DASHBOARD.CONTINUE_WATCHING',
+    episodeBadge: null,
+    rating: null,
+    genres: [],
+    year: null,
+    source: 'Source',
+    programmeTitle: null,
+    category: null,
+    timeRange: null,
+    description: null,
+    progress: null,
+    accentHue: 200,
+    backdropSource: 'fallback',
+    hasBackdrop: false,
+    primaryAction: {
+        labelKey: 'WORKSPACE.DASHBOARD.HERO_CONTINUE',
+        icon: 'play_arrow',
+        link: ['/workspace', id],
+        testId: 'dashboard-hero-primary-action',
+    },
+    secondaryAction: null,
+    download: null,
+});
+
+const threeSlides = (): DashboardHeroSlide[] => [
+    slide('a', 'First'),
+    slide('b', 'Second'),
+    slide('c', 'Third'),
+];
+
+describe('DashboardHeroPhoneComponent', () => {
+    let fixture: ComponentFixture<DashboardHeroPhoneComponent>;
+    let host: HTMLElement;
+
+    function render(slides: DashboardHeroSlide[], activeIndex: number): void {
+        TestBed.configureTestingModule({
+            imports: [DashboardHeroPhoneComponent, TranslateModule.forRoot()],
+            providers: [provideRouter([])],
+        });
+        fixture = TestBed.createComponent(DashboardHeroPhoneComponent);
+        fixture.componentRef.setInput('slides', slides);
+        fixture.componentRef.setInput('activeIndex', activeIndex);
+        fixture.componentRef.setInput('canRotate', true);
+        fixture.detectChanges();
+        host = fixture.nativeElement as HTMLElement;
+    }
+
+    it('lays one card per title, in order, the shown one current, and one bar per title', () => {
+        render(threeSlides(), 1);
+
+        const cards = [...host.querySelectorAll('.hero-phone__card')];
+        expect(cards).toHaveLength(3);
+        expect(
+            cards.map((card) => card.querySelector('h2')?.textContent?.trim())
+        ).toEqual(['First', 'Second', 'Third']);
+        expect(cards.map((card) => card.getAttribute('aria-current'))).toEqual([
+            null,
+            'true',
+            null,
+        ]);
+        const points = [...host.querySelectorAll('.hero-phone__point')];
+        expect(
+            points.map((point) => point.classList.contains('is-active'))
+        ).toEqual([false, true, false]);
+    });
+
+    it('finds the card whose left edge is nearest to where the track rests', () => {
+        expect(heroPhoneIndexAt(0, [0, 345, 690])).toBe(0);
+        expect(heroPhoneIndexAt(300, [0, 345, 690])).toBe(1);
+        expect(heroPhoneIndexAt(700, [0, 345, 690])).toBe(2);
+        expect(heroPhoneIndexAt(10000, [0, 345, 690])).toBe(2);
+        expect(heroPhoneIndexAt(-50, [0, 345, 690])).toBe(0);
+        expect(heroPhoneIndexAt(0, [])).toBe(0);
+    });
+
+    it('ends the title when the shown bar has filled, and answers a touched bar and the round', () => {
+        render(threeSlides(), 1);
+        const ended = jest.fn<void, []>();
+        const selected = jest.fn<void, [number]>();
+        const toggled = jest.fn<void, []>();
+        fixture.componentInstance.rotationEnded.subscribe(ended);
+        fixture.componentInstance.selected.subscribe(selected);
+        fixture.componentInstance.pauseToggled.subscribe(toggled);
+
+        const fill = host.querySelector(
+            '.hero-phone__point.is-active i'
+        ) as HTMLElement;
+        fill.dispatchEvent(new Event('animationend'));
+        expect(ended).toHaveBeenCalledTimes(1);
+
+        host.querySelectorAll<HTMLElement>('.hero-phone__point')[2].click();
+        expect(selected).toHaveBeenCalledTimes(1);
+        expect(selected).toHaveBeenCalledWith(2);
+
+        (host.querySelector('.hero-phone__round') as HTMLElement).click();
+        expect(toggled).toHaveBeenCalledTimes(1);
+    });
+
+    it('stars only a title that can be a favorite', () => {
+        render(
+            [slide('a', 'First'), slide('b', 'Second', { active: false })],
+            0
+        );
+
+        const cards = [...host.querySelectorAll('.hero-phone__card')];
+        expect(cards[0].querySelector('.hero-phone__star')).toBeNull();
+        expect(cards[1].querySelector('.hero-phone__star')).not.toBeNull();
+    });
+});
+
+describe('DashboardHeroComponent on a phone held upright', () => {
+    const realMatchMedia = globalThis.matchMedia;
+    let query: FakeMediaQueryList;
+    let fixture: ComponentFixture<DashboardHeroComponent>;
+    let host: HTMLElement;
+
+    /** Mounted as `dashboard-hero.component.spec.ts` mounts it. */
+    function render(phone: boolean): void {
+        query = new FakeMediaQueryList(TOUCH_PHONE_MEDIA, phone);
+        // Each query its own answer: the phone's is the test's, reduced
+        // motion is off.
+        globalThis.matchMedia = ((media: string) =>
+            (media === TOUCH_PHONE_MEDIA
+                ? query
+                : new FakeMediaQueryList(
+                      media,
+                      false
+                  )) as unknown as MediaQueryList) as typeof globalThis.matchMedia;
+        const decode: DashboardHeroImageDecoder = () => Promise.resolve();
+        TestBed.configureTestingModule({
+            imports: [DashboardHeroComponent, TranslateModule.forRoot()],
+            providers: [
+                provideRouter([]),
+                { provide: DASHBOARD_HERO_IMAGE_DECODER, useValue: decode },
+                { provide: DASHBOARD_HERO_CLOCK, useValue: () => 0 },
+            ],
+        });
+        TestBed.overrideComponent(DashboardHeroComponent, {
+            set: {
+                providers: [
+                    {
+                        provide: DashboardHeroSlidesPresenter,
+                        useValue: {
+                            slides: signal(threeSlides()),
+                            loading: signal(false),
+                            markImageFailed: jest.fn<void, [string]>(),
+                            toggleFavorite: jest.fn().mockResolvedValue(true),
+                            secondImages: signal(new Map<string, string>()),
+                        },
+                    },
+                ],
+            },
+        });
+        fixture = TestBed.createComponent(DashboardHeroComponent);
+        fixture.detectChanges();
+        host = fixture.nativeElement as HTMLElement;
+    }
+
+    afterEach(() => {
+        globalThis.matchMedia = realMatchMedia;
+    });
+
+    it('slides cards in place of the stage, and gives the PC back once turned', () => {
+        render(true);
+
+        // au téléphone
+        expect(host.querySelector('lib-dashboard-hero-phone')).not.toBeNull();
+        expect(host.querySelector('.hero__dots')).toBeNull();
+        expect(host.querySelector('.hero__stage')).toBeNull();
+        expect(host.querySelector('.hero')?.classList).toContain('hero--phone');
+
+        // Turned to landscape: no longer a phone held upright.
+        query.turn(false);
+        fixture.detectChanges();
+        expect(host.querySelector('lib-dashboard-hero-phone')).toBeNull();
+        expect(host.querySelector('.hero__dots')).not.toBeNull();
+    });
+
+    it('keeps the PC showcase off a phone', () => {
+        render(false);
+
+        // hors du téléphone
+        expect(host.querySelector('lib-dashboard-hero-phone')).toBeNull();
+        expect(host.querySelector('.hero__dots')).not.toBeNull();
+        expect(host.querySelector('.hero__stage')).not.toBeNull();
+        expect(host.querySelector('.hero')?.classList).not.toContain(
+            'hero--phone'
+        );
+    });
+});

@@ -1,11 +1,37 @@
 <div class="context-column" [class.context-column--showcase]="showcase()">
     <header class="context-header">
         <div class="context-header__top">
+            <!-- The phone's category page (T-CATEGORIES): ‹ goes back to
+                 Films or Séries, under the title and its count. -->
+            @if (showcase() && phone()) {
+                <button
+                    type="button"
+                    class="context-back"
+                    data-test-id="context-category-page-back"
+                    [attr.aria-label]="'BACK' | translate"
+                    (click)="closeCategoryPage()"
+                >
+                    <mat-icon svgIcon="chevron_left" />
+                </button>
+            }
             <!-- The showcase's old column has no title: kept for screen
-                 readers only. -->
-            <h2 [class.visually-hidden]="showcase()">
+                 readers only, shown on the phone's page. -->
+            <h2 [class.visually-hidden]="showcase() && !phone()">
                 {{ title() | translate }}
             </h2>
+            @if (
+                showcase() &&
+                phone() &&
+                isXtreamCategories() &&
+                !isXtreamCategoryLoading()
+            ) {
+                <p
+                    class="context-count"
+                    data-test-id="context-category-page-count"
+                >
+                    {{ showcaseCountLine() }}
+                </p>
+            }
             <!-- The old column's filter, always open (films.md § 2.4); the
                  sort icon sits over its right end. -->
             @if (showcase()) {
@@ -110,8 +136,11 @@
                     </mat-menu>
                 }
                 <!-- In the showcase, Films' toolbar holds it ("Categories",
-                     T7a F4): the old column's field had no icon for it. -->
-                @if (isXtreamCategories() && !showcase()) {
+                     T7a F4): the old column's field had no icon for it. On a
+                     phone held upright the toolbar's is hidden, and the
+                     pills' « Catégories (N) » opens this column: it keeps it
+                     (T-CATEGORIES-PASTILLES). -->
+                @if (isXtreamCategories() && (!showcase() || phone())) {
                     <button
                         type="button"
                         mat-icon-button
@@ -149,6 +178,19 @@
             <span class="context-header__badge">{{ text }}</span>
         } -->
     </header>
+
+    <!-- Every French category hidden while "French only" is on: Films and
+         Séries say so, under the header (3R-CATEGORIES-FR-CACHEES C). Its
+         own file, loaded with an Xtream list only: none at startup. -->
+    @if (isXtreamCategories()) {
+        @defer (on immediate) {
+            <app-context-french-hidden-notice
+                [provider]="context().provider"
+                [playlistId]="context().playlistId"
+                [section]="section()"
+            />
+        }
+    }
 
     @if (showcase()) {
         <!-- The old column's "All" (films.md § 2.4), above the list so it

@@ -7,3 +7,4 @@ export * from './lib/workspace-shell-actions';
 export * from './lib/workspace-startup-preferences.service';
 export * from './lib/startup-intro-state.service';
 export * from './lib/workspace-scroll-memory.service';
+export * from './lib/touch-phone';

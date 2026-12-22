@@ -58,14 +58,7 @@ jest.mock('../events/database/downloads.events', () => ({
 jest.mock('../events/electron.events', () =>
     mockEvents('bootstrapElectronEvents')
 );
-jest.mock('../events/embedded-mpv.events', () => ({
-    ...mockEvents('bootstrapEmbeddedMpvEvents'),
-    shutdownEmbeddedMpv: jest.fn(),
-}));
 jest.mock('../events/epg.events', () => mockEvents('bootstrapEpgEvents'));
-jest.mock('../events/media-keys.events', () => ({
-    registerMediaKeysEvents: jest.fn(),
-}));
 jest.mock('../events/mpv-ipc-endpoint', () => ({
     disposePrivatePlayerIpcEndpoints: jest.fn(),
 }));
@@ -134,6 +127,18 @@ jest.mock('../services/hosted-server.service', () => ({
 jest.mock('../events/source-sync.events', () => ({
     registerSourceSyncEvents: jest.fn(),
 }));
+jest.mock('../events/firebase-backup.events', () => ({
+    registerFirebaseBackupEvents: jest.fn(),
+    startFirebaseBackup: jest.fn(),
+    stopFirebaseBackup: jest.fn(),
+    // Without a backup, the local wait comes back as it is.
+    withFirebaseBackupBeforeQuit: jest.fn(
+        (local: Promise<void> | null) => local
+    ),
+}));
+jest.mock('../events/firebase-backup-lists.events', () => ({
+    registerFirebaseBackupListsEvents: jest.fn(),
+}));
 jest.mock('../services/french-audio-listening.instance', () => ({
     startFrenchAudioListening: jest.fn(),
     stopFrenchAudioListening: jest.fn(),
@@ -165,10 +170,6 @@ describe('deferred startup without automatic updates', () => {
             // eslint-disable-next-line @typescript-eslint/no-require-imports
             expect(require(path).default[name]).toHaveBeenCalledTimes(1);
         }
-        // Idea 38: ⏯ ⏭ ⏮ for the embedded mpv.
-        expect(
-            require('../events/media-keys.events').registerMediaKeysEvents
-        ).toHaveBeenCalledTimes(1);
     });
 
     it('starts the database worker while the window loads, once, before the database is initialised', async () => {
@@ -270,9 +271,9 @@ describe('deferred startup without automatic updates', () => {
             hosted.hostedTvStatusChanged
         );
         // After the TV's events exist: a phone's request finds them ready.
-        expect(cast.registerCastEvents.mock.invocationCallOrder[0]).toBeLessThan(
-            hosted.connectHostedTv.mock.invocationCallOrder[0]
-        );
+        expect(
+            cast.registerCastEvents.mock.invocationCallOrder[0]
+        ).toBeLessThan(hosted.connectHostedTv.mock.invocationCallOrder[0]);
     });
 
     it('a film in MPV or VLC (3R-POSITION-ARRET): the PC writes its resume point through the worker once the schema is ready, then tells the server mirror', async () => {
@@ -430,5 +431,65 @@ describe('deferred startup without automatic updates', () => {
         ).toBeLessThan(
             databaseWorkerClient.shutdown.mock.invocationCallOrder[0]
         );
+    });
+
+    it('the Firebase backup (3R-FIREBASE): its commands at once, its start last, its last send after the local waits, and a server restart leaves it running', async () => {
+        const deferred = require('./deferred-events');
+        const backup = require('../events/firebase-backup.events');
+        const fill = require('../services/series-backdrop-fill.instance');
+        const { initDatabase } = require('../database/connection');
+        const sync = require('../events/source-sync.events');
+        const saver = require('../events/external-player-position-save');
+        for (const mock of [
+            backup.registerFirebaseBackupEvents,
+            backup.startFirebaseBackup,
+            backup.stopFirebaseBackup,
+            backup.withFirebaseBackupBeforeQuit,
+            fill.startSeriesBackdropFill,
+            initDatabase,
+            sync.registerSourceSyncEvents,
+        ])
+            mock.mockClear();
+
+        // The commands of Settings → Backup exist with the window; nothing starts.
+        deferred.bootstrapDeferredEvents({
+            appVersion: '0.25.0',
+            windowCloseGuard: {},
+            closeToTray: null,
+        });
+        expect(backup.registerFirebaseBackupEvents).toHaveBeenCalledTimes(1);
+        expect(backup.startFirebaseBackup).not.toHaveBeenCalled();
+
+        // Started last: after the base and the series backdrops.
+        await deferred.finishStartupAfterFirstLoad();
+        expect(backup.startFirebaseBackup).toHaveBeenCalledTimes(1);
+        const started = backup.startFirebaseBackup.mock.invocationCallOrder[0];
+        expect(started).toBeGreaterThan(
+            initDatabase.mock.invocationCallOrder[0]
+        );
+        expect(started).toBeGreaterThan(
+            fill.startSeriesBackdropFill.mock.invocationCallOrder[0]
+        );
+
+        // The quit: the last send waits for the local waits, then the result is the backup's.
+        const local = Promise.resolve();
+        const withBackup = Promise.resolve();
+        saver.flushExternalPlayerPositions.mockReturnValueOnce(local);
+        backup.withFirebaseBackupBeforeQuit.mockReturnValueOnce(withBackup);
+        expect(deferred.beforeQuitDeferredServices()).toBe(withBackup);
+        expect(backup.withFirebaseBackupBeforeQuit).toHaveBeenLastCalledWith(
+            local
+        );
+        // Nothing local: the backup still gets its say (null).
+        deferred.beforeQuitDeferredServices();
+        expect(backup.withFirebaseBackupBeforeQuit).toHaveBeenLastCalledWith(
+            null
+        );
+
+        // The phone's server restarts (source sync): the backup keeps running.
+        const restart = sync.registerSourceSyncEvents.mock.calls[0][0];
+        await restart();
+        deferred.shutdownDeferredServices();
+        expect(backup.stopFirebaseBackup).not.toHaveBeenCalled();
     });
 });

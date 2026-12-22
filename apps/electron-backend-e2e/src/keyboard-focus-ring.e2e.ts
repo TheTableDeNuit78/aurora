@@ -29,6 +29,7 @@ import {
     getXtreamTitle,
 } from './portal-mock-fixtures';
 import { applyTheme } from './theme-contrast';
+import { choosePlayer } from './xtream-live-format.fixture';
 
 // Fictional metadata and local artwork keep the attached focus report synthetic.
 const SYNTHETIC_ACCOUNT = { username: 'marketing', password: 'marketing' };
@@ -497,16 +498,8 @@ test.describe('Keyboard focus ring', () => {
         const page = app.mainWindow;
         try {
             await routePlayableStreams(page);
-            await openSettings(page);
-            await openSettingsSection(page, 'playback');
-            await page.getByTestId('select-video-player').click();
-            await page
-                .getByRole('option', {
-                    name: 'HTML5 video player',
-                    exact: true,
-                })
-                .click();
-            await saveSettings(page);
+            // HTML5 is the default (C316 b): saved only if it was not already.
+            await choosePlayer(page);
             // Escape on a settings page is Back to their summary, then out.
             await page.keyboard.press('Escape');
             await page.waitForURL(/\/workspace\/settings\/overview$/);
@@ -534,7 +527,11 @@ test.describe('Keyboard focus ring', () => {
                 video.evaluate(
                     (element: HTMLVideoElement) => element.currentTime
                 );
-            const clickShell = () => shell.click({ position: { x: 8, y: 28 } });
+            // C263 a: the sheet runs under the top bar (its 90 px band,
+            // SHEET_BAR_BAND), which takes a click there; below it, left of
+            // the Back pill and above the player, the sheet's own surface.
+            const clickShell = () =>
+                shell.click({ position: { x: 8, y: 90 + 60 } });
 
             await clickShell();
             await expect(shell).toBeFocused();

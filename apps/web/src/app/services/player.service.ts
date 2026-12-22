@@ -25,15 +25,11 @@ export class PlayerService {
     private dataService = inject(DataService);
     private settingsStore = inject(SettingsStore);
 
+    /** The in-app player: since C318 c, the HTML5 one only. */
     isEmbeddedPlayer(
-        player = this.settingsStore.player() ?? VideoPlayer.VideoJs
+        player = this.settingsStore.player() ?? VideoPlayer.Html5Player
     ): boolean {
-        return (
-            player === VideoPlayer.VideoJs ||
-            player === VideoPlayer.Html5Player ||
-            player === VideoPlayer.ArtPlayer ||
-            player === VideoPlayer.EmbeddedMpv
-        );
+        return player === VideoPlayer.Html5Player;
     }
 
     openPlayer(
@@ -72,7 +68,7 @@ export class PlayerService {
         playback: ResolvedPortalPlayback,
         hideExternalInfoDialog = true
     ): Promise<ExternalPlayerSession | void> {
-        const player = this.settingsStore.player() ?? VideoPlayer.VideoJs;
+        const player = this.settingsStore.player() ?? VideoPlayer.Html5Player;
 
         if (player === VideoPlayer.MPV) {
             if (!hideExternalInfoDialog) {

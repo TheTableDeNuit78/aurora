@@ -3,10 +3,13 @@ import {
     AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_FLAG,
 } from '@iptvnator/shared/host-health';
 import type { HostedServerWorkerMessage } from '@iptvnator/shared/interfaces';
+import { createHostedAudioRelayRouter } from './app/audio-relay/hosted-audio-relay-router';
+import { createParentAudioRelayLink } from './app/audio-relay/parent-audio-relay-link';
 import { createHostedWebApp } from './app/hosted-web-app';
 import { listenHosted } from './app/hosted-listener';
 import { closeGracefully } from './app/graceful-shutdown';
 import { createWebBackendApp } from './app/web-backend-app';
+import { createParentTmdbKey } from './app/tmdb-proxy/parent-tmdb-key';
 import {
     readServerStorageConfig,
     serverStorageConfigProblem,
@@ -19,7 +22,7 @@ import { describeStorageError } from './app/storage/storage-route-errors';
 
 type HostPort = {
     postMessage(message: HostedServerWorkerMessage): void;
-    once(event: 'message', listener: (event: { data: unknown }) => void): void;
+    on(event: 'message', listener: (event: { data: unknown }) => void): void;
 };
 
 const parentPort = (process as NodeJS.Process & { parentPort?: HostPort })
@@ -56,10 +59,13 @@ async function start(): Promise<void> {
     }
 
     const port = Number(process.env['PORT'] ?? 3000);
+    // 3R-TEL-ACTEUR-TMDB-F5: the PC's TMDB key, sent by the PC (memory only).
+    const tmdbKey = createParentTmdbKey();
     const app = createWebBackendApp({
         storage,
         accessToken: config.accessToken,
         maxDocumentBytes: config.maxDocumentBytes,
+        tmdbKey: tmdbKey.key,
     });
     if (hostedAssets) {
         if (!storage || !config.accessToken) {
@@ -68,16 +74,32 @@ async function start(): Promise<void> {
             process.exit(1);
         }
         const listeners: ReturnType<typeof app.listen>[] = [];
+        // C329 a: the phone's sound, through the PC's relay.
+        const relayLink = createParentAudioRelayLink((message) =>
+            parentPort!.postMessage(message)
+        );
+        let stopping = false;
         try {
             // T3 (C245 b): a device's write, for the PC to take at once.
-            const hostedApp = createHostedWebApp(app, hostedAssets, (path) =>
-                parentPort!.postMessage({ changed: path })
+            const hostedApp = createHostedWebApp(
+                app,
+                hostedAssets,
+                (path) => parentPort!.postMessage({ changed: path }),
+                createHostedAudioRelayRouter({
+                    accessToken: config.accessToken,
+                    link: relayLink,
+                })
             );
             listeners.push(await listenHosted(hostedApp, '127.0.0.1', port));
             const lan = process.env.IPTVNATOR_HOSTED_LAN;
             if (lan) listeners.push(await listenHosted(hostedApp, lan, port));
-            parentPort!.once('message', ({ data }) => {
-                if (data === 'stop') {
+            // Every message, not only the first: the relay's answers come
+            // on the same channel as `stop`.
+            parentPort!.on('message', ({ data }) => {
+                if (relayLink.receive(data) || tmdbKey.receive(data)) return;
+                if (data === 'stop' && !stopping) {
+                    stopping = true;
+                    relayLink.stop();
                     void Promise.all(
                         listeners.map((listener) => closeGracefully(listener))
                     ).then(() => {

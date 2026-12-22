@@ -72,6 +72,12 @@ export interface VodDetailsPlaybackBindings {
     reportExternalLaunchFailure?: (error: unknown) => void;
     /** The copy the page's actions act on, for telling a pending reset's copy apart. */
     resetTarget?: Signal<VodResetTarget | null>;
+    /**
+     * 3R-LECTEUR-TITRE-ANGLAIS: the sheet's own name (its `h1`), which every
+     * start of the film shows in its player — not the provider's detail name
+     * (« The Man with the Bag » under « L'Homme à la Hotte », 5 Dec 2026).
+     */
+    sheetTitle?: Signal<string | undefined>;
 }
 
 /**
@@ -170,8 +176,9 @@ export class VodDetailsPlaybackService {
 
     /**
      * The playback the route copy resolves to, with the saved resume point
-     * when `resume` is set. Null when the item carries no playable source
-     * or no playlist is current.
+     * when `resume` is set. Its saved length goes either way
+     * (3R-REPRISE-BANDEAU-ABSENT). Null when the item carries no playable
+     * source or no playlist is current.
      */
     buildVodPlayback(
         vodItem: XtreamVodDetails | null,
@@ -186,6 +193,7 @@ export class VodDetailsPlaybackService {
             // the route's stream, and an alternative's timecode belongs to a
             // different (playlist, stream) key.
             position: resume ? this.routePlaybackPosition() : null,
+            savedLengthSeconds: this.routePlaybackPosition()?.durationSeconds,
         });
         const id = playback?.contentInfo?.contentXtreamId;
         if (playback)
@@ -434,9 +442,15 @@ export class VodDetailsPlaybackService {
             // the account asks before anything playing is closed, so
             // « Annuler » leaves it as it was (a switch keeps its source).
             // Nothing is awaited while this app reads from the account.
+            // 3R-ROND-ATTENTE-MOT-QUITTE: a wait for the provider ends as soon
+            // as this start would be dropped below.
             const place = this.accountFull.beforeStart(
                 this.xtreamStore.currentPlaylist(),
-                playback.streamUrl
+                playback.streamUrl,
+                {
+                    still: () =>
+                        generation === this.startGeneration && isCurrent(),
+                }
             );
             if (place !== true && !(await place)) {
                 return false;
@@ -465,12 +479,20 @@ export class VodDetailsPlaybackService {
                 return false;
             }
 
-            // Same movie, different source: still a view.
-            this.recordView(playback);
-            return await this.applyPlayback(playback, isCurrent, player);
+            // Same movie, different source: still a view — under the sheet's
+            // name, whichever copy plays.
+            const shown = this.titled(playback);
+            this.recordView(shown);
+            return await this.applyPlayback(shown, isCurrent, player);
         } finally {
             this.pendingStart.settle(startId);
         }
+    }
+
+    /** The playback under the sheet's name, when the page gives one. */
+    private titled(playback: ResolvedPortalPlayback): ResolvedPortalPlayback {
+        const title = this.bindings()?.sheetTitle?.()?.trim();
+        return title ? { ...playback, title } : playback;
     }
 
     private startPlayback(

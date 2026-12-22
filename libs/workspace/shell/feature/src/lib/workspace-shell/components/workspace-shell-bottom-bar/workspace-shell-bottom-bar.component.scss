@@ -1,0 +1,80 @@
+:host {
+    display: block;
+    min-width: 0;
+}
+
+// The phone mockup's bottom bar (M0): 74px at the thumb, then the room of
+// the system's gesture under it. As many columns as tabs shown (M3U: two).
+.bottom-bar {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: repeat(var(--bottom-tabs, 4), minmax(0, 1fr));
+    align-items: start;
+    height: calc(74px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 8px env(safe-area-inset-bottom, 0px);
+    background: rgba(11, 11, 17, 0.97);
+    border-top: 1px solid #2a2a36;
+}
+
+.bottom-tab {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 550;
+    color: #6f6f7d;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &:focus-visible {
+        outline: 2px solid
+            var(--app-iris-focus-ring, var(--app-focus-ring, #7c5cff));
+        outline-offset: 2px;
+        border-radius: 8px;
+    }
+
+    &.is-active {
+        color: #f1f1f5;
+        font-weight: 650;
+
+        .bottom-tab__icon {
+            background: rgba(124, 92, 255, 0.2);
+            box-shadow: inset 0 0 0 1px rgba(124, 92, 255, 0.55);
+            color: #b3a1ff;
+        }
+    }
+
+    // No account yet (3B-BIENVENUE-MAQUETTE): greyed and inert, as the top
+    // bar's.
+    &.is-disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
+}
+
+.bottom-tab__icon {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 30px;
+    border-radius: 999px;
+
+    svg {
+        width: 23px;
+        height: 23px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+}
+
+.bottom-tab__label {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

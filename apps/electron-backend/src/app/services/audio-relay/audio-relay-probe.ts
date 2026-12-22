@@ -69,6 +69,21 @@ export function parseAudioRelayDuration(stderr: string): number | null {
     return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
 
+// The same line's `bitrate: 4012 kb/s`; `bitrate: N/A` for a live stream.
+const BIT_RATE = /Duration: [^\n]*?bitrate: (\d+) kb\/s/;
+
+/**
+ * The source's average bit rate as ffmpeg read it (its size over its
+ * length), in kb/s; null when it gave none. The DLNA TV's stream is
+ * announced with a length worked out from it (`relayTsPlan`).
+ */
+export function parseAudioRelayBitRate(stderr: string): number | null {
+    const match = BIT_RATE.exec(stderr);
+    if (!match) return null;
+    const kbps = Number(match[1]);
+    return Number.isFinite(kbps) && kbps > 0 ? kbps : null;
+}
+
 export function audioRelayVerdict(
     probe: AudioRelayProbe | null
 ): AudioRelayVerdict {

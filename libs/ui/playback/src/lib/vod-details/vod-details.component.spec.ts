@@ -39,16 +39,9 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { VodDetailsComponent as VodDetailsComponentInstance } from './vod-details.component';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
-}));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
-
 /**
  * Stand-in for the inline player. The real one imports
- * `WebPlayerViewComponent`, which drags ArtPlayer, video.js and the
+ * `WebPlayerViewComponent`, which drags the HTML5 player and the
  * embedded-MPV bridge into this suite and instantiates that whole tree on
  * every `createComponent`. These specs only assert what the host *hands* the
  * player, so mirroring the selector and the template's bindings is enough —
@@ -516,6 +509,8 @@ describe('VodDetailsComponent offline playback', () => {
             playlistId: 'stalker-1',
             mediaType: 'tv',
             itemId: '42',
+            // C204 d: the provider's name, kept for every copy.
+            title: 'Catalog Movie',
         });
     });
 

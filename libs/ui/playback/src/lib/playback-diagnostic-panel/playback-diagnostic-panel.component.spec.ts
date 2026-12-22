@@ -17,7 +17,6 @@ import type {
     VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
 import { PlaybackDiagnosticPanelComponent } from './playback-diagnostic-panel.component';
-import type { ExternalRecoveryStates } from '../web-player-view/external-playback-recovery';
 
 const DIAGNOSTIC: PlaybackDiagnostic = {
     code: PlaybackDiagnosticCode.UnsupportedContainer,
@@ -25,7 +24,7 @@ const DIAGNOSTIC: PlaybackDiagnostic = {
     sourceUrl: 'https://example.com/archive/movie.mkv',
     container: 'matroska',
     mimeType: 'video/matroska',
-    player: 'videojs',
+    player: 'html5',
     audioCodecs: [],
     videoCodecs: [],
 };
@@ -108,16 +107,6 @@ function source(index: number): VodSourceDescriptor {
     };
 }
 
-function externalStates(
-    overrides: Partial<ExternalRecoveryStates> = {}
-): ExternalRecoveryStates {
-    return {
-        mpv: { attempts: 0, sessionId: null, status: 'idle' },
-        vlc: { attempts: 0, sessionId: null, status: 'idle' },
-        ...overrides,
-    };
-}
-
 describe('PlaybackDiagnosticPanelComponent', () => {
     let fixture: ComponentFixture<PlaybackDiagnosticPanelComponent>;
     let component: PlaybackDiagnosticPanelComponent;
@@ -166,7 +155,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.componentRef.setInput('playback', PLAYBACK);
         fixture.componentRef.setInput('supportsManagedExternalPlayers', false);
         fixture.componentRef.setInput('playbackExternallyTransferable', true);
-        fixture.componentRef.setInput('externalStates', externalStates());
     });
 
     // C179 (Hugo, 29 Nov 2026 at 02:27: « s'il y a déjà une personne dessus,
@@ -240,73 +228,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             { code: DIAGNOSTIC.code },
             { code: DIAGNOSTIC.code },
         ]);
-    });
-
-    it('keeps the focused external button mounted through launch and started states', () => {
-        const players: PlaybackRecommendationTarget[] = [];
-        component.playerRequested.subscribe((target) => players.push(target));
-        fixture.componentRef.setInput('recommendations', [
-            recommendation('player', {
-                target: 'mpv',
-                priority: 'primary',
-            }),
-            recommendation('player', { target: 'vlc' }),
-        ]);
-        fixture.detectChanges();
-        const mpv = fixture.nativeElement.querySelector(
-            '[data-test-id="playback-fallback-mpv"]'
-        ) as HTMLButtonElement;
-        mpv.focus();
-
-        fixture.componentRef.setInput(
-            'externalStates',
-            externalStates({
-                mpv: { attempts: 1, sessionId: null, status: 'launching' },
-            })
-        );
-        fixture.componentRef.setInput('pending', true);
-        fixture.detectChanges();
-
-        const launchingMpv = fixture.nativeElement.querySelector(
-            '[data-test-id="playback-fallback-mpv"]'
-        ) as HTMLButtonElement;
-        expect(launchingMpv).toBe(mpv);
-        expect(document.activeElement).toBe(mpv);
-        expect(mpv.disabled).toBe(false);
-        expect(mpv.getAttribute('aria-disabled')).toBe('true');
-        expect(mpv.getAttribute('aria-busy')).toBe('true');
-        expect(mpv.querySelector('mat-spinner')).not.toBeNull();
-        expect(mpv.textContent).toContain('Opening MPV');
-        expect(mpv.textContent).toContain('Opening player');
-        expect(
-            mpv
-                .querySelector('.web-player-diagnostic__player-status')
-                ?.getAttribute('aria-live')
-        ).toBe('polite');
-        mpv.click();
-        expect(players).toEqual([]);
-
-        fixture.componentRef.setInput(
-            'externalStates',
-            externalStates({
-                mpv: {
-                    attempts: 1,
-                    sessionId: 'mpv-session',
-                    status: 'started',
-                },
-            })
-        );
-        fixture.componentRef.setInput('pending', false);
-        fixture.detectChanges();
-
-        expect(
-            fixture.nativeElement.querySelector(
-                '[data-test-id="playback-fallback-mpv"]'
-            )
-        ).toBe(mpv);
-        expect(mpv.textContent).toContain('Open MPV again');
-        expect(mpv.textContent).toContain('Player started');
-        expect(mpv.getAttribute('aria-busy')).toBeNull();
     });
 
     it('applies the component host style from the actual panel stylesheet', () => {
@@ -540,7 +461,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         );
         fixture.componentRef.setInput('recommendations', [
             recommendation('player', {
-                target: 'artplayer',
+                target: 'html5',
                 priority: 'primary',
             }),
             recommendation('retry'),
@@ -551,7 +472,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
 
         (
             fixture.nativeElement.querySelector(
-                '[data-test-id="playback-recommendation-artplayer"]'
+                '[data-test-id="playback-recommendation-html5"]'
             ) as HTMLButtonElement
         ).click();
         (
@@ -570,7 +491,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             ) as HTMLButtonElement
         ).click();
 
-        expect(players).toEqual(['artplayer']);
+        expect(players).toEqual(['html5']);
         expect(retries).toEqual([undefined]);
         expect(playedSources).toEqual(['playlist-8:xtream:8']);
         expect(checkedSources).toEqual(['playlist-8:xtream:8']);
@@ -745,7 +666,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
     it('shows the temporary hint only for built-in player targets', () => {
         fixture.componentRef.setInput('recommendations', [
             recommendation('player', {
-                target: 'videojs',
+                target: 'html5',
                 priority: 'primary',
             }),
             recommendation('player', { target: 'mpv' }),
@@ -754,7 +675,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.detectChanges();
 
         const builtIn = fixture.nativeElement.querySelector(
-            '[data-test-id="playback-recommendation-videojs"]'
+            '[data-test-id="playback-recommendation-html5"]'
         ) as HTMLButtonElement;
         const mpv = fixture.nativeElement.querySelector(
             '[data-test-id="playback-fallback-mpv"]'
@@ -800,7 +721,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
     it('wraps long translated reasons and temporary hints without clipping', () => {
         fixture.componentRef.setInput('recommendations', [
             recommendation('player', {
-                target: 'videojs',
+                target: 'html5',
                 priority: 'primary',
             }),
         ]);

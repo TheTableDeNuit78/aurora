@@ -1,5 +1,7 @@
 <header class="server-page-header">
-    <h1>{{ 'SOURCE_SYNC.TITLE' | translate }}</h1>
+    <!-- Its name in the navigation: the phone's held upright (C395 c). -->
+    @let titleKey = phone() ? 'SETTINGS.NAV_SERVER_PHONE' : 'SOURCE_SYNC.TITLE';
+    <h1>{{ titleKey | translate }}</h1>
     <button
         type="button"
         mat-button
@@ -11,7 +13,10 @@
     </button>
 </header>
 @if (supportsHosting) {
-    <app-settings-hosted-server />
+    <!-- 3R-SERVEUR-CODE-TEL-PLACE: the code goes in the line of the address. -->
+    <app-settings-hosted-server>
+        <app-settings-hosted-phone-code [running]="hostedRunning()" />
+    </app-settings-hosted-server>
 }
 <section class="settings-group server-group" id="server">
     <header class="settings-group__header server-header">
@@ -97,6 +102,7 @@
             <mat-label>{{ 'SOURCE_SYNC.TOKEN' | translate }}</mat-label>
             <input
                 matInput
+                #serverToken
                 name="sourceServerToken"
                 type="password"
                 [(ngModel)]="token"
@@ -108,7 +114,9 @@
             <mat-hint>{{
                 (isSavedServer() && savedConnection()?.hasToken
                     ? 'SOURCE_SYNC.SAVED_TOKEN'
-                    : 'SOURCE_SYNC.TOKEN_HINT'
+                    : isPhone
+                      ? 'SOURCE_SYNC.TOKEN_HINT_PHONE'
+                      : 'SOURCE_SYNC.TOKEN_HINT'
                 ) | translate
             }}</mat-hint>
         </mat-form-field>

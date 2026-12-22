@@ -228,6 +228,28 @@ export const ALSO_IN_FRENCH_CATEGORY_IDS = {
 } as const;
 export const ALSO_IN_FRENCH_CATEGORY_NAME = 'Aussi en français';
 
+/**
+ * A film or a series the PC ranged under « Aussi en français »: heard in
+ * French there. The phone, without listening, reads it from the PC's
+ * catalog (Hugo, 3 Dec 2026 at 15:08: « je l'a vois pas sur mon tel »).
+ */
+export function isAlsoInFrenchCategory(
+    type: unknown,
+    categoryId: unknown
+): boolean {
+    const id =
+        type === 'movie'
+            ? ALSO_IN_FRENCH_CATEGORY_IDS.movies
+            : type === 'series'
+              ? ALSO_IN_FRENCH_CATEGORY_IDS.series
+              : null;
+    return (
+        id !== null &&
+        (typeof categoryId === 'number' || typeof categoryId === 'string') &&
+        String(categoryId) === String(id)
+    );
+}
+
 /** What was said of one title, keyed `movie:<xtreamId>` or `series:<xtreamId>`. */
 export interface HeardFrenchEntry {
     /** Shown despite "Show French content only". */
@@ -278,19 +300,18 @@ export function parseHeardFrench(
     return entries;
 }
 
-/** A sheet that named no language is read again a week later, like the old Aurora's. */
-export const HEARD_FRENCH_RELISTEN_MS = 7 * 24 * 60 * 60 * 1000;
-
+/**
+ * A title is read once (3R-ECOUTE-NEUFS-RENOMMES, Hugo, 5 Dec 2026 at 13:10:
+ * « quand c'est lu, c'est lu. À part si le titre a changé »): a new one, a
+ * renamed one, or one only its name showed (t = 0, its sheet never read).
+ * A sheet that named no language is not read again a week later, as the old
+ * Aurora's was.
+ */
 export function needsListening(
     entry: HeardFrenchEntry | undefined,
-    title: string,
-    now: number
+    title: string
 ): boolean {
-    return (
-        !entry ||
-        entry.n !== title ||
-        (entry.v === 'unknown' && now - entry.t >= HEARD_FRENCH_RELISTEN_MS)
-    );
+    return !entry || entry.n !== title || entry.t === 0;
 }
 
 /**
@@ -308,8 +329,8 @@ export function shownAsFrench(
  * Does a kept verdict show its title, by today's rule? Its `f` is what the
  * listening wrote — `shownAsFrench(v, nameSaysFrenchAudio(n))` under the rule
  * of that day —, so it is weighed again from its verdict and its name: a rule
- * made better (S1-13) shows or hides at once, without a week's wait for the
- * title to be listened to again (`needsListening`).
+ * made better (S1-13) shows or hides at once, without the title being
+ * listened to again (`needsListening`).
  */
 export function heardAsFrench(entry: HeardFrenchEntry): boolean {
     return shownAsFrench(entry.v, nameSaysFrenchAudio(entry.n));

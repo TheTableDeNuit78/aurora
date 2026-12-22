@@ -13,6 +13,12 @@ import {
     historyEmptyView,
     UnifiedHistoryDaysComponent,
 } from './unified-history-days.component';
+import {
+    historyRemainingLabel,
+    historyRowProgress,
+    historyRowState,
+    indexHistoryPositions,
+} from './unified-history-resume';
 
 function row(
     name: string,
@@ -293,6 +299,39 @@ describe('UnifiedHistoryDaysComponent', () => {
         expect(host.querySelector('.hist-resume')).toBeNull();
         expect(host.querySelector('.hist-progress')).toBeNull();
         expect(texts(host, '.hist-title')).toEqual(['Alien']);
+    });
+
+    it('writes no « il reste » and no bar under the words without positions', () => {
+        const host = render({
+            items: [
+                row('Alien', 'movie', PAST, { xtreamId: 1 }),
+                row('TF1', 'live', PAST),
+            ],
+        });
+
+        expect(
+            host.querySelector('[data-test-id="history-row-remaining"]')
+        ).toBeNull();
+        expect(
+            host.querySelector('[data-test-id="history-row-bar"]')
+        ).toBeNull();
+        expect(texts(host, '.hist-time')).toEqual([
+            '17 nov., 20:15',
+            '17 nov., 20:15',
+        ]);
+    });
+
+    it('gathers the days in one box, the timeline’s on a phone', () => {
+        const host = render({
+            items: [
+                row('Alien', 'movie', new Date()),
+                row('TF1', 'live', PAST),
+            ],
+        });
+        const box = host.querySelector('.hist-days');
+
+        expect(box?.querySelectorAll(':scope > .hist-day').length).toBe(2);
+        expect(host.querySelectorAll('.hist-day').length).toBe(2);
     });
 });
 
@@ -610,6 +649,120 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
                 'WORKSPACE.DASHBOARD.SEASON_EPISODE_BADGE',
             ])
         );
+    });
+
+    // T-TEL-HISTORIQUE (Hugo, 7 Dec 2026 at 21:10, #2184: « termine aussi
+    // toute la maquette du téléphone »): on a phone held upright, a started
+    // row's date says what is left (« 23 nov., 05:10 · il reste 12 min »)
+    // and its thin bar runs under the words. Both are in every started row;
+    // the PC's sheet hides them, the phone's shows them
+    // (`unified-history-days-phone.spec.ts`).
+    it('writes what is left of a started film after its date, its bar under the words', async () => {
+        // 1 500 s of 3 000 left: 25 min before the end, half watched.
+        const position = vod(4, 1500, 3000);
+        positionsByAccount = { p1: [position] };
+        const heat = row('Heat', 'movie', at(10), { xtreamId: 4 });
+        const host = await render({ items: [heat, TF1] });
+        const rows = host.querySelectorAll('.hist-row');
+        const label = historyRemainingLabel(position);
+        expect(label?.key).toBe('WORKSPACE.DASHBOARD.REMAINING_MINUTES');
+
+        const left = rows[0].querySelector(
+            '[data-test-id="history-row-remaining"]'
+        );
+        expect(left?.textContent).toContain(label?.key);
+        expect(left?.textContent?.trim()).toBe(
+            `· ${translated(label?.key, label?.params)}`
+        );
+        // In the date's grey line, right after the date.
+        expect(left?.parentElement?.classList.contains('hist-time')).toBe(true);
+        const date = fixture.componentInstance.time(heat).replace(/\s+/g, ' ');
+        expect(texts(host, '.hist-time')[0]).toBe(
+            `${date} · ${translated(label?.key, label?.params)}`
+        );
+        // The bar in the words' column, under the date; the picture's stays.
+        const bar = rows[0].querySelector(
+            '.hist-info > [data-test-id="history-row-bar"]'
+        );
+        expect(bar?.classList.contains('hist-bar')).toBe(true);
+        expect(
+            bar?.previousElementSibling?.classList.contains('hist-time')
+        ).toBe(true);
+        expect(
+            bar?.querySelector<HTMLElement>('.hist-bar__fill')?.style.width
+        ).toBe('50%');
+        expect(rows[0].querySelector('.hist-poster .hist-progress')).not.toBe(
+            null
+        );
+
+        // A channel: neither.
+        expect(
+            rows[1].querySelector('[data-test-id="history-row-remaining"]')
+        ).toBeNull();
+        expect(
+            rows[1].querySelector('[data-test-id="history-row-bar"]')
+        ).toBeNull();
+    });
+
+    it('writes neither for a title never started, nor for a channel', async () => {
+        const host = await render({ items: [ALIEN, DARK, TF1, BLADE] });
+        const rows = host.querySelectorAll('.hist-row');
+
+        // Alien: 1 800 s of 7 200, 1 h 30 left, as its card says.
+        expect(
+            rows[0].querySelector('[data-test-id="history-row-remaining"]')
+                ?.textContent
+        ).toContain('WORKSPACE.DASHBOARD.REMAINING_HOURS_MINUTES|1,30');
+        expect(
+            rows[0].querySelector('[data-test-id="history-row-bar"]')
+        ).not.toBeNull();
+        // TF1 (a channel) and Blade Runner (never started).
+        for (const index of [2, 3]) {
+            expect(
+                rows[index].querySelector(
+                    '[data-test-id="history-row-remaining"]'
+                )
+            ).toBeNull();
+            expect(
+                rows[index].querySelector('[data-test-id="history-row-bar"]')
+            ).toBeNull();
+        }
+        expect(texts(host, '.hist-time')[3]).toBe(
+            fixture.componentInstance.time(BLADE).replace(/\s+/g, ' ')
+        );
+    });
+});
+
+describe('historyRowState', () => {
+    const index = indexHistoryPositions([
+        vod(1, 1500, 3000),
+        // Started, its length unknown: a bar, nothing said of what is left.
+        vod(2, 600),
+    ]);
+    const heat = row('Heat', 'movie', PAST, { xtreamId: 1 });
+
+    it('gives a started title its share and what is left, as its card', () => {
+        expect(historyRowState(heat, index)).toEqual({
+            percent: 50,
+            remaining: historyRemainingLabel(vod(1, 1500, 3000)),
+        });
+        expect(historyRowProgress(heat, index)).toBe(50);
+        const unknown = historyRowState(
+            row('Ran', 'movie', PAST, { xtreamId: 2 }),
+            index
+        );
+        expect(unknown).not.toBeNull();
+        expect(unknown?.remaining).toBeNull();
+    });
+
+    it('gives nothing to a title never started, a channel, or without positions', () => {
+        expect(
+            historyRowState(row('Blade', 'movie', PAST, { xtreamId: 3 }), index)
+        ).toBeNull();
+        expect(
+            historyRowState(row('TF1', 'live', PAST, { xtreamId: 1 }), index)
+        ).toBeNull();
+        expect(historyRowState(heat, undefined)).toBeNull();
     });
 });
 

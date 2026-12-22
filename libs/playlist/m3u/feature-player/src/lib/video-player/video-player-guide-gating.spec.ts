@@ -37,13 +37,6 @@ import {
     translateServiceProvider,
 } from './video-player.spec-harness';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
-}));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
-
 /**
  * What may NOT open the programme guide. The guide mounts in the page flow,
  * so a fullscreen element or a dialog paints over it while it still owns the
@@ -84,7 +77,7 @@ describe('VideoPlayerComponent — guide gating', () => {
         setFullscreenElement(null);
         syncStoreState(sampleChannel);
         playlistId.set('playlist-1');
-        player.set(VideoPlayer.VideoJs);
+        player.set(VideoPlayer.Html5Player);
         showCaptions.set(false);
         stripCountryPrefix.set(false);
         externalSession.set(null);

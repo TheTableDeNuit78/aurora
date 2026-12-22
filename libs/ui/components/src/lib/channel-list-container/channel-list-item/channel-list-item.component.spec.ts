@@ -83,6 +83,32 @@ describe('ChannelListItemComponent', () => {
         ).toBeNull();
     });
 
+    // 3R-CASE-ROND-SONDE (Hugo, 5 Dec 2026 at 02:48: « oui »): the channel
+    // whose start waits (« Compte plein », its first picture) shows a spinner
+    // on its logo, as its tile does, and says it is busy.
+    it('shows a spinner on the logo of a channel that is starting, and says it is busy', () => {
+        fixture.componentRef.setInput('name', 'TF1 HD');
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const spinner = () =>
+            host.querySelector('[data-test-id="channel-list-starting"]');
+        const row = () => host.querySelector('[aria-busy]');
+        expect(spinner()).toBeNull();
+        expect(row()).toBeNull();
+
+        fixture.componentRef.setInput('starting', true);
+        fixture.detectChanges();
+        expect(spinner()).not.toBeNull();
+        expect(spinner()?.tagName.toLowerCase()).toBe('mat-spinner');
+        expect(spinner()?.closest('.channel-logo-shell')).not.toBeNull();
+        expect(row()?.getAttribute('aria-busy')).toBe('true');
+
+        fixture.componentRef.setInput('starting', false);
+        fixture.detectChanges();
+        expect(spinner()).toBeNull();
+        expect(row()).toBeNull();
+    });
+
     // 3R-T1, C232 a′ (Hugo, 30 Nov 2026 at 17:50): a channel not asked of
     // late carries a grey hourglass in the ⚠'s place, as its tile; the ⚠ wins.
     it('carries the hourglass on the logo of a channel not checked yet, never with the ⚠', () => {

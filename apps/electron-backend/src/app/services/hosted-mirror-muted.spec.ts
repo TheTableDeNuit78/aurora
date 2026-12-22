@@ -1,10 +1,10 @@
 import { runInNewContext } from 'node:vm';
+import { HOSTED_MIRROR_HEADER } from '@iptvnator/shared/interfaces';
 import {
-    HOSTED_MIRROR_HEADER,
     auroraMutedRebase,
     type AuroraMutedRequest,
     type AuroraMutedState,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/aurora-sync';
 import {
     mirrorMuted,
     mutedWriteScript,

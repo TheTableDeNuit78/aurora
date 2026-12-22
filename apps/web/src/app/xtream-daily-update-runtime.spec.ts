@@ -13,7 +13,11 @@ import {
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util/tokens';
-import { LazySnackBar } from '@iptvnator/services';
+import {
+    LazySnackBar,
+    readXtreamNewTitlesList,
+    XtreamNewTitlesLanguage,
+} from '@iptvnator/services';
 import {
     XTREAM_DAILY_UPDATE_MS,
     XtreamDailyRefreshService,
@@ -30,12 +34,15 @@ import {
     runXtreamDailyUpdate,
     startXtreamDailyUpdate,
     XTREAM_NEW_TITLES_URL,
+    XTREAM_TOAST_RETURN_SETTLE_MS,
     XTREAM_UPDATE_CHECK_MS,
     XTREAM_UPDATE_IDLE_SETTLE_MS,
     XtreamPassMemory,
     xtreamNewTitlesText,
     type XtreamNewTitles,
 } from './xtream-daily-update-runtime';
+import type { NewTitlesOnScreen } from './xtream-new-titles-notice';
+import type { XtreamNewTitlesToastData } from './xtream-new-titles-toast.component';
 
 const accounts = [
     { _id: 'a', title: 'Compte A' },
@@ -85,6 +92,14 @@ function adding(movies: number, series: number, live = 0) {
 
 const NEW = 'HOME.PLAYLISTS.XTREAM_NEW_TITLES';
 
+/** As {@link adding}, the titles themselves given (3R-NOUVEAUTES-ECRAN). */
+function addingTitles(movies: number[], series: number[]) {
+    const update = adding(movies.length, series.length);
+    Object.assign(update.outcome.types[0], { addedIds: movies });
+    Object.assign(update.outcome.types[1], { addedIds: series });
+    return update;
+}
+
 /** A toast's ref, as Material hands it: its button, its end. */
 function toastRef() {
     const action = new Subject<void>();
@@ -95,14 +110,58 @@ function toastRef() {
         ref: {
             onAction: () => action.asObservable(),
             afterDismissed: () => dismissed.asObservable(),
+            dismiss: () => dismissed.next(),
         },
+    };
+}
+
+/**
+ * Material as the new titles' toast meets it (C369 2 B): each toast opened
+ * from the component, its config, its ref; `_openedSnackBarRef` what a test
+ * says opened over it.
+ */
+function newTitlesBar() {
+    const toasts: {
+        readonly data: XtreamNewTitlesToastData;
+        readonly duration: number | undefined;
+        readonly toast: ReturnType<typeof toastRef>;
+        gone: boolean;
+    }[] = [];
+    const bar = {
+        _openedSnackBarRef: null as unknown,
+        openFromComponent: jest.fn(
+            (
+                _component: unknown,
+                config: { data: XtreamNewTitlesToastData; duration?: number }
+            ) => {
+                const toast = toastRef();
+                const entry = {
+                    data: config.data,
+                    duration: config.duration,
+                    toast,
+                    gone: false,
+                };
+                toast.dismissed.subscribe(() => (entry.gone = true));
+                toasts.push(entry);
+                return toast.ref;
+            }
+        ),
+    };
+    return {
+        bar,
+        toasts,
+        /** What each toast says now. */
+        texts: () => toasts.map(({ data }) => data.text()),
+        last: () => toasts[toasts.length - 1],
     };
 }
 
 describe('runXtreamDailyUpdate (R5, C207 b)', () => {
     let store: MockStore;
     let refresh: { isDue: jest.Mock; updateAccount: jest.Mock };
-    let snackBar: { open: jest.Mock };
+    let snackBar: { open: jest.Mock; resolve: jest.Mock };
+    /** The new titles' toasts (C369 2 B). */
+    let newTitles: ReturnType<typeof newTitlesBar>;
     let router: { navigateByUrl: jest.Mock };
     let warn: jest.SpyInstance;
     /** What this app's players, the TV and the phone read. */
@@ -113,20 +172,37 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
     };
     /** Loaded as the runtime loads it: in its own chunk, never statically. */
     let playingToken: unknown;
+    /** What the message counts (C372). */
+    let language: Pick<XtreamNewTitlesLanguage, 'count'> & {
+        count: jest.Mock;
+    };
 
     beforeAll(async () => {
         ({ PlayingAnywhereService: playingToken } =
             await import('@iptvnator/ui/playback/playing-streams'));
+        // Loaded once here: the runtime's own import() then resolves at once.
+        await import('./xtream-new-titles-toast.component');
     });
 
     function setUp(loaded: boolean) {
+        // « Français seul » off unless a test says otherwise (C372).
+        language = {
+            count: jest.fn(
+                async (_id: string, outcome: XtreamCatalogUpdateOutcome) =>
+                    countXtreamNewTitles(outcome)
+            ),
+        };
         refresh = {
             isDue: jest.fn(
                 (playlist: PlaylistMeta) => playlist._id !== 'fresh'
             ),
             updateAccount: jest.fn(),
         };
-        snackBar = { open: jest.fn().mockResolvedValue(null) };
+        newTitles = newTitlesBar();
+        snackBar = {
+            open: jest.fn().mockResolvedValue(null),
+            resolve: jest.fn().mockResolvedValue(newTitles.bar),
+        };
         router = { navigateByUrl: jest.fn().mockResolvedValue(true) };
         playing = { playingNow: signal<readonly string[]>([]) };
         external = {
@@ -158,6 +234,7 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
                 },
                 { provide: playingToken, useValue: playing },
                 { provide: PORTAL_EXTERNAL_PLAYBACK, useValue: external },
+                { provide: XtreamNewTitlesLanguage, useValue: language },
             ],
         });
         store = TestBed.inject(MockStore);
@@ -245,10 +322,8 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
     describe('the new films and series, said in one toast (3R-NOUVEAUTES-NOTIF, choice 2 b)', () => {
         const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-        it('an update that adds 3 films and 1 series: exactly one toast, and its « Voir » opens the dashboard', async () => {
+        it('an update that adds 3 films and 1 series: exactly one toast, without a duration (C369 2 B), and its « Voir » opens the « Nouveautés » page', async () => {
             setUp(true);
-            const toast = toastRef();
-            snackBar.open.mockResolvedValue(toast.ref);
             refresh.isDue.mockImplementation(
                 (playlist: PlaylistMeta) => playlist._id === 'a'
             );
@@ -258,20 +333,124 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
             await TestBed.runInInjectionContext(runXtreamDailyUpdate);
             await settle();
 
-            expect(snackBar.open).toHaveBeenCalledTimes(1);
-            expect(snackBar.open).toHaveBeenCalledWith(
+            expect(snackBar.open).not.toHaveBeenCalled();
+            expect(newTitles.texts()).toEqual([
                 `${NEW}.BOTH|${NEW}.MOVIES_MANY|3|${NEW}.SERIES_ONE|1`,
-                `${NEW}.VIEW`,
-                { duration: 15_000 }
-            );
+            ]);
+            const { data, duration, toast } = newTitles.toasts[0];
+            expect(data.viewLabel).toBe(`${NEW}.VIEW`);
+            expect(data.closeLabel).toBe('CLOSE');
+            // No duration: Material never closes it by itself.
+            expect(duration).toBe(0);
             expect(router.navigateByUrl).not.toHaveBeenCalled();
 
             toast.action.next();
             expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
             expect(router.navigateByUrl).toHaveBeenCalledWith(
-                '/workspace/dashboard'
+                '/workspace/new-titles'
             );
-            expect(XTREAM_NEW_TITLES_URL).toBe('/workspace/dashboard');
+            expect(XTREAM_NEW_TITLES_URL).toBe('/workspace/new-titles');
+        });
+
+        it('keeps the titles its toast says for the « Nouveautés » page: a pass that joins the toast adds its own, one after Hugo closed it starts the list again (3R-NOUVEAUTES-ECRAN, C371 2 b)', async () => {
+            setUp(true);
+            localStorage.clear();
+            refresh.isDue.mockImplementation(
+                (playlist: PlaylistMeta) => playlist._id === 'a'
+            );
+            const memory = new XtreamPassMemory();
+            const pass = async (movies: number[], series: number[]) => {
+                refresh.updateAccount.mockResolvedValueOnce(
+                    addingTitles(movies, series)
+                );
+                await TestBed.runInInjectionContext(() =>
+                    runXtreamDailyUpdate({ memory })
+                );
+                await settle();
+            };
+            const kept = () => readXtreamNewTitlesList(localStorage)?.accounts;
+
+            await pass([11, 12], [21]);
+            expect(kept()).toEqual([
+                { playlistId: 'a', movies: [11, 12], series: [21] },
+            ]);
+            expect(newTitles.toasts).toHaveLength(1);
+
+            // The toast still there: the pass's film joins it, and its list.
+            await pass([13], []);
+            expect(newTitles.toasts).toHaveLength(1);
+            expect(kept()).toEqual([
+                { playlistId: 'a', movies: [13, 11, 12], series: [21] },
+            ]);
+
+            // Closed by Hugo (its cross), the list stays for « Voir » later…
+            newTitles.last().data.close();
+            await settle();
+            expect(kept()).toEqual([
+                { playlistId: 'a', movies: [13, 11, 12], series: [21] },
+            ]);
+
+            // …until an update brings new titles again: a new list.
+            await pass([14], []);
+            expect(newTitles.toasts).toHaveLength(2);
+            expect(kept()).toEqual([
+                { playlistId: 'a', movies: [14], series: [] },
+            ]);
+        });
+
+        it('« Français seul » on: says only the titles Films shows, keeps them all for the page; none left, no toast and the list kept before (C372)', async () => {
+            setUp(true);
+            localStorage.clear();
+            refresh.isDue.mockImplementation(
+                (playlist: PlaylistMeta) => playlist._id === 'a'
+            );
+            const kept = () => readXtreamNewTitlesList(localStorage)?.accounts;
+            // Of 3 films and 1 series, one French film.
+            language.count.mockResolvedValueOnce({ movies: 1, series: 0 });
+            refresh.updateAccount.mockResolvedValueOnce(
+                addingTitles([31, 32, 33], [41])
+            );
+            await TestBed.runInInjectionContext(runXtreamDailyUpdate);
+            await settle();
+
+            expect(language.count).toHaveBeenCalledWith(
+                'a',
+                expect.objectContaining({ types: expect.any(Array) })
+            );
+            expect(newTitles.texts()).toEqual([`${NEW}.MOVIES_ONE|1`]);
+            // Unticked later, the page shows them all: the list keeps them.
+            expect(kept()).toEqual([
+                { playlistId: 'a', movies: [31, 32, 33], series: [41] },
+            ]);
+
+            // Five English wrestling shows: nothing said, the list stays.
+            newTitles.last().data.close();
+            await settle();
+            language.count.mockResolvedValueOnce({ movies: 0, series: 0 });
+            refresh.updateAccount.mockResolvedValueOnce(
+                addingTitles([51, 52, 53, 54, 55], [])
+            );
+            await TestBed.runInInjectionContext(runXtreamDailyUpdate);
+            await settle();
+            expect(newTitles.toasts).toHaveLength(1);
+            expect(kept()).toEqual([
+                { playlistId: 'a', movies: [31, 32, 33], series: [41] },
+            ]);
+        });
+
+        it('counts each title once: one the provider files in two categories wrote two rows', async () => {
+            setUp(true);
+            refresh.isDue.mockImplementation(
+                (playlist: PlaylistMeta) => playlist._id === 'a'
+            );
+            const update = adding(2, 0);
+            Object.assign(update.outcome.types[0], { addedIds: [7] });
+            refresh.updateAccount.mockResolvedValue(update);
+
+            await TestBed.runInInjectionContext(runXtreamDailyUpdate);
+            await settle();
+
+            expect(newTitles.texts()).toEqual([`${NEW}.MOVIES_ONE|1`]);
         });
 
         it('says only what is not 0, in the singular or the plural; the channels never count', () => {
@@ -312,10 +491,9 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
             await settle();
 
             expect(refresh.updateAccount).toHaveBeenCalledTimes(2);
-            expect(snackBar.open).toHaveBeenCalledTimes(1);
-            expect(snackBar.open.mock.calls[0][0]).toBe(
-                `${NEW}.BOTH|${NEW}.MOVIES_MANY|3|${NEW}.SERIES_ONE|1`
-            );
+            expect(newTitles.texts()).toEqual([
+                `${NEW}.BOTH|${NEW}.MOVIES_MANY|3|${NEW}.SERIES_ONE|1`,
+            ]);
         });
 
         it('no film and no series added — channels only, a restore, a first import, a catalog kept by a guard —: no toast', async () => {
@@ -359,6 +537,7 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
 
             expect(refresh.updateAccount).toHaveBeenCalledTimes(4);
             expect(snackBar.open).not.toHaveBeenCalled();
+            expect(newTitles.toasts).toEqual([]);
         });
 
         it('« Actualiser » goes through the service alone: the pass after it finds its account read in full, and says nothing', async () => {
@@ -371,6 +550,7 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
 
             expect(refresh.updateAccount).not.toHaveBeenCalled();
             expect(snackBar.open).not.toHaveBeenCalled();
+            expect(newTitles.toasts).toEqual([]);
         });
 
         it('after the pass’s « liste raccourcie », never over it: the new titles open once it is gone', async () => {
@@ -395,33 +575,37 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
                 undefined,
                 { duration: 10_000 }
             );
+            expect(newTitles.toasts).toEqual([]);
 
             shrunk.dismissed.next();
             await settle();
-            expect(snackBar.open).toHaveBeenCalledTimes(2);
-            expect(snackBar.open.mock.calls[1][0]).toBe(`${NEW}.SERIES_MANY|2`);
+            expect(snackBar.open).toHaveBeenCalledTimes(1);
+            expect(newTitles.texts()).toEqual([`${NEW}.SERIES_MANY|2`]);
         });
 
-        it('while its toast waits, the titles of the next pass join it; a toast on screen is never closed by the next one', async () => {
+        it('while its toast waits, the titles of the next pass join it; on screen, its words count them — never a second toast (C369 2 B)', async () => {
             const memory = new XtreamPassMemory();
             let ready: () => void = () => undefined;
-            let goneNow: () => void = () => undefined;
+            let goneNow: (byHim: boolean) => void = () => undefined;
             const shown: XtreamNewTitles[] = [];
-            const show = jest.fn((titles: XtreamNewTitles) => {
-                shown.push(titles);
-                return new Promise<void>((resolve) => {
-                    goneNow = resolve;
-                });
-            });
-
-            memory.announce(
-                { movies: 1, series: 0 },
-                () =>
-                    new Promise<void>((resolve) => {
-                        ready = resolve;
-                    }),
-                show
+            const said: XtreamNewTitles[] = [];
+            const show = jest.fn(
+                async (titles: XtreamNewTitles): Promise<NewTitlesOnScreen> => {
+                    shown.push(titles);
+                    return {
+                        say: (all) => said.push(all),
+                        gone: new Promise<boolean>((resolve) => {
+                            goneNow = resolve;
+                        }),
+                    };
+                }
             );
+            const waitForReady = () =>
+                new Promise<void>((resolve) => {
+                    ready = resolve;
+                });
+
+            memory.announce({ movies: 1, series: 0 }, waitForReady, show);
             memory.announce(
                 { movies: 2, series: 1 },
                 () => Promise.resolve(),
@@ -434,19 +618,41 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
             await settle();
             expect(shown).toEqual([{ movies: 3, series: 1 }]);
 
-            // On screen: the next one waits for it to go.
+            // On screen: the next pass's titles join its words.
             memory.announce(
                 { movies: 0, series: 4 },
                 () => Promise.resolve(),
                 show
             );
             await settle();
+            expect(said).toEqual([{ movies: 3, series: 5 }]);
             expect(show).toHaveBeenCalledTimes(1);
-            goneNow();
+
+            // Closed by a playback or another toast: back with all of them,
+            // once ready again.
+            goneNow(false);
+            await settle();
+            expect(show).toHaveBeenCalledTimes(1);
+            ready();
             await settle();
             expect(shown).toEqual([
                 { movies: 3, series: 1 },
-                { movies: 0, series: 4 },
+                { movies: 3, series: 5 },
+            ]);
+
+            // Closed by Hugo: never back; a later pass, a toast of its own.
+            goneNow(true);
+            await settle();
+            memory.announce(
+                { movies: 1, series: 0 },
+                () => Promise.resolve(),
+                show
+            );
+            await settle();
+            expect(shown).toEqual([
+                { movies: 3, series: 1 },
+                { movies: 3, series: 5 },
+                { movies: 1, series: 0 },
             ]);
         });
     });
@@ -871,7 +1077,7 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
                 expect(Math.max(...gaps)).toBe(XTREAM_DAILY_UPDATE_MS);
             });
 
-            it('the new titles wait for the end of a playback, then a minute — a playback back within it starts the minute again —, then are said once (3R-NOUVEAUTES-NOTIF)', async () => {
+            it('the new titles wait for the end of a playback, then 2 s — the next episode closes them, back 2 s after its end (C388 A) —, then are said once (3R-NOUVEAUTES-NOTIF)', async () => {
                 setUp(true);
                 refresh.isDue.mockImplementation(
                     (playlist: PlaylistMeta) => playlist._id === 'a'
@@ -893,33 +1099,175 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
                 tick();
                 finishA(adding(2, 0));
                 await pass(10 * 60 * 1000);
-                expect(snackBar.open).not.toHaveBeenCalled();
+                expect(newTitles.toasts).toEqual([]);
 
-                // The film ends; the next episode starts 30 s later.
+                // The film ends: said 2 s later (C388 A).
                 playing.playingNow.set([]);
                 tick();
-                await pass(30_000);
+                await pass(XTREAM_TOAST_RETURN_SETTLE_MS);
+                expect(newTitles.texts()).toEqual([`${NEW}.MOVIES_MANY|2`]);
+
+                // The next episode starts 30 s after the film's end: it
+                // closes the toast, never back while it plays.
+                await pass(30_000 - XTREAM_TOAST_RETURN_SETTLE_MS);
                 playing.playingNow.set([
                     'http://provider.test/series/u/p/2.mp4',
                 ]);
                 tick();
                 await pass(XTREAM_UPDATE_IDLE_SETTLE_MS);
-                expect(snackBar.open).not.toHaveBeenCalled();
+                expect(newTitles.toasts[0].gone).toBe(true);
+                expect(newTitles.toasts).toHaveLength(1);
 
+                // Its end: back 2 s later.
                 playing.playingNow.set([]);
                 tick();
-                await pass(XTREAM_UPDATE_IDLE_SETTLE_MS - 1);
-                expect(snackBar.open).not.toHaveBeenCalled();
+                await pass(XTREAM_TOAST_RETURN_SETTLE_MS - 1);
+                expect(newTitles.toasts).toHaveLength(1);
                 await pass(1);
-                expect(snackBar.open).toHaveBeenCalledTimes(1);
-                expect(snackBar.open.mock.calls[0][0]).toBe(
-                    `${NEW}.MOVIES_MANY|2`
-                );
+                expect(newTitles.texts()).toEqual([
+                    `${NEW}.MOVIES_MANY|2`,
+                    `${NEW}.MOVIES_MANY|2`,
+                ]);
 
-                // The passes after it bring nothing new: nothing more said.
+                // The passes after it bring nothing new: nothing more said,
+                // and it is still there (C369 2 B).
                 await pass(2 * XTREAM_UPDATE_CHECK_MS);
                 expect(ids()).toEqual(['a', 'a', 'a']);
-                expect(snackBar.open).toHaveBeenCalledTimes(1);
+                expect(newTitles.texts()).toEqual([
+                    `${NEW}.MOVIES_MANY|2`,
+                    `${NEW}.MOVIES_MANY|2`,
+                ]);
+                expect(newTitles.last().gone).toBe(false);
+                expect(snackBar.open).not.toHaveBeenCalled();
+            });
+
+            it('C369 2 B: a playback closes the toast, never over a film; 2 s after it (C388 A), back with the titles of the passes between; the cross closes it for good', async () => {
+                setUp(true);
+                refresh.isDue.mockImplementation(
+                    (playlist: PlaylistMeta) => playlist._id === 'a'
+                );
+                refresh.updateAccount
+                    .mockResolvedValueOnce(adding(2, 0))
+                    .mockResolvedValueOnce(adding(0, 3))
+                    .mockResolvedValue(done(5));
+
+                startXtreamDailyUpdate(TestBed.inject(EnvironmentInjector));
+                await pass(0);
+                expect(newTitles.texts()).toEqual([`${NEW}.MOVIES_MANY|2`]);
+
+                // The next pass brings 3 series: the same toast says them.
+                await pass(XTREAM_UPDATE_CHECK_MS);
+                expect(newTitles.texts()).toEqual([
+                    `${NEW}.BOTH|${NEW}.MOVIES_MANY|2|${NEW}.SERIES_MANY|3`,
+                ]);
+
+                // A film starts: the toast goes at once.
+                playing.playingNow.set([film]);
+                tick();
+                await pass(0);
+                expect(newTitles.toasts[0].gone).toBe(true);
+                await pass(20 * 60 * 1000);
+                expect(newTitles.toasts).toHaveLength(1);
+
+                // The player closes: back 2 s later, with all its titles (C388 A).
+                playing.playingNow.set([]);
+                tick();
+                await pass(XTREAM_TOAST_RETURN_SETTLE_MS - 1);
+                expect(newTitles.toasts).toHaveLength(1);
+                await pass(1);
+                expect(newTitles.texts()).toEqual([
+                    `${NEW}.BOTH|${NEW}.MOVIES_MANY|2|${NEW}.SERIES_MANY|3`,
+                    `${NEW}.BOTH|${NEW}.MOVIES_MANY|2|${NEW}.SERIES_MANY|3`,
+                ]);
+
+                // The cross: gone for good, even after a playback.
+                newTitles.last().data.close();
+                expect(newTitles.last().gone).toBe(true);
+                playing.playingNow.set([film]);
+                tick();
+                await pass(60_000);
+                playing.playingNow.set([]);
+                tick();
+                await pass(2 * XTREAM_UPDATE_CHECK_MS);
+                expect(newTitles.toasts).toHaveLength(2);
+                expect(router.navigateByUrl).not.toHaveBeenCalled();
+            });
+
+            it('C388 A: an episode that follows within 2 s — the toast never comes back between the two, then 2 s after the last', async () => {
+                setUp(true);
+                refresh.isDue.mockImplementation(
+                    (playlist: PlaylistMeta) => playlist._id === 'a'
+                );
+                refresh.updateAccount
+                    .mockResolvedValueOnce(adding(2, 0))
+                    .mockResolvedValue(done(5));
+
+                startXtreamDailyUpdate(TestBed.inject(EnvironmentInjector));
+                await pass(0);
+                expect(newTitles.texts()).toEqual([`${NEW}.MOVIES_MANY|2`]);
+
+                // An episode starts: the toast goes at once.
+                playing.playingNow.set([
+                    'http://provider.test/series/u/p/1.mp4',
+                ]);
+                tick();
+                await pass(0);
+                expect(newTitles.toasts[0].gone).toBe(true);
+
+                // An episode that follows within 2 s: nothing between the two.
+                playing.playingNow.set([]);
+                tick();
+                await pass(XTREAM_TOAST_RETURN_SETTLE_MS - 1);
+                playing.playingNow.set([
+                    'http://provider.test/series/u/p/2.mp4',
+                ]);
+                tick();
+                await pass(XTREAM_UPDATE_IDLE_SETTLE_MS);
+                expect(newTitles.toasts).toHaveLength(1);
+                // Its end: back 2 s later.
+                playing.playingNow.set([]);
+                tick();
+                await pass(XTREAM_TOAST_RETURN_SETTLE_MS);
+                expect(newTitles.toasts).toHaveLength(2);
+            });
+
+            it('C369 2 B: another toast of the app over it — it comes back once that one is gone; « Voir » then closes it for good', async () => {
+                setUp(true);
+                refresh.isDue.mockImplementation(
+                    (playlist: PlaylistMeta) => playlist._id === 'a'
+                );
+                refresh.updateAccount
+                    .mockResolvedValueOnce(adding(1, 0))
+                    .mockResolvedValue(done(5));
+
+                startXtreamDailyUpdate(TestBed.inject(EnvironmentInjector));
+                await pass(0);
+                expect(newTitles.texts()).toEqual([`${NEW}.MOVIES_ONE|1`]);
+
+                // « Retiré de l'Accueil » opens: Material closes this one.
+                const other = toastRef();
+                newTitles.bar._openedSnackBarRef = other.ref;
+                newTitles.toasts[0].toast.dismissed.next();
+                await pass(60_000);
+                expect(newTitles.toasts).toHaveLength(1);
+
+                newTitles.bar._openedSnackBarRef = null;
+                other.dismissed.next();
+                await pass(0);
+                expect(newTitles.texts()).toEqual([
+                    `${NEW}.MOVIES_ONE|1`,
+                    `${NEW}.MOVIES_ONE|1`,
+                ]);
+
+                // « Voir »: the dashboard, and never back.
+                const { toast } = newTitles.last();
+                toast.action.next();
+                toast.dismissed.next();
+                expect(router.navigateByUrl).toHaveBeenCalledWith(
+                    XTREAM_NEW_TITLES_URL
+                );
+                await pass(2 * XTREAM_UPDATE_CHECK_MS);
+                expect(newTitles.toasts).toHaveLength(2);
             });
 
             it('once the injector is destroyed, the new titles that waited for a film are never said', async () => {
@@ -940,13 +1288,14 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
                 tick();
                 finishA(adding(1, 1));
                 await pass(60_000);
-                expect(snackBar.open).not.toHaveBeenCalled();
+                expect(newTitles.toasts).toEqual([]);
 
                 TestBed.resetTestingModule();
                 // Nothing left behind: no timer.
                 expect(jest.getTimerCount()).toBe(0);
                 playing.playingNow.set([]);
                 await pass(3 * XTREAM_UPDATE_CHECK_MS);
+                expect(newTitles.toasts).toEqual([]);
                 expect(snackBar.open).not.toHaveBeenCalled();
             });
         });

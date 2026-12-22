@@ -30,6 +30,16 @@
         />
     } @else {
         <mat-icon aria-hidden="true" [svgIcon]="triggerIcon()" />
+        <!-- On a phone held upright, « Plus » under the round, in the button
+             (one place to touch); hidden elsewhere. The button keeps its own
+             name, « Plus d’actions ». -->
+        <span
+            class="more-trigger__name"
+            data-test-id="more-phone-name"
+            aria-hidden="true"
+            hidden
+            >{{ 'SHOW_MORE' | translate }}</span
+        >
     }
 </button>
 

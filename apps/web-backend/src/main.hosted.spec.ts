@@ -17,6 +17,13 @@ jest.mock('./app/storage/server-storage', () => ({
     openServerStorage: jest.fn(),
 }));
 
+// Each test loads the whole worker (`./main`: express, SQLite, migrations) in
+// isolated modules. The first one took 762 ms alone, but over jest's default
+// 5 s in 2 runs of the full web-backend suite in 19, cold or under load (8 Dec
+// 2026, `notes/fenetre-1-7dec/web-backend-instable/`): loading, not a hang —
+// a real hang still fails, at 30 s.
+jest.setTimeout(30_000);
+
 describe('hosted web backend worker', () => {
     const processWithParent = process as NodeJS.Process & {
         parentPort?: EventEmitter;
@@ -185,6 +192,31 @@ describe('hosted web backend worker', () => {
         });
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(told).toEqual([{ changed: '/v1/sources/from-phone' }]);
+        parent.emit('message', { data: 'stop' });
+        expect(await exited).toBe(0);
+    });
+
+    it("lends the PC's TMDB key to its phone, from the PC's message only (3R-TEL-ACTEUR-TMDB-F5)", async () => {
+        await startWorker();
+        const { port } = servers[0].address() as AddressInfo;
+        const auth = { Authorization: 'Bearer synthetic-access-code' };
+        const status = async (headers: Record<string, string> = auth) => {
+            const response = await fetch(
+                `http://127.0.0.1:${port}/api/tmdb/status`,
+                { headers }
+            );
+            return { status: response.status, body: await response.json() };
+        };
+        // Without the phone's code: refused, like the storage routes.
+        expect((await status({})).status).toBe(401);
+        expect((await status()).body).toEqual({ available: false });
+        parent.emit('message', { data: { tmdbKey: 'CLE' } });
+        const lent = await status();
+        expect(lent.body).toEqual({ available: true });
+        expect(JSON.stringify(lent.body)).not.toContain('CLE');
+        // The PC took it back (key removed, or TMDB turned off there).
+        parent.emit('message', { data: { tmdbKey: null } });
+        expect((await status()).body).toEqual({ available: false });
         parent.emit('message', { data: 'stop' });
         expect(await exited).toBe(0);
     });

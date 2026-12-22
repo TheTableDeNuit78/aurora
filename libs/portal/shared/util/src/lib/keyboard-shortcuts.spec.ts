@@ -46,13 +46,18 @@ describe('keyboard shortcuts registry', () => {
     // nor the global search; Ctrl+F names the bar's search box.
     it('lists Ctrl+F as the bar search, and neither Ctrl+P nor the global search', () => {
         for (const isMac of [false, true]) {
-            const groups = getKeyboardShortcutGroups({ isMac, isElectron: true });
+            const groups = getKeyboardShortcutGroups({
+                isMac,
+                isElectron: true,
+            });
             const items = groups.flatMap((group) => group.items);
             const ids = items.map((item) => item.id);
             expect(ids).not.toContain('open-playlist-switcher');
             expect(ids).not.toContain('open-global-search');
             expect(
-                items.some((item) => /SWITCHER|GLOBAL_SEARCH/.test(item.labelKey))
+                items.some((item) =>
+                    /SWITCHER|GLOBAL_SEARCH/.test(item.labelKey)
+                )
             ).toBe(false);
             expect(
                 items.find((item) => item.id === 'focus-shell-search')?.labelKey
@@ -408,6 +413,84 @@ describe('keyboard shortcuts registry', () => {
 
         expect(findChordLabels(groups, 'seek')).toEqual([['←'], ['→']]);
         expect(findChordLabels(groups, 'close-dialogs')).toEqual([['Esc']]);
+    });
+
+    // 3R-AIDE-TOUCHES-FR (8 Dec 2026): the help wrote « Enter » and read
+    // the keys aloud in English in a French app. Each named key carries the
+    // translations « Tes touches » uses; the glyphs keep no written name.
+    it('carries the translation keys of the named keys, written and read aloud', () => {
+        const N = 'WORKSPACE.SHORTCUTS.KEY_NAMES.';
+        const S = 'WORKSPACE.SHORTCUTS.KEY_SPOKEN.';
+        const keysOf = (
+            groups: ReturnType<typeof getKeyboardShortcutGroups>,
+            id: string
+        ) =>
+            groups
+                .flatMap((group) => group.items)
+                .find((item) => item.id === id)
+                ?.chords.map((chord) =>
+                    chord.keys.map((key) => [
+                        key.label,
+                        key.labelKey ?? null,
+                        key.ariaLabelKey ?? null,
+                    ])
+                );
+        const other = getKeyboardShortcutGroups({
+            isMac: false,
+            isElectron: true,
+        });
+        const mac = getKeyboardShortcutGroups({
+            isMac: true,
+            isElectron: true,
+        });
+
+        expect(keysOf(other, 'downloads-open-item')).toEqual([
+            [['Enter', `${N}ENTER`, `${N}ENTER`]],
+            [['Space', `${N}SPACE`, `${N}SPACE`]],
+        ]);
+        expect(keysOf(other, 'close-dialogs')).toEqual([
+            [['Esc', `${N}ESCAPE`, `${S}ESCAPE`]],
+        ]);
+        expect(keysOf(other, 'previous-channel')).toEqual([
+            [['⌫', null, `${N}BACKSPACE`]],
+        ]);
+        expect(keysOf(other, 'command-palette-navigation')).toEqual([
+            [['↑', null, `${S}ARROW_UP`]],
+            [['↓', null, `${S}ARROW_DOWN`]],
+        ]);
+        expect(keysOf(other, 'zoom-in-out')).toEqual([
+            [
+                ['Ctrl', null, `${S}CONTROL`],
+                ['+', null, `${S}PLUS`],
+            ],
+            [
+                ['Ctrl', null, `${S}CONTROL`],
+                ['−', null, `${S}MINUS`],
+            ],
+        ]);
+        expect(keysOf(other, 'navigate-back')).toEqual([
+            [
+                ['Alt', null, null],
+                ['←', null, `${S}ARROW_LEFT`],
+            ],
+        ]);
+        expect(keysOf(mac, 'navigate-back')).toEqual([
+            [
+                ['Cmd', null, `${S}COMMAND`],
+                ['[', null, `${S}LEFT_BRACKET`],
+            ],
+        ]);
+        // A key without a name of its own keeps its keycap, untranslated.
+        expect(keysOf(other, 'reload-page')).toEqual([[['F5', null, null]]]);
+        // The player's chosen keys are named as well (« Début »).
+        const home = getKeyboardShortcutGroups({
+            isMac: false,
+            isElectron: true,
+            playerKeys: { 'mute-audio': 'Home' },
+        });
+        expect(keysOf(home, 'mute-audio')).toEqual([
+            [['Home', `${N}HOME`, `${N}HOME`]],
+        ]);
     });
 
     // Idea 34 (fenêtre 4's #5): ⌫ brings back the previous channel on

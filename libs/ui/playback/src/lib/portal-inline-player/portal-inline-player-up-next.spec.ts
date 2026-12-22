@@ -4,14 +4,6 @@ import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
 import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
-}));
-
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
-
 @Component({
     selector: 'app-web-player-view',
     standalone: true,
@@ -57,7 +49,7 @@ describe('PortalInlinePlayerComponent up next rail', () => {
 
     async function setup(
         railEnabled: boolean,
-        player = 'videojs',
+        player = 'html5',
         cardEnabled = true
     ) {
         TestBed.resetTestingModule();
@@ -161,7 +153,7 @@ describe('PortalInlinePlayerComponent up next rail', () => {
     });
 
     it('hands no "up next" card to the player when the setting is off', async () => {
-        await setup(true, 'videojs', false);
+        await setup(true, 'html5', false);
         fixture.componentRef.setInput('playback', seriesPlayback);
         fixture.componentRef.setInput('upNextEpisodes', upNextItems);
         fixture.detectChanges();

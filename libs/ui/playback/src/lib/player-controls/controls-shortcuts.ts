@@ -118,23 +118,23 @@ export class ControlsShortcuts {
             return;
         }
 
-        if (
-            this.shouldIgnore(event) ||
-            ControlsShortcuts.resolvePlaybackOwner() !== this
-        ) {
+        if (this.shouldIgnore(event)) {
             return;
         }
 
         // The keys are the user's (« Tes touches »), IPTVnator's by default:
         // Space/K, F, ← →, ↑ ↓, M.
-        switch (playerKeyAction(event, currentPlayerKeyBindings())) {
-            case 'play-pause':
-                if (!handlers.canTogglePaused()) {
-                    return;
-                }
-                event.preventDefault();
-                handlers.togglePaused();
-                return;
+        const action = playerKeyAction(event, currentPlayerKeyBindings());
+        const owner = ControlsShortcuts.resolvePlaybackOwner();
+        if (action === 'play-pause') {
+            this.holdPlayPause(event, handlers, owner);
+            return;
+        }
+        if (owner !== this) {
+            return;
+        }
+
+        switch (action) {
             case 'toggle-fullscreen':
                 if (!handlers.canToggleFullscreen()) {
                     return;
@@ -177,6 +177,30 @@ export class ControlsShortcuts {
                 event.preventDefault();
                 handlers.toggleMute();
                 return;
+        }
+    }
+
+    /**
+     * 3R-ESPACE-RELAIS (Hugo, #2174: « la barre espace fait encore
+     * descendre la page », right after → on an episode whose sound is
+     * relayed): while a player is mounted, its play/pause key never scrolls
+     * the page. The owner holds it and toggles only when it can (nothing to
+     * toggle on an error); with no owner at all (controls hidden behind a
+     * playback issue, a relay restarting), the first mounted player holds
+     * it and nothing toggles — the others then see it already held. A
+     * player owned by someone else leaves the key to its owner.
+     */
+    private holdPlayPause(
+        event: KeyboardEvent,
+        handlers: ControlsShortcutHandlers,
+        owner: ControlsShortcuts | null
+    ): void {
+        if (owner !== this && owner !== null) {
+            return;
+        }
+        event.preventDefault();
+        if (owner === this && handlers.canTogglePaused()) {
+            handlers.togglePaused();
         }
     }
 

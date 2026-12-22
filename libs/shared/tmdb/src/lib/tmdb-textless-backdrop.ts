@@ -24,16 +24,42 @@ export type TmdbDetailsWithImages<T extends TmdbDetails> = T & {
 export function pickTextlessBackdrop(
     backdrops: readonly TmdbBackdropImage[] | undefined
 ): string | null {
-    let best: TmdbBackdropImage | null = null;
-    for (const image of backdrops ?? []) {
-        if (image.iso_639_1 != null || !image.file_path?.trim()) {
-            continue;
+    return pickTextlessBackdrops(backdrops, 1)[0] ?? null;
+}
+
+/**
+ * The second-best backdrop with no text on it, by the same ranking, never
+ * the first one's file (C261, Hugo, 1 Dec 2026 at 03:36: « Et la deuxième
+ * image, oui »: Films' and Series' showcase fades to it at half time).
+ */
+export function pickSecondTextlessBackdrop(
+    backdrops: readonly TmdbBackdropImage[] | undefined
+): string | null {
+    return pickTextlessBackdrops(backdrops, 2)[1] ?? null;
+}
+
+/**
+ * The best `count` textless backdrops, best first, each file once. The sort
+ * is stable, so TMDB's own order still breaks a tie.
+ */
+function pickTextlessBackdrops(
+    backdrops: readonly TmdbBackdropImage[] | undefined,
+    count: number
+): string[] {
+    const ranked = (backdrops ?? [])
+        .filter((image) => image.iso_639_1 == null && image.file_path?.trim())
+        .sort((a, b) => (ranksAbove(a, b) ? -1 : ranksAbove(b, a) ? 1 : 0));
+    const paths: string[] = [];
+    for (const image of ranked) {
+        const path = image.file_path as string;
+        if (!paths.includes(path)) {
+            paths.push(path);
         }
-        if (!best || ranksAbove(image, best)) {
-            best = image;
+        if (paths.length >= count) {
+            break;
         }
     }
-    return best?.file_path ?? null;
+    return paths;
 }
 
 function ranksAbove(a: TmdbBackdropImage, b: TmdbBackdropImage): boolean {
@@ -52,9 +78,9 @@ function ranksAbove(a: TmdbBackdropImage, b: TmdbBackdropImage): boolean {
 }
 
 /**
- * Keeps the one textless backdrop the app shows and drops the appended
- * `images` list, which would otherwise be cached with every title. The key
- * is always set (`null` when there is none), so a payload fetched this way
+ * Keeps the two textless backdrops the app shows and drops the appended
+ * `images` list, which would otherwise be cached with every title. Both keys
+ * are always set (`null` when there is none), so a payload fetched this way
  * is told apart from one cached before.
  */
 export function withTextlessBackdrop<T extends TmdbDetails>(
@@ -64,8 +90,13 @@ export function withTextlessBackdrop<T extends TmdbDetails>(
         return details;
     }
     const { images, ...rest } = details;
+    const [first = null, second = null] = pickTextlessBackdrops(
+        images?.backdrops,
+        2
+    );
     return {
         ...rest,
-        textless_backdrop_path: pickTextlessBackdrop(images?.backdrops),
+        textless_backdrop_path: first,
+        textless_backdrop_path_2: second,
     } as unknown as T;
 }

@@ -68,6 +68,10 @@ class StubPortalInlinePlayerComponent {
     readonly backClicked = output<void>();
     readonly streamUrlCopied = output<void>();
     readonly externalFallbackRequested = output<unknown>();
+    // « Sur la télé » in the player (Hugo, 1 Dec. 2026 at 14:09).
+    readonly castAvailable = input(false);
+    readonly castBusy = input(false);
+    readonly castRequested = output<void>();
 }
 type SparseVodItem = XtreamVodDetails & {
     readonly container_extension: string;
@@ -75,6 +79,15 @@ type SparseVodItem = XtreamVodDetails & {
     readonly stream_icon: string;
     readonly stream_id: number;
 };
+/**
+ * 3R-JEST-WEB-ESM-VOD-ACTIONS: a press reaches the player through native
+ * awaits (the pinned source is asked first), and « Vu » waits for the film's
+ * position to be read. The app runs without zone.js, so nothing drains them
+ * at the end of the click: the test waits for a macrotask, which runs once
+ * every already-resolved await has.
+ */
+const settle = (): Promise<void> =>
+    new Promise((resolve) => setTimeout(resolve, 0));
 describe('VodDetailsRouteComponent fallback actions', () => {
     let fixture: ComponentFixture<VodDetailsRouteComponent>;
     const selectedItem = signal<XtreamVodDetails | null>(null);
@@ -383,6 +396,8 @@ describe('VodDetailsRouteComponent fallback actions', () => {
     it('marks the movie watched from the action row and refreshes catalog badges', async () => {
         selectedItem.set(richItem());
         fixture.detectChanges();
+        await settle();
+        fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
         const toggle = host.querySelector<HTMLButtonElement>(
             '[data-testid="vod-watched-toggle"]'
@@ -392,6 +407,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
 
         toggle?.click();
         await fixture.whenStable();
+        await settle();
         fixture.detectChanges();
 
         expect(savePlaybackPositionOrThrow).toHaveBeenCalledWith(
@@ -410,7 +426,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         // A watched copy reads Play, never "Resume" from its final seconds.
         expect(host.querySelector('.play-btn--resume')).toBeNull();
     });
-    it('starts playable sparse VOD inline with catalog presentation', () => {
+    it('starts playable sparse VOD inline with catalog presentation', async () => {
         const item = sparseItem();
         selectedItem.set(item);
         downloadsAvailable.set(true);
@@ -424,6 +440,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             host.querySelector('[data-testid="vod-download-start"]')
         ).not.toBeNull();
         host.querySelector<HTMLButtonElement>('button.play-btn')?.click();
+        await settle();
         fixture.detectChanges();
         expect(constructVodStreamUrl).toHaveBeenCalledWith(item);
         const inlinePlayer = fixture.debugElement.query(
@@ -523,12 +540,13 @@ describe('VodDetailsRouteComponent fallback actions', () => {
 
     // Window 4's « Tu regardes » (idea 24, c938a8c80): the inline player
     // gets the summary and the year the sheet reads, for its pause screen.
-    it('hands the inline player the summary and the year of the film', () => {
+    it('hands the inline player the summary and the year of the film', async () => {
         selectedItem.set(richItem());
         fixture.detectChanges();
         (fixture.nativeElement as HTMLElement)
             .querySelector<HTMLButtonElement>('button.play-btn')
             ?.click();
+        await settle();
         fixture.detectChanges();
         const inlinePlayer = fixture.debugElement.query(
             By.directive(StubPortalInlinePlayerComponent)
@@ -696,7 +714,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         expect(fixture.componentInstance.inlinePlayback()).toBeNull();
     });
 
-    it('keeps external playback in the browse shell', () => {
+    it('keeps external playback in the browse shell', async () => {
         const item = sparseItem();
         selectedItem.set(item);
         isEmbeddedPlayer.mockReturnValue(false);
@@ -704,6 +722,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
 
         const host = fixture.nativeElement as HTMLElement;
         host.querySelector<HTMLButtonElement>('button.play-btn')?.click();
+        await settle();
         fixture.detectChanges();
 
         expect(openResolvedPlayback).toHaveBeenCalledWith(

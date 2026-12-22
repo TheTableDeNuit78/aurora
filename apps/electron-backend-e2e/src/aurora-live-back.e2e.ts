@@ -152,11 +152,11 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
     // Hugo, 29 Nov 2026 at 17:26 (Direct, a channel that does not load): « je
     // clique sur un chaine et que je vois l'erreur et que je fais retour que
     // le triangle apparait ». While the error showed, « précédent » did
-    // nothing: video.js draws it in a `role="dialog"`, which the Back
-    // gestures took for an open popup. The default player (video.js) and the
-    // `refuse` portal (a 407 without a byte, nobody on the account): with the
-    // error on screen, each « précédent » gives Direct its grid back, the
-    // channel's tile marked ⚠.
+    // nothing: video.js drew it in a `role="dialog"`, which the Back
+    // gestures took for an open popup. HTML5, the one inline player since
+    // C318 c, and the `refuse` portal (a 407 without a byte, nobody on the
+    // account): with its diagnostic on screen, each « précédent » gives Direct
+    // its grid back, the channel's tile marked ⚠.
     test("a channel that will not load: « précédent » leaves the player's error for the grid, its tile marked", async ({
         dataDir,
         request,
@@ -165,11 +165,12 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
-        const error = player(page).locator('.vjs-error-display');
+        const error = page.getByTestId('playback-diagnostic-banner');
         const marks = page.getByTestId('channel-tile-muted');
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             const cdp = await app.electronApp.context().newCDPSession(page);
+            await configureLiveFormat(page, 'html5', 'ts');
             await addXtreamPortal(page, {
                 username: 'refuse',
                 password: 'refuse',

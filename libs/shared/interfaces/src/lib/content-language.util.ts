@@ -93,6 +93,18 @@ const EXTRA_FOREIGN_NAMES = [
     'EX YU',
 ];
 
+/**
+ * A country's or language's own forms that providers write and Unicode does
+ * not give ("Polski", "Polska", "Magyar" are drawn from it), each with its
+ * code: « SRS - POLSKIE SERIALE / PROGRAMY », « SRS - HUNGARIA SOROZAT » were
+ * shown on Hugo's provider with « Français seul » ticked, while their "[PL]"
+ * and "[HU]" twins were hidden (the 1, 7 Dec 2026 at 19:14).
+ */
+const EXTRA_OWN_NAMES: Readonly<Record<string, string>> = {
+    PL: 'POLSKIE',
+    HU: 'HUNGARIA',
+};
+
 /** Country names that are also common words or first names: alone, mute. */
 const AMBIGUOUS_NAMES = wordSet('JORDAN GEORGIA JERSEY CHAD MAURICE CHILI');
 
@@ -384,6 +396,8 @@ function getForeignNames(): ReadonlyMap<string, string> {
             }
         }
     }
+    for (const code of Object.keys(EXTRA_OWN_NAMES))
+        for (const name of wordSet(EXTRA_OWN_NAMES[code])) add(name, code);
     foreignNames = names;
     return names;
 }
@@ -512,11 +526,21 @@ export function isForeignLanguageItem(
     return isForeignLanguageCategory(group) || isForeignLanguageTitle(title);
 }
 
+/**
+ * A category of subtitles only — "SRS - NETFLIX [MULTISUB]", "(MULTI-SUBS)":
+ * its titles are heard in their own language (8 measured on Hugo's provider,
+ * 7 Dec 2026: none in French, 3 with French subtitles), so it is of another
+ * language unless a French word keeps it; the listening brings back each title
+ * heard in French (C386 A, Hugo, 16:44: « Le choix A, que les Français »).
+ */
+const SUBTITLES_ONLY_TAG = /[[(]\s*MULTI[- ]?SUBS?\s*[\])]/;
+
 function judgeCategory(name: string): boolean {
     const words = nameKey(name).split(' ');
     if (words.some((w) => FRENCH_WORDS.has(w))) return false;
     if (OTHER_SCRIPT.test(name)) return true;
     const upper = foldUpper(name);
+    if (SUBTITLES_ONLY_TAG.test(upper)) return true;
     const head = categoryHeadTag(upper);
     if (head && isForeignTag(head)) return true;
     if (categoryTrailingTags(upper).some(isForeignTag)) return true;

@@ -32,6 +32,7 @@
                 </div>
                 <div class="setting-item__control inline-actions">
                     <button
+                        #importButton
                         mat-flat-button
                         class="inline-actions__button"
                         [attr.aria-busy]="isImportingData()"
@@ -103,7 +104,7 @@
                 class="backup-result"
                 role="status"
                 aria-live="polite"
-                aria-atomic="true"
+                aria-atomic="false"
             >
                 @if (isImportingData()) {
                     <p>{{ 'SETTINGS.IMPORTING_DATA' | translate }}</p>
@@ -118,6 +119,41 @@
                     </p>
                     @if (summary.failed > 0) {
                         <p>{{ 'SETTINGS.BACKUP_IMPORT_ISSUES' | translate }}</p>
+                    }
+                    @if (downloadFolderOffer(); as folder) {
+                        <p id="backup-download-folder-offer">
+                            {{
+                                'SETTINGS.BACKUP_DOWNLOAD_FOLDER_OFFER'
+                                    | translate: { folder: folder }
+                            }}
+                        </p>
+                        <button
+                            mat-flat-button
+                            type="button"
+                            class="inline-actions__button"
+                            aria-describedby="backup-download-folder-offer"
+                            [attr.aria-busy]="isChoosingDownloadFolder()"
+                            [disabled]="
+                                isChoosingDownloadFolder() || isBackupBusy()
+                            "
+                            (click)="
+                                $event.preventDefault();
+                                $event.stopPropagation();
+                                onChooseDownloadFolder()
+                            "
+                        >
+                            <span class="inline-actions__label">{{
+                                'SETTINGS.BACKUP_DOWNLOAD_FOLDER_CHOOSE'
+                                    | translate
+                            }}</span>
+                        </button>
+                    } @else if (downloadFolderChosen(); as folder) {
+                        <p>
+                            {{
+                                'SETTINGS.BACKUP_DOWNLOAD_FOLDER_CHOSEN'
+                                    | translate: { folder: folder }
+                            }}
+                        </p>
                     }
                 }
             </div>
@@ -142,6 +178,10 @@
             }
         </div>
     </section>
+
+    <!-- 3R-FIREBASE: the Firebase backup, on the PC only (nothing without
+         window.electron). -->
+    <app-settings-firebase-backup />
 
     <!-- The former Reset page: one destructive action, so it is this
          page's last card rather than a page of its own. -->

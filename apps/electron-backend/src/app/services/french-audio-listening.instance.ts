@@ -2,7 +2,10 @@ import { HEARD_FRENCH_CHANGED_EVENT } from '@iptvnator/shared/interfaces';
 import App from '../app';
 import type { FrenchAudioAccount } from '../database/operations/french-audio-candidates.operations';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
-import { onCatalogImported } from './catalog-imported-signal';
+import {
+    onAccountsRemoved,
+    onCatalogImported,
+} from './catalog-imported-signal';
 import { databaseWorkerClient } from './database-worker-client';
 import {
     getFrenchContentOnlySetting,
@@ -53,19 +56,27 @@ let everyTimer: ReturnType<typeof setInterval> | null = null;
 let importTimer: ReturnType<typeof setTimeout> | null = null;
 let unsubscribe: (() => void) | null = null;
 let unsubscribeImports: (() => void) | null = null;
+let unsubscribeRemovals: (() => void) | null = null;
 
 export function startFrenchAudioListening(): void {
     const delay = firstPassDelayMs();
     if (listening || delay === null) return;
     const current = new FrenchAudioListening({
-        candidates: (now) =>
+        candidates: () =>
             databaseWorkerClient.request<FrenchAudioAccount[]>(
                 'DB_FRENCH_AUDIO_CANDIDATES',
-                { now }
+                {}
             ),
-        writeHeard: (key, value) =>
-            databaseWorkerClient.request('DB_SET_APP_STATE', { key, value }),
+        writeHeard: (playlistId, entries) =>
+            databaseWorkerClient.request<boolean>('DB_WRITE_HEARD_FRENCH', {
+                playlistId,
+                entries,
+            }),
         readSheet,
+        accountExists: async (playlistId) =>
+            (await databaseWorkerClient.request<unknown>('DB_GET_PLAYLIST', {
+                playlistId,
+            })) != null,
         frenchOnly: getFrenchContentOnlySetting,
         notifyChanged: () => {
             const window = App.mainWindow;
@@ -102,6 +113,8 @@ export function startFrenchAudioListening(): void {
         }, AFTER_IMPORT_MS);
         importTimer.unref?.();
     });
+    // 3R-ECOUTE-COMPTE-SUPPRIME: a deleted account is not read on.
+    unsubscribeRemovals = onAccountsRemoved(() => current.accountsRemoved());
 }
 
 export function stopFrenchAudioListening(): void {
@@ -113,5 +126,6 @@ export function stopFrenchAudioListening(): void {
     firstTimer = everyTimer = importTimer = null;
     unsubscribe?.();
     unsubscribeImports?.();
-    unsubscribe = unsubscribeImports = null;
+    unsubscribeRemovals?.();
+    unsubscribe = unsubscribeImports = unsubscribeRemovals = null;
 }

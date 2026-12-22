@@ -339,6 +339,19 @@ Renderer IPC payloads are not filesystem authorization.
 - The selected download directory is persisted under Electron `userData` and
   returned by `DOWNLOADS_GET_DEFAULT_FOLDER`, so renderer-managed settings
   cannot substitute an arbitrary host path.
+- `DOWNLOADS_FOLDER_EXISTS` answers `true` only for an existing folder named by
+  a drive-letter path (Windows) or an absolute one (elsewhere), within 1 s.
+  Any other path gets `false` without being touched, and so do these: under
+  Windows, a UNC path (`\\host\share`, `//host/share`, `\\?\UNC\…`) or any
+  other `\\?\…` path; elsewhere, `/net`, `/Network` or below them (autofs,
+  macOS's network mounts; also from macOS's `/System/Volumes/Data`), in any
+  letter case. Outside Windows, the path is also resolved one component at a
+  time, each link and `..` as the disk sees them, and refused before it would
+  step into one of these mounts; a bind mount or a macOS firmlink is not a
+  link and is not seen. A mapped network drive is still probed: its answer
+  comes within the same 1 s, while the stat itself, which cannot be
+  cancelled, runs at most once per path at a time. It never authorizes that
+  folder.
 - Downloads do not overwrite an existing destination file.
 - Download filenames use a media-extension allowlist. New downloads, retained
   retry/resume paths and missing-file re-downloads reject unsupported types; Play checks the same allowlist

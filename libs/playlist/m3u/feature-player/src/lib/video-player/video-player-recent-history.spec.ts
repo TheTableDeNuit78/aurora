@@ -40,13 +40,6 @@ import {
     translateServiceProvider,
 } from './video-player.spec-harness';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
-}));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
-
 /**
  * When a selected M3U channel becomes a recently viewed item (and with it
  * the dashboard hero). Kept apart from `video-player.component.spec.ts`,
@@ -68,7 +61,7 @@ describe('VideoPlayerComponent — recently viewed history', () => {
     beforeEach(async () => {
         syncStoreState(null);
         playlistId.set('playlist-1');
-        player.set(VideoPlayer.VideoJs);
+        player.set(VideoPlayer.Html5Player);
         showCaptions.set(false);
         stripCountryPrefix.set(false);
         externalSession.set(null);

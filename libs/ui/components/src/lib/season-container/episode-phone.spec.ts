@@ -1,0 +1,345 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { TranslateModule } from '@ngx-translate/core';
+import { SeasonDownloadCoordinator } from '@iptvnator/portal/shared/data-access';
+import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
+import { DownloadsService, type DownloadItem } from '@iptvnator/services';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { EpisodeItemComponent } from './episode-item.component';
+import { openingEpisodeViewMode } from './episode-view-mode';
+import { PHONE_UPRIGHT_MEDIA } from './phone-upright';
+import { SeasonContainerComponent } from './season-container.component';
+import { SeasonDownloadPresenter } from './season-download-presenter';
+
+// A series' episodes on a phone held upright, as its mock-up (Hugo, 7 Dec
+// 2026 at 19:53, #2170: « fait les autres ecrans de telephone »; 21:07, C393
+// b and C394 b): the list only, whatever the device kept; each row with
+// « ⋯ » only, « Marquer comme vu » in that menu; the PC keeps its toggle,
+// its grid and its ✓.
+
+const ROOT = process.cwd();
+const DIR = resolve(ROOT, 'libs/ui/components/src/lib/season-container');
+const { compile } = createRequire(
+    resolve(ROOT, 'node_modules/@angular/build/package.json')
+)('sass') as {
+    compile(
+        path: string,
+        options: { loadPaths: string[]; quietDeps: boolean }
+    ): { css: string };
+};
+
+/** A sheet as Sass compiles it, comments and charset out, one space each. */
+const compiled = (name: string): string =>
+    compile(resolve(DIR, name), {
+        loadPaths: [resolve(ROOT, 'node_modules')],
+        quietDeps: true,
+    })
+        .css.replace(/@charset "UTF-8";/, '')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+const PHONE_MEDIA =
+    '@media (hover: none) and (pointer: coarse) and (max-width: 699px) {';
+
+/**
+ * What lies outside the phone's blocks, by balanced braces: Sass also hoists
+ * a mixin's reduced-motion rule into a block of its own, the phone's query
+ * « and (prefers-reduced-motion: reduce) ».
+ */
+function outsidePhone(css: string): string {
+    const query = PHONE_MEDIA.slice(0, -2);
+    let rest = css;
+    for (let start = rest.indexOf(query); start >= 0;) {
+        let depth = 1;
+        let end = rest.indexOf('{', start) + 1;
+        for (; end < rest.length && depth > 0; end++) {
+            if (rest[end] === '{') depth++;
+            if (rest[end] === '}') depth--;
+        }
+        rest = rest.slice(0, start) + rest.slice(end);
+        start = rest.indexOf(query);
+    }
+    return rest.replace(/\s+/g, ' ').trim();
+}
+
+const episode = (id: string, num: number): XtreamSerieEpisode =>
+    ({
+        id,
+        episode_num: num,
+        title: `Episode ${num}`,
+        container_extension: 'mp4',
+        info: {
+            plot: 'A plot',
+            duration_secs: 1800,
+            movie_image: `https://example.com/${id}.jpg`,
+        },
+        custom_sid: '',
+        added: '',
+        season: 1,
+        direct_source: '',
+    }) as XtreamSerieEpisode;
+
+/** The device answers the phone's query (or not), as the shell's would. */
+function fakeDevice(phone: boolean): typeof window.matchMedia {
+    return ((query: string) => ({
+        matches: phone && query === PHONE_UPRIGHT_MEDIA,
+        media: query,
+        onchange: null,
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+        dispatchEvent: jest.fn(),
+    })) as unknown as typeof window.matchMedia;
+}
+
+describe('the phone query', () => {
+    it('is the shell’s TOUCH_PHONE_MEDIA, word for word', () => {
+        const shell = readFileSync(
+            resolve(ROOT, 'libs/workspace/shell/util/src/lib/touch-phone.ts'),
+            'utf8'
+        );
+        const match = /TOUCH_PHONE_MEDIA =\s*'([^']+)'/.exec(shell);
+        expect(match?.[1]).toBe(PHONE_UPRIGHT_MEDIA);
+    });
+});
+
+describe('a series’ episodes on a phone held upright', () => {
+    const originalMatchMedia = window.matchMedia;
+
+    async function mount(phone: boolean) {
+        window.matchMedia = fakeDevice(phone);
+        await TestBed.configureTestingModule({
+            imports: [
+                NoopAnimationsModule,
+                SeasonContainerComponent,
+                TranslateModule.forRoot(),
+            ],
+            providers: [
+                {
+                    provide: DownloadsService,
+                    useValue: {
+                        isAvailable: signal(false),
+                        hasAuthoritativeDownloadList: signal(false),
+                        hasLoadedDownloads: signal(false),
+                        downloads: signal<DownloadItem[]>([]),
+                        loadDownloads: jest.fn().mockResolvedValue(undefined),
+                    },
+                },
+                { provide: MatDialog, useValue: { open: jest.fn() } },
+                SeasonDownloadCoordinator,
+                { provide: MatSnackBar, useValue: { open: jest.fn() } },
+            ],
+        }).compileComponents();
+        const fixture = TestBed.createComponent(SeasonContainerComponent);
+        fixture.componentRef.setInput('seasons', {
+            '1': [episode('101', 1), episode('102', 2)],
+        });
+        fixture.componentRef.setInput('seriesId', 20);
+        fixture.componentRef.setInput('playlistId', 'playlist-1');
+        fixture.componentRef.setInput('isLoading', false);
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    beforeEach(() => {
+        // This device once chose the grid.
+        localStorage.setItem('iptvnator_episode_view_mode', 'grid');
+    });
+
+    afterEach(() => {
+        localStorage.removeItem('iptvnator_episode_view_mode');
+        window.matchMedia = originalMatchMedia;
+    });
+
+    it('lists the episodes, without the grid/list toggle, whatever the device kept', async () => {
+        const el = await mount(true);
+
+        expect(el.querySelector('.view-toggle')).toBeNull();
+        expect(el.querySelector('.episodes-grid')).toBeNull();
+        expect(
+            el.querySelectorAll('.episodes-list .episode-list-item')
+        ).toHaveLength(2);
+    });
+
+    it('gives each row « ⋯ » only: no ✓ on the row', async () => {
+        const el = await mount(true);
+
+        expect(
+            el.querySelector('[data-testid="episode-watched-toggle"]')
+        ).toBeNull();
+        expect(
+            el.querySelectorAll('[data-testid="episode-more-button"]')
+        ).toHaveLength(2);
+    });
+
+    it('keeps the PC’s toggle, its saved grid and its ✓', async () => {
+        const el = await mount(false);
+
+        expect(el.querySelector('.view-toggle')).not.toBeNull();
+        expect(el.querySelector('.episodes-grid')).not.toBeNull();
+        expect(
+            el.querySelectorAll('[data-testid="episode-watched-toggle"]')
+        ).toHaveLength(2);
+    });
+});
+
+describe('« Marquer comme vu » in an episode’s « ⋯ »', () => {
+    async function mount(phone: boolean, watched = false) {
+        await TestBed.configureTestingModule({
+            imports: [
+                EpisodeItemComponent,
+                NoopAnimationsModule,
+                TranslateModule.forRoot(),
+            ],
+            providers: [
+                {
+                    provide: SeasonDownloadPresenter,
+                    useValue: {
+                        presentationVisible: () => false,
+                        rowFor: () => null,
+                    },
+                },
+            ],
+        }).compileComponents();
+        const fixture = TestBed.createComponent(EpisodeItemComponent);
+        fixture.componentRef.setInput('episode', episode('101', 1));
+        fixture.componentRef.setInput('phone', phone);
+        if (watched) {
+            fixture.componentRef.setInput('position', {
+                contentXtreamId: 101,
+                contentType: 'episode',
+                positionSeconds: 1800,
+                durationSeconds: 1800,
+            });
+        }
+        fixture.detectChanges();
+        const toggled = jest.fn();
+        fixture.componentInstance.watchedToggled.subscribe(toggled);
+        const more = fixture.nativeElement.querySelector(
+            '[data-testid="episode-more-button"]'
+        ) as HTMLButtonElement;
+        more.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        return { fixture, toggled };
+    }
+
+    const menuItem = () =>
+        document.querySelector(
+            '[data-testid="episode-menu-watched"]'
+        ) as HTMLButtonElement | null;
+
+    afterEach(() => {
+        document
+            .querySelectorAll('.cdk-overlay-container')
+            .forEach((overlay) => (overlay.innerHTML = ''));
+    });
+
+    it('on a phone, marks the episode watched from the menu, without playing', async () => {
+        const { fixture, toggled } = await mount(true);
+        const played = jest.fn();
+        fixture.componentInstance.played.subscribe(played);
+
+        expect(menuItem()?.textContent).toContain('XTREAM.MARK_WATCHED');
+        menuItem()?.click();
+
+        expect(toggled).toHaveBeenCalledTimes(1);
+        expect(played).not.toHaveBeenCalled();
+    });
+
+    it('on a phone, says « non vu » for a watched episode', async () => {
+        await mount(true, true);
+
+        expect(menuItem()?.textContent).toContain('XTREAM.MARK_UNWATCHED');
+    });
+
+    it('on the PC, the menu has no such line: the ✓ stays on the row', async () => {
+        const { fixture } = await mount(false);
+
+        expect(menuItem()).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-testid="episode-watched-toggle"]'
+            )
+        ).not.toBeNull();
+    });
+});
+
+describe('the phone’s sheet of an episode’s row', () => {
+    const phoneCss = compiled('episode-item.phone.scss');
+    const pcCss = compiled('episode-item.component.scss');
+
+    it('loads after the PC’s sheet', () => {
+        const source = readFileSync(
+            resolve(DIR, 'episode-item.component.ts'),
+            'utf8'
+        );
+        expect(source).toContain(
+            "styleUrls: ['./episode-item.component.scss', './episode-item.phone.scss']"
+        );
+    });
+
+    it('lays a row out as the mock-up, inside the phone’s query only', () => {
+        expect(phoneCss).toContain(PHONE_MEDIA);
+        expect(outsidePhone(phoneCss)).toBe('');
+        expect(phoneCss).toContain(
+            'grid-template-areas: "thumb title title actions" "thumb date time actions" "desc desc desc desc"'
+        );
+        expect(phoneCss).toContain('display: contents;');
+        expect(phoneCss).toContain('width: 128px; height: 72px;');
+        expect(phoneCss).toContain('-webkit-line-clamp: 2;');
+        expect(phoneCss).toMatch(/content: "·";/);
+    });
+
+    it('leaves bare rows and the PC’s sheet as they were', () => {
+        expect(phoneCss).not.toMatch(/:host\(\.episode-list-item\) \{/);
+        expect(phoneCss).toContain(
+            ':host(.episode-list-item:not(.episode-item--bare)) {'
+        );
+        expect(pcCss).not.toContain('pointer: coarse) and (max-width: 699px)');
+        expect(pcCss).toContain(
+            'grid-template-columns: 148px minmax(0, 1fr) 96px 58px auto;'
+        );
+    });
+});
+
+describe('the episodes’ placeholders on a phone held upright', () => {
+    const originalMatchMedia = window.matchMedia;
+
+    afterEach(() => {
+        window.matchMedia = originalMatchMedia;
+        localStorage.clear();
+    });
+
+    it('open as a list on a phone, even with the grid kept', () => {
+        localStorage.setItem('iptvnator_episode_view_mode', 'grid');
+        window.matchMedia = fakeDevice(true);
+        expect(openingEpisodeViewMode()).toBe('list');
+    });
+
+    it('open as the kept grid on the PC', () => {
+        localStorage.setItem('iptvnator_episode_view_mode', 'grid');
+        window.matchMedia = fakeDevice(false);
+        expect(openingEpisodeViewMode()).toBe('grid');
+    });
+
+    it('take the phone’s row form inside its query, the PC’s as before', () => {
+        const css = compiled('episode-skeleton.component.scss');
+        expect(css).toContain(PHONE_MEDIA);
+        expect(css).toContain(
+            'grid-template-areas: "thumb main actions" "desc desc desc";'
+        );
+        expect(css).toContain('width: 128px; height: 72px;');
+        const pc = outsidePhone(css);
+        expect(pc).not.toContain('thumb main actions');
+        expect(pc).toContain('grid-template-columns: 148px minmax(0, 1fr);');
+        expect(pc).toContain('grid-template-columns: 96px minmax(0, 1fr);');
+    });
+});

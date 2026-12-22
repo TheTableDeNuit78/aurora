@@ -55,6 +55,7 @@ describe('DashboardHeroComponent', () => {
     let reducedMotion: boolean;
     let decode: jest.Mock<Promise<void>, [string]>;
     let toggleFavorite: jest.Mock;
+    let markImageFailed: jest.Mock<void, [string]>;
     /** The wall clock the rotation guard reads. */
     let now: number;
     /** The startup intro over the page, when a test plays one. */
@@ -105,11 +106,14 @@ describe('DashboardHeroComponent', () => {
     };
 
     function render(): void {
-        window.matchMedia = jest.fn().mockReturnValue({
-            matches: reducedMotion,
+        // Per query: reduced motion only — never the phone held upright,
+        // whose cards (`lib-dashboard-hero-phone`) have their own spec.
+        window.matchMedia = jest.fn((media: string) => ({
+            matches:
+                media === '(prefers-reduced-motion: reduce)' && reducedMotion,
             addEventListener: jest.fn(),
             removeEventListener: jest.fn(),
-        });
+        })) as unknown as typeof window.matchMedia;
         TestBed.configureTestingModule({
             imports: [DashboardHeroComponent, TranslateModule.forRoot()],
             providers: [
@@ -127,8 +131,9 @@ describe('DashboardHeroComponent', () => {
                         useValue: {
                             slides,
                             loading: signal(false),
-                            markImageFailed: jest.fn(),
+                            markImageFailed,
                             toggleFavorite,
+                            secondImages: signal(new Map<string, string>()),
                         },
                     },
                 ],
@@ -144,6 +149,7 @@ describe('DashboardHeroComponent', () => {
         reducedMotion = false;
         decode = jest.fn<Promise<void>, [string]>(() => Promise.resolve());
         toggleFavorite = jest.fn().mockResolvedValue(true);
+        markImageFailed = jest.fn<void, [string]>();
         slides = signal([
             slide('a', 'First'),
             slide('b', 'Second'),
@@ -246,14 +252,15 @@ describe('DashboardHeroComponent', () => {
         expect(activeTitle()).toBe('Third');
     });
 
-    // As the CDK's InputModalityDetector: Alt, Control, Meta, Shift alone
-    // are not a keyboard user moving the focus.
+    // A modifier key alone (MODIFIER_KEYS: the CDK InputModalityDetector's
+    // own, AltGraph and OS) is not a keyboard user moving the focus.
     it('does not take a modifier key alone for keyboard navigation', () => {
         render();
         const section = host().querySelector(
             '[data-test-id=dashboard-hero]'
         ) as HTMLElement;
-        for (const key of ['Alt', 'Control', 'Meta', 'Shift', 'AltGraph']) {
+        const keys = ['Alt', 'Control', 'Meta', 'Shift', 'AltGraph', 'OS'];
+        for (const key of keys) {
             document.dispatchEvent(new Event('pointerdown'));
             document.dispatchEvent(new KeyboardEvent('keydown', { key }));
             section.dispatchEvent(new FocusEvent('focusin'));
@@ -1264,6 +1271,46 @@ describe('DashboardHeroComponent', () => {
         ).toBe(true);
         finishActiveDot();
         expect(activeTitle()).toBe('Wide backdrop');
+    });
+
+    // The hero's thumbnails drew TMDB's 2880- to 3840-px originals at 116 px
+    // at most (`notes/fenetre-5-travail/s2-14/sonde-2.json`, 29 Nov 2026).
+    it("asks TMDB for a wide thumbnail's small rendition, a poster and the backdrop kept whole, the picture reported once it fails too", () => {
+        slides.set([
+            {
+                ...slide('wide', 'Wide backdrop'),
+                backdropUrl: 'https://image.tmdb.org/t/p/original/abc.jpg',
+                backdropSource: 'backdrop',
+                hasBackdrop: true,
+            },
+            {
+                ...slide('poster', 'Poster only'),
+                backdropUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg',
+                backdropSource: 'poster',
+            },
+        ]);
+        render();
+
+        expect(
+            dots()[0].querySelector('.hero__vignette img')?.getAttribute('src')
+        ).toBe('https://image.tmdb.org/t/p/w300/abc.jpg');
+        expect(
+            dots()[1].querySelector('.hero__vignette img')?.getAttribute('src')
+        ).toBe('https://image.tmdb.org/t/p/w500/poster.jpg');
+        expect(
+            host()
+                .querySelector('img.hero__backdrop-image')
+                ?.getAttribute('src')
+        ).toBe('https://image.tmdb.org/t/p/original/abc.jpg');
+        const vignette = dots()[0].querySelector('.hero__vignette img');
+        vignette?.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(markImageFailed).not.toHaveBeenCalled();
+        vignette?.dispatchEvent(new Event('error'));
+        expect(markImageFailed).toHaveBeenCalledWith(
+            'https://image.tmdb.org/t/p/original/abc.jpg'
+        );
+        expect(markImageFailed).toHaveBeenCalledTimes(1);
     });
 
     it('shades the text over a picture, not over a poster wash', () => {

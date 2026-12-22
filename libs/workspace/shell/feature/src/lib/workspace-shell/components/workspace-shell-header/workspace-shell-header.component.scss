@@ -271,7 +271,9 @@
     border-color: color-mix(in srgb, #8f74ff 45%, transparent);
 }
 
-.search-loupe {
+// The field's magnifier is a drawing under the folded field: the click goes
+// through to it. (A phone's may be a button of its own, below.)
+.search-field .search-loupe {
     pointer-events: none;
 }
 
@@ -369,5 +371,197 @@
     // own toggle.
     .header-sidebar-toggle {
         display: none;
+    }
+}
+
+// A phone held upright, the phone's mock-ups (Hugo, 7 Dec 2026 at 19:53,
+// #2170): no second line — the header's items join the bar's one line
+// (`display: contents`, ordered there), as 40px rounds. The search folds
+// back into its magnifier, as on the PC, and opens across the bar while in
+// use; Back is a round at the left end (the bar hides « Aurora » then), the
+// history one included: the drawer toggle has its own round beside it.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    :host,
+    .workspace-header {
+        display: contents;
+    }
+
+    .bar-round,
+    .context-drawer-toggle {
+        width: 40px;
+        height: 40px;
+        border: 1px solid #2a2a36;
+        background: #16161f;
+
+        mat-icon {
+            width: 20px;
+            height: 20px;
+            font-size: 20px;
+            line-height: 20px;
+        }
+    }
+
+    .header-back,
+    .header-back--yields {
+        order: -1;
+        display: inline-flex;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        margin-right: auto;
+        padding: 0;
+        border-color: #2a2a36;
+        border-radius: 50%;
+        background: #16161f;
+        color: #f1f1f5;
+
+        .header-back__label {
+            display: none;
+        }
+
+        mat-icon {
+            width: 20px;
+            height: 20px;
+            font-size: 20px;
+            line-height: 20px;
+        }
+    }
+
+    // A titled screen (T-ENTETE, 2nd step): « ‹ Favoris », the name taking
+    // the line after Back, as `appareils.css` draws `.entete-titre` (18px,
+    // 700, cut with an ellipsis; 12px from Back, the bar's 8px gap and 4).
+    .header-title {
+        order: -1;
+        display: block;
+        flex: 1 1 0;
+        min-width: 0;
+        margin: 0 0 0 4px;
+        overflow: hidden;
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: var(--app-heading-color, #f1f1f5);
+    }
+
+    // That screen's own button at the bar's right end (« Tout vider »,
+    // `historique.html:51`): `.bouton.petit` — 36px, 0 14px, 14px bold,
+    // corners of 14px — and `.danger`'s ink and frame (`appareils.css:412-432`).
+    .header-phone-action {
+        order: -1;
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 8px;
+        height: 36px;
+        padding: 0 14px;
+        border: 1px solid #2a2a36;
+        border-radius: 14px;
+        background: #1f1f2a;
+        color: #f1f1f5;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+
+        mat-icon {
+            width: 20px;
+            height: 20px;
+            font-size: 20px;
+            line-height: 20px;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--bar-focus, var(--app-focus-ring));
+            outline-offset: 2px;
+        }
+    }
+
+    .header-phone-action--danger {
+        border-color: rgba(255, 90, 106, 0.4);
+        color: #ff5a6a;
+    }
+
+    // Static, so the open field is laid across the bar (its positioned box).
+    // Its own width, not the narrow window's `flex: 1 1 0` (≤640px above):
+    // grown across the bar, it drew the magnifier just after « Aurora »,
+    // where the mock-up has it at the right, before ☆ and ⚙
+    // (3R-TEL-LOUPE-DROITE, `accueil.html:23-27`).
+    .search-field {
+        position: static;
+        order: 1;
+        flex: none;
+        min-width: 0;
+    }
+
+    .search-loupe {
+        display: inline-flex;
+    }
+
+    // The magnifier that opens the search page: the field's place, after
+    // « Aurora » and its auto margin, before the rail's rounds (order 2).
+    .search-loupe--page {
+        order: 1;
+    }
+
+    // Folded: over the magnifier, transparent (40px + the bar's 8px gap).
+    .search-field .search-box {
+        flex: none;
+        width: 40px;
+        height: 40px;
+        margin-right: -48px;
+        padding: 0;
+        border-width: 0;
+        opacity: 0;
+
+        .command-trigger {
+            display: none;
+        }
+    }
+
+    .search-field:focus-within .search-box,
+    .search-field.is-open .search-box {
+        position: absolute;
+        top: 8px;
+        right: 16px;
+        left: 16px;
+        z-index: 3;
+        width: auto;
+        margin-right: 0;
+        padding: 0 12px;
+        border-width: 1px;
+        opacity: 1;
+
+        .command-trigger {
+            display: inline-flex;
+        }
+    }
+
+    // The search page: it has no field of its own and takes its query from
+    // this one, so the field lies open in the bar, after Back, focused or
+    // not — its palette button inside, the magnifier gone.
+    .search-field.search-field--screen {
+        flex: 1 1 0;
+
+        .search-box {
+            position: static;
+            flex: 1 1 0;
+            width: auto;
+            height: 40px;
+            margin-right: 0;
+            padding: 0 12px;
+            border-width: 1px;
+            opacity: 1;
+
+            .command-trigger {
+                display: inline-flex;
+            }
+        }
+
+        .search-loupe {
+            display: none;
+        }
     }
 }

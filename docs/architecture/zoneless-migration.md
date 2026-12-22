@@ -61,7 +61,8 @@ must be ticked here.
 ## Eager components
 
 65 production files, 66 components (`epg-progress-panel.component.ts` holds
-two); two have since been deleted (the old Sources row and its health dot). Tick an entry by deleting `changeDetection: ChangeDetectionStrategy.Eager`
+two); four have since been deleted (the old Sources row and its health dot,
+then the ArtPlayer and Video.js players, C318 c). Tick an entry by deleting `changeDetection: ChangeDetectionStrategy.Eager`
 (or setting OnPush) once its template state is signals, signal inputs or
 explicitly marked. The guard spec compares the unticked entries with the
 files whose component metadata still sets
@@ -87,7 +88,7 @@ picker), so each marks itself on the form's `events` through
 - [x] `apps/web/src/app/settings/settings-tmdb-section.component.ts`
 - [x] `apps/web/src/app/settings/settings-unsaved-changes-dialog.component.ts`
 
-### libs/ui (19 files, 20 components)
+### libs/ui (17 files, 18 components)
 
 - [x] `libs/ui/components/src/lib/confirm-dialog/confirm-dialog.component.ts`
 - [x] `libs/ui/components/src/lib/content-hero/content-hero.component.ts`
@@ -101,15 +102,13 @@ picker), so each marks itself on the form's `events` through
 - [x] `libs/ui/epg/src/lib/epg-progress-panel/epg-progress-panel.component.ts` (idle audit root; also `EpgTrustConfirmDialogComponent`)
 - [x] `libs/ui/epg/src/lib/epg-source-status/epg-source-status.component.ts`
 - [x] `libs/ui/remote-control/src/lib/remote-control/remote-control.component.ts` (`apps/remote-control-web` only)
-- [x] `libs/ui/playback/src/lib/art-player/art-player.component.ts`
 - [x] `libs/ui/playback/src/lib/external-player-info-dialog/external-player-info-dialog.component.ts`
 - [x] `libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts`
 - [x] `libs/ui/playback/src/lib/video-player/sidebar/sidebar.component.ts`
-- [x] `libs/ui/playback/src/lib/vjs-player/vjs-player.component.ts`
 - [x] `libs/ui/playback/src/lib/vod-details/vod-details.component.ts`
 - [x] `libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts`
 
-`libs/ui/playback` (8) goes with the playback PR, not the `libs/ui` one.
+`libs/ui/playback` (5) goes with the playback PR, not the `libs/ui` one.
 
 ### apps/remote-control-web (1)
 
@@ -188,10 +187,10 @@ spec case that asserted `runOutsideAngular` went with it.
 - [x] `apps/web/src/app/settings/settings-unload-guard.service.ts`: two
   `zone.run` calls around the window-close dialog (IPC
   `onWindowCloseRequested` and `beforeunload`).
-- [x] `libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-session-controller.ts`:
-  `runOutsideAngular(() => setInterval(...))` for the position poll;
-  `embedded-mpv-session-controller.position.spec.ts` asserts the call and
-  changes with it.
+- [x] The embedded MPV session controller's position poll
+  (`runOutsideAngular(() => setInterval(...))`, asserted by its position
+  spec); the controller and its spec later left the app with that player
+  (C318 c, 3 Dec 2026).
 - [x] `libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts`:
   18 `ngZone.run(() => signal.set(...))` calls, all redundant around signal
   writes.
@@ -206,8 +205,8 @@ spec case that asserted `runOutsideAngular` went with it.
 ## Checked and signal-safe
 
 No change needed; recorded so the flag PR knows where to look if a journey
-regresses. Embedded MPV and external players are the riskiest paths because
-their events arrive over IPC.
+regresses. External players (and, until it left the app, the embedded MPV)
+are the riskiest paths because their events arrive over IPC.
 
 - **IPC listeners** (17 registrations when this audit ran): app update status,
   external player sessions, window close and window state, player errors,
@@ -216,7 +215,8 @@ their events arrive over IPC.
   playback position updates, channel change and remote-control commands. All
   write signals, signal stores or NgRx, or have no UI state. The recordings
   listener the audit also counted left the app with recordings (C125,
-  30 Nov 2026).
+  30 Nov 2026), and the embedded MPV session listener with that player
+  (C318 c, 3 Dec 2026).
 - **Player libraries** (video.js, mpegts.js, hls.js, artplayer, shaka, native
   `<video>`): callbacks bump signals in the control adapters or emit outputs
   whose parent handlers write signals.

@@ -2,8 +2,9 @@
 
 This document is the canonical reference for IPTVnator's additive,
 engine-agnostic player-controls contract and shared default controls.
-Embedded MPV rendering and native-view bounds behavior remain documented in
-[embedded-mpv-native.md](./embedded-mpv-native.md).
+The embedded MPV player, its native view and its doc left the app (C318 c,
+3 Dec 2026: HTML5 is the only engine); paragraphs below that still describe
+Embedded MPV are history.
 
 ## Current status
 
@@ -266,8 +267,8 @@ import Video.js, hls.js, ArtPlayer, libmpv, Electron IPC, or native-view types.
 
 - `togglePlay`
 - `seekTo` / `seekBy` — `seekBy` is a relative command; Embedded MPV forwards
-  the delta to mpv itself instead of adding it to the snapshot position (see
-  `embedded-mpv-native.md`, "Resume And Track Handling")
+  the delta to mpv itself instead of adding it to the snapshot position (that
+  engine and its doc left the app: C318 c)
 - `setVolume`
 - `setAudioTrack` / `setSubtitleTrack`
 - `addExternalSubtitleFile` / `setSubtitleDelay` / `setSubtitleStyle`
@@ -510,15 +511,17 @@ watched, "Up next · in 7 min" and the title. The host supplies the item
 through the optional `upNext` input (`PlayerUpNextItem { label, title,
 thumbnailUrl, progressPercent, showCountdown? }`); `ControlsUpNext` decides when it shows —
 `seriesNavigation` capability, a finite duration, not live, not `ended`,
-controls shown, settings panel closed, not dismissed — and when. The lead adapts to the
-episode: `upNextThresholdSeconds` is 4% of the duration clamped to
-40 s … 3 min (about 50 s for a 22-minute episode, 2.4 min for an hour). When
+controls shown, settings panel closed, not dismissed — and when: in the
+last `UP_NEXT_LEAD_SECONDS` (30 s), whatever the episode's length. When
 `timelineSegments` carry a closing-credits chapter in the last third
 (`creditsStartSeconds`: "Credits", "Outro", "Ending", an anime `ED`, and a
 few localized names), the card appears when it starts instead, at most
 5 min before the end. Embedded MPV under the frame-copy engine supplies
 file chapters (see the chapter producer above); every other engine, and a
-file without a credits chapter, uses the adaptive lead. The countdown shows
+file without a credits chapter, uses the 30 s lead. On a phone (a touch
+screen that cannot hover, `touch-phone.ts`, in portrait as in landscape)
+the card is a one-line "Next episode · 30 s" pill with its close button,
+without still or title, in the same corner; it never collapses. The countdown shows
 whole minutes and switches to seconds in the last minute. It appears only when
 series autoplay is enabled and the next episode is in the current season.
 A still that fails to load falls back to the label tile. A click emits
@@ -694,8 +697,8 @@ Per engine:
   clear their previous values; zero dimensions are unknown. This reaches the
   user under the **frame-copy engine only** — that
   is the one engine that mounts `app-player-controls`; the native-view dock has
-  no info affordance, though its backends plumb the properties for parity. See
-  [embedded-mpv-native.md](./embedded-mpv-native.md#stream-stats-properties).
+  no info affordance, though its backends plumb the properties for parity.
+  Both engines left the app with their doc (C318 c).
 
 ### Scrims
 
@@ -1725,8 +1728,8 @@ not the shipped architecture. The shared-controls integration does not add
 transparency changes, backdrop holes, native fullscreen IPC, native-view
 attachment APIs, or bounds-tick machinery.
 
-See [embedded-mpv-native.md](./embedded-mpv-native.md) for the authoritative
-renderer, bounds, and platform details.
+The embedded MPV renderer, bounds and platform details left the app with the
+player and its doc (C318 c).
 
 ## Follow-up integrations
 

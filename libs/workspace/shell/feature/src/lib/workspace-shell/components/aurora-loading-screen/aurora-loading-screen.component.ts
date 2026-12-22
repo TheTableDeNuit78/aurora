@@ -13,6 +13,7 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { WorkspaceModalCoverService } from '@iptvnator/workspace/shell/util';
 import {
     AURORA_LOADING_SCREEN_SLOW_AFTER_MS,
+    auroraLoadingHeadServer,
     auroraLoadingServerLabel,
     buildAuroraLoadingJournal,
     type AuroraLoadingStep,
@@ -84,6 +85,10 @@ export class AuroraLoadingScreenComponent {
     });
     protected readonly server = computed(() =>
         auroraLoadingServerLabel(this.xtreamStore.currentPlaylist()?.serverUrl)
+    );
+    /** The head's server: not when the name already says it. */
+    protected readonly headServer = computed(() =>
+        auroraLoadingHeadServer(this.account(), this.server())
     );
     protected readonly phase = this.xtreamImport.xtreamImportPhaseLabel;
     protected readonly canCancel = this.xtreamImport.canCancelXtreamImport;

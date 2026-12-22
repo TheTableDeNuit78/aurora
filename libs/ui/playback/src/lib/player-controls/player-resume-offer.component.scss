@@ -3,7 +3,7 @@
 // (`--border-strong` #3a3a47, `--r-md` 14px, `--shadow-2`, `--motion` 220ms).
 // The old one sat at 24 px from the left and 96 px from the bottom, above its
 // bar; ours keeps that place against our dock: on its left edge (32 px, 14 px
-// compact) and at the height of « Passer le générique » on the other side.
+// compact), 136 px from the bottom.
 :host {
     position: absolute;
     left: 32px;

@@ -1,8 +1,10 @@
 import {
-    AURORA_MUTED_CAP,
-    AURORA_MUTED_KINDS,
     AURORA_MUTED_PREFIX,
     HOSTED_MIRROR_HEADER,
+} from '@iptvnator/shared/interfaces';
+import {
+    AURORA_MUTED_CAP,
+    AURORA_MUTED_KINDS,
     auroraMutedKey,
     auroraMutedPass,
     parseAuroraMutedList,
@@ -10,7 +12,7 @@ import {
     type AuroraMutedLists,
     type AuroraMutedMemory,
     type AuroraMutedState,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/aurora-sync';
 
 /**
  * C246 a: the ⚠ titles of the PC's accounts, with its own server — where the

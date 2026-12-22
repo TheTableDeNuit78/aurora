@@ -1,5 +1,7 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { TvCastService } from '@iptvnator/services';
 import {
     ContentHeroComponent,
     type DetailActionButtonComponent,
@@ -12,6 +14,7 @@ import {
 import { SerialDetailsComponent } from './serial-details.component';
 import { SerialDetailsMenuService } from './serial-details-menu.service';
 import { SerialDetailsPlaybackService } from './serial-details-playback.service';
+import { SerialDetailsTvCastService } from './serial-details-tv-cast.service';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { OpenedSheetsService } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
@@ -123,6 +126,23 @@ describe('SerialDetailsComponent', () => {
         const rail = fixture.debugElement.query(By.css('app-similar-rail'));
         expect(rail).not.toBeNull();
         expect(rail.componentInstance.title()).toBe('XTREAM.SIMILAR_SERIES');
+    });
+
+    // C204 d (C312 b; Hugo, C260 1: « son choix gardé, la carte et la fiche
+    // suivent »): « Corriger la correspondance TMDB » keeps the choice under
+    // the series' list name, the key of every copy's.
+    it('gives the TMDB correction its list name', async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const name = fixture.componentInstance.selectedItem()?.info.name;
+        expect(name).toEqual(expect.stringMatching(/\S/));
+        expect(fixture.componentInstance.tmdbMatch()?.identity).toEqual({
+            provider: 'xtream',
+            playlistId: 'xtream-1',
+            mediaType: 'tv',
+            itemId: '103',
+            title: name,
+        });
     });
 
     it('initializes series metadata and renders the season container', async () => {
@@ -433,6 +453,73 @@ describe('SerialDetailsComponent', () => {
         );
     });
 
+    // Hugo, 1 Dec. 2026 at 14:08: « je peux pas caste la serie je n'ai pas
+    // le bouton » ; 14:09: « Faudrzit mettre le bouton sur le lecteur ».
+    it('« Sur la télé » beside « Lire » sends the episode « Lire » plays, the player’s sends the one playing — and neither shows without a TV', async () => {
+        isEmbeddedPlayer.mockReturnValue(true);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        // No TV in this build (the web page): no button.
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-testid="series-send-to-tv"]'
+            )
+        ).toBeNull();
+
+        // Leaving the sheet empties the store's item: a fresh one, as in beforeEach.
+        fixture.destroy();
+        TestBed.resetTestingModule();
+        resetSerialDetailsStubs(stubs);
+        isEmbeddedPlayer.mockReturnValue(true);
+        await configureSerialDetailsTestBed(stubs, [
+            {
+                provide: TvCastService,
+                useValue: {
+                    available: true,
+                    busy: signal(false),
+                    sendToTv: jest.fn(async () => true),
+                },
+            },
+        ]);
+        fixture = TestBed.createComponent(SerialDetailsComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const cast = jest
+            .spyOn(
+                fixture.debugElement.injector.get(SerialDetailsTvCastService),
+                'castEpisode'
+            )
+            .mockResolvedValue(true);
+
+        const button: HTMLButtonElement | null =
+            fixture.nativeElement.querySelector(
+                '[data-testid="series-send-to-tv"]'
+            );
+        expect(button).not.toBeNull();
+        button?.click();
+        expect(cast).toHaveBeenCalledTimes(1);
+        expect(cast).toHaveBeenLastCalledWith(
+            expect.objectContaining({ id: '1001' })
+        );
+
+        // In the player: the episode playing, not « Lire »'s.
+        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
+            {}) as Record<string, Array<{ id: string }>>;
+        fixture.componentInstance.playEpisode(episodes['1'][1] as never);
+        fixture.detectChanges();
+        const player = fixture.debugElement.query(
+            By.directive(StubPortalInlinePlayerComponent)
+        ).componentInstance as StubPortalInlinePlayerComponent;
+        expect(player.castAvailable()).toBe(true);
+        player.castRequested.emit();
+        expect(cast).toHaveBeenCalledTimes(2);
+        expect(cast).toHaveBeenLastCalledWith(
+            expect.objectContaining({ id: '1002' })
+        );
+    });
+
     it('resumes quick start from the stored episode position', async () => {
         getSeriesPlaybackPositions.mockResolvedValue([
             {
@@ -467,6 +554,7 @@ describe('SerialDetailsComponent', () => {
         expect(openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 startTime: 42,
+                knownDurationSeconds: 120,
                 contentInfo: expect.objectContaining({
                     contentXtreamId: 1001,
                 }),
@@ -501,6 +589,7 @@ describe('SerialDetailsComponent', () => {
         expect(openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 startTime: 0,
+                knownDurationSeconds: 120,
                 contentInfo: expect.objectContaining({
                     contentXtreamId: 1001,
                 }),
@@ -600,6 +689,7 @@ describe('SerialDetailsComponent', () => {
             expect.objectContaining({
                 streamUrl: 'http://xtream.example/series/2001.mp4',
                 startTime: 84,
+                knownDurationSeconds: 1200,
                 contentInfo: expect.objectContaining({
                     contentXtreamId: 2001,
                     seriesXtreamId: 103,
@@ -671,6 +761,7 @@ describe('SerialDetailsComponent', () => {
         expect(openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 startTime: 42,
+                knownDurationSeconds: 120,
                 contentInfo: expect.objectContaining({
                     contentXtreamId: 1001,
                 }),

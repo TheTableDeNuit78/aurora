@@ -6,6 +6,7 @@ import { TmdbCacheService } from './tmdb-cache.service';
 import { TmdbIdResolverService } from './tmdb-id-resolver.service';
 import { TmdbRuntimeService } from './tmdb-runtime.service';
 import { TmdbPersonService } from './tmdb-person.service';
+import { tellTmdbSheetName } from './tmdb-sheet-names';
 import { TmdbTrendingService } from './tmdb-trending.service';
 import {
     TmdbEpisode,
@@ -42,7 +43,34 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
             )
             .catch(() => null);
     }
+    /**
+     * C419 A: a sheet's page, read in the app's language, is told to the
+     * cards' pass with the sheet's list name (`tellTmdbSheetName`).
+     */
     override async enrichMovie(
+        query: TmdbSelectionQuery
+    ): Promise<TmdbMovieDetails | null> {
+        const language = this.language();
+        const details = await this.movieDetails(query);
+        tellTmdbSheetName(
+            'movie',
+            query.matchIdentity?.title,
+            details,
+            language
+        );
+        return details;
+    }
+
+    override async enrichTv(
+        query: TmdbSelectionQuery
+    ): Promise<TmdbTvDetails | null> {
+        const language = this.language();
+        const details = await this.tvDetails(query);
+        tellTmdbSheetName('tv', query.matchIdentity?.title, details, language);
+        return details;
+    }
+
+    private async movieDetails(
         query: TmdbSelectionQuery
     ): Promise<TmdbMovieDetails | null> {
         if (!this.isEnabled()) return null;
@@ -57,7 +85,7 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
         ) as Promise<TmdbMovieDetails | null>;
     }
 
-    override async enrichTv(
+    private async tvDetails(
         query: TmdbSelectionQuery
     ): Promise<TmdbTvDetails | null> {
         if (!this.isEnabled()) return null;

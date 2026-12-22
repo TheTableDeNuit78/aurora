@@ -110,7 +110,7 @@ export function filterLibraryKind(
  * 2026 at 20:48: « c'est la bibliothèque qu'on supprime […] garder les options
  * qui nous servira pour l'écran de téléchargement »): the Library page is
  * gone, what it offered is here — the size and the file count of the
- * validated mock-up (`notes/maquettes-validees/bibliotheque.html`, Idée 4),
+ * mock-up (`notes/maquettes-validees/telechargements.html#disque-affiches`),
  * its title filter, its pills, « Affiches / Liste », « Rescanner ». The
  * posters underneath are IPTVnator's library, the same actions and the same
  * dialogs.

@@ -60,23 +60,17 @@ nightly builds, see [Installation](docs/installation.md).
 [Keyboard shortcuts](docs/keyboard-shortcuts.md) ·
 [All screenshots](docs/screenshots.md)
 
-## Self-hosted PWA
+## Phones and browsers
 
-Run the browser app and its backend together with Docker:
-
-```bash
-docker compose -f docker/docker-compose.yml up --build -d
-```
-
-Open <http://localhost:4333>. No separate backend container is needed. You can
-also [run a server from the desktop app](docker/README.md#run-the-server-from-the-desktop-app).
+The desktop app can [run a server](docs/server.md#run-the-server-from-the-desktop-app)
+that opens the browser app (PWA) on a phone, a tablet or another computer.
 Connected clients can share sources. Favorites, Recently Viewed and supported
 watch progress each have their own synchronization opt-in.
 
 The PWA does not include M3U XMLTV, Embedded MPV, managed external-player
 launching, the download manager or Electron remote-control features.
-See [Docker setup and client connections](docker/README.md) for configuration,
-reverse proxies, playback troubleshooting and platform limits.
+See [the server reference](docs/server.md) for client connections, playback
+troubleshooting and platform limits.
 
 ## Smart TV
 

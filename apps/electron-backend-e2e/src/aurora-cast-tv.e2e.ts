@@ -150,9 +150,14 @@ async function createFilmPortal(film: Buffer) {
 
 interface FakeTvLoad {
     contentId: string;
+    contentType: string;
+    /** Where the LOAD asked the TV to start. */
+    currentTime: number;
     title?: string;
     subtitle?: string;
     head: string | null;
+    /** An HLS list's whole length, as the TV read it in the list. */
+    listSeconds: number | null;
     error: string | null;
 }
 
@@ -256,6 +261,17 @@ type FakeTv = Awaited<ReturnType<typeof startFakeTv>>;
 const testid = (scope: Page | Locator, id: string): Locator =>
     scope.locator(`[data-testid="${id}"]`);
 
+/**
+ * « Sur quelle télé ? » always comes, even with one TV on (Hugo, 1 Dec.
+ * 2026 at 15:07): nothing leaves before the TV is picked in it.
+ */
+async function pickTv(page: Page, name = 'Fausse télé'): Promise<void> {
+    const list = testid(page, 'tv-cast-choose');
+    await expect(list).toBeVisible({ timeout: 20_000 });
+    await testid(list, 'tv-cast-device').filter({ hasText: name }).click();
+    await expect(list).toHaveCount(0);
+}
+
 interface SavedPosition {
     id: number;
     at: number;
@@ -286,6 +302,12 @@ async function lastLoad(tv: FakeTv) {
     return {
         count: state.loads.length,
         relay: load?.contentId.includes('/audio-relay/') ?? false,
+        // The whole film as an HLS list: its length, native seeks (C275 b).
+        hls: load?.contentType === 'application/x-mpegURL',
+        seconds:
+            load?.listSeconds === null || load?.listSeconds === undefined
+                ? null
+                : Math.round(load.listSeconds),
         head: load?.head ?? null,
         playerState: state.playerState,
     };
@@ -354,15 +376,19 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
             await expect(title).not.toBeEmpty({ timeout: 20_000 });
             const filmTitle = ((await title.textContent()) ?? '').trim();
 
-            // One click: the TV gets the film through the relay, as an MP4.
+            // One click: the TV gets the film through the relay, as an HLS list.
             const send = testid(page, 'vod-send-to-tv');
             await expect(send).toBeVisible({ timeout: 20_000 });
             await send.click();
+            // The list of TVs, even with one on (Hugo, 1 Dec. 2026 at 15:07).
+            await pickTv(page);
             await expect
                 .poll(() => lastLoad(tv), { timeout: 60_000 })
                 .toEqual({
                     count: before + 1,
                     relay: true,
+                    hls: true,
+                    seconds: 30,
                     head: 'ftyp',
                     playerState: 'PLAYING',
                 });
@@ -397,16 +423,46 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
 
             // Sent again: it starts where it was left.
             await send.click();
+            await pickTv(page);
             await expect
                 .poll(() => lastLoad(tv), { timeout: 60_000 })
                 .toEqual({
                     count: before + 2,
                     relay: true,
+                    hls: true,
+                    seconds: 30,
                     head: 'ftyp',
                     playerState: 'PLAYING',
                 });
             const second = (await tv.state()).loads.at(-1);
-            expect(second?.contentId).toMatch(/[?&]start=12(&|$)/);
+            // The list holds the whole film: the TV starts at 12 s itself.
+            expect(second?.contentId).toMatch(/\/hls\/index\.m3u8$/);
+            expect(second?.currentTime).toBe(12);
+
+            // The film bar (Hugo, 1 Dec. 2026 at 19:17: « la barre du film et
+            // le mettre où exactement où je veux »), in Chromium itself: → on
+            // it is one jump of a step (12 s sits at 10: 20), a click at its
+            // start another; each a SEEK, nothing loads again.
+            const seek = testid(page, 'tv-cast-seek');
+            await expect(seek).toBeVisible({ timeout: 10_000 });
+            await seek.focus();
+            await page.keyboard.press('ArrowRight');
+            await expect
+                .poll(async () => (await tv.state()).time, { timeout: 10_000 })
+                .toBe(20);
+            await expect(testid(page, 'tv-cast-time')).toContainText('0:20', {
+                timeout: 10_000,
+            });
+            const track = await seek.boundingBox();
+            if (!track) throw new Error('no film bar on screen');
+            await page.mouse.click(track.x + 2, track.y + track.height / 2);
+            await expect
+                .poll(async () => (await tv.state()).time, { timeout: 10_000 })
+                .toBe(0);
+            await expect(testid(page, 'tv-cast-time')).toContainText('0:00', {
+                timeout: 10_000,
+            });
+            expect((await tv.state()).loads.length).toBe(before + 2);
 
             // Played to its end: written at its whole length, so seen.
             await tv.post('/finish');
@@ -456,11 +512,14 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
 
             await testid(firstEpisode, 'episode-more-button').click();
             await testid(page, 'episode-send-to-tv').click();
+            await pickTv(page);
             await expect
                 .poll(() => lastLoad(tv), { timeout: 60_000 })
                 .toEqual({
                     count: before + 1,
                     relay: true,
+                    hls: true,
+                    seconds: 30,
                     head: 'ftyp',
                     playerState: 'PLAYING',
                 });
@@ -476,6 +535,8 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
                 .toEqual({
                     count: before + 2,
                     relay: true,
+                    hls: true,
+                    seconds: 30,
                     head: 'ftyp',
                     playerState: 'PLAYING',
                 });
@@ -505,6 +566,8 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
                 .toEqual({
                     count: before + 3,
                     relay: true,
+                    hls: true,
+                    seconds: 30,
                     head: 'ftyp',
                     playerState: 'PLAYING',
                 });
@@ -552,7 +615,11 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
         const app = await launchElectronApp(dataDir, {
             env: {
                 AURORA_CAST_TEST_DEVICES: JSON.stringify([
-                    { name: 'Fausse télé', host: '127.0.0.1', port: tv.tlsPort },
+                    {
+                        name: 'Fausse télé',
+                        host: '127.0.0.1',
+                        port: tv.tlsPort,
+                    },
                 ]),
             },
         });
@@ -588,11 +655,14 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
             /** One request of the phone, and the PC's answer. */
             const phone = async (tvRequest: Record<string, unknown>) => {
                 const id = `tel-e2e-${++asked}`;
-                const sent = await fetch(`${origin}${AURORA_TV_REQUESTS_PATH}`, {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify({ id, ...tvRequest }),
-                });
+                const sent = await fetch(
+                    `${origin}${AURORA_TV_REQUESTS_PATH}`,
+                    {
+                        method: 'POST',
+                        headers,
+                        body: JSON.stringify({ id, ...tvRequest }),
+                    }
+                );
                 expect(sent.status).toBe(202);
                 let answer: AuroraTvAnswer | null = null;
                 await expect
@@ -622,11 +692,17 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
                 ).status;
 
             // A phone without the access code is refused; nothing reaches the TV.
-            const stranger = await fetch(`${origin}${AURORA_TV_REQUESTS_PATH}`, {
-                method: 'POST',
-                headers: { ...headers, Authorization: 'Bearer wrong' },
-                body: JSON.stringify({ id: 'tel-stranger', kind: 'discover' }),
-            });
+            const stranger = await fetch(
+                `${origin}${AURORA_TV_REQUESTS_PATH}`,
+                {
+                    method: 'POST',
+                    headers: { ...headers, Authorization: 'Bearer wrong' },
+                    body: JSON.stringify({
+                        id: 'tel-stranger',
+                        kind: 'discover',
+                    }),
+                }
+            );
             expect(stranger.status).toBe(401);
             expect(await status()).toBeNull();
 
@@ -635,7 +711,9 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
             expect(found?.kind).toBe('discover');
             const devices =
                 found?.kind === 'discover' ? found.devices : ([] as never[]);
-            expect(devices.map((device) => device.name)).toEqual(['Fausse télé']);
+            expect(devices.map((device) => device.name)).toEqual([
+                'Fausse télé',
+            ]);
 
             // The phone sends a film: the TV gets it through the PC's relay.
             const film = `${portal.origin}/movie/minimal/minimal/1.mp4`;
@@ -645,7 +723,11 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
                     start: {
                         deviceId: devices[0].id,
                         queue: [
-                            { url: film, title: 'Film du téléphone', startSeconds: 0 },
+                            {
+                                url: film,
+                                title: 'Film du téléphone',
+                                startSeconds: 0,
+                            },
                         ],
                     },
                 })
@@ -655,6 +737,8 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
                 .toEqual({
                     count: before + 1,
                     relay: true,
+                    hls: true,
+                    seconds: 30,
                     head: 'ftyp',
                     playerState: 'PLAYING',
                 });
@@ -678,7 +762,9 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
                 .toBe(9);
 
             // « Pause » on the phone pauses the TV.
-            expect(await phone({ kind: 'control', control: { type: 'pause' } })).toEqual({
+            expect(
+                await phone({ kind: 'control', control: { type: 'pause' } })
+            ).toEqual({
                 kind: 'control',
             });
             await expect
@@ -691,7 +777,9 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
                 .toBe('paused');
 
             // « Arrêter » on the phone stops it: the bar goes, on both.
-            expect(await phone({ kind: 'control', control: { type: 'stop' } })).toEqual({
+            expect(
+                await phone({ kind: 'control', control: { type: 'stop' } })
+            ).toEqual({
                 kind: 'control',
             });
             await expect

@@ -6,8 +6,8 @@ import type { ControlsResume } from './controls-resume';
 /**
  * « Reprise à 1:23:45 », « Recommencer depuis le début » and ×, for 10 s
  * when the player resumed a title (C143 a) — the old player's bandeau, low on
- * the left above the dock, where nothing else of the controls stands. Like
- * « Passer le générique », it stays while idle controls fade.
+ * the left above the dock, where nothing else of the controls stands. It
+ * stays while idle controls fade.
  */
 @Component({
     selector: 'app-player-resume-offer',

@@ -96,7 +96,11 @@ it('recovers dead provider IDs, caches confident searches and reuses detail meta
     const metadata = client();
     const query = { tmdbId: 999, title: 'The Matrix (1999)', year: 1999 };
     // No `images` in the mocked details: checked, with no textless backdrop.
-    const enriched = { ...movie, textless_backdrop_path: null };
+    const enriched = {
+        ...movie,
+        textless_backdrop_path: null,
+        textless_backdrop_path_2: null,
+    };
     expect(await metadata.enrichMovie(query)).toEqual(enriched);
     expect(await metadata.enrichMovie(query)).toEqual(enriched);
     expect(requests).toEqual([

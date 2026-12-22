@@ -39,7 +39,6 @@ function createHero(
         playbackDurationSeconds: signal(null),
         hasPlaybackPosition: signal(false),
         isWatched: signal(false),
-        supportsExternalPlayers: () => false,
         playbackStartPending: signal(false),
         isOfflinePrimary: signal(false),
         externalLabel: signal(null),

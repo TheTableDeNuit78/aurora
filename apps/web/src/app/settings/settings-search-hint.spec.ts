@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -66,7 +67,9 @@ function searchService(
         providers: [
             {
                 provide: ServerStorageStatusService,
-                useValue: { isActive: () => false },
+                useValue: {
+                    isActive: signal(false).asReadonly(),
+                } satisfies Pick<ServerStorageStatusService, 'isActive'>,
             },
             {
                 provide: RuntimeCapabilitiesService,
@@ -81,17 +84,43 @@ function searchService(
                     supportsPortalConnectivityGuard: isElectron,
                     supportsManagedExternalPlayers: isElectron,
                     supportsExternalPlayerPathSettings: isElectron,
-                    supportsEmbeddedMpv: false,
-                },
+                } satisfies Pick<
+                    RuntimeCapabilitiesService,
+                    | 'isElectron'
+                    | 'supportsEpgImport'
+                    | 'supportsEpgDataManagement'
+                    | 'supportsEpg'
+                    | 'supportsProviderEpg'
+                    | 'supportsRemoteControl'
+                    | 'supportsStartupWindowMode'
+                    | 'supportsPortalConnectivityGuard'
+                    | 'supportsManagedExternalPlayers'
+                    | 'supportsExternalPlayerPathSettings'
+                >,
             },
             {
                 provide: VodSourceDiscoveryService,
-                useValue: { isAvailable: false },
+                useValue: { isAvailable: false } satisfies Pick<
+                    VodSourceDiscoveryService,
+                    'isAvailable'
+                >,
             },
-            { provide: Router, useValue: { navigate: jest.fn() } },
+            {
+                provide: Router,
+                useValue: {
+                    navigate: jest
+                        .fn<
+                            ReturnType<Router['navigate']>,
+                            Parameters<Router['navigate']>
+                        >()
+                        .mockResolvedValue(true),
+                } satisfies Pick<Router, 'navigate'>,
+            },
             {
                 provide: TranslateService,
-                useValue: { instant: (key: string) => text[key] ?? key },
+                useValue: {
+                    instant: (key: string) => text[key] ?? key,
+                } satisfies Pick<TranslateService, 'instant'>,
             },
         ],
     });

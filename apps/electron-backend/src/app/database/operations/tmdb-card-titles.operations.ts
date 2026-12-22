@@ -6,6 +6,7 @@ import {
     type TmdbCardPosterAnswer,
     type TmdbCardTitleCandidate,
     type TmdbCardTitleVerdict,
+    withoutDirectionMarks,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { frenchContentSql } from '../content-language-filter';
@@ -15,6 +16,17 @@ import {
     normalizeSearchMatchText,
     scoreNormalizedSearchText,
 } from './content-search.util';
+import {
+    matchesWithoutOriginal,
+    searchedNameRows,
+    withItsOriginalSql,
+    writeCardOriginals,
+} from './tmdb-card-originals.operations';
+import {
+    isRecentTitle,
+    RECENT_UNNAMED_TTL_MS,
+    recentTitleSql,
+} from './tmdb-card-titles-recent';
 
 /**
  * C144 a (Hugo, 25 Nov 2026 at 16:01 and 16:22): TMDB's name of each film and
@@ -39,11 +51,20 @@ const MISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
  * learnt the provider's release tag and poster are asked once again at once,
  * not 7 days later; a newer miss keeps its 7 days. Moved on to each matcher
  * change since: S2-17-hq, S2-17-ligature, S2-17-sigle (29 Nov 2026, the last
- * committed at 04:22 UTC; 214 + 10 + ≈ 15 misses of the real catalogue).
+ * committed at 04:22 UTC; 214 + 10 + ≈ 15 misses of the real catalogue), then
+ * 3B-TITRES-TMDB (3 Dec 2026, every poster and the English search: 268 + 871
+ * of the 1 988 misses of the real catalogue, measured that morning), then
+ * 3B-P1P2-RECHERCHE (4 Dec 2026, its code done at 04:28 UTC: the part mark
+ * after the year, « (2019) p1 », left out of the search — 8 misses of the real
+ * catalogue, 6 found without it, measured on 3 Dec), then
+ * 3B-TITRES-TMDB-SOUS-TITRE (7 Dec 2026, its code done at 08:44 UTC: the head
+ * before « : » or a spaced dash (« - », « – », « — »), proven by the
+ * provider's TMDB poster — the 33 misses of the real catalogue the 5th
+ * window measured on 29 Nov 2026).
  * Never later than the build of the first exe that carries the change: a miss
  * that exe wrote before this instant would be asked again and again until it.
  */
-export const CARD_TITLE_MISSES_STALE_BEFORE = '2026-11-29T04:25:00.000Z';
+export const CARD_TITLE_MISSES_STALE_BEFORE = '2026-12-07T08:44:00.000Z';
 /**
  * S2-17: a provider poster taken from TMDB itself parts namesakes, over http
  * or https (`tmdbPosterFile` then reads the file out of it).
@@ -54,6 +75,21 @@ export const FRENCH_NAME_SEARCH_LIMIT = 200;
 
 function mediaTypeOf(type: 'movie' | 'series'): 'movie' | 'tv' {
     return type === 'movie' ? 'movie' : 'tv';
+}
+
+/**
+ * 3B-TITRES-TMDB-INVISIBLE: the names read, without their direction marks —
+ * the base keeps those written before; one made only of them is no name.
+ */
+function namesWithoutMarks(
+    rows: readonly { title: string; name: string }[]
+): Array<[string, string]> {
+    const names: Array<[string, string]> = [];
+    for (const row of rows) {
+        const name = withoutDirectionMarks(row.name);
+        if (name) names.push([row.title, name]);
+    }
+    return names;
 }
 
 /** Every name to wear, as [provider's name, TMDB's]; a film's wins a series'. */
@@ -70,7 +106,7 @@ export async function getTmdbCardTitles(
           AND payload IS NOT NULL
         ORDER BY media_type DESC
     `)) as { title: string; name: string }[];
-    return rows.map((row) => [row.title, row.name]);
+    return namesWithoutMarks(rows);
 }
 
 /**
@@ -80,7 +116,9 @@ export async function getTmdbCardTitles(
  * Séries read it (titles heard in French included). One row per name and type.
  * A match is asked again after 30 days, a miss after 7, as the sheet's — and a
  * miss older than the last matcher change at once. S2-17: with the provider's
- * poster when one of its rows has TMDB's own.
+ * poster when one of its rows has TMDB's own. C419 B: a match of this year or
+ * the last still without a name after 3 days, by its number
+ * (`tmdb-card-titles-recent.ts`).
  */
 export async function getTmdbCardTitleCandidates(
     db: AppDatabase,
@@ -89,6 +127,7 @@ export async function getTmdbCardTitleCandidates(
     now = Date.now()
 ): Promise<TmdbCardTitleCandidate[]> {
     const matchCutoff = new Date(now - MATCH_TTL_MS).toISOString();
+    const recentCutoff = new Date(now - RECENT_UNNAMED_TTL_MS).toISOString();
     const missCutoff = [
         new Date(now - MISS_TTL_MS).toISOString(),
         CARD_TITLE_MISSES_STALE_BEFORE,
@@ -107,19 +146,35 @@ export async function getTmdbCardTitleCandidates(
               WHERE t.media_type = CASE c.type WHEN 'movie' THEN 'movie' ELSE 'tv' END
                 AND t.lookup_key = ${CARD_TITLE_LOOKUP_PREFIX} || c.title
                 AND t.language = ${language}
-                AND t.fetched_at > CASE WHEN t.tmdb_id IS NULL
-                    THEN ${missCutoff} ELSE ${matchCutoff} END
+                AND t.fetched_at > CASE
+                    WHEN t.tmdb_id IS NULL THEN ${missCutoff}
+                    WHEN t.payload IS NULL
+                        AND ${recentTitleSql(sql`c.title`, now)}
+                        THEN ${recentCutoff}
+                    ELSE ${matchCutoff} END
+                ${withItsOriginalSql(sql`c.title`)}
           )
         GROUP BY c.title, c.type
         ORDER BY MAX(c.added) DESC
         LIMIT ${Math.max(0, Math.floor(limit))}
     `)) as { title: string; type: TmdbCardTitleCandidate['type'] }[];
     const posters = await providerPostersOf(db, rows);
+    const known = await matchesWithoutOriginal(
+        db,
+        language,
+        rows,
+        matchCutoff,
+        (title) => isRecentTitle(title, now)
+    );
     return rows.map(({ title, type }) => {
         const providerPoster = posters.get(`${type}|${title}`);
-        return providerPoster
-            ? { title, type, providerPoster }
-            : { title, type };
+        const tmdbId = known.get(`${type}|${title}`);
+        return {
+            title,
+            type,
+            ...(providerPoster ? { providerPoster } : {}),
+            ...(tmdbId === undefined ? {} : { tmdbId }),
+        };
     });
 }
 
@@ -133,7 +188,7 @@ export async function getTmdbCardTitleCandidates(
  * The unary « + » keeps SQLite off the type index, which holds nearly every
  * row, so that it walks the title index instead.
  */
-async function providerPostersOf(
+export async function providerPostersOf(
     db: AppDatabase,
     rows: ReadonlyArray<{ title: string }>
 ): Promise<Map<string, string>> {
@@ -187,8 +242,14 @@ export async function setTmdbCardTitles(
         fetchedAt,
     });
     const values = [
+        // 3B-TITRES-TMDB-INVISIBLE: the name without its direction marks;
+        // one made only of them is none. The poster is written as given.
         ...kept.map((verdict) =>
-            row(verdict, CARD_TITLE_LOOKUP_PREFIX, verdict.name)
+            row(
+                verdict,
+                CARD_TITLE_LOOKUP_PREFIX,
+                withoutDirectionMarks(verdict.name ?? '')
+            )
         ),
         ...kept
             .filter((verdict) => verdict.poster !== undefined)
@@ -213,6 +274,7 @@ export async function setTmdbCardTitles(
                 },
             });
     }
+    await writeCardOriginals(db, language, kept, fetchedAt);
     await readFrenchNamesAgain(db);
     return { success: true, saved: kept.length };
 }
@@ -351,17 +413,12 @@ export async function providerTitlesNamedLike(
     );
 }
 
+/** C320 b: with the matches' original titles (`tmdb-card-originals.operations.ts`). */
 async function readFrenchNames(db: AppDatabase): Promise<FrenchName[]> {
-    const rows = (await db.all(sql`
-        SELECT substr(lookup_key, ${CARD_TITLE_LOOKUP_PREFIX.length + 1}) AS title,
-               payload AS name
-        FROM tmdb_metadata
-        WHERE lookup_key LIKE ${`${CARD_TITLE_LOOKUP_PREFIX}%`}
-          AND payload IS NOT NULL
-    `)) as { title: string; name: string }[];
-    return rows.map((row) => ({
-        title: row.title,
-        folded: normalizeSearchMatchText(row.name),
+    const rows = await searchedNameRows(db);
+    return namesWithoutMarks(rows).map(([title, name]) => ({
+        title,
+        folded: normalizeSearchMatchText(name),
     }));
 }
 

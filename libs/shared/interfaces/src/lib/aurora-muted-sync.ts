@@ -1,3 +1,5 @@
+import { AURORA_MUTED_PREFIX } from './aurora-sync-keys';
+
 /**
  * C246 a (Hugo, 30 Nov 2026 at 20:04: « De 246A »): the ⚠ titles — the films,
  * series and channels that do not answer — are the same on the PC and on the
@@ -10,8 +12,9 @@
  */
 export const AURORA_MUTED_KINDS = ['vod', 'series', 'live'] as const;
 export type AuroraMutedKind = (typeof AURORA_MUTED_KINDS)[number];
-/** The checker's key (`MUTED_TITLES_STORAGE_PREFIX`). */
-export const AURORA_MUTED_PREFIX = 'aurora-muted-titles-';
+// The checker's key (`AURORA_MUTED_PREFIX`) lives in `aurora-sync-keys`, which
+// the main entry exports: the launch reads it there. This module is in the
+// entry `aurora-sync`, off the startup path (3R-OCTETS-DEMARRAGE-DEPASSE).
 /** As many as the checker keeps (`MAX_MUTED_TITLES`): the oldest leave. */
 export const AURORA_MUTED_CAP = 5000;
 

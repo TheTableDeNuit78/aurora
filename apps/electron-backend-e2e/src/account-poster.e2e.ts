@@ -155,16 +155,14 @@ test('Sources: the open account as a poster, the others as cards, a click openin
         await page.setViewportSize({ width: 1600, height: 1200 });
 
         // T19d: nothing imported yet, the box says so; Préparer imports the
-        // mock server's catalogue (IPTVnator's refresh, its own dialog), and
-        // the box counts it from the app's database.
+        // mock server's catalogue, and the box counts it from the app's
+        // database. 3B-C220B (1 Dec 2026): a type whose import never ran
+        // imports on its own, without IPTVnator's question — no dialog.
         const catalogue = page.getByTestId('account-catalogue');
         await expect(catalogue.locator('.box__value')).toHaveText('—');
         await expect(catalogue).toContainText('nothing yet — click “Prepare”');
         await page.getByTestId('account-prepare').click();
-        await page
-            .locator('mat-dialog-container')
-            .getByRole('button', { name: 'Refresh playlist', exact: true })
-            .click();
+        await expect(page.locator('mat-dialog-container')).toHaveCount(0);
         // IPTVnator's refresh opens the account's films once imported; back on
         // the Sources, the box counts what the import wrote.
         await expect(page).toHaveURL(/\/workspace\/xtreams\/mine\//u, {

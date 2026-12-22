@@ -240,3 +240,51 @@
         animation: none;
     }
 }
+
+// A phone held upright — the shell's `TOUCH_PHONE_MEDIA` (Hugo, 7 Dec 2026 at
+// 19:53, #2170): the bare « ⋯ » is the row's last round, 46 px, « Plus » under
+// it, as the sheet's other buttons; the round is drawn on the icon, so the
+// round and its name are one button to touch. A word on the button (a series'
+// « Télécharger ▾ ») keeps its look. A touch leaves `:hover` on, and an open
+// menu its grey: neither paints the button around the round.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .more-trigger:not(.more-trigger--labelled) {
+        &,
+        &:hover:not(:disabled),
+        &.more-trigger--open {
+            width: 100%;
+            flex-direction: column;
+            gap: 6px;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: none;
+            font-family: inherit;
+        }
+
+        mat-icon {
+            box-sizing: border-box;
+            width: 46px;
+            height: 46px;
+            padding: 12px;
+            border: 1px solid #2a2a36;
+            border-radius: 50%;
+            background: #16161f;
+            color: #f1f1f5;
+            font-size: 20px;
+            line-height: 20px;
+        }
+    }
+
+    .more-trigger__name {
+        display: block;
+        max-width: 100%;
+        overflow: hidden;
+        color: #a3a3b3;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 16px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

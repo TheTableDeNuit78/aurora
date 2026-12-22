@@ -4,7 +4,6 @@ import {
     type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
 import type { ExternalPlayerName } from '@iptvnator/shared/interfaces';
-import type { ExternalRecoveryTargetState } from '../web-player-view/external-playback-recovery';
 
 export function getRecommendationKey(
     recommendation: PlaybackRecommendation
@@ -28,8 +27,7 @@ export function getRecommendationTestId(
 }
 
 export function getRecommendationLabelKey(
-    recommendation: PlaybackRecommendation,
-    externalState?: ExternalRecoveryTargetState
+    recommendation: PlaybackRecommendation
 ): string {
     switch (recommendation.action) {
         case 'retry':
@@ -37,39 +35,8 @@ export function getRecommendationLabelKey(
         case 'alternative-source':
             return 'PORTALS.MULTI_SOURCE.TRY_ANOTHER_SOURCE';
         case 'player':
-            return getPlayerLabelKey(recommendation.target, externalState);
+            return getPlayerLabelKey(recommendation.target);
     }
-}
-
-export function getExternalRecommendationStatusKey(
-    recommendation: PlaybackRecommendation,
-    state?: ExternalRecoveryTargetState
-): string | null {
-    if (!isExternalPlayerRecommendation(recommendation) || !state) {
-        return null;
-    }
-    switch (state.status) {
-        case 'launching':
-            return 'PLAYBACK_DIAGNOSTICS.EXTERNAL_OPENING';
-        case 'started':
-            return 'PLAYBACK_DIAGNOSTICS.EXTERNAL_STARTED';
-        case 'playing':
-            return 'PLAYBACK_DIAGNOSTICS.EXTERNAL_PLAYING';
-        case 'error':
-            return 'PLAYBACK_DIAGNOSTICS.EXTERNAL_FAILED';
-        case 'idle':
-            return null;
-    }
-}
-
-export function isExternalRecommendationLaunching(
-    recommendation: PlaybackRecommendation,
-    state?: ExternalRecoveryTargetState
-): boolean {
-    return (
-        isExternalPlayerRecommendation(recommendation) &&
-        state?.status === 'launching'
-    );
 }
 
 export function getRecommendationParams(
@@ -141,12 +108,8 @@ export function isExternalPlayerRecommendation(
 
 function getPlayerTestId(target: PlaybackRecommendationTarget): string {
     switch (target) {
-        case 'videojs':
-            return 'playback-recommendation-videojs';
         case 'html5':
             return 'playback-recommendation-html5';
-        case 'artplayer':
-            return 'playback-recommendation-artplayer';
         case 'mpv':
             return 'playback-fallback-mpv';
         case 'vlc':
@@ -154,46 +117,21 @@ function getPlayerTestId(target: PlaybackRecommendationTarget): string {
     }
 }
 
-function getPlayerLabelKey(
-    target: PlaybackRecommendationTarget,
-    state?: ExternalRecoveryTargetState
-): string {
+function getPlayerLabelKey(target: PlaybackRecommendationTarget): string {
     switch (target) {
-        case 'videojs':
         case 'html5':
-        case 'artplayer':
             return 'PLAYBACK_DIAGNOSTICS.ACTION_TRY_PLAYER';
         case 'mpv':
-            return getExternalPlayerLabelKey('MPV', state);
+            return 'PLAYBACK_DIAGNOSTICS.ACTION_OPEN_MPV';
         case 'vlc':
-            return getExternalPlayerLabelKey('VLC', state);
+            return 'PLAYBACK_DIAGNOSTICS.ACTION_OPEN_VLC';
     }
-}
-
-function getExternalPlayerLabelKey(
-    player: 'MPV' | 'VLC',
-    state?: ExternalRecoveryTargetState
-): string {
-    if (state?.status === 'launching') {
-        return `PLAYBACK_DIAGNOSTICS.ACTION_OPENING_${player}`;
-    }
-    if (state?.status === 'error') {
-        return `PLAYBACK_DIAGNOSTICS.ACTION_RETRY_${player}`;
-    }
-    if (state && state.attempts > 0) {
-        return `PLAYBACK_DIAGNOSTICS.ACTION_REOPEN_${player}`;
-    }
-    return `PLAYBACK_DIAGNOSTICS.ACTION_OPEN_${player}`;
 }
 
 function getPlayerName(target: PlaybackRecommendationTarget): string {
     switch (target) {
-        case 'videojs':
-            return 'Video.js';
         case 'html5':
             return 'HTML5';
-        case 'artplayer':
-            return 'ArtPlayer';
         case 'mpv':
             return 'MPV';
         case 'vlc':

@@ -15,11 +15,14 @@ export type SettingsSearchRequirement =
     | 'managed-external-players'
     | 'external-player-paths'
     | 'vod-multi-source'
-    /** Probed lazily; false until `ensureEmbeddedMpvSupportLoaded` resolves. */
-    | 'embedded-mpv'
-    | 'embedded-mpv-frame-copy'
     /** The PWA runs against self-hosted server storage. */
-    | 'server-storage';
+    | 'server-storage'
+    /**
+     * Not a phone held upright (`TOUCH_PHONE_MEDIA`). There, in server mode,
+     * the accounts are the PC's: Backup's « remove all » would wipe them
+     * (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
+     */
+    | 'pc-layout';
 
 export type SettingsSearchCapabilities = Readonly<
     Record<SettingsSearchRequirement, boolean>
@@ -33,6 +36,8 @@ export interface SettingsSectionDefinition {
     readonly id: string;
     /** Short label used by the section navigation. */
     readonly navLabelKey: string;
+    /** Its name on a phone held upright, when it differs there. */
+    readonly phoneNavLabelKey?: string;
     readonly icon: string;
     readonly requires?: readonly SettingsSearchRequirement[];
     /** Navigation group; omitted for sections pinned to the footer. */
@@ -48,6 +53,8 @@ export interface SettingsSearchEntry {
     readonly id: string;
     readonly section: string;
     readonly labelKey: string;
+    /** Its label on a phone held upright, when it differs there. */
+    readonly phoneLabelKey?: string;
     readonly descriptionKey?: string;
     /**
      * Untranslated synonyms. They are matched in addition to the translated

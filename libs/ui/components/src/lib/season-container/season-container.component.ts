@@ -49,6 +49,7 @@ import {
     findSeasonOfEpisode,
 } from './season-auto-select.state';
 import { repeatsSeriesDescription } from './season-description.util';
+import { phoneUpright } from './phone-upright';
 import { SeasonDownloadPresenter } from './season-download-presenter';
 import { createSeasonFadeState } from './season-fade.state';
 import {
@@ -64,21 +65,11 @@ import {
     buildWatchedEpisodePosition,
 } from './season-watch-toggle.util';
 import { dialogSize } from '../dialog-shell/dialog-size';
-
-const EPISODE_VIEW_MODE_KEY = 'iptvnator_episode_view_mode';
-
-export type EpisodeViewMode = 'grid' | 'list';
-
-/** The viewer's saved list/grid choice for episodes; list by default. */
-export function readSavedEpisodeViewMode(): EpisodeViewMode {
-    try {
-        return localStorage.getItem(EPISODE_VIEW_MODE_KEY) === 'grid'
-            ? 'grid'
-            : 'list';
-    } catch {
-        return 'list';
-    }
-}
+import {
+    type EpisodeViewMode,
+    readSavedEpisodeViewMode,
+    saveEpisodeViewMode,
+} from './episode-view-mode';
 
 @Component({
     selector: 'app-season-container',
@@ -293,9 +284,15 @@ export class SeasonContainerComponent implements OnInit {
         )
     );
 
+    /**
+     * A phone held upright shows the list only, as its mock-up, whatever this
+     * device kept: no toggle (C394 b, Hugo, 7 Dec 2026 at 21:07).
+     */
+    readonly phone = phoneUpright();
+
     /** Bare rows have no grid form: the view toggle hides and lists show. */
     readonly effectiveViewMode = computed<EpisodeViewMode>(() =>
-        this.metaState() === 'bare' ? 'list' : this.viewMode()
+        this.metaState() === 'bare' || this.phone() ? 'list' : this.viewMode()
     );
 
     /**
@@ -393,7 +390,7 @@ export class SeasonContainerComponent implements OnInit {
 
     setViewMode(mode: EpisodeViewMode) {
         this.viewMode.set(mode);
-        localStorage.setItem(EPISODE_VIEW_MODE_KEY, mode);
+        saveEpisodeViewMode(mode);
     }
 
     hasSeasons(): boolean {

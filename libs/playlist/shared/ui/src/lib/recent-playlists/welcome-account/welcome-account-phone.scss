@@ -1,0 +1,171 @@
+// T-TEL-PREMIER-LANCEMENT — the first launch on a phone held upright (Hugo,
+// 8 Dec 2026 at 01:41: « prendre celui du pc et voir si on peut l'adapter sur
+// mobile »): the PC's welcome, « La vérification qui parle », at the phone's
+// sizes (notes/maquettes-appareils/maquettes/appareils.css: the 16 px margin,
+// `.titre-page`, `.segments`, `.champ`, `.bouton.large`); its colours stay the
+// screen's own `--welcome-*`. Only inside the shell's `TOUCH_PHONE_MEDIA`,
+// written out (this library does not import the shell): turned sideways, the
+// PC's narrow step (`max-width: 1100px`) comes back. Loaded after the PC's
+// sheet, each rule names the very selector of the PC's rule it replaces, so it
+// wins at equal weight — those of the `max-width: 1100px` step included.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // The page: the phone's 16 px on each side, a long address or message
+    // never wider than the screen, room under the lock above the bottom bar.
+    :host {
+        padding: 8px 16px 24px;
+        overflow-wrap: anywhere;
+    }
+
+    .welcome-account__head {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    // `.titre-page`, as Films' title on the phone.
+    .welcome-account__title {
+        font-size: 30px;
+        font-weight: 750;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+    }
+
+    // The kinds' own row, then the Stalker link under it, on the left.
+    .welcome-account__kinds-column {
+        align-items: flex-start;
+        gap: 4px;
+    }
+
+    // Xtream | M3U: the mock's segments on the whole width, two equal halves.
+    .welcome-account__kinds {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-self: stretch;
+        gap: 4px;
+    }
+
+    // A finger high; on a very narrow phone the words wrap in their half
+    // rather than leave it.
+    .welcome-kind {
+        justify-content: center;
+        min-width: 0;
+        min-height: 44px;
+        padding: 7px 16px;
+        box-sizing: border-box;
+        text-align: center;
+        white-space: normal;
+    }
+
+    // The links on a line of their own: a finger high, their words in place.
+    .welcome-account__stalker,
+    .welcome-field__more,
+    .welcome-hint .welcome-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    .welcome-account__grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 24px;
+        margin-top: 16px;
+    }
+
+    .welcome-account__left {
+        gap: 16px;
+    }
+
+    // The cards on the whole width, the mock's 14 px corners.
+    .welcome-card {
+        padding: 16px;
+        border-radius: 14px;
+    }
+
+    // The username, then the password under it.
+    .welcome-card__pair {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    // `.champ`: 46 px high, 14 px corners (the backup field's too).
+    .welcome-field__box {
+        height: 46px;
+        padding: 0 14px;
+        border-radius: 14px;
+    }
+
+    // Under 16 px, a phone's browser zooms the page in when the field is
+    // touched.
+    .welcome-field__input {
+        font-size: 16px;
+    }
+
+    // The eye: a finger's square at the field's right end, its icon as is.
+    .welcome-field__eye {
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        margin-right: -14px;
+    }
+
+    .welcome-field__more {
+        margin-top: 0;
+    }
+
+    // « ou un fichier sur ce téléphone », never « sur ce PC »: the file it
+    // opens is the phone's.
+    .welcome-file-pc {
+        display: none;
+    }
+
+    .welcome-file-phone {
+        display: inline;
+    }
+
+    // A long error (an address without spaces) wraps inside the screen.
+    .welcome-error > span {
+        flex: 1;
+        min-width: 0;
+    }
+
+    // `.bouton.large`: the whole width, a finger high.
+    .welcome-connect {
+        width: 100%;
+        min-height: 48px;
+        padding: 0 20px;
+        border-radius: 14px;
+        box-sizing: border-box;
+    }
+
+    // The check under the card, each line whole; its mark keeps its 34 px in
+    // every state, so nothing moves while it turns, then passes or fails.
+    .welcome-check__text {
+        flex: 1;
+        min-width: 0;
+    }
+
+    // The PC's empty room between the checks and the French box goes.
+    .welcome-account__spacer {
+        display: none;
+    }
+
+    // The French box: a finger high at least, the whole label its target.
+    .welcome-french {
+        min-height: 44px;
+        margin-top: 8px;
+        padding: 14px 16px;
+        border-radius: 14px;
+        box-sizing: border-box;
+    }
+
+    // Its two or three lines start beside the lock.
+    .welcome-lock {
+        align-items: flex-start;
+        font-size: 13px;
+    }
+
+    .welcome-lock__icon {
+        margin-top: 1px;
+    }
+}

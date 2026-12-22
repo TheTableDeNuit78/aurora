@@ -47,6 +47,7 @@ import {
     GridCardLabels,
     gridCardName,
     gridCardQualityClass,
+    gridCardTooltip,
 } from './grid-card-labels';
 import { createGridCardCountries } from './grid-card-countries';
 import { createGridChannelTiles } from './grid-channel-tiles';
@@ -149,6 +150,10 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
         './grid-list-aurora.scss',
         './grid-list-tiles.scss',
         './grid-list-rows.scss',
+        // On a phone held upright: Films' cards (T-CATALOGUE-B), then
+        // Direct's channels (T-TEL-CHAINES), last.
+        './grid-list-phone.scss',
+        './grid-list-channels-phone.scss',
     ],
     imports: [
         DatePipe,
@@ -205,16 +210,8 @@ export class GridListComponent {
         return auroraIconHtml(this.sanitizer, materialName);
     }
 
-    readonly refinementActive = input(false);
-    /** What an emptied refinement says, and its button. */
-    readonly refinementEmptyKey = input('WORKSPACE.REFINE_HIDE_WATCHED_EMPTY');
-    readonly refinementClearKey = input('WORKSPACE.REFINE_WATCH_RESET');
     /** What an empty list shows instead of IPTVnator's own message. */
     readonly emptyTemplate = input<TemplateRef<unknown> | null>(null);
-    readonly sourceHasMore = input(false);
-    readonly loadMorePaused = input(false);
-    readonly continueLoading = output<void>();
-    readonly clearRefinement = output<void>();
     readonly items = input<GridListItem[]>([]);
     readonly isLoading = input<boolean>(false);
     readonly showEpg = input(false);
@@ -375,19 +372,25 @@ export class GridListComponent {
      * asked them. Null (every other grid) marks nothing.
      */
     readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
-    protected isUnchecked(item: GridListItem): boolean {
-        return this.inTitleIds(this.uncheckedIds(), item);
-    }
     /** The mark's drawing, read once for every tile (R1: no MatIcon per card). */
     protected readonly uncheckedIcon = this.icon('hourglass_top');
+    /**
+     * 3R-SONDE-ATTENTE-VISIBLE: Direct's channel whose start waits on
+     * « Compte plein », kept as `mutedIds` keeps them — a spinner on its
+     * logo (after 300 ms, by CSS), the card busy. Null marks nothing.
+     */
+    readonly startingIds = input<ReadonlySet<string> | null>(null);
     /**
      * Idée 22, C106 A: the ids whose sheet was opened on this account
      * (`OpenedSheetsService`), kept as `mutedIds` keeps them: those cards
      * drop « NOUVEAU ». Null keeps it on every new title, as before.
      */
     readonly openedIds = input<ReadonlySet<string> | null>(null);
-    /** Whether `item` is in `ids` ({@link inGridTitleIds}). */
-    private inTitleIds(ids: ReadonlySet<string> | null, item: GridListItem) {
+    /**
+     * Whether `item` is in `ids` ({@link inGridTitleIds}); the template reads
+     * `uncheckedIds` and `startingIds` with it (max-lines: no method each).
+     */
+    protected inTitleIds(ids: ReadonlySet<string> | null, item: GridListItem) {
         return inGridTitleIds(ids, item, this.type());
     }
     /**
@@ -405,6 +408,7 @@ export class GridListComponent {
     );
     protected readonly qualityClass = gridCardQualityClass;
     protected readonly cardBadgeOf = gridCardBadge;
+    protected readonly cardTooltip = gridCardTooltip;
     /** A card's name: what it shows, the title first ({@link gridCardName}). */
     protected cardLabel(
         title: string,

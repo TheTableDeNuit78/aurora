@@ -42,6 +42,7 @@ describe('WorkspaceBarService', () => {
     const secondary = signal<PortalRailLink[]>([]);
     const shortcut = signal<WorkspaceHeaderAction | null>(null);
     const back = signal<WorkspaceBackTarget | null>(null);
+    const noAccount = signal(false);
     const runtime = { supportsDownloads: true, isElectron: false };
     let sourcesView: SourcesViewStateService;
 
@@ -67,6 +68,7 @@ describe('WorkspaceBarService', () => {
         secondary.set([]);
         shortcut.set(null);
         back.set(null);
+        noAccount.set(false);
         runtime.supportsDownloads = true;
         runtime.isElectron = false;
 
@@ -84,6 +86,7 @@ describe('WorkspaceBarService', () => {
                         ),
                         railContext: context,
                         showDashboard: signal(true),
+                        noAccount,
                         primaryContextLinks: primary,
                         secondaryContextLinks: secondary,
                     },
@@ -117,9 +120,16 @@ describe('WorkspaceBarService', () => {
             'favorites',
             'downloads',
             'history',
-            'm3u',
             'accounts',
+            'm3u',
         ]);
+        // « Playlists M3U » is listed under « ⋯ » only (3B-COMPTES-VISIBLE).
+        expect(
+            service
+                .tabs()
+                .filter((tab) => tab.moreOnly === true)
+                .map((tab) => tab.key)
+        ).toEqual(['m3u']);
     });
 
     it.each([
@@ -167,6 +177,31 @@ describe('WorkspaceBarService', () => {
             ['/workspace', 'xtreams', 'p1', 'vod'],
             { queryParams: undefined }
         );
+    });
+
+    // 3B-BIENVENUE-MAQUETTE: with no account, the greyed tabs lead nowhere;
+    // Downloads still opens.
+    it('opens no greyed tab while there is no account, Downloads still', () => {
+        context.set(null);
+        noAccount.set(true);
+        expect(service.tabs().map((tab) => tab.key)).toEqual([
+            'home',
+            'movies',
+            'series',
+            'live',
+            'downloads',
+        ]);
+        service.open('home');
+        service.open('movies');
+        service.open('live');
+        service.open('accounts');
+        service.open('m3u');
+        expect(navigate).not.toHaveBeenCalled();
+        service.open('downloads');
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate).toHaveBeenCalledWith(['/workspace/downloads'], {
+            queryParams: undefined,
+        });
     });
 
     it('takes the guide away with the live tab, and leaves a closed one', () => {
@@ -245,7 +280,12 @@ describe('WorkspaceBarService', () => {
 
     it('lists under "More" the account pages without a tab', () => {
         primary.set([
-            { icon: 'tv', tooltip: 'All channels', path: ['all'], section: 'all' },
+            {
+                icon: 'tv',
+                tooltip: 'All channels',
+                path: ['all'],
+                section: 'all',
+            },
             {
                 icon: 'folder',
                 tooltip: 'Groups',
@@ -265,7 +305,12 @@ describe('WorkspaceBarService', () => {
         (isElectron) => {
             runtime.isElectron = isElectron;
             primary.set([
-                { icon: 'movie', tooltip: 'Movies', path: ['vod'], section: 'vod' },
+                {
+                    icon: 'movie',
+                    tooltip: 'Movies',
+                    path: ['vod'],
+                    section: 'vod',
+                },
             ]);
             expect(
                 service

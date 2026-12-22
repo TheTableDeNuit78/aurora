@@ -427,8 +427,10 @@
             </div>
 
             <div class="player-controls__actions">
+                <!-- The roomy dock, or a turned phone wide enough
+                     (ControlsLayout.chips): the PC's row, chips with it. -->
                 @if (
-                    settings.available() && layout.roomy() && !settings.isOpen()
+                    settings.available() && layout.chips() && !settings.isOpen()
                 ) {
                     @if (settings.groups().subtitles) {
                         <!-- On with no track marked selected yet (the engine
@@ -525,7 +527,7 @@
                     >
                         <mat-icon svgIcon="tune" />
                         @if (
-                            !layout.roomy() &&
+                            !layout.chips() &&
                             !settings.isOpen() &&
                             settings.hasDots()
                         ) {
@@ -627,7 +629,6 @@
             [settings]="settings"
             [selection]="menuSelection"
             [subtitleSettings]="subtitleSettings"
-            [intro]="intro"
             [mode]="layout.roomy() ? 'panel' : 'sheet'"
             [title]="'EMBEDDED_MPV.PLAYER.SETTINGS' | translate"
             (closeRequested)="settings.close()"
@@ -646,22 +647,6 @@
         <app-player-resume-offer
             [resume]="resume"
             [compact]="isCompact()"
-            (pointerenter)="chrome.onPointerEnter($event)"
-            (pointermove)="chrome.onPointerMove($event)"
-            (pointerleave)="chrome.onPointerLeave()"
-            (pointerdown)="chrome.onPointerDown()"
-            (click)="chrome.onClick($event)"
-            (keydown)="chrome.onKeyDown()"
-            (focusin)="chrome.onFocusIn($event)"
-            (focusout)="chrome.onFocusOut($event)"
-        />
-    }
-
-    @if (intro.showSkip() || intro.showRewatch()) {
-        <app-player-intro-skip
-            [intro]="intro"
-            [compact]="isCompact()"
-            [aboveCard]="upNextCard.item() !== null"
             (pointerenter)="chrome.onPointerEnter($event)"
             (pointermove)="chrome.onPointerMove($event)"
             (pointerleave)="chrome.onPointerLeave()"

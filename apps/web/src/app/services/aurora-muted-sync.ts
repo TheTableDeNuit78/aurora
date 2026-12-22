@@ -1,4 +1,8 @@
 import {
+    type SourceServerRequest,
+    type SourceServerResponse,
+} from '@iptvnator/shared/interfaces';
+import {
     AURORA_MUTED_KINDS,
     auroraMutedKey,
     auroraMutedPass,
@@ -9,9 +13,7 @@ import {
     type AuroraMutedLists,
     type AuroraMutedMemory,
     type AuroraMutedState,
-    type SourceServerRequest,
-    type SourceServerResponse,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/aurora-sync';
 
 /**
  * C246 a, the phone's side: the ⚠ titles of the PC come to the phone's lists

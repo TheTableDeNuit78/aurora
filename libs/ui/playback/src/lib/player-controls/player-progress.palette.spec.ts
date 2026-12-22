@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
-import { PLAYER_PROGRESS_COLOR } from './player-palette';
 
 // Watch progress inside the player is one colour: the fixed `--pc-progress`,
 // never the app theme and never a literal of its own. The same episode must
@@ -64,6 +63,11 @@ const PROGRESS_FILLS: ReadonlyArray<[file: string, selector: string]> = [
         'fullscreen-episode-panel/fullscreen-episode-panel.component.scss',
         '.episode-panel__progress-bar',
     ],
+    // 3R-TEL-MINI-LECTEUR-F5: the phone's mini-player, its film's progress.
+    [
+        'portal-inline-player/inline-player-mini.component.scss',
+        '.mini__progress-fill',
+    ],
 ];
 
 describe('player watch-progress colour', () => {
@@ -125,6 +129,7 @@ describe('player watch-progress colour', () => {
         );
         expect(readers.map(libPath).sort()).toEqual([
             'fullscreen-episode-panel/fullscreen-episode-panel.component.scss',
+            'portal-inline-player/inline-player-mini.component.scss',
             'portal-inline-player/up-next-rail.component.scss',
         ]);
         for (const file of readers) {
@@ -135,17 +140,15 @@ describe('player watch-progress colour', () => {
         }
     });
 
-    it('gives ArtPlayer the same colour as the Sass palette', () => {
+    // C318 c: ArtPlayer, the one engine that took this colour as a string,
+    // is gone; the token itself still reads the palette's accent blue.
+    it('keeps the progress token on the Sass accent blue', () => {
         const accent = PALETTE.match(/\$accent-blue:\s*(#[0-9a-f]{6});/i)?.[1];
 
         expect(accent).toBeDefined();
         expect(PALETTE).toMatch(
             /@mixin progress-token\s*\{\s*--pc-progress:\s*#\{\$accent-blue\};\s*\}/
         );
-        expect(PLAYER_PROGRESS_COLOR.toLowerCase()).toBe(accent?.toLowerCase());
-        expect(
-            read(resolve(LIB_DIR, 'art-player/art-player.component.ts'))
-        ).toMatch(/theme:\s*PLAYER_PROGRESS_COLOR,/);
     });
 
     it('keeps the old progress reds out of the player', () => {

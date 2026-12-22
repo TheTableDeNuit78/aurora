@@ -14,7 +14,10 @@ import {
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from './settings-store.service';
-import { TMDB_KEY_CHANGE } from './settings-store.defaults';
+import {
+    HTML5_PLAYER_MOVE_MARK,
+    TMDB_KEY_CHANGE,
+} from './settings-store.defaults';
 import { PREFERRED_LANGUAGE_STORAGE_KEY } from './app-language-hint';
 
 const expectedDashboardRails = (
@@ -525,24 +528,198 @@ describe('SettingsStore dashboard rail settings', () => {
         );
     });
 
-    // Idea 16 (the window 4's #13): « Passer le générique tout seul ».
-    it('defaults the automatic intro skip on', () => {
-        const store = injector.get(SettingsStore);
-        expect(store.getSettings().autoSkipIntro).toBe(true);
-        expect(store.autoSkipIntro?.()).toBe(true);
-    });
-
-    it('restores an intro skip opt-out and keeps it through partial updates', async () => {
-        storedSettings = { autoSkipIntro: false };
+    // 3B-GENERIQUE-SUPPRIMER (Hugo, 3 Dec 2026 at 18:00: « supprime tout ce
+    // qui fait là pour passage générique »): « Passer le générique tout
+    // seul » is gone. Settings saved with it still load, and it is never
+    // written back.
+    it('loads settings saved with the removed intro skip, and drops it', async () => {
+        storedSettings = {
+            autoSkipIntro: false,
+            seriesAutoplay: false,
+        } as unknown as Partial<Settings>;
         const store = injector.get(SettingsStore);
         await store.loadSettings();
+        expect(store.storageFailure()).toBeNull();
+        expect(store.getSettings().seriesAutoplay).toBe(false);
+        expect('autoSkipIntro' in store.getSettings()).toBe(false);
         await store.updateSettings({ showCaptions: true });
-        expect(store.getSettings().autoSkipIntro).toBe(false);
-        expect(store.autoSkipIntro?.()).toBe(false);
-        expect(storage.set).toHaveBeenLastCalledWith(
-            STORE_KEY.Settings,
-            expect.objectContaining({ autoSkipIntro: false })
+        const calls = storage.set.mock.calls;
+        const saved = calls[calls.length - 1][1] as Record<string, unknown>;
+        expect(saved['seriesAutoplay']).toBe(false);
+        expect(saved['showCaptions']).toBe(true);
+        expect('autoSkipIntro' in saved).toBe(false);
+    });
+
+    // C316 b (Hugo, 3 Dec 2026 at 14:18: « garde HTML5 seul, par défaut »).
+    describe('C316 b: the HTML5 player', () => {
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+        const mark = () => localStorage.getItem(HTML5_PLAYER_MOVE_MARK);
+        const reload = async () => {
+            const next = Injector.create({
+                providers: [
+                    EpgPreferencesService,
+                    SettingsStore,
+                    EpgSourceSettingsService,
+                    { provide: StorageMap, useValue: storage },
+                ],
+            });
+            const store = next.get(SettingsStore);
+            await store.loadSettings();
+            await settle();
+            return { store, destroy: () => next.destroy() };
+        };
+
+        beforeEach(() => localStorage.removeItem(HTML5_PLAYER_MOVE_MARK));
+        afterEach(() => localStorage.removeItem(HTML5_PLAYER_MOVE_MARK));
+
+        it('a PC or phone never set plays in it, and never moves later', async () => {
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+            expect(store.player()).toBe(VideoPlayer.Html5Player);
+            expect(store.getSettings().player).toBe(VideoPlayer.Html5Player);
+            expect(storage.set).not.toHaveBeenCalled();
+            expect(mark()).toBe('1');
+
+            // The HTML5 player saved afterwards stays, nothing written.
+            storedSettings = { player: VideoPlayer.Html5Player };
+            const next = await reload();
+            expect(next.store.player()).toBe(VideoPlayer.Html5Player);
+            expect(storage.set).not.toHaveBeenCalled();
+            next.destroy();
+        });
+
+        // C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »):
+        // ArtPlayer, Video.js, the embedded MPV, MPV and VLC are gone from
+        // the app. A saved one, before the C316 b move or after it, plays in
+        // the HTML5 player at every load, saved back.
+        it.each([
+            ['ArtPlayer', 'artplayer', null],
+            ['ArtPlayer', 'artplayer', '1'],
+            ['Video.js', 'videojs', null],
+            ['Video.js', 'videojs', '1'],
+            ['the embedded MPV', 'embedded-mpv', null],
+            ['the embedded MPV', 'embedded-mpv', '1'],
+            ['MPV', 'mpv', null],
+            ['MPV', 'mpv', '1'],
+            ['VLC', 'vlc', null],
+            ['VLC', 'vlc', '1'],
+        ] as const)(
+            'a saved %s, removed, moves to it at every load, the rest kept (mark %s)',
+            async (_label, saved, markBefore) => {
+                const removed = saved as unknown as VideoPlayer;
+                if (markBefore)
+                    localStorage.setItem(HTML5_PLAYER_MOVE_MARK, markBefore);
+                storedSettings = { player: removed, seriesAutoplay: false };
+                const store = injector.get(SettingsStore);
+                await store.loadSettings();
+                expect(store.player()).toBe(VideoPlayer.Html5Player);
+                await settle();
+                expect(storage.set).toHaveBeenCalledTimes(1);
+                expect(storage.set).toHaveBeenLastCalledWith(
+                    STORE_KEY.Settings,
+                    expect.objectContaining({
+                        player: VideoPlayer.Html5Player,
+                        seriesAutoplay: false,
+                    })
+                );
+
+                expect(mark()).toBe('1');
+
+                // Saved again elsewhere (an old backup, another app): moves again.
+                storedSettings = { player: removed, seriesAutoplay: false };
+                const next = await reload();
+                expect(next.store.player()).toBe(VideoPlayer.Html5Player);
+                expect(storage.set).toHaveBeenCalledTimes(2);
+                next.destroy();
+            }
         );
+
+        it('a failed save leaves no mark: it moves again next time', async () => {
+            storedSettings = { player: 'videojs' as unknown as VideoPlayer };
+            storage.set.mockImplementationOnce(() => {
+                throw new Error('disk full');
+            });
+            const warn = jest
+                .spyOn(console, 'warn')
+                .mockImplementation(() => undefined);
+            const error = jest
+                .spyOn(console, 'error')
+                .mockImplementation(() => undefined);
+            try {
+                const store = injector.get(SettingsStore);
+                await store.loadSettings();
+                await settle();
+                expect(store.player()).toBe(VideoPlayer.Html5Player);
+                expect(mark()).toBeNull();
+
+                const next = await reload();
+                expect(next.store.player()).toBe(VideoPlayer.Html5Player);
+                expect(mark()).toBe('1');
+                next.destroy();
+            } finally {
+                warn.mockRestore();
+                error.mockRestore();
+            }
+        });
+
+        it.each([VideoPlayer.Html5Player])(
+            'a saved %s stays, nothing written',
+            async (player) => {
+                storedSettings = { player };
+                const store = injector.get(SettingsStore);
+                await store.loadSettings();
+                await settle();
+                expect(store.player()).toBe(player);
+                expect(storage.set).not.toHaveBeenCalled();
+                expect(mark()).toBe('1');
+            }
+        );
+    });
+
+    it('C316 b: a backup that kept Video.js comes back as HTML5, MPV as HTML5', async () => {
+        const store = injector.get(SettingsStore);
+        await expect(
+            store.applyRestoredSettings({
+                player: 'videojs' as unknown as VideoPlayer,
+                seriesAutoplay: false,
+            })
+        ).resolves.toBe(true);
+        expect(store.player()).toBe(VideoPlayer.Html5Player);
+        expect(store.getSettings().seriesAutoplay).toBe(false);
+
+        // Each on a PC with no settings of its own (one restore per PC): the
+        // removed MPV (3R-LECTEURS-HTML5-SEUL-F5), ArtPlayer and embedded MPV
+        // (C318 c) come back as HTML5 too.
+        const restoredOnANewPc = async (
+            player: VideoPlayer
+        ): Promise<VideoPlayer> => {
+            const other = Injector.create({
+                providers: [
+                    EpgPreferencesService,
+                    SettingsStore,
+                    EpgSourceSettingsService,
+                    { provide: StorageMap, useValue: storage },
+                ],
+            });
+            try {
+                const second = other.get(SettingsStore);
+                await expect(
+                    second.applyRestoredSettings({ player })
+                ).resolves.toBe(true);
+                return second.player();
+            } finally {
+                other.destroy();
+            }
+        };
+        expect(await restoredOnANewPc('mpv' as unknown as VideoPlayer)).toBe(
+            VideoPlayer.Html5Player
+        );
+        expect(
+            await restoredOnANewPc('artplayer' as unknown as VideoPlayer)
+        ).toBe(VideoPlayer.Html5Player);
+        expect(
+            await restoredOnANewPc('embedded-mpv' as unknown as VideoPlayer)
+        ).toBe(VideoPlayer.Html5Player);
     });
 
     it('shares the pending initial settings load across startup waiters', async () => {
@@ -656,24 +833,6 @@ describe('SettingsStore dashboard rail settings', () => {
         });
         // Junk never opts out: only an explicit boolean false does.
         expect(store.showCoverTitles?.()).toBe(true);
-    });
-
-    it('defaults embedded MPV auto-reconnect to true when the stored field is missing', async () => {
-        storedSettings = {};
-        const store = injector.get(SettingsStore);
-
-        await store.loadSettings();
-
-        expect(store.getSettings().embeddedMpvAutoReconnect).toBe(true);
-    });
-
-    it('restores a persisted false embedded MPV auto-reconnect opt-out', async () => {
-        storedSettings = { embeddedMpvAutoReconnect: false };
-        const store = injector.get(SettingsStore);
-
-        await store.loadSettings();
-
-        expect(store.getSettings().embeddedMpvAutoReconnect).toBe(false);
     });
 
     it('defaults strip country prefix to false when the stored field is missing', async () => {
@@ -897,7 +1056,7 @@ describe('SettingsStore dashboard rail settings', () => {
 
     it('deep-merges partial stored dashboard rail settings with enabled defaults', async () => {
         storedSettings = {
-            player: VideoPlayer.VideoJs,
+            player: VideoPlayer.Html5Player,
             streamFormat: StreamFormat.M3u8StreamFormat,
             openStreamOnDoubleClick: false,
             language: Language.ENGLISH,
@@ -1005,21 +1164,22 @@ describe('SettingsStore storage failure reporting', () => {
         expect(store.getSettings().language).toBe(Language.FRENCH);
     });
 
-    it('flags a failed save and rethrows instead of silently keeping the in-memory change', async () => {
+    it('flags a failed save, rethrows, and puts back the saved language', async () => {
+        storage.get.mockReturnValueOnce(of({ language: Language.ENGLISH }));
+        const store = injector.get(SettingsStore);
+        await store.loadSettings();
+        expect(store.language()).toBe(Language.ENGLISH);
         storage.set.mockImplementationOnce(() => {
             throw new Error('quota exceeded');
         });
-        const store = injector.get(SettingsStore);
-        await store.loadSettings();
-
         await expect(
             store.updateSettings({ language: Language.FRENCH })
         ).rejects.toThrow('quota exceeded');
 
         expect(store.storageFailure()).toBe('save');
-        // The in-memory patch still applied — that is exactly why the flag
-        // matters: the UI shows French but nothing reached disk.
-        expect(store.getSettings().language).toBe(Language.FRENCH);
+        // Nothing reached disk and the screen kept English: so does the store.
+        expect(store.language()).toBe(Language.ENGLISH);
+        expect(store.getSettings().language).toBe(Language.ENGLISH);
     });
 
     it('clears the failure once a later save succeeds', async () => {

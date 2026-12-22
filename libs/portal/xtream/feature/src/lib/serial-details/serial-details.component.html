@@ -14,7 +14,7 @@
         [description]="info.plot"
         [posterUrl]="info.cover"
         [posterAlternates]="[heroPresenter.preview()?.info?.cover]"
-        [backdropUrl]="getBackdropUrl(info)"
+        [backdropUrl]="info.backdrop_path?.[0]"
         [trailerBackdropUrl]="heroPresenter.trailerBackdropUrl()"
         [contentKey]="
             'xtream-series:' + currentPlaylistId() + ':' + shown.series_id
@@ -40,6 +40,12 @@
              season count; then IPTVnator's run time, title season, status,
              age and countries. -->
         <ng-template appDetailTags>
+            <!-- 3R-FICHE-NOM-CATEGORIE: « Séries › Drame [FR] », the series'
+                 own category, wherever the sheet opened from. -->
+            <app-sheet-category-line
+                kind="series"
+                [categoryId]="item?.info?.category_id"
+            />
             <!-- Idea 9: « Prochain épisode : S03E07, le jeudi 26 nov.
                  (États-Unis) », a line of its own above the chips, as the
                  old sheet put it under its title. -->
@@ -116,13 +122,16 @@
         <!-- No button row in the head: the old sheet put it under the
              seasons (`.serieActions`, below). -->
 
+        <!-- The player says the sheet's name, the h1's (3R-LECTEUR-TITRE-SERIE);
+             the provider's, its episodes repeat, comes off their names. -->
         @if (inlinePlayback(); as playback) {
             <app-portal-inline-player
                 detail-player
                 [playbackSessionKey]="playbackSessionKey()"
                 [playback]="playback"
                 [episodeMetadata]="inlineEpisodeMetadata()"
-                [seriesTitle]="shown.info.name"
+                [seriesTitle]="hero.title()"
+                [seriesProviderName]="info.name"
                 [seriesNavigation]="inlineSeriesNavigation()"
                 [upNextEpisodes]="upNextEpisodes()"
                 [seriesEpisodes]="shown.episodes"
@@ -131,6 +140,9 @@
                 (timeUpdate)="handleInlineTimeUpdate($event)"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
+                [castAvailable]="tvCast.available"
+                [castBusy]="tvCast.busy()"
+                (castRequested)="tv.castPlaying()"
                 (playbackEnded)="handleInlinePlaybackEnded()"
                 (previousEpisodeRequested)="playPreviousEpisode()"
                 (nextEpisodeRequested)="playNextEpisode()"
@@ -196,6 +208,30 @@
                                     testId="series-quick-start"
                                     (pressed)="playQuickStartEpisode()"
                                 />
+                                <!-- Hugo, 1 Dec. 2026 at 14:08: « je peux pas
+                                     caste la serie je n'ai pas le bouton » —
+                                     « Sur la télé » in sight, as on a film's
+                                     sheet, for the episode « Lire » plays; each
+                                     episode's « ⋯ » keeps its own. Only on his
+                                     click (C228 d). -->
+                                @if (tvCast.available) {
+                                    <app-detail-action-button
+                                        variant="secondary"
+                                        icon="cast"
+                                        [label]="'CAST.SEND' | translate"
+                                        [tooltip]="
+                                            'CAST.SEND_EPISODE_HINT' | translate
+                                        "
+                                        [state]="
+                                            tvCast.busy() ? 'launching' : 'idle'
+                                        "
+                                        [disabled]="
+                                            primary.disabled || tvCast.busy()
+                                        "
+                                        testId="series-send-to-tv"
+                                        (pressed)="tv.castQuickStart()"
+                                    />
+                                }
                             }
                             @if (heroPresenter.trailerEmbedUrl()) {
                                 <app-detail-action-button
@@ -290,6 +326,22 @@
                 [directors]="hero.directorMembers()"
                 (personSelected)="openActor($event)"
             />
+            <!-- 3B-SAGA-SERIES: TMDB has no saga for a show; the link is the
+                 person who made it. No creator, or none of their titles in
+                 a catalog: no element at all. -->
+            @if (creator.railItems().length) {
+                <app-similar-rail
+                    [title]="
+                        creator.title().key | translate: creator.title().params
+                    "
+                    [items]="creator.railItems()"
+                    testId="tmdb-creator"
+                    (selected)="creator.open($event)"
+                    (itemPrefetch)="
+                        creator.prefetch($event.item, $event.urgent)
+                    "
+                />
+            }
             <!-- The old series sheet's « Séries similaires »; the film's
                  sheet keeps « Titres similaires ». -->
             <app-similar-rail

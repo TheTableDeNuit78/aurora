@@ -366,15 +366,21 @@ export class DownloadsService implements OnDestroy {
     }
 
     /**
-     * Select a new download folder
+     * Select a new download folder. The native dialog opens on `defaultPath`
+     * when the main finds that folder on this PC (a restored backup's folder),
+     * else on the system Downloads folder; the folder picked in the dialog
+     * (`defaultPath` too, but only once picked there) is authorized, stored
+     * and returned — `null` (the folder unchanged) when cancelled, on error
+     * or without downloads (the web version).
      */
-    async selectFolder(): Promise<string | null> {
+    async selectFolder(defaultPath?: string): Promise<string | null> {
         if (!this.isAvailable()) {
             return null;
         }
 
         try {
-            const folder = await window.electron.downloadsSelectFolder();
+            const folder =
+                await window.electron.downloadsSelectFolder(defaultPath);
             if (folder) {
                 this.downloadFolder.set(folder);
             }

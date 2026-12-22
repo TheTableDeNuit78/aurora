@@ -10,11 +10,10 @@ import { AudioRelayServer } from '../services/audio-relay/audio-relay.server';
 import { resolveBundledFfmpeg } from '../services/audio-relay/audio-relay-binary';
 import { CastChannel } from '../services/cast/cast-channel';
 import { discoverCastDevices } from '../services/cast/cast-discovery';
-import {
-    CastService,
-    type CastServiceDeps,
-    localAddressForTv,
-} from '../services/cast/cast.service';
+import { createDlnaControl } from '../services/cast/dlna-control';
+import { discoverDlnaDevices } from '../services/cast/dlna-discovery';
+import { CastService, type CastServiceDeps } from '../services/cast/cast.service';
+import { tvFacingAddress } from '../services/cast/tv-address';
 import { databaseWorkerClient } from '../services/database-worker-client';
 import { pcPositionSaved } from '../services/hosted-mirror-signal';
 import { UnsafeUrlError, validateRemoteUrl } from './url-safety';
@@ -72,9 +71,13 @@ export function onCastStatus(
 
 export const castDeps: CastServiceDeps = {
     discover: () => discoverCastDevices(),
+    // The Edenwood « TV Chambre » has no Cast (C273 a).
+    discoverDlna: () => discoverDlnaDevices(),
+    dlnaControl: (controlUrl) => createDlnaControl(controlUrl),
     openChannel: (host, port) => CastChannel.open(host, port),
     relayFor,
-    localAddressFor: (tvHost) => localAddressForTv(tvHost),
+    // The cable before the Wi-Fi when both are on the TV's network (16:16).
+    localAddressFor: (tvHost) => tvFacingAddress(tvHost),
     validateUrl: castValidateUrl,
     sendToPage: (channel, payload) => {
         const window = App.mainWindow;

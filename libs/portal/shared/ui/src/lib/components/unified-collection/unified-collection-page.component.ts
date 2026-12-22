@@ -75,6 +75,7 @@ import {
     favoriteToggleErrorKey,
 } from './unified-collection-labels';
 import { setupCollectionLoad } from './unified-collection-load';
+import { setupHistoryClearPhoneAction } from './unified-collection-phone-bar';
 import { createCollectionScopeState } from './unified-collection-scope';
 import { isCollectionSidebarShortcut } from './unified-collection-shortcuts';
 import { createCollectionSkeletonShowsEpg } from './unified-collection-skeleton';
@@ -86,10 +87,11 @@ export { loadedCatalogSizes } from './unified-collection-favorites-empty';
 @Component({
     selector: 'app-unified-collection-page',
     templateUrl: './unified-collection-page.component.html',
-    // Two sheets: the build's per-sheet budget (15 kB) — see the first one.
+    // Three sheets: the build's per-sheet budget (15 kB); the phone's last.
     styleUrls: [
         './unified-collection-page.history-bar.scss',
         './unified-collection-page.component.scss',
+        './unified-collection-page-phone.scss',
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [UnifiedCollectionDataService],
@@ -131,9 +133,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly data = inject(UnifiedCollectionDataService);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translate = inject(TranslateService);
-    private readonly liveSidebarStateService = inject(
-        LiveLayoutSidebarStateService
-    );
+    private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
     readonly detailTemplate = contentChild(UnifiedCollectionDetailDirective);
     readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
         (value ?? '').trim()
@@ -252,8 +252,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly favoritesSort = createFavoritesSortState();
     readonly favSortLabelKey = this.favoritesSort.labelKey;
     readonly showFavSortButton = this.favorites.showSortButton;
-    readonly isSidebarCollapsed =
-        this.liveSidebarStateService.isCollapsedFor('collection');
+    readonly isSidebarCollapsed = this.liveSidebar.isCollapsedFor('collection');
     readonly showSidebarToggle = this.favorites.liveTabShown;
 
     private readonly loadEffect = setupCollectionLoad({
@@ -309,6 +308,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             typeLabelKey: this.currentTypeLabelKey,
             run: () => this.clearAllCurrent(),
         });
+        // The phone's « Tout vider » in the bar.
+        setupHistoryClearPhoneAction(this.favorites, this.visibleItems);
 
         if (typeof window !== 'undefined') {
             const onPopState = () => {
@@ -351,7 +352,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     }
 
     toggleSidebar(): void {
-        this.liveSidebarStateService.toggle('collection');
+        this.liveSidebar.toggle('collection');
     }
 
     /**
@@ -418,10 +419,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     }
 
     onItemPlayed(item: UnifiedCollectionItem): void {
-        if (this.mode() !== 'recent') {
-            return;
-        }
-
+        if (this.mode() !== 'recent') return;
         this.data.promoteRecentItem(item);
     }
 

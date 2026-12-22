@@ -57,8 +57,11 @@ export interface XtreamTmdbMergeMemory {
     readonly key: string;
     /** The provider's own sheet, before any merge drawn with it. */
     readonly providerInfo: object | null;
-    /** The title's match identity, whose choice is kept with the merge. */
-    readonly identity?: TmdbMatchIdentity;
+    /**
+     * The title's match identity, whose choice is kept with the merge; the
+     * TMDB pass gives it its list name (C204 d), the key of every copy's.
+     */
+    identity?: TmdbMatchIdentity;
     /** A series' episodes as the provider sent them (C145 d, its seasons). */
     providerEpisodes?: Readonly<Record<string, readonly XtreamSerieEpisode[]>>;
 }
@@ -70,6 +73,11 @@ interface KeptMerge {
     readonly version: number;
     /** The match choice as JSON (C145 d1): what a restart compares. */
     readonly match?: string;
+    /**
+     * C204 d: the list name the choice was read under — a choice made on
+     * another copy of the title then stops the merge from being served.
+     */
+    readonly title?: string | null;
     readonly info: unknown;
     /** A series' seasons TMDB filled (C145 d). */
     readonly seasons?: KeptTmdbSeasons;
@@ -97,6 +105,14 @@ function readKeptMerge(
     }
 }
 
+/** C204 d: the identity with the list name its merge was kept under. */
+function titled(
+    identity: TmdbMatchIdentity,
+    merge: Pick<KeptMerge, 'title'>
+): TmdbMatchIdentity {
+    return merge.title ? { ...identity, title: merge.title } : identity;
+}
+
 type KeptMergeLookup = {
     readonly kept: XtreamKeptTmdbMerges;
     readonly key: string;
@@ -115,7 +131,7 @@ function servableMerge(
     if (
         !merge ||
         merge.language !== enrichment.language() ||
-        merge.version !== kept.matches.version(identity) ||
+        merge.version !== kept.matches.version(titled(identity, merge)) ||
         merge.provider !== JSON.stringify(providerInfo)
     )
         return null;
@@ -171,6 +187,7 @@ export function keepTmdbMerge(
                               memory.kept.matches,
                               memory.identity
                           ),
+                          title: memory.identity.title ?? null,
                       }
                     : {}),
                 info: merged,
@@ -350,10 +367,9 @@ export function createXtreamTmdbMergeKeeper(
                 if (!row.merge) return null;
                 try {
                     const merge = JSON.parse(row.merge) as KeptMerge;
-                    const identity = xtreamMatchIdentity(
-                        row.kind,
-                        playlistId,
-                        row.itemId
+                    const identity = titled(
+                        xtreamMatchIdentity(row.kind, playlistId, row.itemId),
+                        merge
                     );
                     if (merge.match !== matchChoiceText(matches, identity))
                         return null;

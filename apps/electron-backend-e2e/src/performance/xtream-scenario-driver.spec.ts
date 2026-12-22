@@ -153,11 +153,12 @@ describe('Xtream Playwright scenario driver', () => {
             'waitForFunction:empty-dashboard-ready'
         );
         const openDialogIndex = addSourceCommandIndex(fake.log);
-        const openSourcesIndex = fake.log.findIndex(
-            (entry) =>
-                entry.startsWith('click:') &&
-                entry.includes('name=Sources;exact=true')
+        // No account yet: Aurora hides « Accounts » and greys the bar
+        // (3B-BIENVENUE-MAQUETTE), so the driver goes to Sources by its route.
+        const openSourcesIndex = fake.log.indexOf(
+            'evaluate:route:/workspace/sources'
         );
+        assert.equal(fake.clicksMatching('name=Sources;exact=true'), 0);
         // « Add new source » is a command of the palette (Ctrl+K) since R3
         // took "+" out of the bar's "More" panel (29 Nov 2026).
         const openPaletteIndex = fake.log.indexOf(`press:${PALETTE_KEY}`);
@@ -184,11 +185,7 @@ describe('Xtream Playwright scenario driver', () => {
         // clicks once. The delete's row menu opens during preparation;
         // Remove and the Undo toast's commit wait for the trigger.
         for (const [scenarioId, preparedClick, triggerClicks] of [
-            [
-                XTREAM_SCENARIO_ID.REFRESH_LARGE,
-                null,
-                ['.source-row__refresh'],
-            ],
+            [XTREAM_SCENARIO_ID.REFRESH_LARGE, null, ['.source-row__refresh']],
             [
                 XTREAM_SCENARIO_ID.DELETE_LARGE,
                 '.source-row__more',
@@ -209,7 +206,9 @@ describe('Xtream Playwright scenario driver', () => {
             }
             assert.equal(
                 fake.log.findIndex((entry) =>
-                    entry.includes('[aria-label="Portal status: active"]:visible')
+                    entry.includes(
+                        '[aria-label="Portal status: active"]:visible'
+                    )
                 ),
                 -1
             );

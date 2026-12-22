@@ -624,6 +624,30 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: ['fr-FR', [{ title: 'FR - Up (2009)', type: 'movie' }]],
     },
     {
+        method: 'dbGetTmdbCardTitlesUnnamed',
+        args: ['fr-FR', 'movie'],
+        channel: 'DB_GET_TMDB_CARD_TITLES_UNNAMED',
+        forwardedArgs: ['fr-FR', 'movie'],
+    },
+    {
+        method: 'dbGetTmdbCardTitlesOfMatch',
+        args: ['fr-FR', 'movie', 1376400],
+        channel: 'DB_GET_TMDB_CARD_TITLES_OF_MATCH',
+        forwardedArgs: ['fr-FR', 'movie', 1376400],
+    },
+    {
+        method: 'dbGetTmdbCardProviderPosters',
+        args: ['movie', ['A (2026)']],
+        channel: 'DB_GET_TMDB_CARD_PROVIDER_POSTERS',
+        forwardedArgs: ['movie', ['A (2026)']],
+    },
+    {
+        method: 'dbGetTmdbCardProviderSheet',
+        args: ['FR - The Odyssey (2026)'],
+        channel: 'DB_GET_TMDB_CARD_PROVIDER_SHEET',
+        forwardedArgs: ['FR - The Odyssey (2026)'],
+    },
+    {
         method: 'dbMatchTitles',
         args: [[['The Matrix', 'Inception']][0]],
         channel: 'DB_MATCH_TITLES',

@@ -39,9 +39,10 @@
                 }
             </label>
 
-            <!-- Hide/show is Electron-only: the PWA lists the categories
+            <!-- Hide/show is the PC's: in Electron, or on a phone its PC
+                 feeds; a PWA fed by the provider alone lists the categories
                  without a selection count or bulk selection actions. -->
-            @if (supportsVisibility) {
+            @if (supportsVisibility()) {
                 <div class="header-actions">
                     <span class="selection-info" aria-live="polite">
                         {{
@@ -93,10 +94,10 @@
                             <div
                                 class="category-tag-head"
                                 (click)="
-                                    supportsVisibility && toggleGroup(group)
+                                    supportsVisibility() && toggleGroup(group)
                                 "
                             >
-                                @if (supportsVisibility) {
+                                @if (supportsVisibility()) {
                                     <mat-checkbox
                                         [checked]="
                                             shownIn(group) ===
@@ -120,7 +121,7 @@
                                         ('XTREAM.CATEGORY_MANAGEMENT.OTHERS'
                                             | translate)
                                 }}</strong>
-                                @if (supportsVisibility) {
+                                @if (supportsVisibility()) {
                                     <span class="category-tag-count"
                                         >{{ shownIn(group) }}/{{
                                             group.items.length
@@ -143,7 +144,7 @@
                                 "
                                 (click)="toggleCategory(category)"
                             >
-                                @if (supportsVisibility) {
+                                @if (supportsVisibility()) {
                                     <mat-checkbox
                                         [checked]="category.selected"
                                         [aria-label]="category.name"

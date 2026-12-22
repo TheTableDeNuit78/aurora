@@ -31,6 +31,7 @@ import {
     titleDisplay,
 } from '@iptvnator/shared/interfaces';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
+import { touchPhone } from '@iptvnator/workspace/shell/util';
 import {
     DashboardDataService,
     type DashboardFavoriteItem,
@@ -45,6 +46,7 @@ import {
     isResumableRecentItem,
     playbackPositionsReloadKey,
     SEARCH_RESUME_LIMIT,
+    type SearchDoor,
     type SearchResumeRow,
 } from './search-before-typing.model';
 import {
@@ -69,6 +71,23 @@ interface TonightLine extends TonightRow {
 
 const NO_BREAK_SPACE = ' ';
 
+/**
+ * 3R-TEL-RECHERCHE (Hugo, 8 Dec 2026 at 02:59: « Le 3, fais le A. Je veux
+ * toujours pas de guide sur le téléphone. »): on a phone held upright the
+ * channels' door names the live alone, « Chaînes — le direct », its line
+ * « chez ton fournisseur » as Films' and Séries'. It already opens the
+ * account's Direct (`LIVE_SECTION`), never the Guide: the link stays.
+ */
+function phoneDoor(door: SearchDoor): SearchDoor {
+    return door.key === 'live'
+        ? {
+              ...door,
+              title: { key: `${BEFORE_TYPING}.DOOR_LIVE_PHONE` },
+              meta: { key: `${BEFORE_TYPING}.DOOR_PROVIDER` },
+          }
+        : door;
+}
+
 interface ResumeLine extends SearchResumeRow {
     /** « FR » framed on the poster, as on the Accueil's « Reprendre » card. */
     readonly language: string | null;
@@ -91,7 +110,11 @@ interface ResumeLine extends SearchResumeRow {
     selector: 'app-search-before-typing',
     imports: [DatePipe, MatIcon, RouterLink, TranslatePipe],
     templateUrl: './search-before-typing.component.html',
-    styleUrl: './search-before-typing.component.scss',
+    // The phone held upright's sheet, after the PC's, which stays as it is.
+    styleUrls: [
+        './search-before-typing.component.scss',
+        './search-before-typing-phone.scss',
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SearchBeforeTypingComponent {
@@ -120,6 +143,8 @@ export class SearchBeforeTypingComponent {
     /** D1202: a film's or a series' category, for the language it names. */
     private readonly categoryName = injectDashboardCategoryNames(this.data);
     protected readonly keys = BEFORE_TYPING;
+    /** A phone held upright: its sheet, and its channels' door. */
+    private readonly phone = touchPhone();
 
     /** The favourite channels' guides around tonight, once read. */
     private readonly tonightChannels = signal<TonightChannel[]>([]);
@@ -211,7 +236,7 @@ export class SearchBeforeTypingComponent {
             : summarize
               ? summarize(this.downloads.downloads(), language)
               : 'reading';
-        return buildSearchDoors({
+        const doors = buildSearchDoors({
             account:
                 playlist?._id && provider
                     ? { provider, playlistId: playlist._id }
@@ -225,6 +250,7 @@ export class SearchBeforeTypingComponent {
                       this.translate.instant(disk.sizeUnitKey)
                     : '',
         });
+        return this.phone() ? doors.map(phoneDoor) : doors;
     });
 
     /** A last search clicked: typed again, in the page's field or the bar's. */

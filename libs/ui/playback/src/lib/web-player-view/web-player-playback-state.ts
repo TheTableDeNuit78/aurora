@@ -1,4 +1,3 @@
-import { getPlaybackMediaExtensionFromUrl } from '@iptvnator/playback/util';
 import type {
     Channel,
     ResolvedPortalPlayback,
@@ -73,35 +72,6 @@ export function createWebPlayerChannel(
         },
         radio: 'false',
         drm: playback.drm,
-    };
-}
-
-export function createVideoJsOptions(options: {
-    readonly streamUrl: string;
-    readonly isLive: boolean;
-    readonly reloadToken: number;
-}): {
-    readonly isLive: boolean;
-    readonly reloadToken: number;
-    readonly sources: readonly {
-        readonly src: string;
-        readonly type: string;
-    }[];
-} {
-    const extension = getPlaybackMediaExtensionFromUrl(options.streamUrl);
-    const type =
-        extension === 'm3u' || extension === 'm3u8'
-            ? 'application/x-mpegURL'
-            : extension === 'ts' || !extension
-              ? 'video/mp2t'
-              : extension === 'mkv'
-                ? 'video/matroska'
-                : 'video/mp4';
-
-    return {
-        isLive: options.isLive,
-        reloadToken: options.reloadToken,
-        sources: [{ src: options.streamUrl, type }],
     };
 }
 

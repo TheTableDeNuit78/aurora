@@ -5,10 +5,6 @@
 // draw watch progress in the same colour as the dock. The surfaces drawn
 // over video (those two, the controls, vendor chrome and the fullscreen
 // channel panel) include `focus-ring-token`.
-//
-// ArtPlayer's vendor chrome takes the same value as a string at construction:
-// `PLAYER_PROGRESS_COLOR` in `player-palette.ts`, pinned to `$accent-blue` by
-// `player-progress.palette.spec.ts`.
 
 // Accent blue: the primary action and watch progress over video.
 $accent-blue: #4f8eff;

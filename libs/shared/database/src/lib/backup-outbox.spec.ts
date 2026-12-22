@@ -105,7 +105,9 @@ describe('the backup outbox (3R-FIREBASE)', () => {
     });
 
     it("accounts: added, changed by Hugo, deleted — never for a refresh's counters", () => {
-        const out = runOnSqlite<Record<string, Mark | null>>(`
+        const out = runOnSqlite<
+            Record<'added' | 'counters' | 'password' | 'deleted', Mark | null>
+        >(`
             const sqlite = open();
             outbox.ensureBackupOutbox(sqlite);
             sqlite.exec("INSERT INTO playlists (id, name, type) VALUES ('p3', 'Compte 3', 'xtream')");
@@ -125,7 +127,12 @@ describe('the backup outbox (3R-FIREBASE)', () => {
     });
 
     it('favorites: added, moved in the list, deleted; a new identity deletes the old one; images never mark', () => {
-        const out = runOnSqlite<Record<string, Mark | null | Mark[]>>(`
+        const out = runOnSqlite<
+            Record<
+                'added' | 'images' | 'moved' | 'identity' | 'deleted',
+                Mark | null | Mark[]
+            >
+        >(`
             const sqlite = open();
             outbox.ensureBackupOutbox(sqlite);
             favorite(sqlite, 'p1', 101);
@@ -150,7 +157,9 @@ describe('the backup outbox (3R-FIREBASE)', () => {
     });
 
     it('a statement fired with OR IGNORE still replaces the older mark: a favorite removed then added again is a put', () => {
-        const out = runOnSqlite<Record<string, Mark | null>>(`
+        const out = runOnSqlite<
+            Record<'removed' | 'again' | 'moved', Mark | null>
+        >(`
             const sqlite = open();
             outbox.ensureBackupOutbox(sqlite);
             favorite(sqlite, 'p1', 101);
@@ -168,7 +177,12 @@ describe('the backup outbox (3R-FIREBASE)', () => {
     });
 
     it('history: seen, seen again, removed by Hugo; a title gone from the catalog keeps it on the backup', () => {
-        const out = runOnSqlite<Record<string, Mark | null>>(`
+        const out = runOnSqlite<
+            Record<
+                'seen' | 'series' | 'again' | 'removed' | 'gone',
+                Mark | null
+            >
+        >(`
             const sqlite = open();
             outbox.ensureBackupOutbox(sqlite);
             sqlite.exec("INSERT INTO recently_viewed (content_id, playlist_id, viewed_at) VALUES (1, 'p1', '2026-12-01 01:00:00'), (2, 'p1', '2026-12-01 02:00:00')");
@@ -189,7 +203,11 @@ describe('the backup outbox (3R-FIREBASE)', () => {
     });
 
     it('positions: one mark per film, the newest seq at each save; an account deleted marks only the account', () => {
-        const out = runOnSqlite<Record<string, Mark | null | Mark[]>>(`
+        const out = runOnSqlite<
+            Record<'first' | 'last' | 'left', Mark | null | Mark[]> & {
+                count: number;
+            }
+        >(`
             const sqlite = open();
             outbox.ensureBackupOutbox(sqlite);
             position(sqlite, 'p2', 101, 10);
@@ -262,13 +280,95 @@ describe('the backup outbox (3R-FIREBASE)', () => {
             out.again = triggers();
             out.left = marks(sqlite).map((m) => m[0] + ' ' + m[1]);
         `);
+        // 12 for the first four kinds, 3 for the settings, 8 for the hidden
+        // categories, the pinned sources and the EPG links (3R-FIREBASE-TOUT-PETIT),
+        // 3 for the titles the listening read (3R-ECOUTE-TOUT), 3 for the link
+        // of each account deleted to its provider (C347 b).
         expect(out).toEqual({
             table: true,
-            triggers: 12,
+            triggers: 29,
             old: null,
             fresh: ['favorite', 'p1|movie|102', 'put'],
-            again: 12,
+            again: 29,
             left: ['favorite p1|movie|102'],
+        });
+    });
+});
+
+describe('the check at each start: the keys it reads, the marks it adds (3R-FIREBASE)', () => {
+    it('reads every item by the key its mark has — the seed gives the same — accounts first, a title seen in two categories once', () => {
+        const out = runOnSqlite<{
+            kinds: string[];
+            keys: string[];
+            seeded: string[];
+        }>(`
+            const sqlite = open();
+            // Alien again, in another category of p1: two history rows, one key.
+            sqlite.prepare('INSERT INTO content (id, category_id, title, xtream_id, type, added) VALUES (?, ?, ?, ?, ?, ?)').run(4, 2, 'Alien', 101, 'movie', '1700000000');
+            outbox.ensureBackupOutbox(sqlite);
+            favorite(sqlite, 'p1', 101);
+            position(sqlite, 'p2', 101, 30);
+            sqlite.exec("INSERT INTO recently_viewed (content_id, playlist_id, viewed_at) VALUES (1, 'p1', '2026-12-01 01:00:00'), (4, 'p1', '2026-12-01 02:00:00'), (2, 'p1', '2026-12-01 03:00:00')");
+            const keys = outbox.readBackupKeys(sqlite);
+            out.kinds = keys.map((item) => item.kind);
+            out.keys = keys.map((item) => item.kind + ' ' + outbox.backupKeyParts(item.key).join('|')).sort();
+            // An outbox made afresh: its seed marks the very same keys.
+            sqlite.exec('DROP TABLE backup_outbox');
+            outbox.ensureBackupOutbox(sqlite);
+            out.seeded = marks(sqlite).map((m) => m[0] + ' ' + m[1]).sort();
+        `);
+        expect(out.kinds).toEqual([
+            'account',
+            'account',
+            'favorite',
+            'recent',
+            'recent',
+            'position',
+        ]);
+        expect(out.keys).toEqual([
+            'account p1',
+            'account p2',
+            'favorite p1|movie|101',
+            'position p2|vod|101',
+            'recent p1|movie|101',
+            'recent p1|series|202',
+        ]);
+        expect(out.seeded).toEqual(out.keys);
+    });
+
+    it('adds a put only where no mark waits: a waiting delete stays a delete, a waiting put keeps its seq', () => {
+        const out = runOnSqlite<Record<string, unknown>>(`
+            const sqlite = open();
+            outbox.ensureBackupOutbox(sqlite);
+            sqlite.exec("DELETE FROM backup_outbox");
+            favorite(sqlite, 'p1', 101);
+            favorite(sqlite, 'p1', 102);
+            sqlite.exec('DELETE FROM favorites WHERE xtream_id = 102');
+            const before = marks(sqlite);
+            const key = (...parts) => parts.join(String.fromCharCode(31));
+            out.added = outbox.addBackupMarks(sqlite, [
+                { kind: 'favorite', key: key('p1', 'movie', '101') },
+                { kind: 'favorite', key: key('p1', 'movie', '102') },
+                { kind: 'account', key: 'p1' },
+            ]);
+            out.untouched = before.map((mark) => JSON.stringify(find(sqlite, mark[0], mark[1])) === JSON.stringify(mark));
+            out.again = outbox.addBackupMarks(sqlite, [{ kind: 'account', key: 'p1' }]);
+            out.none = outbox.addBackupMarks(sqlite, []);
+            out.after = marks(sqlite).map((m) => m.slice(0, 3));
+            const at = sqlite.prepare("SELECT changed_at AS at FROM backup_outbox WHERE kind = 'account'").get().at;
+            out.now = Number.isInteger(at) && Math.abs(at - Date.now()) < 60000;
+        `);
+        expect(out).toEqual({
+            added: 1,
+            untouched: [true, true],
+            again: 0,
+            none: 0,
+            after: [
+                ['favorite', 'p1|movie|101', 'put'],
+                ['favorite', 'p1|movie|102', 'delete'],
+                ['account', 'p1', 'put'],
+            ],
+            now: true,
         });
     });
 });

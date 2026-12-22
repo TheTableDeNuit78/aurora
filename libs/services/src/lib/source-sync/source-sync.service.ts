@@ -264,7 +264,8 @@ export class SourceSyncService {
                     invalidateSourceVerification();
                     const key = error instanceof Error ? error.message : '';
                     this.state.set(
-                        key === 'SOURCE_SYNC.LOCKED'
+                        key === 'SOURCE_SYNC.LOCKED' ||
+                            key === 'SOURCE_SYNC.TOO_MANY_ATTEMPTS'
                             ? 'locked'
                             : key === 'SOURCE_SYNC.CONFLICT'
                               ? 'conflict'
@@ -316,13 +317,17 @@ export class SourceSyncService {
                         ? 'INSTANCE_CHANGED'
                         : response.status >= 500
                           ? 'OFFLINE'
-                          : response.status === 401
-                            ? 'LOCKED'
-                            : response.status === 412
-                              ? 'CONFLICT'
-                              : 'REQUEST_FAILED';
+                          : response.status === 429
+                            ? 'TOO_MANY_ATTEMPTS'
+                            : response.status === 401
+                              ? 'LOCKED'
+                              : response.status === 412
+                                ? 'CONFLICT'
+                                : 'REQUEST_FAILED';
+                // 3R-TEL-CODE6: too many wrong codes is still a refused
+                // code — `locked`, which stops the polling, not `offline`.
                 this.state.set(
-                    response.status === 401
+                    response.status === 401 || response.status === 429
                         ? 'locked'
                         : response.status === 412
                           ? 'conflict'
@@ -344,7 +349,11 @@ export class SourceSyncService {
                 invalidateSourceVerification();
             if (mutation || key === 'SOURCE_SYNC.INSTANCE_CHANGED')
                 this.errorKey.set(key ?? 'SOURCE_SYNC.REQUEST_FAILED');
-            if (key === 'SOURCE_SYNC.LOCKED') this.state.set('locked');
+            if (
+                key === 'SOURCE_SYNC.LOCKED' ||
+                key === 'SOURCE_SYNC.TOO_MANY_ATTEMPTS'
+            )
+                this.state.set('locked');
             if (!['locked', 'conflict'].includes(this.state()))
                 this.state.set('offline');
             if (mutation) {

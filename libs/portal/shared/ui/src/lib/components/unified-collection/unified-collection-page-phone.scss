@@ -1,0 +1,170 @@
+// A phone held upright (T-TEL-HISTORIQUE, T-TEL-FAVORIS: Hugo, 7 Dec 2026 at
+// 19:53, #2170 : « fait les autres ecrans de telephone » ; 21:10, #2184), the
+// head of Favourites and the history as `favoris.html:58-80` and
+// `historique.html:55-74` draw it: the page's title is in the bar (« ‹
+// Historique »), and « Tout vider » too (`unified-collection-phone-bar.ts`).
+// The values are the mock-ups' (`appareils.css`): `--marge` 16px, `--surface`
+// #16161f, `--surface-2` #1f1f2a, `--trait` #2a2a36, `--texte` #f1f1f5,
+// `--texte-2` #a3a3b3, `--texte-3` #6f6f7d, `--violet` #7c5cff.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // `--marge`: the page's gutter, 16px, for every part that reads it (the
+    // days, the families, the grid, the empty state), not the PC's 24px at
+    // least.
+    :host {
+        --app-favorites-gutter: 16px;
+    }
+
+    // No title, so no row of its own: the header keeps only what it holds,
+    // 16px from the edges, 12px between its rows (`.outils`, gap `--e-3`).
+    .collection-header--favorites {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        padding: 0 16px;
+    }
+
+    .collection-header--favorites .collection-header-actions {
+        flex: 1 1 100%;
+        gap: 12px;
+        min-height: 0;
+    }
+
+    .collection-header--favorites .collection-header-toggles {
+        flex: 1 1 100%;
+        justify-content: flex-start;
+    }
+
+    // « Tout vider » is in the bar; an empty row takes no room (nor the
+    // loading's placeholder of the PC's buttons, which a phone rarely has).
+    .collection-header--favorites .hist-clear,
+    .collection-header--favorites
+        .collection-header-actions:not(
+            :has(> :not(.header-action-placeholder))
+        ),
+    .collection-header--favorites
+        .collection-header-toggles:not(:has(> :not(.hist-clear))) {
+        display: none;
+    }
+
+    // The sort (`favoris.html:68`, `.bouton.petit`): 36px, corners of 14px.
+    .favorites-sort-button {
+        width: 50px;
+        height: 36px;
+        padding: 0;
+        border: 1px solid #2a2a36;
+        border-radius: 14px;
+        background: #1f1f2a;
+        color: #f1f1f5;
+    }
+
+    // `.outils`: the field on its own line, then the kinds (12px apart).
+    .hist-toolbar {
+        gap: 12px;
+        margin: 0 16px;
+    }
+
+    // `.champ`: 46px, the whole width, corners of 14px; the icon 22px, 14px
+    // in, the text 10px after it.
+    .hist-search {
+        flex: 1 1 100%;
+    }
+
+    .hist-search__icon {
+        left: 15px;
+        width: 22px;
+        height: 22px;
+        font-size: 22px;
+        line-height: 22px;
+        color: #a3a3b3;
+    }
+
+    .hist-search__box {
+        width: 100%;
+        max-width: none;
+        height: 46px;
+        padding: 0 14px 0 46px;
+        border-color: #2a2a36;
+        border-radius: 14px;
+        background: #16161f;
+        color: #f1f1f5;
+        font-size: 15px;
+
+        &::placeholder {
+            color: #6f6f7d;
+        }
+
+        &:focus {
+            border-color: #7c5cff;
+        }
+    }
+
+    // `.pastilles`: one line that scrolls sideways, 8px apart, no bar.
+    .hist-chips,
+    .fav-pills {
+        flex-wrap: nowrap;
+        gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
+    // The history's chips share the field's row (`.hist-toolbar`, a row that
+    // wraps): the row's whole width, under the field.
+    .hist-chips {
+        flex: 1 1 100%;
+    }
+
+    // Favourites' pills leave their box (`favoris.html:75-80`): under the
+    // tools, 16px from the edges, 12px under them. They sit in the page's
+    // own column (`:host`), not in a row: their height and no more, as on
+    // the PC (3R-TEL-FAVORIS-INVISIBLES-F5; Hugo, 8 Dec 2026 at 14:35: « il
+    // me dit 1 favori mais je ne vois pas »). `1 1 100%` there was a basis of
+    // the page's whole height: the content under them, basis 0, was left 0px
+    // tall and every card, row and the empty screen cut away.
+    .fav-pills {
+        flex: none;
+        box-sizing: border-box;
+        width: auto;
+        max-width: none;
+        margin: 12px 0 0;
+        padding: 0 16px 2px;
+        border: 0;
+        border-radius: 0;
+        background: none;
+    }
+
+    // `.pastille`: 34px, 0 14px, 14px, framed; the chosen one in the violet's
+    // veil and frame (`.pastille.active`).
+    .hist-chip,
+    .fav-pill {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 14px;
+        border: 1px solid #2a2a36;
+        border-radius: 999px;
+        background: #16161f;
+        color: #a3a3b3;
+        font-size: 14px;
+        line-height: 1;
+    }
+
+    .hist-chip.hist-chip--on,
+    .fav-pill.fav-pill--on {
+        border-color: rgba(124, 92, 255, 0.55);
+        background: rgba(124, 92, 255, 0.2);
+        color: #f1f1f5;
+        font-weight: 650;
+    }
+
+    // Its count (`.pastille .nombre`, `favoris.html:20`): 13px.
+    .fav-pill__count {
+        font-size: 13px;
+    }
+}

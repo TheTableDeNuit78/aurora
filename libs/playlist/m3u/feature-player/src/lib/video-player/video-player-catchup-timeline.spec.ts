@@ -55,13 +55,6 @@ import {
     StubWebPlayerViewComponent,
 } from './video-player.spec-stubs';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
-}));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
-
 const HOUR = 3600;
 const T0 = 1_775_386_800; // 2026-04-05T11:00:00Z
 
@@ -99,7 +92,7 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
         activeEpgProgram.set(null);
         epgPrograms$.next([]);
         playlistId.set('playlist-1');
-        player.set(VideoPlayer.VideoJs);
+        player.set(VideoPlayer.Html5Player);
         showCaptions.set(false);
         stripCountryPrefix.set(false);
         externalSession.set(null);

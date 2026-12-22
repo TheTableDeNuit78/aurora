@@ -34,6 +34,9 @@ export type DetailActionButtonState = 'idle' | 'launching' | 'stop';
     templateUrl: './detail-action-button.component.html',
     styleUrl: './detail-action-button.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    // On a phone held upright, the sheet's row gives the primary its whole
+    // width and lays the others out as rounds: it reads which is which here.
+    host: { '[attr.data-variant]': 'variant()' },
 })
 export class DetailActionButtonComponent {
     readonly variant = input<'primary' | 'secondary'>('primary');

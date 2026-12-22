@@ -141,6 +141,48 @@ export interface XtreamCategoryFromDb {
 }
 
 /**
+ * 3R-TEL-CATEGORIES-GERER-F5: one category of the PC's own list, as its
+ * catalog brings it to the phone — hidden ones too — with the PC's « French
+ * only » mark (`PC_CATALOG_FRENCH`): `hidden` for another language not shown
+ * by hand, `kept` otherwise.
+ */
+export interface XtreamPcCategory {
+    readonly xtreamId: number;
+    readonly name: string;
+    readonly hidden: boolean;
+    readonly fr?: number;
+}
+
+/** What the phone's dialog changed, in the provider's ids, for the PC. */
+export interface XtreamPcCategoryChange {
+    readonly hide: readonly number[];
+    readonly show: readonly number[];
+    /** This type's categories of another language shown by hand, all of them. */
+    readonly shownByHand?: readonly number[];
+}
+
+/** The PC's own category lists, as the phone reads and saves them. */
+export interface XtreamPcCategoryLists {
+    /**
+     * Every category of the type, hidden ones too; null when this account's
+     * catalog does not come from the PC.
+     */
+    read(
+        playlistId: string,
+        type: DbCategoryType
+    ): Promise<readonly XtreamPcCategory[] | null>;
+    /**
+     * Sent to the PC, which writes it as its own dialog does; true once
+     * written there and this device's lists read again.
+     */
+    save(
+        playlistId: string,
+        type: DbCategoryType,
+        change: XtreamPcCategoryChange
+    ): Promise<boolean>;
+}
+
+/**
  * Database category type mapping (differs from API type)
  */
 export type DbCategoryType = 'live' | 'movies' | 'series';
@@ -263,6 +305,14 @@ export interface IXtreamDataSource {
         playlistId: string,
         type: DbCategoryType
     ): Promise<XtreamCategoryFromDb[]>;
+
+    /**
+     * 3R-TEL-CATEGORIES-GERER-F5 (Hugo, 8 Dec 2026: « cache nimporte quelle
+     * cate dans direct pareil pour film et serie »; 19:17, « B »): the phone
+     * whose catalog comes from the PC manages the PC's own list. Only the
+     * phone's data source has it; its code loads with the dialog.
+     */
+    pcCategoryLists?(): Promise<XtreamPcCategoryLists>;
 
     // =========================================================================
     // Content/Stream Operations

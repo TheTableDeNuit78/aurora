@@ -37,6 +37,10 @@ import {
     type DetailActionButtonState,
     type SimilarRailItem,
 } from '@iptvnator/ui/components';
+import {
+    injectSheetCategoryName,
+    sheetMovieCategoryId,
+} from '../sheet-category-names.service';
 import type { SimilarCatalogItem } from '../tmdb-similar.util';
 import { fileExtensionChipLabel, vodLengthSeconds } from './vod-chips.util';
 import { vodMediaFacts } from './vod-media-facts.util';
@@ -80,11 +84,18 @@ interface VodDetailsHeroBindings {
     readonly similarInPortals: Signal<readonly CrossPortalSimilarItem[]>;
     readonly openSimilar: (item: SimilarCatalogItem) => void;
     readonly openSimilarInPortals: (item: CrossPortalSimilarItem) => void;
-    /** D1202: its category's name, the language of a title without a tag. */
+    /**
+     * D1202: the name of the category the sheet opened from (the
+     * address's) — only the fallback for the language of a title without
+     * a tag, when its own category (`details`' `movie_data.category_id`)
+     * names nothing (3R-FICHE-PUCE-LANGUE-CATEGORIE).
+     */
     readonly categoryName?: Signal<string | null>;
     /**
      * Idea 6: the provider's whole answer for the film (`info` and
-     * `movie_data`), where it lists its subtitles.
+     * `movie_data`), where it lists its subtitles and its own category
+     * (`movie_data.category_id`, the language chip's:
+     * 3R-FICHE-PUCE-LANGUE-CATEGORIE).
      */
     readonly details?: Signal<unknown>;
 }
@@ -119,7 +130,7 @@ export class VodDetailsHeroPresenter {
     /**
      * Where « Reprendre » plays: the same question the playback service asks
      * (`vod-details-playback.service.ts`), so the hint says what the click
-     * will do — no player set yet means VideoJs, an embedded one.
+     * will do — no player set yet means HTML5, an embedded one.
      */
     private readonly portalPlayer = inject(PORTAL_PLAYER);
     private readonly trailerDialog = inject(TrailerDialogService);
@@ -132,12 +143,24 @@ export class VodDetailsHeroPresenter {
     private readonly info = computed(() => this.bindings()?.info() ?? null);
 
     /**
+     * 3R-FICHE-PUCE-LANGUE-CATEGORIE (Hugo, 7 Dec 2026, 03:14): the film's
+     * OWN category's name, the one its category line shows — wherever the
+     * sheet opened from.
+     */
+    private readonly titleCategoryName = injectSheetCategoryName(
+        () => 'movie',
+        () => sheetMovieCategoryId(this.bindings()?.details?.())
+    );
+
+    /**
      * The heading beside « (2015) »: the provider's same-year tag and its
      * « FR - » go, the language becomes the first chip (`sheetHeading`);
-     * without a tag, its category's language (D1202). TMDB's title, once
-     * enrichment brought it, in the name's place; the name as the hint.
-     * `listName`, the list's name (the card's): taken when `name`, the
-     * detail's, states another year (`sheetName`).
+     * without a tag, its category's language (D1202): the title's OWN category
+     * once its name is known (a name without a language gives no chip, never
+     * the address's); the address's category only while no name is found.
+     * TMDB's title, once enrichment brought it, in the name's place; the name
+     * as the hint. `listName`, the list's name (the card's): taken when
+     * `name`, the detail's, states another year (`sheetName`).
      */
     heading(
         name: string | null | undefined,
@@ -147,7 +170,7 @@ export class VodDetailsHeroPresenter {
             sheetName(name, listName),
             this.info()?.releasedate,
             this.countries(),
-            this.bindings()?.categoryName?.(),
+            this.titleCategoryName() ?? this.bindings()?.categoryName?.(),
             this.info()?.tmdb_title,
             listName
         );

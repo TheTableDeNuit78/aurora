@@ -826,4 +826,77 @@ describe('VodDetailsRouteComponent — playback actions', () => {
         await expect(resumeFor?.({} as never)).resolves.toBe(0);
         expect(options).toEqual({ replacePlaying: true });
     });
+
+    describe('3R-LECTEUR-TITRE-ANGLAIS — the player says the sheet’s name', () => {
+        // Seen in the exe on 5 Dec 2026: Films and the sheet read « L'Homme à
+        // la Hotte », the player « The Man with the Bag » (the detail's name).
+        const hotte = (info: Record<string, unknown>) =>
+            ({
+                info: { releasedate: '2026-11-20', ...info },
+                movie_data: {
+                    stream_id: 650020,
+                    name: "FR - L'Homme à la Hotte (2026)",
+                    container_extension: 'mkv',
+                    category_id: '235',
+                },
+            }) as unknown as XtreamVodDetails;
+        const h1 = () =>
+            (fixture.nativeElement as HTMLElement)
+                .querySelector('app-content-hero h1')
+                ?.textContent?.replace(/\s+/g, ' ')
+                .trim();
+
+        function start(item: XtreamVodDetails): VodDetailsPlaybackService {
+            currentPlaylist.set({ id: 'playlist-1' });
+            stubs.isEmbeddedPlayer.mockReturnValue(true);
+            selectedItem.set(item);
+            fixture.detectChanges();
+            return fixture.debugElement.injector.get(VodDetailsPlaybackService);
+        }
+
+        it('titles the film with the list’s name when the detail names another title', async () => {
+            const item = hotte({ name: 'The Man with the Bag' });
+            const playback = start(item);
+
+            await fixture.componentInstance.playVod(item);
+
+            expect(h1()).toContain("L'Homme à la Hotte");
+            expect(h1()).not.toContain('The Man with the Bag');
+            expect(playback.inlinePlayback()?.title).toBe("L'Homme à la Hotte");
+        });
+
+        it('titles the film with TMDB’s name once the sheet shows it, on resume too', async () => {
+            const item = hotte({
+                name: "L'Homme à la Hotte",
+                tmdb_title: 'Le Bonhomme à la hotte',
+            });
+            const playback = start(item);
+
+            await fixture.componentInstance.resumeVod(item);
+
+            expect(h1()).toContain('Le Bonhomme à la hotte');
+            expect(playback.inlinePlayback()?.title).toBe(
+                'Le Bonhomme à la hotte'
+            );
+        });
+
+        it('keeps the sheet’s name when another copy of the film plays', async () => {
+            const playback = start(hotte({ name: 'The Man with the Bag' }));
+
+            await playback.startResolvedPlayback({
+                streamUrl: 'http://other.example/movie/9.mkv',
+                title: 'EN - The Man with the Bag (2026)',
+                contentInfo: {
+                    playlistId: 'playlist-2',
+                    contentXtreamId: 9,
+                    contentType: 'vod',
+                },
+            });
+
+            expect(playback.inlinePlayback()?.title).toBe("L'Homme à la Hotte");
+            expect(playback.inlinePlayback()?.streamUrl).toBe(
+                'http://other.example/movie/9.mkv'
+            );
+        });
+    });
 });

@@ -82,7 +82,7 @@ describe('VodDetailsRouteComponent — its own row under Electron (H26 4-8)', ()
         expect(host().querySelector('.details__title')?.textContent).toContain(
             'The Odyssey'
         );
-        expect(hero().posterUrl()).toBe('list-poster.jpg');
+        expect(hero().shownPosterUrl()).toBe('list-poster.jpg');
 
         await settle(() => !!hero().backdropUrl());
 

@@ -197,6 +197,14 @@ $progress: var(--app-offline-color, #4ea8f5);
     background: $progress;
 }
 
+// A phone's own pieces of a started row — what is left, after the date, and
+// its bar under the words —, drawn by `unified-history-days-phone.scss` only:
+// on the PC the date says when, the bar stays along the picture's foot.
+.hist-left,
+.hist-bar {
+    display: none;
+}
+
 // « Reprendre » (`historique.md`, `.histReprises` and `.histCarte`): cards
 // 396 px wide that wrap, 26 px above the days.
 .hist-resume {

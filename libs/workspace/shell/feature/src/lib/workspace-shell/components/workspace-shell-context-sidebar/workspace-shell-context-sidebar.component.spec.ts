@@ -16,7 +16,10 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { WorkspaceShellContextSidebarComponent } from './workspace-shell-context-sidebar.component';
-import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
+import {
+    TOUCH_PHONE_MEDIA,
+    WorkspaceShellContextDrawerService,
+} from '@iptvnator/workspace/shell/util';
 import { WorkspaceShellFacade } from '../../services/workspace-shell.facade';
 
 @Directive({
@@ -46,6 +49,31 @@ class MockWorkspaceContextPanelComponent {
     readonly openManageCategories = jest.fn(() => Promise.resolve());
     readonly canManageXtreamCategories = signal(true);
     readonly xtreamShownCategoryCount = signal<number | null>(null);
+    readonly xtreamCategoryPills = signal<
+        readonly { readonly id: string; readonly label: string }[]
+    >([
+        { id: '3', label: 'Sports' },
+        { id: '7', label: 'News' },
+        { id: '12', label: 'Kids' },
+    ]);
+    readonly xtreamSelectedCategoryId = signal<number | null>(3);
+    readonly onXtreamCategoryClicked = jest.fn();
+    readonly showAllCategories = jest.fn();
+}
+
+/** The shell's phone query, its answer turned by the test, as a phone turns. */
+class FakeMediaQueryList extends EventTarget {
+    constructor(
+        readonly media: string,
+        public matches: boolean
+    ) {
+        super();
+    }
+
+    turn(matches: boolean): void {
+        this.matches = matches;
+        this.dispatchEvent(new Event('change'));
+    }
 }
 
 @Component({
@@ -94,7 +122,11 @@ describe('WorkspaceShellContextSidebarComponent', () => {
                 },
                 {
                     provide: WorkspaceShellContextDrawerService,
-                    useValue: { close: jest.fn(), isOpen: drawerOpen },
+                    useValue: {
+                        close: jest.fn(),
+                        open: jest.fn(),
+                        isOpen: drawerOpen,
+                    },
                 },
                 {
                     provide: XtreamStore,
@@ -375,6 +407,142 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         expect(layout.manageCategories()).not.toBeNull();
         fixture.destroy();
         expect(layout.manageCategories()).toBeNull();
+    });
+
+    // T-CATEGORIES-PASTILLES (Hugo, 7 Dec 2026 at 21:10, #2184: « termine
+    // aussi toute la maquette du téléphone »): on a phone held upright, Films'
+    // page heads its tools with the column's categories as pills; on the PC,
+    // the column stands beside the grid and nothing is lent.
+    describe("Films' category pills, on a phone held upright only", () => {
+        const realMatchMedia = Object.getOwnPropertyDescriptor(
+            globalThis,
+            'matchMedia'
+        );
+        let phoneQuery: FakeMediaQueryList;
+        let layout: CatalogShowcaseLayoutService;
+
+        /** Builds the sidebar again: it reads the phone query once built. */
+        function hold(upright: boolean): void {
+            phoneQuery = new FakeMediaQueryList(TOUCH_PHONE_MEDIA, upright);
+            Object.defineProperty(globalThis, 'matchMedia', {
+                configurable: true,
+                writable: true,
+                value: (media: string) =>
+                    media === TOUCH_PHONE_MEDIA
+                        ? phoneQuery
+                        : new FakeMediaQueryList(media, false),
+            });
+            fixture.destroy();
+            fixture = TestBed.createComponent(
+                WorkspaceShellContextSidebarComponent
+            );
+            layout = TestBed.inject(CatalogShowcaseLayoutService);
+        }
+
+        function openFilms(): MockWorkspaceContextPanelComponent {
+            fixture.componentRef.setInput('variant', 'category');
+            fixture.componentRef.setInput('context', {
+                provider: 'xtreams',
+                playlistId: 'pl-1',
+            });
+            fixture.componentRef.setInput('section', 'vod');
+            fixture.componentRef.setInput('showcase', true);
+            fixture.detectChanges();
+            return fixture.debugElement.query(
+                By.directive(MockWorkspaceContextPanelComponent)
+            ).componentInstance;
+        }
+
+        afterEach(() => {
+            if (realMatchMedia) {
+                Object.defineProperty(globalThis, 'matchMedia', realMatchMedia);
+            } else {
+                Reflect.deleteProperty(globalThis, 'matchMedia');
+            }
+        });
+
+        it('lends nothing on the PC, the showcase showing', () => {
+            hold(false);
+            openFilms();
+            expect(layout.manageCategories()).not.toBeNull();
+            expect(layout.categories()).toBeNull();
+        });
+
+        it("lends the column's categories, in its order, and the chosen one", () => {
+            hold(true);
+            const panel = openFilms();
+            expect(
+                layout
+                    .categories()
+                    ?.items()
+                    .map((c) => c.id)
+            ).toEqual(['3', '7', '12']);
+            expect(layout.categories()?.count()).toBe(3);
+            expect(layout.categories()?.chosenId()).toBe('3');
+
+            panel.xtreamSelectedCategoryId.set(null);
+            expect(layout.categories()?.chosenId()).toBeNull();
+            panel.xtreamCategoryPills.set([]);
+            expect(layout.categories()?.items()).toEqual([]);
+            expect(layout.categories()?.count()).toBe(0);
+        });
+
+        it('chooses as the column does, never un-choosing the chosen one', () => {
+            hold(true);
+            const panel = openFilms();
+
+            layout.categories()?.choose('7');
+            expect(panel.onXtreamCategoryClicked).toHaveBeenCalledTimes(1);
+            expect(panel.onXtreamCategoryClicked).toHaveBeenCalledWith({
+                category_id: '7',
+            });
+
+            // Touching the chosen one in the column un-chooses it: its pill
+            // leaves it chosen.
+            panel.onXtreamCategoryClicked.mockClear();
+            layout.categories()?.choose('3');
+            expect(panel.onXtreamCategoryClicked).not.toHaveBeenCalled();
+
+            // « Tout »: the column's own way back to every title.
+            layout.categories()?.choose(null);
+            expect(panel.showAllCategories).toHaveBeenCalledTimes(1);
+            expect(panel.onXtreamCategoryClicked).not.toHaveBeenCalled();
+        });
+
+        it('opens the whole column in its drawer', () => {
+            hold(true);
+            openFilms();
+            const drawer = TestBed.inject(
+                WorkspaceShellContextDrawerService
+            ) as unknown as { open: jest.Mock };
+
+            layout.categories()?.openList();
+            expect(drawer.open).toHaveBeenCalledTimes(1);
+        });
+
+        it('takes them back as the phone turns, the showcase leaves or the page goes', () => {
+            hold(true);
+            openFilms();
+            expect(layout.categories()).not.toBeNull();
+
+            // Turned to landscape, then upright again.
+            phoneQuery.turn(false);
+            fixture.detectChanges();
+            expect(layout.categories()).toBeNull();
+            phoneQuery.turn(true);
+            fixture.detectChanges();
+            expect(layout.categories()).not.toBeNull();
+
+            fixture.componentRef.setInput('showcase', false);
+            fixture.detectChanges();
+            expect(layout.categories()).toBeNull();
+            fixture.componentRef.setInput('showcase', true);
+            fixture.detectChanges();
+            expect(layout.categories()).not.toBeNull();
+
+            fixture.destroy();
+            expect(layout.categories()).toBeNull();
+        });
     });
 
     // T19 « Comptes »: under the account poster the shell keeps this column

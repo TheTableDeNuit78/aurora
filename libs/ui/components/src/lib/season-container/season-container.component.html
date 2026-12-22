@@ -76,7 +76,8 @@
             !found &&
             hasSeasons() &&
             !showSeasonEmptyState() &&
-            metaState() !== 'bare'
+            metaState() !== 'bare' &&
+            !phone()
         ) {
             <div class="view-toggle" section-header-end>
                 <mat-button-toggle-group
@@ -209,6 +210,7 @@
                             currentEpisodeId() === getEpisodeContentId(episode)
                         "
                         [canCast]="castAvailable()"
+                        [phone]="phone()"
                         (played)="selectEpisode(episode)"
                         (restartRequested)="restartEpisode(episode)"
                         (castRequested)="episodeCastRequested.emit(episode)"

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { signal } from '@angular/core';
@@ -234,6 +236,62 @@ describe('EpgGuideComponent', () => {
         expect(corner?.textContent?.trim()).toBe(
             `EPG.GUIDE.CHANNELS_SHOWN shown=${shown} total=2\u202f319`
         );
+    });
+
+    // 3R-GUIDE-TOUCHES-FR (8 Dec 2026): the keys under the guide are named in
+    // the app's language, with the names of « Tes touches » (« Entrée »,
+    // « Échap »), not « Enter », « PgUp », « Esc » in French.
+    it.each([
+        ['fr', ['Entrée', 'Page préc.', 'Page suiv.', 'Échap']],
+        ['en', ['Enter', 'Page Up', 'Page Down', 'Esc']],
+    ])('names the keys under the guide in %s', async (lang, named) => {
+        const strings: unknown = JSON.parse(
+            readFileSync(
+                resolve(process.cwd(), `apps/web/src/assets/i18n/${lang}.json`),
+                'utf8'
+            )
+        );
+        const text = (key: string): string => {
+            const found = key
+                .split('.')
+                .reduce<unknown>(
+                    (node, part) =>
+                        typeof node === 'object' && node !== null
+                            ? (node as Record<string, unknown>)[part]
+                            : undefined,
+                    strings
+                );
+            return typeof found === 'string' ? found : key;
+        };
+        const translate = TestBed.inject(TranslateService) as unknown as {
+            instant: (key: string) => string;
+            get: (key: string) => Observable<string>;
+            stream: (key: string) => Observable<string>;
+        };
+        translate.instant = text;
+        translate.get = (key) => of(text(key));
+        translate.stream = (key) => of(text(key));
+        await settle(fixture);
+
+        const keys = Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll(
+                '.epg-guide__keys kbd'
+            ),
+            (kbd) => kbd.textContent?.trim()
+        );
+        const [enter, pageUp, pageDown, escape] = named;
+        expect(keys).toEqual([
+            '↑',
+            '↓',
+            '←',
+            '→',
+            enter,
+            'I',
+            'N',
+            pageUp,
+            pageDown,
+            escape,
+        ]);
     });
 
     // C65 A (5): at 00:03 the ruler's badge is drawn whole, its edge at the

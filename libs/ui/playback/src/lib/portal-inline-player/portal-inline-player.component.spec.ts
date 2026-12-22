@@ -7,14 +7,6 @@ import { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { PlaybackFallbackRequest } from '@iptvnator/playback/util';
 import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
-}));
-
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
-
 @Component({
     selector: 'app-web-player-view',
     standalone: true,
@@ -131,6 +123,30 @@ describe('PortalInlinePlayerComponent', () => {
         expect(headingText()).toBe('Dune');
     });
 
+    it('« Sur la télé » in the player only with a TV, and its click asks the page (Hugo, 1 Dec. 2026 at 14:09)', () => {
+        fixture.componentRef.setInput('playback', {
+            streamUrl: 'https://example.test/movie/7.mp4',
+            title: 'Dune',
+        });
+        fixture.detectChanges();
+        const button = () =>
+            fixture.nativeElement.querySelector(
+                '[data-testid="inline-player-send-to-tv"]'
+            ) as HTMLButtonElement | null;
+        expect(button()).toBeNull();
+
+        let asked = 0;
+        fixture.componentInstance.castRequested.subscribe(() => (asked += 1));
+        fixture.componentRef.setInput('castAvailable', true);
+        fixture.detectChanges();
+        button()?.click();
+        expect(asked).toBe(1);
+
+        fixture.componentRef.setInput('castBusy', true);
+        fixture.detectChanges();
+        expect(button()?.disabled).toBe(true);
+    });
+
     it('renders episode metadata below the title and forwards embedded MPV navigation events', () => {
         const events: string[] = [];
         const seriesNavigation = {
@@ -208,7 +224,7 @@ describe('PortalInlinePlayerComponent', () => {
             playback,
             diagnostic: {
                 code: 'network-error',
-                player: 'videojs',
+                player: 'html5',
                 source: 'hls',
                 sourceUrl: playback.streamUrl,
                 container: '',
@@ -400,7 +416,7 @@ describe('PortalInlinePlayerComponent', () => {
     describe('no backdrop behind the player (S2-7)', () => {
         async function setup(
             ambientEnabled: boolean,
-            player = 'videojs'
+            player = 'html5'
         ): Promise<void> {
             TestBed.resetTestingModule();
             await TestBed.configureTestingModule({
@@ -441,10 +457,8 @@ describe('PortalInlinePlayerComponent', () => {
             );
 
         it.each([
-            ['on', true, 'videojs'],
-            ['off', false, 'videojs'],
-            ['on, HTML5', true, 'html5'],
-            ['on, ArtPlayer', true, 'artplayer'],
+            ['on', true, 'html5'],
+            ['off', false, 'html5'],
         ])(
             'draws no blurred poster behind a film, « Ambient mode » %s',
             async (_, ambient, player) => {

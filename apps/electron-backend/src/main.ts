@@ -30,23 +30,13 @@ import type {
     DeferredEventsHandles,
     DeferredEventsModule,
 } from './app/startup/deferred-events';
-import {
-    isFrameCopyRuntimeUsable,
-    shouldPromotePersistedFrameCopyOptIn,
-} from './app/services/embedded-mpv-frame-copy-platform.util';
-import { isEmbeddedMpvFeatureEnabled } from './app/services/embedded-mpv-runtime-policy.util';
-import { runEmbeddedMpvRuntimeDiagnosticOrContinue } from './app/services/embedded-mpv-runtime-diagnostic';
 import { acquireSingleInstanceLock } from './app/services/single-instance';
 import {
     createPlaylistOpenRequest,
     extractPlaylistOpenRequestsFromArgv,
     playlistOpenRequests,
 } from './app/services/playlist-open-request';
-import {
-    EMBEDDED_MPV_FRAME_COPY,
-    HOSTED_SERVER_ENABLED,
-    store,
-} from './app/services/store.service';
+import { HOSTED_SERVER_ENABLED, store } from './app/services/store.service';
 import {
     registerHostedServerEvents,
     restoreHostedServer,
@@ -71,9 +61,10 @@ applyElectronNetworkDefaults((line) => {
 
 // Packaged Linux launchers force X11 via the .desktop entry
 // (electron-builder `executableArgs`), but direct binary/AppImage launches
-// from a terminal bypass that entry. Embedded MPV supports X11/XWayland
-// only, and its support probe requires the ozone switch to be present, so
-// mirror the launcher behavior here. Explicit user intent wins: both an
+// from a terminal bypass that entry, so mirror the launcher behavior here:
+// a Linux build runs the same way however it starts. (Embedded MPV, which
+// first needed X11, left the app with C318 c; the switch stays, as nothing
+// here is tried on Wayland.) Explicit user intent wins: both an
 // --ozone-platform switch and the ELECTRON_OZONE_PLATFORM_HINT env var
 // suppress the fallback.
 if (
@@ -82,22 +73,6 @@ if (
     !process.env.ELECTRON_OZONE_PLATFORM_HINT
 ) {
     app.commandLine.appendSwitch('ozone-platform', 'x11');
-}
-
-// The frame-copy embedded MPV engine must be decided before the main window
-// exists: it relaxes the window sandbox for the preload frame pump, and
-// webPreferences are fixed at window creation. The Settings toggle persists
-// to the main-process config store; an explicitly set env var (including
-// '0') always wins so dev/CI behavior stays scriptable.
-if (
-    isEmbeddedMpvFeatureEnabled() &&
-    shouldPromotePersistedFrameCopyOptIn(
-        store.get(EMBEDDED_MPV_FRAME_COPY, false),
-        process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY,
-        isFrameCopyRuntimeUsable
-    )
-) {
-    process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
 }
 
 /** Set once bootstrapAppEvents() arms the deferred group; read at quit. */
@@ -151,7 +126,8 @@ export default class Main {
         WindowEvents.bootstrapWindowEvents();
         PlaylistOpenEvents.bootstrapPlaylistOpenEvents();
         registerHostedServerEvents(() => App.mainWindow);
-        if (store.get(HOSTED_SERVER_ENABLED, false)) await restoreHostedServer();
+        if (store.get(HOSTED_SERVER_ENABLED, false))
+            await restoreHostedServer();
 
         const deferred = createDeferredBootstrap<
             DeferredEventsModule,
@@ -220,7 +196,12 @@ export default class Main {
     }
 }
 
-runEmbeddedMpvRuntimeDiagnosticOrContinue(process.argv, () => {
+/**
+ * The app's start. It ran behind the embedded MPV runtime probe switch,
+ * which answered a packaging check instead of starting the app; that player
+ * left with C318 c (Hugo, 3 Dec 2026), and the switch with it.
+ */
+function startApp(): void {
     // macOS never puts the opened file in argv — Launch Services delivers it
     // through `open-file`, which can fire before `whenReady`. Registering the
     // listener here (and calling preventDefault, or Electron logs a warning
@@ -303,4 +284,6 @@ runEmbeddedMpvRuntimeDiagnosticOrContinue(process.argv, () => {
         stopHostedServerOnQuit();
         deferredEvents?.module?.shutdownDeferredServices();
     });
-});
+}
+
+startApp();

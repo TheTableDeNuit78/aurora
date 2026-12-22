@@ -178,6 +178,46 @@ describe('SheetUnderBarService (C263 a)', () => {
         expect(service.imageUnderBar()).toBe(false);
     });
 
+    it('stops counting a sheet kept aside (its mark out of the page) on recheck, and counts it again once back (T-TEL-MINI-LECTEUR)', () => {
+        win = stubWindow(true);
+        const page = document.body.appendChild(document.createElement('div'));
+        const mark = page.appendChild(document.createElement('div'));
+        const stop = service.watch({}, mark);
+        win.imageLeft(true);
+        expect(service.active()).toBe(true);
+        expect(service.imageUnderBar()).toBe(true);
+
+        // The route reuse strategy takes the sheet out of the page, alive.
+        page.remove();
+        service.recheck();
+        expect(service.active()).toBe(false);
+        expect(service.imageUnderBar()).toBe(false);
+
+        // « Remettre en grand »: the same sheet back in the page.
+        document.body.appendChild(page);
+        service.recheck();
+        expect(service.active()).toBe(true);
+        expect(service.imageUnderBar()).toBe(true);
+
+        // Destroyed while aside: nothing of it stays counted.
+        page.remove();
+        service.recheck();
+        stop();
+        document.body.appendChild(page);
+        service.recheck();
+        expect(service.active()).toBe(false);
+        page.remove();
+    });
+
+    it('leaves a sheet whose mark was never in the page counted until a recheck', () => {
+        win = stubWindow(true);
+        const stop = service.watch({}, document.createElement('div'));
+        expect(service.active()).toBe(true);
+        service.recheck();
+        expect(service.active()).toBe(false);
+        stop();
+    });
+
     it('does nothing where the window cannot tell (no width query, no observer)', () => {
         const saved = window.IntersectionObserver;
         Object.defineProperty(window, 'IntersectionObserver', {

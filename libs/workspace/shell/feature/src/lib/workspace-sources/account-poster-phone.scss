@@ -1,0 +1,167 @@
+// « Comptes » on a phone held upright (Hugo, 7 Dec 2026 at 19:53: « fait les
+// autres ecrans de telephone »; 21:10: « termine aussi toute la maquette du
+// téléphone »): `notes/maquettes-appareils/maquettes/comptes.html:9-60`.
+// Every rule sits in the shell's `TOUCH_PHONE_MEDIA`
+// (`libs/workspace/shell/util/src/lib/touch-phone.ts`) and this sheet loads
+// after `account-poster.component.scss`: each rule weighs as much as the one
+// it replaces and comes after it. On the PC, and on a phone turned on its
+// side, nothing changes.
+//
+// The mock-up's inks are its own palette; here the theme's roles stand for
+// them (the card on `--app-widget-bg`, its line `--app-separator`, the boxes
+// one step from the card), so a light theme stays readable: in Aurora they
+// are within a breath of `--surface`, `--trait` and `--surface-2`.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // `.defile`: the page's 16 px margin at each side (`--marge`).
+    .poster {
+        padding: 4px 16px 24px;
+    }
+
+    // `p.resume` (comptes.html:84): whose accounts these are, 13 px.
+    .poster__resume {
+        margin: 0;
+        color: var(--dim);
+        font-size: 13px;
+    }
+
+    // `.compte`: the account in a card — 12 px under the line, 16 px inside,
+    // 22 px round, a fine line; a column, as the poster is on the PC.
+    .poster__card {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        margin-top: 12px;
+        padding: 16px;
+        border: 1px solid var(--app-separator);
+        border-radius: 22px;
+        background: var(--app-widget-bg);
+    }
+
+    // `.compte-tete`: the name, its state and Préparer on the top line.
+    .poster__head {
+        gap: 8px;
+    }
+
+    // `.compte-nom`: 18 px, 700.
+    .poster__name {
+        font-weight: 700;
+    }
+
+    // `.bouton.principal.petit`: 36 px high, `0 14px`, 14 px.
+    .poster__prepare {
+        height: 36px;
+        padding: 0 14px;
+        font-size: 14px;
+    }
+
+    // `.mois` 16 px under the head; `.fin` 15 px, 8 px under it.
+    .poster__big {
+        margin-top: 16px;
+    }
+
+    .poster__sentence {
+        margin-top: 8px;
+        font-size: 15px;
+    }
+
+    // `.duree`: 24 px under the sentence, the 6 px bar, the 2 × 16 px mark.
+    .timeline {
+        margin-top: 24px;
+    }
+
+    .timeline__track,
+    .timeline__fill {
+        height: 6px;
+    }
+
+    .timeline__mark {
+        top: -5px;
+        height: 16px;
+        border-radius: 1px;
+    }
+
+    // `.duree-legende`: « Aujourd'hui » at the left and the date at the right
+    // on the first line; « Aurora te prévient · 7 jours avant » alone on the
+    // second, at the right, 650. A grid: whatever the date's length, the
+    // three never overlap.
+    .timeline__labels {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 4px 8px;
+        margin-top: 8px;
+        font-size: 11px;
+    }
+
+    .timeline__today {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .timeline__end {
+        grid-column: 3;
+        grid-row: 1;
+        overflow-wrap: anywhere;
+        text-align: end;
+    }
+
+    .timeline__warns {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-self: end;
+        margin: 0;
+        font-weight: 650;
+    }
+
+    // `.chiffres`: Connexions and Serveur side by side, Catalogue across both,
+    // 24 px under the bar, 8 px apart.
+    .boxes {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 8px;
+        margin-top: 24px;
+    }
+
+    // `.chiffre`: 12 px inside, 14 px round, a step from the card.
+    .box {
+        display: grid;
+        gap: 2px;
+        padding: 12px;
+        border-radius: 14px;
+        background: color-mix(in srgb, var(--ink) 3%, var(--app-widget-bg));
+        overflow-wrap: anywhere;
+    }
+
+    .box--wide {
+        grid-column: 1 / -1;
+    }
+
+    // `.chiffre-titre`, `.chiffre-sous` 11 px; `.chiffre b` 24 px, 750.
+    .box__label,
+    .box__detail {
+        font-size: 11px;
+    }
+
+    .box__value {
+        font-weight: 750;
+    }
+
+    // `.au-pc` (comptes.html:113-116): the lock, and why editing, deleting,
+    // adding and cleaning stay on the PC; 16 px under the card, dashed.
+    .poster__pc-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin: 16px 0 0;
+        padding: 12px;
+        border: 1px dashed var(--app-separator);
+        border-radius: 14px;
+        color: var(--dim);
+        font-size: 13px;
+    }
+
+    .poster__pc-note-icon {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        color: var(--faint);
+    }
+}

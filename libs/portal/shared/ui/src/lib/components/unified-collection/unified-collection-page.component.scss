@@ -519,3 +519,12 @@ app-unified-grid-tab {
         margin: 0;
     }
 }
+
+// A phone held upright: the bar says « ‹ Favoris » or « ‹ Historique »
+// (T-ENTETE, 2nd step; Hugo, 7 Dec 2026 at 19:53, #2170), as `favoris.html`
+// and `historique.html` draw it: the page has no title of its own there.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .collection-header .collection-title {
+        display: none;
+    }
+}

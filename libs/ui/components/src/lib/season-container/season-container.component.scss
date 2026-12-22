@@ -184,3 +184,45 @@
     border-radius: 18px;
     background: var(--app-series-episodes-bg, var(--app-widget-bg));
 }
+
+// ============================================================================
+// A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
+// ============================================================================
+// Hugo, 7 Dec 2026 at 19:53, #2170 (« fait les autres ecrans de telephone »):
+// as the mock-up, the series' buttons come first, above the episode search —
+// « Reprendre » pink across the row, then the rounds with their name, four to
+// a row, as on the sheet's head (`content-hero.phone.scss`; the buttons' own
+// sheets draw them) —, then the search across the width, then the seasons.
+// Still hidden while a search lists every season (`[hidden]` above wins).
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .seasons-section {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .season-actions {
+        order: -1;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px 4px;
+        margin: 0 0 24px;
+
+        ::ng-deep > [data-variant='primary'] {
+            grid-column: 1 / -1;
+        }
+    }
+
+    .episode-search {
+        max-width: none;
+        margin: 0 0 16px;
+    }
+
+    // The episodes without a card around them, 20 px apart, as the mock-up
+    // (`episode-item.phone.scss` draws each row); bare rows keep their card.
+    .episodes-list:not(.episodes-list--bare) {
+        gap: 20px;
+        overflow: visible;
+        border-radius: 0;
+        background: none;
+    }
+}

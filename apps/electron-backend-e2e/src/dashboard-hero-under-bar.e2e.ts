@@ -18,7 +18,8 @@ import { openDownloads } from './workspace-bar.helpers';
 // drops its background and blur over it and writes in white on a veil; once
 // less than 144px of the showcase is left in sight, the rows scroll under a
 // bar back to its 90 % page colour and 18px blur. Films opens on the same
-// showcase; Direct runs under the bar too (T12-D3), with the bar's colour;
+// showcase; Direct runs under the bar too (T12-D3), the bar at rest there
+// (nothing passes under it);
 // every other page starts under the bar, as before.
 // ---------------------------------------------------------------------------
 
@@ -158,18 +159,20 @@ test.describe('Dashboard hero under the top bar', () => {
             expect(await settledBarLook(page)).toEqual(overShowcase);
 
             // Direct runs under the bar too, as the old app's did (T12-D3,
-            // 1fcea53ed, 18 Nov 2026): no showcase there, so the bar keeps its
-            // colour and its blur over the page.
+            // 1fcea53ed, 18 Nov 2026), but nothing passes under it there (its
+            // grid and column scroll in their own boxes): the bar rests, with
+            // no background of its own in Aurora (Hugo, 1 Dec 2026 at 14:13:
+            // « Direct il y a encore un bloc noir » ; C263 a).
             await openWorkspaceSection(page, 'Live TV');
             await page.waitForURL(/\/live/);
             const overLive = await settledBarLook(page);
             expect(overLive).toMatchObject({
-                overContent: true,
+                overContent: false,
                 overShowcase: false,
-                filter: 'blur(18px)',
+                filter: 'none',
                 veil: '0',
             });
-            expect(overLive.background).not.toBe('rgba(0, 0, 0, 0)');
+            expect(overLive.background).toBe('rgba(0, 0, 0, 0)');
 
             // Another page starts below the bar. Nothing scrolls under it
             // there: in Aurora it has no background of its own, the window's

@@ -128,6 +128,9 @@ export class SourceRemovalService {
         const replacement =
             wasActive && next && this.canTakeOver(next._id) ? next : null;
         this.setPending(playlist._id, true);
+        // From now on it is gone for every screen but its own row: the bar,
+        // the home page and its catalog (3B-SUPPR-COMPTE-BLOQUE).
+        this.activity.setLeaving(playlist._id, true);
 
         if (replacement) {
             this.playlistContext.selectPlaylist(replacement);
@@ -200,6 +203,7 @@ export class SourceRemovalService {
         removal.undone = true;
         this.settle(removal);
         this.setPending(removal.playlist._id, false);
+        this.activity.setLeaving(removal.playlist._id, false);
         if (!removal.wasActive) {
             return;
         }
@@ -271,6 +275,9 @@ export class SourceRemovalService {
         } finally {
             this.progress.clear(playlist._id);
             this.setPending(playlist._id, false);
+            // Deleted, it has left the store; stopped or failed, it comes
+            // back as it was — the active source again if nothing replaced it.
+            this.activity.setLeaving(playlist._id, false);
         }
     }
 

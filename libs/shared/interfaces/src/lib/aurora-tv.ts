@@ -66,7 +66,25 @@ export interface AuroraTvStatusState {
 }
 
 const ID = /^[\w-]{1,64}$/;
-const CONTROLS = new Set(['play', 'pause', 'seek-by', 'seek-to', 'next', 'stop']);
+const CONTROLS = new Set([
+    'play',
+    'pause',
+    'seek-by',
+    'seek-to',
+    'next',
+    'episode',
+    'stop',
+]);
+
+/** An index in a run of `AURORA_TV_MAX_QUEUE` at most. */
+function isQueueIndex(value: unknown): value is number {
+    return (
+        typeof value === 'number' &&
+        Number.isInteger(value) &&
+        value >= 0 &&
+        value < AURORA_TV_MAX_QUEUE
+    );
+}
 
 export function isAuroraTvRequestId(value: unknown): value is string {
     return typeof value === 'string' && ID.test(value);
@@ -102,20 +120,38 @@ export function parseAuroraTvRequest(value: unknown): AuroraTvRequest | null {
             )
         )
             return null;
+        if (
+            start.index !== undefined &&
+            (!isQueueIndex(start.index) || start.index >= start.queue.length)
+        )
+            return null;
         return {
             id: body.id,
             kind: 'start',
-            start: { deviceId: start.deviceId, queue: start.queue },
+            start: {
+                deviceId: start.deviceId,
+                queue: start.queue,
+                ...(start.index !== undefined ? { index: start.index } : {}),
+            },
         };
     }
     return null;
 }
 
 function parseCastControl(value: unknown): CastControl | null {
-    const command = value as { type?: unknown; seconds?: unknown } | null;
+    const command = value as {
+        type?: unknown;
+        seconds?: unknown;
+        index?: unknown;
+    } | null;
     if (!command || typeof command !== 'object') return null;
     if (typeof command.type !== 'string' || !CONTROLS.has(command.type))
         return null;
+    if (command.type === 'episode') {
+        return isQueueIndex(command.index)
+            ? { type: 'episode', index: command.index }
+            : null;
+    }
     if (command.type === 'seek-by' || command.type === 'seek-to') {
         if (
             typeof command.seconds !== 'number' ||

@@ -191,7 +191,7 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
         // (Hugo, 24 Nov 2026 at 13:31).
         const resumeCards = page.locator(`[data-test-id="${RESUME}-card"]`);
         const resumeBefore = await resumeCards.allInnerTexts();
-        const toast = page.locator('app-dashboard-cleared-toast');
+        const toast = page.locator('lib-dashboard-cleared-toast');
         await page.getByTestId(`${RESUME}-clear-all`).click();
         await page.getByTestId('confirm-dialog-confirm').click();
         await expect(resumeRail).toHaveCount(0, { timeout: 20_000 });

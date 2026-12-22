@@ -425,7 +425,7 @@ describe('LiveMutedSweep', () => {
         const from = Date.now();
         await pass(LIVE_SWEEP_OWN_HOLD_MS + 5_000);
         expect(asked).toHaveLength(10);
-        // Read every 2 s until our last probe is 16 s old, then no more.
+        // Read every 2 s until our last probe is the hold old, then no more.
         const reads = roomReadAt.slice(1);
         expect(reads.length).toBeLessThanOrEqual(
             Math.ceil(LIVE_SWEEP_OWN_HOLD_MS / LIVE_SWEEP_ROOM_RECHECK_MS) + 1
@@ -440,7 +440,7 @@ describe('LiveMutedSweep', () => {
         sweep.dispose();
     });
 
-    it('3R-T1-place: a place taken with no probe of ours in the last 16 s stops the round at the first read', async () => {
+    it("3R-T1-place: a place taken with no probe of ours within the provider's hold stops the round at the first read", async () => {
         room = false;
         const sweep = create();
         sweep.poke();

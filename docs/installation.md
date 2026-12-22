@@ -62,4 +62,4 @@ installed. Flatpak and Snap builds remain available, but embedded MPV is not
 announced as supported there yet because those sandboxed formats do not expose
 the host `mpv` executable to the embedded backend by default.
 
-For Docker and client connections, see the [self-hosting reference](../docker/README.md). For startup problems, see [Troubleshooting](troubleshooting.md).
+For the server built into the desktop app and client connections, see the [server reference](server.md). For startup problems, see [Troubleshooting](troubleshooting.md).

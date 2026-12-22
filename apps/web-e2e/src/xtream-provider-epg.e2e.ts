@@ -522,3 +522,56 @@ test('@xtream @epg @collections PWA starts favorite playback while the provider 
         releaseGuide();
     }
 });
+
+// 3R-GUIDE-TOUCHES-FR (8 Dec 2026): the keys under the guide carry the names
+// of « Tes touches » in the app's language (« Entrée », « Échap » in French,
+// not « Enter », « Esc »). Aurora, the app's only theme, keeps that strip
+// hidden (`--app-guide-keys-display`, apps/web/src/_theme-palettes.scss: its
+// maquette has none), so the test also holds it hidden: a size measured on a
+// hidden strip would prove nothing.
+test('@xtream @epg the keys under the guide are named in the app language and stay hidden in Aurora', async ({
+    page,
+}) => {
+    await page.route('**/live/**', (route) => route.abort());
+    await addXtreamPortal(page, EPG_PORTAL);
+    await page.getByRole('link', { name: 'Live TV', exact: true }).click();
+    const guide = page.locator('app-epg-guide');
+    const keysUnderGuide = async (named: readonly string[]) => {
+        await page
+            .locator('.context-panel .category-item')
+            .filter({ hasText: 'EPG Focus' })
+            .click();
+        await playXtreamLiveChannel(page, 'Timezone News');
+        await page.locator('[data-test-id="xtream-epg-guide"]').click();
+        await expect(guide).toBeFocused();
+        const bar = guide.locator('.epg-guide__keys');
+        const [enter, pageUp, pageDown, escape] = named;
+        await expect(bar.locator('kbd')).toHaveText([
+            '↑',
+            '↓',
+            '←',
+            '→',
+            enter,
+            'I',
+            'N',
+            pageUp,
+            pageDown,
+            escape,
+        ]);
+        await expect(page.locator('body')).toHaveAttribute(
+            'data-app-theme',
+            'aurora'
+        );
+        await expect(bar).toBeHidden();
+        await page.keyboard.press('Escape');
+        await expect(guide).toHaveCount(0);
+    };
+
+    await keysUnderGuide(['Enter', 'Page Up', 'Page Down', 'Esc']);
+    await page.evaluate(() =>
+        localStorage.setItem('iptvnator:preferred-language', 'fr')
+    );
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+    await keysUnderGuide(['Entrée', 'Page préc.', 'Page suiv.', 'Échap']);
+});

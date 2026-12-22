@@ -171,6 +171,24 @@
     // screens out of its box, so the observer sent them under "More" and
     // they never came back (e2e activity-sync, 17 Nov 2026).
     overflow: clip;
+
+    // « Comptes » pinned after it: the frame stops at its screens' width,
+    // so the room left over comes after « Comptes » (see `.rail-pinned`).
+    // From its screens (desktop) or from zero (phones), as before.
+    &.has-pinned {
+        max-width: max-content;
+    }
+}
+
+// « Comptes », after the frame and never under "More", whatever the width
+// (Hugo, 3 Dec 2026 at 11:47: « "Comptes" toujours visible »). Its tab is
+// the frame's own `.bar-tab`; the room left over comes after it, as it came
+// after the last screen inside the frame when « Comptes » ended it.
+.rail-pinned {
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin-right: auto;
 }
 
 // One screen: 15px names, 9px × 11px of padding, dim until hovered or open.
@@ -200,6 +218,14 @@
     &.is-active {
         color: var(--bar-text);
         font-weight: 500;
+    }
+
+    // No account yet (3B-BIENVENUE-MAQUETTE): greyed and inert.
+    &.is-disabled,
+    &.is-disabled:hover {
+        color: var(--bar-text-dim);
+        opacity: 0.4;
+        cursor: default;
     }
 
     // Hidden in place: it went under "More".
@@ -394,6 +420,19 @@
         outline-offset: 2px;
     }
 
+    // No account yet (3B-BIENVENUE-MAQUETTE): greyed and inert.
+    &.is-disabled,
+    &.is-disabled:hover {
+        background: transparent;
+        color: var(--bar-text-dim);
+        opacity: 0.4;
+        cursor: default;
+
+        mat-icon {
+            transform: none;
+        }
+    }
+
     &.is-active {
         background: linear-gradient(
             120deg,
@@ -480,6 +519,71 @@
         padding: 7px 9px;
         font-size: 14px;
     }
+}
+
+// A phone held upright (M0, M1): its screens are in the bottom bar, behind
+// the star or in Réglages, so the top one has room for « Aurora » again.
+// The phone's mock-ups (Hugo, 7 Dec 2026 at 19:53, #2170): one line, 56px,
+// 16px from the edges — « Aurora », then the rounds; the header's items join
+// it (its own phone block), nothing wraps.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .app-rail {
+        flex-wrap: nowrap;
+        height: 56px;
+        padding: 0 16px;
+
+        &.is-macos {
+            padding-left: 16px;
+        }
+    }
+
+    .bar-brand {
+        display: inline-flex;
+        margin-right: auto;
+        font-size: 23px;
+    }
+
+    // A child page: Back takes the left end.
+    .bar-brand.is-yielding {
+        display: none;
+    }
+
+    // Its screens are all elsewhere on a phone (none is written here).
+    .rail-scroller {
+        display: none;
+    }
+
+    // The mock-up's rounds: 40px, the surface and its line, 20px icons.
+    .app-rail .bar-round {
+        width: 40px;
+        height: 40px;
+        border: 1px solid #2a2a36;
+        background: #16161f;
+
+        mat-icon {
+            width: 20px;
+            height: 20px;
+            font-size: 20px;
+            line-height: 20px;
+        }
+    }
+
+    // Written before `.rail-star svg` (22px) below: the bar's class wins.
+    .app-rail .rail-star svg {
+        width: 20px;
+        height: 20px;
+    }
+}
+
+// The star (M1): the mock-up's line icon, in a round like the wheel's.
+.rail-star svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 // Server storage indicator (self-hosted PWA only): the dot carries the

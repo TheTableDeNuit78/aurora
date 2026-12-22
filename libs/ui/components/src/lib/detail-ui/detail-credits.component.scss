@@ -37,3 +37,20 @@
         border-radius: 2px;
     }
 }
+
+// A phone held upright (the shell's `TOUCH_PHONE_MEDIA`; Hugo, 7 Dec 2026 at
+// 19:53, #2170): 13 px of the mock-up's grey, « et plus » a light violet word,
+// bold and not underlined; a touch leaves `:hover` on.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    :host {
+        color: #a3a3b3;
+        font-size: 13px;
+    }
+
+    .credits__more,
+    .credits__more:hover {
+        color: #b3a1ff;
+        font-weight: 700;
+        text-decoration: none;
+    }
+}

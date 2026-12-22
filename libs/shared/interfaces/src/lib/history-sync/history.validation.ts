@@ -88,6 +88,12 @@ export function assertHistoryState(v: HistoryState): void {
     count(v.revision);
     count(v.cleared);
     if (v.cleared > v.revision) throw new Error('Invalid history revision');
+    // Optional: states written before the clear time existed have none.
+    if (v.clearedAt !== undefined) {
+        count(v.clearedAt);
+        if (v.clearedAt > 8640000000000000 || v.cleared === 0)
+            throw new Error('Invalid history clear time');
+    }
     const keys = new Set<string>();
     for (const item of v.items) {
         const op = parseHistoryOperation({

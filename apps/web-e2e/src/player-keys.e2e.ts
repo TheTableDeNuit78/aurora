@@ -141,3 +141,49 @@ test.describe('@xtream « Tes touches »', () => {
         await expect(helpMuteKeys(page)).toHaveText(['N']);
     });
 });
+
+// 3R-AIDE-TOUCHES-FR (seen by the 5, 8 Dec 2026): in a French app the help
+// wrote « Enter » and read its keys aloud in English, while « Tes touches »
+// said « Entrée ».
+test.describe('@xtream the « ? » help in French', () => {
+    test('writes and reads its keys in French', async ({ page }) => {
+        await page.evaluate(
+            (key) => localStorage.setItem(key, 'fr'),
+            'iptvnator:preferred-language'
+        );
+        await page.goto('/workspace/settings/playback');
+        await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+        // A cold start shows « Preparing your library » first.
+        await expect(page.locator('[data-test-id="rail-more"]')).toBeVisible({
+            timeout: 20_000,
+        });
+        const help = await openHelp(page);
+        const written = async () =>
+            (await help.locator('kbd').allTextContents()).map((text) =>
+                text.trim()
+            );
+        await expect
+            .poll(written)
+            .toEqual(expect.arrayContaining(['Entrée', 'Espace', 'Échap']));
+        const chords = await help
+            .locator('.shortcuts-dialog__chord')
+            .evaluateAll((elements) =>
+                elements.map((element) => element.getAttribute('aria-label'))
+            );
+        expect(chords).toEqual(
+            expect.arrayContaining([
+                'Alt + Flèche gauche',
+                'Flèche bas',
+                'Retour arrière',
+                'Échap',
+            ])
+        );
+        const keys = await written();
+        for (const english of ['Enter', 'Space', 'Esc']) {
+            expect(keys).not.toContain(english);
+        }
+        for (const english of ['Escape', 'Backspace', 'Alt + Left arrow']) {
+            expect(chords).not.toContain(english);
+        }
+    });
+});

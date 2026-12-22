@@ -264,6 +264,9 @@ export class StalkerSeriesViewComponent implements OnDestroy {
                 playlistId,
                 mediaType: 'tv',
                 itemId: String(item.id),
+                // C204 d: the provider's name, as the TMDB pass reads it
+                // (`providerInfo`) — every copy's choice.
+                title: (item.info.tmdb_provider_info ?? item.info).name,
             },
             title: item.info.name,
             tmdbId: item.info.tmdb_id,
@@ -402,7 +405,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
             openSimilarInPortals: (item) => this.openSimilarInPortals(item),
         });
         this.menu.bind({
-            quickStart: this.quickStartAction,
             seasonContainer: this.seasonContainerRef,
             hasProgress: computed(
                 () => this.episodePlaybackPositions().size > 0

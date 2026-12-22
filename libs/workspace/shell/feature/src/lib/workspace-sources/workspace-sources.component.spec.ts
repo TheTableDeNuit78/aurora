@@ -41,6 +41,16 @@ import { PlaylistInfoComponent } from '@iptvnator/playlist/shared/ui';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { AccountFactsService } from './account-facts.service';
 import { WorkspaceSourcesComponent } from './workspace-sources.component';
+import { provideHttpClient } from '@angular/common/http';
+import {
+    HttpTestingController,
+    provideHttpClientTesting,
+    type TestRequest,
+} from '@angular/common/http/testing';
+import {
+    CONNECTION_KEY,
+    prepareSourceConnection,
+} from '@iptvnator/services/source-sync/connection';
 
 @Component({
     selector: 'app-recent-playlists',
@@ -174,6 +184,9 @@ describe('WorkspaceSourcesComponent', () => {
                         { selector: selectAllPlaylistsMeta, value: PLAYLISTS },
                     ],
                 }),
+                // T-TEL-COMPTES-CATALOGUE: the phone asks the PC's server.
+                provideHttpClient(),
+                provideHttpClientTesting(),
                 {
                     provide: RuntimeCapabilitiesService,
                     useValue: {
@@ -979,6 +992,123 @@ describe('WorkspaceSourcesComponent', () => {
             await fixture.whenStable();
             fixture.detectChanges();
             expect(poster()?.catalogue()).toBe('unknown');
+        });
+
+        describe('on the phone served by the PC (T-TEL-COMPTES-CATALOGUE)', () => {
+            const PC_API = 'http://pc.test:4334/api';
+            const countsUrl = (id: string) =>
+                `${PC_API}/v1/aurora/catalog/${encodeURIComponent(id)}`;
+            const BUREAU = {
+                _id: 'xtream-3',
+                title: 'Bureau',
+                serverUrl: 'http://y.example',
+                username: 'u',
+                password: 'p',
+            } as PlaylistMeta;
+
+            /** The request the page sends once its effect ran. */
+            async function nextRequest(url: string): Promise<TestRequest> {
+                const http = TestBed.inject(HttpTestingController);
+                for (let turn = 0; turn < 20; turn++) {
+                    const [found] = http.match(url);
+                    if (found) return found;
+                    fixture.detectChanges();
+                    await new Promise((resolve) => setTimeout(resolve, 0));
+                }
+                return http.expectOne(url);
+            }
+            /** The answer's promise chain run to its end, then the view. */
+            async function answered(): Promise<void> {
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                await fixture.whenStable();
+                fixture.detectChanges();
+            }
+
+            beforeEach(async () => {
+                Object.assign(TestBed.inject(RuntimeCapabilitiesService), {
+                    supportsXtreamSqliteDataSource: false,
+                });
+                localStorage.setItem(
+                    CONNECTION_KEY,
+                    JSON.stringify({
+                        apiUrl: PC_API,
+                        instanceId: 'synthetic-instance',
+                    })
+                );
+                await prepareSourceConnection();
+            });
+
+            afterEach(async () => {
+                TestBed.inject(HttpTestingController).verify();
+                localStorage.removeItem(CONNECTION_KEY);
+                await prepareSourceConnection();
+            });
+
+            it('shows the counts of the PC’s server, « — » when it fails, nothing asked for a Stalker portal', async () => {
+                const page = fixture.componentInstance;
+                setPlaylists([...PLAYLISTS, BUREAU, STALKER]);
+                activePlaylistId.set('playlist-2');
+                fixture.detectChanges();
+                const first = await nextRequest(countsUrl('playlist-2'));
+                // « … » while the PC answers.
+                expect(page.openCatalogue()).toBeNull();
+                first.flush({ live: 2, movie: 5, series: 1 });
+                await answered();
+                expect(page.openCatalogue()).toEqual({
+                    movies: 5,
+                    series: 1,
+                    live: 2,
+                });
+                expect(poster()?.catalogue()).toEqual({
+                    movies: 5,
+                    series: 1,
+                    live: 2,
+                });
+
+                // Another account: the PC does not answer it → « — ».
+                poster()?.choose.emit(BUREAU);
+                fixture.detectChanges();
+                const failed = await nextRequest(countsUrl('xtream-3'));
+                expect(page.openCatalogue()).toBeNull();
+                failed.flush(
+                    { code: 'no_catalog' },
+                    { status: 404, statusText: 'Not Found' }
+                );
+                await answered();
+                expect(page.openCatalogue()).toBe('unknown');
+
+                // A Stalker portal: no catalog on the PC, nothing asked.
+                poster()?.choose.emit(STALKER);
+                fixture.detectChanges();
+                await fixture.whenStable();
+                expect(page.openCatalogue()).toBe('unknown');
+                TestBed.inject(HttpTestingController).expectNone(() => true);
+                // The phone has no database to count in.
+                expect(countContent).not.toHaveBeenCalled();
+            });
+
+            it('an error of the PC’s server: « — », never « … » for good', async () => {
+                const page = fixture.componentInstance;
+                activePlaylistId.set('playlist-2');
+                fixture.detectChanges();
+                (await nextRequest(countsUrl('playlist-2'))).error(
+                    new ProgressEvent('error')
+                );
+                await answered();
+                expect(page.openCatalogue()).toBe('unknown');
+            });
+
+            it('on the PC, counts in its base and never asks the route', async () => {
+                Object.assign(TestBed.inject(RuntimeCapabilitiesService), {
+                    supportsXtreamSqliteDataSource: true,
+                });
+                activePlaylistId.set('playlist-2');
+                fixture.detectChanges();
+                await fixture.whenStable();
+                fixture.detectChanges();
+                expect(countContent).toHaveBeenCalledWith('playlist-2');
+                TestBed.inject(HttpTestingController).expectNone(() => true);
+            });
         });
     });
 });

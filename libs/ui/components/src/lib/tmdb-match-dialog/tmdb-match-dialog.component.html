@@ -38,6 +38,13 @@
         }
     </div>
 
+    <!-- C204 d: kept under the list name, the choice is every copy's. -->
+    @if (data.identity.title) {
+        <p class="match-help match-scope">
+            {{ 'TMDB_MATCH.SCOPE_ALL_COPIES' | translate }}
+        </p>
+    }
+
     @if (mode() === 'manual') {
         <p class="match-help">{{ 'TMDB_MATCH.SEARCH_HELP' | translate }}</p>
         <mat-form-field appearance="outline" class="match-search">
@@ -79,6 +86,8 @@
                         [disabled]="saving()"
                         (click)="select(row)"
                         [attr.data-testid]="'tmdb-match-result-' + row.id"
+                        appShownOnce
+                        (shown)="rowShown(row)"
                     >
                         <span class="match-poster">
                             @if (
@@ -101,6 +110,14 @@
                                 <span>{{ original }}</span>
                             }
                             <span class="match-facts">{{ facts(row) }}</span>
+                            @if (makers().get(row.id); as names) {
+                                <span class="match-makers">{{
+                                    (data.identity.mediaType === 'tv'
+                                        ? 'TMDB_MATCH.CREATED_BY'
+                                        : 'TMDB_MATCH.DIRECTED_BY'
+                                    ) | translate: { names }
+                                }}</span>
+                            }
                             @if (currentId === row.id) {
                                 <span class="match-current-label">{{
                                     'TMDB_MATCH.CURRENT_RESULT' | translate

@@ -4,16 +4,15 @@ import {
     StartupBehavior,
     Theme,
     THEME_PRESETS,
-    VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import {
     meetsSettingsRequirements,
     SETTINGS_SECTION_DEFINITIONS,
+    settingsSectionLabelKey,
 } from '@iptvnator/workspace/shell/util/settings-search';
 import {
     CoverSizeOption,
     EpgViewModeOption,
-    SettingsPlayerOption,
     SettingsSection,
     StartupBehaviorOption,
     StartupWindowModeOption,
@@ -96,79 +95,33 @@ export const SETTINGS_STARTUP_WINDOW_MODE_OPTIONS: StartupWindowModeOption[] = [
     },
 ];
 
-export const SETTINGS_OS_PLAYER_OPTIONS: SettingsPlayerOption[] = [
-    {
-        id: VideoPlayer.MPV,
-        labelKey: 'SETTINGS.PLAYER_MPV',
-    },
-    {
-        id: VideoPlayer.VLC,
-        labelKey: 'SETTINGS.PLAYER_VLC',
-    },
-];
-
-export const SETTINGS_EMBEDDED_PLAYER_OPTIONS: SettingsPlayerOption[] = [
-    {
-        id: VideoPlayer.Html5Player,
-        labelKey: 'SETTINGS.PLAYER_HTML5',
-    },
-    {
-        id: VideoPlayer.VideoJs,
-        labelKey: 'SETTINGS.PLAYER_VIDEOJS',
-    },
-    {
-        id: VideoPlayer.ArtPlayer,
-        labelKey: 'SETTINGS.PLAYER_ARTPLAYER',
-    },
-];
-
-export interface SettingsPlayerAvailability {
-    supportsEmbeddedMpv: boolean;
-    supportsManagedExternalPlayers: boolean;
-}
-
-/**
- * Built-in web players are always offered; the OS-backed ones only show up
- * when the current runtime can actually launch them.
- */
-export function buildSettingsPlayerOptions({
-    supportsEmbeddedMpv,
-    supportsManagedExternalPlayers,
-}: SettingsPlayerAvailability): SettingsPlayerOption[] {
-    return [
-        ...SETTINGS_EMBEDDED_PLAYER_OPTIONS,
-        ...(supportsEmbeddedMpv
-            ? [
-                  {
-                      id: VideoPlayer.EmbeddedMpv,
-                      labelKey: 'SETTINGS.PLAYER_EMBEDDED_MPV',
-                  },
-              ]
-            : []),
-        ...(supportsManagedExternalPlayers ? SETTINGS_OS_PLAYER_OPTIONS : []),
-    ];
-}
-
 export interface SettingsSectionVisibility {
     /** The EPG page renders: its display settings at least. */
     supportsEpg: boolean;
     supportsRemoteControl: boolean;
     supportsServerStorage: boolean;
+    /**
+     * Not a phone held upright (`TOUCH_PHONE_MEDIA`): there, no Backup and
+     * « Serveur » is « Connexion au PC » (Hugo, 7 Dec 2026 at 21:36, #2188).
+     */
+    supportsPcLayout: boolean;
 }
 
 export function buildSettingsSectionNavItems({
     supportsEpg,
     supportsRemoteControl,
     supportsServerStorage,
+    supportsPcLayout,
 }: SettingsSectionVisibility): SettingsSection[] {
     const capabilities = {
         'epg-display': supportsEpg,
         'remote-control': supportsRemoteControl,
         'server-storage': supportsServerStorage,
+        'pc-layout': supportsPcLayout,
     };
     return SETTINGS_SECTION_DEFINITIONS.map((section) => ({
         id: section.id,
-        label: section.navLabelKey,
+        label: settingsSectionLabelKey(section, supportsPcLayout),
         icon: section.icon,
         visible: meetsSettingsRequirements(section.requires, capabilities),
         ...(section.group ? { group: section.group } : {}),

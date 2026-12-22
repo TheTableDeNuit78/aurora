@@ -22,7 +22,14 @@ export const PlaylistActions = createActionGroup({
             authoritative?: boolean;
         }>(),
         'Load Playlists Failure': emptyProps(),
-        'Add Playlist': props<{ playlist: Playlist }>(),
+        'Add Playlist': props<{
+            playlist: Playlist;
+            /**
+             * Set by the welcome only (C353 a): once written, the add opens
+             * the Accueil instead of the playlist.
+             */
+            landing?: 'dashboard';
+        }>(),
         'Add Many Playlists': props<{ playlists: Playlist[] }>(),
         'Playlist Removal Committed': props<{ playlistId: string }>(),
         'Update Playlist Meta': props<{
@@ -59,6 +66,8 @@ export const PlaylistActions = createActionGroup({
         'Handle Adding Playlist By Url': props<{
             isTemporary: boolean;
             playlist: Playlist;
+            /** As on 'Add Playlist': the welcome's list opens the Accueil. */
+            landing?: 'dashboard';
         }>(),
     },
 });

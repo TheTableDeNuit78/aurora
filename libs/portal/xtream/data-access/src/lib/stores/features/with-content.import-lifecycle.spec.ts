@@ -1,5 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { SourceActivityService } from '@iptvnator/services';
+import {
+    ALSO_IN_FRENCH_CATEGORY_IDS,
+    ALSO_IN_FRENCH_CATEGORY_NAME,
+} from '@iptvnator/shared/interfaces';
 import type { XtreamOperationOptions } from '../../data-sources/xtream-data-source.interface';
 import {
     createContentTestProviders,
@@ -320,5 +324,77 @@ describe('Xtream import session lifecycle', () => {
         expect(store.isImporting()).toBe(false);
         expect(store.importPhase()).toBeNull();
         expect(store.activeImportSessionId()).toBeNull();
+    });
+
+    // 3R-COMPTE-RAJOUTE-AFFICHAGE (C335 c): an account added again has its
+    // titles heard in French back before its import. The categories are read
+    // before the titles, when « Aussi en français » cannot be listed yet; the
+    // titles then carry its id. Before, nothing read the list again: the
+    // heard films stayed out of Films until a restart (case of 4 Dec 2026).
+    describe('« Aussi en français » after an import', () => {
+        const also = ALSO_IN_FRENCH_CATEGORY_IDS.movies;
+        const before = [{ id: 7, xtream_id: 107, name: 'VOD | Synthetic' }];
+        const withAlso = [
+            { id: also, xtream_id: also, name: ALSO_IN_FRENCH_CATEGORY_NAME },
+            ...before,
+        ];
+        const heardFilm = { stream_id: 13, category_id: also };
+        const otherFilm = { stream_id: 14, category_id: 7 };
+        const readTypes = () =>
+            dataSource.getCategories.mock.calls.map((call) => call[2]);
+        const serveCategories = (first: unknown[], then: unknown[]) => {
+            let vodReads = 0;
+            dataSource.getCategories.mockImplementation((_p, _c, type) =>
+                Promise.resolve(
+                    type !== 'vod' ? [] : vodReads++ === 0 ? first : then
+                )
+            );
+        };
+        const serveFilms = (films: unknown[]) =>
+            dataSource.getContent.mockImplementation((_p, _c, type) =>
+                Promise.resolve(type === 'movie' ? films : [])
+            );
+
+        it('reads the Films categories again once their titles name it, outside the import session', async () => {
+            serveCategories(before, withAlso);
+            serveFilms([heardFilm, otherFilm]);
+            await store.initializeContent();
+            expect(store.vodCategories()).toEqual(withAlso);
+            expect(readTypes()).toEqual(['live', 'vod', 'series', 'vod']);
+            // A plain database read: the finished session is not reopened.
+            expect(dataSource.getCategories.mock.calls[3][3]).toBeUndefined();
+            expect(store.vodStreams()).toEqual([heardFilm, otherFilm]);
+        });
+
+        it('reads nothing again when no title names it', async () => {
+            serveCategories(before, withAlso);
+            serveFilms([otherFilm]);
+            await store.initializeContent();
+            expect(store.vodCategories()).toEqual(before);
+            expect(readTypes()).toEqual(['live', 'vod', 'series']);
+        });
+
+        it('reads nothing again when the list already has it', async () => {
+            serveCategories(withAlso, before);
+            serveFilms([heardFilm, otherFilm]);
+            await store.initializeContent();
+            expect(store.vodCategories()).toEqual(withAlso);
+            expect(readTypes()).toEqual(['live', 'vod', 'series']);
+        });
+
+        it('keeps the import whole when the second read fails', async () => {
+            let vodReads = 0;
+            dataSource.getCategories.mockImplementation((_p, _c, type) =>
+                type === 'vod' && vodReads++ > 0
+                    ? Promise.reject(new Error('Synthetic database failure'))
+                    : Promise.resolve(type === 'vod' ? before : [])
+            );
+            serveFilms([heardFilm]);
+            await store.initializeContent();
+            expect(store.vodCategories()).toEqual(before);
+            expect(store.vodStreams()).toEqual([heardFilm]);
+            expect(store.isContentInitialized()).toBe(true);
+            expect(store.isLoadingContent()).toBe(false);
+        });
     });
 });

@@ -20,7 +20,11 @@ import {
     importProvidersFrom,
     provideZonelessChangeDetection,
 } from '@angular/core';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import {
+    provideRouter,
+    RouteReuseStrategy,
+    withComponentInputBinding,
+} from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { provideEffects } from '@ngrx/effects';
 import { provideRouterStore, routerReducer } from '@ngrx/router-store';
@@ -71,6 +75,11 @@ import {
     provideXtreamDailyUpdate,
 } from './xtream-daily-update';
 import { providePhoneDownloadPause } from './phone-download-pause';
+import { provideBackupLists } from './backup-lists.provider';
+import { provideRemovedIntroSkipCleanup } from './removed-intro-skip';
+import { provideFirebaseRestoreReload } from './firebase-restore-reload';
+import { provideHostedTmdb } from './hosted-tmdb';
+import { MiniPlayerRouteReuseStrategy } from './mini-player-route-reuse';
 
 // AoT requires an exported function for factories
 export function HttpLoaderFactory(http: HttpClient): TranslateHttpLoader {
@@ -106,6 +115,11 @@ export const appConfig: ApplicationConfig = {
     providers: [
         provideZonelessChangeDetection(),
         provideRouter(routes, withComponentInputBinding()),
+        // T-TEL-MINI-LECTEUR: the phone's mini keeps its sheet aside, alive.
+        {
+            provide: RouteReuseStrategy,
+            useClass: MiniPlayerRouteReuseStrategy,
+        },
         // No provideAnimations(): nothing declares an Angular animation
         // trigger, and Material 22 animates with CSS, reading
         // prefers-reduced-motion itself. The provider only put the 66 KB
@@ -200,6 +214,16 @@ export const appConfig: ApplicationConfig = {
         // 3R-T3: the phone reading on an account pauses this PC's downloads
         // of it that would go over its plan (desktop only, C226 b's pause)
         providePhoneDownloadPause(),
+        // 3R-FIREBASE-TOUT-PETIT: the ⚠ titles and the titles taken off the
+        // Home page kept for the backup, read back on a new PC (desktop only)
+        provideBackupLists(),
+        // 3B-GENERIQUE-SUPPRIMER: what the removed intro skip kept, cleared
+        provideRemovedIntroSkipCleanup(),
+        // 3R-FIREBASE-CATEGORIES-RELUES: Firebase's read-back over, the open
+        // catalogs read their categories, then their content, again (desktop only)
+        provideFirebaseRestoreReload(),
+        // 3R-TEL-ACTEUR-TMDB-F5: the PC lends its TMDB to its phones
+        provideHostedTmdb(),
         // C218 a: « Avant même de taper » on the loupe's search page, loaded
         // with it (never on the startup path).
         {

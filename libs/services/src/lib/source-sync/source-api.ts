@@ -68,6 +68,14 @@ export function sourceRequestRoute(request: SourceServerRequest): {
             };
         case 'muted-apply':
             return { path: '/v1/aurora/muted', method: 'POST' };
+        // C277 b1: « Retirer de ton accueil », shared with the PC.
+        case 'home-hidden-read':
+            return {
+                path: `/v1/aurora/home-hidden?since=${encodeURIComponent(request.cursor ?? '0')}`,
+                method: 'GET',
+            };
+        case 'home-hidden-apply':
+            return { path: '/v1/aurora/home-hidden', method: 'POST' };
         case 'playing-report':
             return { path: '/v1/aurora/playing', method: 'PUT' };
         case 'tv-request':
@@ -150,6 +158,7 @@ export async function requestSourceServer(
             ? request.tmdbTransfer?.request
             : (request.history ??
               request.muted ??
+              request.homeHidden ??
               request.playing ??
               request.tv ??
               request.favorite ??

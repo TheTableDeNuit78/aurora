@@ -13,10 +13,12 @@ type XtreamCategoryContext = {
     readonly category_name?: string;
 };
 
-type XtreamVodCatalogContext = Partial<XtreamVodStream> & {
+type XtreamVodCatalogContext = Omit<Partial<XtreamVodStream>, 'rating'> & {
     readonly added_at?: string | number;
     readonly id?: string | number;
     readonly poster_url?: string;
+    /** The provider's list sends a number, a database row keeps text. */
+    readonly rating?: number | string;
     readonly title?: string;
     readonly xtream_id?: string | number;
 };
@@ -68,21 +70,21 @@ export function hasUsableXtreamVodMetadata(
 
     return Boolean(
         info.description ||
-            info.plot ||
-            info.movie_image ||
-            info.cover_big ||
-            info.genre ||
-            info.releasedate ||
-            info.duration ||
-            info.duration_secs ||
-            info.country ||
-            info.director ||
-            info.actors ||
-            info.cast ||
-            info.youtube_trailer ||
-            info.rating_imdb ||
-            info.rating_kinopoisk ||
-            info.backdrop_path?.length
+        info.plot ||
+        info.movie_image ||
+        info.cover_big ||
+        info.genre ||
+        info.releasedate ||
+        info.duration ||
+        info.duration_secs ||
+        info.country ||
+        info.director ||
+        info.actors ||
+        info.cast ||
+        info.youtube_trailer ||
+        info.rating_imdb ||
+        info.rating_kinopoisk ||
+        info.backdrop_path?.length
     );
 }
 

@@ -71,7 +71,6 @@ export function createDiagnosticReport(
             ),
             stage: allowed(evidence?.stage, [
                 'manifest',
-                'playlist',
                 'level',
                 'segment',
                 'key',

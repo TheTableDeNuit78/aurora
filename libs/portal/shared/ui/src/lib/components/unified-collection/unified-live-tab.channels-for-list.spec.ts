@@ -49,7 +49,7 @@ describe('UnifiedLiveTabComponent channelsForList', () => {
                     provide: SettingsStore,
                     useValue: {
                         openStreamOnDoubleClick: signal(false),
-                        player: signal(VideoPlayer.VideoJs),
+                        player: signal(VideoPlayer.Html5Player),
                         stripCountryPrefix: signal(false),
                         resolvedEpgViewMode: signal('timeline'),
                         resolvedEpgOffsetMinutes: signal(0),

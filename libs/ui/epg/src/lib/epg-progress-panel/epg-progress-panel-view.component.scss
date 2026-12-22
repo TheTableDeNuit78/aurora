@@ -293,3 +293,11 @@
         left: 12px;
     }
 }
+
+// A phone held upright (M0, `touch-phone.ts`): the bottom bar's 74px and the
+// system's gesture room are under it; the panel sits above them.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .epg-progress-panel {
+        bottom: calc(12px + 74px + env(safe-area-inset-bottom, 0px));
+    }
+}

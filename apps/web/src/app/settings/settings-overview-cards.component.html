@@ -1,47 +1,177 @@
-<div class="settings-overview__grid">
-    @for (card of cards(); track card.id) {
-        <button
-            type="button"
-            class="settings-overview__card settings-section-item"
-            [attr.data-test-id]="'settings-section-' + card.id"
-            (click)="openSection(card.id)"
-        >
-            <span class="settings-overview__icon">
-                <!-- Drawn in the mock-up's line (lucide),
-                     from the app's icon registry. -->
-                <mat-icon aria-hidden="true" [svgIcon]="card.icon" />
-            </span>
-            <span>
-                <b class="settings-overview__name nav-item-label">{{
-                    card.label | translate
-                }}</b>
-                <span class="settings-overview__meta">
-                    @if (card.size > 0) {
-                        <span>{{
-                            countKey('SETTINGS.SECTION_SIZE', card.size)
-                                | translate: { count: card.size }
-                        }}</span>
-                    }
-                    @if (card.changed > 0) {
-                        <span
-                            class="settings-overview__changed"
-                            [attr.data-test-id]="
-                                'settings-section-changed-' + card.id
-                            "
-                            >{{
-                                countKey(
-                                    'SETTINGS.OVERVIEW_CHANGED',
-                                    card.changed
-                                )
-                                    | translate
-                                        : {
-                                              count: card.changed,
-                                          }
-                            }}</span
-                        >
-                    }
-                </span>
-            </span>
-        </button>
+@if (phone()) {
+    <!-- A phone held upright: the phone's mock-up (reglages.html:72-107,
+         T-REGLAGES), a line per section in a box under its group's title,
+         « Comptes » last in « Bibliothèque ». -->
+    @for (group of groups(); track group.id) {
+        @if (group.labelKey) {
+            <h2 class="settings-overview__group-title">
+                {{ group.labelKey | translate }}
+            </h2>
+        }
+        <div class="settings-overview__list">
+            @for (card of group.cards; track card.id) {
+                <button
+                    type="button"
+                    class="settings-overview__row settings-section-item"
+                    [attr.data-test-id]="'settings-section-' + card.id"
+                    (click)="openSection(card.id)"
+                >
+                    <span class="settings-overview__row-icon">
+                        <mat-icon aria-hidden="true" [svgIcon]="card.icon" />
+                    </span>
+                    <span class="settings-overview__row-body">
+                        <b class="settings-overview__row-name nav-item-label">{{
+                            card.label | translate
+                        }}</b>
+                        @let link = card.id === 'server' ? pcLinkKey() : null;
+                        @if (card.size > 0 || card.changed > 0 || link) {
+                            <span class="settings-overview__row-meta">
+                                @if (card.size > 0) {
+                                    <span class="settings-overview__row-size">{{
+                                        countKey(
+                                            'SETTINGS.SECTION_SIZE',
+                                            card.size
+                                        ) | translate: { count: card.size }
+                                    }}</span>
+                                }
+                                @if (link) {
+                                    <!-- « 1 réglage · relié » (reglages.html:95). -->
+                                    <span
+                                        class="settings-overview__row-link"
+                                        data-test-id="settings-overview-pc-link"
+                                        >{{ link | translate }}</span
+                                    >
+                                }
+                                @if (card.changed > 0) {
+                                    <span
+                                        class="settings-overview__changed"
+                                        [attr.data-test-id]="
+                                            'settings-section-changed-' +
+                                            card.id
+                                        "
+                                        >{{
+                                            countKey(
+                                                'SETTINGS.OVERVIEW_CHANGED',
+                                                card.changed
+                                            )
+                                                | translate
+                                                    : { count: card.changed }
+                                        }}</span
+                                    >
+                                }
+                            </span>
+                        }
+                    </span>
+                    <mat-icon
+                        class="settings-overview__row-chevron"
+                        aria-hidden="true"
+                        svgIcon="chevron_right"
+                    />
+                </button>
+            }
+            @if (group.accounts) {
+                <!-- « Comptes » (M1): its tab left the top bar here. -->
+                <a
+                    class="settings-overview__row"
+                    routerLink="/workspace/sources"
+                    data-test-id="settings-overview-accounts"
+                >
+                    <span class="settings-overview__row-icon">
+                        <mat-icon
+                            aria-hidden="true"
+                            svgIcon="manage_accounts"
+                        />
+                    </span>
+                    <span class="settings-overview__row-body">
+                        <b class="settings-overview__row-name">{{
+                            'WORKSPACE.SHELL.BAR.ACCOUNTS' | translate
+                        }}</b>
+                        @if (accountsLine(); as accounts) {
+                            <!-- « 1 compte, celui de ton PC » (reglages.html:104). -->
+                            <span
+                                class="settings-overview__row-meta"
+                                data-test-id="settings-overview-accounts-count"
+                                >{{
+                                    accounts.key
+                                        | translate: { count: accounts.count }
+                                }}</span
+                            >
+                        }
+                    </span>
+                    <mat-icon
+                        class="settings-overview__row-chevron"
+                        aria-hidden="true"
+                        svgIcon="chevron_right"
+                    />
+                </a>
+            }
+        </div>
     }
-</div>
+} @else {
+    <div class="settings-overview__grid">
+        @for (card of cards(); track card.id) {
+            <button
+                type="button"
+                class="settings-overview__card settings-section-item"
+                [attr.data-test-id]="'settings-section-' + card.id"
+                (click)="openSection(card.id)"
+            >
+                <span class="settings-overview__icon">
+                    <!-- Drawn in the mock-up's line (lucide),
+                         from the app's icon registry. -->
+                    <mat-icon aria-hidden="true" [svgIcon]="card.icon" />
+                </span>
+                <span>
+                    <b class="settings-overview__name nav-item-label">{{
+                        card.label | translate
+                    }}</b>
+                    <span class="settings-overview__meta">
+                        @if (card.size > 0) {
+                            <span>{{
+                                countKey('SETTINGS.SECTION_SIZE', card.size)
+                                    | translate: { count: card.size }
+                            }}</span>
+                        }
+                        @if (card.changed > 0) {
+                            <span
+                                class="settings-overview__changed"
+                                [attr.data-test-id]="
+                                    'settings-section-changed-' + card.id
+                                "
+                                >{{
+                                    countKey(
+                                        'SETTINGS.OVERVIEW_CHANGED',
+                                        card.changed
+                                    )
+                                        | translate
+                                            : {
+                                                  count: card.changed,
+                                              }
+                                }}</span
+                            >
+                        }
+                    </span>
+                </span>
+            </button>
+        }
+    </div>
+    <!-- « Comptes » after the cards, hidden by the sheet: a phone held
+         upright has its line in « Bibliothèque » above (M1, T-REGLAGES). -->
+    <a
+        class="settings-overview__accounts"
+        routerLink="/workspace/sources"
+        data-test-id="settings-overview-accounts"
+    >
+        <span class="settings-overview__icon">
+            <mat-icon aria-hidden="true" svgIcon="manage_accounts" />
+        </span>
+        <b class="settings-overview__name">{{
+            'WORKSPACE.SHELL.BAR.ACCOUNTS' | translate
+        }}</b>
+        <mat-icon
+            class="settings-overview__chevron"
+            aria-hidden="true"
+            svgIcon="chevron_right"
+        />
+    </a>
+}

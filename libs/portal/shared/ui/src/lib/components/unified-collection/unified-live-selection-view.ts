@@ -94,8 +94,7 @@ export function createUnifiedLiveSelectionView(options: {
 
     const currentStreamUrl = computed(() => inlinePlayback()?.streamUrl ?? '');
 
-    // Match the M3U player: DASH needs Shaka even with Video.js or MPV/VLC
-    // selected.
+    // Match the M3U player: DASH needs Shaka even with MPV/VLC selected.
     const isM3uDashSelection = computed(
         () =>
             isM3uSelection() &&
@@ -139,10 +138,9 @@ export function createUnifiedLiveSelectionView(options: {
         playbackSessionKey: computed(() =>
             createUnifiedLivePlaybackSessionKey(options.activeItem())
         ),
+        // A DASH channel plays in the HTML5 player (its Shaka engine).
         inlinePlayer: computed(() =>
-            isM3uDashSelection() && player() !== VideoPlayer.ArtPlayer
-                ? VideoPlayer.Html5Player
-                : player()
+            isM3uDashSelection() ? VideoPlayer.Html5Player : player()
         ),
         shouldUseInlinePlayer: computed(
             () => isM3uDashSelection() || isEmbeddedPlayer()

@@ -31,12 +31,32 @@ export interface CastQueueItem extends StreamProbeHeaders {
     durationSeconds?: number | null;
     /** Where its position and « seen » are saved, as for the PC's player. */
     contentInfo?: PlayerContentInfo | null;
+    /** Seen to its end before it was sent (the « vu » of the series page). */
+    seen?: boolean;
 }
 
 export interface CastStartPayload {
     deviceId: string;
-    /** A film alone, or the episode chosen followed by the next ones. */
+    /** A film alone, or the series' episodes in order (C272 a). */
     queue: CastQueueItem[];
+    /** The one that plays first; the next ones follow it. 0 when absent. */
+    index?: number;
+}
+
+/**
+ * One episode of the run, as the TV bar's « Épisodes » list shows it (C272 a;
+ * Hugo, 1 Dec. 2026 at 13:49: « voir le nombre d'épisode et les saisons et
+ * choisir lequel je veux et voir l'avancement de la serie »).
+ */
+export interface CastQueueEntry {
+    /** « S1 · É5 · Le titre » for an episode, the title for a film. */
+    label: string;
+    /** The season's number; null for a film or an unknown season. */
+    season: number | null;
+    /** Seen to its end (on the PC or on the TV). */
+    seen: boolean;
+    /** How far it was watched, 0 to 1; null when never started. */
+    progress: number | null;
 }
 
 export type CastStartResult =
@@ -58,6 +78,8 @@ export type CastControl =
     | { type: 'seek-by'; seconds: number }
     | { type: 'seek-to'; seconds: number }
     | { type: 'next' }
+    /** That episode of the run, chosen in the « Épisodes » list (C272 a). */
+    | { type: 'episode'; index: number }
     | { type: 'stop' };
 
 export type CastPlaybackState =
@@ -89,6 +111,11 @@ export interface CastPlaybackStatus {
      * places and confirms its « Récents » entry, even after a reload.
      */
     streamUrl: string | null;
+    /**
+     * The whole run, in order (`index` is the one playing), for the bar's
+     * « Épisodes » list (C272 a). Absent for a film alone.
+     */
+    queue?: CastQueueEntry[];
     error?: CastErrorCode;
 }
 

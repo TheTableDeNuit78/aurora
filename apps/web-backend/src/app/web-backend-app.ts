@@ -58,6 +58,7 @@ export type {
     WebBackendHttpClient,
     WebBackendHttpGetOptions,
 } from './validated-http-client';
+import { mountTmdbProxy } from './tmdb-proxy/tmdb-proxy-router';
 
 interface PlaylistParseError {
     readonly message: string;
@@ -86,6 +87,11 @@ export interface WebBackendAppOptions {
     readonly providerTargets?: ProviderTargetRegistry;
     /** Server storage; `null` or absent keeps the backend stateless. */
     readonly storage?: ServerStorage | null;
+    /**
+     * 3R-TEL-ACTEUR-TMDB-F5: the PC's TMDB key, lent to its phone through
+     * `/tmdb/3`, read at each call; absent or null, the phone hears 503.
+     */
+    readonly tmdbKey?: () => string | null;
 }
 
 export function createWebBackendApp(
@@ -158,6 +164,10 @@ export function createWebBackendApp(
         accessToken: options.accessToken ?? null,
         maxDocumentBytes:
             options.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES,
+    });
+    // After the storage: under its access guard when there is a code.
+    mountTmdbProxy(app, corsMiddleware, {
+        tmdbKey: options.tmdbKey ?? (() => null),
     });
 
     app.options('/provider-targets', corsMiddleware);
@@ -533,9 +543,9 @@ function getClientOrigins(): string[] {
         return configured;
     }
 
-    // Production default matches the documented self-hosted setup
-    // (docker/docker-compose.yml maps the PWA to port 4333). The Docker image
-    // sets CLIENT_URL explicitly; this fallback only covers manual runs.
+    // Production default for a manual self-hosted run (the PWA on port 4333).
+    // The desktop app's server sets its own origins; the Docker image that
+    // used to set CLIENT_URL is gone (C315 a).
     return process.env['NODE_ENV'] === 'development' ||
         process.env['NODE_ENV'] === 'dev'
         ? ['http://localhost:4200']

@@ -1,0 +1,101 @@
+<div class="mini__progress" aria-hidden="true">
+    <span
+        class="mini__progress-fill"
+        [style.transform]="'scaleX(' + progress() + ')'"
+    ></span>
+</div>
+@if (shown()) {
+    <div class="mini__veil" aria-hidden="true"></div>
+    <button
+        type="button"
+        class="mini__button mini__expand"
+        data-testid="mini-expand"
+        [attr.aria-label]="'EPG.GUIDE.EXPAND_PLAYER' | translate"
+        (click)="expand()"
+    >
+        <svg
+            class="mini__icon mini__icon--corner"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+        >
+            <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+        </svg>
+    </button>
+    <button
+        type="button"
+        class="mini__button mini__close"
+        data-testid="mini-close"
+        [attr.aria-label]="'PORTALS.CLOSE_PLAYER' | translate"
+        (click)="close()"
+    >
+        <svg
+            class="mini__icon mini__icon--corner"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+        >
+            <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+    </button>
+    <div class="mini__center">
+        <button
+            type="button"
+            class="mini__button mini__jump"
+            data-testid="mini-back-10"
+            [attr.aria-label]="
+                'EMBEDDED_MPV.PLAYER.BACK_10_SECONDS' | translate
+            "
+            (click)="seek(-10)"
+        >
+            <svg class="mini__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12a7 7 0 1 0 2.05-4.95" />
+                <path d="M6.5 3.5v4h4" />
+                <text class="mini__ten" x="12.2" y="15">10</text>
+            </svg>
+        </button>
+        <button
+            type="button"
+            class="mini__button mini__toggle"
+            data-testid="mini-toggle"
+            [attr.aria-label]="
+                (paused()
+                    ? 'EMBEDDED_MPV.PLAYER.PLAY'
+                    : 'EMBEDDED_MPV.PLAYER.PAUSE'
+                ) | translate
+            "
+            (click)="toggle()"
+        >
+            <svg
+                class="mini__icon mini__icon--full"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                @if (paused()) {
+                    <path d="M8 5v14l11-7z" />
+                } @else {
+                    <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
+                }
+            </svg>
+        </button>
+        <button
+            type="button"
+            class="mini__button mini__jump"
+            data-testid="mini-forward-10"
+            [attr.aria-label]="
+                'EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS' | translate
+            "
+            (click)="seek(10)"
+        >
+            <svg class="mini__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M19 12a7 7 0 1 1-2.05-4.95" />
+                <path d="M17.5 3.5v4h-4" />
+                <text class="mini__ten" x="11.8" y="15">10</text>
+            </svg>
+        </button>
+    </div>
+    <!-- The grip answers the finger only: sizing has no meaning for a key. -->
+    <span class="mini__grip" data-testid="mini-resize" aria-hidden="true">
+        <svg class="mini__icon mini__icon--grip" viewBox="0 0 24 24">
+            <path d="M20 9v11H9M20 15v5h-5" />
+        </svg>
+    </span>
+}

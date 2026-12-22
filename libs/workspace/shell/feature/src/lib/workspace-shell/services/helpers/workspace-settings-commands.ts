@@ -38,8 +38,11 @@ export function buildSettingsPaletteCommands(
                 id: `${SETTINGS_COMMAND_PREFIX}${entry.id}`,
                 group: 'settings',
                 icon: section?.icon ?? 'settings',
-                label: translate(entry.labelKey),
-                description: section ? translate(section.navLabelKey) : '',
+                // The phone's names where they differ (« Connexion au PC »).
+                label: translate(settingsSearch.entryLabelKey(entry)),
+                description: section
+                    ? translate(settingsSearch.sectionLabelKey(section))
+                    : '',
                 keywords: entry.keywords ?? [],
                 priority: 100,
                 visible: true,

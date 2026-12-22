@@ -3,8 +3,9 @@
  * (OPT_STRINGLIST). Header values that themselves contain commas — e.g. the
  * Stalker MAG250 user agent "...(KHTML, like Gecko) MAG250" — must be escaped
  * or mpv splits them into bogus fields and the server rejects the request
- * (HTTP 400). mpv strips the backslash and keeps the comma inside the value.
- * Mirrors the escaping of the native embedded-mpv addon (PR #1321).
+ * (HTTP 400). mpv strips the backslash and keeps the comma inside the value
+ * (the same escaping the embedded MPV addon used, PR #1321, before that
+ * player left the app).
  */
 export function escapeMpvStringListValue(value: string): string {
     return value.replace(/\\/g, '\\\\').replace(/,/g, '\\,');

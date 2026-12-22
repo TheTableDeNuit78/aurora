@@ -6,7 +6,7 @@ import {
     type AuroraMutedByKind,
     type AuroraMutedEntry,
     type AuroraMutedState,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/aurora-sync';
 import type { ServerStorage } from './server-storage';
 import { serverUserState } from './server-user-state.table';
 import { StorageRequestError } from './storage-route-errors';

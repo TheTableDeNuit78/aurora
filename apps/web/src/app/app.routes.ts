@@ -13,6 +13,7 @@ import {
     type CatalogShowcaseLoader,
 } from '@iptvnator/portal/shared/util/tokens';
 import {
+    TOUCH_PHONE_MEDIA,
     WORKSPACE_KEEP_SCROLL_ON_BACK,
     WorkspaceStartupPreferencesService,
 } from '@iptvnator/workspace/shell/util';
@@ -70,10 +71,12 @@ const globalSearchAddressRedirect: CanActivateFn = async (route) => {
     const store = inject(Store);
     const router = inject(Router);
     await firstValueFrom(
-        store.select(selectPlaylistsLoadingFlag).pipe(
-            filter(Boolean),
-            timeout({ first: 5000, with: () => of(true) })
-        )
+        store
+            .select(selectPlaylistsLoadingFlag)
+            .pipe(
+                filter(Boolean),
+                timeout({ first: 5000, with: () => of(true) })
+            )
     );
     const activeId = (await firstValueFrom(
         store.select(selectActivePlaylistId)
@@ -103,14 +106,18 @@ const globalSearchAddressRedirect: CanActivateFn = async (route) => {
  * Films opens on the home page's showcase, as the old Aurora's did
  * (`CATALOG_SHOWCASE`): its code, loaded only when Films opens, from the
  * home page's chunk. Its titles come from the catalogue database, which only
- * the desktop app keeps: elsewhere the page keeps its featured title.
+ * the desktop app keeps, or on a phone held upright (`phone`) from the
+ * account's store (T-CATALOGUE-A, Hugo, 7 Dec 2026 at 19:53, #2170: « fait
+ * les autres ecrans de telephone »): elsewhere — a PC's browser — the page
+ * keeps its featured title.
  * Once loaded it is kept (`loaded`): the shell warms it after the first page
  * has rendered, so Films shows it from its first render (R1).
  */
 export function resolveCatalogShowcase(
-    runtime: Pick<RuntimeCapabilitiesService, 'supportsPortalActivityStorage'>
+    runtime: Pick<RuntimeCapabilitiesService, 'supportsPortalActivityStorage'>,
+    phone = false
 ): CatalogShowcaseLoader | null {
-    if (!runtime.supportsPortalActivityStorage) {
+    if (!runtime.supportsPortalActivityStorage && !phone) {
         return null;
     }
     let loaded: Type<unknown> | null = null;
@@ -133,8 +140,13 @@ export const routes: Routes = [
         providers: [
             {
                 provide: CATALOG_SHOWCASE,
+                // Asked once, as the workspace opens.
                 useFactory: () =>
-                    resolveCatalogShowcase(inject(RuntimeCapabilitiesService)),
+                    resolveCatalogShowcase(
+                        inject(RuntimeCapabilitiesService),
+                        typeof globalThis.matchMedia === 'function' &&
+                            globalThis.matchMedia(TOUCH_PHONE_MEDIA).matches
+                    ),
             },
         ],
         resolve: {
@@ -197,6 +209,15 @@ export const routes: Routes = [
                         (c) => c.GlobalCollectionRouteComponent
                     ),
             },
+            // 3R-NOUVEAUTES-ECRAN (C369 3 B, C371): the page the new titles'
+            // message « Voir » opens.
+            {
+                path: 'new-titles',
+                loadComponent: () =>
+                    import('@iptvnator/portal/xtream/feature').then(
+                        (c) => c.XtreamNewTitlesPageComponent
+                    ),
+            },
             // R3, C215 a: an old address only, no page behind it.
             {
                 path: 'search',
@@ -207,7 +228,10 @@ export const routes: Routes = [
             // supprimer »): no page shows a recording any more. Its old
             // addresses lead to Downloads, before `downloads/:downloadId`
             // would take « recording » for a download's id.
-            { path: 'downloads/recording/:recordingId', redirectTo: 'downloads' },
+            {
+                path: 'downloads/recording/:recordingId',
+                redirectTo: 'downloads',
+            },
             { path: 'downloads/recording', redirectTo: 'downloads' },
             {
                 path: 'downloads/:downloadId',

@@ -13,6 +13,7 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ResizableDirective } from '@iptvnator/ui/components';
 import {
+    CatalogShowcaseCategories,
     CatalogShowcaseLayoutService,
     focusIfFocusLost,
     LiveLayoutSidebarStateService,
@@ -20,6 +21,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
+    touchPhone,
     WorkspaceShellContextDrawerService,
     WorkspacePortalContext,
     WorkspaceShellContextPanel,
@@ -31,6 +33,19 @@ import { WorkspaceSourcesFiltersPanelComponent } from '../../../workspace-source
 import { WorkspaceShellFacade } from '../../services/workspace-shell.facade';
 
 const LIVE_SECTIONS: ReadonlySet<PortalRailSection> = new Set(['live', 'itv']);
+
+/** What the sidebar reads of its column (by template ref, see below). */
+type ContextPanel = Pick<
+    WorkspaceContextPanelComponent,
+    | 'focusTarget'
+    | 'openManageCategories'
+    | 'canManageXtreamCategories'
+    | 'xtreamShownCategoryCount'
+    | 'xtreamCategoryPills'
+    | 'xtreamSelectedCategoryId'
+    | 'onXtreamCategoryClicked'
+    | 'showAllCategories'
+>;
 
 @Component({
     selector: 'app-workspace-shell-context-sidebar',
@@ -143,17 +158,10 @@ export class WorkspaceShellContextSidebarComponent {
 
     // By template ref, not class token, so a spec's stand-in panel is found
     // the same way the real one is.
-    private readonly contextPanel =
-        viewChild<
-            Pick<
-                WorkspaceContextPanelComponent,
-                | 'focusTarget'
-                | 'openManageCategories'
-                | 'canManageXtreamCategories'
-                | 'xtreamShownCategoryCount'
-            >
-        >('contextPanel');
+    private readonly contextPanel = viewChild<ContextPanel>('contextPanel');
     private readonly catalogLayout = inject(CatalogShowcaseLayoutService);
+    /** A phone held upright (`TOUCH_PHONE_MEDIA`), followed as it turns. */
+    private readonly phone = touchPhone();
     private readonly routePanel = viewChild('routePanel', {
         read: ElementRef<HTMLElement>,
     });
@@ -202,9 +210,51 @@ export class WorkspaceShellContextSidebarComponent {
                 )
             );
         });
+
+        // T-CATEGORIES-PASTILLES (Hugo, 7 Dec 2026 at 21:10, #2184): on a
+        // phone held upright, Films' page heads its tools with this column's
+        // categories as one row of pills, as its mock. Lent there only, and
+        // taken back as the phone turns: the PC's page draws none.
+        effect((onCleanup) => {
+            const panel =
+                this.showcase() && this.phone()
+                    ? this.contextPanel()
+                    : undefined;
+            if (!panel) {
+                return;
+            }
+            onCleanup(
+                untracked(() =>
+                    this.catalogLayout.lendCategories(this.categoryPills(panel))
+                )
+            );
+        });
     }
 
     closeDrawer(): void {
         this.contextDrawer?.close();
+    }
+
+    /** The column's categories, as the pills of Films' page. */
+    private categoryPills(panel: ContextPanel): CatalogShowcaseCategories {
+        const chosenId = computed(() => {
+            const id = panel.xtreamSelectedCategoryId();
+            return id === null || id === undefined ? null : String(id);
+        });
+        return {
+            items: panel.xtreamCategoryPills,
+            chosenId,
+            count: computed(() => panel.xtreamCategoryPills().length),
+            choose: (id) => {
+                if (id === null) {
+                    panel.showAllCategories();
+                } else if (id !== chosenId()) {
+                    // Touching the chosen one in the column un-chooses it:
+                    // its pill keeps it chosen instead.
+                    panel.onXtreamCategoryClicked({ category_id: id });
+                }
+            },
+            openList: () => this.contextDrawer?.open(),
+        };
     }
 }

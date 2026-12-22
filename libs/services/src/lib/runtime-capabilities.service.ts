@@ -373,10 +373,6 @@ export class RuntimeCapabilitiesService {
         );
     }
 
-    get supportsEmbeddedMpv(): boolean {
-        return this.hasElectronMethod('prepareEmbeddedMpv');
-    }
-
     get supportsDesktopFileSave(): boolean {
         return (
             this.hasElectronMethod('saveFileDialog') &&

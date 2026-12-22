@@ -23,7 +23,7 @@ export function createWebPlayerSelectedPlayer(sources: {
 }): Signal<VideoPlayer> {
     const renderablePlayer = linkedSignal({
         source: () =>
-            sources.override() ?? sources.saved() ?? VideoPlayer.VideoJs,
+            sources.override() ?? sources.saved() ?? VideoPlayer.Html5Player,
         computation: resolveRenderableWebPlayer,
     });
     return computed<VideoPlayer>(() => {

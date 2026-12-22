@@ -22,6 +22,46 @@ export class SettingsSnackbarService {
         this.open(this.translate.instant('SETTINGS.TMDB_TRANSFER.SAVED'));
     }
 
+    /**
+     * C414 A: the save switched "Show French content only" and showed the
+     * hidden categories it now keeps; « Annuler » hides them again.
+     */
+    languageSwitchShown(count: number, undo: () => void): void {
+        this.snackBar
+            .open(
+                this.translate.instant(
+                    count === 1
+                        ? 'SETTINGS.FRENCH_SWITCH_SHOWN_ONE'
+                        : 'SETTINGS.FRENCH_SWITCH_SHOWN_MANY',
+                    { count }
+                ),
+                this.translate.instant('SETTINGS.FRENCH_SWITCH_UNDO'),
+                {
+                    duration: 8000,
+                    horizontalPosition: 'center',
+                    verticalPosition: 'bottom',
+                    panelClass: ['settings-snackbar'],
+                }
+            )
+            .onAction()
+            .subscribe(undo);
+    }
+
+    languageSwitchUndoFailed(): void {
+        this.error(
+            this.translate.instant('SETTINGS.FRENCH_SWITCH_UNDO_FAILED'),
+            this.translate.instant('CLOSE')
+        );
+    }
+
+    /** 3R-FR-SEUL-TELEPHONE-F5: the phone's PC did not write the switch. */
+    languageSwitchPcAway(): void {
+        this.error(
+            this.translate.instant('SETTINGS.FRENCH_SWITCH_PC_AWAY'),
+            this.translate.instant('CLOSE')
+        );
+    }
+
     runtimeUpdateFailure(messageKey: string): void {
         this.open(this.translate.instant(messageKey), { duration: 10000 });
     }

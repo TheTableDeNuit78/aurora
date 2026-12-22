@@ -8,7 +8,7 @@ import {
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormArray, FormBuilder } from '@angular/forms';
+import { FormArray, FormBuilder, FormControl, FormGroup } from '@angular/forms';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     announceContentLanguageChange,
@@ -21,8 +21,15 @@ import {
     DEFAULT_APP_LANGUAGE,
     DEFAULT_THEME,
     EpgViewMode,
+    normalizeXtreamUpdatePeriod,
     Theme,
+    type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
+import { FrenchOnlySwitchService } from './french-only-switch';
+import {
+    FrenchOnlyPhoneSwitch,
+    type PhoneSwitchShown,
+} from './french-only-switch-phone';
 import { SettingsSnackbarService } from './settings-snackbar.service';
 import { SettingsStore } from '../services/settings-store.service';
 import { SettingsService } from '../services/settings.service';
@@ -39,6 +46,21 @@ import {
     createSettingsFromFormValue,
     SettingsForm,
 } from './settings-form.utils';
+
+/**
+ * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d) beside
+ * `createSettingsForm`'s controls: staged, discarded, counted and saved like
+ * them (`save`). Outside that form's type, which the page and its sections
+ * share: read by its name.
+ */
+function withXtreamUpdatePeriod(form: SettingsForm): SettingsForm {
+    (form as FormGroup).addControl(
+        'xtreamUpdatePeriod',
+        new FormControl<XtreamUpdatePeriod>('1h', { nonNullable: true }),
+        { emitEvent: false }
+    );
+    return form;
+}
 
 type SettingsFormPatch = Parameters<SettingsForm['patchValue']>[0];
 
@@ -75,11 +97,15 @@ export class SettingsFormFacade {
     private readonly destroyRef = inject(DestroyRef);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly formBuilder = inject(FormBuilder);
+    private readonly frenchSwitch = inject(FrenchOnlySwitchService);
+    private readonly phoneSwitch = inject(FrenchOnlyPhoneSwitch);
     private readonly launchValues = inject(SettingsLaunchValuesService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsService = inject(SettingsService);
     private readonly settingsSnackbar = inject(SettingsSnackbarService);
     private readonly settingsStore = inject(SettingsStore);
+    /** What the last save's French-only switch showed (C414 A). */
+    private shownBySwitch: number[] = [];
 
     /** XMLTV sources: the source list, its actions and the Xtream preference. */
     readonly supportsEpg =
@@ -96,10 +122,12 @@ export class SettingsFormFacade {
         this.runtime.supportsProviderEpg;
 
     /** Settings form object */
-    readonly form = createSettingsForm(
-        this.formBuilder,
-        this.supportsEpg,
-        this.supportsEpgDisplay
+    readonly form = withXtreamUpdatePeriod(
+        createSettingsForm(
+            this.formBuilder,
+            this.supportsEpg,
+            this.supportsEpgDisplay
+        )
     );
 
     /**
@@ -198,16 +226,6 @@ export class SettingsFormFacade {
         this.refreshRestartPending();
     }
 
-    /**
-     * What the running app actually uses for a restart control when that
-     * differs from the stored value (a frame-copy opt-in the engine could
-     * not honour). Re-evaluates the pending notice.
-     */
-    setRunningValue(control: string, value: unknown): void {
-        this.launchValues.set(control, value);
-        this.refreshRestartPending();
-    }
-
     bindDashboardControlsEnabledState(): void {
         this.form
             .get('showDashboard')
@@ -281,11 +299,18 @@ export class SettingsFormFacade {
      */
     async save(onSaved: () => void): Promise<void> {
         const saveRevision = ++this.saveRevision;
+        // A save that threw after its switch never confirms it later.
+        this.shownBySwitch = [];
         const submittedSnapshot = this.form.getRawValue();
-        const settings = createSettingsFromFormValue(
-            this.form,
-            this.settingsStore.getSettings()
-        );
+        const settings = {
+            ...createSettingsFromFormValue(
+                this.form,
+                this.settingsStore.getSettings()
+            ),
+            xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
+                this.form.get('xtreamUpdatePeriod')?.value
+            ),
+        };
         const frenchOnlyChanged =
             (settings.showFrenchContentOnly !== false) !==
             (this.settingsStore.getSettings().showFrenchContentOnly !== false);
@@ -319,13 +344,29 @@ export class SettingsFormFacade {
             }
             if (saveRevision !== this.saveRevision) return;
             // The database worker filters from now on: lists read before are
-            // read again (Hugo, 17 Nov 2026: « Français seul »).
-            if (frenchOnlyChanged) announceContentLanguageChange();
+            // read again (Hugo, 17 Nov 2026: « Français seul »). First, the
+            // hidden categories the option now keeps show again (C414 A).
+            if (frenchOnlyChanged) {
+                const shown = await this.frenchSwitch.show(
+                    settings.showFrenchContentOnly !== false
+                );
+                if (saveRevision === this.saveRevision) {
+                    this.shownBySwitch = shown;
+                }
+                announceContentLanguageChange();
+                if (saveRevision !== this.saveRevision) return;
+            }
 
             if (this.runtime.supportsExternalPlayerPathSettings) {
                 window.electron.setMpvPlayerPath(settings.mpvPlayerPath);
                 window.electron.setVlcPlayerPath(settings.vlcPlayerPath);
             }
+        } else if (frenchOnlyChanged) {
+            // A phone its PC feeds (3R-FR-SEUL-TELEPHONE-F5): the PC shows
+            // them, which takes seconds; the save never waits for it.
+            void this.phoneSwitch
+                .show(settings.showFrenchContentOnly !== false)
+                .then((shown) => this.confirmPhoneSwitch(shown));
         }
         if (cleanupError) throw cleanupError;
         this.takeSavedSnapshot(submittedSnapshot);
@@ -333,6 +374,44 @@ export class SettingsFormFacade {
         if (savedTmdbKey !== undefined) this.syncSavedTmdbKey(savedTmdbKey);
         onSaved();
         this.refreshRestartPending();
+    }
+
+    /**
+     * The save's confirmation, when its French-only switch showed hidden
+     * categories (C414 A): how many, with « Annuler ». Once; false when
+     * there was none, and the usual confirmation follows.
+     */
+    confirmLanguageSwitch(): boolean {
+        const shown = this.shownBySwitch;
+        this.shownBySwitch = [];
+        if (shown.length === 0) return false;
+        this.settingsSnackbar.languageSwitchShown(
+            shown.length,
+            () => void this.undoLanguageSwitch(shown)
+        );
+        return true;
+    }
+
+    /** « Annuler »: hides them again, then the lists are read again. */
+    private async undoLanguageSwitch(ids: readonly number[]): Promise<void> {
+        if (await this.frenchSwitch.hideAgain(ids)) {
+            announceContentLanguageChange();
+        } else {
+            this.settingsSnackbar.languageSwitchUndoFailed();
+        }
+    }
+
+    /** The phone's switch, once its PC answered: what it showed, or why not. */
+    private confirmPhoneSwitch(shown: PhoneSwitchShown): void {
+        if (shown.count > 0) {
+            this.settingsSnackbar.languageSwitchShown(shown.count, () => {
+                void shown.hideAgain().then((hidden) => {
+                    if (!hidden) this.settingsSnackbar.languageSwitchUndoFailed();
+                });
+            });
+        } else if (shown.pcAway) {
+            this.settingsSnackbar.languageSwitchPcAway();
+        }
     }
 
     /** Later: the reminder stays away until one of those settings changes. */
@@ -424,10 +503,12 @@ export class SettingsFormFacade {
     }
 
     private snapshotOfDefaults(): ReturnType<SettingsForm['getRawValue']> {
-        const defaults = createSettingsForm(
-            this.formBuilder,
-            this.supportsEpg,
-            this.supportsEpgDisplay
+        const defaults = withXtreamUpdatePeriod(
+            createSettingsForm(
+                this.formBuilder,
+                this.supportsEpg,
+                this.supportsEpgDisplay
+            )
         );
         defaults.patchValue({
             ...DEFAULT_SETTINGS,

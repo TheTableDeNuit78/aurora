@@ -28,7 +28,10 @@ import {
 @Component({
     selector: 'app-player-timeline',
     templateUrl: './player-timeline.component.html',
-    styleUrl: './player-timeline.component.scss',
+    styleUrls: [
+        './player-timeline.component.scss',
+        './player-timeline-phone.scss',
+    ],
     imports: [TranslatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: 'player-controls__timeline' },

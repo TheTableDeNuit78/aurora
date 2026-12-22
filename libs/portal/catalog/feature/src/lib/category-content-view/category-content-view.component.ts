@@ -44,13 +44,14 @@ import { type CatalogFeaturedSourceItem } from './catalog-featured/catalog-featu
 import { createCatalogFeaturedTitle } from './catalog-featured/catalog-featured-title';
 import { CATALOG_PAGE_PARTS } from './catalog-page-parts';
 import { createCatalogWatchFilter } from './catalog-watch-filter';
-import { createCatalogHideWatched } from './catalog-hide-watched';
+import { createCatalogPositionsLoad } from './catalog-positions-load';
 import { createCatalogItemSubtitle } from './catalog-item-subtitle';
 import { createCatalogPageEntrance } from './catalog-page-entrance';
 import { createCatalogReturnFocus } from './catalog-return-focus';
 import { createStalkerCatalogHandoff } from './stalker-catalog-handoff';
 import { createCategoryContentShowcase } from './category-content-showcase';
 import { createCatalogShowcaseToolbar } from './catalog-showcase-toolbar';
+import { createCatalogPhoneSheets } from './catalog-phone-sheets';
 import { type CategoryContentItem } from './category-content-item';
 
 @Component({
@@ -60,6 +61,8 @@ import { type CategoryContentItem } from './category-content-item';
         './category-content-view.component.scss',
         // The old Aurora's page, apart: a component's sheet holds 15kB.
         './category-showcase.scss',
+        // A phone held upright (T-CATALOGUE-B), after the PC's.
+        './category-showcase-phone.scss',
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
@@ -101,10 +104,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.host.nativeElement
     );
 
-    readonly hideWatched = createCatalogHideWatched(
-        this.catalog,
-        this.host.nativeElement
-    );
+    readonly positionsLoad = createCatalogPositionsLoad(this.catalog);
     readonly watchFilter = createCatalogWatchFilter(
         this.catalog,
         this.host.nativeElement
@@ -125,10 +125,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     readonly selectedItem = this.catalog.selectedItem;
     readonly contentSortMode = this.catalog.contentSortMode;
     readonly isPaginatedContentLoading = this.catalog.isPaginatedContentLoading;
-    readonly sourceHasMore = this.catalog.hasMore;
-    readonly infiniteHasMore = computed(
-        () => this.sourceHasMore() && !this.hideWatched.paused()
-    );
+    readonly infiniteHasMore = this.catalog.hasMore;
     readonly infiniteAppending = this.catalog.isAppending;
     readonly infiniteAppendError = this.catalog.appendError;
     readonly contentError = computed(
@@ -142,8 +139,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     );
     readonly categoryItemSubtitle = createCatalogItemSubtitle(
         this.catalog,
-        this.watchFilter,
-        this.hideWatched
+        this.watchFilter
     );
     readonly canSortContent = computed(() => this.contentSortMode() !== null);
     readonly supportsRatingSort = computed(
@@ -181,6 +177,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     readonly showFeatured = this.featuredTitle.show;
     readonly featured = this.featuredTitle.title;
     readonly showcaseLead = viewChild<ElementRef<HTMLElement>>('showcaseLead');
+    readonly titleBarMark = viewChild<ElementRef<HTMLElement>>('titleBarMark');
     /** The old Aurora's Films page, its showcase heading the grid. */
     readonly showcase = createCategoryContentShowcase(this.catalog, this);
     /** The film rows of the card menu (C75 A), where the facade has them. */
@@ -190,6 +187,14 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         subtitle: this.categoryItemSubtitle,
         contentSortMode: this.contentSortMode,
         setContentSortMode: (mode) => this.setContentSortMode(mode),
+    });
+    /** The sort and the watch status as pills and sheets on a phone. */
+    readonly phoneSheets = createCatalogPhoneSheets({
+        contentType: this.contentType,
+        sortOptions: this.sortOptions,
+        contentSortMode: this.contentSortMode,
+        setContentSortMode: (mode) => this.setContentSortMode(mode),
+        watch: this.watchFilter,
     });
     /**
      * Identity of the rendered list. A change means the grid shows a
@@ -206,7 +211,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.searchTerm(),
             this.contentSortMode() ?? '',
             this.watchFilter.value() ?? '',
-            this.hideWatched.toolbar.on(),
         ].join('|');
     });
     private previousGridResetKey: string | null = null;

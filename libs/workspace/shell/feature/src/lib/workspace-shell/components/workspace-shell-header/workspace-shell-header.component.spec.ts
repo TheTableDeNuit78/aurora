@@ -93,6 +93,63 @@ describe('WorkspaceShellHeaderComponent', () => {
         ).not.toBeNull();
     });
 
+    // T-ENTETE, 2nd step (Hugo, 7 Dec 2026 at 19:53, #2170): a phone's titled
+    // screen writes its name after Back, without the magnifier (`favoris.html`).
+    it("writes a phone's titled screen name and drops the magnifier", () => {
+        const title = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="workspace-header-title"]'
+            ) as HTMLElement | null;
+        expect(title()).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('.search-field')
+        ).not.toBeNull();
+
+        fixture.componentRef.setInput('phoneTitle', 'Favoris');
+        fixture.detectChanges();
+        expect(title()?.tagName).toBe('H1');
+        expect(title()?.textContent?.trim()).toBe('Favoris');
+        expect(fixture.nativeElement.querySelector('.search-field')).toBeNull();
+
+        fixture.componentRef.setInput('phoneTitle', null);
+        fixture.detectChanges();
+        expect(title()).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('.search-field')
+        ).not.toBeNull();
+    });
+
+    // T-TEL-HISTORIQUE (Hugo, 7 Dec 2026 at 19:53, #2170): a titled phone
+    // screen's action sits after its name (`historique.html:51`).
+    it("draws a titled phone screen's action after its name, never without a name", () => {
+        const run = jest.fn();
+        const action = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="history-clear-all"]'
+            ) as HTMLButtonElement | null;
+        fixture.componentRef.setInput('phoneAction', {
+            id: 'history-clear-all',
+            icon: 'delete',
+            labelKey: 'WORKSPACE.HISTORY.CLEAR_ALL',
+            danger: true,
+            run,
+        });
+        fixture.detectChanges();
+        expect(action()).toBeNull();
+
+        fixture.componentRef.setInput('phoneTitle', 'Historique');
+        fixture.detectChanges();
+        expect(action()).not.toBeNull();
+        expect(action()?.classList).toContain('header-phone-action--danger');
+        expect(action()?.textContent).toContain('WORKSPACE.HISTORY.CLEAR_ALL');
+        action()?.click();
+        expect(run).toHaveBeenCalledTimes(1);
+
+        fixture.componentRef.setInput('phoneAction', null);
+        fixture.detectChanges();
+        expect(action()).toBeNull();
+    });
+
     it('focuses and selects the search input on request', () => {
         const input: HTMLInputElement = fixture.nativeElement.querySelector(
             'input[type="search"]'
@@ -571,6 +628,8 @@ describe('WorkspaceShellHeaderComponent', () => {
             '2px solid var(--bar-focus, var(--app-focus-ring))',
             '2px solid var(--bar-focus, var(--app-focus-ring))',
             'none',
+            // A titled phone screen's action (« Tout vider », T-TEL-HAUT).
+            '2px solid var(--bar-focus, var(--app-focus-ring))',
         ]);
     });
 });

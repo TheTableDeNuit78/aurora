@@ -14,8 +14,9 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
+import { TranslatePipe } from '@ngx-translate/core';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
 import { PortalDetailShellComponent } from '@iptvnator/ui/components';
@@ -203,9 +204,15 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
     imports: [
         EmptyStateComponent,
         GlobalCollectionDetailHostComponent,
+        RouterLink,
+        TranslatePipe,
         UnifiedCollectionDetailDirective,
         UnifiedCollectionPageComponent,
     ],
+    // M1, the phone's mock-up: Favoris and Historique share the top bar's
+    // star, so their page switches from one to the other. Shown on a phone
+    // held upright only (TOUCH_PHONE_MEDIA, touch-phone.ts): on the PC,
+    // nothing changes.
     template: `
         @if (hasNoPlaylists()) {
             <app-empty-state
@@ -219,6 +226,36 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
                 (secondaryActionClicked)="goToDashboard()"
             />
         } @else {
+            @let favorites = mode() === 'favorites';
+            <!-- Two views of the star's one screen: a switch replaces the
+                 address, so the bar's « ‹ » leaves the screen instead of
+                 going back to the other segment (T-ENTETE, 2nd step;
+                 favoris.html and historique.html both lead to Accueil). -->
+            <nav
+                class="collection-switch"
+                [attr.aria-label]="
+                    'WORKSPACE.SHELL.BAR.COLLECTION_SWITCH' | translate
+                "
+            >
+                <a
+                    class="collection-switch__segment"
+                    routerLink="/workspace/global-favorites"
+                    [replaceUrl]="true"
+                    [class.is-active]="favorites"
+                    [attr.aria-current]="favorites ? 'page' : null"
+                    data-test-id="collection-switch-favorites"
+                    >{{ 'WORKSPACE.SHELL.BAR.FAVORITES' | translate }}</a
+                >
+                <a
+                    class="collection-switch__segment"
+                    routerLink="/workspace/global-recent"
+                    [replaceUrl]="true"
+                    [class.is-active]="!favorites"
+                    [attr.aria-current]="favorites ? null : 'page'"
+                    data-test-id="collection-switch-recent"
+                    >{{ 'WORKSPACE.SHELL.BAR.HISTORY' | translate }}</a
+                >
+            </nav>
             <app-unified-collection-page
                 [mode]="mode()"
                 [playlistId]="activePlaylistId() ?? undefined"
@@ -246,6 +283,62 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
                     }
                 </ng-template>
             </app-unified-collection-page>
+        }
+    `,
+    // On the phone only, the host becomes a column as tall as the page was
+    // (the page's own 100%), so the page under the switch takes what is left
+    // instead of running below the screen.
+    styles: `
+        .collection-switch {
+            display: none;
+            gap: 4px;
+            margin: 8px 16px;
+            padding: 4px;
+            border-radius: 999px;
+            background: #1f1f2a;
+        }
+
+        .collection-switch__segment {
+            flex: 1;
+            padding: 8px 14px;
+            border-radius: 999px;
+            color: #a1a1ad;
+            font-size: 15px;
+            font-weight: 550;
+            text-align: center;
+            text-decoration: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .collection-switch__segment:focus-visible {
+            outline: 2px solid
+                var(--app-iris-focus-ring, var(--app-focus-ring, #7c5cff));
+            outline-offset: 2px;
+        }
+
+        .collection-switch__segment.is-active {
+            background: rgba(124, 92, 255, 0.2);
+            color: #f1f1f5;
+            box-shadow: inset 0 0 0 1px rgba(124, 92, 255, 0.55);
+        }
+
+        @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+            :host {
+                display: flex;
+                flex-direction: column;
+                height: 100%;
+                min-height: 0;
+            }
+
+            .collection-switch {
+                display: flex;
+                flex: none;
+            }
+
+            app-unified-collection-page {
+                flex: 1 1 0;
+                min-height: 0;
+            }
         }
     `,
     changeDetection: ChangeDetectionStrategy.OnPush,

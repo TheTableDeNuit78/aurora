@@ -18,6 +18,24 @@ import { UnsafeUrlError } from './url-safety';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
 
 const PROBE_TIMEOUT_MS = 10000;
+/** The longest wait a caller may ask (`waitMs`), never more. */
+const PROBE_TIMEOUT_MAX_MS = 30000;
+const PROBE_TIMEOUT_MIN_MS = 1000;
+
+/**
+ * C361 a (Hugo, 5 Dec 2026 at 02:48: « C361A »): the ⚠'s probe waits 25 s —
+ * on Hugo's provider some dead channels answer « 200 » only after 20.5 s,
+ * then end without a byte; at 10 s they were never marked. Any other probe,
+ * or a wait that is not a number, keeps 10 s; a wait is held within 1-30 s.
+ */
+export function probeTimeoutMs(waitMs: unknown): number {
+    if (typeof waitMs !== 'number' || !Number.isFinite(waitMs))
+        return PROBE_TIMEOUT_MS;
+    return Math.min(
+        PROBE_TIMEOUT_MAX_MS,
+        Math.max(PROBE_TIMEOUT_MIN_MS, Math.round(waitMs))
+    );
+}
 
 export interface StreamProbePayload {
     url: string;
@@ -44,6 +62,8 @@ export interface StreamProbePayload {
      * account's single place is never held by a probe when Hugo clicks.
      */
     probeId?: string;
+    /** C361 a: how long the provider may take to answer (`probeTimeoutMs`). */
+    waitMs?: number;
 }
 
 export interface StreamProbeResponse {
@@ -151,7 +171,7 @@ async function probeOnce(
             // Some servers reject a bare HEAD but answer a tiny ranged GET.
             ...(method === 'GET' ? { Range: 'bytes=0-4095' } : {}),
         },
-        timeout: PROBE_TIMEOUT_MS,
+        timeout: probeTimeoutMs(payload.waitMs),
         responseType: method === 'GET' ? 'stream' : undefined,
         validateStatus: () => true,
         ...(signal ? { signal } : {}),

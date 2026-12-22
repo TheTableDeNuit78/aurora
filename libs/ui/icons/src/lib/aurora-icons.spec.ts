@@ -83,9 +83,11 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
         // former Aurora's « Sans doublons » (lucide FolderSync); then C99 A's
         // autorenew, the Downloads speed test's spinner, drawn as refresh;
         // then C125 took out the recording dot and the stop square
-        // (fiber_manual_record, stop), whose drawings other names keep.
-        expect(AURORA_ICON_NAMES).toHaveLength(203);
-        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(166);
+        // (fiber_manual_record, stop), whose drawings other names keep;
+        // then devices, the phone's « Connexion au PC » (a PC and a phone,
+        // lucide MonitorSmartphone).
+        expect(AURORA_ICON_NAMES).toHaveLength(204);
+        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(167);
         expect(MATERIAL_TO_LUCIDE['autorenew']).toBe(
             MATERIAL_TO_LUCIDE['refresh']
         );
@@ -156,7 +158,10 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
         // recording dot and the stop square only their pages drew.
         for (const name of ['fiber_manual_record', 'stop']) {
             expect([name, auroraIconSvg(name)]).toEqual([name, null]);
-            expect([name, AURORA_ICON_NAMES.includes(name)]).toEqual([name, false]);
+            expect([name, AURORA_ICON_NAMES.includes(name)]).toEqual([
+                name,
+                false,
+            ]);
         }
         // The drawings stay for the names that still use them.
         expect(MATERIAL_TO_LUCIDE['radio_button_unchecked']).toBe('circle');

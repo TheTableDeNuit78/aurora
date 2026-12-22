@@ -64,10 +64,20 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         dismissed: Subject<MatSnackBarDismiss>;
     }
 
+    /** What « Retirer » answers, for its « Annuler » (C346 a). */
+    type HiddenUndo = Awaited<
+        ReturnType<DashboardDataService['hideHeldGlobalRecentItems']>
+    >;
+    const UNDO: HiddenUndo = {
+        local: ['m3u-mark'],
+        shared: [{ account: 'p1', title: 'movie:101', before: 0, wrote: 1 }],
+    };
+
     function build(options: {
         history: GlobalRecentItem[];
         continueWatching: GlobalRecentItem[];
         hideHeld?: jest.Mock;
+        undoHidden?: jest.Mock;
     }) {
         const history = signal(options.history);
         const data = {
@@ -92,7 +102,8 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
             holdGlobalRecentItems: jest.fn(),
             releaseGlobalRecentItems: jest.fn(),
             hideHeldGlobalRecentItems:
-                options.hideHeld ?? jest.fn().mockResolvedValue(undefined),
+                options.hideHeld ?? jest.fn().mockResolvedValue(UNDO),
+            undoHiddenGlobalRecentItems: options.undoHidden ?? jest.fn(),
             reloadGlobalRecentItems: jest.fn(),
             reloadGlobalFavorites: jest.fn(),
         };
@@ -277,15 +288,23 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
             panelClass: ['app-toast', 'app-toast--success'],
         });
         expect(CLEAR_RECENT_UNDO_MS).toBe(10_000);
-        // Nothing is written while « Annuler » is offered.
-        expect(data.hideHeldGlobalRecentItems).not.toHaveBeenCalled();
+        // C346 a (Hugo, 4 Dec 2026 at 02:54): hidden at once, held first —
+        // the other device follows within seconds, not after the 10 s.
+        expect(data.hideHeldGlobalRecentItems).toHaveBeenCalledTimes(1);
+        expect(data.hideHeldGlobalRecentItems).toHaveBeenCalledWith(live);
+        expect(
+            data.holdGlobalRecentItems.mock.invocationCallOrder[0]
+        ).toBeLessThan(
+            data.hideHeldGlobalRecentItems.mock.invocationCallOrder[0]
+        );
         expect(data.removeGlobalRecentItems).not.toHaveBeenCalled();
 
         lapse(toasts[0]);
         await flush();
 
+        // Its 10 s gone: nothing more written, nothing given back.
         expect(data.hideHeldGlobalRecentItems).toHaveBeenCalledTimes(1);
-        expect(data.hideHeldGlobalRecentItems).toHaveBeenCalledWith(live);
+        expect(data.undoHiddenGlobalRecentItems).not.toHaveBeenCalled();
         // C137 b (Hugo, 25 Nov 2026 at 15:52): hidden from the Home page,
         // nothing erased from the history.
         expect(data.removeGlobalRecentItems).not.toHaveBeenCalled();
@@ -352,10 +371,11 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
 
     it('gives every title back on « Annuler », and removes nothing', async () => {
         const inProgress = [recent(1, 'movie'), recent(2, 'series')];
-        const { component, data, dialog, toasts, giveSeedsBack } = build({
-            history: inProgress,
-            continueWatching: inProgress,
-        });
+        const { component, data, dialog, snackBar, toasts, giveSeedsBack } =
+            build({
+                history: inProgress,
+                continueWatching: inProgress,
+            });
 
         component.confirmClearRecentRail('continue-watching');
         confirmOf(dialog).onConfirm();
@@ -363,11 +383,40 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         undo(toasts[0]);
         await flush();
 
-        expect(data.releaseGlobalRecentItems).toHaveBeenCalledTimes(1);
-        expect(data.releaseGlobalRecentItems).toHaveBeenCalledWith(inProgress);
+        // C346 a: what « Retirer » wrote is taken back — on both devices.
+        expect(data.undoHiddenGlobalRecentItems).toHaveBeenCalledTimes(1);
+        expect(data.undoHiddenGlobalRecentItems).toHaveBeenCalledWith(UNDO);
         expect(giveSeedsBack).toHaveBeenCalledTimes(1);
-        expect(data.hideHeldGlobalRecentItems).not.toHaveBeenCalled();
+        expect(data.hideHeldGlobalRecentItems).toHaveBeenCalledTimes(1);
         expect(data.removeGlobalRecentItems).not.toHaveBeenCalled();
+        expect(snackBar.open).not.toHaveBeenCalled();
+    });
+
+    it('waits for the marks when « Annuler » comes before them, then takes them back', async () => {
+        const film = recent(1, 'movie');
+        let written: ((undo: HiddenUndo) => void) | undefined;
+        const { component, data, dialog, toasts } = build({
+            history: [film],
+            continueWatching: [film],
+            hideHeld: jest.fn(
+                () =>
+                    new Promise<HiddenUndo>((resolve) => {
+                        written = resolve;
+                    })
+            ),
+        });
+
+        component.confirmClearRecentRail('continue-watching');
+        confirmOf(dialog).onConfirm();
+        await flush();
+        undo(toasts[0]);
+        await flush();
+        expect(data.undoHiddenGlobalRecentItems).not.toHaveBeenCalled();
+
+        written?.(UNDO);
+        await flush();
+        expect(data.undoHiddenGlobalRecentItems).toHaveBeenCalledTimes(1);
+        expect(data.undoHiddenGlobalRecentItems).toHaveBeenCalledWith(UNDO);
     });
 
     // Emptying « Reprendre » must not take « Parce que vous avez regardé… »
@@ -441,8 +490,8 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         expect(dialog.openConfirmDialog).not.toHaveBeenCalled();
     });
 
-    it('says so when hiding fails at the end of « Annuler »', async () => {
-        const { component, dialog, snackBar, toasts } = build({
+    it('says so at once when hiding fails; « Annuler » then has nothing to take back', async () => {
+        const { component, data, dialog, snackBar, toasts } = build({
             history: [recent(1, 'live')],
             continueWatching: [],
             hideHeld: jest.fn().mockRejectedValue(new Error('write failed')),
@@ -451,8 +500,33 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         component.confirmClearRecentRail('live');
         confirmOf(dialog).onConfirm();
         await flush();
+
+        expect(snackBar.open).toHaveBeenCalledTimes(1);
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'WORKSPACE.DASHBOARD.ACTION_FAILED',
+            undefined,
+            { duration: 5000 }
+        );
+        undo(toasts[0]);
+        await flush();
+        expect(data.undoHiddenGlobalRecentItems).not.toHaveBeenCalled();
+        expect(snackBar.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('says so when « Annuler » cannot be saved', async () => {
+        const { component, dialog, snackBar, toasts } = build({
+            history: [recent(1, 'live')],
+            continueWatching: [],
+            undoHidden: jest.fn(() => {
+                throw new Error('storage full');
+            }),
+        });
+
+        component.confirmClearRecentRail('live');
+        confirmOf(dialog).onConfirm();
+        await flush();
         expect(snackBar.open).not.toHaveBeenCalled();
-        lapse(toasts[0]);
+        undo(toasts[0]);
         await flush();
 
         expect(snackBar.open).toHaveBeenCalledTimes(1);

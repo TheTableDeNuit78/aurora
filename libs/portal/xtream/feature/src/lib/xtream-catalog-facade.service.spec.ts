@@ -11,7 +11,10 @@ import {
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
-import { XtreamCatalogFacadeService } from './xtream-catalog-facade.service';
+import {
+    XTREAM_CATALOG_SORT_STATE,
+    XtreamCatalogFacadeService,
+} from './xtream-catalog-facade.service';
 
 const PLAYLIST_ONE: XtreamPlaylistData = {
     id: 'playlist-1',
@@ -57,8 +60,6 @@ describe('XtreamCatalogFacadeService', () => {
     const positionsPlaylistId = signal<string | null>(null);
     const currentPlaylist = signal<XtreamPlaylistData | null>(PLAYLIST_ONE);
     const mergeDuplicatesState = signal({ vod: false, series: false });
-    const hideWatchedState = signal({ vod: false, series: false });
-    const watchedVodIds = signal<ReadonlySet<number>>(new Set());
     const mutedVod = signal<{
         playlistId: string;
         ids: ReadonlySet<number>;
@@ -96,18 +97,6 @@ describe('XtreamCatalogFacadeService', () => {
                 ...merge,
                 [type]: value,
             }))
-        ),
-        // The real store's finished titles (C109 1).
-        hideWatchedTitles: hideWatchedState,
-        emptiedByWatchedTitles: signal(false),
-        watchedVodIds,
-        watchedSeriesIds: signal<ReadonlySet<number>>(new Set()),
-        setHideWatchedTitles: jest.fn(
-            (screen: 'vod' | 'series', value: boolean) =>
-                hideWatchedState.update((hide) => ({
-                    ...hide,
-                    [screen]: value,
-                }))
         ),
         // The real store's muted films (C72 A), read back by initialize().
         mutedVod,
@@ -316,35 +305,6 @@ describe('XtreamCatalogFacadeService', () => {
         }
     });
 
-    // « Masquer les vus » left Films and Series (Hugo, 29 Nov 2026 at 03:05):
-    // a choice saved before C109 1's button left hides nothing on entry.
-    it('hides no finished title on entry, whatever was saved before, and « Vus » still wins', () => {
-        const key = 'aurora-catalog-hide-watched-vod';
-        localStorage.setItem(key, '1');
-        watchedVodIds.set(new Set([7]));
-        hideWatchedState.set({ vod: true, series: true });
-        try {
-            service.initialize('11');
-            expect(service.watchedTitles.enabled()).toBe(false);
-            expect(hideWatchedState()).toEqual({ vod: false, series: false });
-            expect(localStorage.getItem(key)).toBe('1');
-
-            service.watchedTitles.setEnabled(true);
-            service.setWatchStateFilter('unwatched');
-            expect(service.watchedTitles.enabled()).toBe(true);
-            service.setWatchStateFilter('watched');
-            expect(service.watchedTitles.enabled()).toBe(false);
-            expect(watchStateFilter()).toBe('watched');
-
-            service.watchedTitles.setEnabled(true);
-            expect(service.watchStateFilter()).toBeNull();
-        } finally {
-            localStorage.removeItem(key);
-            watchedVodIds.set(new Set());
-            hideWatchedState.set({ vod: false, series: false });
-        }
-    });
-
     it('reads the muted films of the account shown back on each catalog entry (C72 A)', () => {
         localStorage.setItem('aurora-muted-titles-playlist-1-vod', '[5,6]');
         localStorage.setItem('aurora-catalog-hide-muted-vod', '1');
@@ -401,6 +361,44 @@ describe('XtreamCatalogFacadeService', () => {
         expect(xtreamStore.loadAllPositions).toHaveBeenLastCalledWith(
             'playlist-2'
         );
+    });
+
+    it('sorts by the order « Nouveautés » asked for once, for this visit only: never written, gone at the next entry (3R-NOUVEAUTES-ECRAN)', () => {
+        localStorage.setItem('xtream-category-sort-mode', 'name-asc');
+        history.replaceState(
+            { navigationId: 4, [XTREAM_CATALOG_SORT_STATE]: 'date-desc' },
+            ''
+        );
+        try {
+            service.initialize('42');
+
+            expect(xtreamStore.setContentSortMode).toHaveBeenCalledTimes(1);
+            expect(xtreamStore.setContentSortMode).toHaveBeenCalledWith(
+                'date-desc'
+            );
+            expect(localStorage.getItem('xtream-category-sort-mode')).toBe(
+                'name-asc'
+            );
+            // Taken out of the entry, the router's own keys kept: Back from
+            // a sheet keeps the order chosen since.
+            expect(history.state).toEqual({ navigationId: 4 });
+
+            service.initialize('77');
+            expect(xtreamStore.setContentSortMode).toHaveBeenLastCalledWith(
+                'name-asc'
+            );
+
+            // An order it does not know is ignored.
+            history.replaceState({ [XTREAM_CATALOG_SORT_STATE]: 'oops' }, '');
+            xtreamStore.setContentSortMode.mockClear();
+            service.initialize('78');
+            expect(xtreamStore.setContentSortMode).toHaveBeenCalledWith(
+                'name-asc'
+            );
+        } finally {
+            history.replaceState(null, '');
+            localStorage.removeItem('xtream-category-sort-mode');
+        }
     });
 
     it('exposes Movies-only capability and normalizes its filter and readiness by source', () => {

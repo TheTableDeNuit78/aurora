@@ -43,6 +43,7 @@ import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
 } from '@iptvnator/ui/components';
+import { ContextFrenchHiddenNoticeComponent } from './components/context-french-hidden-notice.component';
 import { WorkspaceContextCategoryViewComponent } from './components/workspace-context-category-view.component';
 import { WorkspaceContextErrorViewComponent } from './components/workspace-context-error-view.component';
 import { WORKSPACE_CATEGORY_SORT_OPTIONS } from './workspace-context-category-sort-options';
@@ -50,9 +51,16 @@ import {
     clearCategoryScope,
     hasActiveLiveCategoryRoute,
 } from './workspace-context-panel-route.utils';
-import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
+import {
+    touchPhone,
+    WorkspaceShellContextDrawerService,
+} from '@iptvnator/workspace/shell/util';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
 import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/workspace-shell-search-sync.service';
+import { formatLocalizedNumber } from '../workspace-shell/services/helpers/workspace-shell-import-labels';
+
+/** The loading screen's counts, the phone's category page says them too. */
+const PHONE_COUNT_KEY = 'WORKSPACE.SHELL.AURORA_LOADING';
 
 type WorkspaceProvider = 'xtreams' | 'stalker' | 'playlists';
 
@@ -77,6 +85,7 @@ interface WorkspaceCategoryLike {
 @Component({
     selector: 'app-workspace-context-panel',
     imports: [
+        ContextFrenchHiddenNoticeComponent,
         MatIconButton,
         MatIcon,
         MatMenuModule,
@@ -89,7 +98,11 @@ interface WorkspaceCategoryLike {
     ],
     templateUrl: './workspace-context-panel.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    styleUrl: './workspace-context-panel.component.scss',
+    styleUrls: [
+        './workspace-context-panel.component.scss',
+        // The phone's category page (T-CATEGORIES), after the PC's.
+        './workspace-context-panel-phone.scss',
+    ],
 })
 export class WorkspaceContextPanelComponent {
     private readonly router = inject(Router);
@@ -132,6 +145,12 @@ export class WorkspaceContextPanelComponent {
      * their counts. The sort and manage actions stay, beside the field.
      */
     readonly showcase = input(false);
+    /**
+     * A phone held upright (`TOUCH_PHONE_MEDIA`), followed as it turns: there
+     * the showcase's toolbar hides « Catégories », so the column keeps its
+     * manage action.
+     */
+    readonly phone = touchPhone();
     /** A category was picked; the popover host closes on it. */
     readonly categorySelected = output<void>();
 
@@ -390,6 +409,71 @@ export class WorkspaceContextPanelComponent {
     });
 
     /**
+     * The column's categories as the Films page's pills on a phone held
+     * upright (T-CATEGORIES-PASTILLES): in the column's order, without « Tout »
+     * (the row has its own) nor the column's search, which filters it alone.
+     */
+    readonly xtreamCategoryPills = computed(() => {
+        this.languageTick();
+        const label = (category: WorkspaceCategoryLike) =>
+            this.getCategoryLabel(category);
+        const sorted = sortPortalCategoryItems(
+            this.xtreamCategories().filter(
+                (category) => !this.isAllCategory(category)
+            ),
+            this.categorySortMode(),
+            label
+        );
+        const sinks = this.xtreamCategorySinks();
+        return (
+            sinks ? [...sinkStreamingPlatforms(sorted, sinks)] : sorted
+        ).map((category: WorkspaceCategoryLike) => ({
+            id: String(category.category_id ?? category.id),
+            label: label(category),
+        }));
+    });
+
+    /**
+     * The phone's category page (T-CATEGORIES, its mock-up
+     * `categories-tel.png`): « 25 catégories · 11 210 films » under its
+     * title — the column's categories (the pills', the hidden ones left out)
+     * and the sum of their counts, once they are counted. The loading
+     * screen's words, in the language's number format.
+     */
+    readonly showcaseCountLine = computed(() => {
+        this.languageTick();
+        const pills = this.xtreamCategoryPills();
+        const words = (key: string, n: number) =>
+            this.translate.instant(
+                `${PHONE_COUNT_KEY}.${key}_${n === 1 ? 'ONE' : 'MANY'}`,
+                {
+                    n: formatLocalizedNumber(
+                        n,
+                        this.translate.currentLang,
+                        this.translate.defaultLang
+                    ),
+                }
+            );
+        const line = [words('CATEGORIES', pills.length)];
+        if (this.xtreamCountDisplayMode() === 'ready') {
+            const counts = this.xtreamCategoryItemCounts();
+            const total = pills.reduce(
+                (sum, pill) => sum + (counts.get(Number(pill.id)) ?? 0),
+                0
+            );
+            line.push(
+                words(
+                    this.section() === 'series'
+                        ? 'COUNT_SERIES'
+                        : 'COUNT_MOVIES',
+                    total
+                )
+            );
+        }
+        return line.join(' · ');
+    });
+
+    /**
      * Direct's categories that go down, by their name or because at least
      * 80 % of their channels go down in « Tout » (C155 b2, Hugo, 27 Nov 2026
      * at 12:45: « Le choix 155 10 etb2 »), counted once per channel list.
@@ -615,6 +699,11 @@ export class WorkspaceContextPanelComponent {
     }
 
     /** The showcase's "All": the same as clicking the chosen category again. */
+    /** The phone's category page goes back to the page under it (‹). */
+    closeCategoryPage(): void {
+        this.contextDrawer?.close();
+    }
+
     showAllCategories(): void {
         const chosen = this.xtreamSelectedCategoryId();
         if (chosen !== null && chosen !== undefined) {

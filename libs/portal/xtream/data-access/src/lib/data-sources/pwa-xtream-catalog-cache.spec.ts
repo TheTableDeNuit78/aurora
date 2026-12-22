@@ -4,9 +4,11 @@ import {
     provideHttpClientTesting,
     type TestRequest,
 } from '@angular/common/http/testing';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     PlaylistsService,
+    SettingsStore,
     XTREAM_OPEN_CATALOGS,
     type XtreamOpenCatalog,
 } from '@iptvnator/services';
@@ -25,6 +27,7 @@ import {
     toPwaCatalogLists,
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
+import { isPcCatalogRow } from './pc-catalog-rows';
 import {
     PWA_CATALOG_RELOAD_GATE,
     PWA_CATALOG_STORE,
@@ -242,7 +245,11 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
     let http: HttpTestingController;
     let fake: FakeIndexedDb;
 
-    function load(store: PwaCatalogStore, gate?: () => Promise<void>): void {
+    function load(
+        store: PwaCatalogStore,
+        gate?: () => Promise<void>,
+        frenchOnly?: WritableSignal<boolean>
+    ): void {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
@@ -260,14 +267,23 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
                 ...(gate
                     ? [{ provide: PWA_CATALOG_RELOAD_GATE, useValue: gate }]
                     : []),
+                ...(frenchOnly
+                    ? [
+                          {
+                              provide: SettingsStore,
+                              useValue: { showFrenchContentOnly: frenchOnly },
+                          },
+                      ]
+                    : []),
             ],
         });
         dataSource = TestBed.inject(PwaXtreamDataSource);
         http = TestBed.inject(HttpTestingController);
     }
 
-    const titles = (items: readonly { title?: string }[]) =>
-        items.map((item) => item.title);
+    // Any catalogue row: a live channel has no title (it reads undefined).
+    const titles = (items: readonly object[]) =>
+        items.map((item) => ('title' in item ? item.title : undefined));
 
     beforeEach(async () => {
         localStorage.clear();
@@ -312,11 +328,18 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             stream_icon: 'https://img.example/0.jpg',
             type: 'movie',
         });
-        await expect(
-            dataSource.getCategories(ACCOUNT, credentials, 'vod')
-        ).resolves.toEqual([
+        const categories = await dataSource.getCategories(
+            ACCOUNT,
+            credentials,
+            'vod'
+        );
+        expect(categories).toEqual([
             { category_id: '201', category_name: 'Films', parent_id: 0 },
         ]);
+        // Filtered on the PC already, with its exceptions (C40 B): marked
+        // as such up to what the store reads (3R-TEL-LANGUE-CONTENU-F5).
+        expect(items.every(isPcCatalogRow)).toBe(true);
+        expect(categories.every(isPcCatalogRow)).toBe(true);
         expect(apiService.getStreams).not.toHaveBeenCalled();
         expect(apiService.getCategories).not.toHaveBeenCalled();
 
@@ -475,6 +498,8 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
 
         const items = await content;
         expect(items.map((item) => item.name)).toEqual(['Provider Film']);
+        // The provider's rows: the phone's « French only » applies to them.
+        expect(items.some(isPcCatalogRow)).toBe(false);
         expect(apiService.getStreams).toHaveBeenCalledTimes(1);
         // The remote phase once, not again for the provider.
         expect(onPhaseChange.mock.calls).toEqual([
@@ -685,6 +710,8 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             { category_id: '30', category_name: 'Drama', parent_id: 0 },
         ]);
         expect(series.items).toHaveLength(1);
+        expect(series.categories.every(isPcCatalogRow)).toBe(true);
+        expect(series.items.every(isPcCatalogRow)).toBe(true);
         expect(series.items[0]).toMatchObject({
             id: 77,
             series_id: 77,
@@ -720,5 +747,89 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             stream_type: 'live',
             type: 'live',
         });
+    });
+
+    it('a PC that marks its rows: listed under the phone’s own « French only », and again on the open screens when it changes (3R-DIRECT-FR-TOUJOURS-F5)', async () => {
+        // Hugo, 8 Dec 2026 at 14:35 and 14:50: the phone's box changed
+        // nothing — the PC's box of the last push decided.
+        const frenchOnly = signal(true);
+        load(
+            new IndexedDbPwaCatalogStore(() => fake.factory),
+            undefined,
+            frenchOnly
+        );
+        const mine = openCatalog(ACCOUNT);
+        TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
+        const base = pcCatalog('m1', [
+            'Film FR',
+            'DE - Film',
+            'NL - Film entendu',
+        ]);
+        const marks = [1, 0, 2];
+        const marked: AuroraCatalog = {
+            ...base,
+            categories: [
+                {
+                    id: 2_000_000_001,
+                    name: 'Aussi en français',
+                    type: 'movies',
+                    xtream_id: 2_000_000_001,
+                    fr: 2,
+                },
+                { ...(base.categories[0] as object), fr: 1 },
+            ],
+            items: base.items.map((item, index) => ({
+                ...(item as object),
+                fr: marks[index],
+            })),
+        };
+
+        const first = dataSource.getContent(ACCOUNT, credentials, 'movie');
+        (await nextRequest(http, catalogUrl('movie'))).flush(marked, {
+            headers: { ETag: '"m1"' },
+        });
+        const ticked = await first;
+        expect(titles(ticked)).toEqual(['Film FR', 'NL - Film entendu']);
+        expect(ticked.map((item) => item.category_id)).toEqual([
+            '201',
+            '2000000001',
+        ]);
+        expect(
+            (await dataSource.getCategories(ACCOUNT, credentials, 'vod')).map(
+                (category) => category.category_name
+            )
+        ).toEqual(['Aussi en français', 'Films']);
+        await settle();
+        expect(mine.reloadCategories).not.toHaveBeenCalled();
+
+        frenchOnly.set(false);
+        TestBed.tick();
+        await settle();
+        // The open screens read their lists again…
+        expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
+        expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
+        // …from the device's copy, under the new box, every row back in its
+        // own category; then the PC is asked, in the background, as on any
+        // next opening.
+        const unticked = await dataSource.getContent(
+            ACCOUNT,
+            credentials,
+            'movie'
+        );
+        expect(titles(unticked)).toEqual([
+            'Film FR',
+            'DE - Film',
+            'NL - Film entendu',
+        ]);
+        expect(unticked.every((item) => item.category_id === '201')).toBe(true);
+        expect(
+            (await dataSource.getCategories(ACCOUNT, credentials, 'vod')).map(
+                (category) => category.category_name
+            )
+        ).toEqual(['Films']);
+        const check = await nextRequest(http, catalogUrl('movie'));
+        expect(check.request.headers.get('If-None-Match')).toBe('"m1"');
+        check.flush(null, { status: 304, statusText: 'Not Modified' });
+        expect(apiService.getStreams).not.toHaveBeenCalled();
     });
 });

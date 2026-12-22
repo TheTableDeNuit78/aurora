@@ -136,7 +136,29 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
         expect(castControl).not.toHaveBeenCalled();
     });
 
-    it('sends to the only TV found, after the page made room, and says where', async () => {
+    /** « Sur la télé », then the click on the TV in the list (always shown). */
+    async function sendAndPick(
+        tv: TvCastService,
+        queue: readonly CastQueueItem[],
+        options: Parameters<TvCastService['sendToTv']>[1] = {},
+        device: CastDeviceInfo = freebox
+    ): Promise<boolean> {
+        await expect(tv.sendToTv(queue, options)).resolves.toBe(false);
+        return tv.choose(device);
+    }
+
+    it('lists even the only TV found (Hugo, 1 Dec. 2026 at 15:07), and sends nothing before the pick', async () => {
+        const tv = setUp();
+        const beforeStart = jest.fn();
+        await expect(tv.sendToTv([film], { beforeStart })).resolves.toBe(false);
+        expect(tv.choices()?.devices).toEqual([freebox]);
+        expect(castStart).not.toHaveBeenCalled();
+        expect(beforeStart).not.toHaveBeenCalled();
+        expect(said).toEqual([]);
+        expect(tv.busy()).toBe(false);
+    });
+
+    it('sends to the TV picked, after the page made room, and says where', async () => {
         const tv = setUp();
         const order: string[] = [];
         castDiscover.mockImplementation(async () => {
@@ -147,10 +169,11 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
             order.push('start');
             return { ok: true };
         });
-        const sent = await tv.sendToTv([film], {
+        const sent = await sendAndPick(tv, [film], {
             beforeStart: () => order.push('beforeStart'),
         });
         expect(sent).toBe(true);
+        expect(tv.choices()).toBeNull();
         expect(order).toEqual(['discover', 'beforeStart', 'start']);
         expect(castStart).toHaveBeenCalledWith({
             deviceId: 'tv-1',
@@ -158,6 +181,15 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
         });
         expect(said).toEqual(['CAST.SENT|Freebox Player POP']);
         expect(tv.busy()).toBe(false);
+    });
+
+    it('a whole series goes, starting at the episode asked (C272 a); index 0 adds nothing', async () => {
+        const tv = setUp();
+        const run = [film, { ...film, title: 'É2' }, { ...film, title: 'É3' }];
+        await sendAndPick(tv, run, { index: 2 });
+        expect(castStart).toHaveBeenLastCalledWith({ deviceId: 'tv-1', queue: run, index: 2 });
+        await sendAndPick(tv, run, { index: 0 });
+        expect(castStart).toHaveBeenLastCalledWith({ deviceId: 'tv-1', queue: run });
     });
 
     it('sends nothing when no TV answers — and the PC keeps its player', async () => {
@@ -210,14 +242,16 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
         expect(tv.busy()).toBe(true);
         await expect(tv.sendToTv([film])).resolves.toBe(false);
         found([freebox]);
-        await expect(first).resolves.toBe(true);
+        await expect(first).resolves.toBe(false);
+        expect(tv.choices()?.devices).toEqual([freebox]);
+        await expect(tv.choose(freebox)).resolves.toBe(true);
         expect(castStart).toHaveBeenCalledTimes(1);
     });
 
     it("a TV that refuses says why, and the TV's account place is not taken", async () => {
         const tv = setUp();
         castStart.mockResolvedValue({ ok: false, reason: 'unsupported-video' });
-        await expect(tv.sendToTv([film])).resolves.toBe(false);
+        await expect(sendAndPick(tv, [film])).resolves.toBe(false);
         expect(said).toEqual([
             'CAST.START_ERROR.unsupported-video|Freebox Player POP',
         ]);
@@ -235,7 +269,7 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
 
     it("follows the TV: the stream it plays now is one of the app's players, until it stops", async () => {
         const tv = setUp();
-        await tv.sendToTv(episodes);
+        await sendAndPick(tv, episodes);
         expect(tv.playingUrl()).toBeNull();
         const run = { count: 2, streamUrl: episodes[0].url };
         statusListener?.(status({ ...run, state: 'connecting' }));
@@ -254,7 +288,7 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
 
     it('says a TV error, with the TV, once', async () => {
         const tv = setUp();
-        await tv.sendToTv([film]);
+        await sendAndPick(tv, [film]);
         said.length = 0;
         statusListener?.(status({ state: 'error', error: 'lost' }));
         expect(said).toEqual(['CAST.STATUS_ERROR.lost|Freebox Player POP']);
@@ -405,10 +439,15 @@ describe('TvCastService on the phone joined to the PC (C249 b — the TV through
             status: 200,
             body: { status: null },
         }));
-        const sent = tv.sendToTv([film], {
+        const listed = tv.sendToTv([film], {
             beforeStart: () => order.push('beforeStart'),
         });
-        const watch = sent.then((ok) => order.push(`done:${ok}`));
+        await jest.advanceTimersByTimeAsync(2 * TV_ANSWER_POLL_MS);
+        await expect(listed).resolves.toBe(false);
+        // The phone lists the TVs too, even one (Hugo, 1 Dec. 2026 at 15:07).
+        expect(tv.choices()?.devices).toEqual([freebox]);
+        expect(order).toEqual([]);
+        const watch = tv.choose(freebox).then((ok) => order.push(`done:${ok}`));
         await jest.advanceTimersByTimeAsync(2 * TV_ANSWER_POLL_MS);
         await watch;
         const requests = server.mock.calls

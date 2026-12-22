@@ -165,8 +165,33 @@ describe('StalkerSeriesViewComponent', () => {
                 mediaType: 'tv',
                 itemId: '42',
                 catalog,
+                // C204 d: the provider's name, kept for every copy.
+                title: 'Series',
             });
         }
+        // Enriched, the sheet wears TMDB's name: the choice stays the
+        // provider's, as the TMDB pass reads it.
+        selectedItem.set({
+            id: '42',
+            info: {
+                name: 'The Series',
+                tmdb_provider_info: {
+                    name: 'RU - Сериал (2020)',
+                    description: '',
+                    releasedate: '2020',
+                    movie_image: '',
+                    actors: '',
+                    director: '',
+                    genre: '',
+                    rating_imdb: '',
+                    rating_kinopoisk: '',
+                },
+            },
+        });
+        await stabilize();
+        expect(fixture.componentInstance.tmdbMatch()?.identity.title).toBe(
+            'RU - Сериал (2020)'
+        );
     });
 
     it('keeps provider episodes playable while hiding download presentation', async () => {

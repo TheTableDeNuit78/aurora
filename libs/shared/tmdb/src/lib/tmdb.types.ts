@@ -108,6 +108,12 @@ interface TmdbDetailsBase {
      * none. Absent on payloads cached before it existed.
      */
     textless_backdrop_path?: string | null;
+    /**
+     * The second-best of those, never the same file (C261: Films' and
+     * Series' showcase fades to it at half time); `null` when TMDB has fewer
+     * than two. Absent on payloads cached before it existed.
+     */
+    textless_backdrop_path_2?: string | null;
     credits?: TmdbCredits;
     videos?: { results?: TmdbVideo[] };
     recommendations?: { results?: TmdbSearchResult[] };
@@ -283,4 +289,11 @@ export interface TmdbEnrichmentQuery {
     originalTitle?: string | null;
     /** Release year used to disambiguate fuzzy matches */
     year?: number | null;
+    /**
+     * C204 c: the provider's own sheet (Xtream `get_vod_info` `info`), read
+     * only by `providerSheetFacts` to part namesakes the search leaves tied.
+     */
+    providerSheet?: unknown;
+    /** C204 c: the poster the provider's list shows, the last tie-breaker. */
+    providerPoster?: string | null;
 }

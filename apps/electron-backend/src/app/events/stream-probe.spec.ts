@@ -402,4 +402,35 @@ describe('stream probe', () => {
             url: 'http://example.com/movie.mkv',
         });
     });
+
+    // C361 a (Hugo, 5 Dec 2026 at 02:48): some dead channels answer « 200 »
+    // only after 20.5 s, then end without a byte. The ⚠'s probe asks 25 s;
+    // every other probe keeps its 10 s, and no caller gets past 30 s.
+    it('waits as long as the ⚠’s probe asks, 10 s for any other, never past 30 s (C361 a)', async () => {
+        const probeHandler = registeredHandlers.get('STREAM_PROBE_URL');
+        axiosMock.mockImplementation((config: { url?: string }) =>
+            Promise.resolve({ status: 200, headers: {}, config })
+        );
+        const waited = async (extra: Record<string, unknown>) => {
+            axiosMock.mockClear();
+            await probeHandler?.(
+                {},
+                { url: 'http://example.com/live/1.ts', ...extra }
+            );
+            return (axiosMock.mock.calls[0][0] as { timeout?: number }).timeout;
+        };
+
+        expect(await waited({})).toBe(10_000);
+        expect(
+            await waited({
+                method: 'GET',
+                detectEmptyBody: true,
+                waitMs: 25_000,
+            })
+        ).toBe(25_000);
+        expect(await waited({ waitMs: 600_000 })).toBe(30_000);
+        expect(await waited({ waitMs: 5 })).toBe(1_000);
+        expect(await waited({ waitMs: '25000' })).toBe(10_000);
+        expect(await waited({ waitMs: Number.NaN })).toBe(10_000);
+    });
 });

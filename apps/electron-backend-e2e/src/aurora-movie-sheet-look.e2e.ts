@@ -298,9 +298,10 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora', asy
         expect(await css(star, 'border-top')).toBe('1px solid rgb(36, 36, 46)');
         expect(await css(star, 'border-top-left-radius')).toBe('9px');
         expect(await css(star, 'padding')).toBe('8px 13px');
-        expect(
-            await star.locator('mat-icon').getAttribute('data-mat-icon-name')
-        ).toBe('star_border');
+        await expect(star.locator('mat-icon')).toHaveAttribute(
+            'data-mat-icon-name',
+            'star_border'
+        );
         expect((await box(star.locator('mat-icon'))).width).toBeCloseTo(16, 0);
         const watchedButton = button('vod-watched-toggle');
         await expect(watchedButton).toHaveText('Watched');

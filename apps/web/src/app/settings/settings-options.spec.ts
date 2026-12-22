@@ -64,11 +64,13 @@ describe('buildSettingsSectionNavItems', () => {
             supportsEpg: true,
             supportsRemoteControl: true,
             supportsServerStorage: true,
+            supportsPcLayout: true,
         });
         const unsupportedItems = buildSettingsSectionNavItems({
             supportsEpg: false,
             supportsRemoteControl: false,
             supportsServerStorage: false,
+            supportsPcLayout: true,
         });
 
         expect(supportedItems.map((item) => item.id)).toEqual(
@@ -89,6 +91,7 @@ describe('buildSettingsSectionNavItems', () => {
                 supportsEpg: true,
                 supportsRemoteControl: true,
                 supportsServerStorage: true,
+                supportsPcLayout: true,
             }).map((item) => item.id)
         );
         const renderableIds = collectRenderableSectionIds();
@@ -111,6 +114,7 @@ describe('buildSettingsSectionNavItems', () => {
                 supportsEpg: true,
                 supportsRemoteControl: true,
                 supportsServerStorage: true,
+                supportsPcLayout: true,
             }).map((item) => item.id)
         ).toEqual([
             'general',
@@ -130,6 +134,7 @@ describe('buildSettingsSectionNavItems', () => {
             supportsEpg: true,
             supportsRemoteControl: true,
             supportsServerStorage: true,
+            supportsPcLayout: true,
         });
         const groupOf = (id: string) =>
             items.find((item) => item.id === id)?.group;
@@ -151,6 +156,7 @@ describe('buildSettingsSectionNavItems', () => {
                 supportsEpg: false,
                 supportsRemoteControl: false,
                 supportsServerStorage,
+                supportsPcLayout: true,
             }).find((item) => item.id === 'server');
 
         expect(build(true)).toMatchObject({
@@ -159,5 +165,40 @@ describe('buildSettingsSectionNavItems', () => {
             icon: 'dns',
         });
         expect(build(false)?.visible).toBe(true);
+    });
+
+    // On a phone held upright, only what changes something there (Hugo,
+    // 7 Dec 2026 at 21:36, #2188; choice C395 c): no Backup — in server mode
+    // its « remove all » would wipe the PC's accounts — and « Serveur » is
+    // « Connexion au PC ». The PC keeps both, even in a narrow window.
+    it('hides Backup and names « Serveur » « Connexion au PC » on a phone held upright', () => {
+        const phone = buildSettingsSectionNavItems({
+            supportsEpg: true,
+            supportsRemoteControl: true,
+            supportsServerStorage: false,
+            supportsPcLayout: false,
+        });
+        const pc = buildSettingsSectionNavItems({
+            supportsEpg: true,
+            supportsRemoteControl: true,
+            supportsServerStorage: false,
+            supportsPcLayout: true,
+        });
+
+        expect(phone.find((s) => s.id === 'backup')?.visible).toBe(false);
+        expect(phone.find((s) => s.id === 'server')?.label).toBe(
+            'SETTINGS.NAV_SERVER_PHONE'
+        );
+        expect(phone.find((s) => s.id === 'server')?.visible).toBe(true);
+        expect(pc.find((s) => s.id === 'backup')?.visible).toBe(true);
+        expect(pc.find((s) => s.id === 'server')?.label).toBe(
+            'SOURCE_SYNC.TITLE'
+        );
+        // Every other section keeps its name and its place.
+        const others = (items: typeof pc) =>
+            items
+                .filter(({ id }) => id !== 'backup' && id !== 'server')
+                .map(({ id, label, visible }) => ({ id, label, visible }));
+        expect(others(phone)).toEqual(others(pc));
     });
 });

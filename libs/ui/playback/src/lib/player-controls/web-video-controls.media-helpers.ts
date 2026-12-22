@@ -6,8 +6,8 @@ const NETWORK_EMPTY = 0;
 export interface WebVideoMetadataOptions {
     isLive?: () => boolean;
     /**
-     * Optional corrected duration source. Some engines (e.g. Video.js mpegts
-     * raw-TS VOD) report the real duration on the player, not on the `<video>`
+     * Optional corrected duration source. Some engines (mpegts.js on raw-TS
+     * VOD) report the real duration on the player, not on the `<video>`
      * element — whose `duration` stays `Infinity` and would be misread as live.
      * Every returned value except `NaN` is authoritative; `NaN` falls back to
      * `video.duration`.

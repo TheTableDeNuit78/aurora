@@ -1,8 +1,18 @@
-import { signal } from '@angular/core';
+import { computed, type Signal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { XtreamHiddenTitlesService } from '@iptvnator/portal/xtream/data-access';
-import { DownloadsService } from '@iptvnator/services';
-import type { PortalAddedItem } from '@iptvnator/shared/interfaces';
+import {
+    XtreamHiddenTitlesService,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
+import {
+    DownloadsService,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
+import type {
+    PortalAddedItem,
+    XtreamSerieItem,
+    XtreamVodStream,
+} from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
 import { DashboardHeroShownTitles } from '../rails/dashboard-hero-sources';
 import {
@@ -39,6 +49,58 @@ function film(
 
 const titles = (sources: readonly DashboardHeroSource[]) =>
     sources.map((source) => source.item.title);
+
+/** A film of the account's store, as the provider lists it. */
+function storeFilm(id: number, added: string): XtreamVodStream {
+    return {
+        num: id,
+        name: `Film ${id}`,
+        stream_type: 'movie',
+        stream_id: id,
+        stream_icon: `https://img.example.test/${id}.jpg`,
+        added,
+        category_id: '1',
+        custom_sid: '',
+        direct_source: '',
+        rating: 0,
+        rating_5based: 0,
+        container_extension: 'mkv',
+    };
+}
+
+/** A series of the account's store, as the provider lists it. */
+function storeSerie(id: number, lastModified: string): XtreamSerieItem {
+    return {
+        num: id,
+        name: `Serie ${id}`,
+        series_id: id,
+        cover: `https://img.example.test/s${id}.jpg`,
+        plot: '',
+        cast: '',
+        director: '',
+        genre: '',
+        releaseDate: '',
+        last_modified: lastModified,
+        rating: '',
+        rating_5based: 0,
+        backdrop_path: [],
+        youtube_trailer: '',
+        episode_run_time: '',
+        category_id: 2,
+    };
+}
+
+/** The account's store, as much of it as the showcase may read. */
+type StoreLists = Pick<
+    InstanceType<typeof XtreamStore>,
+    | 'vodStreams'
+    | 'vodStreamsPlaylistId'
+    | 'serialStreams'
+    | 'serialStreamsPlaylistId'
+    | 'getVisibleContentByType'
+>;
+/** The grid's list of a type, as the store gives it. */
+type GridList = ReturnType<StoreLists['getVisibleContentByType']>;
 
 // The old Aurora's Films showcase: this account's newest films, five of them
 // (`VITRINE_TITRES`), others than the home page's (D286).
@@ -101,6 +163,48 @@ describe('CatalogHeroSources', () => {
     let read: jest.Mock;
     /** The app downloads (Electron). */
     const downloads = signal(true);
+    /** The desktop app, with its catalogue database. */
+    let electron = true;
+    const runtime: Pick<
+        RuntimeCapabilitiesService,
+        'supportsPortalActivityStorage'
+    > = {
+        get supportsPortalActivityStorage() {
+            return electron;
+        },
+    };
+    const vodStreams = signal<XtreamVodStream[]>([]);
+    const vodStreamsPlaylistId = signal<string | null>(null);
+    const serialStreams = signal<XtreamSerieItem[]>([]);
+    const serialStreamsPlaylistId = signal<string | null>(null);
+    /** The films the fake grid hides (« French only » on the phone). */
+    const gridHides = signal<ReadonlySet<number>>(new Set());
+    /** Each time one of the store's lists is read. */
+    let storeReads = 0;
+    const counted = <T>(list: Signal<T>): Signal<T> =>
+        computed(() => {
+            storeReads++;
+            return list();
+        });
+    const store: StoreLists = {
+        vodStreams: counted(vodStreams),
+        vodStreamsPlaylistId: counted(vodStreamsPlaylistId),
+        serialStreams: counted(serialStreams),
+        serialStreamsPlaylistId: counted(serialStreamsPlaylistId),
+        getVisibleContentByType: counted(
+            computed<GridList>(() => {
+                const hidden = gridHides();
+                const films = vodStreams().filter(
+                    (row) => !hidden.has(row.stream_id)
+                );
+                const shown = hidden.size > 0 ? films : vodStreams();
+                return (type) =>
+                    (type === 'series'
+                        ? serialStreams()
+                        : shown) as unknown as ReturnType<GridList>;
+            })
+        ),
+    };
 
     function create(): CatalogHeroSources {
         TestBed.configureTestingModule({
@@ -114,14 +218,142 @@ describe('CatalogHeroSources', () => {
                     provide: DownloadsService,
                     useValue: { isAvailable: downloads },
                 },
+                { provide: RuntimeCapabilitiesService, useValue: runtime },
+                { provide: XtreamStore, useValue: store },
             ],
         });
         return TestBed.inject(CatalogHeroSources);
     }
 
+    async function settleRead() {
+        TestBed.tick();
+        for (let i = 0; i < 4; i++) await Promise.resolve();
+    }
+
     beforeEach(() => {
         read = jest.fn();
         downloads.set(true);
+        electron = true;
+        vodStreams.set([]);
+        vodStreamsPlaylistId.set(null);
+        serialStreams.set([]);
+        serialStreamsPlaylistId.set(null);
+        gridHides.set(new Set());
+        storeReads = 0;
+    });
+
+    // T-CATALOGUE-A: the desktop app reads its database as before, and only it.
+    it('reads the database in the desktop app, never the store', async () => {
+        vodStreams.set([storeFilm(9, '900')]);
+        vodStreamsPlaylistId.set('p1');
+        read.mockResolvedValue([film(1, 'p1')]);
+        const sources = create();
+        sources.playlistId.set('p1');
+        await settleRead();
+
+        expect(read).toHaveBeenCalled();
+        expect(storeReads).toBe(0);
+        expect(titles(sources.sources())).toEqual(['Film 1']);
+    });
+
+    // T-CATALOGUE-A (Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres
+    // ecrans de telephone »): the catalogue database is the desktop app's
+    // only; on the phone, the account's store holds its whole catalogue.
+    describe('off the desktop app (the phone)', () => {
+        beforeEach(() => {
+            electron = false;
+        });
+
+        it("takes the titles from the account's store, the newest first, never the database", async () => {
+            vodStreams.set([
+                storeFilm(1, '100'),
+                storeFilm(3, '300'),
+                storeFilm(2, '200'),
+            ]);
+            vodStreamsPlaylistId.set('p1');
+            const sources = create();
+            sources.playlistId.set('p1');
+            await settleRead();
+
+            expect(sources.loading()).toBe(false);
+            expect(titles(sources.sources())).toEqual([
+                'Film 3',
+                'Film 2',
+                'Film 1',
+            ]);
+            expect(sources.sources()[0].item.playlist_id).toBe('p1');
+            expect(read).not.toHaveBeenCalled();
+
+            // The grid's next page: the same titles, the slides stay.
+            const shown = sources.sources();
+            sources.revision.set(40);
+            await settleRead();
+            expect(sources.sources()).toBe(shown);
+        });
+
+        // 3R-TEL-LANGUE-CONTENU-F5: the grid's list, as the page shows it —
+        // « French only » applied on the phone: what it hides (a « DE - … »)
+        // never heads the showcase.
+        it('takes only what the grid shows: a title it hides never heads the showcase', async () => {
+            vodStreams.set([
+                storeFilm(1, '100'),
+                storeFilm(3, '300'),
+                storeFilm(2, '200'),
+            ]);
+            vodStreamsPlaylistId.set('p1');
+            gridHides.set(new Set([3]));
+            const sources = create();
+            sources.playlistId.set('p1');
+            await settleRead();
+
+            expect(titles(sources.sources())).toEqual(['Film 2', 'Film 1']);
+        });
+
+        it("never takes the titles of another account's store", async () => {
+            vodStreams.set([storeFilm(1, '100')]);
+            vodStreamsPlaylistId.set('p2');
+            const sources = create();
+            sources.playlistId.set('p1');
+            await settleRead();
+
+            expect(sources.loading()).toBe(false);
+            expect(sources.sources()).toEqual([]);
+            expect(read).not.toHaveBeenCalled();
+        });
+
+        it('shows nothing until the catalogue arrives, then its titles', async () => {
+            const sources = create();
+            sources.playlistId.set('p1');
+            await settleRead();
+            expect(sources.loading()).toBe(false);
+            expect(sources.sources()).toEqual([]);
+
+            vodStreams.set([storeFilm(1, '100')]);
+            vodStreamsPlaylistId.set('p1');
+            // The page's list of cards changed with the store.
+            sources.revision.set(1);
+            await settleRead();
+
+            expect(titles(sources.sources())).toEqual(['Film 1']);
+        });
+
+        it("takes Series' titles from the store's series", async () => {
+            vodStreams.set([storeFilm(1, '900')]);
+            vodStreamsPlaylistId.set('p1');
+            serialStreams.set([storeSerie(5, '100')]);
+            serialStreamsPlaylistId.set('p1');
+            const sources = create();
+            sources.contentType.set('series');
+            sources.playlistId.set('p1');
+            await settleRead();
+
+            expect(titles(sources.sources())).toEqual(['Serie 5']);
+            expect(sources.sources()[0].item).toMatchObject({
+                type: 'series',
+                xtream_id: 5,
+                poster_url: 'https://img.example.test/s5.jpg',
+            });
+        });
     });
 
     // The old Films showcase's download round: films, in the desktop app.

@@ -33,6 +33,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
+    phoneUpright,
     ResizableDirective,
 } from '@iptvnator/ui/components';
 import {
@@ -121,6 +122,7 @@ import {
 } from '@iptvnator/playback/util';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
+import { LiveStartSlowNotice } from './live-start-slow-notice';
 import { injectLiveMutedChannels } from './live-muted-channels';
 import { injectXtreamRecentHistory } from '../xtream-recent-history';
 import { injectXtreamGridFavorites } from '../xtream-grid-favorites';
@@ -158,11 +160,17 @@ import { LiveListSearchComponent } from './live-list-search.component';
 const LIVE_CHANNEL_SORT_STORAGE_KEY = 'xtream-live-channel-sort-mode';
 /** C236 a: the versions the bar under a ⚠ channel offers, at most. */
 const LIVE_VERSION_CHOICES = 6;
+/** 3R-SONDE-ATTENTE-VISIBLE: no tile starts (one set: set again, no change). */
+const NO_LIVE_STARTING: ReadonlySet<string> = new Set<string>();
 
 @Component({
     selector: 'app-live-stream-layout',
     templateUrl: './live-stream-layout.component.html',
-    styleUrls: ['./live-stream-layout.component.scss'],
+    // Two sheets: the build's per-sheet budget; the phone's last.
+    styleUrls: [
+        './live-stream-layout.component.scss',
+        './live-stream-layout-phone.scss',
+    ],
     host: { '(document:fullscreenchange)': 'guide.closeOnFullscreen()' },
     providers: [
         XtreamEpgGuideSourceService,
@@ -389,6 +397,8 @@ export class LiveStreamLayoutComponent
         restoreButton: this.restoreButton,
     });
     readonly isSidebarCollapsed = this.livePanels.isSidebarCollapsed;
+    /** A phone held upright: Direct's head scrolls inside the grid. */
+    readonly phone = phoneUpright();
     private readonly livePageLead = viewChild('livePageLead', {
         read: ElementRef<HTMLElement>,
     });
@@ -541,7 +551,15 @@ export class LiveStreamLayoutComponent
     private liveTwinTries: {
         readonly item: XtreamLiveChannelItem;
         readonly tried: Set<number>;
+        /**
+         * 3R-JUMELLES-MORTES-WARN: the versions tried that failed after their
+         * server answered, with no picture — each one's own verdict, read
+         * fresh at its failure, given once nothing takes over.
+         */
+        readonly dead: XtreamLiveChannelItem[];
     } | null = null;
+    /** 3R-WARN-DES-ECHEC: the last playback whose picture came. */
+    private livePictureFor: ResolvedPortalPlayback | null = null;
     /**
      * The row whose stream plays under the channel's tile — a twin (idea 3),
      * a version (C236 a) —; null while the channel's own stream plays.
@@ -852,6 +870,10 @@ export class LiveStreamLayoutComponent
             const current = this.externalGuide.owner();
             if (owner && !sameXtreamLiveOwner(owner, current)) {
                 this.tuneRequests.invalidate();
+                // 3R-DIRECT-ROND-COMPTE-CHANGE: the start's spinner, its wait
+                // for a place and its word (3R-DIRECT-ATTENTE-MOT) go with
+                // the player: no picture will ever end them.
+                this.dropLiveStarting();
                 this.activeOwner.set(undefined);
                 this.archivePreview = undefined;
                 this.externalGuide.reset();
@@ -1037,12 +1059,63 @@ export class LiveStreamLayoutComponent
     }
 
     /**
+     * 3R-SONDE-ATTENTE-VISIBLE: the channel whose start waits on « Compte
+     * plein », as the grid reads ids (`String(xtream_id)`, as `liveMuted`):
+     * its tile shows a spinner on its logo. Never kept on disk.
+     * 3R-CASE-ROND-SONDE: in Direct's own player it stays past « go » until
+     * the first picture (or a failure, the stop, another click), and the
+     * row of the list beside the player shows it too.
+     */
+    protected readonly liveStartingIds =
+        signal<ReadonlySet<string>>(NO_LIVE_STARTING);
+    /** The request whose start the mark shows (a newer click takes it). */
+    private liveStartingFor: unknown = null;
+    /**
+     * 3R-ROND-ATTENTE-MOT-QUITTE: aborted as that start is dropped (the stop,
+     * Direct left, another click), so its wait for the provider — and the
+     * word saying so — ends at once.
+     */
+    private liveStartDropped: AbortController | null = null;
+    /**
+     * 3R-DIRECT-ATTENTE-MOT: the word at the bottom of the screen while a
+     * start turns without its picture — past 5 s, and at once as another
+     * source is tried in silence. It goes with the mark (`dropLiveStarting`);
+     * a zap, which shows no mark, counts its 5 s too.
+     */
+    private readonly slowStart = new LiveStartSlowNotice(() => {
+        const playback = this.activePlayback();
+        return (
+            this.usesEmbeddedPlayer() &&
+            !!playback?.streamUrl &&
+            playback !== this.livePictureFor &&
+            !this.panelCatchupProgram()
+        );
+    });
+
+    /**
+     * The mark goes: any (a click that asks nothing, the stop), or only
+     * `request`'s — an older click's late answer leaves the newer one's.
+     * Not `isCurrent`: every `invalidate()` (an account switched, a catch-up
+     * begun…) drops a waiting start, and its mark would stay up for good.
+     * Written, never read: `playLive` may run inside an effect.
+     */
+    private dropLiveStarting(request?: unknown): void {
+        if (request !== undefined && request !== this.liveStartingFor) return;
+        this.liveStartingFor = null;
+        this.liveStartingIds.set(NO_LIVE_STARTING);
+        this.liveStartDropped?.abort();
+        this.liveStartDropped = null;
+        this.slowStart.end();
+    }
+
+    /**
      * S2-3a: the channel in Direct's own player stops and the grid comes
      * back; a start still waiting (« Compte plein », a twin) is dropped, and
      * the player's session key (`activeLiveItemId`) goes with the channel.
      */
     private stopInlinePlayback(): void {
         this.tuneRequests.invalidate();
+        this.dropLiveStarting();
         this.liveTwinTries = null;
         this.liveStandIn.set(null);
         this.archivePreview = undefined;
@@ -1056,7 +1129,8 @@ export class LiveStreamLayoutComponent
         startPlayback = !this.settingsStore.openStreamOnDoubleClick(),
         displayedChannels?: readonly XtreamLiveChannelItem[],
         remote = false,
-        onConfirmed?: () => void
+        onConfirmed?: () => void,
+        keepStarting = false
     ): void {
         const request = this.tuneRequests.begin();
         const playlist = this.xtreamStore.currentPlaylist();
@@ -1065,15 +1139,60 @@ export class LiveStreamLayoutComponent
             // « Compte plein »: the first start on this account asks the
             // provider first; a zap while this app reads from it never waits.
             // A newer click while it answers wins (the replay's pattern).
-            void this.accountFull.confirmStart(account).then((go) => {
-                if (go && this.tuneRequests.isCurrent(request))
+            // Meanwhile the clicked tile shows it starts (3R-SONDE-ATTENTE-
+            // VISIBLE): the wait lasts up to 2 min when our own probe holds
+            // the place (`OWN_HOLD_WAIT_MAX_MS`), and nothing moved, so he
+            // clicked again.
+            this.liveStartDropped?.abort();
+            const dropped = new AbortController();
+            this.liveStartDropped = dropped;
+            this.liveStartingFor = request;
+            this.liveStartingIds.set(new Set([String(item.xtream_id)]));
+            // Its word waits while « Ta place se libère » may be up.
+            this.slowStart.begin(true);
+            const wanted = {
+                still: () => this.tuneRequests.isCurrent(request),
+                dropped: dropped.signal,
+            };
+            void this.accountFull.confirmStart(account, wanted).then(
+                (go) => {
+                    if (!go || !this.tuneRequests.isCurrent(request)) {
+                        this.dropLiveStarting(request);
+                        return;
+                    }
                     this.tuneLive(request.owner, item, displayedChannels, {
                         startPlayback,
                         remote,
                         onConfirmed,
                     });
-            });
+                    this.slowStart.placeGiven();
+                    // 3R-CASE-ROND-SONDE (Hugo, 5 Dec 2026 at 02:48: « oui »):
+                    // « go » is not the picture — the provider may still count
+                    // our own probe's connection for ~11 s. In Direct's own
+                    // player the mark stays until its first picture
+                    // (`onInlinePlaybackStarted`), a failure or the stop;
+                    // anywhere else nothing would ever drop it, so it goes.
+                    if (
+                        !this.usesEmbeddedPlayer() ||
+                        !this.activePlayback()?.streamUrl
+                    )
+                        this.dropLiveStarting(request);
+                },
+                (error: unknown) => {
+                    // Nothing starts, as before; the error is still told.
+                    this.dropLiveStarting(request);
+                    console.warn('[Direct] « Compte plein » failed', error);
+                }
+            );
             return;
+        }
+        // 3R-ROND-JUMELLE: the same start again on the account's address
+        // that answers (`keepStarting`) keeps its mark until its picture —
+        // the failed player still reads the account, so `holds` is true.
+        if (!keepStarting) {
+            this.dropLiveStarting();
+            // 3R-DIRECT-ATTENTE-MOT: a zap counts its own 5 s.
+            if (startPlayback) this.slowStart.begin();
         }
         this.tuneLive(request.owner, item, displayedChannels, {
             startPlayback,
@@ -1181,7 +1300,7 @@ export class LiveStreamLayoutComponent
         };
         if (!keepPanel) {
             this.liveTwinTries = standIn
-                ? { item, tried: new Set([standIn.xtream_id]) }
+                ? { item, tried: new Set([standIn.xtream_id]), dead: [] }
                 : null;
             this.liveStandIn.set(standIn);
             this.panelCatchupProgram.set(null);
@@ -1263,6 +1382,9 @@ export class LiveStreamLayoutComponent
 
     onInlinePlaybackStarted(playback: ResolvedPortalPlayback): void {
         if (playback !== this.activePlayback()) return;
+        // Its first picture: the channel started (3R-CASE-ROND-SONDE).
+        this.dropLiveStarting();
+        this.livePictureFor = playback;
         this.tuneRequests.confirmInline();
         // C103 A: its picture came, so a muted channel leaves the list (a
         // catch-up programme says nothing of the channel itself).
@@ -1289,7 +1411,9 @@ export class LiveStreamLayoutComponent
      * then the other countries' (those on its guide first), the ones known
      * to play first in each, never a ⚠ one. Another country may be another
      * channel (« LUX - RTL », « DE - RTL »): offered, never played in its
-     * place. Each under its own name.
+     * place — but France's on the guide of a French-speaking country's
+     * channel are that channel (C330 b): offered after its own country's.
+     * Each under its own name.
      */
     readonly liveVersionChoices = computed(() => {
         const item = this.activeGuideItem();
@@ -1303,7 +1427,7 @@ export class LiveStreamLayoutComponent
             return [];
         const played = this.liveStandIn() ?? item;
         if (!muted.has(String(played.xtream_id))) return [];
-        const { sameCountry, otherCountries } = liveVersionsOf(
+        const { sameCountry, frenchOnGuide, otherCountries } = liveVersionsOf(
             item,
             this.liveVersions()
         );
@@ -1319,7 +1443,11 @@ export class LiveStreamLayoutComponent
                 ...open.filter((row) => !works(row)),
             ];
         };
-        return [...offered(sameCountry), ...offered(otherCountries)]
+        return [
+            ...offered(sameCountry),
+            ...offered(frenchOnGuide),
+            ...offered(otherCountries),
+        ]
             .slice(0, LIVE_VERSION_CHOICES)
             .map((row) => ({
                 row,
@@ -1380,36 +1508,111 @@ export class LiveStreamLayoutComponent
             !item ||
             !account ||
             this.panelCatchupProgram()
-        )
+        ) {
+            // Nothing takes over: the spinner kept since « Compte plein »
+            // goes (3R-CASE-ROND-SONDE).
+            this.dropLiveStarting();
             return;
+        }
+        // 3R-ROND-JUMELLE (the 5th window, 5 Dec 2026): a twin, a version or
+        // another address of the account may still take over in silence —
+        // the spinner stays until its first picture, and goes as soon as
+        // nothing follows. This start's own mark: a newer click or the stop
+        // may take or drop it while the account answers.
+        const starting = this.liveStartingFor;
         if (code === 'unsupported-codec') {
             // C235 b: a picture this player cannot decode (an HEVC stream on
             // a PC without its decoder) — another server of the provider
             // serves the same; a version of the channel in another codec may
             // play. Tried silently, under the same tile, as a twin is.
             const version = this.nextLiveTwin(item, true);
-            if (version) this.playLiveTwin(item, version, playback);
+            if (version) {
+                this.playLiveTwin(item, version, playback);
+                // 3R-DIRECT-ATTENTE-MOT: tried in silence, said at once.
+                this.slowStart.tryingAnotherSource();
+            } else this.dropLiveStarting();
             return;
         }
         const played = this.playingLiveRow() ?? item;
         const twin = this.nextLiveTwin(item);
+        // 3R-WARN-DES-ECHEC: its server answered, and no picture came — a
+        // dead stream, read now, while the failure's answer is fresh.
+        const answered =
+            this.livePictureFor !== playback &&
+            this.liveMuted.answeredNow(playback.streamUrl);
+        // 3R-JUMELLES-MORTES-WARN (the 5th window, 5 Dec 2026): the versions
+        // tried before that died so, each read at its own failure (C236 a),
+        // take their ⚠ too once nothing follows. The last one's alone left
+        // the tile, which shows the first, without one: with both versions
+        // of a channel dead, each click lost 22 s again.
+        const tries =
+            this.liveTwinTries?.item === item ? this.liveTwinTries : null;
+        const dead = twin
+            ? []
+            : [...(tries?.dead ?? []), ...(answered ? [played] : [])];
         // C103 A: the provider asked again, fresh, as the old player did
         // when a stream stopped for good; a codec or DRM error had bytes.
         // Not while a twin is left: the channel itself may still play.
         if (!twin) this.liveMuted.stopped(account, played, playback.streamUrl);
-        void this.streamFailover
-            .moveOn(account, playback.streamUrl)
-            .then((moved) => {
-                if (this.activePlayback() !== playback) return;
-                if (moved) this.playLive(item, true, undefined, true);
-                else if (twin) this.playLiveTwin(item, twin, playback);
-            });
+        void this.streamFailover.moveOn(account, playback.streamUrl).then(
+            (moved) => {
+                // Their ⚠ at once, unless another address takes over: then
+                // what was read on the old one no longer holds.
+                if (moved) tries?.dead.splice(0);
+                else
+                    for (const row of dead)
+                        this.liveMuted.failedWithoutPicture(account, row);
+                // A newer click took the mark, or the stop or Direct left
+                // dropped it: that wins — this late answer neither starts
+                // the old channel nor touches the mark.
+                if (this.liveStartingFor !== starting) return;
+                const now = this.activePlayback();
+                if (now !== playback) {
+                    // Another start took the player and keeps or drops the
+                    // mark itself; with no player left, nothing would.
+                    if (!now) this.dropLiveStarting(starting);
+                    return;
+                }
+                if (moved)
+                    this.playLive(item, true, undefined, true, undefined, true);
+                else if (twin) {
+                    if (answered) this.keepDeadVersion(item, played);
+                    this.playLiveTwin(item, twin, playback);
+                } else {
+                    this.dropLiveStarting(starting);
+                    return;
+                }
+                // 3R-DIRECT-ATTENTE-MOT: another address or a twin, tried in
+                // silence — said at once.
+                this.slowStart.tryingAnotherSource();
+            },
+            // No answer at all (a throw reading the account's addresses):
+            // nothing follows, so this start's mark goes.
+            () => this.dropLiveStarting(starting)
+        );
+    }
+
+    /**
+     * 3R-JUMELLES-MORTES-WARN: a version whose server answered with no
+     * picture while a twin is left — its ⚠ waits for the last try.
+     */
+    private keepDeadVersion(
+        item: XtreamLiveChannelItem,
+        row: XtreamLiveChannelItem
+    ): void {
+        const tries =
+            this.liveTwinTries?.item === item
+                ? this.liveTwinTries
+                : { item, tried: new Set<number>(), dead: [] };
+        tries.dead.push(row);
+        this.liveTwinTries = tries;
     }
 
     /**
      * The channel's next twin to try: not tried yet, not known muted — its
      * twins under the very same name first (idea 3), then its versions in
-     * its own country (C235 b, C236 a), those known to play first. For a
+     * its own country (C235 b, C236 a) and, for a French-speaking country's
+     * channel, France's on its guide (C330 b), those known to play first. For a
      * codec the player cannot decode (`otherCodec`), the versions under
      * another name only — a twin under the very same name is the same stream
      * again —, an HEVC one last.
@@ -1445,7 +1648,8 @@ export class LiveStreamLayoutComponent
             const twin = liveTwinsOf(item, this.getAllLiveStreams()).find(open);
             if (twin) return twin;
         }
-        const versions = liveVersionsOf(item, index).sameCountry.filter(open);
+        const { sameCountry, frenchOnGuide } = liveVersionsOf(item, index);
+        const versions = [...sameCountry, ...frenchOnGuide].filter(open);
         if (versions.length === 0) return undefined;
         const works = this.liveVersionWorks();
         const rank = (row: XtreamLiveChannelItem) =>
@@ -1468,7 +1672,7 @@ export class LiveStreamLayoutComponent
         const tries =
             this.liveTwinTries?.item === item
                 ? this.liveTwinTries
-                : { item, tried: new Set<number>() };
+                : { item, tried: new Set<number>(), dead: [] };
         tries.tried.add(twin.xtream_id);
         this.liveTwinTries = tries;
         this.liveStandIn.set(twin);
@@ -1490,27 +1694,6 @@ export class LiveStreamLayoutComponent
     }
 
     /**
-     * C103 A, with Video.js: VHS retries a live HLS stream without end, so no
-     * failure ever comes for a channel whose provider sends nothing (seen by
-     * the 5, 22 Nov 2026 at 00:04: 3 min on the wait notice, no list). The
-     * notice — 15 s without a byte — is when its provider is asked. The
-     * player goes on and no backup server is tried: a wait is no failure.
-     */
-    onInlinePlaybackStalled(): void {
-        const playback = this.activePlayback();
-        const item = this.playingLiveRow();
-        const account = this.xtreamStore.currentPlaylist();
-        if (
-            !playback?.streamUrl ||
-            !item ||
-            !account ||
-            this.panelCatchupProgram()
-        )
-            return;
-        this.liveMuted.stalled(account, item, playback.streamUrl);
-    }
-
-    /**
      * C96-2 B, again since H26-5-1b (ef43e7134): a .ts or HLS channel whose
      * provider cuts it starts again on the same address, by the player's own
      * recovery (`mpegts-live-recovery.ts`, `hls-fatal-recovery.ts`), so no
@@ -1520,8 +1703,8 @@ export class LiveStreamLayoutComponent
      * again at the next try if the address still answered (it may go down
      * later), nothing for an account without backups. Moved: the channel
      * starts on the address that answers. Not moved: the recovery goes on.
-     * No stream is opened here (one connection: not `liveMuted.stalled`,
-     * whose probe would open a second).
+     * No stream is opened here (one connection: a muted-channel probe would
+     * open a second).
      */
     onInlinePlaybackReconnecting(): void {
         const playback = this.activePlayback();
@@ -1536,12 +1719,27 @@ export class LiveStreamLayoutComponent
         )
             return;
         this.failoverCheck = playback;
+        // 3R-ROND-JUMELLE: a first start cut before its picture moves to the
+        // address that answers with its spinner, if no newer click took it.
+        const starting = this.liveStartingFor;
         void this.streamFailover
             .moveOn(account, playback.streamUrl)
             .then((moved) => {
                 if (this.failoverCheck === playback) this.failoverCheck = null;
-                if (moved && this.activePlayback() === playback)
-                    this.playLive(item, true, undefined, true);
+                if (moved && this.activePlayback() === playback) {
+                    this.playLive(
+                        item,
+                        true,
+                        undefined,
+                        true,
+                        undefined,
+                        starting !== null && this.liveStartingFor === starting
+                    );
+                    // 3R-DIRECT-ATTENTE-MOT: before its first picture, another
+                    // address tried in silence — said at once.
+                    if (playback !== this.livePictureFor)
+                        this.slowStart.tryingAnotherSource();
+                }
             });
     }
 
@@ -1650,6 +1848,7 @@ export class LiveStreamLayoutComponent
 
     ngOnDestroy(): void {
         this.tuneRequests.invalidate();
+        this.dropLiveStarting();
         this.unsubscribeRemoteChannelChange?.();
         this.unsubscribeRemoteCommand?.();
         // Leaving the live view would otherwise keep the last channel

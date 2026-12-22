@@ -77,7 +77,11 @@ function toTile(item: UnifiedCollectionItem): GridListItem {
 @Component({
     selector: 'app-unified-favorites-families',
     templateUrl: './unified-favorites-families.component.html',
-    styleUrl: './unified-favorites-families.component.scss',
+    styleUrls: [
+        './unified-favorites-families.component.scss',
+        // « Tout » on a phone held upright (T-TEL-FAVORIS), last.
+        './unified-favorites-families-phone.scss',
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ContentCardComponent, GridListComponent, TranslatePipe],
 })

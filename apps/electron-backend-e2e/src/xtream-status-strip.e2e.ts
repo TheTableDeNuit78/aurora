@@ -258,10 +258,13 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
         const cards = grid.locator('mat-card[role="button"]');
         // The card's identity is its item's id: its name also says what it
         // writes, a « NEW » badge that arrives with the watch states included.
+        await expect(cards.first()).toHaveAttribute(
+            'data-catalog-focus-key',
+            /\S/
+        );
         const firstCardKey = await cards
             .first()
             .getAttribute('data-catalog-focus-key');
-        expect(firstCardKey).toBeTruthy();
         // Recovery must preserve a real nonzero offset; a grid reset to the
         // top must not accidentally pass because the snapshot was already 0.
         await grid.evaluate((el) => {

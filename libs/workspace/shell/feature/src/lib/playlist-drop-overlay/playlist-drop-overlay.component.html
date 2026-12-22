@@ -13,20 +13,10 @@
             />
         </div>
         <h2 class="drop-overlay__title">
-            {{
-                (isRejected()
-                    ? rejectionKey()
-                    : 'WORKSPACE.SHELL.DROP_OVERLAY_TITLE'
-                ) | translate
-            }}
+            {{ titleKey() | translate }}
         </h2>
         <p class="drop-overlay__body">
-            {{
-                (isRejected()
-                    ? 'WORKSPACE.SHELL.DROP_OVERLAY_REJECTED_BODY'
-                    : 'WORKSPACE.SHELL.DROP_OVERLAY_BODY'
-                ) | translate
-            }}
+            {{ bodyKey() | translate }}
         </p>
     </div>
 }

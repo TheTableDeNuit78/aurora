@@ -56,6 +56,8 @@ export interface TvSendOptions {
      * answered, nor when Hugo closes the choice of TVs.
      */
     readonly beforeStart?: () => unknown;
+    /** The one of the queue that plays first (C272 a: the whole series goes). */
+    readonly index?: number;
 }
 
 interface PendingChoice {
@@ -150,9 +152,10 @@ export class TvCastService {
     }
 
     /**
-     * Hugo's click on « Sur la télé »: the TV found on the home network gets
-     * the queue at once; when none answers, he is told; when several do, the
-     * bar asks which one. True once the TV took it.
+     * Hugo's click on « Sur la télé »: the TVs found on the home network are
+     * listed in the bar, even a single one, and the queue goes to the one he
+     * picks (`choose`); when none answers, he is told. Always false: nothing
+     * leaves before the pick.
      */
     async sendToTv(
         queue: readonly CastQueueItem[],
@@ -167,11 +170,11 @@ export class TvCastService {
                 this.say('CAST.NONE_FOUND');
                 return false;
             }
-            if (devices.length > 1) {
-                this.choices.set({ devices, queue, options });
-                return false;
-            }
-            return await this.start(bridge, devices[0], queue, options);
+            // Always the list, even with one TV on (Hugo, 1 Dec. 2026 at
+            // 15:07: « toujours avoir une liste disponible, même si il n'y a
+            // qu'une seule télé d'allumée »): the film goes on his pick.
+            this.choices.set({ devices, queue, options });
+            return false;
         } catch (error) {
             this.sayFailure(error);
             return false;
@@ -227,6 +230,7 @@ export class TvCastService {
         const result = await bridge.castStart({
             deviceId: device.id,
             queue: [...queue],
+            ...(options.index ? { index: options.index } : {}),
         });
         if (result.ok) {
             this.say('CAST.SENT', { name: device.name });

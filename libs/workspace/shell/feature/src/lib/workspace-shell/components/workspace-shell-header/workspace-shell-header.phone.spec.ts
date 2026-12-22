@@ -1,0 +1,403 @@
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatIconButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
+import { MatTooltip } from '@angular/material/tooltip';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
+import { LayoutSlideDirective } from '../../layout-slide.directive';
+import { TOUCH_PHONE_MEDIA } from '../../services/helpers/touch-phone';
+import { WorkspaceShellHeaderComponent } from './workspace-shell-header.component';
+
+// The phone's mock-ups (Hugo, 7 Dec 2026 at 19:53, #2170): on a phone held
+// upright the top bar is one line of 56px — « Aurora » (or Back), then 40px
+// rounds — and the search folds into its magnifier, opening across the bar.
+// Compiled from the real stylesheets, from the workspace root, as
+// `content-hero.under-bar.spec.ts`.
+const ROOT = process.cwd();
+const DIR = 'libs/workspace/shell/feature/src/lib/workspace-shell/components';
+const PHONE =
+    '@media (hover: none) and (pointer: coarse) and (max-width: 699px)';
+const { compile } = createRequire(
+    resolve(ROOT, 'node_modules/@angular/build/package.json')
+)('sass') as {
+    compile(
+        path: string,
+        options: { loadPaths: string[]; quietDeps: boolean }
+    ): { css: string };
+};
+
+function compiled(sheet: string): string {
+    return compile(resolve(ROOT, DIR, sheet), {
+        loadPaths: [resolve(ROOT, 'node_modules')],
+        quietDeps: true,
+    }).css.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+/** The phone blocks' text, and the sheet without them. */
+function split(css: string): { phone: string; rest: string } {
+    let phone = '';
+    let rest = '';
+    let at = 0;
+    for (;;) {
+        const start = css.indexOf(PHONE, at);
+        if (start < 0) break;
+        const open = css.indexOf('{', start);
+        let depth = 1;
+        let end = open + 1;
+        while (depth > 0) {
+            if (css[end] === '{') depth++;
+            if (css[end] === '}') depth--;
+            end++;
+        }
+        rest += css.slice(at, start);
+        phone += css.slice(open + 1, end - 1);
+        at = end;
+    }
+    return { phone, rest: rest + css.slice(at) };
+}
+
+/** Every declaration of the rules that name exactly this selector. */
+function declarations(css: string, selector: string): string {
+    return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter(([, selectors]) =>
+            selectors
+                .split(',')
+                .map((s) => s.trim())
+                .includes(selector)
+        )
+        .map(([, , body]) => body.replace(/\s+/g, ' ').trim())
+        .join(' ');
+}
+
+describe('the top bar on a phone held upright', () => {
+    const header = split(
+        compiled('workspace-shell-header/workspace-shell-header.component.scss')
+    );
+    const rail = split(
+        compiled('workspace-shell-rail/workspace-shell-rail.component.scss')
+    );
+
+    it('is one line of 56px, 16px from the edges, its screens elsewhere', () => {
+        const bar = declarations(rail.phone, '.app-rail');
+        expect(bar).toContain('flex-wrap: nowrap;');
+        expect(bar).toContain('height: 56px;');
+        expect(bar).toContain('padding: 0 16px;');
+        expect(declarations(rail.phone, '.rail-scroller')).toContain(
+            'display: none;'
+        );
+        expect(declarations(rail.phone, '.bar-brand.is-yielding')).toContain(
+            'display: none;'
+        );
+    });
+
+    it('joins the header to that line, and folds the search into its magnifier', () => {
+        expect(declarations(header.phone, ':host')).toContain(
+            'display: contents;'
+        );
+        expect(declarations(header.phone, '.workspace-header')).toContain(
+            'display: contents;'
+        );
+        expect(declarations(header.phone, '.search-loupe')).toContain(
+            'display: inline-flex;'
+        );
+        const folded = declarations(header.phone, '.search-field .search-box');
+        expect(folded).toContain('width: 40px;');
+        expect(folded).toContain('opacity: 0;');
+        const open = declarations(
+            header.phone,
+            '.search-field:focus-within .search-box'
+        );
+        expect(open).toContain('position: absolute;');
+        expect(open).toContain('left: 16px;');
+        expect(open).toContain('right: 16px;');
+        expect(open).toContain('opacity: 1;');
+    });
+
+    // 3R-TEL-LOUPE-DROITE (the phone's mock-ups, `accueil.html:23-27`): the
+    // magnifier at the right, before ☆ and ⚙. The narrow window's rule
+    // (≤640px) let the folded field grow across the bar, which drew the
+    // magnifier just after « Aurora ».
+    it('keeps the magnifier at the right, before the star and the wheel', () => {
+        const field = declarations(header.phone, '.search-field');
+        expect(field).toContain('flex: none;');
+        expect(field).toContain('min-width: 0;');
+        // The button that opens the search page: after « Aurora » and its
+        // auto margin, before the rail's rounds (order 2).
+        const loupe = declarations(header.phone, '.search-loupe--page');
+        expect(loupe).toContain('order: 1;');
+        // Only the field's magnifier, a drawing under the field, lets the
+        // click through; the phone's is a button.
+        expect(
+            declarations(header.rest, '.search-field .search-loupe')
+        ).toContain('pointer-events: none;');
+        expect(declarations(header.rest, '.search-loupe')).not.toContain(
+            'pointer-events'
+        );
+    });
+
+    // The search page takes its query from the bar's field (it has none of
+    // its own): there the field is open across the bar, its palette inside.
+    it("opens the field across the search page's bar, with its palette", () => {
+        const screen = '.search-field.search-field--screen';
+        expect(declarations(header.phone, screen)).toContain('flex: 1 1 0;');
+        const box = declarations(header.phone, `${screen} .search-box`);
+        expect(box).toContain('position: static;');
+        expect(box).toContain('width: auto;');
+        expect(box).toContain('margin-right: 0;');
+        expect(box).toContain('opacity: 1;');
+        expect(declarations(header.phone, `${screen} .search-loupe`)).toContain(
+            'display: none;'
+        );
+        expect(
+            declarations(header.phone, `${screen} .search-box .command-trigger`)
+        ).toContain('display: inline-flex;');
+    });
+
+    it('puts Back first, as a round, the history one included', () => {
+        for (const back of ['.header-back', '.header-back--yields']) {
+            const rule = declarations(header.phone, back);
+            expect(rule).toContain('order: -1;');
+            expect(rule).toContain('display: inline-flex;');
+            expect(rule).toContain('border-radius: 50%;');
+        }
+    });
+
+    // Off the phone nothing moves: the PC's fold and the phones' (≤640px)
+    // second line are still written as before.
+    it('leaves the PC and the narrow window as they were', () => {
+        expect(declarations(header.rest, '.search-box')).toContain(
+            'margin-right: -46px;'
+        );
+        expect(declarations(header.rest, ':host')).toContain('order: 10;');
+        expect(declarations(rail.rest, '.app-rail')).toContain(
+            'flex-wrap: wrap;'
+        );
+    });
+});
+
+/** A whole MediaQueryList, as the browser's: `matches` flips on a turn. */
+class FakeMediaQueryList extends EventTarget implements MediaQueryList {
+    onchange: MediaQueryList['onchange'] = null;
+
+    constructor(
+        readonly media: string,
+        public matches: boolean
+    ) {
+        super();
+    }
+
+    addListener(): void {
+        // Deprecated: touchPhone() listens through addEventListener.
+    }
+
+    removeListener(): void {
+        // Deprecated: touchPhone() listens through addEventListener.
+    }
+}
+
+// 3R-TEL-LOUPE-DROITE (Hugo's phone mock-ups, 8 Dec 2026): on a phone held
+// upright the magnifier is a round of the bar that opens the search page —
+// where Enter would lead (an Xtream account) —, and the PC keeps its field.
+describe('the magnifier on a phone held upright', () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+    let phoneQuery: FakeMediaQueryList;
+    let fixture: ComponentFixture<WorkspaceShellHeaderComponent>;
+
+    /** The device: a phone held upright answers the shell's query. */
+    function onDevice(phone: boolean): void {
+        phoneQuery = new FakeMediaQueryList(TOUCH_PHONE_MEDIA, phone);
+        const matchMedia = (query: string): MediaQueryList =>
+            query === TOUCH_PHONE_MEDIA
+                ? phoneQuery
+                : new FakeMediaQueryList(query, false);
+        Object.defineProperty(globalThis, 'matchMedia', {
+            configurable: true,
+            writable: true,
+            value: matchMedia,
+        });
+    }
+
+    async function render(
+        inputs: Record<string, unknown>
+    ): Promise<HTMLElement> {
+        await TestBed.configureTestingModule({
+            imports: [WorkspaceShellHeaderComponent, NoopAnimationsModule],
+            providers: [
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string) => key,
+                        get: (key: string) => of(key),
+                        stream: (key: string) => of(key),
+                        onLangChange: of(null),
+                        onTranslationChange: of(null),
+                        onDefaultLangChange: of(null),
+                        currentLang: 'fr',
+                        defaultLang: 'fr',
+                    },
+                },
+            ],
+        })
+            .overrideComponent(WorkspaceShellHeaderComponent, {
+                set: {
+                    imports: [
+                        LayoutSlideDirective,
+                        MatIcon,
+                        MatIconButton,
+                        MatTooltip,
+                        TranslatePipe,
+                    ],
+                },
+            })
+            .compileComponents();
+        fixture = TestBed.createComponent(WorkspaceShellHeaderComponent);
+        fixture.componentRef.setInput('canUseSearch', true);
+        for (const [name, value] of Object.entries(inputs)) {
+            fixture.componentRef.setInput(name, value);
+        }
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    /** True when `later` comes after `earlier` in the document. */
+    function follows(earlier: Element, later: Element): boolean {
+        return (
+            (earlier.compareDocumentPosition(later) &
+                Node.DOCUMENT_POSITION_FOLLOWING) !==
+            0
+        );
+    }
+
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        if (original) {
+            Object.defineProperty(globalThis, 'matchMedia', original);
+        } else {
+            Reflect.deleteProperty(globalThis, 'matchMedia');
+        }
+    });
+
+    it('is a button after the bar items on its left, that opens the search page', async () => {
+        onDevice(true);
+        const host = await render({
+            searchOpensPage: true,
+            showContextDrawerToggle: true,
+        });
+
+        const loupe = host.querySelector<HTMLButtonElement>(
+            'button.search-loupe'
+        );
+        expect(loupe).not.toBeNull();
+        expect(loupe?.type).toBe('button');
+        expect(loupe?.classList).toContain('bar-round');
+        expect(loupe?.classList).toContain('search-loupe--page');
+        expect(loupe?.getAttribute('aria-label')).toBe(
+            'WORKSPACE.SHELL.SEARCH_LABEL'
+        );
+        // No field to unfold on the bar any more: the page holds it.
+        expect(host.querySelector('.search-field')).toBeNull();
+        expect(host.querySelector('#workspace-shell-search-input')).toBeNull();
+        // Where the field was: after the drawer toggle, before the page's
+        // own buttons.
+        const toggle = host.querySelector('.context-drawer-toggle');
+        const actions = host.querySelector('.header-actions');
+        expect(toggle).not.toBeNull();
+        expect(actions).not.toBeNull();
+        expect(follows(toggle as Element, loupe as Element)).toBe(true);
+        expect(follows(loupe as Element, actions as Element)).toBe(true);
+
+        const opened = jest.fn();
+        const palette = jest.fn();
+        fixture.componentInstance.searchPageRequested.subscribe(opened);
+        fixture.componentInstance.commandPaletteRequested.subscribe(palette);
+        fixture.componentInstance.searchChanged.subscribe(palette);
+        loupe?.click();
+        expect(opened).toHaveBeenCalledTimes(1);
+        expect(palette).not.toHaveBeenCalled();
+    });
+
+    it('keeps the field in its magnifier where no page searches (an M3U list)', async () => {
+        onDevice(true);
+        const host = await render({ searchOpensPage: false });
+
+        expect(host.querySelector('button.search-loupe')).toBeNull();
+        expect(
+            host.querySelector(
+                'label.search-field #workspace-shell-search-input'
+            )
+        ).not.toBeNull();
+        expect(
+            host.querySelector('label.search-field span.search-loupe')
+        ).not.toBeNull();
+    });
+
+    it('leaves the PC its field, the magnifier a drawing beside it', async () => {
+        onDevice(false);
+        const host = await render({ searchOpensPage: true });
+
+        expect(host.querySelector('button.search-loupe')).toBeNull();
+        expect(
+            host.querySelector(
+                'label.search-field #workspace-shell-search-input'
+            )
+        ).not.toBeNull();
+        const drawing = host.querySelector('.search-loupe');
+        expect(drawing?.tagName).toBe('SPAN');
+        expect(drawing?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('gives the field back when the phone turns', async () => {
+        onDevice(true);
+        const host = await render({ searchOpensPage: true });
+        expect(host.querySelector('button.search-loupe')).not.toBeNull();
+
+        phoneQuery.matches = false;
+        phoneQuery.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+
+        expect(host.querySelector('button.search-loupe')).toBeNull();
+        expect(
+            host.querySelector('#workspace-shell-search-input')
+        ).not.toBeNull();
+    });
+
+    it('draws no magnifier on a titled screen, nor without an account', async () => {
+        onDevice(true);
+        const host = await render({
+            searchOpensPage: true,
+            phoneTitle: 'Favoris',
+        });
+        expect(host.querySelector('.search-loupe')).toBeNull();
+
+        fixture.componentRef.setInput('phoneTitle', null);
+        fixture.componentRef.setInput('hasNoPlaylists', true);
+        fixture.detectChanges();
+        expect(host.querySelector('.search-loupe')).toBeNull();
+    });
+
+    it("opens the field on the search page's bar, the palette inside", async () => {
+        onDevice(true);
+        const host = await render({ phoneSearchScreen: true });
+
+        const field = host.querySelector('label.search-field');
+        expect(field?.classList).toContain('search-field--screen');
+        expect(
+            field?.querySelector('#workspace-shell-search-input')
+        ).not.toBeNull();
+        expect(host.querySelector('button.search-loupe')).toBeNull();
+        const bolt = field?.querySelector<HTMLButtonElement>(
+            'button.command-trigger'
+        );
+        expect(bolt?.getAttribute('aria-label')).toBe(
+            'WORKSPACE.SHELL.OPEN_COMMAND_PALETTE'
+        );
+
+        const palette = jest.fn();
+        fixture.componentInstance.commandPaletteRequested.subscribe(palette);
+        bolt?.click();
+        expect(palette).toHaveBeenCalledTimes(1);
+    });
+});

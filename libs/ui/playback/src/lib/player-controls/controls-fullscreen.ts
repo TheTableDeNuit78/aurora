@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { followPhoneOrientation } from './controls-orientation';
 
 /**
  * Owns the fullscreen lifecycle for a player surface: tracks the current
@@ -8,9 +9,12 @@ import { signal } from '@angular/core';
  */
 export class ControlsFullscreen {
     readonly isFullscreen = signal(false);
+    /** While in fullscreen on a phone: the screen follows the phone. */
+    private stopFollowing: (() => void) | null = null;
 
     private readonly onFullscreenChange = () => {
         this.sync();
+        this.followOrientation();
         this.onChange?.();
     };
 
@@ -68,6 +72,24 @@ export class ControlsFullscreen {
                 'fullscreenchange',
                 this.onFullscreenChange
             );
+        }
+        this.stopFollowing?.();
+        this.stopFollowing = null;
+    }
+
+    /**
+     * 3R-TEL-LECTEUR-COUCHE-SEUL-F5: entering fullscreen, the lock Chrome
+     * puts on the screen's orientation is lifted once (`controls-orientation.ts`);
+     * leaving it, the watch ends.
+     */
+    private followOrientation(): void {
+        if (this.isFullscreen() && !this.stopFollowing) {
+            this.stopFollowing = followPhoneOrientation(
+                typeof window === 'undefined' ? null : window
+            );
+        } else if (!this.isFullscreen() && this.stopFollowing) {
+            this.stopFollowing();
+            this.stopFollowing = null;
         }
     }
 }

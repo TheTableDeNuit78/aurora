@@ -1,4 +1,5 @@
 import type { PlayerTrack } from '../player-controls/player-controls.model';
+import { isRetiredFilmSubtitleTrack } from './web-video-film-subtitles';
 
 const NATIVE_TRACK_EVENTS = ['addtrack', 'removetrack', 'change'] as const;
 
@@ -123,6 +124,8 @@ export class WebVideoNativeTextTracks {
                 if (
                     !track ||
                     (track.kind !== 'captions' && track.kind !== 'subtitles') ||
+                    // A relayed film's track outlives its film on the element.
+                    isRetiredFilmSubtitleTrack(track) ||
                     this.config.excludeTrack?.(track) === true
                 ) {
                     continue;

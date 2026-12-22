@@ -13,7 +13,7 @@ type ProbeFn = jest.Mock<
         string,
         ('GET' | 'HEAD')?,
         StreamProbeHeaders?,
-        { detectEmptyBody?: boolean }?,
+        { detectEmptyBody?: boolean; waitMs?: number }?,
     ]
 >;
 
@@ -108,6 +108,43 @@ describe('StreamProbeService', () => {
         ]);
         expect(probe).toHaveBeenCalledTimes(2);
         expect(checked.emptyBody).toBe(true);
+    });
+
+    it('hands the ⚠ probe’s wait to the main process, and never joins a 25 s probe from a 10 s one (C361 a)', async () => {
+        let answer: (value: { status: number; url: string }) => void = () =>
+            undefined;
+        const probe = jest
+            .fn()
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    answer = resolve;
+                })
+            )
+            .mockResolvedValueOnce({ status: 200, url: 'u', emptyBody: true })
+            .mockResolvedValueOnce({ status: 200, url: 'u' });
+        const service = withBridge(probe as ProbeFn);
+        const long = { detectEmptyBody: true, waitMs: 25_000 };
+
+        const slow = service.probe('http://x/1.ts', 'GET', {}, long);
+        const quick = await service.probe(
+            'http://x/1.ts',
+            'GET',
+            {},
+            {
+                detectEmptyBody: true,
+            }
+        );
+        // The wait alone still reaches the main process.
+        await service.probe('http://x/2.ts', 'GET', {}, { waitMs: 25_000 });
+        answer({ status: 200, url: 'u' });
+        await slow;
+
+        expect(probe.mock.calls).toEqual([
+            ['http://x/1.ts', 'GET', {}, long],
+            ['http://x/1.ts', 'GET', {}, { detectEmptyBody: true }],
+            ['http://x/2.ts', 'GET', {}, { waitMs: 25_000 }],
+        ]);
+        expect(quick.emptyBody).toBe(true);
     });
 
     it('does not answer one playlist with another’s probe result', async () => {

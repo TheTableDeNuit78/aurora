@@ -2,7 +2,9 @@ import {
     SettingsSearchEntry,
     SettingsSearchResult,
     SettingsSearchService,
+    SETTINGS_SEARCH_ENTRIES,
     SETTINGS_SECTION_DEFINITIONS,
+    settingsSectionLabelKey,
 } from '@iptvnator/workspace/shell/util/settings-search';
 import {
     buildSettingsPaletteCommands,
@@ -20,10 +22,24 @@ const PLAYER: SettingsSearchEntry = {
     section: 'playback',
     labelKey: 'SETTINGS.VIDEO_PLAYER_LABEL',
 };
+const SERVER = SETTINGS_SEARCH_ENTRIES.find(
+    (entry) => entry.id === 'source-server'
+) as SettingsSearchEntry;
 
-function createSettingsSearch() {
+/** The service's naming rule: the phone's names where they differ. */
+function createSettingsSearch(
+    entries: SettingsSearchEntry[] = [THEME, PLAYER],
+    phone = false
+) {
     return {
-        visibleEntries: jest.fn(() => [THEME, PLAYER]),
+        entryLabelKey: jest.fn((entry: SettingsSearchEntry) =>
+            phone ? (entry.phoneLabelKey ?? entry.labelKey) : entry.labelKey
+        ),
+        sectionLabelKey: jest.fn(
+            (section: (typeof SETTINGS_SECTION_DEFINITIONS)[number]) =>
+                settingsSectionLabelKey(section, !phone)
+        ),
+        visibleEntries: jest.fn(() => entries),
         search: jest.fn((): SettingsSearchResult[] => [
             {
                 entry: PLAYER,
@@ -66,6 +82,35 @@ describe('buildSettingsPaletteCommands', () => {
                 description: 't(SETTINGS.NAV_PLAYBACK)',
             }),
         ]);
+    });
+
+    // C395 c (Hugo, 7 déc. 2026 à 21:36, #2188) : the phone's ⚡ opens the
+    // palette, so its rows carry the phone's names, like the settings page.
+    it('names « Serveur » « Connexion au PC » on a phone held upright only', () => {
+        const onPc = buildSettingsPaletteCommands(
+            createSettingsSearch([SERVER]) as unknown as SettingsSearchService,
+            translate
+        ).commands[0];
+        const onPhone = buildSettingsPaletteCommands(
+            createSettingsSearch(
+                [SERVER],
+                true
+            ) as unknown as SettingsSearchService,
+            translate
+        ).commands[0];
+
+        expect(onPc).toEqual(
+            expect.objectContaining({
+                label: 't(SOURCE_SYNC.TITLE)',
+                description: 't(SOURCE_SYNC.TITLE)',
+            })
+        );
+        expect(onPhone).toEqual(
+            expect.objectContaining({
+                label: 't(SETTINGS.NAV_SERVER_PHONE)',
+                description: 't(SETTINGS.NAV_SERVER_PHONE)',
+            })
+        );
     });
 
     it('reveals the row when a command runs', () => {

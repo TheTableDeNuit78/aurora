@@ -9,6 +9,7 @@ import { TmdbSeasonService } from './tmdb-season.service';
 import { TmdbTrendingService } from './tmdb-trending.service';
 import { TmdbMovieDetails } from './tmdb.types';
 import { TmdbMatchService, type TmdbMatchIdentity } from './tmdb-match.service';
+import { onTmdbSheetName, type TmdbSheetNameHeard } from './tmdb-sheet-names';
 
 /**
  * Regression coverage for provider-supplied `tmdb_id` handling. Panels
@@ -34,6 +35,7 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
     };
 
     let getMovieDetails: jest.Mock;
+    let getTvDetails: jest.Mock;
     let resolveBySearch: jest.Mock;
     let isKnownBadProviderId: jest.Mock;
     let rememberBadProviderId: jest.Mock;
@@ -58,7 +60,7 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
                 },
                 {
                     provide: TmdbApiService,
-                    useValue: { getMovieDetails, getTvDetails: jest.fn() },
+                    useValue: { getMovieDetails, getTvDetails },
                 },
                 {
                     provide: TmdbCacheService,
@@ -89,6 +91,7 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
 
     beforeEach(() => {
         getMovieDetails = jest.fn().mockResolvedValue(matrix);
+        getTvDetails = jest.fn();
         resolveBySearch = jest.fn().mockResolvedValue(null);
         isKnownBadProviderId = jest.fn().mockResolvedValue(false);
         rememberBadProviderId = jest.fn().mockResolvedValue(undefined);
@@ -363,5 +366,86 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
             service.enrichMovie({ title: 'Unknown Thing' })
         ).resolves.toBeNull();
         expect(getMovieDetails).not.toHaveBeenCalled();
+    });
+
+    // 3R-RECHERCHE-NOM-FR-FICHE-F5 (C419 A; Hugo, 8 Dec 2026 at 22:05: « pk
+    // c'est ecrit venimeuses sur la fiche mais le nom du titre est crawlers »):
+    // the page a sheet reads reaches the cards' pass with its list name.
+    describe('the sheet’s name told to the cards (C419 A)', () => {
+        let heard: TmdbSheetNameHeard[];
+        let leave: () => void;
+        const identity = (title?: string | null): TmdbMatchIdentity => ({
+            provider: 'xtream',
+            playlistId: 'synthetic-x',
+            mediaType: 'movie',
+            itemId: '7',
+            title,
+        });
+
+        beforeEach(() => {
+            heard = [];
+            leave = onTmdbSheetName((next) => heard.push(next));
+        });
+
+        afterEach(() => leave());
+
+        it('tells the page read, its number and the language it was read in', async () => {
+            const service = createService(new TmdbMatchService());
+            await service.enrichMovie({
+                tmdbId: 900001,
+                title: 'Synthetic Movie Alpha',
+                matchIdentity: identity('FR - Synthetic Movie Alpha (2026)'),
+            });
+            expect(heard).toEqual([
+                {
+                    mediaType: 'movie',
+                    title: 'FR - Synthetic Movie Alpha (2026)',
+                    tmdbId: 900001,
+                    name: 'Synthetic Movie Alpha',
+                    original: 'Synthetic Movie Alpha',
+                    language: 'en-US',
+                },
+            ]);
+        });
+
+        it('tells a series’ page too', async () => {
+            const service = createService(new TmdbMatchService());
+            getTvDetails.mockResolvedValue({
+                id: 91,
+                name: 'Le Spectacle',
+                original_name: 'The Show',
+            });
+            await service.enrichTv({
+                tmdbId: 91,
+                title: 'The Show',
+                matchIdentity: {
+                    ...identity('FR - Synthetic Show (2025)'),
+                    mediaType: 'tv',
+                },
+            });
+            expect(heard).toEqual([
+                expect.objectContaining({
+                    mediaType: 'tv',
+                    title: 'FR - Synthetic Show (2025)',
+                    tmdbId: 91,
+                    name: 'Le Spectacle',
+                }),
+            ]);
+        });
+
+        it('tells nothing without the list name, nor for no page', async () => {
+            const service = createService(new TmdbMatchService());
+            await service.enrichMovie({
+                tmdbId: 900001,
+                title: 'Synthetic Movie Alpha',
+            });
+            await service.enrichMovie({
+                tmdbId: 900001,
+                title: 'Synthetic Movie Alpha',
+                matchIdentity: identity(null),
+            });
+            await service.enrichMovie({ title: 'Unknown Thing' });
+            expect(heard).toEqual([]);
+        });
     });
 });

@@ -12,7 +12,7 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
@@ -59,10 +59,10 @@ interface SerialDetailsMenuBindings {
 }
 
 /**
- * The "…" menu of the Xtream series page: season and series watched toggles
- * and the season download (driven through the season container's
- * presenters), reset progress, external player and stream URL of the next
- * episode, the category and Continue Watching.
+ * The Xtream series page's "…" menu (series watched toggle, reset progress,
+ * stream URL of the next episode, the category, Continue Watching) and the
+ * buttons beside it: the season watched toggle and the season download,
+ * both driven through the season container's presenters.
  */
 @Injectable()
 export class SerialDetailsMenuService {
@@ -71,7 +71,6 @@ export class SerialDetailsMenuService {
     private readonly dataSource = inject(XTREAM_DATA_SOURCE, {
         optional: true,
     });
-    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly router = inject(Router);
     private readonly snackBar = inject(MatSnackBar);
@@ -209,15 +208,8 @@ export class SerialDetailsMenuService {
                 (watch?.seriesActionDisabled() ?? true),
             hasProgress: this.hasProgress(),
             playbackActive: this.bindings()?.playbackActive() ?? false,
-            startPending: this.bindings()?.startPending() ?? false,
             watchBatchRunning: container?.seasonWatchBatchRunning() ?? false,
             sourcesCount: 0,
-            externalPlayerHint:
-                quickStart && this.runtime.supportsManagedExternalPlayers
-                    ? this.externalPlayer() === 'vlc'
-                        ? 'VLC'
-                        : 'MPV'
-                    : null,
             copyUrlEpisodeCode: episodeCode,
             // The season's download has its own « Télécharger ▾ » beside
             // the « ⋯ » (`downloadSections`), as on the old series sheet.
@@ -263,6 +255,7 @@ export class SerialDetailsMenuService {
             case SERIES_MENU_ACTION.SeasonRemoveFromDisk:
                 await container?.downloadPresenter.disk.run(actionId);
                 return;
+            // No row since 3R-LECTEURS-HTML5-SEUL-F5: leaves with MPV/VLC.
             case SERIES_MENU_ACTION.ExternalPlayer:
                 await this.openExternal();
                 return;

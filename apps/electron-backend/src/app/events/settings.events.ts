@@ -1,14 +1,10 @@
 import { ipcMain } from 'electron';
 import {
-    normalizeEmbeddedMpvExtraOptions,
     normalizeExternalPlayerArguments,
     normalizeStartupWindowMode,
 } from '@iptvnator/shared/interfaces';
 import { redactSensitiveData } from '@iptvnator/shared/logging';
 import {
-    EMBEDDED_MPV_AUTO_RECONNECT,
-    EMBEDDED_MPV_EXTRA_OPTIONS,
-    EMBEDDED_MPV_FRAME_COPY,
     FRENCH_CONTENT_ONLY,
     MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE,
@@ -22,9 +18,12 @@ import { httpServer } from '../server/http-server';
 import { setHostConnectivityGuardEnabled } from '../util/host-connectivity-guard';
 import { persistAppUpdateChannel } from '../services/app-update-channel';
 import { setFrenchContentOnlySetting } from '../services/french-content-only-setting';
+import { forgetRetiredStoreKeys } from '../services/retired-store-keys';
 
 export default class SettingsEvents {
     static bootstrapSettingsEvents(): Electron.IpcMain {
+        // The embedded MPV player's keys (C318 c): nothing reads them now.
+        forgetRetiredStoreKeys(store);
         setHostConnectivityGuardEnabled(
             store.get(PORTAL_CONNECTIVITY_GUARD, true) !== false
         );
@@ -71,23 +70,6 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
     // Only set values that are defined
     if (arg.mpvReuseInstance !== undefined) {
         store.set(MPV_REUSE_INSTANCE, arg.mpvReuseInstance);
-    }
-
-    // Applied on the next app start (window sandbox is fixed at creation).
-    if (arg.embeddedMpvFrameCopy !== undefined) {
-        store.set(EMBEDDED_MPV_FRAME_COPY, !!arg.embeddedMpvFrameCopy);
-    }
-    if (arg.embeddedMpvExtraOptions !== undefined) {
-        store.set(
-            EMBEDDED_MPV_EXTRA_OPTIONS,
-            normalizeEmbeddedMpvExtraOptions(arg.embeddedMpvExtraOptions)
-        );
-    }
-    if (arg.embeddedMpvAutoReconnect !== undefined) {
-        store.set(
-            EMBEDDED_MPV_AUTO_RECONNECT,
-            arg.embeddedMpvAutoReconnect !== false
-        );
     }
 
     // Read by initMainWindow before any renderer exists, so it applies on

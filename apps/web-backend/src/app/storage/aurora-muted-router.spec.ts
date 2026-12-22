@@ -6,7 +6,7 @@ import {
     parseAuroraMutedState,
     type AuroraMutedMemory,
     type AuroraMutedState,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/aurora-sync';
 import { createWebBackendApp } from '../web-backend-app';
 import {
     resolvePublicHost,

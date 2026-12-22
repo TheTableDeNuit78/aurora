@@ -1,4 +1,5 @@
 import { PLAYBACK_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-playback';
+import { SETTINGS_SERVER_PHONE_LABEL_KEY } from './settings-search-sections';
 import { SettingsSearchEntry } from './settings-search.types';
 
 const DASHBOARD_KEYWORDS = ['dashboard', 'home', 'rail', 'row'];
@@ -54,6 +55,28 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         labelKey: 'SETTINGS.SHOW_FRENCH_CONTENT_ONLY',
         descriptionKey: 'SETTINGS.SHOW_FRENCH_CONTENT_ONLY_DESCRIPTION',
         keywords: ['language', 'french', 'foreign', 'langue', 'français'],
+    },
+    // The app on the PC only: the update runs in Electron alone
+    // (xtream-daily-update-runtime.ts); in a browser it would change nothing
+    // (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
+    {
+        id: 'xtream-update-period',
+        section: 'general',
+        labelKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_LABEL',
+        descriptionKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION',
+        requires: ['desktop'],
+        keywords: [
+            'nouveautés',
+            'nouveaux',
+            'films',
+            'séries',
+            'mise à jour',
+            'fréquence',
+            'heures',
+            'new',
+            'update',
+            'refresh',
+        ],
     },
     {
         id: 'strip-country-prefix',
@@ -278,17 +301,21 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.TMDB_CACHE_DESCRIPTION',
         keywords: ['tmdb', 'cache', 'clear', 'storage'],
     },
+    // Backup's rows are not offered on a phone held upright, and « Serveur »
+    // is « Connexion au PC » there (see the sections).
     {
         id: 'import-export-data',
         section: 'backup',
         labelKey: 'SETTINGS.IMPORT_EXPORT_DATA',
         descriptionKey: 'SETTINGS.IMPORT_EXPORT_DATA_DESCRIPTION',
+        requires: ['pc-layout'],
         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
     },
     {
         id: 'source-server',
         section: 'server',
         labelKey: 'SOURCE_SYNC.TITLE',
+        phoneLabelKey: SETTINGS_SERVER_PHONE_LABEL_KEY,
         descriptionKey: 'SOURCE_SYNC.DESCRIPTION',
         keywords: [...SERVER_KEYWORDS, 'NAS', 'sync', 'sources'],
     },
@@ -297,18 +324,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         section: 'backup',
         labelKey: 'SETTINGS.REMOVE_ALL',
         descriptionKey: 'SETTINGS.REMOVE_ALL_DESCRIPTION',
+        requires: ['pc-layout'],
         keywords: ['reset', 'delete', 'remove', 'wipe', 'playlists'],
     },
-    // The TMDB credit is the footer of the TMDB page. The About page is hidden
-    // (Hugo, 17 Nov 2026 at 02:42), so its version and update rows are not
-    // offered either.
-    {
-        id: 'tmdb-credits',
-        section: 'tmdb',
-        labelKey: 'SETTINGS.TMDB_CREDITS',
-        descriptionKey: 'SETTINGS.TMDB_ATTRIBUTION',
-        keywords: ['tmdb', 'credits', 'attribution'],
-    },
+    // The About page is hidden (Hugo, 17 Nov 2026 at 02:42), so its version
+    // and update rows are not offered. The TMDB credit is gone from the TMDB
+    // page (Hugo, 6 Dec 2026 at 23:05; choice C374 A at 23:11), so its search
+    // row is gone too.
     // No "community" or "support" rows: Aurora's About page no longer links to
     // IPTVnator's GitHub, blog, Telegram or donations (Hugo, 17 Nov 2026 at 02:25).
 ];

@@ -13,7 +13,6 @@
 @tailwind utilities;
 
 // ─── Third-party ─────────────────────────────────────────────────────────────
-@import '@yangkghjh/videojs-aspect-ratio-panel/dist/videojs-aspect-ratio-panel.css';
 // No icon font: every <mat-icon> draws its lucide <svg> from the registry
 // (libs/ui/icons; choices C82 C and C99 A, Hugo, 19 and 20 Nov 2026).
 
@@ -457,5 +456,39 @@ body.dark-theme {
     ::view-transition-old(*),
     ::view-transition-new(*) {
         animation: none !important;
+    }
+}
+
+// A phone held upright (the shell's `TOUCH_PHONE_MEDIA`) draws no scrollbar,
+// as its mock-ups (`notes/maquettes-appareils`): the PC's themed bars
+// (`.app-scrollbar`, `_page-scrollbar.scss`, `.dark-theme
+// ::-webkit-scrollbar`) made Chrome on Android paint a solid bar on the right
+// of Films and Séries instead of its fading one (Hugo, 8 Dec 2026 at 01:33 :
+// « la barre de defilement a droit jen veux pas sur le tel dans film et
+// serie »). Every scroller keeps scrolling; the PC keeps its bars.
+// `!important`: the components' own `scrollbar-width` (the page mixin's
+// `auto`) must not bring one back. Guarded by `styles.phone-scrollbar.spec.ts`.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    * {
+        scrollbar-width: none !important;
+    }
+
+    ::-webkit-scrollbar {
+        display: none !important;
+    }
+}
+
+// T-TEL-LECTEUR (Hugo, 7 Dec 2026 at 21:10, #2184): on a phone, upright or
+// turned, the fiches' player covers the whole screen
+// (`portal-inline-player-phone.scss`, `position: fixed`). The page is a
+// layer of its own under the shell's top bar (`.workspace-content`,
+// `z-index: 0`; the rail, `z-index: 2`), so whatever its own `z-index`, a
+// fixed box inside it stays under that bar: the page goes above the bars,
+// only while that player is up. Here, not in a component's sheet: Angular's
+// encapsulation would rewrite the `:has()`.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px),
+    (hover: none) and (pointer: coarse) and (max-height: 499px) {
+    app-workspace-shell:has(.player-shell--phone) .workspace-content {
+        z-index: 3;
     }
 }

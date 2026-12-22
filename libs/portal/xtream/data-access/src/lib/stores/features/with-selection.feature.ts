@@ -7,7 +7,10 @@ import {
     withMethods,
     withState,
 } from '@ngrx/signals';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import {
+    RuntimeCapabilitiesService,
+    TmdbCardNamesTick,
+} from '@iptvnator/services';
 import type { PortalWatchStateFilter } from '@iptvnator/portal/shared/util/tokens';
 import type { PlaybackPositionsState } from './with-playback-positions.feature';
 import { ContentType } from '../../xtream-state';
@@ -25,21 +28,21 @@ import {
     matchesCurrentSelection,
 } from './with-selection.models';
 import {
+    readsShownNames,
     sortByMode,
     sortLiveByMode,
     filterBySearchTerm,
     buildCountMap,
     categoriesOfType,
     streamsOfType,
-    visibleStreamsOfType,
 } from './with-selection-content.util';
+import { injectShownCatalog } from './with-selection-french-only';
 import {
     catalogSelectionIdentity,
     rememberCatalogScroll,
 } from './with-selection-scroll.util';
 import { foundElsewhere, inWatchState } from './with-selection-elsewhere.util';
-import { emptiedByWatched, shownTitles } from './with-hidden-titles.feature';
-import { watchedTitlesAwaited } from './with-watched-titles.feature';
+import { shownTitles } from './with-hidden-titles.feature';
 import { sinkStreamingPlatformChannels } from '../../streaming-platforms.util';
 import { groupLiveTwins } from '../../live-twin-channels.util';
 import { injectWithoutLiveSectionTitles } from '../../live-section-titles.util';
@@ -80,23 +83,26 @@ export function withSelection() {
 
         withComputed((store) => {
             const runtime = inject(RuntimeCapabilitiesService);
+            // C338 a: Films and Séries sort again on the names their cards
+            // show (C337 a) when this moves, never at each packet of names
+            // a TMDB pass learns (`sortByMode` reads them untracked).
+            const cardNames = inject(TmdbCardNamesTick);
             // Direct's « ##### SPORT ##### » rows, out of its grid, lists,
             // search, zapping, header and counts, unless the settings show
             // them; kept in the database (idea 7, C104 B).
             const withoutSections = injectWithoutLiveSectionTitles();
 
             const parent = store as ParentSelectionStoreLike;
+            // Off the desktop database, "Show French content only" is applied
+            // here: rows, counts and categories (3R-TEL-LANGUE-CONTENU-F5).
+            const shown = injectShownCatalog(
+                parent,
+                () => runtime.supportsXtreamSqliteDataSource
+            );
             const getVisibleContentForType = (
                 contentType: ContentType
             ): XtreamSelectionItem[] =>
-                withoutSections(
-                    contentType,
-                    visibleStreamsOfType(
-                        parent,
-                        contentType,
-                        runtime.supportsXtreamSqliteDataSource
-                    )
-                );
+                withoutSections(contentType, shown.streams(contentType));
 
             // Memoized sorted content - only recalculates when visible content/type changes
             const sortedContent = computed(() => {
@@ -105,6 +111,7 @@ export function withSelection() {
                 const content = getVisibleContentForType(categoryType);
 
                 if (categoryType === 'vod' || categoryType === 'series') {
+                    if (readsShownNames(sortMode)) cardNames.version();
                     return sortByMode(content, sortMode, categoryType);
                 }
 
@@ -127,16 +134,16 @@ export function withSelection() {
             const liveItemCounts = computed(() =>
                 buildCountMap(
                     groupLiveTwins(
-                        withoutSections('live', streamsOfType(parent, 'live')),
+                        withoutSections('live', shown.counted('live')),
                         (item) => String(Number(item.category_id))
                     ) as XtreamSelectionItem[]
                 )
             );
             const vodItemCounts = computed(() =>
-                buildCountMap(streamsOfType(parent, 'vod'))
+                buildCountMap(shown.counted('vod'))
             );
             const seriesItemCounts = computed(() =>
-                buildCountMap(streamsOfType(parent, 'series'))
+                buildCountMap(shown.counted('series'))
             );
             const selectedTypeContentState = computed(() => {
                 const selectedType = store.selectedContentType();
@@ -173,9 +180,9 @@ export function withSelection() {
                         : sortedContent();
 
                     filtered = filterBySearchTerm(filtered, searchTerm);
-                    return categoryId || searchTerm
-                        ? sortByMode(filtered, sortMode, categoryType)
-                        : filtered;
+                    if (!categoryId && !searchTerm) return filtered;
+                    if (readsShownNames(sortMode)) cardNames.version();
+                    return sortByMode(filtered, sortMode, categoryType);
                 }
 
                 if (!categoryId) {
@@ -288,14 +295,6 @@ export function withSelection() {
 
                 searchElsewhere,
 
-                emptiedByWatchedTitles: computed(() =>
-                    emptiedByWatched(
-                        store,
-                        filteredAndSortedContent(),
-                        mergedContent()
-                    )
-                ),
-
                 /**
                  * Direct's whole account, « Tout » without category nor
                  * search: what its header counts (C63 A, as the old header).
@@ -320,7 +319,6 @@ export function withSelection() {
                 isPaginatedContentLoading: computed(
                     () =>
                         selectedTypeContentLoading() ||
-                        watchedTitlesAwaited(store) ||
                         (store.selectedContentType() === 'vod' &&
                             store.watchStateFilter() !== null &&
                             store.positionsLoadState() === 'loading')
@@ -352,7 +350,7 @@ export function withSelection() {
                  * Get categories for the currently selected content type
                  */
                 getCategoriesBySelectedType: computed(() =>
-                    categoriesOfType(parent, store.selectedContentType())
+                    shown.categories(store.selectedContentType())
                 ),
             };
         }),

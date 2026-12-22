@@ -1,0 +1,170 @@
+// The controls of the fiches' player on a phone, adapted to the finger
+// (T-TEL-LECTEUR; Hugo, 7 Dec 2026 at 21:10, #2184: « termine aussi toute la
+// maquette du téléphone »; the mock-up `notes/maquettes-appareils/maquettes/
+// lecteur.html`). Loaded after `player-controls.component.scss`.
+//
+// Only inside the phone's two queries — upright, the shell's
+// `TOUCH_PHONE_MEDIA`; turned, its `max-height: 499px` twin — and only under
+// the inline player's phone class (`.player-shell--phone`): the other players
+// of the phone, the tablet (neither query) and the PC keep their controls.
+// `:host-context()` adds a class and an attribute to each selector, so these
+// rules outweigh the compact dock's (`@container player-controls
+// (max-width: 719px)`, which a phone held upright also matches).
+
+$phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
+$phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+
+@media #{$phone-upright}, #{$phone-turned} {
+    // Every icon button at 44 px, the dock's and the corner's (ⓘ): the
+    // finger's floor (lecteur.html:44-46, :102); the compact dock drew 32.
+    :host-context(.player-shell--phone)
+        .player-controls__bar
+        button[mat-icon-button],
+    :host-context(.player-shell--phone)
+        .player-controls__corner
+        button[mat-icon-button] {
+        width: 44px;
+        height: 44px;
+        padding: 10px;
+        border-radius: 12px;
+        --mat-icon-button-state-layer-size: 44px;
+        --mat-icon-button-container-shape: 12px;
+        --mat-icon-button-icon-size: 24px;
+    }
+
+    :host-context(.player-shell--phone)
+        .player-controls__bar
+        button[mat-icon-button]
+        mat-icon,
+    :host-context(.player-shell--phone)
+        .player-controls__corner
+        button[mat-icon-button]
+        mat-icon {
+        width: 24px;
+        height: 24px;
+        font-size: 24px;
+    }
+
+    // The corner's buttons 4 px apart (lecteur.html:99).
+    :host-context(.player-shell--phone) .player-controls__corner {
+        gap: 4px;
+    }
+
+    // Play: the PC's blue round, its ring and its glow (lecteur.html:132).
+    :host-context(.player-shell--phone) .player-controls__play {
+        width: 56px;
+        height: 56px;
+        margin: 0 6px;
+        box-shadow:
+            0 0 0 6px rgba(79, 142, 255, 0.18),
+            0 6px 20px rgba(79, 142, 255, 0.35);
+    }
+
+    :host-context(.player-shell--phone) .player-controls__play mat-icon {
+        width: 30px;
+        height: 30px;
+        font-size: 30px;
+    }
+}
+
+// Upright: at 44 px the PC's row does not fit 390 px, so the transport
+// (−10, play, +10, and the episodes' ⏮ ⏭) moves to the middle of the screen;
+// the row keeps the sound on the left and the actions on the right
+// (lecteur.html:234-247).
+@media #{$phone-upright} {
+    :host-context(.player-shell--phone) .player-controls__corner {
+        top: 8px;
+        right: 14px;
+    }
+
+    :host-context(.player-shell--phone) .player-controls__row {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    :host-context(.player-shell--phone) .player-controls__actions {
+        grid-column: 3;
+    }
+
+    // The dock is its containing block; `cqh` is the controls' box, the
+    // whole screen. The compact dock's bottom edge sits 10 px above the
+    // screen's, so the transport's middle lands on the screen's.
+    :host-context(.player-shell--phone) .player-controls__transport {
+        position: absolute;
+        bottom: calc(50cqh - 10px);
+        left: 50%;
+        width: max-content;
+        gap: 14px;
+        transform: translate(-50%, 50%);
+    }
+
+    :host-context(.player-shell--phone)
+        .player-controls__transport
+        button[mat-icon-button]
+        mat-icon {
+        filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+    }
+
+    :host-context(.player-shell--phone) .player-controls__play {
+        width: 64px;
+        height: 64px;
+    }
+
+    :host-context(.player-shell--phone) .player-controls__play mat-icon {
+        width: 34px;
+        height: 34px;
+        font-size: 34px;
+    }
+}
+
+// Turned: the PC's row as it is (lecteur.html:215-232), its corner 16 px
+// from the top and 20 px from the right. After the upright block: a small
+// phone matching both queries keeps the PC's row.
+@media #{$phone-turned} {
+    :host-context(.player-shell--phone) .player-controls__corner {
+        top: 16px;
+        right: 20px;
+    }
+
+    :host-context(.player-shell--phone) .player-controls__row {
+        grid-template-columns: minmax(min-content, 1fr) auto minmax(
+                min-content,
+                1fr
+            );
+    }
+
+    :host-context(.player-shell--phone) .player-controls__actions {
+        grid-column: auto;
+    }
+
+    :host-context(.player-shell--phone) .player-controls__transport {
+        position: static;
+        width: auto;
+        gap: 8px;
+        transform: none;
+    }
+
+    :host-context(.player-shell--phone) .player-controls__play {
+        width: 56px;
+        height: 56px;
+    }
+
+    :host-context(.player-shell--phone) .player-controls__play mat-icon {
+        width: 30px;
+        height: 30px;
+        font-size: 30px;
+    }
+
+    // The subtitle and speed chips, shown from 844 px wide
+    // (`ControlsLayout.chips`): the finger's 44 px and 12 px aside
+    // (lecteur.html:149, `--b`). The cap keeps the widest row, an episode's,
+    // on the screen: its 720 px besides the subtitle chip
+    // (PHONE_TURNED_CHIPS_MIN_WIDTH) leave 124 px at 844, which hold
+    // « Désactivés » whole; the mock-up's 150 px from 870 px. Border-box: the
+    // PC's `max-width` leaves its padding out (no Tailwind preflight).
+    :host-context(.player-shell--phone) .player-controls__chip {
+        box-sizing: border-box;
+        height: 44px;
+        max-width: min(150px, calc(100cqw - 720px));
+        padding: 0 12px;
+    }
+}

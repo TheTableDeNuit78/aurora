@@ -88,6 +88,17 @@
     }
 }
 
+// A phone held upright: its cards (`lib-dashboard-hero-phone`) carry their
+// own frames, ground and height. The section only holds them, under the bar,
+// edge to edge (the gutters stay cancelled), 26px above the first rail.
+.hero--phone {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    margin-top: 0;
+    background: none;
+}
+
 @keyframes hero-fade-up {
     from {
         opacity: 0;

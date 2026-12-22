@@ -34,8 +34,14 @@ export interface KeyboardShortcutDisplayChord {
 
 export interface KeyboardShortcutDisplayKey {
     id: string;
+    /** The keycap as written when no translation is loaded (« Enter »). */
     label: string;
+    /** The name read aloud when no translation is loaded. */
     ariaLabel: string;
+    /** The keycap's translated name (« Entrée »), when it has one. */
+    labelKey?: string;
+    /** The translated name read aloud (« Flèche gauche »). */
+    ariaLabelKey?: string;
     isModifier: boolean;
 }
 
@@ -66,6 +72,45 @@ const KEY_ARIA_LABELS = new Map<string, string>([
     ['ArrowDown', 'Down arrow'],
     ['Escape', 'Escape'],
     ['[', 'Left bracket'],
+]);
+
+/**
+ * 3R-AIDE-TOUCHES-FR (8 Dec 2026): the help wrote « Enter » and read the
+ * keys aloud in English in a French app, while « Tes touches » already said
+ * « Entrée » (WORKSPACE.SHORTCUTS.KEY_NAMES). The help names its keys with
+ * the same translations; the glyphs (← → ↑ ↓ ⌫ + −) stay as they are.
+ */
+const KEY_NAMES = 'WORKSPACE.SHORTCUTS.KEY_NAMES.';
+const KEY_SPOKEN = 'WORKSPACE.SHORTCUTS.KEY_SPOKEN.';
+const NAMED_KEYS = new Map<string, string>([
+    ['Space', `${KEY_NAMES}SPACE`],
+    ['Enter', `${KEY_NAMES}ENTER`],
+    ['Delete', `${KEY_NAMES}DELETE`],
+    ['Insert', `${KEY_NAMES}INSERT`],
+    ['Home', `${KEY_NAMES}HOME`],
+    ['End', `${KEY_NAMES}END`],
+    ['PageUp', `${KEY_NAMES}PAGE_UP`],
+    ['PageDown', `${KEY_NAMES}PAGE_DOWN`],
+]);
+
+const KEY_LABEL_KEYS = new Map<string, string>([
+    ...NAMED_KEYS,
+    ['Escape', `${KEY_NAMES}ESCAPE`],
+]);
+
+const KEY_ARIA_LABEL_KEYS = new Map<string, string>([
+    ...NAMED_KEYS,
+    ['Backspace', `${KEY_NAMES}BACKSPACE`],
+    ['Cmd', `${KEY_SPOKEN}COMMAND`],
+    ['Ctrl', `${KEY_SPOKEN}CONTROL`],
+    ['Escape', `${KEY_SPOKEN}ESCAPE`],
+    ['ArrowLeft', `${KEY_SPOKEN}ARROW_LEFT`],
+    ['ArrowRight', `${KEY_SPOKEN}ARROW_RIGHT`],
+    ['ArrowUp', `${KEY_SPOKEN}ARROW_UP`],
+    ['ArrowDown', `${KEY_SPOKEN}ARROW_DOWN`],
+    ['[', `${KEY_SPOKEN}LEFT_BRACKET`],
+    ['Plus', `${KEY_SPOKEN}PLUS`],
+    ['Minus', `${KEY_SPOKEN}MINUS`],
 ]);
 
 const MODIFIER_KEYS = new Set(['Cmd', 'Ctrl', 'Alt', 'Shift']);
@@ -192,12 +237,18 @@ function resolveShortcutChord(
                 (shortcutKey) => KEY_ARIA_LABELS.get(shortcutKey) ?? shortcutKey
             )
             .join(' + '),
-        keys: keys.map((shortcutKey) => ({
-            id: shortcutKey.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-            label: KEY_LABELS.get(shortcutKey) ?? shortcutKey,
-            ariaLabel: KEY_ARIA_LABELS.get(shortcutKey) ?? shortcutKey,
-            isModifier: MODIFIER_KEYS.has(shortcutKey),
-        })),
+        keys: keys.map((shortcutKey) => {
+            const labelKey = KEY_LABEL_KEYS.get(shortcutKey);
+            const ariaLabelKey = KEY_ARIA_LABEL_KEYS.get(shortcutKey);
+            return {
+                id: shortcutKey.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+                label: KEY_LABELS.get(shortcutKey) ?? shortcutKey,
+                ariaLabel: KEY_ARIA_LABELS.get(shortcutKey) ?? shortcutKey,
+                ...(labelKey ? { labelKey } : {}),
+                ...(ariaLabelKey ? { ariaLabelKey } : {}),
+                isModifier: MODIFIER_KEYS.has(shortcutKey),
+            };
+        }),
     };
 }
 

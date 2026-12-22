@@ -48,6 +48,15 @@ import {
     XtreamContentLoadStateByType,
 } from '../../xtream-state';
 import { readChannelNamesAhead } from '../../streaming-platforms.util';
+import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
+import { readWithOneRetry } from './xtream-read-with-one-retry';
+
+/** The log line of a failed `reloadCachedContent` read, per type. */
+const STREAM_RELOAD_ERRORS: Record<ContentType, string> = {
+    live: 'Error reloading live streams',
+    vod: 'Error reloading VOD streams',
+    series: 'Error reloading series',
+};
 
 const cancelledPlaylistInitializationLockKey = (playlistId: string): string =>
     `xtream-init-cancelled:${playlistId}`;
@@ -497,7 +506,13 @@ export function withContent() {
                 const playlist = storeAny.currentPlaylist?.();
                 const playlistId = storeAny.playlistId?.();
 
-                if (!playlist || !playlistId) {
+                // An account being deleted fetches and imports nothing more:
+                // its catalog is about to go (3B-SUPPR-COMPTE-BLOQUE).
+                if (
+                    !playlist ||
+                    !playlistId ||
+                    sourceActivity.isLeaving(playlistId)
+                ) {
                     return null;
                 }
 
@@ -1458,6 +1473,7 @@ export function withContent() {
                         // below; a failed one loses nothing that is not
                         // already stored, so it is logged, not thrown.
                         const statusRewrites: Promise<void>[] = [];
+                        const freshTypes: ContentType[] = [];
                         for (const type of importTypes) {
                             throwIfImportCancelled(options?.importSessionId);
                             if (!isEnabled(type)) continue;
@@ -1483,6 +1499,7 @@ export function withContent() {
                                 );
                             } else {
                                 await rewrite;
+                                freshTypes.push(type);
                             }
                             options?.completedTypes?.add(type);
                             const phase =
@@ -1534,6 +1551,51 @@ export function withContent() {
                             updateContentTypeLoadState(type, 'ready');
                         }
                         await Promise.all(statusRewrites);
+                        // 3R-COMPTE-RAJOUTE-AFFICHAGE: a fresh import read its
+                        // categories before its titles; a type whose titles
+                        // name « Aussi en français » has them read again.
+                        for (const type of freshTypes) {
+                            const vod = type === 'vod';
+                            if (
+                                reloadAfterInitialization ||
+                                !lacksAlsoInFrenchCategory(
+                                    type,
+                                    vod
+                                        ? store.vodCategories()
+                                        : store.serialCategories(),
+                                    vod
+                                        ? store.vodStreams()
+                                        : store.serialStreams()
+                                )
+                            )
+                                continue;
+                            const categories = await dataSource
+                                .getCategories(
+                                    ctx.playlistId,
+                                    ctx.credentials,
+                                    type
+                                )
+                                .catch((error: unknown) => {
+                                    logger.warn(
+                                        'Could not read the categories again',
+                                        error
+                                    );
+                                    return null;
+                                });
+                            throwIfImportCancelled(options?.importSessionId);
+                            if (
+                                categories &&
+                                !reloadAfterInitialization &&
+                                getPortalStore().playlistId?.() ===
+                                    ctx.playlistId
+                            )
+                                patchState(
+                                    store,
+                                    vod
+                                        ? { vodCategories: categories }
+                                        : { serialCategories: categories }
+                                );
+                        }
                         patchState(store, { isLoadingContent: false });
                     } catch (error) {
                         if (!isDbAbortError(error)) {
@@ -1741,12 +1803,16 @@ export function withContent() {
                 },
 
                 /**
-                 * Reload categories from database (after visibility changes)
-                 */
-                /**
-                 * @param shouldPublish answered right before each state
-                 * patch; false drops the read (the caller moved on while it
-                 * was in flight).
+                 * Reload categories from database (visibility, "French only",
+                 * daily refresh). A failed read keeps the lists on screen (once
+                 * a type is ready, only another reload reads its categories),
+                 * never rejects the promise, and is tried once more after
+                 * RELOAD_RETRY_MS unless the account changed, is being
+                 * deleted or the caller moved on (3R-RELECTURE-RATEE-VIDE-CATEGORIES).
+                 * During the first load: returns, reloads once a load succeeds.
+                 * @param shouldPublishArg asked after a failed read, before the
+                 * second one and before the state patch; false drops the read
+                 * (the caller moved on while it was in flight).
                  */
                 async reloadCategories(
                     shouldPublishArg: () => boolean = () => true
@@ -1766,50 +1832,57 @@ export function withContent() {
                         shouldPublishArg
                     );
 
-                    try {
-                        const [live, vod, series] = await Promise.all([
-                            dataSource.getCategories(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                'live'
-                            ),
-                            dataSource.getCategories(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                'vod'
-                            ),
-                            dataSource.getCategories(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                'series'
-                            ),
-                        ]);
-
-                        if (!shouldPublish()) return;
-                        patchState(store, {
-                            liveCategories: live,
-                            vodCategories: vod,
-                            vodCategoriesPlaylistId: ctx.playlistId,
-                            serialCategories: series,
-                        });
-                    } catch (error) {
-                        // The lists on screen may no longer match the
-                        // database; they are rebuilt by the next category
-                        // load.
-                        logger.error('Error reloading categories', error);
-                        if (!shouldPublish()) return;
-                        patchState(store, {
-                            liveCategories: [],
-                            vodCategories: [],
-                            serialCategories: [],
-                        });
-                    }
+                    const lists = await readWithOneRetry(
+                        () =>
+                            Promise.all([
+                                dataSource.getCategories(
+                                    ctx.playlistId,
+                                    ctx.credentials,
+                                    'live'
+                                ),
+                                dataSource.getCategories(
+                                    ctx.playlistId,
+                                    ctx.credentials,
+                                    'vod'
+                                ),
+                                dataSource.getCategories(
+                                    ctx.playlistId,
+                                    ctx.credentials,
+                                    'series'
+                                ),
+                            ]),
+                        () =>
+                            shouldPublish() &&
+                            getCredentialsFromStore() !== null,
+                        (error) =>
+                            logger.error('Error reloading categories', error)
+                    );
+                    if (!lists || !shouldPublish()) return;
+                    const [live, vod, series] = lists;
+                    patchState(store, {
+                        liveCategories: live,
+                        vodCategories: vod,
+                        vodCategoriesPlaylistId: ctx.playlistId,
+                        serialCategories: series,
+                    });
                 },
 
                 /**
-                 * Re-reads the already imported streams from the data source
-                 * cache without touching the import bookkeeping. Used by the
-                 * reload deferred past the initial hydration.
+                 * Re-reads the already imported streams of each `ready` type
+                 * from the data source cache without touching the import
+                 * bookkeeping. Used by the reload deferred past the initial
+                 * hydration, the daily refresh, "French only", the Firebase
+                 * restore and the web catalog update. A failed read keeps the
+                 * type's rows on screen and its `ready` state, never rejects
+                 * the promise, and is tried once more after
+                 * RELOAD_RETRY_MS unless the account changed, is
+                 * being deleted, the type left `ready` or the caller moved on
+                 * (3R-RELECTURE-RATEE-VIDE-LISTES). An account being deleted
+                 * stops the whole reload; a type no longer `ready` is skipped.
+                 * @param shouldPublishArg asked after a failed read, before
+                 * the second one and after each read; false drops that read
+                 * and the types after it (the caller moved on while it was in
+                 * flight).
                  */
                 async reloadCachedContent(
                     shouldPublishArg: () => boolean = () => true
@@ -1829,73 +1902,53 @@ export function withContent() {
                         ctx.playlistId,
                         shouldPublishArg
                     );
-                    const loadStates = store.contentLoadStateByType();
-                    // Each type on its own: one failing read must neither
-                    // skip the remaining types nor keep its own stale rows. A
-                    // failed type is emptied and set back to `idle`, so the
-                    // next visit loads it again instead of showing a gap.
-                    const failed: ContentType[] = [];
-                    if (loadStates.live === 'ready') {
-                        try {
-                            const live = (await dataSource.getContent(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                'live'
-                            )) as XtreamLiveStream[];
-                            if (!shouldPublish()) return;
+                    // Each type on its own, in turn, read once more after a
+                    // failure (readWithOneRetry): a failing read neither skips
+                    // the remaining types nor empties its own; a type whose
+                    // two reads fail keeps its rows and stays `ready`. Its
+                    // state is read live: sent back to loading meanwhile (the
+                    // account reopened, retried or hydrated again), it is left
+                    // to that load.
+                    const isReady = (type: ContentType): boolean =>
+                        store.contentLoadStateByType()[type] === 'ready';
+                    for (const type of importTypes) {
+                        if (!isReady(type)) continue;
+                        const rows = await readWithOneRetry(
+                            () =>
+                                dataSource.getContent(
+                                    ctx.playlistId,
+                                    ctx.credentials,
+                                    toStreamType(type)
+                                ),
+                            () =>
+                                shouldPublish() &&
+                                getCredentialsFromStore() !== null &&
+                                isReady(type),
+                            (error) =>
+                                logger.error(STREAM_RELOAD_ERRORS[type], error)
+                        );
+                        // Moved on, or account leaving: drop this read, stop.
+                        if (
+                            !shouldPublish() ||
+                            getCredentialsFromStore() === null
+                        )
+                            return;
+                        if (!rows || !isReady(type)) continue;
+                        if (type === 'live') {
+                            const live = rows as XtreamLiveStream[];
                             patchState(store, { liveStreams: live });
                             readChannelNamesAhead(live);
-                        } catch (error) {
-                            logger.error('Error reloading live streams', error);
-                            if (!shouldPublish()) return;
-                            patchState(store, { liveStreams: [] });
-                            failed.push('live');
-                        }
-                    }
-                    if (loadStates.vod === 'ready') {
-                        try {
-                            const vod = (await dataSource.getContent(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                'movie'
-                            )) as XtreamVodStream[];
-                            if (!shouldPublish()) return;
+                        } else if (type === 'vod') {
                             patchState(store, {
-                                vodStreams: vod,
+                                vodStreams: rows as XtreamVodStream[],
                                 vodStreamsPlaylistId: ctx.playlistId,
                             });
-                        } catch (error) {
-                            logger.error('Error reloading VOD streams', error);
-                            if (!shouldPublish()) return;
-                            patchState(store, { vodStreams: [] });
-                            failed.push('vod');
-                        }
-                    }
-                    if (loadStates.series === 'ready') {
-                        try {
-                            const series = (await dataSource.getContent(
-                                ctx.playlistId,
-                                ctx.credentials,
-                                'series'
-                            )) as XtreamSerieItem[];
-                            if (!shouldPublish()) return;
+                        } else {
                             patchState(store, {
-                                serialStreams: series,
+                                serialStreams: rows as XtreamSerieItem[],
                                 serialStreamsPlaylistId: ctx.playlistId,
                             });
-                        } catch (error) {
-                            logger.error('Error reloading series', error);
-                            if (!shouldPublish()) return;
-                            patchState(store, { serialStreams: [] });
-                            failed.push('series');
                         }
-                    }
-                    if (failed.length > 0 && shouldPublish()) {
-                        const next = { ...store.contentLoadStateByType() };
-                        for (const type of failed) {
-                            next[type] = 'idle';
-                        }
-                        patchState(store, { contentLoadStateByType: next });
                     }
                 },
 

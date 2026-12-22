@@ -5,7 +5,6 @@ import {
     StartupWindowMode,
     Theme,
     ThemePreset,
-    VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 
 /** Where an unknown or unavailable section param leads. */
@@ -51,11 +50,6 @@ export interface CoverSizeOption {
 export interface EpgViewModeOption {
     value: EpgViewMode;
     icon: string;
-    labelKey: string;
-}
-
-export interface SettingsPlayerOption {
-    id: VideoPlayer;
     labelKey: string;
 }
 

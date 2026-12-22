@@ -7,6 +7,7 @@ import { activityLocalOperation } from '../database/operations/activity-local.op
 import { getWorkerSqlite } from './database.worker-connection';
 import type {
     ElectronBridgeFavoriteReorderUpdate,
+    HeardFrenchEntry,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
@@ -18,7 +19,10 @@ import {
     getWorkerDatabase,
 } from './database.worker-connection';
 import { parentPort, workerData } from 'worker_threads';
-import { setFrenchContentOnlyFilter } from '../database/content-language-filter';
+import {
+    reloadHeardFrenchOnNextRead,
+    setFrenchContentOnlyFilter,
+} from '../database/content-language-filter';
 import type {
     ContentMetadataPatch,
     VodSourcePin,
@@ -62,6 +66,10 @@ import {
     saveContent,
     searchContent,
 } from '../database/operations/content.operations';
+import {
+    getPhoneCatalogCategories,
+    getPhoneCatalogContent,
+} from '../database/operations/phone-catalog.operations';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
 import {
@@ -94,7 +102,11 @@ import {
     upsertAppPlaylists,
 } from '../database/operations/playlist.operations';
 import { setPlaylistServerTimezone } from '../database/operations/playlist-server-timezone.operations';
-import { getFrenchAudioCandidates } from '../database/operations/french-audio-candidates.operations';
+import {
+    getFrenchAudioCandidates,
+    withHeardFrenchTakenBack,
+    writeFrenchAudioVerdicts,
+} from '../database/operations/french-audio-candidates.operations';
 import {
     accountsNeedingSeriesBackdrops,
     fillSeriesBackdrops,
@@ -133,6 +145,13 @@ import {
     readFrenchNamesOnce,
     setTmdbCardTitles,
 } from '../database/operations/tmdb-card-titles.operations';
+import {
+    getTmdbCardProviderPosters,
+    getTmdbCardTitlesOfMatch,
+    getTmdbCardTitlesUnnamed,
+} from '../database/operations/tmdb-card-title-copies.operations';
+import { getTmdbCardSheetSource } from '../database/operations/tmdb-card-sheet-source.operations';
+import { createPlaceholderPlaylistCleanup } from '../database/operations/placeholder-playlists';
 import type {
     TmdbCardTitleCandidate,
     TmdbCardTitleVerdict,
@@ -234,6 +253,7 @@ type OperationController = {
 
 const activeOperations = new Map<string, ActiveOperationState>();
 const activePerformanceCaptures = new Set<WorkerPerformanceCapture>();
+const placeholderPlaylists = createPlaceholderPlaylistCleanup();
 
 if (!parentPort) {
     throw new Error('Database worker must be started with a parent port');
@@ -464,6 +484,9 @@ async function executeRequest(
     const db = await getWorkerDatabase();
     // C144 a: the searches' French names, read once before any search needs them.
     readFrenchNamesOnce(db);
+    // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
+    // position save made, hidden before any list is read, then deleted.
+    placeholderPlaylists.scanOnce(db, getWorkerSqlite);
 
     switch (message.operation) {
         case 'DB_HISTORY_LOCAL':
@@ -494,7 +517,16 @@ async function executeRequest(
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movies' | 'series';
+                /** The phone's catalog: every row, each marked `fr`. */
+                languageMarks?: boolean;
             };
+            if (payload.languageMarks === true) {
+                return getPhoneCatalogCategories(
+                    db,
+                    payload.playlistId,
+                    payload.type
+                );
+            }
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
             return getCategories(
@@ -571,7 +603,16 @@ async function executeRequest(
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movie' | 'series';
+                /** The phone's catalog: every row, each marked `fr`. */
+                languageMarks?: boolean;
             };
+            if (payload.languageMarks === true) {
+                return getPhoneCatalogContent(
+                    db,
+                    payload.playlistId,
+                    payload.type
+                );
+            }
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
             return getContent(
@@ -771,19 +812,24 @@ async function executeRequest(
             );
         }
 
+        // C335 c: each account write below may take back the titles a
+        // deleted account of the same provider left (SQLite triggers).
         case 'DB_CREATE_PLAYLIST': {
-            return createPlaylist(
+            return withHeardFrenchTakenBack(
                 db,
-                message.payload as {
-                    id: string;
-                    name: string;
-                    serverUrl?: string;
-                    username?: string;
-                    password?: string;
-                    macAddress?: string;
-                    url?: string;
-                    type: string;
-                }
+                createPlaylist(
+                    db,
+                    message.payload as {
+                        id: string;
+                        name: string;
+                        serverUrl?: string;
+                        username?: string;
+                        password?: string;
+                        macAddress?: string;
+                        url?: string;
+                        type: string;
+                    }
+                )
             );
         }
 
@@ -807,10 +853,13 @@ async function executeRequest(
                               ),
                       }
                     : undefined;
-            return upsertAppPlaylist(
+            return withHeardFrenchTakenBack(
                 db,
-                message.payload as Record<string, unknown>,
-                capturePhase
+                upsertAppPlaylist(
+                    db,
+                    message.payload as Record<string, unknown>,
+                    capturePhase
+                )
             );
         }
 
@@ -819,24 +868,30 @@ async function executeRequest(
                 playlists: Record<string, unknown>[];
                 key?: string;
             };
-            return migrateAppPlaylists(db, payload.playlists, payload.key);
+            return withHeardFrenchTakenBack(
+                db,
+                migrateAppPlaylists(db, payload.playlists, payload.key)
+            );
         }
 
         case 'DB_UPSERT_APP_PLAYLISTS': {
-            return upsertAppPlaylists(
+            return withHeardFrenchTakenBack(
                 db,
-                message.payload as Record<string, unknown>[]
+                upsertAppPlaylists(
+                    db,
+                    message.payload as Record<string, unknown>[]
+                )
             );
         }
 
         case 'DB_GET_APP_PLAYLISTS':
-            return getAppPlaylists(db);
+            return placeholderPlaylists.visible(await getAppPlaylists(db));
 
         case 'DB_GET_STANDALONE_SOURCES':
             return readStandaloneSources(Database);
 
         case 'DB_GET_APP_PLAYLIST_METAS':
-            return getAppPlaylistMetas(db);
+            return placeholderPlaylists.visible(await getAppPlaylistMetas(db));
 
         case 'DB_GET_APP_PLAYLIST': {
             const payload = message.payload as { playlistId: string };
@@ -901,7 +956,10 @@ async function executeRequest(
                     lastUpdated?: string;
                 };
             };
-            return updatePlaylist(db, payload.playlistId, payload.updates);
+            return withHeardFrenchTakenBack(
+                db,
+                updatePlaylist(db, payload.playlistId, payload.updates)
+            );
         }
 
         case 'DB_DELETE_PLAYLIST': {
@@ -950,10 +1008,26 @@ async function executeRequest(
         }
 
         // The main process's listening only (C142 a): no renderer channel.
-        case 'DB_FRENCH_AUDIO_CANDIDATES': {
-            const payload = message.payload as { now: number };
-            return getFrenchAudioCandidates(db, payload.now);
+        case 'DB_FRENCH_AUDIO_CANDIDATES':
+            return getFrenchAudioCandidates(db);
+
+        // Its batches of verdicts, one row per title (3R-ECOUTE-TOUT).
+        case 'DB_WRITE_HEARD_FRENCH': {
+            const payload = message.payload as {
+                playlistId: string;
+                entries: [string, HeardFrenchEntry][];
+            };
+            return writeFrenchAudioVerdicts(
+                db,
+                payload.playlistId,
+                payload.entries
+            );
         }
+
+        // A Firebase read-back wrote titles heard: read again (3R-ECOUTE-TOUT).
+        case 'DB_RELOAD_HEARD_FRENCH':
+            reloadHeardFrenchOnNextRead();
+            return true;
 
         // The main process's fill of the series list backdrops (C158 a).
         case 'DB_SERIES_BACKDROP_FILL_ACCOUNTS':
@@ -1066,6 +1140,47 @@ async function executeRequest(
                 titles: TmdbCardTitleCandidate[];
             };
             return getTmdbCardPosters(db, payload.language, payload.titles);
+        }
+
+        // C204 d: the shown copies TMDB left without a name, for a choice saved.
+        case 'DB_GET_TMDB_CARD_TITLES_UNNAMED': {
+            const payload = message.payload as {
+                language: string;
+                type: TmdbCardTitleCandidate['type'];
+            };
+            return getTmdbCardTitlesUnnamed(db, payload.language, payload.type);
+        }
+
+        // C419 A: the unnamed copies of one TMDB match, for a sheet's name.
+        case 'DB_GET_TMDB_CARD_TITLES_OF_MATCH': {
+            const payload = message.payload as {
+                language: string;
+                type: TmdbCardTitleCandidate['type'];
+                tmdbId: number;
+            };
+            return getTmdbCardTitlesOfMatch(
+                db,
+                payload.language,
+                payload.type,
+                payload.tmdbId
+            );
+        }
+
+        // C204 d: the provider's TMDB posters of the titles « Automatique »
+        // follows, so namesakes are parted as the pass parts them.
+        case 'DB_GET_TMDB_CARD_PROVIDER_POSTERS': {
+            const payload = message.payload as {
+                type: TmdbCardTitleCandidate['type'];
+                titles: string[];
+            };
+            return getTmdbCardProviderPosters(db, payload.type, payload.titles);
+        }
+
+        // C204 c: where the provider's sheet of a shown film is read (its
+        // account, its number), for the main process, which reads the sheet.
+        case 'DB_GET_TMDB_CARD_PROVIDER_SHEET': {
+            const payload = message.payload as { title: string };
+            return getTmdbCardSheetSource(db, payload.title);
         }
 
         case 'DB_MATCH_TITLES': {

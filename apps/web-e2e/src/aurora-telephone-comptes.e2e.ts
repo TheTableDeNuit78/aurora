@@ -1,0 +1,166 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { configureMockProviderBackend } from './provider-target-route';
+import { importFini } from './telephone-import.fixture';
+import {
+    addXtreamPortal,
+    interceptXtreamRequests,
+    MOCK_SERVER,
+} from './xtream-series-playback.fixture';
+
+/**
+ * Comptes au téléphone tenu debout, comme sa maquette
+ * (`notes/maquettes-appareils/maquettes/comptes.html` ; Hugo, 7 déc. 2026 à
+ * 19:53, #2170 : « fait les autres ecrans de telephone » ; 21:10, #2184 :
+ * « termine aussi toute la maquette du téléphone ») — ce que la note du
+ * codeur (T-TEL-COMPTES § 9) demande de mesurer : le compte dans une carte à
+ * 16 px des bords, ses chiffres deux par ligne puis le Catalogue sur toute la
+ * largeur, rien qui déborde, même à 360 px ; tourné, la page du PC revient ;
+ * le PC ne change pas.
+ *
+ * Ici, le téléphone d'essai garde ses comptes dans le navigateur (le faux
+ * fournisseur dit `storage: 'none'`, `provider-target-route.ts`) : les quatre
+ * boutons restent, sans note ni ligne « Les comptes de ton PC. ». Le cas
+ * « à travers le PC » (boutons cachés, la note au cadenas) est prouvé par
+ * `account-poster-phone.spec.ts` (le faux stockage `server`).
+ *
+ * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium --grep @telephone`.
+ */
+
+const LANGUE = 'iptvnator:preferred-language';
+const COMPTE = { username: 'marketing', password: 'marketing' };
+const TELEPHONE = { width: 390, height: 844 };
+
+async function boite(locator: Locator) {
+    const b = await locator.boundingBox();
+    if (!b) throw new Error('élément sans boîte');
+    return b;
+}
+
+async function style(locator: Locator, nom: string): Promise<string> {
+    return locator.evaluate(
+        (e, nom) => getComputedStyle(e).getPropertyValue(nom),
+        nom
+    );
+}
+
+async function sansDebordement(page: Page, largeur: number): Promise<void> {
+    const large = await page.evaluate(
+        () => document.scrollingElement?.scrollWidth ?? 0
+    );
+    expect(large).toBeLessThanOrEqual(largeur);
+}
+
+/** Le compte ajouté, l'import fini, l'app en français, la page Comptes. */
+async function preparer(page: Page): Promise<void> {
+    await addXtreamPortal(page, COMPTE);
+    await importFini(page);
+    await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
+    await page.goto('/workspace/sources');
+    await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+}
+
+/** La carte, ses chiffres et ses bords, à la largeur donnée. */
+async function mesurerCarte(page: Page, largeur: number): Promise<void> {
+    const poster = page.locator('app-account-poster').first();
+    const carte = page.getByTestId('account-phone-card');
+    await expect(carte).toBeVisible({ timeout: 30_000 });
+    const p = await boite(poster);
+    const c = await boite(carte);
+    expect(Math.round(c.x - p.x)).toBe(16);
+    expect(Math.round(p.x + p.width - (c.x + c.width))).toBe(16);
+    expect(await style(carte, 'border-top-left-radius')).toBe('22px');
+    expect(await style(carte, 'padding-left')).toBe('16px');
+    expect(await style(carte, 'border-top-width')).toBe('1px');
+
+    // Connexions et Serveur côte à côte, de même largeur ; le Catalogue
+    // dessous, sur toute la largeur intérieure de la carte.
+    const connexions = await boite(carte.getByTestId('account-connections'));
+    const serveur = await boite(carte.getByTestId('account-server'));
+    const catalogue = await boite(carte.getByTestId('account-catalogue'));
+    const interieur = c.width - 2 - 32;
+    expect(Math.abs(connexions.y - serveur.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(connexions.width - serveur.width)).toBeLessThanOrEqual(1);
+    expect(
+        Math.abs(connexions.width - (interieur - 8) / 2)
+    ).toBeLessThanOrEqual(1);
+    expect(catalogue.y).toBeGreaterThanOrEqual(
+        connexions.y + connexions.height + 8 - 1
+    );
+    expect(Math.abs(catalogue.width - interieur)).toBeLessThanOrEqual(1);
+
+    // Chaque enfant de la carte reste dans sa marge de 16 px.
+    const droites = await carte.evaluate((e) =>
+        Array.from(e.children).map((x) => x.getBoundingClientRect().right)
+    );
+    for (const droite of droites) {
+        expect(droite).toBeLessThanOrEqual(c.x + c.width - 16 + 1);
+    }
+    await sansDebordement(page, largeur);
+}
+
+test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
+
+test.beforeEach(async ({ page, request }) => {
+    await request.post(
+        `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
+    );
+    await page.route('https://**', (route) => route.abort());
+    await configureMockProviderBackend(page);
+    await page.goto('/');
+    await interceptXtreamRequests(page);
+});
+
+test.describe('@telephone Comptes, téléphone tenu debout', () => {
+    test.skip(
+        ({ browserName }) => browserName !== 'chromium',
+        'Touch-screen emulation (isMobile) targets Chromium'
+    );
+    test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
+
+    test('le compte dans sa carte à 16 px, ses chiffres, rien qui déborde ; sans PC, les quatre boutons', async ({
+        page,
+    }) => {
+        await preparer(page);
+        await mesurerCarte(page, TELEPHONE.width);
+
+        // Sans PC : les boutons restent, ni note ni ligne du haut.
+        await expect(page.getByTestId('account-edit')).toBeVisible();
+        await expect(page.getByTestId('account-delete')).toBeVisible();
+        await expect(page.getByTestId('account-add')).toBeVisible();
+        await expect(page.getByTestId('account-pc-note')).toHaveCount(0);
+        await expect(page.getByTestId('account-pc-summary')).toHaveCount(0);
+
+        // Un téléphone plus étroit : 360 px.
+        await page.setViewportSize({ width: 360, height: 800 });
+        await mesurerCarte(page, 360);
+    });
+
+    test('tourné, la page du PC revient : ni carte, les boutons', async ({
+        page,
+    }) => {
+        await preparer(page);
+        await expect(page.getByTestId('account-phone-card')).toBeVisible({
+            timeout: 30_000,
+        });
+        await page.setViewportSize({ width: 844, height: 390 });
+        await expect(page.getByTestId('account-phone-card')).toHaveCount(0);
+        await expect(page.getByTestId('account-edit')).toBeVisible();
+    });
+});
+
+test.describe('@telephone les Comptes du PC ne changent pas', () => {
+    test.use({ viewport: TELEPHONE });
+
+    test('sans toucher, même étroit : ni carte ni note, les boutons', async ({
+        page,
+    }) => {
+        await preparer(page);
+        await expect(page.getByTestId('account-edit')).toBeVisible({
+            timeout: 30_000,
+        });
+        await expect(page.getByTestId('account-phone-card')).toHaveCount(0);
+        await expect(page.getByTestId('account-pc-note')).toHaveCount(0);
+        await expect(page.getByTestId('account-pc-summary')).toHaveCount(0);
+    });
+});

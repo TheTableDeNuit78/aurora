@@ -20,7 +20,7 @@
     --workspace-back-band: 38px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: var(--workspace-bar-band) minmax(0, 1fr) auto;
+    grid-template-rows: var(--workspace-bar-band) minmax(0, 1fr) auto auto;
     width: 100%;
     height: 100%;
     min-height: 0;
@@ -218,6 +218,14 @@ app-workspace-shell-context-sidebar {
     background: var(--app-content-bg, var(--mat-sys-surface));
 }
 
+// The phone's bottom bar (M0), under the page and the now-playing footer.
+// Off a phone it is not there: its `auto` row takes no room.
+app-workspace-shell-bottom-bar {
+    grid-column: 1;
+    grid-row: 4;
+    min-width: 0;
+}
+
 // The content surface's rounded top-left corner is painted, not clipped.
 //
 // A `border-radius` on the scroller itself clips every composited layer inside
@@ -346,7 +354,7 @@ app-workspace-shell-context-sidebar {
 @media (max-width: 640px) {
     // The bar wraps on phones: its screens, then the header's line.
     .workspace-shell {
-        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr) auto auto;
     }
 
     .workspace-body {

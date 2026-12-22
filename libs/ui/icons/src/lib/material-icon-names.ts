@@ -53,6 +53,7 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
     description: 'file-text',
     desktop_access_disabled: 'monitor-off',
     desktop_windows: 'monitor',
+    devices: 'monitor-smartphone', // the phone's « Connexion au PC » (T-REGLAGES-APPAREILS)
     dialpad: 'grip', // no 3 × 4 keypad
     dns: 'server',
     done: 'check',

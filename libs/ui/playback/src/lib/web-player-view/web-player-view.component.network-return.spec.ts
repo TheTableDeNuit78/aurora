@@ -30,19 +30,11 @@ import { VodSourceRowComponent } from '@iptvnator/ui/components';
 import { of } from 'rxjs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import {
-    StubArtPlayerComponent,
-    StubEmbeddedMpvPlayerComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
-    StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
-
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 /**
  * Idea 37 (CHOISIES.md:173-176): when the network comes back, the player
@@ -60,7 +52,7 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
         get: jest.fn((key: string) =>
             of(
                 key === STORE_KEY.Settings
-                    ? { player: VideoPlayer.VideoJs }
+                    ? { player: VideoPlayer.Html5Player }
                     : undefined
             )
         ),
@@ -112,11 +104,8 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
                         MatIconModule,
                         MatTooltipModule,
                         PlaybackDiagnosticPanelComponent,
-                        StubArtPlayerComponent,
-                        StubEmbeddedMpvPlayerComponent,
                         StubFullscreenChannelPanelComponent,
                         StubHtmlVideoPlayerComponent,
-                        StubVjsPlayerComponent,
                         TranslateModule,
                         VodSourceRowComponent,
                     ],
@@ -138,7 +127,7 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
 
     it('restarts a network failure no server answered, once', async () => {
         await render();
-        vjs().playbackIssue.emit(networkIssue());
+        player().playbackIssue.emit(networkIssue());
         fixture.detectChanges();
 
         await networkReturns();
@@ -154,7 +143,7 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
     // decode failure, and the network coming back left it on its panel.
     it('restarts a stream the cut broke mid-way (mpegts early EOF)', async () => {
         await render();
-        vjs().playbackIssue.emit(cutMidWay());
+        player().playbackIssue.emit(cutMidWay());
         fixture.detectChanges();
 
         await networkReturns();
@@ -166,7 +155,10 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
         'leaves a failure the server answered (HTTP %s) to « Réessayer »',
         async (status) => {
             await render();
-            vjs().playbackIssue.emit({ ...networkIssue(), httpStatus: status });
+            player().playbackIssue.emit({
+                ...networkIssue(),
+                httpStatus: status,
+            });
             fixture.detectChanges();
 
             await networkReturns();
@@ -177,7 +169,7 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
 
     it('leaves a failure that is not the network to its panel', async () => {
         await render();
-        vjs().playbackIssue.emit({
+        player().playbackIssue.emit({
             ...networkIssue(),
             code: PlaybackDiagnosticCode.MediaDecodeError,
         });
@@ -214,7 +206,7 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
 
     it('stops listening once the view is gone', async () => {
         await render();
-        vjs().playbackIssue.emit(networkIssue());
+        player().playbackIssue.emit(networkIssue());
         fixture.detectChanges();
         const retry = jest.spyOn(component, 'retryFailedPlayback');
         fixture.destroy();
@@ -242,13 +234,14 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
         });
     }
 
-    function vjs(): StubVjsPlayerComponent {
-        return fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
-            .componentInstance as StubVjsPlayerComponent;
+    function player(): StubHtmlVideoPlayerComponent {
+        return fixture.debugElement.query(
+            By.directive(StubHtmlVideoPlayerComponent)
+        ).componentInstance as StubHtmlVideoPlayerComponent;
     }
 
     function reloads(): number {
-        return (vjs().options() as { reloadToken?: number }).reloadToken ?? 0;
+        return component.reloadToken();
     }
 });
 
@@ -262,7 +255,7 @@ function cutMidWay(): PlaybackDiagnostic {
         createPlaybackSourceMetadata({
             url: 'https://example.com/live/1001.ts',
             mimeType: 'video/mp2t',
-            player: 'videojs',
+            player: 'html5',
         })
     );
 }
@@ -272,11 +265,11 @@ function cutMidWay(): PlaybackDiagnostic {
 function networkIssue(): PlaybackDiagnostic {
     return {
         code: PlaybackDiagnosticCode.NetworkError,
-        source: PlaybackDiagnosticSource.Vhs,
+        source: PlaybackDiagnosticSource.Hls,
         sourceUrl: 'https://example.com/live.m3u8',
         container: 'm3u8',
         mimeType: 'application/x-mpegURL',
-        player: 'videojs',
+        player: 'html5',
         audioCodecs: [],
         videoCodecs: [],
     };

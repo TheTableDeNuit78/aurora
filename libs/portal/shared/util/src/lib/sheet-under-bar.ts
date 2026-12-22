@@ -30,12 +30,34 @@ export class SheetUnderBarService {
     private readonly images = signal<ReadonlySet<object>>(new Set());
 
     /** True while a sheet that can run under the bar is open, wide enough. */
-    readonly active = computed(() => this.sheets().size > 0);
+    readonly active = computed(() => this.counted(this.sheets()));
     /**
      * True while only a sheet's image is under the bar, its text still below
      * it: the bar can drop its background.
      */
-    readonly imageUnderBar = computed(() => this.images().size > 0);
+    readonly imageUnderBar = computed(() => this.counted(this.images()));
+    /**
+     * T-TEL-MINI-LECTEUR: the owners whose mark has left the page (a sheet
+     * kept aside behind the phone's mini-player), read again on `recheck()`.
+     */
+    private readonly marks = new Map<object, Element>();
+    private readonly aside = signal<ReadonlySet<object>>(new Set());
+
+    /** A sheet left or came back without being destroyed: count again. */
+    recheck(): void {
+        const aside = new Set<object>();
+        this.marks.forEach((mark, owner) => {
+            if (!mark.isConnected) {
+                aside.add(owner);
+            }
+        });
+        this.aside.set(aside);
+    }
+
+    private counted(owners: ReadonlySet<object>): boolean {
+        const aside = this.aside();
+        return Array.from(owners).some((owner) => !aside.has(owner));
+    }
 
     /**
      * Reports `owner`'s sheet while the window is wide enough, and whether
@@ -72,11 +94,16 @@ export class SheetUnderBarService {
         observer.observe(mark);
         wide.addEventListener('change', decide);
         decide();
+        this.marks.set(owner, mark);
         return () => {
             observer.disconnect();
             wide.removeEventListener('change', decide);
             this.sheets.update((set) => toggled(set, owner, false));
             this.images.update((set) => toggled(set, owner, false));
+            if (this.marks.get(owner) === mark) {
+                this.marks.delete(owner);
+                this.aside.update((set) => toggled(set, owner, false));
+            }
         };
     }
 }

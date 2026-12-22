@@ -62,3 +62,15 @@ app-live-list-search {
     font-size: 12px;
     color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
 }
+
+// A phone held upright (the shell's `TOUCH_PHONE_MEDIA`): no sizes — the
+// channels are one column of rows there, whatever the size (`direct.html`
+// has none); grid / list stay (Hugo, 8 Dec 2026 at 01:21 : « on garde grille
+// /liste pour letel » ; 01:33 : « la grandeur des fiches pour le direct quand
+// je change ca ne change pas donc en vrai enleve cette option nan ? » ; 01:38
+// : « les enlever au téléphone »). The PC keeps its four sizes.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .catalog-toolbar__sizes {
+        display: none;
+    }
+}

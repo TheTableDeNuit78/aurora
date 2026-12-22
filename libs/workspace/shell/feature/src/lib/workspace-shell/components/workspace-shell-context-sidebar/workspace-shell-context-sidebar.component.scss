@@ -225,4 +225,28 @@
     .context-panel--showcase {
         padding: 12px 10px 10px 12px;
     }
+
+    // On a phone held upright, Films' and Séries' drawer is their category
+    // page (T-CATEGORIES, `categories-tel.png`): the whole width, on the
+    // page's background, above the bottom bar, which stays usable; it comes
+    // from the right like a page, and its ‹ replaces the drawer's ✕. The
+    // shell sets the class on a phone only (`touchPhone`).
+    :host(.category-page) {
+        width: 100%;
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+        box-shadow: none;
+        background: var(--app-content-bg, var(--mat-sys-surface));
+
+        .context-drawer-header {
+            display: none;
+        }
+
+        .context-panel--showcase {
+            padding: 14px 16px 0;
+        }
+    }
+
+    :host(.category-page:not(.drawer-open)) {
+        transform: translateX(100%);
+    }
 }

@@ -7,6 +7,7 @@ import {
     OnDestroy,
     signal,
     ChangeDetectionStrategy,
+    untracked,
     viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -30,7 +31,7 @@ import {
     SeasonContainerSeriesPlaybackToggleRequest,
     SimilarRailComponent,
     VodMoreMenuComponent,
-    readSavedEpisodeViewMode,
+    openingEpisodeViewMode,
 } from '@iptvnator/ui/components';
 import {
     registerContentMetadataBackfill,
@@ -40,17 +41,17 @@ import {
 import { detailYearLabel } from '@iptvnator/portal/shared/util';
 import {
     buildUpNextRailItems,
+    leaveSheet,
     type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
     type UpNextRailItem,
 } from '@iptvnator/ui/playback';
 import {
     TmdbEnrichedCastMember,
-    XtreamSerieDetails,
     XtreamSerieEpisode,
-    XtreamSerieInfo,
 } from '@iptvnator/shared/interfaces';
 import { createSheetFavoriteTeller } from '../vod-details/sheet-favorite-told';
+import { SheetCategoryLineComponent } from '../sheet-category-line.component';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import {
     SerialDetailsPlaybackService,
@@ -61,11 +62,13 @@ import { SerialDetailsSeasonWatchService } from './serial-details-season-watch.s
 import { SerialDetailsTvCastService } from './serial-details-tv-cast.service';
 import { SerialDetailsSeasonsService } from './serial-details-seasons.service';
 import { SerialDetailsSimilarService } from './serial-details-similar.service';
+import { SerialDetailsCreatorService } from './serial-details-creator.service';
 import { createSerialPlaybackSessionKey } from './serial-playback-session-key';
 import { SerialDetailsHeroPresenter } from './serial-details-hero.presenter';
 import { SerialDetailsMenuService } from './serial-details-menu.service';
 import { SerialDetailsDownloadAdapterService } from './serial-details-download-adapter.service';
 import { probeOpenedSeriesForMutedList } from './serial-details-muted-probe';
+import { ownSeriesSelection } from './serial-own-selection';
 import { providerEpisodes } from '@iptvnator/shared/tmdb';
 
 @Component({
@@ -121,6 +124,7 @@ import { providerEpisodes } from '@iptvnator/shared/tmdb';
         SerialDetailsSeasonWatchService,
         SerialDetailsSeasonsService,
         SerialDetailsSimilarService,
+        SerialDetailsCreatorService,
         SerialDetailsHeroPresenter,
         SerialDetailsMenuService,
         SerialDetailsDownloadAdapterService,
@@ -140,6 +144,7 @@ import { providerEpisodes } from '@iptvnator/shared/tmdb';
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
         SeasonContainerComponent,
+        SheetCategoryLineComponent,
         SimilarRailComponent,
         TranslatePipe,
         VodMoreMenuComponent,
@@ -175,6 +180,8 @@ export class SerialDetailsComponent implements OnDestroy {
                 playlistId,
                 mediaType: 'tv',
                 itemId: String(item.series_id),
+                // C204 d: the list's name, the card's — every copy's choice.
+                title: item.info.name,
             },
             title: item.info.name,
             tmdbId: item.info.tmdb_id,
@@ -197,7 +204,7 @@ export class SerialDetailsComponent implements OnDestroy {
     private readonly routeParams = this.routeState.params;
     readonly providerOnly = this.routeState.providerOnly;
     /** C228 d: « Sur la télé » in an episode's « ⋯ » menu, desktop app only. */
-    private readonly tv = inject(SerialDetailsTvCastService);
+    readonly tv = inject(SerialDetailsTvCastService);
     readonly tvCast = this.tv.tvCast;
 
     // Episode playback state, re-exposed for the template.
@@ -227,8 +234,8 @@ export class SerialDetailsComponent implements OnDestroy {
 
     /** The "Similar" rail: catalog matches plus cross-portal matches */
     private readonly similar = inject(SerialDetailsSimilarService);
-    readonly similarItems = this.similar.similarItems;
-    readonly similarInPortals = this.similar.similarInPortals;
+    /** 3B-SAGA-SERIES: « Du même créateur — {nom} », above it. */
+    readonly creator = inject(SerialDetailsCreatorService);
 
     /**
      * Season descriptions and posters, and the selected season's enrichment.
@@ -239,12 +246,15 @@ export class SerialDetailsComponent implements OnDestroy {
     readonly seasonDescriptions = this.seasons.descriptions;
     readonly seasonPosters = this.seasons.posters;
     readonly seasonMetadataLoading = this.seasons.metadataLoading;
-    /** Layout of the loading shell's episode placeholders. */
-    readonly savedEpisodeViewMode = readSavedEpisodeViewMode();
+    /** Layout of the loading shell's episode placeholders (a list on a phone). */
+    readonly savedEpisodeViewMode = openingEpisodeViewMode();
 
     constructor() {
         this.playback.bind({ selectedItem: this.selectedItem });
-        this.similar.bind({ selectedItem: this.selectedItem });
+        this.similar.bind({
+            selectedItem: this.selectedItem,
+            leaveOut: this.creator.bind({ selectedItem: this.selectedItem }),
+        });
         this.seasons.bind({
             selectedItem: this.selectedItem,
             detailSeasonKey: this.shownSeasonKey,
@@ -258,8 +268,8 @@ export class SerialDetailsComponent implements OnDestroy {
             selectedItem: this.selectedItem,
             quickStart: this.quickStartAction,
             yearLabel: detailYearLabel,
-            similarItems: this.similarItems,
-            similarInPortals: this.similarInPortals,
+            similarItems: this.similar.similarItems,
+            similarInPortals: this.similar.similarInPortals,
             openSimilar: (item) => this.navigation.openSimilar(item),
             openSimilarInPortals: (item) =>
                 this.navigation.openSimilarInPortals(item),
@@ -289,18 +299,13 @@ export class SerialDetailsComponent implements OnDestroy {
         });
 
         effect(() => {
-            const item = this.xtreamStore.selectedItem() as unknown as
-                | (XtreamSerieDetails & {
-                      readonly series_id?: string | number;
-                  })
-                | null;
+            const serialId = this.routeParams()['serialId'];
             this.selectedItem.set(
-                item
-                    ? {
-                          ...item,
-                          series_id: Number(item.series_id),
-                      }
-                    : null
+                ownSeriesSelection(
+                    this.xtreamStore.selectedItem(),
+                    untracked(this.selectedItem),
+                    serialId
+                )
             );
         });
 
@@ -432,13 +437,8 @@ export class SerialDetailsComponent implements OnDestroy {
         );
     }
 
-    getBackdropUrl(info: XtreamSerieInfo): string | undefined {
-        return info.backdrop_path?.[0];
-    }
-
     goBack(): void {
-        this.playback.closeInlinePlayer();
-        this.navigation.back();
+        leaveSheet(this.navigation, this.playback);
     }
 
     showCopyNotification(): void {

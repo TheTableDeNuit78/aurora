@@ -149,6 +149,7 @@
             [sortMode]="liveChannelSortMode()"
             [searchTermInput]="workspaceSearchTerm()"
             [mutedIds]="liveMuted.shownIds()"
+            [startingIds]="liveStartingIds()"
             (playClicked)="playLive($event)"
             (playbackRequested)="playLive($event, true)"
         />
@@ -176,11 +177,13 @@
         streamUrl || (!isEmbeddedPlayer && guide.isOpen() && guide.available())
     ) {
         @if (isEmbeddedPlayer) {
+            @let playerStarting = liveStartingIds().size > 0 && !guide.isOpen();
             <div
                 class="video-player"
                 [attr.data-player-shortcuts-suspended]="
                     guide.isOpen() ? '' : null
                 "
+                [attr.aria-busy]="playerStarting ? 'true' : null"
             >
                 <app-web-player-view
                     #inlinePlayer
@@ -192,12 +195,21 @@
                     [accountInUse]="accountInUse()"
                     (playbackStarted)="onInlinePlaybackStarted($event)"
                     (playbackFailed)="onInlinePlaybackFailed($event)"
-                    (playbackStalled)="onInlinePlaybackStalled()"
                     (playbackReconnecting)="onInlinePlaybackReconnecting()"
                     (externalFallbackRequested)="
                         handleExternalFallbackRequest($event)
                     "
                 />
+                @if (playerStarting) {
+                    <!-- 3R-ROND-LECTEUR: the row's spinner, in the middle of the
+                         player too (a narrow list hides the row's logo). -->
+                    <mat-spinner
+                        class="live-player-starting"
+                        data-test-id="live-player-starting"
+                        aria-hidden="true"
+                        diameter="48"
+                    />
+                }
                 @if (guide.isOpen()) {
                     <ng-container *ngTemplateOutlet="guideNowPlaying" />
                 }
@@ -276,6 +288,7 @@
                     [sortMode]="liveChannelSortMode()"
                     [searchTermInput]="workspaceSearchTerm()"
                     [mutedIds]="liveMuted.shownIds()"
+                    [startingIds]="liveStartingIds()"
                     (playClicked)="playLive($event)"
                     (playbackRequested)="playLive($event, true)"
                 />
@@ -285,42 +298,52 @@
                 class="live-all-items-content category-content-layout"
                 [class.live-all-items-content--showcase]="liveShowcase.mode()"
             >
-                <!-- The old Aurora's Direct header (T12 D2): « Direct », its
-                     channels, those with a guide, the favourites. The
-                     categories column starts under it (T12 D3). -->
-                <div
-                    #livePageLead
-                    class="category-content-header live-page-header"
-                    [class.category-content-header--rail-folded]="
-                        livePanels.isCategoriesRailFolded()
-                    "
-                    [class.live-page-header--restore]="
-                        isSidebarCollapsed() && !guide.isOpen()
-                    "
-                >
-                    <app-live-page-header
-                        [channels]="liveRootChannels()"
-                        [playlistId]="livePlaylistId()"
-                    />
-                </div>
-                <!-- The old toolbar, right of the column (T12 D4); the
-                     column folded, it stays whole over the tiles. -->
-                @if (liveShowcase.toolbar()) {
-                    <app-live-showcase-toolbar
-                        class="live-showcase-toolbar"
-                        [count]="liveRootItemCount()"
-                        [sortMode]="liveChannelSortMode()"
-                        (sortModeChange)="setLiveChannelSortMode($event)"
-                        [view]="liveView.view()"
-                        (viewChange)="liveView.set($event)"
-                        [mutedCount]="liveMuted.count()"
-                        [hideMuted]="liveMuted.hidden()"
-                        (hideMutedChange)="liveMuted.setHidden($event)"
-                    />
-                } @else {
-                    <!-- Under an account notice there is no toolbar: the
-                         field still heads the tiles (C70 A). -->
-                    <app-live-list-search class="live-root-list-search" />
+                <ng-template #liveLead>
+                    <!-- The old Aurora's Direct header (T12 D2): « Direct »,
+                         its channels, those with a guide, the favourites. The
+                         categories column starts under it (T12 D3). -->
+                    <div
+                        #livePageLead
+                        class="category-content-header live-page-header"
+                        [class.category-content-header--rail-folded]="
+                            livePanels.isCategoriesRailFolded()
+                        "
+                        [class.live-page-header--restore]="
+                            isSidebarCollapsed() && !guide.isOpen()
+                        "
+                    >
+                        <app-live-page-header
+                            [channels]="liveRootChannels()"
+                            [playlistId]="livePlaylistId()"
+                        />
+                    </div>
+                    <!-- The old toolbar, right of the column (T12 D4); the
+                         column folded, it stays whole over the tiles. -->
+                    @if (liveShowcase.toolbar()) {
+                        <app-live-showcase-toolbar
+                            class="live-showcase-toolbar"
+                            [count]="liveRootItemCount()"
+                            [sortMode]="liveChannelSortMode()"
+                            (sortModeChange)="setLiveChannelSortMode($event)"
+                            [view]="liveView.view()"
+                            (viewChange)="liveView.set($event)"
+                            [mutedCount]="liveMuted.count()"
+                            [hideMuted]="liveMuted.hidden()"
+                            (hideMutedChange)="liveMuted.setHidden($event)"
+                        />
+                    } @else {
+                        <!-- Under an account notice there is no toolbar:
+                             the field still heads the tiles (C70 A). -->
+                        <app-live-list-search class="live-root-list-search" />
+                    }
+                </ng-template>
+                <!-- On a phone held upright the head scrolls with the
+                     channels, inside the grid (`direct.html`; Hugo, 8 Dec
+                     2026 at 01:33 : « quand je defile el gros bloc direct
+                     recherche categoris ect reste il prend plus de la
+                     moitier du tel ») ; the PC keeps it above them. -->
+                @if (!phone()) {
+                    <ng-container *ngTemplateOutlet="liveLead" />
                 }
                 <!-- `live-channel-tiles`: ArrowRight on the selected category
                      lands on the first tile on screen (C63 A). -->
@@ -346,6 +369,7 @@
                     (favoriteToggled)="liveRootFavorites.toggle($event)"
                     [mutedIds]="liveMuted.shownIds()"
                     [uncheckedIds]="liveMuted.uncheckedIds()"
+                    [startingIds]="liveStartingIds()"
                     [tilePrograms]="liveTileEpg.programs()"
                     [reportVisible]="true"
                     (visibleItemsChange)="
@@ -354,7 +378,16 @@
                     "
                     (aheadItemsChange)="liveMuted.onAhead($event)"
                     (itemClicked)="onLiveRootItemClick($event)"
-                />
+                >
+                    @if (phone()) {
+                        <!-- One projected root that adds no element, as
+                             Films' (`category-content-view.component.html`):
+                             the head is the grid's own child. -->
+                        <ng-container ngProjectAs="[gridListLead]">
+                            <ng-container *ngTemplateOutlet="liveLead" />
+                        </ng-container>
+                    }
+                </app-grid-list>
             </div>
         }
     } @else if (isSidebarCollapsed()) {
@@ -431,6 +464,7 @@
         [channelsOverride]="fullscreenPanelChannels()"
         [searchTermInput]="searchTerm()"
         [mutedIds]="liveMuted.shownIds()"
+        [startingIds]="liveStartingIds()"
         [fullscreenPanelCopy]="true"
         (playClicked)="
             playLive($event, undefined, fullscreenList.filteredChannels())

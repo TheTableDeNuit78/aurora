@@ -86,13 +86,12 @@ export const DEFAULT_DASHBOARD_RAILS = {
 };
 
 export const DEFAULT_SETTINGS = {
-    player: VideoPlayer.VideoJs,
+    player: VideoPlayer.Html5Player,
     webPlayerSharedControls: true,
     playerAmbientMode: false,
     detailTrailerBackdrop: false,
     playerUpNextRail: true,
     seriesAutoplay: true,
-    autoSkipIntro: true,
     playerUpNextCard: true,
     fullscreenChannelPanel: true,
     vodAutoFailover: false,
@@ -122,11 +121,9 @@ export const DEFAULT_SETTINGS = {
     remoteControlPort: 8765,
     epgEnabled: true,
     epgUrl: [] as string[],
-    embeddedMpvFrameCopy: false,
-    embeddedMpvExtraOptions: '',
-    embeddedMpvAutoReconnect: true,
     portalConnectivityGuard: true,
     showFrenchContentOnly: true,
+    xtreamUpdatePeriod: '1h',
     coverSize: 'medium',
     showCoverTitles: true,
     dashboardRails: DEFAULT_DASHBOARD_RAILS,
@@ -322,7 +319,7 @@ export function createDialogRef(
 }
 
 export const BACKUP_EXPORT_RESULT = {
-    defaultFileName: 'iptvnator-playlist-backup-2026-04-21.json',
+    defaultFileName: 'aurora-sauvegarde-2026-04-21.json',
     json: '{}',
     manifest: {
         kind: 'iptvnator-playlist-backup',

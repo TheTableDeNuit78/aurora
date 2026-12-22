@@ -125,7 +125,7 @@ export function getDiagnosticDetails(
         {
             labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_NATIVE_ERROR_MESSAGE',
             value:
-                issue.vhs || issue.mpegTs || issue.shaka
+                issue.mpegTs || issue.shaka
                     ? ''
                     : (issue.nativeErrorMessage ?? ''),
         },
@@ -163,20 +163,6 @@ function formatDiagnosticErrorDetails(issue: PlaybackDiagnostic): string {
             issue.shaka.httpStatus === undefined
                 ? ''
                 : `HTTP ${issue.shaka.httpStatus}`,
-        ]
-            .filter((value) => value.length > 0)
-            .join(' · ');
-    }
-
-    if (issue.vhs) {
-        return [
-            `stage=${issue.vhs.stage}`,
-            `type=${issue.vhs.engineType}`,
-            `code=${issue.vhs.mediaErrorCode}`,
-            `disposition=${issue.vhs.disposition}`,
-            issue.vhs.httpStatus === undefined
-                ? ''
-                : `HTTP ${issue.vhs.httpStatus}`,
         ]
             .filter((value) => value.length > 0)
             .join(' · ');
@@ -230,12 +216,8 @@ function getDiagnosticTranslationBase(issue: PlaybackDiagnostic): string {
 
 function formatPlayer(player: PlaybackDiagnostic['player']): string {
     switch (player) {
-        case 'videojs':
-            return 'Video.js';
         case 'html5':
             return 'HTML5';
-        case 'artplayer':
-            return 'ArtPlayer';
         default:
             return '';
     }
@@ -243,8 +225,6 @@ function formatPlayer(player: PlaybackDiagnostic['player']): string {
 
 function formatDiagnosticSource(source: PlaybackDiagnostic['source']): string {
     switch (source) {
-        case 'vhs':
-            return 'Video.js / VHS';
         case 'hls':
             return 'HLS.js';
         case 'mpegts':

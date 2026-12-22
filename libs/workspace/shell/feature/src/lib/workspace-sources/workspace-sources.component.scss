@@ -94,6 +94,13 @@
     padding: 0;
 }
 
+// #2162: with no account, the welcome gets the page's whole height, so it
+// sits in the middle of the window (it centres itself in what it gets).
+// Not on the M3U screen, whose empty page keeps its own layout.
+.sources-page--empty:not(.sources-page--m3u) app-recent-playlists {
+    flex: 1 0 auto;
+}
+
 // C114: the old page's scrollbar (16px, a #75757f thumb; D566), as every
 // page has it, not the shared thin one of `.app-scrollbar` (10px), which the
 // list carries: the page's class raises this rule above that doubled class.
@@ -111,9 +118,12 @@
 // T19 « Comptes »: the page scrolls as one, on the mock-up's ground; the
 // poster takes its own height (S2-5: stretched to the first screen, it left
 // a big hole above its boxes), and nothing follows it (S2-6, C167 b).
+// Hugo, 1 Dec 2026 at 14:13 (« Compte c'est pareil », a black block): the
+// page's own ground first — none in Aurora, where the window's #0e0e12 and
+// its halos run under every page (C263 a) — then the one it had.
 .sources-page--poster {
     overflow-y: auto;
-    background: var(--app-hero-page, transparent);
+    background: var(--app-page-bg, var(--app-hero-page, transparent));
     @include scrollbar.page;
 
     .sources-poster {

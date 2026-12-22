@@ -116,9 +116,10 @@
 // footage. Deliberately one element rather than a background per consumer: two
 // overlapping gradients would darken the overlap twice.
 //
-// The stops mirror the bottom scrim so the two edges of the player read as one
-// system; the height follows the player so a tall fullscreen stage gets a
-// proportionally deeper fade, never less than the chrome it backs.
+// The height follows the player so a tall fullscreen stage gets a
+// proportionally deeper fade, never less than the chrome it backs. (The
+// bottom scrim no longer mirrors these stops: it backs the dock only, so the
+// subtitle line above the dock stays clear — 3R-ST-VOILE.)
 .player-controls__top-scrim {
     position: absolute;
     top: 0;
@@ -147,26 +148,39 @@
 // Backdrop of the dock. Same rule as the top scrim: one gradient for the
 // timeline and the button row together, and no surface under the dock itself
 // — the controls sit directly on the video.
+//
+// 3R-ST-VOILE (4 Dec 2026): only as tall as the room the dock takes plus a
+// 40px fade, as the old app's dock shade (`.phOsd`: 40px above its controls,
+// 0.82 at the bottom to transparent). It covered 55% of the player: the
+// subtitle line, which goes up above the dock while it shows
+// (`controls-caption-lift.ts`) but is drawn inside the <video>, under this
+// backdrop, kept 53% of its light (measured in the exe on a film, text 250
+// with the dock hidden, 133 with it shown). The room is the measured
+// `--player-captions-lift` the surface carries while the dock shows (104px
+// on the exe's inline player, the fallback); the height only drops back once
+// the fade-out is over, so the backdrop never shrinks while still seen.
 .player-controls__bottom-scrim {
     position: absolute;
     right: 0;
     bottom: 0;
     left: 0;
     z-index: 1;
-    height: 55%;
+    height: calc(var(--player-captions-lift, 104px) + 40px);
     opacity: 0;
     pointer-events: none;
     background: linear-gradient(
         to top,
-        rgba(var(--pc-scrim-ink), 0.92) 0%,
-        rgba(var(--pc-scrim-ink), 0.55) 45%,
+        rgba(var(--pc-scrim-ink), 0.82) 0%,
         rgba(var(--pc-scrim-ink), 0) 100%
     );
-    transition: opacity 200ms ease-out;
+    transition:
+        opacity 200ms ease-out,
+        height 0s linear 200ms;
 }
 
 .player-controls__bottom-scrim--visible {
     opacity: 1;
+    transition: opacity 200ms ease-out;
 }
 
 .player-controls__title {

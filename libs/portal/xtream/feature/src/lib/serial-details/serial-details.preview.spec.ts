@@ -75,7 +75,7 @@ describe('SerialDetailsComponent — the head drawn from the list (C141 a)', () 
         expect(host().querySelector('app-meta-chip')?.textContent).toContain(
             '8.4'
         );
-        expect(hero().posterUrl()).toBe('list-poster.jpg');
+        expect(hero().shownPosterUrl()).toBe('list-poster.jpg');
         expect(hero().backdropUrl()).toBe('list-wide.jpg');
         expect(hero().description()).toBeFalsy();
         expect(
@@ -97,7 +97,7 @@ describe('SerialDetailsComponent — the head drawn from the list (C141 a)', () 
 
         expect(hero().pending()).toBe(false);
         expect(hero().description()).toBe('Series plot');
-        expect(hero().posterUrl()).toBe('cover.jpg');
+        expect(hero().shownPosterUrl()).toBe('cover.jpg');
         // The same head: nothing enters a second time.
         expect(host().querySelector('.hero__content')).toBe(content);
         expect(

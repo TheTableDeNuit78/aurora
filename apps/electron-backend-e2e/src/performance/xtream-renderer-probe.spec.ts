@@ -65,10 +65,15 @@ test('requires a final store marker, DOM gate, and two rendered frames', () => {
 
     assert.match(source, /store\.xtream-import-terminal/);
     // Aurora's import publishes one terminal store; R5's update in place
-    // (C216 a) marks none — its store ends on « <title> is up to date. ».
+    // (C216 a) marks none — its store ends on « <title> is up to date. »,
+    // or « <title> is up to date: 3 new movies… » when titles came (C322 A):
+    // the probe looks for what both begin with.
     assert.match(source, /const requiredStoreTerminalCount = 1;/);
     assert.match(source, /updatesInPlace/);
-    assert.match(source, /is up to date\./);
+    assert.match(
+        source,
+        /const updatedMessage = `\$\{sourceTitle\} is up to date`;/
+    );
     assert.match(source, /store\.xtream-delete-row/);
     assert.match(source, /workspace-loading-overlay/);
     assert.match(source, /xtream-content-gate/);

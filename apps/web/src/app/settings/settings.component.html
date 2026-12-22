@@ -99,20 +99,9 @@
                     @case ('playback') {
                         <app-settings-playback-section
                             [form]="settingsForm"
-                            [players]="players()"
                             [streamFormatEnum]="streamFormatEnum"
                             [isDesktop]="isDesktop"
-                            [supportsManagedExternalPlayers]="
-                                supportsManagedExternalPlayers
-                            "
-                            [supportsExternalPlayerPathSettings]="
-                                supportsExternalPlayerPathSettings
-                            "
                             [supportsVodMultiSource]="supportsVodMultiSource"
-                            [frameCopyAvailable]="
-                                embeddedMpv.frameCopyAvailable()
-                            "
-                            [frameCopyActive]="embeddedMpv.frameCopyActive()"
                         />
                     }
                     @case ('epg') {
@@ -170,6 +159,13 @@
                             [isBackupBusy]="backup.isBusy()"
                             [importSummary]="backup.importSummary()"
                             [importFailed]="backup.importFailed()"
+                            [downloadFolderOffer]="backup.downloadFolderOffer()"
+                            [downloadFolderChosen]="
+                                backup.downloadFolderChosen()
+                            "
+                            [isChoosingDownloadFolder]="
+                                backup.isChoosingDownloadFolder()
+                            "
                             [canRemoveAllPlaylists]="
                                 libraryReady() && playlistReset.canRemoveAll()
                             "
@@ -182,6 +178,9 @@
                             (importData)="importData()"
                             (exportData)="exportData()"
                             (removeAll)="removeAll()"
+                            (chooseDownloadFolder)="
+                                backup.chooseOfferedDownloadFolder()
+                            "
                         />
                     }
                     <!-- No About page: Aurora hid it (Hugo, 17 Nov 2026 at
@@ -204,6 +203,7 @@
                             [supportsStartupWindowMode]="
                                 supportsStartupWindowMode
                             "
+                            [supportsXtreamUpdatePeriod]="isDesktop"
                         />
                     }
                 }

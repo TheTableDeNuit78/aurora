@@ -3,7 +3,7 @@
  * Persists TMDB API responses so detail-view enrichment stays offline-fast
  */
 
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, ipcMain } from 'electron';
 import {
     TMDB_CARD_TITLES_KICK_EVENT,
     type TmdbCacheEntry,
@@ -12,7 +12,11 @@ import {
     type TmdbCardTitleVerdict,
 } from '@iptvnator/shared/interfaces';
 import { onCatalogImported } from '../../services/catalog-imported-signal';
-import { handleWorkerRequest } from './worker-events.utils';
+import { readTmdbCardProviderSheet } from '../../services/tmdb-card-provider-sheet';
+import {
+    handleWorkerRequest,
+    requestWorkerWithEvents,
+} from './worker-events.utils';
 
 // A film or series import just ended: the renderer asks TMDB for its new
 // titles soon, not an hour later (C144 a; the signal of C142 a).
@@ -67,4 +71,50 @@ handleWorkerRequest(
         language,
         titles,
     })
+);
+
+// C204 d: the shown copies TMDB left without a name, read when a sheet's
+// choice is saved so they follow it at once (never at start, nor in a pass).
+handleWorkerRequest(
+    'DB_GET_TMDB_CARD_TITLES_UNNAMED',
+    (language: string, type: TmdbCardTitleCandidate['type']) => ({
+        language,
+        type,
+    })
+);
+
+// C419 A: the unnamed copies of one TMDB match, read when a sheet brings a
+// French name its own card does not wear (never at start, nor in a pass).
+handleWorkerRequest(
+    'DB_GET_TMDB_CARD_TITLES_OF_MATCH',
+    (
+        language: string,
+        type: TmdbCardTitleCandidate['type'],
+        tmdbId: number
+    ) => ({ language, type, tmdbId })
+);
+
+// C204 d: the provider's TMDB posters of the titles « Automatique » follows,
+// read when that choice is saved (never at start, nor in a pass).
+handleWorkerRequest(
+    'DB_GET_TMDB_CARD_PROVIDER_POSTERS',
+    (type: TmdbCardTitleCandidate['type'], titles: string[]) => ({
+        type,
+        titles,
+    })
+);
+
+// C204 c: the provider's sheet of a film the pass finds tied with namesakes.
+// The worker finds a shown row (its account, its number), the main reads the
+// sheet: only its `info`, or why there is none, goes back to the window.
+ipcMain.handle(
+    'DB_GET_TMDB_CARD_PROVIDER_SHEET',
+    async (event, title: string) =>
+        readTmdbCardProviderSheet(
+            await requestWorkerWithEvents(
+                event,
+                'DB_GET_TMDB_CARD_PROVIDER_SHEET',
+                { title }
+            )
+        )
 );

@@ -24,6 +24,7 @@ import {
 import {
     PORTAL_PLAYBACK_POSITIONS,
     PortalPlaybackPositions,
+    RemainingTimeLabel,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import { FavoritesEmptyPill } from './unified-collection-favorites-empty';
@@ -33,7 +34,8 @@ import {
     HistoryResumeCard,
     historyResumeAccounts,
     historyResumeCards,
-    historyRowProgress,
+    HistoryRowState,
+    historyRowState,
     indexHistoryPositions,
 } from './unified-history-resume';
 
@@ -122,7 +124,11 @@ export function historyEmptyView(options: {
 @Component({
     selector: 'app-unified-history-days',
     templateUrl: './unified-history-days.component.html',
-    styleUrl: './unified-history-days.component.scss',
+    styleUrls: [
+        './unified-history-days.component.scss',
+        // A phone held upright: the mock's timeline, after the PC's.
+        './unified-history-days-phone.scss',
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [MatIconModule, MatTooltip, TranslatePipe],
 })
@@ -218,14 +224,14 @@ export class UnifiedHistoryDaysComponent {
         return historyResumeCards(this.resumeRows(), this.positionIndexes());
     });
 
-    /** Each started row's watched share, by its uid. */
+    /** Each started row's watched share and what is left, by its uid. */
     private readonly rowProgress = computed(() => {
         const indexes = this.positionIndexes();
-        const shares = new Map<string, number>();
+        const shares = new Map<string, HistoryRowState>();
         if (indexes.size === 0) return shares;
         for (const row of this.shownItems()) {
-            const share = historyRowProgress(row, indexes.get(row.playlistId));
-            if (share !== null) shares.set(row.uid, share);
+            const state = historyRowState(row, indexes.get(row.playlistId));
+            if (state !== null) shares.set(row.uid, state);
         }
         return shares;
     });
@@ -309,7 +315,12 @@ export class UnifiedHistoryDaysComponent {
 
     /** A started row's watched share (0–100), `null` for the others. */
     progress(item: UnifiedCollectionItem): number | null {
-        return this.rowProgress().get(item.uid) ?? null;
+        return this.rowProgress().get(item.uid)?.percent ?? null;
+    }
+
+    /** « il reste … » of a started row (the phone's, after its date). */
+    remaining(item: UnifiedCollectionItem): RemainingTimeLabel | null {
+        return this.rowProgress().get(item.uid)?.remaining ?? null;
     }
 
     /**

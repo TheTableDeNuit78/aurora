@@ -1,10 +1,8 @@
 import { normalizeAgeRatingCountry } from '@iptvnator/shared/interfaces/age-rating';
 import {
-    AbstractControl,
     FormArray,
     FormBuilder,
     FormControl,
-    ValidationErrors,
     Validators,
 } from '@angular/forms';
 import {
@@ -18,7 +16,6 @@ import {
     EpgViewMode,
     normalizeAppUpdateChannel,
     normalizeDashboardRailsSettings,
-    normalizeEmbeddedMpvExtraOptions,
     normalizeExternalPlayerArguments,
     normalizeEpgOffsetMinutes,
     normalizePreferredTrackLanguage,
@@ -27,26 +24,9 @@ import {
     StartupBehavior,
     StartupWindowMode,
     StreamFormat,
-    validateEmbeddedMpvExtraOptions,
     validateEpgSourceReferenceControl,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
-
-/**
- * Rejects malformed lines and the option keys the embed depends on, so a
- * value that the main process would have to drop never gets saved.
- */
-export function embeddedMpvExtraOptionsValidator(
-    control: AbstractControl
-): ValidationErrors | null {
-    // Only the embedded MPV player consumes these lines. While another player
-    // is selected the field is hidden, and a stale error must not keep the
-    // whole settings form unsaveable.
-    if (control.parent?.get('player')?.value !== VideoPlayer.EmbeddedMpv) {
-        return null;
-    }
-    return validateEmbeddedMpvExtraOptions(control.value);
-}
 
 /**
  * An EPG source is a remote XMLTV link or a local file (absolute path or
@@ -63,12 +43,11 @@ export function createSettingsForm(
     supportsEpgDisplay = supportsEpg
 ) {
     const form = formBuilder.group({
-        player: [VideoPlayer.VideoJs],
+        player: [VideoPlayer.Html5Player],
         webPlayerSharedControls: true,
         playerAmbientMode: false,
         detailTrailerBackdrop: false,
         seriesAutoplay: true,
-        autoSkipIntro: true,
         playerUpNextRail: true,
         playerUpNextCard: true,
         fullscreenChannelPanel: true,
@@ -124,9 +103,6 @@ export function createSettingsForm(
                 Validators.pattern(/^\d+$/),
             ],
         ],
-        embeddedMpvFrameCopy: false,
-        embeddedMpvExtraOptions: ['', [embeddedMpvExtraOptionsValidator]],
-        embeddedMpvAutoReconnect: true,
         portalConnectivityGuard: true,
         showFrenchContentOnly: true,
         coverSize: 'medium' as CoverSize,
@@ -150,12 +126,6 @@ export function createSettingsForm(
             apiKey: DEFAULT_TMDB_SETTINGS.apiKey ?? '',
         }),
     });
-    // The extra-options validator reads the sibling `player` control, which
-    // Angular does not track as a dependency: re-validate on player changes
-    // so a hidden field's stale error cannot block Save.
-    form.get('player')?.valueChanges.subscribe(() =>
-        form.get('embeddedMpvExtraOptions')?.updateValueAndValidity()
-    );
     const syncEpgControls = (enabled: boolean): void => {
         for (const name of [
             'epgUrl',
@@ -203,12 +173,11 @@ export function createSettingsFromFormValue(
         : (currentSettings.epgUrl ?? []);
 
     return {
-        player: value.player ?? VideoPlayer.VideoJs,
+        player: value.player ?? VideoPlayer.Html5Player,
         webPlayerSharedControls: value.webPlayerSharedControls ?? true,
         playerAmbientMode: value.playerAmbientMode ?? false,
         detailTrailerBackdrop: value.detailTrailerBackdrop ?? false,
         seriesAutoplay: value.seriesAutoplay !== false,
-        autoSkipIntro: value.autoSkipIntro !== false,
         playerUpNextRail: value.playerUpNextRail ?? true,
         playerUpNextCard: value.playerUpNextCard ?? true,
         fullscreenChannelPanel: value.fullscreenChannelPanel ?? true,
@@ -246,11 +215,6 @@ export function createSettingsFromFormValue(
         vlcReuseInstance: value.vlcReuseInstance ?? false,
         remoteControl: value.remoteControl ?? false,
         remoteControlPort: Number(value.remoteControlPort ?? 8765),
-        embeddedMpvFrameCopy: value.embeddedMpvFrameCopy ?? false,
-        embeddedMpvExtraOptions: normalizeEmbeddedMpvExtraOptions(
-            value.embeddedMpvExtraOptions
-        ),
-        embeddedMpvAutoReconnect: value.embeddedMpvAutoReconnect ?? true,
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         showFrenchContentOnly: value.showFrenchContentOnly !== false,
         coverSize: value.coverSize ?? 'medium',

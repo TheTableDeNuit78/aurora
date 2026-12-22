@@ -1,10 +1,12 @@
 import { sourceRequestRoute } from '@iptvnator/services/source-sync';
 import type {
-    AuroraMutedRequest,
-    AuroraMutedState,
     SourceServerRequest,
     SourceServerResponse,
 } from '@iptvnator/shared/interfaces';
+import type {
+    AuroraMutedRequest,
+    AuroraMutedState,
+} from '@iptvnator/shared/interfaces/aurora-sync';
 import {
     AURORA_MUTED_SYNC_MS,
     auroraMutedMemoryKey,

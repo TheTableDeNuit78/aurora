@@ -165,6 +165,33 @@ describe('PlayerControlsComponent — « Recommencer depuis le début » (C143 a
         expect(find('player-resume-offer')).toBeNull();
     });
 
+    // 3R-HTML5-SAUT-EPISODE-SANS-SON: a title whose sound the browser drops
+    // plays a moment, then loads again in the sound relay — measured in the
+    // e2e: shown at 0.3 s, hidden 1.5 → 3.9 s, gone at 10.3 s.
+    it('counts its 10 s while it shows only: a load again in between spends none', async () => {
+        jest.useFakeTimers();
+        const offer = await configure();
+        offer?.observe('film-42', 5025, false);
+        const { find, play, state, refresh } = mount();
+        play();
+        jest.advanceTimersByTime(3_000);
+
+        state.update((s) => ({ ...s, status: 'loading' }));
+        refresh();
+        expect(find('player-resume-offer')).toBeNull();
+        jest.advanceTimersByTime(60_000);
+        expect(offer?.position()).toBe(5025);
+
+        play();
+        expect(find('player-resume-offer')).not.toBeNull();
+        jest.advanceTimersByTime(6_999);
+        refresh();
+        expect(find('player-resume-offer')).not.toBeNull();
+        jest.advanceTimersByTime(1);
+        refresh();
+        expect(find('player-resume-offer')).toBeNull();
+    });
+
     it('stays paused too: a resumed title held on pause still offers it', async () => {
         const offer = await configure();
         offer?.observe('film-42', 5025, false);

@@ -1,6 +1,4 @@
 const mockClearStorageData = jest.fn();
-const mockIsFrameCopyRuntimeUsable = jest.fn<boolean, []>();
-const mockIsEmbeddedMpvFeatureEnabled = jest.fn<boolean, []>();
 const mockHasSwitch = jest.fn<boolean, [string]>();
 
 jest.mock('electron', () => ({
@@ -42,14 +40,6 @@ jest.mock('./services/store.service', () => ({
     STARTUP_WINDOW_MODE: 'startupWindowMode',
     WINDOW_BOUNDS: 'windowBounds',
     ZOOM_LEVEL: 'zoomLevel',
-}));
-
-jest.mock('./services/embedded-mpv-frame-copy-platform.util', () => ({
-    isFrameCopyRuntimeUsable: mockIsFrameCopyRuntimeUsable,
-}));
-
-jest.mock('./services/embedded-mpv-runtime-policy.util', () => ({
-    isEmbeddedMpvFeatureEnabled: mockIsEmbeddedMpvFeatureEnabled,
 }));
 
 import {
@@ -153,8 +143,6 @@ describe('Electron app security helpers', () => {
         delete process.env.ELECTRON_IS_DEV;
         delete process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_EXPERIMENT;
         delete process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY;
-        mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(false);
-        mockIsFrameCopyRuntimeUsable.mockReturnValue(false);
         const appInternals = getAppInternals();
         appInternals.launchFullscreenSwitchConsumed = false;
         appInternals.loadedMainWindow = null;
@@ -192,51 +180,19 @@ describe('Electron app security helpers', () => {
         );
     });
 
-    it('keeps the renderer sandboxed when frame-copy is requested without a usable runtime', () => {
+    it('keeps the renderer sandboxed even when the old embedded MPV frame-copy switches are set (C318 c)', () => {
+        // They once relaxed the sandbox for that player's native preload;
+        // the player left the app, and no switch can relax it any more.
+        process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_EXPERIMENT = '1';
         process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
-        mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(true);
 
-        expect(getMainWindowWebPreferences()?.sandbox).toBe(true);
-        expect(mockIsFrameCopyRuntimeUsable).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([undefined, '0'])(
-        'does not probe frame-copy runtime for an inactive %s opt-in',
-        (explicitFrameCopy) => {
-            mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(true);
-            if (explicitFrameCopy === undefined) {
-                delete process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY;
-            } else {
-                process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY =
-                    explicitFrameCopy;
-            }
-
-            expect(getMainWindowWebPreferences()?.sandbox).toBe(true);
-            expect(mockIsFrameCopyRuntimeUsable).not.toHaveBeenCalled();
-        }
-    );
-
-    it('probes frame-copy runtime for an explicit opt-in', () => {
-        process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
-        mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(true);
-
-        expect(getMainWindowWebPreferences()?.sandbox).toBe(true);
-        expect(mockIsFrameCopyRuntimeUsable).toHaveBeenCalledTimes(1);
-    });
-
-    it('keeps the renderer sandboxed when frame-copy is requested but embedded MPV is disabled', () => {
-        process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
-        mockIsFrameCopyRuntimeUsable.mockReturnValue(true);
-
-        expect(getMainWindowWebPreferences()?.sandbox).toBe(true);
-    });
-
-    it('relaxes the renderer sandbox only when embedded MPV and a usable frame-copy runtime are enabled', () => {
-        process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
-        mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(true);
-        mockIsFrameCopyRuntimeUsable.mockReturnValue(true);
-
-        expect(getMainWindowWebPreferences()?.sandbox).toBe(false);
+        expect(getMainWindowWebPreferences()).toEqual(
+            expect.objectContaining({
+                contextIsolation: true,
+                nodeIntegration: false,
+                sandbox: true,
+            })
+        );
     });
 
     it('treats only http and https URLs as external browser URLs', () => {

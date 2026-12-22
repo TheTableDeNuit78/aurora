@@ -88,7 +88,8 @@ function sameAddresses(a: readonly string[], b: readonly string[]): boolean {
     ],
     templateUrl: './content-hero.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    styleUrls: ['./content-hero.component.scss'],
+    // The phone's sheet after the PC's: its rules win where both apply.
+    styleUrls: ['./content-hero.component.scss', './content-hero.phone.scss'],
 })
 export class ContentHeroComponent {
     private readonly destroyRef = inject(DestroyRef);
@@ -118,10 +119,8 @@ export class ContentHeroComponent {
     /** "Movie · playlist name" eyebrow above the title. */
     readonly kindLabel = input<string | null>(null);
     readonly description = input<string>();
-    /** The sheet's poster as given; `posterUrl()` is the one being shown. */
-    readonly posterSource = input<string | undefined>(undefined, {
-        alias: 'posterUrl',
-    });
+    /** The sheet's poster as given; `shownPosterUrl()` is the one being shown. */
+    readonly posterUrl = input<string | undefined>(undefined);
     /**
      * Piste 3 (Hugo, 27 Nov 2026 at 12:52: « Piste 3, oui »): the addresses a
      * broken poster tries next, in order — the detail's other poster, then
@@ -134,7 +133,7 @@ export class ContentHeroComponent {
     private readonly posterCandidates = computed(
         () =>
             withTwins(
-                posterAddresses(this.posterSource(), this.posterAlternates()),
+                posterAddresses(this.posterUrl(), this.posterAlternates()),
                 this.twins
             ),
         { equal: sameAddresses }
@@ -148,11 +147,11 @@ export class ContentHeroComponent {
         computation: () => NO_BROKEN_POSTER,
     });
     /** The first candidate that has not broken here: the one drawn. */
-    readonly posterUrl = computed<string | undefined>(() => {
+    readonly shownPosterUrl = computed<string | undefined>(() => {
         const broken = this.brokenPosters();
         return (
             this.posterCandidates().find((url) => !broken.has(url)) ??
-            this.posterSource()
+            this.posterUrl()
         );
     });
     readonly backdropUrl = input<string>();
@@ -205,7 +204,7 @@ export class ContentHeroComponent {
         source: () => ({
             pending: this.pending(),
             key: this.contentKey(),
-            url: (!this.posterError() && this.posterUrl()) || null,
+            url: (!this.posterError() && this.shownPosterUrl()) || null,
         }),
         computation: (source, previous) => {
             if (source.pending) return source.url;
@@ -231,7 +230,7 @@ export class ContentHeroComponent {
                 !source.pending &&
                 previous.source.key === source.key;
             return landed &&
-                untracked(this.posterUrl) !== untracked(this.previewPoster)
+                untracked(this.shownPosterUrl) !== untracked(this.previewPoster)
                 ? previous.value + 1
                 : previous.value;
         },
@@ -245,7 +244,7 @@ export class ContentHeroComponent {
         const preview = this.previewPoster();
         const handed =
             this.flight.arrival()?.src || (this.pending() ? null : preview);
-        const poster = this.posterUrl();
+        const poster = this.shownPosterUrl();
         return handed &&
             poster &&
             !this.posterError() &&
@@ -256,7 +255,7 @@ export class ContentHeroComponent {
     });
     private readonly failedBackdropUrl = signal<string | undefined>(undefined);
     readonly backdropSourceUrl = computed(
-        () => this.backdropUrl() || this.posterUrl()
+        () => this.backdropUrl() || this.shownPosterUrl()
     );
     readonly backdropError = computed(() => {
         const source = this.backdropSourceUrl();
@@ -268,7 +267,7 @@ export class ContentHeroComponent {
      * longer draws it (see `backdropImageUrl`); kept, as IPTVnator's code.
      */
     readonly usesPosterBackdrop = computed(() => {
-        const poster = this.posterUrl();
+        const poster = this.shownPosterUrl();
         const backdrop = this.backdropUrl();
         return (
             !!poster &&
@@ -278,7 +277,7 @@ export class ContentHeroComponent {
     });
     private readonly hasRealBackdrop = computed(() => {
         const backdrop = this.backdropUrl();
-        return !!backdrop && backdrop !== this.posterUrl();
+        return !!backdrop && backdrop !== this.shownPosterUrl();
     });
     /**
      * The old sheet's band (`MovieDetailPage.tsx:274,438`,
@@ -344,7 +343,7 @@ export class ContentHeroComponent {
     readonly leavingGone = computed(
         () =>
             this.leavingPoster() !== null &&
-            this.posterArrival()?.arrived() === this.posterUrl()
+            this.posterArrival()?.arrived() === this.shownPosterUrl()
     );
 
     private resizeObserver?: ResizeObserver;
@@ -352,7 +351,7 @@ export class ContentHeroComponent {
 
     constructor() {
         effect(() => {
-            this.posterUrl();
+            this.shownPosterUrl();
             untracked(() => this.posterError.set(false));
         });
         this.followPosterChanges();
@@ -401,7 +400,7 @@ export class ContentHeroComponent {
      * TMDB twin first (C160 b) —, and the avatar once none is left.
      */
     onPosterError(): void {
-        const current = this.posterUrl();
+        const current = this.shownPosterUrl();
         this.twins.broke(current);
         const broken = this.brokenPosters();
         const next = this.posterCandidates().find(
@@ -427,7 +426,7 @@ export class ContentHeroComponent {
         } | null = null;
         effect(() => {
             const key = this.contentKey();
-            const url = (!this.posterError() && this.posterUrl()) || null;
+            const url = (!this.posterError() && this.shownPosterUrl()) || null;
             const picture = this.posterPicture();
             untracked(() => {
                 const before = previous;

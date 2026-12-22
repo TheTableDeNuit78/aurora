@@ -10,9 +10,11 @@ import { createHistoryRouter } from './history-router';
 import { createFavoriteRouter } from './favorites-router';
 import { createActivityRouter } from './activity-router';
 import { createAuroraMutedRouter } from './aurora-muted-router';
+import { createAuroraHomeHiddenRouter } from './aurora-home-hidden-router';
 import { createAuroraPlayingRouter } from './aurora-playing-router';
 import { createAuroraCatalogRouter } from './aurora-catalog-router';
 import { createAuroraTvRouter } from './aurora-tv-router';
+import { createAuroraCategoriesRouter } from './aurora-categories-router';
 import { createTmdbTransferRouter } from '../tmdb-transfer/tmdb-transfer-router';
 
 export const DEFAULT_MAX_DOCUMENT_BYTES = 64 * 1024 * 1024;
@@ -55,12 +57,16 @@ export function mountServerStorage(
         app.use('/v1', createActivityRouter(options.storage));
         // C246 a: the ⚠ titles, shared by the PC and its phone.
         app.use('/v1', createAuroraMutedRouter(options.storage));
+        // C277 b1: « Retirer de ton accueil », shared by the PC and its phone.
+        app.use('/v1', createAuroraHomeHiddenRouter(options.storage));
         // T3, step 5: what the phone reads, for the PC's checker.
         app.use('/v1', createAuroraPlayingRouter(options.storage));
         // 3R-TEL-CATALOGUE: the PC's catalog, for its phone, from its base.
         app.use('/v1', createAuroraCatalogRouter(options.storage));
         // C249 b: the TV from the phone, sent by the PC.
         app.use('/v1', createAuroraTvRouter(options.storage));
+        // 3R-TEL-CATEGORIES-GERER-F5: hidden and shown from the phone.
+        app.use('/v1', createAuroraCategoriesRouter(options.storage));
         app.use('/v1', createFavoriteRouter(options.storage));
         app.use('/v1', createHistoryRouter(options.storage));
         app.use(

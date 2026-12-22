@@ -1,0 +1,240 @@
+import { request as httpRequest, type IncomingMessage } from 'node:http';
+import express, { type Request, type Response, type Router } from 'express';
+import {
+    HOSTED_AUDIO_RELAY_PATH,
+    HOSTED_AUDIO_RELAY_STREAM_PATH,
+    type AudioRelayOpenResult,
+} from '@iptvnator/shared/interfaces';
+import { createAccessGuard } from '../storage/access-guard';
+import { clientAddress } from '../storage/access-attempts';
+import type { AudioRelayLink } from './parent-audio-relay-link';
+
+/** The relays the phones read at once; an older one closes. */
+export const HOSTED_AUDIO_RELAY_STREAMS = 8;
+/** The PC relay's tokens: 18 random bytes in base64url. */
+const TOKEN = /^[A-Za-z0-9_-]{8,64}$/;
+/** What the phone's <video> needs of the relay's answer. */
+const PASSED_HEADERS = ['content-type', 'cache-control', 'accept-ranges'];
+
+type OpenRelay = (
+    url: URL,
+    options: { method: string },
+    answer: (relayed: IncomingMessage) => void
+) => ReturnType<typeof httpRequest>;
+
+export interface HostedAudioRelayRouterOptions {
+    readonly accessToken: string;
+    /** The PC; null on a server it did not start (Docker): no relay. */
+    readonly link: AudioRelayLink | null;
+    /** Reads the PC's loopback relay (an essay gives its own). */
+    readonly openRelay?: OpenRelay;
+    readonly maxStreams?: number;
+}
+
+interface Stream {
+    /** The PC's loopback relay: the only place the server reads. */
+    readonly relayUrl: URL;
+    /** The phone that opened it: no other machine reads its film. */
+    readonly address: string;
+}
+
+const unavailable: AudioRelayOpenResult = { ok: false, reason: 'unavailable' };
+
+/** The PC's answer when it is an http relay on this machine, else null. */
+function loopbackRelay(url: string): URL | null {
+    try {
+        const parsed = new URL(url);
+        return parsed.protocol === 'http:' &&
+            parsed.hostname === '127.0.0.1' &&
+            parsed.pathname.startsWith('/audio-relay/') &&
+            !parsed.username &&
+            !parsed.password
+            ? parsed
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+function text(body: unknown, key: string): string | null {
+    const value =
+        body && typeof body === 'object'
+            ? (body as Record<string, unknown>)[key]
+            : undefined;
+    return typeof value === 'string' ? value : null;
+}
+
+/**
+ * 3R-RELAIS-IMAGE-TELEPHONE (C367 C on the phone): `true` only — anything
+ * else (« true », 1, absent) keeps the picture copied, as on the PC.
+ */
+function flag(body: unknown, key: string): boolean {
+    return (
+        !!body &&
+        typeof body === 'object' &&
+        (body as Record<string, unknown>)[key] === true
+    );
+}
+
+/**
+ * C329 a (Hugo, 3 Dec 2026 at 19:25: « sur mobile certain serie je n'ai pas
+ * le son »; 19:56: « A »). The phone's page opens a relay through here; the
+ * PC's ffmpeg gives the film with its sound in AAC, and the phone's <video>
+ * reads it at `…/stream/<token>`. A <video> sends no token header: that path
+ * is open to the phone that opened the relay only, and its token is 144
+ * random bits; the other routes ask for the access code like the rest.
+ */
+export function createHostedAudioRelayRouter(
+    options: HostedAudioRelayRouterOptions
+): Router {
+    const router = express.Router();
+    const guard = createAccessGuard(options.accessToken);
+    const json = express.json({ limit: '16kb' });
+    const openRelay: OpenRelay =
+        options.openRelay ??
+        ((url, requestOptions, answer) =>
+            httpRequest(url, requestOptions, answer));
+    const maxStreams = options.maxStreams ?? HOSTED_AUDIO_RELAY_STREAMS;
+    const streams = new Map<string, Stream>();
+
+    const close = (token: string) => {
+        if (!streams.delete(token)) return;
+        void options.link?.ask({ kind: 'close', token });
+    };
+    const known = (req: Request): string | null => {
+        const token = req.params['token'];
+        return typeof token === 'string' && streams.has(token) ? token : null;
+    };
+
+    router.post(HOSTED_AUDIO_RELAY_PATH, guard, json, async (req, res) => {
+        const url = text(req.body, 'url');
+        if (!url) {
+            res.status(400).json({ ok: false, reason: 'invalid-url' });
+            return;
+        }
+        const link = options.link;
+        const answer = link
+            ? await link.ask({
+                  kind: 'open',
+                  payload: {
+                      url,
+                      userAgent: text(req.body, 'userAgent'),
+                      referer: text(req.body, 'referer'),
+                      origin: text(req.body, 'origin'),
+                      ...(flag(req.body, 'convertVideo')
+                          ? { convertVideo: true }
+                          : {}),
+                      ...(flag(req.body, 'rewrapVideo')
+                          ? { rewrapVideo: true }
+                          : {}),
+                  },
+              })
+            : null;
+        if (!answer || answer.kind !== 'open') {
+            res.status(503).json(unavailable);
+            return;
+        }
+        const result = answer.result;
+        if (!result.ok) {
+            res.json(result);
+            return;
+        }
+        const relayUrl = loopbackRelay(result.url);
+        if (!relayUrl || !TOKEN.test(result.token)) {
+            void link?.ask({ kind: 'close', token: result.token });
+            res.status(503).json(unavailable);
+            return;
+        }
+        streams.set(result.token, {
+            relayUrl,
+            address: clientAddress(req.socket.remoteAddress),
+        });
+        while (streams.size > maxStreams)
+            close(streams.keys().next().value as string);
+        res.json({
+            ok: true,
+            token: result.token,
+            url: `${HOSTED_AUDIO_RELAY_STREAM_PATH}/${result.token}`,
+            ...(result.durationSeconds
+                ? { durationSeconds: result.durationSeconds }
+                : {}),
+        } satisfies AudioRelayOpenResult);
+    });
+
+    router.get(`${HOSTED_AUDIO_RELAY_STREAM_PATH}/:token`, (req, res) =>
+        stream(req, res)
+    );
+
+    router.delete(`${HOSTED_AUDIO_RELAY_PATH}/:token`, guard, (req, res) => {
+        const token = known(req);
+        if (token) close(token);
+        res.sendStatus(204);
+    });
+
+    router.get(
+        `${HOSTED_AUDIO_RELAY_PATH}/:token/subtitles`,
+        guard,
+        async (req, res) => {
+            const token = known(req);
+            if (!token || !options.link) {
+                res.sendStatus(404);
+                return;
+            }
+            const after = Number(req.query['after']);
+            const answer = await options.link.ask({
+                kind: 'subtitles',
+                token,
+                after: Number.isFinite(after) && after > 0 ? after : 0,
+            });
+            res.set('Cache-Control', 'no-store').json(
+                answer?.kind === 'subtitles' ? answer.update : null
+            );
+        }
+    );
+
+    function stream(req: Request, res: Response): void {
+        const token = known(req);
+        const entry = token ? streams.get(token) : undefined;
+        if (
+            !entry ||
+            entry.address !== clientAddress(req.socket.remoteAddress)
+        ) {
+            // Another machine of the network: as if there were no such film.
+            res.sendStatus(404);
+            return;
+        }
+        const target = new URL(entry.relayUrl.href);
+        const start = Number(req.query['start']);
+        if (
+            typeof req.query['start'] === 'string' &&
+            Number.isFinite(start) &&
+            start >= 0
+        )
+            target.searchParams.set('start', String(start));
+        const upstream = openRelay(
+            target,
+            { method: req.method === 'HEAD' ? 'HEAD' : 'GET' },
+            (relayed) => {
+                if (res.destroyed) {
+                    relayed.destroy();
+                    return;
+                }
+                res.status(relayed.statusCode ?? 502);
+                for (const name of PASSED_HEADERS) {
+                    const value = relayed.headers[name];
+                    if (typeof value === 'string') res.setHeader(name, value);
+                }
+                relayed.pipe(res);
+            }
+        );
+        upstream.on('error', () => {
+            if (!res.headersSent) res.sendStatus(502);
+            else res.destroy();
+        });
+        // The phone let go (a jump, another film): the PC's ffmpeg stops.
+        res.on('close', () => upstream.destroy());
+        upstream.end();
+    }
+
+    return router;
+}

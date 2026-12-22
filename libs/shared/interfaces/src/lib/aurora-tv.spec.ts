@@ -89,6 +89,45 @@ describe('parseAuroraTvRequest (C249 b — what a phone may ask the PC for the T
             expect(parseAuroraTvRequest(body)).toBeNull();
     });
 
+    it('a run starts at the episode asked, and the TV list picks an episode (C272 a, Hugo, 1 Dec. 2026 at 13:49)', () => {
+        const queue = [film, { ...film, title: 'É2' }, { ...film, title: 'É3' }];
+        expect(
+            parseAuroraTvRequest({
+                id: 'tel-6',
+                kind: 'start',
+                start: { deviceId: 'tv-1', queue, index: 2 },
+            })?.start
+        ).toEqual({ deviceId: 'tv-1', queue, index: 2 });
+        // No index: none is invented.
+        expect(
+            parseAuroraTvRequest({ id: 'tel-7', kind: 'start', start: { deviceId: 'tv-1', queue } })
+                ?.start
+        ).not.toHaveProperty('index');
+        expect(
+            parseAuroraTvRequest({
+                id: 'tel-8',
+                kind: 'control',
+                control: { type: 'episode', index: 4, seconds: 9 },
+            })
+        ).toEqual({ id: 'tel-8', kind: 'control', control: { type: 'episode', index: 4 } });
+        for (const index of [-1, 1.5, '1', null, AURORA_TV_MAX_QUEUE])
+            expect(
+                parseAuroraTvRequest({ id: 'tel-9', kind: 'control', control: { type: 'episode', index } })
+            ).toBeNull();
+        expect(
+            parseAuroraTvRequest({ id: 'tel-9', kind: 'control', control: { type: 'episode' } })
+        ).toBeNull();
+        // An index past the run, or not a whole number, refuses the whole start.
+        for (const index of [3, -1, 0.5, '0'])
+            expect(
+                parseAuroraTvRequest({
+                    id: 'tel-10',
+                    kind: 'start',
+                    start: { deviceId: 'tv-1', queue, index },
+                })
+            ).toBeNull();
+    });
+
     it('takes a whole season, up to its limit', () => {
         const queue = Array.from({ length: AURORA_TV_MAX_QUEUE }, () => film);
         expect(

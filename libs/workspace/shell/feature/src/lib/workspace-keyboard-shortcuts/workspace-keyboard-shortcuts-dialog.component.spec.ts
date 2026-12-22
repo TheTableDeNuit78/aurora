@@ -1,9 +1,25 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { getKeyboardShortcutGroups } from '@iptvnator/portal/shared/util';
 import { of } from 'rxjs';
 import { WorkspaceKeyboardShortcutsDialogComponent } from './workspace-keyboard-shortcuts-dialog.component';
+
+/** The app's real texts (`apps/web/src/assets/i18n`). */
+function appTexts(lang: 'fr' | 'en'): Record<string, unknown> {
+    return JSON.parse(
+        readFileSync(
+            join(
+                __dirname,
+                `../../../../../../../apps/web/src/assets/i18n/${lang}.json`
+            ),
+            'utf8'
+        )
+    );
+}
 
 describe('WorkspaceKeyboardShortcutsDialogComponent', () => {
     let fixture: ComponentFixture<WorkspaceKeyboardShortcutsDialogComponent>;
@@ -228,5 +244,188 @@ describe('WorkspaceKeyboardShortcutsDialogComponent — « Tes touches »', () =
         );
         button.click();
         expect(chooseKeys).toHaveBeenCalledTimes(1);
+    });
+});
+
+// 3R-AIDE-TOUCHES-FR (seen by the 5, 8 Dec 2026): the help wrote « Enter »
+// and read the keys aloud in English in a French app, while « Tes touches »
+// said « Entrée ». The whole help, in the app's real texts.
+describe('WorkspaceKeyboardShortcutsDialogComponent — the keys in the app language', () => {
+    async function openHelp(lang: 'fr' | 'en', isMac: boolean) {
+        await TestBed.configureTestingModule({
+            imports: [
+                WorkspaceKeyboardShortcutsDialogComponent,
+                TranslateModule.forRoot(),
+            ],
+            providers: [
+                {
+                    provide: MAT_DIALOG_DATA,
+                    useValue: {
+                        groups: getKeyboardShortcutGroups({
+                            isMac,
+                            isElectron: true,
+                        }),
+                        platformIcon: 'desktop_windows',
+                        platformLabelKey: 'WORKSPACE.SHORTCUTS.PLATFORM.OTHER',
+                    },
+                },
+                { provide: MatDialogRef, useValue: { close: jest.fn() } },
+            ],
+        }).compileComponents();
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation(lang, appTexts(lang));
+        translate.use(lang);
+        const fixture = TestBed.createComponent(
+            WorkspaceKeyboardShortcutsDialogComponent
+        );
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+        const kbds = Array.from(root.querySelectorAll('kbd'));
+        return {
+            written: kbds.map((kbd) => kbd.textContent?.trim()),
+            spoken: kbds.map((kbd) => kbd.getAttribute('aria-label')),
+            chords: Array.from(
+                root.querySelectorAll('.shortcuts-dialog__chord')
+            ).map((chord) => chord.getAttribute('aria-label')),
+        };
+    }
+
+    it('writes and reads the keys in French', async () => {
+        const help = await openHelp('fr', false);
+
+        expect(help.written).toEqual(
+            expect.arrayContaining(['Entrée', 'Espace', 'Échap', 'Ctrl', '←'])
+        );
+        expect(help.spoken).toEqual(
+            expect.arrayContaining([
+                'Entrée',
+                'Espace',
+                'Échap',
+                'Retour arrière',
+                'Flèche gauche',
+                'Flèche droite',
+                'Flèche haut',
+                'Flèche bas',
+                'Contrôle',
+                'Moins',
+            ])
+        );
+        expect(help.chords).toEqual(
+            expect.arrayContaining([
+                'Contrôle + K',
+                'Contrôle + Moins',
+                'Alt + Flèche gauche',
+                'Entrée',
+                'Échap',
+            ])
+        );
+        for (const english of [
+            'Enter',
+            'Space',
+            'Esc',
+            'Escape',
+            'Backspace',
+            'Left arrow',
+            'Control',
+            'Minus',
+        ]) {
+            expect(help.written).not.toContain(english);
+            expect(help.spoken).not.toContain(english);
+        }
+    });
+
+    it('reads Cmd and [ in French on a Mac', async () => {
+        const help = await openHelp('fr', true);
+
+        expect(help.chords).toEqual(
+            expect.arrayContaining([
+                'Commande + K',
+                'Commande + Crochet gauche',
+            ])
+        );
+        expect(help.written).toEqual(expect.arrayContaining(['Cmd', '[']));
+    });
+
+    it('keeps the English help word for word', async () => {
+        const help = await openHelp('en', false);
+
+        expect(help.written).toEqual(
+            expect.arrayContaining(['Enter', 'Space', 'Esc', 'Ctrl', '⌫'])
+        );
+        expect(help.chords).toEqual(
+            expect.arrayContaining([
+                'Control + K',
+                'Control + Minus',
+                'Alt + Left arrow',
+                'Escape',
+                'Backspace',
+                'Down arrow',
+            ])
+        );
+    });
+
+    it('keeps the untranslated keycap when a translation is missing', async () => {
+        await TestBed.configureTestingModule({
+            imports: [
+                WorkspaceKeyboardShortcutsDialogComponent,
+                TranslateModule.forRoot(),
+            ],
+            providers: [
+                {
+                    provide: MAT_DIALOG_DATA,
+                    useValue: {
+                        groups: [
+                            {
+                                id: 'dialogs',
+                                labelKey: 'WORKSPACE.SHORTCUTS.GROUPS.DIALOGS',
+                                icon: 'close',
+                                items: [
+                                    {
+                                        id: 'close-dialogs',
+                                        labelKey:
+                                            'WORKSPACE.SHORTCUTS.ITEMS.CLOSE_DIALOGS',
+                                        icon: 'close',
+                                        chords: [
+                                            {
+                                                id: 'Escape',
+                                                ariaLabel: 'Escape',
+                                                keys: [
+                                                    {
+                                                        id: 'escape',
+                                                        label: 'Esc',
+                                                        ariaLabel: 'Escape',
+                                                        labelKey: 'NOWHERE.ESC',
+                                                        ariaLabelKey:
+                                                            'NOWHERE.ESCAPE',
+                                                        isModifier: false,
+                                                    },
+                                                ],
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                        platformIcon: 'desktop_windows',
+                        platformLabelKey: 'WORKSPACE.SHORTCUTS.PLATFORM.OTHER',
+                    },
+                },
+                { provide: MatDialogRef, useValue: { close: jest.fn() } },
+            ],
+        }).compileComponents();
+        const fixture = TestBed.createComponent(
+            WorkspaceKeyboardShortcutsDialogComponent
+        );
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+        const kbd = root.querySelector('kbd');
+
+        expect(kbd?.textContent?.trim()).toBe('Esc');
+        expect(kbd?.getAttribute('aria-label')).toBe('Escape');
+        expect(
+            root
+                .querySelector('.shortcuts-dialog__chord')
+                ?.getAttribute('aria-label')
+        ).toBe('Escape');
     });
 });

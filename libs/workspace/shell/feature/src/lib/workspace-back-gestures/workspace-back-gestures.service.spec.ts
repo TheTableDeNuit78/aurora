@@ -270,19 +270,16 @@ describe('WorkspaceBackGesturesService', () => {
         });
 
         // Hugo, 29 Nov 2026 at 17:26 (Direct, a channel that does not load):
-        // « précédent » did nothing while the player showed its error —
-        // video.js draws it in a `role="dialog"` that it never lets anyone
-        // close (`uncloseable`) and that owns no input. Back steps out of
-        // the channel through it, by every gesture.
-        it("not by the player's error message (video.js)", () => {
+        // « précédent » did nothing while the player showed its error. The
+        // HTML5 player (the one left, C318 c) shows it in a `role="status"`
+        // banner: Back steps out of the channel through it, by every gesture.
+        it("not by the player's error banner", () => {
             const service = createService();
-            const player = document.createElement('div');
-            player.className = 'video-js';
-            player.innerHTML =
-                '<div class="vjs-error-display vjs-modal-dialog" role="dialog"' +
-                ' aria-label="Modal Window"><div class="vjs-modal-dialog-content">' +
-                'The media could not be loaded</div></div>';
-            document.body.appendChild(player);
+            const banner = document.createElement('section');
+            banner.setAttribute('data-test-id', 'playback-diagnostic-banner');
+            banner.setAttribute('role', 'status');
+            banner.textContent = 'The media could not be loaded';
+            document.body.appendChild(banner);
 
             expect(service.peek()).toBe('back');
             expect(service.goBack('keyboard')).toBe('back');
@@ -293,14 +290,19 @@ describe('WorkspaceBackGesturesService', () => {
             expect(backNavigation.goBack).toHaveBeenCalledTimes(3);
         });
 
-        it("still by the player's own dialogs that take input (video.js caption settings)", () => {
+        // 3R-LECTEURS-VIDEOJS-2B (the 5th window, 4 Dec 2026): no player
+        // dialog is let through any more — Video.js's error was the one.
+        it("still by the player's own panels (the stream information)", () => {
             const service = createService();
-            const player = document.createElement('div');
-            player.className = 'video-js';
-            player.innerHTML =
-                '<div class="vjs-text-track-settings vjs-modal-dialog" role="dialog">' +
-                '<select></select></div>';
-            document.body.appendChild(player);
+            const panel = document.createElement('div');
+            panel.className =
+                'player-controls__panel player-controls__stats-popover';
+            panel.setAttribute('role', 'dialog');
+            panel.setAttribute(
+                'data-test-id',
+                'player-controls-stream-info-panel'
+            );
+            document.body.appendChild(panel);
 
             expectIgnored(service);
         });

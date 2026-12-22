@@ -541,6 +541,20 @@ describe('source synchronization lifecycle', () => {
         await expect(store.dbGetAppPlaylists()).resolves.toEqual([]);
         expect(changed).toHaveBeenCalledTimes(1);
     });
+    it('a server tired of wrong codes (429) locks without polling, then a right code connects (3R-TEL-CODE6)', async () => {
+        await service.initialize();
+        await service.refresh();
+        request
+            .mockResolvedValueOnce({ status: 200, body: instance })
+            .mockResolvedValueOnce({ status: 429 });
+        await service.refresh();
+        expect(service.state()).toBe('locked');
+        expect(service.errorKey()).toBe('SOURCE_SYNC.TOO_MANY_ATTEMPTS');
+
+        await service.refresh();
+        expect(service.state()).toBe('connected');
+        expect(service.errorKey()).toBeNull();
+    });
     it.each(['network error', 'HTTP 503'])(
         'reports an outage instead of a previous access denial after %s',
         async (failure) => {

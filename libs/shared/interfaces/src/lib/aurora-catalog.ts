@@ -11,8 +11,18 @@
  * (`PUT`); the phone reads it (`GET`), conditionally on its version.
  */
 
-/** `${AURORA_CATALOG_PATH}/:account/:type` — account: the server's id of the account (the phone's playlist id). */
+/**
+ * `${AURORA_CATALOG_PATH}/:account/:type` — account: the server's id of the account (the phone's playlist id).
+ * `${AURORA_CATALOG_PATH}/:account` — what each catalog of the account counts (`AuroraCatalogCounts`).
+ */
 export const AURORA_CATALOG_PATH = '/v1/aurora/catalog';
+
+/**
+ * T-TEL-COMPTES-CATALOGUE: the PC's `HEAD` carries the count of the catalog it
+ * would put; the server answers `304` only when it keeps that very count, so a
+ * catalog put before the count existed is put again once.
+ */
+export const AURORA_CATALOG_COUNT_HEADER = 'x-aurora-catalog-count';
 
 export type AuroraCatalogType = 'live' | 'movie' | 'series';
 export const AURORA_CATALOG_TYPES: readonly AuroraCatalogType[] = [
@@ -33,6 +43,35 @@ export interface AuroraCatalog {
     type: AuroraCatalogType;
     categories: unknown[];
     items: unknown[];
+}
+
+/**
+ * 3R-DIRECT-FR-TOUJOURS-F5 (8 Dec 2026): each category and row of a catalog
+ * carries `fr`, what « Show French content only » does with it by the PC's
+ * own rule — shown by hand (C40 B) and heard in French (C142 a) included —
+ * whatever the PC's own box: the phone lists them under ITS box. Hidden
+ * (`0`), kept (`1`), or kept under « Aussi en français » (`2`: a row moved
+ * there, or that category itself, listed only with the box ticked). A
+ * catalog put by an older PC has no `fr`: it was filtered by the PC's box.
+ */
+export const PC_CATALOG_FRENCH = {
+    hidden: 0,
+    kept: 1,
+    alsoInFrench: 2,
+} as const;
+export type PcCatalogFrench =
+    (typeof PC_CATALOG_FRENCH)[keyof typeof PC_CATALOG_FRENCH];
+
+/**
+ * T-TEL-COMPTES-CATALOGUE: the rows of each catalog the PC put for an account,
+ * as its JSON opens on them (`"count"`, after the type) — the « Catalogue » box
+ * of Comptes on the phone. `null`: nothing put of that type, or put by a PC
+ * that did not count it yet.
+ */
+export interface AuroraCatalogCounts {
+    live: number | null;
+    movie: number | null;
+    series: number | null;
 }
 
 export function isAuroraCatalogType(
@@ -60,4 +99,24 @@ export function parseAuroraCatalog(value: unknown): AuroraCatalog | null {
               items: catalog.items,
           }
         : null;
+}
+
+/** The counts read from the wire: the shape, or `null` (never a throw). */
+export function parseAuroraCatalogCounts(
+    value: unknown
+): AuroraCatalogCounts | null {
+    if (!value || typeof value !== 'object') return null;
+    const counts = value as Record<string, unknown>;
+    const read = (count: unknown): number | null | undefined =>
+        count === null
+            ? null
+            : typeof count === 'number' && Number.isInteger(count) && count >= 0
+              ? count
+              : undefined;
+    const live = read(counts['live']);
+    const movie = read(counts['movie']);
+    const series = read(counts['series']);
+    return live === undefined || movie === undefined || series === undefined
+        ? null
+        : { live, movie, series };
 }

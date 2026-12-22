@@ -80,6 +80,7 @@ async function difference(db: AppDatabase) {
         categoriesAdded: 0,
         categoriesRenamed: 0,
         categoriesRemoved: 0,
+        addedIds: [106],
         historyKept: 1,
     });
     const after = await rows(db);
@@ -115,6 +116,7 @@ async function difference(db: AppDatabase) {
         film(106, 2, 'Zeta'),
     ]);
     assert.equal(again.updated + again.added + again.removed, 0, 'idempotent');
+    assert.equal(again.addedIds, undefined, 'nothing new, no list');
 }
 
 /** Nothing written for an empty, unknown or shrunken list. */
@@ -145,10 +147,14 @@ async function guards(db: AppDatabase) {
     await setAppState(db, 'xtream-import-status:p:movie', 'importing');
     assert.equal((await sync(categories, films)).skipped, 'not-imported');
     await setAppState(db, 'xtream-import-status:p:movie', 'completed');
+    // A never imported one is imported whole (3B-COMPTE-NEUF-PREPARE,
+    // xtream-catalog-first-import.sqlite.spec.ts); an import that completed
+    // with no row is not.
+    await setAppState(db, 'xtream-import-status:p:series', 'completed');
     assert.equal(
         (await syncXtreamCatalog(db, 'p', 'series', categories, films)).skipped,
         'not-imported',
-        'an empty catalog is only ever filled by an import'
+        'an empty completed catalog is only ever filled by an import'
     );
 }
 

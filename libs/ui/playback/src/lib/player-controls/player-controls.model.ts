@@ -38,6 +38,11 @@ export interface PlayerTrack {
     selected: boolean;
     /** The engine's language tag (`fr`, `fre`, `fr-FR`…), when it has one. */
     language?: string;
+    /**
+     * 3R-ST-FORCEE-HLS: the engine flags the track as forced (HLS
+     * `FORCED=YES`, a forced DASH text track), whatever its name says.
+     */
+    forced?: boolean;
 }
 
 /**
@@ -101,6 +106,15 @@ export interface PlayerUpNextItem {
     progressPercent: number | null;
 }
 
+/**
+ * The subtitles inside a film the element plays as it is (C301 step 2):
+ * Electron's <video> sees none, so the menu offers to read them through the
+ * audio relay. `offer`: a line to ask; `loading`: asked, the list not there
+ * yet; `none`: the film has none; `failed`: the relay could not take the
+ * film (the line stays, to ask again).
+ */
+export type PlayerFilmSubtitlesState = 'offer' | 'loading' | 'none' | 'failed';
+
 export interface PlayerPreset<T> {
     value: T;
     label: string;
@@ -124,6 +138,8 @@ export interface PlayerControlsState {
     subtitleDelaySeconds: number;
     /** Current subtitle presentation preferences. */
     subtitleStyle: PlayerSubtitleStyle;
+    /** Null or missing: the engine offers nothing about them. */
+    filmSubtitles?: PlayerFilmSubtitlesState | null;
     /**
      * Per-level quality options ("1080p", …). A level reports `selected` only
      * while a manual selection is active; with ABR on, none is selected.
@@ -151,6 +167,8 @@ export interface PlayerControlsCommands {
     setSubtitleTrack(id: number): void; // -1 = off
     /** Opens the engine's subtitle file picker; loads + selects the file. */
     addExternalSubtitleFile(): void;
+    /** Reads the subtitles inside the film (`PlayerFilmSubtitlesState`). */
+    loadFilmSubtitles?(): void;
     setSubtitleDelay(seconds: number): void;
     setSubtitleStyle(style: PlayerSubtitleStyle): void;
     setQualityLevel(id: number): void; // AUTO_QUALITY_LEVEL_ID (-1) = auto

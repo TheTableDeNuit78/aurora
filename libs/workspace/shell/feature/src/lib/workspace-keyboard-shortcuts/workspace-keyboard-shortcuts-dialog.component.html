@@ -47,18 +47,20 @@
                                 @for (chord of item.chords; track chord.id) {
                                     <span
                                         class="shortcuts-dialog__chord"
-                                        [attr.aria-label]="chord.ariaLabel"
+                                        [attr.aria-label]="
+                                            chordAriaLabel(chord)
+                                        "
                                     >
                                         @for (key of chord.keys; track key.id) {
                                             <kbd
                                                 [attr.aria-label]="
-                                                    key.ariaLabel
+                                                    keyAriaLabel(key)
                                                 "
                                                 [class.shortcuts-dialog__keycap--modifier]="
                                                     key.isModifier
                                                 "
                                             >
-                                                {{ key.label }}
+                                                {{ keyLabel(key) }}
                                             </kbd>
                                             @if (!$last) {
                                                 <span

@@ -117,7 +117,9 @@ export function setupLiveStreamLayoutNativeFixture() {
     // start goes on at once, as before the check.
     const accountFull = {
         holds: jest.fn((_account: unknown) => true),
-        confirmStart: jest.fn(async (_account: unknown) => true),
+        confirmStart: jest.fn(
+            async (_account: unknown, _wanted?: unknown) => true
+        ),
     };
     // C96-2 B: by default no other address of the account answers, so a
     // failed channel keeps the player's own error, as before.
@@ -171,6 +173,8 @@ export function setupLiveStreamLayoutNativeFixture() {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
+        // C336 a: the ⚠ Direct shows, for its switch to hide.
+        setMutedLiveShown: jest.fn<void, [string, ReadonlySet<number>]>(),
     };
 
     beforeEach(async () => {
@@ -217,6 +221,7 @@ export function setupLiveStreamLayoutNativeFixture() {
         xtreamStore.addRecentItem.mockClear();
         xtreamStore.setSelectedItem.mockClear();
         xtreamStore.loadEpg.mockClear();
+        xtreamStore.setMutedLiveShown.mockClear();
 
         await TestBed.configureTestingModule({
             imports: [

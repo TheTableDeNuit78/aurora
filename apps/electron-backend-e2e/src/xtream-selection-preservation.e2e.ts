@@ -18,7 +18,7 @@ import {
     switchUnifiedCollectionContent,
     test,
 } from './electron-test-fixtures';
-import { createLocalMediaServer } from './embedded-mpv-frame-copy-packaged-fixtures';
+import { createLocalMediaServer } from './local-media-server';
 import { startDownload } from './downloads.e2e-support';
 import {
     routePlayableStreams,

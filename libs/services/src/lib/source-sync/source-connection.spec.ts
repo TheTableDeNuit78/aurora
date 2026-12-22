@@ -527,7 +527,7 @@ describe('browser server settings', () => {
         expect(localStorage.getItem(tokenKey(next))).toBe('other-token');
     });
 
-    it.each([401, 503])(
+    it.each([401, 429, 503])(
         'reports a protected connection check returning HTTP %s',
         async (status) => {
             fetchServer
@@ -547,7 +547,9 @@ describe('browser server settings', () => {
             ).rejects.toThrow(
                 status === 401
                     ? 'SOURCE_SYNC.LOCKED'
-                    : 'SOURCE_SYNC.CONNECTION_FAILED'
+                    : status === 429
+                      ? 'SOURCE_SYNC.TOO_MANY_ATTEMPTS'
+                      : 'SOURCE_SYNC.CONNECTION_FAILED'
             );
             expect(localStorage.getItem(CONNECTION_KEY)).toBeNull();
         }

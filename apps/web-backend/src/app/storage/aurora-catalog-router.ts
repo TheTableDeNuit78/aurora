@@ -4,9 +4,12 @@ import { dirname, join } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { Router, type Request } from 'express';
 import {
+    AURORA_CATALOG_COUNT_HEADER,
     AURORA_CATALOG_PATH,
+    AURORA_CATALOG_TYPES,
     HOSTED_MIRROR_HEADER,
     isAuroraCatalogType,
+    type AuroraCatalogCounts,
     type AuroraCatalogType,
 } from '@iptvnator/shared/interfaces';
 import type { ServerStorage } from './server-storage';
@@ -25,16 +28,25 @@ export const AURORA_CATALOG_MAX_BYTES = 64 * 1024 * 1024;
 
 const ROUTE = AURORA_CATALOG_PATH.replace(/^\/v1/, '');
 const INSTANCE_HEADER = 'x-iptvnator-instance-id';
-/** The PC writes the version first, then the type: the server reads them there. */
+/**
+ * The PC writes the version first, then the type, then (T-TEL-COMPTES-CATALOGUE)
+ * the count of its rows: the server reads them there. A catalog put before the
+ * count existed has none.
+ */
 const OPENING =
-    /^\{"version":"([A-Za-z0-9._-]{1,128})","type":"(live|movie|series)",/;
+    /^\{"version":"([A-Za-z0-9._-]{1,128})","type":"(live|movie|series)",(?:"count":(\d{1,9}),)?/;
 const OPENING_BYTES = 256;
 const MAX_ACCOUNT_LENGTH = 256;
 /** Windows refuses to replace a file another handle still reads: tried again. */
 const RENAME_TRIES = 5;
 
-interface KeptCatalog {
+interface CatalogOpening {
     readonly version: string;
+    /** Its rows, as the PC counted them; `null`: put without the count. */
+    readonly count: number | null;
+}
+
+interface KeptCatalog extends CatalogOpening {
     readonly body: Buffer;
 }
 
@@ -75,8 +87,8 @@ export function createAuroraCatalogRouter(
         let found: KeptCatalog | null = null;
         try {
             const body = await readFile(fileOf(account, type));
-            const version = await catalogVersion(body, type);
-            found = version ? { version, body } : null;
+            const opening = await catalogOpening(body, type);
+            found = opening ? { ...opening, body } : null;
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
         }
@@ -122,6 +134,30 @@ export function createAuroraCatalogRouter(
         next();
     });
 
+    // T-TEL-COMPTES-CATALOGUE: the phone's « Catalogue » box, from the
+    // openings alone — never a whole catalog inflated.
+    router.get(`${ROUTE}/:account`, async (req, res) => {
+        const account = requireAccount(
+            (req.params as { account?: unknown }).account
+        );
+        if (!storage.playlists.exists(account)) {
+            for (const type of AURORA_CATALOG_TYPES)
+                await forget(account, type);
+            throw nothingPut();
+        }
+        const counts: AuroraCatalogCounts = {
+            live: null,
+            movie: null,
+            series: null,
+        };
+        await Promise.all(
+            AURORA_CATALOG_TYPES.map(async (type) => {
+                counts[type] = (await load(account, type))?.count ?? null;
+            })
+        );
+        res.status(200).json(counts);
+    });
+
     router.get(`${ROUTE}/:account/:type`, async (req, res) => {
         const { account, type } = requireTarget(req);
         if (!storage.playlists.exists(account)) {
@@ -131,7 +167,10 @@ export function createAuroraCatalogRouter(
         const catalog = await load(account, type);
         if (!catalog) throw nothingPut();
         res.set('ETag', `"${catalog.version}"`);
-        if (sameVersion(req.get('if-none-match'), catalog.version)) {
+        if (
+            sameVersion(req.get('if-none-match'), catalog.version) &&
+            sameCount(req.get(AURORA_CATALOG_COUNT_HEADER), catalog.count)
+        ) {
             res.status(304).end();
             return;
         }
@@ -167,15 +206,15 @@ export function createAuroraCatalogRouter(
                 'A catalog is put gzip, as it is served.'
             );
         const body = await readBody(req, maxBytes);
-        const version = await catalogVersion(body, type);
-        if (!version)
+        const opening = await catalogOpening(body, type);
+        if (!opening)
             throw new StorageRequestError(
                 400,
                 'invalid_catalog',
                 'Expected the gzip of { version, type, categories, items }, version first.'
             );
-        await keep(account, type, { version, body });
-        res.set('ETag', `"${version}"`).status(204).end();
+        await keep(account, type, { ...opening, body });
+        res.set('ETag', `"${opening.version}"`).status(204).end();
     });
 
     return router;
@@ -191,6 +230,15 @@ const instanceChanged = () =>
 const nothingPut = () =>
     new StorageRequestError(404, 'no_catalog', 'No catalog put yet.');
 
+function isAccountId(account: unknown): account is string {
+    return (
+        typeof account === 'string' &&
+        !!account &&
+        account === account.trim() &&
+        account.length <= MAX_ACCOUNT_LENGTH
+    );
+}
+
 function requireTarget(req: Request): {
     account: string;
     type: AuroraCatalogType;
@@ -199,19 +247,23 @@ function requireTarget(req: Request): {
         account?: unknown;
         type?: unknown;
     };
-    if (
-        typeof account !== 'string' ||
-        !account ||
-        account !== account.trim() ||
-        account.length > MAX_ACCOUNT_LENGTH ||
-        !isAuroraCatalogType(type)
-    )
+    if (!isAccountId(account) || !isAuroraCatalogType(type))
         throw new StorageRequestError(
             400,
             'invalid_target',
             'Expected /:account/:type, the type live, movie or series.'
         );
     return { account, type };
+}
+
+function requireAccount(account: unknown): string {
+    if (!isAccountId(account))
+        throw new StorageRequestError(
+            400,
+            'invalid_target',
+            'Expected /:account, the server id of an account.'
+        );
+    return account;
 }
 
 /** `If-None-Match`: the same version, strong or weak, or `*`. */
@@ -221,6 +273,15 @@ function sameVersion(header: string | undefined, version: string): boolean {
         const value = tag.trim();
         return value === '*' || value.replace(/^W\//, '') === `"${version}"`;
     });
+}
+
+/**
+ * The PC's `HEAD` says the count of the catalog it would put: one kept with
+ * another count (none, put before the count existed) is not « the same ».
+ * Without the header (the phone), the version alone decides.
+ */
+function sameCount(header: string | undefined, count: number | null): boolean {
+    return header === undefined || header.trim() === String(count);
 }
 
 /** The raw body (a gzip stays a gzip), refused past `maxBytes`. */
@@ -260,15 +321,19 @@ function readBody(req: Request, maxBytes: number): Promise<Buffer> {
     });
 }
 
-/** The version the catalog opens on, if it is a gzip of this type's catalog. */
-async function catalogVersion(
+/** The version (and count) the catalog opens on, if it is a gzip of this type's catalog. */
+async function catalogOpening(
     body: Buffer,
     type: AuroraCatalogType
-): Promise<string | null> {
+): Promise<CatalogOpening | null> {
     if (body.length < 2 || body[0] !== 0x1f || body[1] !== 0x8b) return null;
     const opening = await gunzipOpening(body, OPENING_BYTES);
     const match = opening && OPENING.exec(opening.toString('latin1'));
-    return match && match[2] === type ? match[1] : null;
+    if (!match || match[2] !== type) return null;
+    return {
+        version: match[1],
+        count: match[3] === undefined ? null : Number(match[3]),
+    };
 }
 
 /** The first `bytes` of a gzip, without inflating the rest; null: not gzip. */

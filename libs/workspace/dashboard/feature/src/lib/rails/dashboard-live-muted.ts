@@ -13,9 +13,10 @@ import {
     type LiveCheckAccount,
 } from '@iptvnator/portal/xtream/muted-titles';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
-// Its own entry, never the barrel: the barrel brings every web player (2.6 MB:
-// video.js, hls.js, shaka, mpegts, artplayer) and the embedded one into the
-// home page's load, ~110 ms more to its first content (30 Nov 2026).
+// Its own entry, never the barrel: the barrel brings every web player
+// (video.js, hls.js, shaka, mpegts; 2.6 MB on 30 Nov 2026, ArtPlayer still in,
+// since removed by C318 c) and the embedded one into the home page's load,
+// ~110 ms more to its first content (30 Nov 2026).
 import { PlayingAnywhereService } from '@iptvnator/ui/playback/playing-streams';
 
 /** A live channel a home rail shows: its account and its stream id. */

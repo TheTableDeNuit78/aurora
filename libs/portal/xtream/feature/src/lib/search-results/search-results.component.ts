@@ -15,6 +15,7 @@ import {
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatIcon } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Store } from '@ngrx/store';
@@ -56,9 +57,11 @@ import {
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { ContentType } from '@iptvnator/portal/xtream/data-access';
 import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
+import { phoneUpright } from '@iptvnator/ui/components';
 
 import { type SearchCard, type SearchExtraCard } from './search-card';
 import { injectSearchLiveCheck } from './search-live-check';
+import { orderedForPhone, searchPhoneGroups } from './search-phone';
 
 import {
     accountKindLabel,
@@ -118,6 +121,7 @@ const IN_PORTAL_RESULTS_CHUNK = 60;
         ContentCardComponent,
         FormsModule,
         MatCheckboxModule,
+        MatIcon,
         NgComponentOutlet,
         NgTemplateOutlet,
         SearchLayoutComponent,
@@ -125,7 +129,11 @@ const IN_PORTAL_RESULTS_CHUNK = 60;
     ],
     providers: [],
     templateUrl: './search-results.component.html',
-    styleUrls: ['./search-results.component.scss'],
+    // The phone held upright's sheet, after the PC's, which stays as it is.
+    styleUrls: [
+        './search-results.component.scss',
+        './search-results-phone.scss',
+    ],
 })
 export class SearchResultsComponent implements AfterViewInit {
     readonly xtreamStore = inject(XtreamStore);
@@ -339,9 +347,32 @@ export class SearchResultsComponent implements AfterViewInit {
         computation: () => IN_PORTAL_RESULTS_CHUNK,
     });
 
+    /**
+     * A phone held upright: the results by type, Films, Séries, TV en direct
+     * (`search-phone.ts`). The PC keeps its one mixed grid.
+     */
+    readonly phone = phoneUpright();
+
+    /** On the phone, in its groups' order: the window grows at the bottom. */
+    private readonly windowedResults = computed(() =>
+        this.phone()
+            ? orderedForPhone(this.shownSearchResults())
+            : this.shownSearchResults()
+    );
+
     /** Windowed slice of the account's search results. */
     readonly visibleInPortalResults = computed(() =>
-        this.shownSearchResults().slice(0, this.inPortalVisibleCount())
+        this.windowedResults().slice(0, this.inPortalVisibleCount())
+    );
+
+    /** The phone's groups of the drawn results, each with its full count. */
+    readonly phoneGroups = computed(() =>
+        this.phone()
+            ? searchPhoneGroups(
+                  this.visibleInPortalResults(),
+                  this.shownSearchResults()
+              )
+            : []
     );
 
     /**
@@ -508,7 +539,8 @@ export class SearchResultsComponent implements AfterViewInit {
                     item.playlistId,
                     item.contentType,
                     item.xtreamId,
-                    item.name
+                    item.name,
+                    item.categoryId
                 )
         );
     }

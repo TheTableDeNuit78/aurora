@@ -3,6 +3,7 @@ import {
     effect,
     inject,
     Injectable,
+    Injector,
     signal,
     untracked,
 } from '@angular/core';
@@ -10,8 +11,12 @@ import {
     hiddenTitleKey,
     hiddenTitleKeysOf,
     XtreamHiddenTitlesService,
+    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
-import { DownloadsService } from '@iptvnator/services';
+import {
+    DownloadsService,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import type { PortalAddedItem } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
 import {
@@ -22,6 +27,7 @@ import {
     dashboardHeroItemKey,
     type DashboardHeroSource,
 } from '../rails/dashboard-hero-slides.utils';
+import { createStoreTitlesReader } from './catalog-hero-store-titles';
 
 /** The old Films showcase's five rotating titles (`VITRINE_TITRES`, D732). */
 export const CATALOG_HERO_TITLES = 5;
@@ -82,13 +88,26 @@ function sameTitles(
  * is still being written to the database when Films first opens (measured in
  * the e2e, 17 Nov 2026), and a category hidden meanwhile takes its films out
  * (the database read leaves hidden categories out). A read that brings the
- * same titles changes nothing on screen.
+ * same titles changes nothing on screen. Away from the desktop app, the
+ * titles come from the account's store instead (T-CATALOGUE-A).
  */
 @Injectable()
 export class CatalogHeroSources implements DashboardHeroSourcesOverride {
     private readonly data = inject(DashboardDataService);
     private readonly shown = inject(DashboardHeroShownTitles);
     private readonly downloads = inject(DownloadsService);
+    private readonly injector = inject(Injector);
+    /**
+     * T-CATALOGUE-A (Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres
+     * ecrans de telephone »): the catalogue database is the desktop app's
+     * only (`getGlobalRecentlyAddedItems` answers nothing elsewhere); on the
+     * phone, the account's store holds its whole catalogue. The store is
+     * asked for there only, at the first read: the desktop app never reads
+     * it.
+     */
+    private readonly fromStore = !inject(RuntimeCapabilitiesService)
+        .supportsPortalActivityStorage;
+    private readonly readStore = createStoreTitlesReader(CATALOG_HERO_READ);
 
     readonly playlistId = signal<string | null>(null);
     readonly contentType = signal<'vod' | 'series'>('vod');
@@ -162,10 +181,18 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         }
         let items: readonly PortalAddedItem[] | null = null;
         try {
-            items = await this.data.getGlobalRecentlyAddedItems(
-                contentType,
-                CATALOG_HERO_READ
-            );
+            // The store fills while the page opens: each new list of the
+            // grid's cards (`revision`) reads it again.
+            items = this.fromStore
+                ? this.readStore(
+                      this.injector.get(XtreamStore),
+                      playlistId,
+                      contentType
+                  )
+                : await this.data.getGlobalRecentlyAddedItems(
+                      contentType,
+                      CATALOG_HERO_READ
+                  );
         } catch (error) {
             console.warn(
                 '[CatalogHero] Failed to read the newest titles',

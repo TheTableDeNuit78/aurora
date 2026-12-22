@@ -9,7 +9,6 @@ import {
     signal,
     ChangeDetectionStrategy,
 } from '@angular/core';
-import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { Router, RouterOutlet } from '@angular/router';
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
@@ -109,7 +108,6 @@ export class AppComponent implements OnInit {
     private readonly dateLocales = inject(AppDateLocaleService);
     private epgBridge = inject(EpgRuntimeBridgeService);
     private epgService = inject(EpgService);
-    private snackBar = inject(LazySnackBar);
     private router = inject(Router);
     private store = inject(Store);
     private translate = inject(TranslateService);
@@ -302,18 +300,13 @@ export class AppComponent implements OnInit {
                 return;
             }
 
+            // Fresh sources are skipped in silence: a launch with nothing to
+            // fetch says nothing (C387 A, Hugo, 7 Dec 2026 at 16:32: « je veux
+            // pas la notif à chaque fois »).
             if (result.freshUrls.length > 0) {
                 debugAppComponent(
                     `EPG: ${result.freshUrls.length} source(s) already fresh, skipping fetch`
                 );
-                // Show snackbar if all EPG sources are fresh (no stale URLs)
-                if (result.staleUrls.length === 0) {
-                    void this.snackBar.open(
-                        this.translate.instant('EPG.UP_TO_DATE'),
-                        this.translate.instant('CLOSE'),
-                        { duration: 3000 }
-                    );
-                }
             }
 
             if (result.staleUrls.length > 0) {

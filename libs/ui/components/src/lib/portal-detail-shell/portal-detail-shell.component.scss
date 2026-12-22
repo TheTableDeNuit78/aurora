@@ -213,6 +213,21 @@
     }
 }
 
+// 3R-TEL-LECTEUR-2-F5: on a phone the player covers the whole screen
+// (`position: fixed`, z-index 100, `portal-inline-player-phone.scss`), so on
+// the phone's two queries (`inline-player-phone.ts`) its region does not
+// animate at all. The fade-in kept by `both` traps it twice: its transform
+// — even `translateY(0)` — makes the region the player's frame (an 8 px
+// strip), and its opacity alone keeps a stacking context in which the
+// episode list, painted after, covers the player and takes its taps. The
+// player fades in by itself there instead.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px),
+    (hover: none) and (pointer: coarse) and (max-height: 499px) {
+    .shell__player--active {
+        animation: none;
+    }
+}
+
 @container detail (max-width: 800px) {
     .shell__player--active {
         padding-top: 8px;

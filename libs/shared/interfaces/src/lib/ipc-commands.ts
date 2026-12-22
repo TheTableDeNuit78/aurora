@@ -76,39 +76,6 @@ export const SET_VLC_PLAYER_PATH = 'SET_VLC_PLAYER_PATH';
 export const SET_VLC_REUSE_INSTANCE = 'SET_VLC_REUSE_INSTANCE';
 export const CLOSE_EXTERNAL_PLAYER_SESSION = 'CLOSE_EXTERNAL_PLAYER_SESSION';
 export const EXTERNAL_PLAYER_SESSION_UPDATE = 'EXTERNAL_PLAYER_SESSION_UPDATE';
-export const EMBEDDED_MPV_SUPPORT = 'EMBEDDED_MPV_SUPPORT';
-export const EMBEDDED_MPV_CREATE_SESSION = 'EMBEDDED_MPV_CREATE_SESSION';
-export const EMBEDDED_MPV_LOAD_PLAYBACK = 'EMBEDDED_MPV_LOAD_PLAYBACK';
-export const EMBEDDED_MPV_SET_BOUNDS = 'EMBEDDED_MPV_SET_BOUNDS';
-export const EMBEDDED_MPV_SET_PAUSED = 'EMBEDDED_MPV_SET_PAUSED';
-export const EMBEDDED_MPV_SEEK = 'EMBEDDED_MPV_SEEK';
-export const EMBEDDED_MPV_SEEK_BY = 'EMBEDDED_MPV_SEEK_BY';
-export const EMBEDDED_MPV_SET_VOLUME = 'EMBEDDED_MPV_SET_VOLUME';
-export const EMBEDDED_MPV_SET_AUDIO_TRACK = 'EMBEDDED_MPV_SET_AUDIO_TRACK';
-export const EMBEDDED_MPV_SET_SUBTITLE_TRACK =
-    'EMBEDDED_MPV_SET_SUBTITLE_TRACK';
-export const EMBEDDED_MPV_ADD_SUBTITLE = 'EMBEDDED_MPV_ADD_SUBTITLE';
-export const EMBEDDED_MPV_SET_SUBTITLE_DELAY =
-    'EMBEDDED_MPV_SET_SUBTITLE_DELAY';
-export const EMBEDDED_MPV_SET_SUBTITLE_STYLE =
-    'EMBEDDED_MPV_SET_SUBTITLE_STYLE';
-export const EMBEDDED_MPV_SELECT_SUBTITLE_FILE =
-    'EMBEDDED_MPV_SELECT_SUBTITLE_FILE';
-export const EMBEDDED_MPV_SET_SPEED = 'EMBEDDED_MPV_SET_SPEED';
-export const EMBEDDED_MPV_SET_ASPECT = 'EMBEDDED_MPV_SET_ASPECT';
-export const EMBEDDED_MPV_DISPOSE_SESSION = 'EMBEDDED_MPV_DISPOSE_SESSION';
-export const EMBEDDED_MPV_SESSION_UPDATE = 'EMBEDDED_MPV_SESSION_UPDATE';
-export const EMBEDDED_MPV_PREPARE = 'EMBEDDED_MPV_PREPARE';
-export const EMBEDDED_MPV_GET_FRAME_SOURCE = 'EMBEDDED_MPV_GET_FRAME_SOURCE';
-export const EMBEDDED_MPV_FRAME_SOURCE_CHANGED =
-    'EMBEDDED_MPV_FRAME_SOURCE_CHANGED';
-
-// The keyboard's media keys, taken from the system while the embedded mpv
-// plays (idea 38): the page asks, main hands each press back.
-export const MEDIA_KEYS_HOLD = 'MEDIA_KEYS_HOLD';
-export const MEDIA_KEY_PRESSED = 'MEDIA_KEY_PRESSED';
-/** ⏯, ⏭ and ⏮ — the three keys the system hands over. */
-export type SystemMediaKey = 'playpause' | 'nexttrack' | 'previoustrack';
 
 // Xtream
 export const XTREAM_REQUEST = 'XTREAM_REQUEST';
@@ -181,3 +148,44 @@ export const SOURCE_SYNC_FORGET = 'SOURCE_SYNC:FORGET';
 export const SOURCE_SYNC_REQUEST = 'SOURCE_SYNC:REQUEST';
 export const SOURCE_SYNC_LOCAL_SOURCES = 'DB_GET_STANDALONE_SOURCES';
 export const SOURCE_SYNC_RESUME = 'SOURCE_SYNC:RESUME';
+
+// Hugo's Firebase backup (3R-FIREBASE), Settings → Backup: its state, sign
+// in (or make the account), sign out, send now; and each change of its
+// state, pushed to the windows. No « restore » command: every start reads
+// Firebase back, and the other PCs are heard live.
+export const FIREBASE_BACKUP_STATUS = 'FIREBASE_BACKUP:STATUS';
+export const FIREBASE_BACKUP_CONNECT = 'FIREBASE_BACKUP:CONNECT';
+export const FIREBASE_BACKUP_DISCONNECT = 'FIREBASE_BACKUP:DISCONNECT';
+export const FIREBASE_BACKUP_SEND_NOW = 'FIREBASE_BACKUP:SEND_NOW';
+// 3R-FIREBASE-ANNULER-ENVOI-F5: « Annuler » the send under way.
+export const FIREBASE_BACKUP_CANCEL_SEND = 'FIREBASE_BACKUP:CANCEL_SEND';
+// 3R-FIREBASE-CHANGER-MDP: « Changer le mot de passe », everything sealed
+// again with the new one.
+export const FIREBASE_BACKUP_CHANGE_PASSWORD =
+    'FIREBASE_BACKUP:CHANGE_PASSWORD';
+// 3R-SAUVEGARDE-FICHIER-FIREBASE (C384 b): the connection the backup file
+// carries, given to the export and taken back by « Reprends ta sauvegarde ».
+export const FIREBASE_BACKUP_EXPORT_CONNECTION =
+    'FIREBASE_BACKUP:EXPORT_CONNECTION';
+export const FIREBASE_BACKUP_IMPORT_CONNECTION =
+    'FIREBASE_BACKUP:IMPORT_CONNECTION';
+export const FIREBASE_BACKUP_STATUS_CHANGED = 'FIREBASE_BACKUP:STATUS_CHANGED';
+// 3R-FIREBASE-TOUT-PETIT (Hugo, 2 Dec 2026 at 21:43: « Tout ce qui prend peu
+// de place dans Firebase […] en commençant par les réglages »): the app's
+// settings, kept by the window, mirrored into the base at each save, where
+// the backup marks and sends them; and those read back on a new PC, pushed
+// to the windows.
+export const FIREBASE_BACKUP_APP_SETTINGS = 'FIREBASE_BACKUP:APP_SETTINGS';
+export const FIREBASE_BACKUP_SETTINGS_RESTORED =
+    'FIREBASE_BACKUP:SETTINGS_RESTORED';
+// 3R-FIREBASE-PAGE-PREVENUE: the kinds the backup just wrote in the base
+// (another PC's change heard live, a read-back), for the windows to read
+// again what they show.
+export const FIREBASE_BACKUP_APPLIED = 'FIREBASE_BACKUP:APPLIED';
+/** Asked by a window with no settings of its own: those a backup read back. */
+export const FIREBASE_BACKUP_READ_SETTINGS = 'FIREBASE_BACKUP:READ_SETTINGS';
+// 3R-FIREBASE-TOUT-PETIT: the window's ⚠ titles and the titles taken off its
+// Home page (its `localStorage`), kept in the base for the backup; and those
+// kept there, read by a window that has none of its own (a new PC).
+export const FIREBASE_BACKUP_KEEP_LISTS = 'FIREBASE_BACKUP:KEEP_LISTS';
+export const FIREBASE_BACKUP_READ_LISTS = 'FIREBASE_BACKUP:READ_LISTS';

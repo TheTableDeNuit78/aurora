@@ -19,6 +19,8 @@ export function registerInfiniteScrollCases({
     isPaginatedContentLoading,
     categoryItemCount,
     contentSortMode,
+    hasMore,
+    isAppending,
     queryParamMap$,
 }: {
     getFixture(): ComponentFixture<CategoryContentViewComponent>;
@@ -32,6 +34,8 @@ export function registerInfiniteScrollCases({
     isPaginatedContentLoading: WritableSignal<boolean>;
     categoryItemCount: WritableSignal<number>;
     contentSortMode: WritableSignal<PortalCatalogSortMode | null>;
+    hasMore: WritableSignal<boolean>;
+    isAppending: WritableSignal<boolean>;
     queryParamMap$: ReplaySubject<ParamMap | unknown>;
 }) {
     describe('infinite scroll mode', () => {
@@ -97,6 +101,63 @@ export function registerInfiniteScrollCases({
             // The append is deferred past the key press's frame: the lead keeps
             // a row below the focus while the next page renders.
             expect(directive.infiniteThresholdPx()).toBe(640);
+        });
+
+        // C348 a: the provider's own paging, with no « Masquer les vus » gate
+        // left between it and the scroll (Xtream, Stalker and M3U alike).
+        it('asks the facade once at the bottom, never while a page comes, nor when none is left', async () => {
+            const infiniteFixture = createInfiniteFixture();
+            categoryItemCount.set(12);
+            catalog.paginatedContent.set([{ xtream_id: 1, title: 'A' }]);
+            hasMore.set(true);
+            infiniteFixture.detectChanges();
+            const grid = infiniteFixture.nativeElement.querySelector(
+                'app-grid-list'
+            ) as HTMLElement;
+            const scrollTo = (scrollTop: number) => {
+                Object.defineProperties(grid, {
+                    scrollHeight: { configurable: true, value: 2000 },
+                    clientHeight: { configurable: true, value: 600 },
+                    scrollTop: { configurable: true, value: scrollTop },
+                });
+                grid.dispatchEvent(new Event('scroll'));
+            };
+            const nextTask = () =>
+                new Promise((resolve) => setTimeout(resolve, 0));
+            scrollTo(0);
+            flushAnimationFrames();
+            await nextTask();
+            catalog.loadMore.mockClear();
+
+            scrollTo(1400);
+            await nextTask();
+            expect(catalog.loadMore).toHaveBeenCalledTimes(1);
+            scrollTo(1390);
+            await nextTask();
+            expect(catalog.loadMore).toHaveBeenCalledTimes(1);
+
+            isAppending.set(true);
+            infiniteFixture.detectChanges();
+            scrollTo(0);
+            scrollTo(1400);
+            await nextTask();
+            expect(catalog.loadMore).toHaveBeenCalledTimes(1);
+
+            isAppending.set(false);
+            hasMore.set(false);
+            infiniteFixture.detectChanges();
+            flushAnimationFrames();
+            scrollTo(0);
+            scrollTo(1400);
+            await nextTask();
+            expect(catalog.loadMore).toHaveBeenCalledTimes(1);
+
+            hasMore.set(true);
+            infiniteFixture.detectChanges();
+            scrollTo(0);
+            scrollTo(1400);
+            await nextTask();
+            expect(catalog.loadMore).toHaveBeenCalledTimes(2);
         });
 
         it('strips a stale page query param instead of paging', () => {
