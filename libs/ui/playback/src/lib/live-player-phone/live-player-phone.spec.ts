@@ -121,8 +121,7 @@ describe('Direct’s player on a phone: its sheet', () => {
             'inset: 0',
             'z-index: 100',
             'background: #000',
-            'border-bottom: env(safe-area-inset-bottom, 0px) solid #000',
-            'animation: live-player-phone-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both',
+            'animation: live-player-phone-in 250ms ease both',
         ]) {
             expect(big).toContain(line);
         }
@@ -130,7 +129,6 @@ describe('Direct’s player on a phone: its sheet', () => {
 
     it('makes the mini a rounded box that takes every touch, the picture under it inert', () => {
         const mini = declarations(sheet.both, MINI);
-        expect(mini).not.toContain('border-bottom');
         for (const line of [
             'position: fixed',
             'border-radius: 12px',
@@ -170,11 +168,6 @@ describe('Direct’s player on a phone: its sheet', () => {
         expect(turned).toContain(
             'grid-template-columns: auto minmax(0, 1fr) auto'
         );
-        // Out of the camera's hole, as the fiches' (the phone app).
-        expect(turned).toContain(
-            'padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));'
-        );
-        expect(upright).not.toContain('safe-area');
         // The corner's own margin clears the controls' own, as the fiches'.
         expect(turned).not.toContain('padding-right');
         expect(
@@ -223,9 +216,7 @@ describe('Direct’s player on a phone: its sheet', () => {
                 sheet.both,
                 '.live-player-phone .player-shell__lock-hint'
             )
-        ).toContain(
-            'animation: live-player-phone-lock-in 150ms ease-out -16ms both'
-        );
+        ).toContain('animation: live-player-phone-lock-in 150ms ease-out both');
         expect(sheet.both).toContain('@keyframes live-player-phone-lock-in');
         expect(
             declarations(

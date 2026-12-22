@@ -100,10 +100,7 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     readonly mode = input<'favorites' | 'recent'>('favorites');
     readonly searchTerm = input('');
     readonly autoOpenItem = input<OpenLiveCollectionItemState | null>(null);
-    /** `null`: not read yet. */
-    readonly favoriteUids = input<ReadonlySet<string> | null>(
-        new Set<string>()
-    );
+    readonly favoriteUids = input<ReadonlySet<string>>(new Set<string>());
     readonly sortMode = input<FavoritesChannelSortMode>(
         DEFAULT_FAVORITES_CHANNEL_SORT_MODE
     );

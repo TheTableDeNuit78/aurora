@@ -8,10 +8,8 @@ import {
 import { DashboardHeroShownTitles } from './dashboard-hero-sources';
 import {
     addedItems,
-    apart,
     beta,
     create,
-    dashboardReady,
     decodeImage,
     favoriteFilm,
     favoritesLoading,
@@ -56,22 +54,6 @@ describe('DashboardHeroSlidesPresenter', () => {
             expect(
                 presenter.slides().map((slide) => [slide.kind, slide.title])
             ).toEqual([['added', 'Parallel Stories']]);
-        });
-
-        // 3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1: only the home page holds its
-        // countries until its own rows are in; Films never waits for them.
-        it('asks for the countries at once, whatever the home page has read', () => {
-            dashboardReady.set(false);
-            const presenter = create(
-                1024,
-                filmsOwn([{ kind: 'added', item: import1 }])
-            );
-
-            presenter.slides();
-            expect(apart).toHaveBeenCalled();
-            expect(apart.mock.calls.every((call) => call[3] === true)).toBe(
-                true
-            );
         });
 
         // The old Films showcase's third round (`.heroRond`): it opens the

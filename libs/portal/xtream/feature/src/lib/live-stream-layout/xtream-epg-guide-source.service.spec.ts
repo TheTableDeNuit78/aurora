@@ -78,10 +78,6 @@ const categories = [
         hidden: true,
     },
 ];
-/** The row kept for a live channel marked as a favorite. */
-function favoriteOf({ id, xtream_id, category_id }: typeof two) {
-    return { content_id: id, xtream_id, category_id, type: 'live' as const };
-}
 function program(id: number, start = 100, stop = 200): EpgItem {
     return {
         id: `sample-${id}`,
@@ -156,7 +152,12 @@ describe('XtreamEpgGuideSourceService', () => {
                 category_id: one.category_id,
                 type: 'movie',
             },
-            favoriteOf(two),
+            {
+                content_id: two.id,
+                xtream_id: two.xtream_id,
+                category_id: two.category_id,
+                type: 'live',
+            },
         ];
         load.mockReset().mockResolvedValue([program(101)]);
         answeredHere.mockReset().mockReturnValue(null);
@@ -973,7 +974,14 @@ describe('XtreamEpgGuideSourceService', () => {
             title: 'Synthetic Favorite Copy',
         };
         liveStreams.set([one, copy]);
-        favorites = [favoriteOf(one)];
+        favorites = [
+            {
+                content_id: one.id,
+                xtream_id: one.xtream_id,
+                category_id: one.category_id,
+                type: 'live',
+            },
+        ];
         isFavorite.mockResolvedValue(true);
         service.setScope('favorites');
         await settleFavorites();
@@ -1005,7 +1013,14 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(service.channels()).toEqual([]);
         expect(getFavorites).toHaveBeenCalledWith(playlist.id, false);
 
-        favorites = [favoriteOf(one)];
+        favorites = [
+            {
+                content_id: one.id,
+                xtream_id: one.xtream_id,
+                category_id: one.category_id,
+                type: 'live',
+            },
+        ];
         window.dispatchEvent(new Event('iptvnator-favorites-changed'));
         await settleFavorites();
         expect(service.channels().map(({ id }) => id)).toEqual(['101']);
@@ -1194,19 +1209,6 @@ describe('XtreamEpgGuideSourceService', () => {
         });
         expect(matches[12].channelEpgKey).not.toBe(firstCopy);
         expect(matches[13].channelId).toBe('102');
-    });
-
-    // The lock of the cause (5-GUIDE-CHERCHER-REPLIE-TOUT-F6): each pause in
-    // the typing folded every title and description read so far again.
-    it('reads each programme once, however many words are searched', async () => {
-        const [{ program: hit }] = await service.searchPrograms('programme');
-        const readAgain = jest.fn();
-        Object.defineProperty(hit, 'desc', { get: readAgain });
-
-        for (const typed of ['program', 'DESCRIPTION'])
-            expect((await service.searchPrograms(typed))[0].program).toBe(hit);
-        expect(await service.searchPrograms('elsewhere')).toHaveLength(0);
-        expect(readAgain).not.toHaveBeenCalled();
     });
 
     it('filters confirmed empty schedules and continues after a failed lookup', async () => {

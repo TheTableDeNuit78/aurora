@@ -33,7 +33,6 @@ import {
     buildCollectionUid,
     buildXtreamCollectionUid,
     CollectionScope,
-    noteCollectionWrite,
     UnifiedCollectionItem,
     xtreamContentType,
 } from '@iptvnator/portal/shared/util';
@@ -330,7 +329,6 @@ export class UnifiedRecentDataService {
                         contentId,
                         item.playlistId
                     );
-                    noteCollectionWrite('recent');
                 } else {
                     await this.xtreamDataSource.addRecentItem(
                         {

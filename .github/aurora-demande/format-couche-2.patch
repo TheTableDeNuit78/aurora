@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+index 7403f7a8..4b0c8529 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+@@ -392,7 +392,7 @@ export class WebVideoControlsAdapter implements PlayerController {
+     }
+ 
+     private drawPicture(video: HTMLVideoElement): void {
+-        applyPictureFormat(video, this.upright ? 'no' : this.pictureFormat);
++        applyPictureFormat(video, this.pictureFormat);
+     }
+ 
+     /**

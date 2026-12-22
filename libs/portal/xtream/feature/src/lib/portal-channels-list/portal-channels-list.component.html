@@ -51,7 +51,7 @@
                 [showFavoriteButton]="true"
                 [showProgramInfoButton]="true"
                 [showDetailsContextMenu]="supportsEpgMapping"
-                [isFavorite]="isFavoriteShown(item)"
+                [isFavorite]="favorites.get(favoriteKeyFor(item)) ?? false"
                 (clicked)="playClicked.emit(item)"
                 (keyboardActivated)="playbackRequested.emit(item)"
                 (favoriteToggled)="toggleFavorite($event, item)"

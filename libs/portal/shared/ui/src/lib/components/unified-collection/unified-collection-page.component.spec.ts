@@ -557,9 +557,9 @@ describe('UnifiedCollectionPageComponent', () => {
         // « Chaînes » gives the history IPTVnator's live tab (T16).
         fixture.componentInstance.favorites.choose('live');
         fixture.componentInstance.allItems.set([recentItem]);
-        fixture.debugElement.injector
-            .get(UnifiedCollectionDataService)
-            .favoriteUidSet.set(new Set<string>([recentItem.uid]));
+        fixture.componentInstance.favoriteUidSet.set(
+            new Set<string>([recentItem.uid])
+        );
         fixture.detectChanges();
 
         const liveTab = fixture.debugElement.query(
@@ -568,21 +568,22 @@ describe('UnifiedCollectionPageComponent', () => {
 
         expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(true);
 
-        const click = async () => {
-            liveTab.favoriteToggled.emit(recentItem);
-            await loaded();
-            fixture.detectChanges();
-        };
-        await click();
+        liveTab.favoriteToggled.emit(recentItem);
+        await fixture.whenStable();
 
         expect(favoritesData.removeFavorite).toHaveBeenCalledWith(recentItem);
-        expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(false);
+        expect(
+            fixture.componentInstance.favoriteUidSet().has(recentItem.uid)
+        ).toBe(false);
         expect(fixture.componentInstance.allItems()).toEqual([recentItem]);
 
-        await click();
+        liveTab.favoriteToggled.emit(recentItem);
+        await fixture.whenStable();
 
         expect(favoritesData.addFavorite).toHaveBeenCalledWith(recentItem);
-        expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(true);
+        expect(
+            fixture.componentInstance.favoriteUidSet().has(recentItem.uid)
+        ).toBe(true);
         expect(fixture.componentInstance.allItems()).toEqual([recentItem]);
     });
 

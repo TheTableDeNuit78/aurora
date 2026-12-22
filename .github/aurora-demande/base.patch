@@ -1,429 +1,206 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-hero.e2e.ts b/apps/web-e2e/src/aurora-telephone-hero.e2e.ts
-index 8d980dfc..a7c52f5f 100644
---- a/apps/web-e2e/src/aurora-telephone-hero.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-hero.e2e.ts
-@@ -1,9 +1,4 @@
--import type {
--    APIRequestContext,
--    Browser,
--    Locator,
--    Page,
--} from '@playwright/test';
-+import type { APIRequestContext, Locator, Page } from '@playwright/test';
- import { expect, test } from './fixtures';
- import { configureMockProviderBackend } from './provider-target-route';
- import {
-@@ -88,25 +83,6 @@ async function preparer(
-     return films.map((f) => f.name);
- }
- 
--/** Les images que Chrome dessine pendant ce temps-là. */
--async function dessinees(
--    browser: Browser,
--    page: Page,
--    ms: number
--): Promise<number> {
--    await browser.startTracing(page, {
--        categories: [
--            'devtools.timeline.frame',
--            'disabled-by-default-devtools.timeline.frame',
--        ],
--    });
--    await page.waitForTimeout(ms);
--    const trace = JSON.parse(
--        (await browser.stopTracing()).toString('utf8')
--    ) as { traceEvents: { name: string }[] };
--    return trace.traceEvents.filter(({ name }) => name === 'DrawFrame').length;
--}
--
- test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
- 
- test.beforeEach(async ({ page, request }) => {
-@@ -241,91 +217,6 @@ test.describe('@telephone le grand titre au téléphone tenu debout', () => {
-             await expect(page.locator('app-web-player-view')).toHaveCount(0);
+diff --git a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
+index cd93acd4..9c21f787 100644
+--- a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
+@@ -633,24 +633,13 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
          });
-     });
--
--    // L'app mobile, 3.20 : un seul point qui bat sans fin garde tout l'écran
--    // en train de dessiner, et empêche le téléphone de ralentir le sien. Les
--    // points battent quelques secondes puis restent allumés ; la vitrine
--    // s'arrête une fois hors de l'écran. Le compte se prouve d'abord sur la
--    // vitrine qui tourne : là, Chrome dessine.
--    test('rien ne se dessine quand rien ne se passe : l’Accueil sous sa vitrine, Direct, les comptes, les Favoris vides', async ({
--        page,
--        request,
--        browser,
--    }) => {
--        test.setTimeout(180_000);
--        // Trois secondes de suite sans une image : une minuterie de l'app
--        // peut en demander une de temps en temps, jamais une animation.
--        const immobile = (ecran: string) =>
--            expect
--                .poll(() => dessinees(browser, page, 3_000), {
--                    message: `images dessinées en 3 s, ${ecran}`,
--                    timeout: 45_000,
--                    intervals: [0],
--                })
--                .toBe(0);
--        await preparer(page, request);
--        const compte = await page.evaluate(
--            () =>
--                Object.keys(
--                    JSON.parse(localStorage.getItem('xtream-favorites') ?? '{}')
--                )[0]
--        );
--
--        await test.step('l’Accueil', async () => {
--            const vitrine = page.getByTestId('dashboard-hero');
--            await expect(
--                vitrine.locator('.hero-phone__fill--running')
--            ).toBeVisible({ timeout: 20_000 });
--            await expect(vitrine).not.toHaveClass(/hero--paused/);
--            expect(await dessinees(browser, page, 2_000)).toBeGreaterThan(10);
--
--            // La page du faux compte est courte : de quoi descendre dessous.
--            await page.locator('lib-dashboard-hero').evaluate((el) => {
--                const suite = document.createElement('div');
--                suite.style.height = '2000px';
--                el.after(suite);
--                suite.scrollIntoView({ block: 'end' });
--            });
--            await expect(vitrine).not.toBeInViewport();
--            await expect(vitrine).toHaveClass(/hero--paused/);
--            await immobile('l’Accueil sous sa vitrine');
--
--            await vitrine.evaluate((el) => el.scrollIntoView());
--            await expect(vitrine).not.toHaveClass(/hero--paused/);
--        });
--
--        await test.step('Direct', async () => {
--            await page.goto(`/workspace/xtreams/${compte}/live`);
--            await expect(
--                page
--                    .locator('#live-channel-tiles .channel-tile-live-dot')
--                    .first()
--            ).toBeVisible({ timeout: 20_000 });
--            await immobile('Direct');
--        });
--
--        await test.step('les comptes', async () => {
--            await page.goto('/workspace/sources');
--            await expect(
--                page.locator('.state__dot--alive').first()
--            ).toBeVisible({
--                timeout: 20_000,
--            });
--            await immobile('les comptes');
--        });
--
--        await test.step('les Favoris vides', async () => {
--            await page.evaluate(() => {
--                localStorage.removeItem('xtream-favorites');
--                localStorage.removeItem('xtream-collection-items');
--            });
--            await page.goto('/workspace/global-favorites');
--            await expect(page.locator('.fav-empty__halo')).toBeVisible({
--                timeout: 20_000,
--            });
--            await immobile('les Favoris vides');
--        });
--    });
- });
  
- test.describe('@telephone le grand titre sur le PC', () => {
-diff --git a/apps/web/src/app/entrance-first-frame.spec.ts b/apps/web/src/app/entrance-first-frame.spec.ts
-index d5fb9139..be8cea52 100644
---- a/apps/web/src/app/entrance-first-frame.spec.ts
-+++ b/apps/web/src/app/entrance-first-frame.spec.ts
-@@ -58,31 +58,6 @@ const LATER: Record<string, string> = {
-     'styles.scss opacity 1s step-end':
-         'a closed dialog’s veil holds until the next one’s is there',
- };
--/** What may move without end: it is gone once the thing is there, or over. */
--const WITHOUT_END: Record<string, string> = {
--    'initial-splash-spin': 'the page is not there yet',
--    'startup-pass': 'the app starts',
--    'startup-turn': 'the same',
--    'aurora-loading-turn': 'an account is read',
--    'aurora-loading-beat': 'the same',
--    'workspace-loading-overlay-pass': 'the same, from the add dialog',
--    'workspace-loading-overlay-beat': 'the same',
--    'welcome-spin': 'the account typed is checked',
--    'skeleton-shimmer': 'a list is on its way',
--    'context-skeleton-shimmer': 'the categories are',
--    'context-item-count-shimmer': 'their counts are',
--    'grid-ghost-shimmer': 'the next cards are',
--    'downloads-shimmer': 'the downloads are',
--    'rail-now-placeholder-shimmer': 'what is on now is',
--    'epg-timeline-shimmer': 'the guide is',
--    'epg-list-shimmer': 'the same',
--    'catalog-toolbar-spin': 'a catalogue is read again',
--    'vod-source-spin': 'a film’s other sources are looked for',
--    'speed-test-spin': 'the speed is measured',
--    'download-ring-spin': 'a film is being downloaded',
--    'throughput-monte': 'the same, its speed',
--    'play-btn-launch': 'another player starts',
--};
- /** The opening film plays by itself: no click before it. */
- const NOT_AN_ANSWER = 'apps/web/src/app/intro/startup-intro.ts';
+         // Debout, sans fermer : repliées dans ⚙ ; tourné, revenues.
+-        // 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 déc. 2026 à 23:53 :
+-        // « cache le bouton en vertical et horizontal le fair apparaitre ») :
+-        // debout, ni bouton du format ni image agrandie ; tourné, les deux.
+         await page.setViewportSize(DEBOUT);
+         await expect(sousTitres).toHaveCount(0);
+         await expect(vitesse).toHaveCount(0);
+         await expect(lecteur(page)).toBeVisible();
+-        await page.mouse.move(DEBOUT.width / 2, DEBOUT.height / 2);
+-        await page.screenshot({
+-            path: test.info().outputPath('format-debout.png'),
+-        });
+-        await expect(format).toHaveCount(0);
+-        await expect(film).toHaveCSS('object-fit', 'contain');
+         await page.setViewportSize(TOURNE);
+         await expect(sousTitres).toBeVisible();
+         await expect(vitesse).toBeVisible();
+-        await expect(format).toBeVisible();
+-        await expect(film).toHaveCSS('object-fit', 'cover');
  
-@@ -313,36 +288,3 @@ describe('what enters after a click', () => {
-         expect([...met].sort()).toEqual(Object.keys(LATER).sort());
-     });
- });
+         // Un toucher sur la vitesse : son réglage, dans la feuille du bas (le
+         // panneau à côté de la vidéo reste au PC large). La souris montre
+diff --git a/libs/ui/playback/src/lib/player-controls/touch-phone.ts b/libs/ui/playback/src/lib/player-controls/touch-phone.ts
+index 5a44599a..96af4899 100644
+--- a/libs/ui/playback/src/lib/player-controls/touch-phone.ts
++++ b/libs/ui/playback/src/lib/player-controls/touch-phone.ts
+@@ -17,27 +17,3 @@ export function isTouchPhone(): boolean {
+         window.matchMedia(TOUCH_PHONE_QUERY).matches
+     );
+ }
 -
--/*
-- * Nothing draws while nothing happens (the phone app, 3.20): one small dot
-- * that beats without end keeps the whole screen drawing, and a phone from
-- * slowing its own down. « Live », an account's dot, an empty page's star beat
-- * a few times, then stay as they are.
+-/** A phone held upright; a PC never matches, whatever its window's shape. */
+-export const PHONE_UPRIGHT_QUERY = `${TOUCH_PHONE_QUERY} and (orientation: portrait)`;
+-
+-/**
+- * Says whether the phone is held upright: at once, then each time it is
+- * turned, until the returned stop.
 - */
--describe('what moves without end', () => {
--    it('is only what loads, starts or comes in, and goes with it', () => {
--        const others: string[] = [];
--        const met = new Set<string>();
--        for (const [file, text] of app) {
--            for (const [, value] of text.matchAll(/\banimation:\s*([^;]+);/g)) {
--                for (const one of eachOf(value)) {
--                    const words = one.split(' ');
--                    if (!words.includes('infinite')) continue;
--                    const name = words.find((word) => word in WITHOUT_END);
--                    if (name) met.add(name);
--                    else others.push(`${file}: ${one}`);
--                }
--            }
--            for (const [found] of text.matchAll(
--                /\banimation-iteration-count:[^;]*\binfinite\b|\biterations:\s*Infinity\b/g
--            )) {
--                others.push(`${file}: ${found}`);
--            }
--        }
+-export function followPhoneUpright(
+-    say: (upright: boolean) => void
+-): () => void {
+-    if (
+-        typeof window === 'undefined' ||
+-        typeof window.matchMedia !== 'function'
+-    ) {
+-        say(false);
+-        return () => undefined;
+-    }
+-    const query = window.matchMedia(PHONE_UPRIGHT_QUERY);
+-    const onTurn = () => say(query.matches);
+-    query.addEventListener?.('change', onTurn);
+-    onTurn();
+-    return () => query.removeEventListener?.('change', onTurn);
+-}
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts
+index e0951a78..ede3bdab 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts
+@@ -456,64 +456,6 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
+             video.dispatchEvent(new Event('resize'));
+             expect(adapter.state().pictureRatio).toBeCloseTo(4 / 3);
+         });
 -
--        expect(others).toEqual([]);
--        // It did read them, and no exception outlives its animation.
--        expect([...met].sort()).toEqual(Object.keys(WITHOUT_END).sort());
--    });
--});
-diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.scss b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.scss
-index ae6c9915..9b09d6d8 100644
---- a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.scss
-+++ b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.scss
-@@ -27,8 +27,7 @@
- }
+-        // 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 Dec 2026 at 23:53).
+-        describe('on a phone', () => {
+-            let turn: (upright: boolean) => void;
+-            let following: Set<() => void>;
+-
+-            beforeEach(() => {
+-                following = new Set();
+-                const query = {
+-                    matches: true,
+-                    addEventListener: (_name: string, heard: () => void) =>
+-                        following.add(heard),
+-                    removeEventListener: (_name: string, heard: () => void) =>
+-                        following.delete(heard),
+-                };
+-                turn = (upright) => {
+-                    query.matches = upright;
+-                    following.forEach((heard) => heard());
+-                };
+-                Object.defineProperty(window, 'matchMedia', {
+-                    configurable: true,
+-                    value: () => query,
+-                });
+-            });
+-
+-            afterEach(() => {
+-                delete (window as unknown as { matchMedia?: unknown })
+-                    .matchMedia;
+-            });
+-
+-            it('offers a format lying down only, and shows the whole picture upright', () => {
+-                const video = createVideo();
+-                adapter.attach(video);
+-                expect(adapter.capabilities().aspectRatio).toBe(false);
+-
+-                turn(false);
+-                expect(adapter.capabilities().aspectRatio).toBe(true);
+-                adapter.commands.setAspectRatio('cover');
+-                expect(shown(video)).toBe('cover');
+-
+-                turn(true);
+-                expect(adapter.capabilities().aspectRatio).toBe(false);
+-                expect(shown(video)).toBeUndefined();
+-                video.dispatchEvent(new Event('timeupdate'));
+-                expect(shown(video)).toBeUndefined();
+-
+-                // The one he chose, back when the phone lies down.
+-                turn(false);
+-                expect(shown(video)).toBe('cover');
+-            });
+-
+-            it('follows the phone no more once the player is gone', () => {
+-                adapter.attach(createVideo());
+-                expect(following.size).toBe(1);
+-                adapter.detach();
+-                expect(following.size).toBe(0);
+-            });
+-        });
+     });
  
- // `.ecranVideHalo` (l. 9529-9542): 74 px, `--accent-grad-soft`, floating
--// 6 px up and back in 5 s, twice, then still (nothing draws on an empty
--// page); the `playlists` icon at 30 px in `--sec-direct`.
-+// 6 px up and back in 5 s; the `playlists` icon at 30 px in `--sec-direct`.
- .m3u-empty__halo {
-     display: grid;
-     width: 74px;
-@@ -40,7 +39,7 @@
-         color-mix(in srgb, var(--app-selection-color) 16%, transparent)
-     );
-     color: var(--app-m3u-live, var(--app-selection-color));
--    animation: m3u-empty-float 5s ease-in-out 2;
-+    animation: m3u-empty-float 5s ease-in-out infinite;
- 
-     .mat-icon {
-         width: 30px;
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
-index 6b5ae192..bf72ee8d 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
-@@ -221,9 +221,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
-         margin-left: 7px;
-         border-radius: 999px;
-         background: var(--app-live-color, #ff5d67);
--        // Three beats, then it stays lit: a dot that beats without end
--        // keeps the whole screen drawing while nothing happens.
--        animation: channel-tile-pulse 1.6s ease-in-out 3;
-+        animation: channel-tile-pulse 1.6s ease-in-out infinite;
-     }
- 
-     .channel-tile-bar {
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.scss
-index 9f30d05b..bd2536b8 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.scss
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.scss
-@@ -375,8 +375,7 @@ app-unified-grid-tab {
-         --app-favorites-halo,
-         color-mix(in srgb, var(--app-selection-color) 18%, transparent)
-     );
--    // Up and back twice, then still: nothing draws on an empty page.
--    animation: fav-empty-float 5s ease-in-out 2;
-+    animation: fav-empty-float 5s ease-in-out infinite;
- 
-     mat-icon {
-         width: 30px;
-diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
-index d10cfdfb..dbc9947a 100644
---- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
-+++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
-@@ -483,8 +483,7 @@
-         vertical-align: 1px;
-         border-radius: 999px;
-         background: var(--app-live-color, #ff5d67);
--        // Three beats, then lit and still (as Direct's tiles).
--        animation: channel-live-dot 1.6s ease-in-out 3;
-+        animation: channel-live-dot 1.6s ease-in-out infinite;
-     }
- 
-     @media (prefers-reduced-motion: reduce) {
-diff --git a/libs/ui/epg/src/lib/_epg-channel-panel.scss b/libs/ui/epg/src/lib/_epg-channel-panel.scss
-index 525ee3bf..4d17ea67 100644
---- a/libs/ui/epg/src/lib/_epg-channel-panel.scss
-+++ b/libs/ui/epg/src/lib/_epg-channel-panel.scss
-@@ -143,8 +143,7 @@ $lift-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
-     height: 7px;
-     border-radius: 50%;
-     background: $accent-live;
--    // Three beats, then lit and still (as Direct's tiles).
--    animation: epg-live-pulse 1.6s ease-in-out 3;
-+    animation: epg-live-pulse 1.6s ease-in-out infinite;
- 
-     @media (prefers-reduced-motion: reduce) {
-         animation: none;
-diff --git a/libs/ui/epg/src/lib/epg-channel-panel.spec.ts b/libs/ui/epg/src/lib/epg-channel-panel.spec.ts
-index 2e757a5f..7bfd349f 100644
---- a/libs/ui/epg/src/lib/epg-channel-panel.spec.ts
-+++ b/libs/ui/epg/src/lib/epg-channel-panel.spec.ts
-@@ -141,7 +141,7 @@ describe('The guide under the player wears the drawing of the Guide TV', () => {
-         ] as const) {
-             expect(declarations(sheet, dot)).toContain('width: 7px;');
-             expect(declarations(sheet, dot)).toContain(
--                'animation: epg-live-pulse 1.6s ease-in-out 3;'
-+                'animation: epg-live-pulse 1.6s ease-in-out infinite;'
-             );
-             expect(css[sheet]).toContain('@keyframes epg-live-pulse');
-             expect(declarations(sheet, bar)).toContain(IRIS);
-diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss b/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
-index 2011d0a9..c50af76b 100644
---- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
-+++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
-@@ -191,9 +191,7 @@
-     height: 6px;
-     border-radius: 50%;
-     background: currentColor;
--    // Three beats, then lit and still: the hidden controls are only
--    // transparent, a dot without end beat under a whole match.
--    animation: player-controls-live-pulse 1.6s ease-in-out 3;
-+    animation: player-controls-live-pulse 1.6s ease-in-out infinite;
- }
- 
- // Behind the broadcast (idea 10): the badge goes grey and still — no longer
-diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
-index b72905c0..2fccc63a 100644
---- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
-+++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
-@@ -623,8 +623,7 @@
-         }
-     }
- 
--    // `.barre`: 4px at the poster's foot, its fill gliding once, back where
--    // it started, then still: a moving background is painted at every frame.
-+    // `.barre`: 4px at the poster's foot, its fill gliding.
-     &__bar {
-         background: rgba(238, 238, 242, 0.16);
-         bottom: 0;
-@@ -634,7 +633,7 @@
-         right: 0;
- 
-         i {
--            animation: actor-card-glide 6s linear;
-+            animation: actor-card-glide 6s linear infinite;
-             background: var(--actor-bar);
-             background-size: 200% 100%;
-             display: block;
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
-index 13b6ee8d..be7dfc4f 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
-@@ -27,15 +27,9 @@ import {
-     touchPhone,
-     WorkspaceBarOverlayService,
- } from '@iptvnator/workspace/shell/util';
--import {
--    isOnArt,
--    sharpPosterUrl,
--    showsSharpPoster,
--} from './dashboard-hero-art';
- import { DASHBOARD_HERO_IMAGE_DECODER } from './dashboard-hero-image-decoder';
- import { DashboardHeroPhoneComponent } from './dashboard-hero-phone.component';
- import { MODIFIER_KEYS } from './dashboard-hero-modifier-keys';
--import { injectDashboardHeroOutOfSight } from './dashboard-hero-out-of-sight';
+     it('normalizes a zero duration to null', () => {
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+index 7403f7a8..179aaf0a 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+@@ -19,7 +19,6 @@ import type {
+     PlayerTrack,
+ } from './player-controls.model';
+ import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
+-import { followPhoneUpright } from './touch-phone';
  import {
-     DASHBOARD_HERO_CLOCK,
-     HERO_CLOCK_CHECK_MS,
-@@ -86,8 +80,7 @@ function heroSlideTitleKey(id: string): string {
-  * as tall as its tallest slide and a rotation never resizes it.
-  *
-  * The hero is a focusable region: ←/→ switch slides, Enter follows the
-- * primary action. Rotation also pauses while the document is hidden, or the
-- * showcase scrolled out of the window.
-+ * primary action. Rotation also pauses while the document is hidden.
-  */
- @Component({
-     selector: 'lib-dashboard-hero',
-@@ -225,7 +218,6 @@ export class DashboardHeroComponent {
-             this.userPaused() ||
-             this.focusWithin() ||
-             this.documentHidden() ||
--            this.outOfSight() ||
-             this.introPlaying()
-     );
+     injectSubtitleFallback,
+     interfaceLocale,
+@@ -115,13 +114,6 @@ export class WebVideoControlsAdapter implements PlayerController {
+     /** One of `pictureFormats`; a new player starts with the whole picture. */
+     private pictureFormat = 'no';
+     private readonly pictureFormats = supportedPictureFormats();
+-    /**
+-     * 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 Dec 2026 at 23:53: « ne pas
+-     * le faire en vertical juste en horitontal »): held upright, a phone shows
+-     * the whole picture and offers no format; the one chosen comes back when
+-     * it lies down.
+-     */
+-    private upright = false;
  
-@@ -233,7 +225,6 @@ export class DashboardHeroComponent {
-     private readonly heroBox = viewChild<ElementRef<HTMLElement>>('heroBox');
-     private readonly heroTopMark =
-         viewChild<ElementRef<HTMLElement>>('heroTopMark');
--    private readonly outOfSight = injectDashboardHeroOutOfSight(this.heroBox);
-     private readonly barOverlay = inject(WorkspaceBarOverlayService);
-     /** The wall clock of the title on screen (see `HeroRotationClock`). */
-     private readonly rotationClock = new HeroRotationClock(
-@@ -517,3 +508,31 @@ export class DashboardHeroComponent {
-         group?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
+     /** Bumped whenever DOM or engine-specific state must be re-read. */
+     private readonly tick = signal(0);
+@@ -179,7 +171,7 @@ export class WebVideoControlsAdapter implements PlayerController {
+                 (this.opts.canAdjustSubtitleDelay?.() ?? true),
+             subtitleStyle: typeof this.opts.setSubtitleStyle === 'function',
+             qualityLevels: hasQualityLevels,
+-            aspectRatio: !this.upright,
++            aspectRatio: true,
+             pictureInPicture: pictureInPicture.supported,
+             seriesNavigation: !isLive && this.seriesNavigation() !== null,
+         };
+@@ -351,7 +343,7 @@ export class WebVideoControlsAdapter implements PlayerController {
+                 return;
+             }
+             this.pictureFormat = value;
+-            this.drawPicture(this.video);
++            applyPictureFormat(this.video, value);
+             this.refresh();
+         },
+         togglePictureInPicture: () => this.pictureInPicture.toggle(),
+@@ -371,28 +363,20 @@ export class WebVideoControlsAdapter implements PlayerController {
+ 
+         const onEvent = () => {
+             if (this.video === video && this.bindingGeneration === generation) {
+-                this.drawPicture(video);
++                applyPictureFormat(video, this.pictureFormat);
+                 this.refresh();
+             }
+         };
+         for (const eventName of WEB_VIDEO_EVENTS) {
+             video.addEventListener(eventName, onEvent);
+         }
+-        // Says it at once, which primes the initial snapshot.
+-        const stopFollowing = followPhoneUpright((upright) => {
+-            this.upright = upright;
+-            onEvent();
+-        });
+         this.detachFn = () => {
+-            stopFollowing();
+             for (const eventName of WEB_VIDEO_EVENTS) {
+                 video.removeEventListener(eventName, onEvent);
+             }
+         };
+-    }
+-
+-    private drawPicture(video: HTMLVideoElement): void {
+-        applyPictureFormat(video, this.upright ? 'no' : this.pictureFormat);
++        // Prime the initial snapshot.
++        onEvent();
      }
- }
-+
-+/** A title with no 16:9 backdrop: its poster stands on the right, whole. */
-+function showsSharpPoster(slide: DashboardHeroSlide): boolean {
-+    return (
-+        slide.backdropSource === 'poster' &&
-+        slide.contentType !== 'live' &&
-+        !!slide.backdropUrl
-+    );
-+}
-+
-+/**
-+ * Over a 16:9 backdrop or a live channel's stage, the text gets a soft shade
-+ * behind it (`.hero__content--on-art`); a poster's darkened wash and the
-+ * no-image ground are dark enough on their own.
-+ */
-+function isOnArt(slide: DashboardHeroSlide): boolean {
-+    return (
-+        slide.contentType === 'live' ||
-+        (slide.backdropSource === 'backdrop' && !!slide.backdropUrl)
-+    );
-+}
-+
-+/** The sharp poster a slide stands on the right, or null. */
-+function sharpPosterUrl(slide: DashboardHeroSlide | undefined): string | null {
-+    return slide && showsSharpPoster(slide)
-+        ? (slide.backdropUrl ?? null)
-+        : null;
-+}
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss
-index 17bfffde..1719d3e8 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss
-@@ -107,8 +107,7 @@
- }
  
- .state__dot--alive {
--    // Three beats, then lit and still (as Direct's tiles).
--    animation: account-alive 2.2s ease-in-out 3;
-+    animation: account-alive 2.2s ease-in-out infinite;
- }
- 
- // `.btn` at `10px 22px`: the light pill, 15 px, 600; white under the mouse.
+     /**

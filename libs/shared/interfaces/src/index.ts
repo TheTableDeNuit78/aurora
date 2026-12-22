@@ -133,12 +133,11 @@ export * from './lib/hosted-server.interface';
 export * from './lib/aurora-sync-keys';
 export * from './lib/aurora-list-keys';
 export * from './lib/aurora-playing';
+export * from './lib/playback-cut';
 export * from './lib/aurora-catalog';
 export * from './lib/aurora-recent';
 export * from './lib/shared-app-settings';
 export * from './lib/aurora-tv';
-export * from './lib/phone-app';
-export * from './lib/phone-app-back';
 
 export { sourceIdentity } from './lib/playlist-source-identity.util';
 

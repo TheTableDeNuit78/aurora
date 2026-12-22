@@ -1,46 +1,62 @@
 {
- "source": "b277ae4a019f2bd90533e187e2a3cdba296c8ab4",
+ "source": "3c106c0c58a26654723e696f87fb7b08f71b96ad",
  "lots": [
-  "commit",
-  "entrance-first-frame.spec.ts",
-  "grid-poster-artwork.spec.ts",
-  "content-hero-poster.spec.ts",
-  "poster-twins.service.spec.ts",
-  "epg-channel-panel.spec.ts",
-  "dashboard-hero-out-of-sight.spec.ts",
-  "dashboard-rail-first-cards.spec.ts"
+  "f1",
+  "format-couche.cjs"
  ],
- "base": "da09c71cfb206a4d4e4adcf072462ad0350fca96",
- "copie": null,
+ "base": "84406ed1dadb5553e907b6206d47736d2c9c6739",
+ "copie": "f1",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
-   "libs/ui/components/src/lib/content-hero/content-hero-poster.spec.ts",
-   "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-channel-panel.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-out-of-sight.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "format-couche-1",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts"
+    ],
+    "tombe": "offers a format lying down only, and shows the whole picture upright",
+    "dit": "le bouton reste debout"
+   },
+   {
+    "id": "format-couche-2",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts"
+    ],
+    "tombe": "offers a format lying down only, and shows the whole picture upright",
+    "dit": "l'image reste agrandie debout"
+   },
+   {
+    "id": "format-couche-3",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts"
+    ],
+    "tombe": "follows the phone no more once the player is gone",
+    "dit": "le lecteur fermé écoute encore l'écran"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.scss",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss",
-   "libs/ui/epg/src/lib/_epg-channel-panel.scss",
-   "libs/ui/epg/src/lib/epg-channel-panel.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-timeline.component.scss",
-   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-art.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-out-of-sight.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-out-of-sight.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss"
+   "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "libs/ui/playback/src/lib/player-controls/touch-phone.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts"
   ]
  }
 }

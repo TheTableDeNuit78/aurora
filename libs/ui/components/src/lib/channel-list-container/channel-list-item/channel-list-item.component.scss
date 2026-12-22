@@ -299,7 +299,7 @@
         color: inherit;
         opacity: 0.76;
         transition:
-            opacity 0.15s cubic-bezier(0.2, 0.7, 0.3, 1) -16ms,
+            opacity 0.15s ease,
             background-color 0.15s ease,
             transform 0.15s ease;
 
@@ -483,8 +483,7 @@
         vertical-align: 1px;
         border-radius: 999px;
         background: var(--app-live-color, #ff5d67);
-        // Three beats, then lit and still (as Direct's tiles).
-        animation: channel-live-dot 1.6s ease-in-out 3;
+        animation: channel-live-dot 1.6s ease-in-out infinite;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -501,9 +500,7 @@
 }
 
 /* Reserved slot: keeps the column geometry stable while the row has no
-   programme yet (or none at all), so the star never jumps; and the star's
-   own place until its favorites are read. */
-.favorite-button.slot-empty,
+   programme yet (or none at all), so the star never jumps. */
 .program-info-button.slot-empty {
     visibility: hidden;
     pointer-events: none;
