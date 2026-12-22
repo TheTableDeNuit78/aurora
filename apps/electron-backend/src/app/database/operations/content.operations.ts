@@ -233,34 +233,32 @@ export interface ContentCountByType {
 }
 
 /**
- * Counts a playlist's channels, films and series in one grouped query (the
- * playlist and category indexes); a type it lacks counts 0. Hidden categories
+ * Counts a playlist's channels, films and series, each category's straight
+ * from the `(category_id, type, xtream_id)` index: one grouped query put the
+ * whole catalogue (155 000 rows) through a temporary table, and held the
+ * database four times as long. A type it lacks counts 0. Hidden categories
  * count too: it is the account's whole catalogue, as the provider gave it.
  */
 export async function countContentByType(
     db: AppDatabase,
     playlistId: string
 ): Promise<ContentCountByType> {
-    const rows = await db
-        .select({ type: schema.content.type, count: sql<number>`count(*)` })
-        .from(schema.content)
-        .innerJoin(
-            schema.categories,
-            eq(schema.content.categoryId, schema.categories.id)
-        )
-        .where(eq(schema.categories.playlistId, playlistId))
-        .groupBy(schema.content.type);
-    const counts: ContentCountByType = { live: 0, movie: 0, series: 0 };
-    for (const row of rows) {
-        if (
-            row.type === 'live' ||
-            row.type === 'movie' ||
-            row.type === 'series'
-        ) {
-            counts[row.type] = Number(row.count);
-        }
-    }
-    return counts;
+    const inCategory = (type: keyof ContentCountByType) =>
+        sql`(SELECT count(*) FROM content c WHERE c.category_id = k.id AND c.type = ${type})`;
+    const [counts] = (await db.all(sql`
+        SELECT
+            sum(${inCategory('live')}) AS live,
+            sum(${inCategory('movie')}) AS movie,
+            sum(${inCategory('series')}) AS series
+        FROM categories k
+        WHERE k.playlist_id = ${playlistId}
+    `)) as Record<keyof ContentCountByType, number | null>[];
+    // No category at all: the sums are null.
+    return {
+        live: Number(counts?.live ?? 0),
+        movie: Number(counts?.movie ?? 0),
+        series: Number(counts?.series ?? 0),
+    };
 }
 
 export async function getContent(

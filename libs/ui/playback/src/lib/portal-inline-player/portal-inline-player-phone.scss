@@ -102,7 +102,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         align-items: center;
         gap: 8px 12px;
         pointer-events: none;
-        transition: opacity 200ms ease-out;
+        transition: opacity 200ms ease-out -16ms;
     }
 
     .player-shell__phone-back,

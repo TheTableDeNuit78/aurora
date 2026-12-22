@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { UnifiedCollectionDataService } from '@iptvnator/portal/shared/data-access';
@@ -18,7 +19,9 @@ describe('createHistoryActions', () => {
     const route = {} as ActivatedRoute;
     let router: { navigate: jest.Mock };
     let dialog: { openConfirmDialog: jest.Mock };
+    let snackBar: { open: jest.Mock };
     let data: {
+        load: jest.Mock;
         loadedRequest: ReturnType<typeof signal>;
         dropContentType: jest.Mock;
         removeRecentItemsBatch: jest.Mock;
@@ -30,10 +33,12 @@ describe('createHistoryActions', () => {
     ) {
         router = { navigate: jest.fn().mockResolvedValue(true) };
         dialog = { openConfirmDialog: jest.fn() };
+        snackBar = { open: jest.fn() };
         data = {
+            load: jest.fn().mockResolvedValue(null),
             loadedRequest: signal({ scope: 'playlist' }),
             dropContentType: jest.fn(),
-            removeRecentItemsBatch: jest.fn(),
+            removeRecentItemsBatch: jest.fn().mockResolvedValue(undefined),
         };
         TestBed.configureTestingModule({
             providers: [
@@ -41,6 +46,7 @@ describe('createHistoryActions', () => {
                 { provide: ActivatedRoute, useValue: route },
                 { provide: CATALOG_LIST_SEARCH, useValue: listSearch },
                 { provide: DialogService, useValue: dialog },
+                { provide: MatSnackBar, useValue: snackBar },
                 { provide: UnifiedCollectionDataService, useValue: data },
                 {
                     provide: TranslateService,
@@ -78,6 +84,29 @@ describe('createHistoryActions', () => {
             'a',
             'b',
             'c',
+        ]);
+    });
+
+    // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6
+    it('reads the rows again when the database refuses to empty them, and says so', async () => {
+        setup([row('a', 'movie')]).clearAll();
+        const { onConfirm } = dialog.openConfirmDialog.mock.calls[0][0];
+        await onConfirm();
+        expect(snackBar.open).not.toHaveBeenCalled();
+        expect(data.load).not.toHaveBeenCalled();
+
+        data.removeRecentItemsBatch.mockRejectedValueOnce(
+            new Error('SQLite write failed')
+        );
+        await onConfirm();
+
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'WORKSPACE.DASHBOARD.ACTION_FAILED',
+            undefined,
+            { duration: 6000 }
+        );
+        expect(data.load.mock.calls).toEqual([
+            [{ mode: 'recent', scope: 'playlist' }],
         ]);
     });
 

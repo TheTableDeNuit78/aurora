@@ -37,7 +37,6 @@ import {
     clearPlayOnArrival,
     createLogger,
     detailYearLabel,
-    type InlinePlaybackTime,
     OpenedSheetsService,
     readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
@@ -486,6 +485,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         this.navigation.openActor(member, this.tmdbMatch()?.tmdbId);
     }
 
+    prefetchActor(member: TmdbEnrichedCastMember): void {
+        this.navigation.prefetchActor(member);
+    }
+
     ngOnDestroy(): void {
         if (this.favoritePulseTimer) {
             clearTimeout(this.favoritePulseTimer);
@@ -679,7 +682,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     readonly playbackLive = this.msUi.playbackLive;
 
-    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
+    handleInlineTimeUpdate(event: {
+        currentTime: number;
+        duration: number;
+    }): void {
         this.titleFailure.playing(event);
         this.msUi.handleInlineTimeUpdate(event);
     }

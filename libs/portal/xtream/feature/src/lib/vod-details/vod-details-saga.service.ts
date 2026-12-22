@@ -17,11 +17,11 @@ import {
 } from '@iptvnator/services';
 import {
     normalizeTitleKeys,
-    TmdbRecommendation,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
 import type { TmdbCollection } from '@iptvnator/shared/tmdb';
 import type { SimilarRailItem } from '@iptvnator/ui/components';
+import { injectShownRecommendations } from '../shown-recommendations.util';
 import {
     SimilarCatalogItem,
     matchRecommendationsToCatalog,
@@ -117,12 +117,13 @@ export class VodDetailsSagaService {
         this.openInPortals = bindings.openSimilarInPortals;
     }
 
-    /** The saga's films, the open one taken out by its TMDB id. */
-    private readonly parts = computed((): TmdbRecommendation[] => {
+    /**
+     * The saga's films, the open one taken out by its TMDB id, and those
+     * hidden by hand (3R-SIMILAIRES-TITRE-MASQUE-F3).
+     */
+    private readonly parts = injectShownRecommendations('vod', () => {
         const ownId = this.ownTmdbId();
-        return (this.collection()?.parts ?? []).filter(
-            (part) => part.tmdbId !== ownId
-        );
+        return this.collection()?.parts.filter((part) => part.tmdbId !== ownId);
     });
 
     private readonly scopedVodStreams = computed(() => {

@@ -17,6 +17,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     EpgPreferencesService,
+    EpgSourceSettingsService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 
@@ -64,6 +65,7 @@ type EpgElectronBridge = Pick<
 export class EpgRuntimeBridgeService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly preferences = inject(EpgPreferencesService);
+    private readonly sources = inject(EpgSourceSettingsService);
 
     get supportsImport(): boolean {
         return this.runtime.supportsEpgImport;
@@ -154,7 +156,7 @@ export class EpgRuntimeBridgeService {
             return Promise.resolve(null);
         }
 
-        return this.bridge?.clearEpgData?.() ?? Promise.resolve(null);
+        return this.edited(this.bridge?.clearEpgData?.());
     }
 
     clearEpgDataForSource(sourceUrl: string): Promise<EpgClearResult | null> {
@@ -167,9 +169,8 @@ export class EpgRuntimeBridgeService {
             return Promise.resolve(null);
         }
 
-        return (
-            this.bridge?.clearEpgDataForSource?.(normalizedSourceUrl) ??
-            Promise.resolve(null)
+        return this.edited(
+            this.bridge?.clearEpgDataForSource?.(normalizedSourceUrl)
         );
     }
 
@@ -341,12 +342,8 @@ export class EpgRuntimeBridgeService {
             return Promise.resolve(null);
         }
 
-        return (
-            this.bridge?.setEpgMapping?.(
-                channelKey,
-                epgChannelId,
-                playlistId
-            ) ?? Promise.resolve(null)
+        return this.edited(
+            this.bridge?.setEpgMapping?.(channelKey, epgChannelId, playlistId)
         );
     }
 
@@ -355,9 +352,7 @@ export class EpgRuntimeBridgeService {
             return Promise.resolve(null);
         }
 
-        return (
-            this.bridge?.deleteEpgMapping?.(channelKey) ?? Promise.resolve(null)
-        );
+        return this.edited(this.bridge?.deleteEpgMapping?.(channelKey));
     }
 
     searchEpgChannels(
@@ -382,6 +377,15 @@ export class EpgRuntimeBridgeService {
         }
 
         this.bridge?.onEpgProgress?.(callback);
+    }
+
+    /** Says it, once written: what was read of these guides is outdated. */
+    private async edited(
+        written: Promise<ElectronBridgeResult> | undefined
+    ): Promise<ElectronBridgeResult | null> {
+        const result = (await written) ?? null;
+        if (result?.success) this.sources.edited$.next();
+        return result;
     }
 
     private get bridge(): EpgElectronBridge | undefined {

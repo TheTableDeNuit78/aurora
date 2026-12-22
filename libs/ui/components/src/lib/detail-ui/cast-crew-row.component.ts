@@ -9,6 +9,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
 import type { TmdbEnrichedCastMember } from '@iptvnator/shared/interfaces';
+import { SheetPrefetchDirective } from '../sheet-prefetch/sheet-prefetch.directive';
 import { buildCastCrewEntries, type CastCrewEntry } from './cast-crew.util';
 import { DetailRailComponent } from './detail-rail.component';
 
@@ -27,7 +28,7 @@ export function scrollToCastCrewRow(): void {
  */
 @Component({
     selector: 'app-cast-crew-row',
-    imports: [DetailRailComponent, TranslatePipe],
+    imports: [DetailRailComponent, SheetPrefetchDirective, TranslatePipe],
     templateUrl: './cast-crew-row.component.html',
     styleUrl: './cast-crew-row.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +41,11 @@ export class CastCrewRowComponent {
     readonly interactive = input(true);
 
     readonly personSelected = output<TmdbEnrichedCastMember>();
+    /**
+     * 5-FICHES-ACTEUR-AVANT-LE-CLIC-F4: the person rested on for 0.15 s, or
+     * pressed: their page can be asked before the click that opens it.
+     */
+    readonly personPrefetch = output<TmdbEnrichedCastMember>();
 
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();

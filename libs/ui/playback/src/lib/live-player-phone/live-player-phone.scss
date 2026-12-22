@@ -111,7 +111,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         // The lines' 8 px are margins (below): an empty extra line adds none.
         column-gap: 12px;
         pointer-events: none;
-        transition: opacity 200ms ease-out;
+        transition: opacity 200ms ease-out -16ms;
     }
 
     // Hidden with the controls (lecteur.html:90).

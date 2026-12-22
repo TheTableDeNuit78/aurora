@@ -1388,7 +1388,7 @@
             "RESULTS_FOUND": "Found {{count}} results",
             "RESULTS_FOUND_ONE": "Found 1 result",
             "NO_RESULTS_FOR": "No results found for \"{{term}}\"",
-            "VISIBLE_CATEGORIES_ONLY": "Visible categories only",
+            "WITHOUT_HIDDEN": "Without what you have hidden",
             "STALKER_INITIAL_DESCRIPTION": "Enter a movie or series title to search this playlist.",
             "KINDS_LABEL": "Search movies or series",
             "GROUP_CATALOG": "Live TV, Movies and Series",

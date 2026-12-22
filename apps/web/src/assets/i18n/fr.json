@@ -1388,7 +1388,7 @@
             "RESULTS_FOUND": "{{count}} résultats trouvés",
             "RESULTS_FOUND_ONE": "1 résultat trouvé",
             "NO_RESULTS_FOR": "Aucun résultat trouvé pour \"{{term}}\"",
-            "VISIBLE_CATEGORIES_ONLY": "Catégories visibles uniquement",
+            "WITHOUT_HIDDEN": "Sans ce que tu as caché",
             "STALKER_INITIAL_DESCRIPTION": "Saisis le titre d’un film ou d’une série pour rechercher dans ce compte.",
             "KINDS_LABEL": "Chercher parmi les films ou les séries",
             "GROUP_CATALOG": "Direct, Films et Séries",

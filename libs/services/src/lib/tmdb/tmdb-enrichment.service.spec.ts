@@ -45,7 +45,8 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
     function createService(
         matches: TmdbMatchService | null = null,
         seasonFactory: () => object = () => ({}),
-        readCache: jest.Mock = jest.fn().mockResolvedValue(null)
+        readCache: jest.Mock = jest.fn().mockResolvedValue(null),
+        person: object = {}
     ): TmdbEnrichmentService {
         const injector = Injector.create({
             providers: [
@@ -79,7 +80,7 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
                         rememberBadProviderId,
                     },
                 },
-                { provide: TmdbPersonService, useValue: {} },
+                { provide: TmdbPersonService, useValue: person },
                 { provide: TmdbSeasonService, useFactory: seasonFactory },
                 { provide: TmdbTrendingService, useValue: {} },
             ],
@@ -312,6 +313,20 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
         createService(null, () => season).askSeasonAhead(100, 1);
         await new Promise((resolve) => setTimeout(resolve));
         expect(season.askAhead).toHaveBeenCalledWith(100, 1);
+    });
+
+    // 5-FICHES-ACTEUR-AVANT-LE-CLIC-F4: the click takes what the rest asked,
+    // so both must reach the one client that keeps it.
+    it('asks a person ahead through the service their page reads', async () => {
+        const person = {
+            askAhead: jest.fn(),
+            getPersonDetails: jest.fn().mockResolvedValue({ id: 31 }),
+        };
+        const service = createService(null, undefined, undefined, person);
+        service.askPersonAhead(31);
+        expect(person.askAhead).toHaveBeenCalledWith(31);
+        expect(await service.getPersonDetails(31)).toEqual({ id: 31 });
+        expect(person.getPersonDetails).toHaveBeenCalledWith(31);
     });
 
     it('falls back to the title search when the provider id 404s', async () => {

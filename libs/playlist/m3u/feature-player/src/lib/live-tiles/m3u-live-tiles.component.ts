@@ -40,7 +40,9 @@ import {
     AllChannelsSortService,
     calculateEpgProgress,
     GroupChannelsSortService,
+    prepareChannelNameSearch,
     resolveChannelLogo,
+    searchChannelsByName,
     sortPlaylistChannelItems,
 } from '@iptvnator/ui/components';
 
@@ -136,7 +138,7 @@ export class M3uLiveTilesComponent {
                       !isForeignLanguageItem(channel.group?.title, channel.name)
               );
     });
-    /** Sorted once: a letter searched only filters, the order kept. */
+    /** In the list's order, apart from the search: folded once by it. */
     private readonly sorted = computed(() =>
         sortPlaylistChannelItems(
             this.shown(),
@@ -147,13 +149,14 @@ export class M3uLiveTilesComponent {
     readonly rows = computed(() => {
         const term = foldSearchText(this.searchTerm().trim());
         const sorted = this.sorted();
+        if (!term) {
+            prepareChannelNameSearch(sorted);
+            return sorted;
+        }
         // A group found by its own name keeps all its channels, as in the list.
-        const whole = foldSearchText(this.group() ?? '').includes(term);
-        return whole
+        return foldSearchText(this.group() ?? '').includes(term)
             ? sorted
-            : sorted.filter((channel) =>
-                  foldSearchText(channel.name ?? '').includes(term)
-              );
+            : searchChannelsByName(sorted, term);
     });
     readonly waiting = computed(
         () => this.loading() && this.shown().length === 0

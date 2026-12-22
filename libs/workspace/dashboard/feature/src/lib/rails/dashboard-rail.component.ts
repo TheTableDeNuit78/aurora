@@ -329,13 +329,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     }
 
     ngAfterViewInit(): void {
-        const track = this.track().nativeElement;
-        this.pictures.watch(track);
-        // Native too: a template `(scroll)` redrew every card and the page at
-        // each frame of a scroll, for two arrows that seldom change.
-        track.addEventListener('scroll', () => this.updateScrollState(), {
-            passive: true,
-        });
+        this.pictures.watch(this.track().nativeElement);
         // No reading here: in the first render it forced a layout per rail
         // (4.67 of the Accueil's 29.4 ms, V, 18 Nov 2026). The observer's
         // first notice reads the track once the browser has laid it out;
@@ -343,7 +337,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         this.resizeObserver = new ResizeObserver(() =>
             this.updateScrollState()
         );
-        this.resizeObserver.observe(track);
+        this.resizeObserver.observe(this.track().nativeElement);
     }
 
     ngOnDestroy(): void {
@@ -413,6 +407,10 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         if (signature === this.lastVisibleSignature) return;
         this.lastVisibleSignature = signature;
         this.visibleCardsChanged.emit(visible);
+    }
+
+    onScroll(): void {
+        this.updateScrollState();
     }
 
     /**
@@ -584,12 +582,13 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
             : NO_QUALITIES;
     }
 
-    selectAction(
-        card: DashboardRailCard,
-        action: DashboardRailAction,
-        event: Event
-    ): void {
-        event.stopPropagation();
+    /**
+     * A row of the ⋮. Its click goes on to the menu's panel, which closes on
+     * it: stopped here, the menu stayed open until its card left, so for good
+     * on a series marked watched, whose card goes on with the next episode
+     * (5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4).
+     */
+    selectAction(card: DashboardRailCard, action: DashboardRailAction): void {
         this.actionSelected.emit({ card, action });
     }
 

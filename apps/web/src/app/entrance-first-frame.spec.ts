@@ -8,7 +8,8 @@ import { join, relative, resolve } from 'node:path';
  * the click comes one frame late. Started 16 ms in (one 60 Hz frame), on the
  * same curve, it is there at once — Direct's first paint went from 89 to
  * 55 ms (H26-5-8). Every `animation` of the app is read: sheets, components,
- * and the fades the code starts.
+ * and the fades the code starts. So is every `transition` of an opacity: the
+ * player's bar when the mouse moves, a card's star under it.
  */
 // The web tests run as ES modules (no __dirname): from the workspace root, as
 // Nx runs them, or from apps/web — as template-translation-keys.spec.ts.
@@ -30,6 +31,32 @@ const ON_PURPOSE: Record<string, string> = {
     'hero-second-in-b': 'the same, every other film',
     'hero-second-image-in': 'its picture comes by itself, once decoded',
     'player-pause-screen-in': 'comes by itself over a paused picture',
+};
+/** The same for a transition, or a delay written alone: its file, its value. */
+const LATER: Record<string, string> = {
+    'dashboard-hero.component.scss opacity 1.2s var(--hero-ease)':
+        'the showcase turns by itself, the last film still under the next',
+    'dashboard-hero.component.scss opacity 0.6s var(--hero-ease)':
+        'the same, its text',
+    'dashboard-hero-showcase.scss opacity 1.2s var(--hero-ease)':
+        'the same, its poster',
+    'dashboard-hero-showcase.scss calc(var(--hero-rotation-ms) / 2)':
+        'the second film comes by itself, half a turn later',
+    'hero-trailer-backdrop.component.scss opacity 600ms ease':
+        'the trailer comes by itself, once it plays',
+    'dashboard-rail.component.scss opacity 130ms cubic-bezier(0.2, 0.7, 0.3, 1) 300ms':
+        'waits for the mouse to stay on the card',
+    'unified-collection-page.component.scss opacity var(--collection-reload-dim-duration, 160ms) ease':
+        'a list read again only dims, it never leaves',
+    'unified-live-tab.component.scss opacity var(--collection-reload-dim-duration, 160ms) ease':
+        'the same, beside the channels',
+    'workspace-dashboard-rails.component.scss #{($i - 1) * 40 - 16}ms':
+        'the rows come one after the other, the first at once',
+    'workspace-dashboard-rails.component.scss 184ms':
+        'the same, from the sixth row on',
+    'styles.scss 0s': 'a closed menu or list leaves, at once',
+    'styles.scss opacity 1s step-end':
+        'a closed dialog’s veil holds until the next one’s is there',
 };
 /** The opening film plays by itself: no click before it. */
 const NOT_AN_ANSWER = 'apps/web/src/app/intro/startup-intro.ts';
@@ -126,12 +153,52 @@ function eased([x1, y1, x2, y2]: readonly number[], time: number): number {
 const milliseconds = (time: string): number =>
     parseFloat(time) * (time.endsWith('ms') ? 1 : 1000);
 
+const app = sources(
+    join(root, 'libs'),
+    sources(join(root, 'apps/web/src'), new Map())
+);
+
+/** `$ease` or `var(--ease)`: its value, this file's first. */
+function valueOf(name: string, file: string): string {
+    const line = new RegExp(
+        `(?<![\\w-])${name.replace('$', '\\$')}:\\s*([^;]+);`
+    );
+    const text = [app.get(file) ?? '', ...app.values()].find((one) =>
+        line.test(one)
+    );
+    return line.exec(text ?? '')?.[1] ?? name;
+}
+
+/** Each animation or transition of a declaration. */
+const eachOf = (value: string): string[] =>
+    value.split(/,(?![^(]*\))/).map((one) => one.trim().replace(/\s+/g, ' '));
+
+/** Its words, the curves and times it names by a variable read. */
+const wordsOf = (one: string, file: string): string[] =>
+    one
+        .replace(/var\(--[\w-]+\)|(?<!\{)\$[\w-]+/g, (word) =>
+            valueOf(word.replace(/^var\(|\)$/g, ''), file)
+        )
+        .split(/\s+(?![^(]*\))/);
+
+/** How far its first frame is, 0 to 1; `step`: where its first step stands. */
+function firstFrame(words: readonly string[], step = 1): number {
+    const [length = 0, wait = 0] = words
+        .filter((word) => /^-?[\d.]+m?s$/.test(word))
+        .map(milliseconds);
+    // More than a frame in would cut the entrance short.
+    if (wait >= 0 || -wait > FRAME_MS) return 0;
+    const curve =
+        /cubic-bezier\(([^)]+)\)/
+            .exec(words.join(' '))?.[1]
+            .split(',')
+            .map(Number) ??
+        CURVES[words.find((word) => word in CURVES) ?? 'ease'];
+    return eased(curve, Math.min(-wait / (length * step), 1));
+}
+
 describe('what enters after a click', () => {
     it('shows in its first frame, never an empty one', () => {
-        const app = new Map<string, string>();
-        sources(join(root, 'apps/web/src'), app);
-        sources(join(root, 'libs'), app);
-
         const everywhere = new Map<string, Entrance | null>();
         const perFile = new Map<string, Map<string, Entrance | null>>();
         for (const [file, text] of app) {
@@ -141,31 +208,16 @@ describe('what enters after a click', () => {
                 everywhere.set(name, everywhere.get(name) ?? entrance);
             }
         }
-        /** `$ease` or `var(--ease)`: its value, this file's first. */
-        const valueOf = (name: string, file: string): string => {
-            const line = new RegExp(
-                `(?<![\\w-])${name.replace('$', '\\$')}:\\s*([^;]+);`
-            );
-            const text = [app.get(file) ?? '', ...app.values()].find((one) =>
-                line.test(one)
-            );
-            return line.exec(text ?? '')?.[1] ?? name;
-        };
 
         const empty: string[] = [];
         const met = new Set<string>();
         let entrances = 0;
         for (const [file, text] of app) {
-            for (const [, property, value] of text.matchAll(
-                /\banimation(-name)?:\s*([^;]+);/g
+            for (const [, value] of text.matchAll(
+                /\banimation(?:-name)?:\s*([^;]+);/g
             )) {
-                for (const one of value.split(/,(?![^(]*\))/)) {
-                    const words = one
-                        .trim()
-                        .replace(/var\(--[\w-]+\)|(?<!\{)\$[\w-]+/g, (word) =>
-                            valueOf(word.replace(/^var\(|\)$/g, ''), file)
-                        )
-                        .split(/\s+(?![^(]*\))/);
+                for (const one of eachOf(value)) {
+                    const words = wordsOf(one, file);
                     // A name the sheet builds (`#{$name}`) counts as empty.
                     const name = words.find(
                         (word) => everywhere.has(word) || word.startsWith('#{')
@@ -182,27 +234,9 @@ describe('what enters after a click', () => {
                         met.add(name);
                         continue;
                     }
-                    const [length = 0, wait = 0] = words
-                        .filter((word) => /^-?[\d.]+m?s$/.test(word))
-                        .map(milliseconds);
-                    const curve =
-                        /cubic-bezier\(([^)]+)\)/
-                            .exec(words.join(' '))?.[1]
-                            .split(',')
-                            .map(Number) ??
-                        CURVES[words.find((word) => word in CURVES) ?? 'ease'];
                     const shown =
-                        property || wait >= 0
-                            ? 0
-                            : entrance.opacity *
-                              eased(
-                                  curve,
-                                  Math.min(-wait / (length * entrance.step), 1)
-                              );
-                    // More than a frame in would cut the entrance short.
-                    if (shown <= SEEN || -wait > FRAME_MS) {
-                        empty.push(`${file}: ${one.trim()}`);
-                    }
+                        entrance.opacity * firstFrame(words, entrance.step);
+                    if (shown <= SEEN) empty.push(`${file}: ${one}`);
                 }
             }
             if (
@@ -221,5 +255,36 @@ describe('what enters after a click', () => {
         // It did read the app, and no exception outlives its animation.
         expect(entrances).toBeGreaterThan(30);
         expect([...met].sort()).toEqual(Object.keys(ON_PURPOSE).sort());
+    });
+
+    it('shows in its first frame when a transition brings it, or a delay written alone', () => {
+        const empty: string[] = [];
+        const met = new Set<string>();
+        let fades = 0;
+        for (const [file, text] of app) {
+            for (const [, property, value] of text.matchAll(
+                /(?<![\w-])(transition(?:-property|-delay)?|animation-delay):\s*([^;]+);/g
+            )) {
+                const alone = property.endsWith('-delay');
+                for (const one of eachOf(value)) {
+                    if (!alone && !/^opacity\b/.test(one)) continue;
+                    fades++;
+                    const later = `${file.split('/').pop()} ${one}`;
+                    if (later in LATER) {
+                        met.add(later);
+                        continue;
+                    }
+                    const wait = milliseconds(one);
+                    const shown = alone
+                        ? wait < 0 && -wait <= FRAME_MS
+                        : firstFrame(wordsOf(one, file)) > SEEN;
+                    if (!shown) empty.push(`${file}: ${property}: ${one}`);
+                }
+            }
+        }
+
+        expect(empty).toEqual([]);
+        expect(fades).toBeGreaterThan(50);
+        expect([...met].sort()).toEqual(Object.keys(LATER).sort());
     });
 });
