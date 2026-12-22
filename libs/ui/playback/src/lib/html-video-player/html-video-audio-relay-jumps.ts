@@ -55,18 +55,6 @@ export function relayStreamUrl(
     return `${relay.url}?start=${encodeURIComponent(String(start))}${audio}`;
 }
 
-/**
- * 5-LECTEUR-GESTES-F5: the main process keeps what its ffmpeg converted, and
- * the provider's connection with it, for the jump to come. A burst says where
- * it is, starting nothing: past what is kept, that connection is let go at
- * once, not at the last restart (B).
- */
-function sayWhere(url: string): void {
-    void globalThis
-        .fetch?.(url, { method: 'HEAD', mode: 'no-cors' })
-        .catch(() => undefined);
-}
-
 export class AudioRelayStream {
     /**
      * Bumped by each {@link load}, each let-go of a burst and {@link stop}:
@@ -142,7 +130,6 @@ export class AudioRelayStream {
             if (this.dueRelay === null) this.burstResume = resume;
             this.dueRelay = relay;
             this.letGo();
-            sayWhere(relayStreamUrl(relay, relay.offsetSeconds));
         }
         this.settleTimer = setTimeout(() => {
             const due = this.dueRelay;
@@ -217,9 +204,8 @@ export class AudioRelayStream {
 
     /**
      * B: the element lets go of its stream at once — the main process stops
-     * its ffmpeg, freeing the provider's connection, unless what it kept
-     * holds the second reached ({@link sayWhere}) — and its time falls back
-     * to 0: the time shown and the next jump count from the
+     * its ffmpeg with it, freeing the provider's connection — and its time
+     * falls back to 0: the time shown and the next jump count from the
      * relay's new second. load() also pauses it and leaves it empty until the
      * last restart, which plays as the burst's second jump found the film
      * (`burstResume`); each Play/Pause pressed meanwhile flips `burstResume`

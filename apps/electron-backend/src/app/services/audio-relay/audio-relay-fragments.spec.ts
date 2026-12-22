@@ -8,10 +8,6 @@
  * film had been read. With `-frag_duration`, a fragment at least every 0.25 s.
  * After a jump between two keyframes, the picture's edit list still skips to
  * the jump: Chromium starts exactly there (`audio-relay-args.ts`).
- *
- * 5-LECTEUR-GESTES-F5: a jump served from what the relay already converted
- * (`audio-relay-kept.ts`) gives the element the same pictures, at the same
- * instants, as an ffmpeg started there.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -21,13 +17,12 @@ import {
     rmSync,
     statSync,
 } from 'node:fs';
-import { createServer, get, type Server } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
 import { buildAudioRelayArgs } from './audio-relay-args';
-import { AudioRelayServer } from './audio-relay.server';
 
 // Read from the package, not through the app's resolveBundledFfmpeg (its own
 // spec tests it): no app code runs while the file loads or in a beforeAll.
@@ -98,8 +93,10 @@ describe('the audio relay with the bundled ffmpeg (5-5)', () => {
     let server: Server;
     let filmUrl = '';
 
-    /** Next to `filmUrl`: an H.264 picture and an AC-3 sound. */
-    function makeFilm(name: string, seconds: number, picture: string[] = []) {
+    beforeAll(async () => {
+        expect(FFMPEG).toBeTruthy();
+        folder = mkdtempSync(join(tmpdir(), 'aurora-relay-'));
+        const film = join(folder, 'film-ac3.mkv');
         const made = spawnSync(
             FFMPEG as string,
             [
@@ -116,12 +113,11 @@ describe('the audio relay with the bundled ffmpeg (5-5)', () => {
                 '-i',
                 'sine=frequency=440:sample_rate=48000',
                 '-t',
-                String(seconds),
+                String(FILM_SECONDS),
                 '-c:v',
                 'libx264',
                 '-preset',
                 'ultrafast',
-                ...picture,
                 '-pix_fmt',
                 'yuv420p',
                 // One keyframe every 4 s, as in a provider's film.
@@ -133,22 +129,15 @@ describe('the audio relay with the bundled ffmpeg (5-5)', () => {
                 '0',
                 '-c:a',
                 'ac3',
-                join(folder, name),
+                film,
             ],
             { windowsHide: true }
         );
         expect(made.status).toBe(0);
-    }
-
-    beforeAll(async () => {
-        expect(FFMPEG).toBeTruthy();
-        folder = mkdtempSync(join(tmpdir(), 'aurora-relay-'));
-        makeFilm('film-ac3.mkv', FILM_SECONDS);
 
         // Over HTTP, as a provider serves it (the relay's `-reconnect`
         // options are the HTTP protocol's), with byte ranges for `-ss`.
         server = createServer((req, res) => {
-            const film = join(folder, basename(req.url ?? ''));
             const size = statSync(film).size;
             const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
             const start = range ? Number(range[1]) : 0;
@@ -174,11 +163,11 @@ describe('the audio relay with the bundled ffmpeg (5-5)', () => {
         if (folder) rmSync(folder, { recursive: true, force: true });
     });
 
-    function relay(startSeconds: number, url = filmUrl): Promise<Buffer> {
+    function relay(startSeconds: number): Promise<Buffer> {
         return new Promise((done, fail) => {
             const child = spawn(
                 FFMPEG as string,
-                buildAudioRelayArgs({ url }, startSeconds),
+                buildAudioRelayArgs({ url: filmUrl }, startSeconds),
                 { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
             );
             const chunks: Buffer[] = [];
@@ -225,90 +214,5 @@ describe('the audio relay with the bundled ffmpeg (5-5)', () => {
         expect(
             boxes.filter((box) => box.type === 'moof').length
         ).toBeGreaterThanOrEqual(12);
-    }, 60000);
-
-    /** What the element shows: each picture and its instant; the sound's. */
-    function shown(mp4: Buffer) {
-        const decoded = (track: string) => {
-            const { stdout } = spawnSync(
-                FFMPEG as string,
-                [
-                    ...['-hide_banner', '-loglevel', 'error', '-copyts'],
-                    ...['-i', 'pipe:0', '-map', track],
-                    // Each picture as it is, none added nor dropped.
-                    ...(track === '0:v:0' ? ['-fps_mode', 'passthrough'] : []),
-                    ...['-f', 'framemd5', '-'],
-                ],
-                { input: mp4, windowsHide: true, maxBuffer: 1 << 28 }
-            );
-            const text = stdout.toString();
-            const [, over, under] = /#tb 0: (\d+)\/(\d+)/.exec(text) ?? [];
-            const tick = (1000 * Number(over)) / Number(under);
-            return text
-                .split('\n')
-                .filter((line) => /^\d+,/.test(line))
-                .map((line) => line.split(/,\s*/))
-                .map(([, , at, , , md5]) => ({
-                    ms: Math.round(Number(at) * tick),
-                    md5,
-                }));
-        };
-        const sound = decoded('0:a:0').map(({ ms }) => ms);
-        return {
-            // Before 0: decoded for what follows, never shown.
-            pictures: decoded('0:v:0').filter(({ ms }) => ms >= 0),
-            soundFrom: sound[0],
-            soundTo: sound[sound.length - 1],
-        };
-    }
-
-    it('a jump inside what the relay converted shows what an ffmpeg started there shows, without starting one', async () => {
-        // Pictures decoded in another order than shown, as a provider's.
-        makeFilm('film-b.mkv', 10, ['-bf', '3']);
-        const url = filmUrl.replace('film-ac3', 'film-b');
-        let started = 0;
-        const player = new AudioRelayServer({
-            binary: () => FFMPEG,
-            keepConverted: true,
-            spawnProcess: (binary, args) => {
-                started += 1;
-                return spawn(binary, args, {
-                    windowsHide: true,
-                    stdio: ['ignore', 'pipe', 'pipe'],
-                });
-            },
-        });
-        const opened = await player.open({ url }, 1);
-        const ask = (start: number) =>
-            new Promise<Buffer>((done, fail) => {
-                get(`${opened?.url}?start=${start}`, (response) => {
-                    const chunks: Buffer[] = [];
-                    response.on('data', (chunk: Buffer) => chunks.push(chunk));
-                    response.on('end', () => done(Buffer.concat(chunks)));
-                }).on('error', fail);
-            });
-        try {
-            // The request that starts ffmpeg: its bytes, untouched.
-            expect((await ask(1.3)).equals(await relay(1.3, url))).toBe(true);
-            // Between two keyframes, on the picture before one, on it, just after.
-            for (const start of [2.5, 3.96, 4, 4.04, 6.7]) {
-                const kept = shown(await ask(start));
-                const restarted = shown(await relay(start, url));
-                expect(kept.pictures.length).toBeGreaterThan(50);
-                expect(kept.pictures).toEqual(restarted.pictures);
-                expect(kept.soundFrom).toBe(0);
-                // Encoded from another instant: one AAC frame apart at most.
-                expect(
-                    Math.abs(kept.soundTo - restarted.soundTo)
-                ).toBeLessThanOrEqual(22);
-            }
-            expect(started).toBe(1);
-            // Before its start: the picture is there from the keyframe, the
-            // sound was never converted.
-            await ask(1);
-            expect(started).toBe(2);
-        } finally {
-            player.shutdown();
-        }
     }, 60000);
 });

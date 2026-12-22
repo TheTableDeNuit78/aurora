@@ -87,6 +87,26 @@ export function readFilmTracks(value: unknown): AudioRelayFilmTracks | null {
     return subtitleTracks ? { audioTracks, subtitleTracks } : { audioTracks };
 }
 
+/**
+ * 5-TEL-FILM-SON-RETENU: the codecs of the film's sounds, in the file's
+ * order; null for anything else — one wrong entry and none is trusted.
+ */
+function readAudioCodecs(value: unknown): string[] | null {
+    if (
+        !Array.isArray(value) ||
+        value.length === 0 ||
+        value.length > MAX_AUDIO_TRACKS
+    )
+        return null;
+    const codecs = value as unknown[];
+    return codecs.every(
+        (codec): codec is string =>
+            typeof codec === 'string' && /^\w{1,32}$/.test(codec)
+    )
+        ? codecs
+        : null;
+}
+
 /** The server's answer, its stream path turned into this device's address. */
 export function readOpenResult(
     value: unknown,
@@ -103,6 +123,7 @@ export function readOpenResult(
     ) {
         const audioTracks = readAudioTracks(result['audioTracks']);
         const subtitleTracks = readSubtitleTracks(result['subtitleTracks']);
+        const audioCodecs = readAudioCodecs(result['audioCodecs']);
         return {
             ok: true,
             token,
@@ -116,6 +137,7 @@ export function readOpenResult(
             ...(audioTracks && audioTracks.length > 1 ? { audioTracks } : {}),
             // 3R-TEL-SOUS-TITRES-EMBLEE-F5: its subtitles, when it read them.
             ...(subtitleTracks ? { subtitleTracks } : {}),
+            ...(audioCodecs ? { audioCodecs } : {}),
         };
     }
     if (

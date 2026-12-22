@@ -1,19 +1,9 @@
 {
- "source": "6903fb9fdf794427b2462fd3bf18447d54e704bb",
+ "source": "cf072fbf279d090ea586f55b252a2e3ba6fa47c8",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-cast-tv.e2e.ts",
-   "sorte": "electron",
-   "telephone": true
-  },
-  {
    "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
@@ -28,17 +18,7 @@
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/picture-in-picture.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
    "e2e": "apps/electron-backend-e2e/src/xtream-audio-relay.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-film-subtitles-asked.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
@@ -48,17 +28,7 @@
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
    "e2e": "apps/web-e2e/src/phone-audio-relay.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
