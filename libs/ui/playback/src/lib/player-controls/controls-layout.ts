@@ -41,15 +41,14 @@ export const PHONE_SHELL_SELECTOR = '.player-shell--phone';
 /**
  * Dock width (px) from which a turned phone shows the subtitle/speed chips
  * beside `tune`, as the PC does from {@link ROOMY_LAYOUT_MIN_WIDTH} (the
- * mock-up lecteur.html, « Paysage », 844 × 390). Sized from the widest phone
- * row, an episode's, when it still held the volume (124 px, off the phone
- * since; the picture format's 44 px came, so the row is shorter now): 32 + 32
- * px of dock insets, transport 276 (⏮ −10 play +10 ⏭), tune/PiP/fullscreen
- * 132 and the gaps 32 made 628 px;
- * the speed chip takes up to ~83 (« 0.75× »), and a 9 px margin rounds it
- * to 720. The phone sheet caps each chip at `min(150px, 100cqw - 720px)`,
- * 124 px here, which holds « Désactivés » whole. A smaller phone turned (an
- * iPhone mini, an SE) keeps the chips folded in `tune`.
+ * mock-up lecteur.html, « Paysage », 844 × 390). There the row is 780 px
+ * (844 less 32 + 32 of dock insets) and the phone sheet draws each chip as a
+ * 44 px icon button, without its word (C627 B): the six buttons on the right
+ * and their gaps, 284 px, fit the 296 px a film's transport (172, and the
+ * 8 px gaps) leaves on each side, so Play sits in the middle of the screen.
+ * An episode's transport (276: ⏮ −10 play +10 ⏭) leaves 244: Play sits about
+ * 40 px to the left. A smaller phone turned (an iPhone mini, an SE) keeps the
+ * chips folded in `tune`.
  */
 export const PHONE_TURNED_CHIPS_MIN_WIDTH = 844;
 
