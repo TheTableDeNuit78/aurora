@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import {
     addXtreamPortal,
+    clickFirstGridListCard,
     closeElectronApp,
     expect,
     launchElectronApp,
@@ -14,8 +15,7 @@ import {
 // film et series a 100%"; notes/ecrans-ancien/series.md, capture 125216): the
 // same browser as Films — the showcase of the account's newest series edge
 // to edge under the bar, « Voir les épisodes » on it, the title « Séries »,
-// then the categories beside the old toolbar and the old cards. (Where a
-// started series stands, on its card: `aurora-films-showcase`.)
+// then the categories beside the old toolbar and the old cards.
 // ---------------------------------------------------------------------------
 
 async function frames(page: Page) {
@@ -146,6 +146,99 @@ test.describe("Series as the old Aurora's", () => {
             const firstCard = await box(first);
             expect(firstCard.x).toBeGreaterThanOrEqual(
                 columnBox.x + columnBox.width
+            );
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    // The old card's badge (series.md; `badgeDeLaSerie`, D33): a series
+    // whose last episode played is finished reads « À SUIVRE », its hint how
+    // far — never a « next » number nothing here can check.
+    test('writes where a started series stands on its card, its hint on hover', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(180_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+            await page.getByTestId('bar-tab-series').click();
+            await expect(page).toHaveURL(/\/series/);
+            const grid = page.locator(
+                'app-grid-list.category-content-grid--showcase'
+            );
+            await expect(grid.locator('mat-card').first()).toBeVisible({
+                timeout: 30_000,
+            });
+            // Nothing played yet: no series badge anywhere.
+            await expect(grid.getByTestId('grid-card-series')).toHaveCount(0);
+
+            // Season 1 marked watched from the series' detail (the mock's
+            // series have 8 episodes a season).
+            const title = await clickFirstGridListCard(page);
+            await page.waitForURL(/\/series\/[^/]+\/[^/]+$/);
+            // « ✓ Saison vue », in the row under the seasons (H26 4-5).
+            const season = page.locator(
+                'app-season-container .season-actions [data-testid="toggle-season-watched"]'
+            );
+            await expect(season).toBeVisible({ timeout: 20_000 });
+            await season.click();
+            await expect(page.locator('.episode-item--watched')).toHaveCount(
+                8,
+                { timeout: 15_000 }
+            );
+
+            await page.getByTestId('bar-tab-series').click();
+            await expect(page).toHaveURL(/\/series(\?.*)?$/);
+            const card = grid
+                .locator('mat-card')
+                .filter({ has: page.locator('.title', { hasText: title }) })
+                .first();
+            const badge = card.getByTestId('grid-card-series');
+            await expect(badge).toHaveText('UP NEXT', { timeout: 20_000 });
+            await expect(card.getByTestId('grid-card-new')).toHaveCount(0);
+            await expect(card.getByTestId('grid-card-seen')).toHaveCount(0);
+            await expect(card.locator('app-watched-badge')).toHaveCount(0);
+            // The old `.cardBadge`: top left of the card, white on black 72 %.
+            const look = await badge.evaluate((element) => {
+                const owner = element.closest('mat-card') as HTMLElement;
+                const b = element.getBoundingClientRect();
+                const c = owner.getBoundingClientRect();
+                const s = getComputedStyle(element);
+                return {
+                    at: [Math.round(b.x - c.x), Math.round(b.y - c.y)],
+                    look: [
+                        s.fontSize,
+                        s.fontWeight,
+                        s.color,
+                        s.backgroundColor,
+                        s.borderTopLeftRadius,
+                    ],
+                    pointer: s.pointerEvents,
+                };
+            });
+            expect(look).toEqual({
+                at: [6, 6],
+                look: [
+                    '10px',
+                    '700',
+                    'rgb(255, 255, 255)',
+                    'rgba(0, 0, 0, 0.72)',
+                    '5px',
+                ],
+                pointer: 'auto',
+            });
+            // Its hint on hover says how far: the season's 8 episodes saved
+            // in one second, the last of them.
+            await badge.hover();
+            await expect(page.locator('.mat-mdc-tooltip').last()).toHaveText(
+                /^\s*Watched up to S01E08 — open the details for what comes next\s*$/,
+                { timeout: 10_000 }
             );
         } finally {
             await closeElectronApp(app);

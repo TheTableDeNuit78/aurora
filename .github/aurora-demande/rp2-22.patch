@@ -1,0 +1,13 @@
+diff --git a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-snapshot-refresh.feature.ts b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-snapshot-refresh.feature.ts
+index 068ff430f..ec57d5c0f 100644
+--- a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-snapshot-refresh.feature.ts
++++ b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-snapshot-refresh.feature.ts
+@@ -165,7 +165,7 @@ export function withStalkerSnapshotRefresh() {
+                             return false;
+                         }
+ 
+-                        if (!fresh || !hasEmbeddedSeries(fresh)) {
++                        if (!fresh || !hasEmbeddedSeries(fresh) || !!title) {
+                             return false;
+                         }
+ 

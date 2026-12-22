@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import {
     buildM3uContent,
     channelItemByTitle,
@@ -25,23 +25,22 @@ const UNBREAKABLE_NAME =
 const UNBREAKABLE_URL = `https://example.com/live/${'0123456789abcdef'.repeat(12)}.m3u8`;
 
 /**
- * Imports a one-channel playlist and plays that channel, in a narrow window:
- * there the heading and the address of the stream have no room on one line.
+ * Imports a one-channel playlist and opens that channel's details, in a
+ * narrow window unless told otherwise: there the heading and the address of
+ * the stream have no room on one line.
  */
-async function playUnbreakableChannel(
-    page: Page,
-    resourceUrl: string
-): Promise<void> {
+async function openChannelDetails(
+    app: Awaited<ReturnType<typeof launchElectronApp>>,
+    resourceUrl: string,
+    viewport = { width: 560, height: 760 }
+): Promise<Locator> {
+    const page = app.mainWindow;
     await page.route('https://example.com/**', (route) => route.abort());
     await importM3uPlaylistFromUrl(page, resourceUrl);
-    await page.setViewportSize({ width: 560, height: 760 });
+    await page.setViewportSize(viewport);
     await openWorkspaceSection(page, 'Live TV');
-    await channelItemByTitle(page, UNBREAKABLE_NAME).click();
-}
-
-/** Opens the details of the channel that plays, from its row's menu. */
-async function openChannelDetails(page: Page): Promise<Locator> {
     // The menu is the list's: it comes beside the channel that plays.
+    await channelItemByTitle(page, UNBREAKABLE_NAME).click();
     await expect(page.getByTestId('channel-item')).toBeVisible();
     await channelItemByTitle(page, UNBREAKABLE_NAME).click({
         button: 'right',
@@ -80,99 +79,27 @@ async function serveUnbreakableChannel() {
 }
 
 test.describe('Dialog shell', () => {
-    test('keeps an unbreakable heading off the close button and an unbreakable address inside its frame, and draws every shell dialog as the old modal in Aurora (C531)', async ({
+    test('draws every shell dialog as the old modal in Aurora (C531)', async ({
         dataDir,
     }) => {
+        // Aurora, the default theme, draws the kit's shell as the old modal
+        // (`notes/ecrans-ancien/communs.md` § D): a black 55 % veil without
+        // blur, the raised #15151c box with its #24242e line, 18px corners
+        // and the 2nd shadow; a 14px 16px head with a 15px bold title and
+        // no icon tile; the grey 16px cross 16px under the head's top and
+        // 19px in from the box's edge (the old 1px line, 16px padding, 2px),
+        // in a 24px target; a 16px body and the buttons 14px under it with
+        // no line; the opening in 130ms on the old ease.
         test.setTimeout(150_000);
         const m3u = await serveUnbreakableChannel();
         let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
         try {
             app = await launchElectronApp(dataDir);
             const page = app.mainWindow;
-            await playUnbreakableChannel(page, m3u.resourceUrl);
-            const dialog = await openChannelDetails(page);
-
-            // The heading wraps before it reaches the close button.
-            const heading = await dialog.evaluate((container) => {
-                const title = container.querySelector(
-                    '.app-dialog__title'
-                ) as HTMLElement;
-                const close = container.querySelector(
-                    '.app-dialog__close'
-                ) as HTMLElement;
-                const header = container.querySelector(
-                    '.app-dialog__header'
-                ) as HTMLElement;
-                const titleBox = title.getBoundingClientRect();
-                return {
-                    lines: Math.round(
-                        titleBox.height /
-                            parseFloat(getComputedStyle(title).lineHeight)
-                    ),
-                    titleRight: titleBox.right,
-                    closeLeft: close.getBoundingClientRect().left,
-                    headerRight: header.getBoundingClientRect().right,
-                    overflows: title.scrollWidth > title.clientWidth + 1,
-                };
+            const dialog = await openChannelDetails(app, m3u.resourceUrl, {
+                width: 1024,
+                height: 720,
             });
-            expect(heading.lines).toBeGreaterThan(1);
-            expect(heading.overflows).toBe(false);
-            expect(heading.titleRight).toBeLessThanOrEqual(heading.closeLeft);
-            expect(heading.titleRight).toBeLessThanOrEqual(heading.headerRight);
-
-            // The address of a stream is one word of two hundred letters: it
-            // wraps inside its frame, « Copy » stays in the box beside it, and
-            // nothing scrolls sideways. « Copy » is never pressed: the
-            // clipboard is the one of whoever runs the test.
-            const row = dialog
-                .locator('.channel-dialog__row')
-                .filter({ hasText: UNBREAKABLE_URL });
-            await expect(row).toHaveCount(1);
-            await expect(
-                row.getByRole('button', { name: 'Copy stream URL' })
-            ).toBeVisible();
-            const address = await row.evaluate((element) => {
-                const pick = (selector: string) =>
-                    element.querySelector(selector) as HTMLElement;
-                const body = element.closest(
-                    'mat-dialog-content'
-                ) as HTMLElement;
-                const value = pick('dd');
-                const frame = (
-                    element.parentElement as HTMLElement
-                ).getBoundingClientRect();
-                return {
-                    lines: Math.round(
-                        value.getBoundingClientRect().height /
-                            parseFloat(getComputedStyle(value).lineHeight)
-                    ),
-                    valueOverflows: value.scrollWidth > value.clientWidth + 1,
-                    bodyOverflows: body.scrollWidth > body.clientWidth + 1,
-                    buttonInside:
-                        pick('button').getBoundingClientRect().right <=
-                        frame.right,
-                };
-            });
-            expect(address.lines).toBeGreaterThan(1);
-            expect(address).toMatchObject({
-                valueOverflows: false,
-                bodyOverflows: false,
-                buttonInside: true,
-            });
-            await page.keyboard.press('Escape');
-            await expect(dialog).toBeHidden();
-
-            // Aurora, the default theme, draws the kit's shell as the old
-            // modal (`notes/ecrans-ancien/communs.md` § D): a black 55 % veil
-            // without blur, the raised #15151c box with its #24242e line, 18px
-            // corners and the 2nd shadow; a 14px 16px head with a 15px bold
-            // title and no icon tile; the grey 16px cross 16px under the
-            // head's top and 19px in from the box's edge (the old 1px line,
-            // 16px padding, 2px), in a 24px target; a 16px body and the
-            // buttons 14px under it with no line; the opening in 130ms on the
-            // old ease.
-            await page.setViewportSize({ width: 1024, height: 720 });
-            await openChannelDetails(page);
             // The cross is measured at rest, the pointer away from it.
             await page.mouse.move(5, 5);
             // The captures come first and the checks are soft: on the code
@@ -299,6 +226,108 @@ test.describe('Dialog shell', () => {
                 .getByRole('button', { name: 'Cancel', exact: true })
                 .click();
             await expect(confirm).toHaveCount(0);
+        } finally {
+            if (app) await closeElectronApp(app);
+            await m3u.close();
+        }
+    });
+
+    test('wraps an unbreakable heading before it reaches the close button', async ({
+        dataDir,
+    }) => {
+        const m3u = await serveUnbreakableChannel();
+        let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+        try {
+            app = await launchElectronApp(dataDir);
+            const dialog = await openChannelDetails(app, m3u.resourceUrl);
+            await expect(dialog.locator('.app-dialog__title')).toBeVisible();
+            await expect(dialog.locator('.mat-mdc-dialog-surface')).toHaveCSS(
+                'transform',
+                'none'
+            );
+            const geometry = await dialog.evaluate((container) => {
+                const title = container.querySelector(
+                    '.app-dialog__title'
+                ) as HTMLElement;
+                const close = container.querySelector(
+                    '.app-dialog__close'
+                ) as HTMLElement;
+                const header = container.querySelector(
+                    '.app-dialog__header'
+                ) as HTMLElement;
+                const titleBox = title.getBoundingClientRect();
+                return {
+                    lines: Math.round(
+                        titleBox.height /
+                            parseFloat(getComputedStyle(title).lineHeight)
+                    ),
+                    titleRight: titleBox.right,
+                    closeLeft: close.getBoundingClientRect().left,
+                    headerRight: header.getBoundingClientRect().right,
+                    overflows: title.scrollWidth > title.clientWidth + 1,
+                };
+            });
+
+            expect(geometry.lines).toBeGreaterThan(1);
+            expect(geometry.overflows).toBe(false);
+            expect(geometry.titleRight).toBeLessThanOrEqual(geometry.closeLeft);
+            expect(geometry.titleRight).toBeLessThanOrEqual(
+                geometry.headerRight
+            );
+        } finally {
+            if (app) await closeElectronApp(app);
+            await m3u.close();
+        }
+    });
+
+    test('breaks an unbreakable address inside its frame in a narrow window', async ({
+        dataDir,
+    }) => {
+        // The address of a stream is one word of two hundred letters: it wraps
+        // inside its frame, « Copy » stays in the box beside it, and nothing
+        // scrolls sideways. « Copy » is never pressed: the clipboard is the
+        // one of whoever runs the test.
+        const m3u = await serveUnbreakableChannel();
+        let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+        try {
+            app = await launchElectronApp(dataDir);
+            const dialog = await openChannelDetails(app, m3u.resourceUrl);
+            const row = dialog
+                .locator('.channel-dialog__row')
+                .filter({ hasText: UNBREAKABLE_URL });
+            await expect(row).toHaveCount(1);
+            await expect(
+                row.getByRole('button', { name: 'Copy stream URL' })
+            ).toBeVisible();
+
+            const geometry = await row.evaluate((element) => {
+                const pick = (selector: string) =>
+                    element.querySelector(selector) as HTMLElement;
+                const body = element.closest(
+                    'mat-dialog-content'
+                ) as HTMLElement;
+                const value = pick('dd');
+                const frame = (
+                    element.parentElement as HTMLElement
+                ).getBoundingClientRect();
+                return {
+                    lines: Math.round(
+                        value.getBoundingClientRect().height /
+                            parseFloat(getComputedStyle(value).lineHeight)
+                    ),
+                    valueOverflows: value.scrollWidth > value.clientWidth + 1,
+                    bodyOverflows: body.scrollWidth > body.clientWidth + 1,
+                    buttonInside:
+                        pick('button').getBoundingClientRect().right <=
+                        frame.right,
+                };
+            });
+            expect(geometry.lines).toBeGreaterThan(1);
+            expect(geometry).toMatchObject({
+                valueOverflows: false,
+                bodyOverflows: false,
+                buttonInside: true,
+            });
         } finally {
             if (app) await closeElectronApp(app);
             await m3u.close();

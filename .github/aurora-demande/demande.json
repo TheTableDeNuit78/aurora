@@ -1,145 +1,149 @@
 {
- "source": "1de310a99ec82ae39b680a762f29ff26a4c998da",
+ "source": "955fe2fcfc7487ba8cf519232ba1ec53c24d8be6",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-page-list-search.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
+   "e2e": "apps/web-e2e/src/dialog-accessibility.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "rp1-0",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts",
-   "sorte": "electron",
+   "id": "rp1-8",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "3R-E2E-AURORA-CATALOG-FINISH-INSTABLE-F2 : la catégorie choisie 3 s après le clic, « here » lu sans attendre sa liste",
+   "nom": "3O-CHASSE-WEB-XTREAM-F4 : la liste mesurée pendant le fondu de sa saison, 3 s, sans l'attendre",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts",
-    "de": 186,
-    "a": 335
+    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
+    "de": 822,
+    "a": 873
    }
   },
   {
-   "id": "rp1-1",
-   "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
+   "id": "rp1-9",
+   "e2e": "apps/web-e2e/src/dialog-accessibility.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "3R-E2E-M3U-GROUP-HEADER-PC-ROUGE-MASTER-F2 : le seuil du téléphone à 300 px, le nom passe sous les boutons du PC",
+   "nom": "3R-E2E-DIALOG-ACCESSIBILITY-INSTABLE-F2 : la touche « baisser le son » ne fait plus rien",
    "lieu": {
-    "fichier": "apps/web-e2e/src/m3u-group-header.e2e.ts",
-    "de": 164,
-    "a": 165
-   }
-  },
-  {
-   "id": "rp2-2",
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "ui-consistency, Direct — les rangées suivent la largeur de la colonne",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
-    "de": 123,
-    "a": 133
+    "fichier": "apps/web-e2e/src/dialog-accessibility.e2e.ts",
+    "de": 138,
+    "a": 192
    }
   },
   {
    "id": "rp2-3",
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "ui-consistency, Favoris — les rangées suivent la largeur de la colonne",
+   "nom": "xtream, l'en-tête des saisons : son texte à 40 px des épisodes au lieu de 24",
    "lieu": {
-    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
-    "de": 236,
-    "a": 244
+    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
+    "de": 822,
+    "a": 873
    }
   },
   {
    "id": "rp2-4",
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "ui-consistency — la largeur héritée par chaque rangée (la souris deux fois plus chère)",
+   "nom": "xtream, la série vue : elle ne marque que la saison choisie",
    "lieu": {
-    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
-    "de": 55,
-    "a": 67
+    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
+    "de": 873,
+    "a": 932
    }
   },
   {
-   "id": "rp3-2",
-   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "id": "rp2-16",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "C : le démarrage tenu 32 s, la correction gardée : vit tout l'essai, tombe à sa dernière vérification, la seule faussée",
+   "nom": "stalker, le guide redemandé à chaque chaîne",
    "lieu": {
-    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
-    "de": 228,
-    "a": 231
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 721,
+    "a": 725
    }
   },
   {
-   "id": "rp4-0",
-   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "id": "rp2-19",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "QUESTION 207, B : ce que la page montre quand la mesure échoue",
+   "nom": "stalker, le guide refusé : un message d'erreur s'affiche",
    "lieu": {
-    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
-    "de": 204,
-    "a": 212
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 737,
+    "a": 768
    }
   },
   {
-   "id": "rp4-1",
-   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "id": "rp2-22",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "QUESTION 207, C : la correction gardée (« LE DÉFAUT PASSE » = la mesure passe)",
+   "nom": "stalker, le favori : l'épisode sorti depuis n'arrive pas",
    "lieu": {
-    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
-    "de": 204,
-    "a": 212
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 905,
+    "a": 951
    }
   }
  ],
  "tours": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 186,
+   "ligne": 124,
    "fois": 20,
    "workers": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-page-list-search.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 64,
+   "ligne": 38,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 689,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/dialog-accessibility.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 138,
    "fois": 20,
    "workers": 2
   }

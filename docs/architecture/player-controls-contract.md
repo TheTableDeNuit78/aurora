@@ -365,8 +365,8 @@ the player (`.player-controls-host`) — past the bar's ends when needed, as
 the bar is narrower than the player. A `ResizeObserver` on the bar and the
 player re-places it when only the size changes (a paused player whose
 slider the keyboard holds, in a narrowed window). `xtream-catchup-timeline-label.e2e.ts`
-tabs to the bar with a 120-character programme title, in English at 1280px
-and in French at 800px.
+tabs to the bar with a 120-character programme title at 1280 and 800px, in
+both themes and in de and ru.
 
 **Catch-up producer.** Archive playback of a live channel passes the EPG
 programmes overlapping its archive window.

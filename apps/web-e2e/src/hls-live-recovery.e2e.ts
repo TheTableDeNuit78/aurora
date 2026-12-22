@@ -142,54 +142,54 @@ const counters = (page: Page) =>
 const currentTime = (video: ReturnType<Page['locator']>) =>
     video.evaluate((v: HTMLVideoElement) => v.currentTime);
 
-test('@web a playing live channel whose playlist is refused for a few seconds comes back without the failure panel', async ({
+test('@web a live channel whose playlist is refused: for a few seconds while it plays it comes back without the failure panel, before it ever played it shows it', async ({
     page,
 }, testInfo) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const state = await routeLiveChannel(page);
     const video = await startChannel(page);
+    const listUrl = page.url();
 
-    await expect
-        .poll(() => currentTime(video), { timeout: 30_000 })
-        .toBeGreaterThan(1);
-    await page.evaluate(() => {
-        const c = window as unknown as MediaCounters;
-        c.__emptied = 0;
-        c.__playingAfterEmptied = 0;
+    await test.step('refused for a few seconds while it plays, it comes back without the failure panel', async () => {
+        await expect
+            .poll(() => currentTime(video), { timeout: 30_000 })
+            .toBeGreaterThan(1);
+        await page.evaluate(() => {
+            const c = window as unknown as MediaCounters;
+            c.__emptied = 0;
+            c.__playingAfterEmptied = 0;
+        });
+
+        // The provider refuses the playlist for a few seconds: five requests in
+        // a row, past hls.js's two retries (playlistLoadPolicy), which makes the
+        // error fatal; then the first reloads from the source are refused too.
+        state.refuse = 5;
+        await expect.poll(() => state.refused, { timeout: 30_000 }).toBe(5);
+        // The element was reloaded from the source, and plays again…
+        await expect
+            .poll(async () => (await counters(page)).playingAfterEmptied, {
+                timeout: 30_000,
+            })
+            .toBeGreaterThan(0);
+        // …and keeps playing.
+        const resumedAt = await currentTime(video);
+        await expect
+            .poll(() => currentTime(video), { timeout: 15_000 })
+            .toBeGreaterThan(resumedAt + 1.5);
+
+        expect((await counters(page)).failurePanelSeen).toBe(false);
+        await expect(page.locator(banner)).toHaveCount(0);
+        await page.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath('hls-live-recovered.png'),
+        });
     });
 
-    // The provider refuses the playlist for a few seconds: five requests in
-    // a row, past hls.js's two retries (playlistLoadPolicy), which makes the
-    // error fatal; then the first reloads from the source are refused too.
-    state.refuse = 5;
-    await expect.poll(() => state.refused, { timeout: 30_000 }).toBe(5);
-    // The element was reloaded from the source, and plays again…
-    await expect
-        .poll(async () => (await counters(page)).playingAfterEmptied, {
-            timeout: 30_000,
-        })
-        .toBeGreaterThan(0);
-    // …and keeps playing.
-    const resumedAt = await currentTime(video);
-    await expect
-        .poll(() => currentTime(video), { timeout: 15_000 })
-        .toBeGreaterThan(resumedAt + 1.5);
+    await test.step('refused before it ever played, it still shows the failure panel', async () => {
+        state.refuse = 1_000;
+        await page.goto(listUrl);
+        await m3uChannels(page).first().click();
 
-    expect((await counters(page)).failurePanelSeen).toBe(false);
-    await expect(page.locator(banner)).toHaveCount(0);
-    await page.screenshot({
-        animations: 'disabled',
-        path: testInfo.outputPath('hls-live-recovered.png'),
+        await expect(page.locator(banner)).toBeVisible({ timeout: 30_000 });
     });
-});
-
-test('@web a live channel refused before it ever played still shows the failure panel', async ({
-    page,
-}) => {
-    test.setTimeout(90_000);
-    const state = await routeLiveChannel(page);
-    state.refuse = 1_000;
-    await startChannel(page);
-
-    await expect(page.locator(banner)).toBeVisible({ timeout: 30_000 });
 });

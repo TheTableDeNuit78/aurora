@@ -41,18 +41,11 @@ async function accountIds(page: Page): Promise<string[]> {
     );
 }
 
-/** The card titles of the home page's rails. */
-async function railTitles(page: Page): Promise<string[]> {
-    return (await page.locator('.rail__card-title').allTextContents())
-        .map((title) => title.trim())
-        .filter(Boolean);
-}
-
-test('deleting the only account empties the app at once, and nothing brings it back; deleting one account of two takes its titles off the home page at once, and for good', async ({
+test('deleting the only account empties the app at once, and nothing brings it back', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(300000);
+    test.setTimeout(150000);
     await resetMockServers(request, ['xtream']);
     const app = await launchElectronApp(dataDir);
     try {
@@ -115,25 +108,42 @@ test('deleting the only account empties the app at once, and nothing brings it b
         ).toBeVisible({ timeout: 20000 });
         await expect(movies).toHaveCount(0);
         expect(await accountIds(page)).toEqual([]);
+    } finally {
+        await closeElectronApp(app);
+    }
+});
 
-        // 3B-SUPPR-COMPTE-RAILS (Hugo, 3 Dec 2026 at 21:36: « fait le truc
-        // pas fait »): with two accounts, the home page kept the deleted
-        // one's titles — its history, its favorites, its newest films —
-        // while it was being deleted, and after, as long as the page stayed
-        // open.
-        const deletedName = 'Delete Rails Xtream';
-        const keptChannel = 'Rails Kept Channel';
-        const m3uPath = writeTemporaryM3uFile(
-            dataDir,
-            'delete-rails-kept.m3u',
-            [
-                {
-                    groupTitle: 'News',
-                    name: keptChannel,
-                    url: 'https://streams.example.test/delete-rails-kept.m3u8',
-                },
-            ]
-        );
+/** The card titles of the home page's rails. */
+async function railTitles(page: Page): Promise<string[]> {
+    return (await page.locator('.rail__card-title').allTextContents())
+        .map((title) => title.trim())
+        .filter(Boolean);
+}
+
+/**
+ * 3B-SUPPR-COMPTE-RAILS (Hugo, 3 Dec 2026 at 21:36: « fait le truc pas
+ * fait »): with two accounts, the home page kept the deleted one's titles —
+ * its history, its favorites, its newest films — while it was being deleted,
+ * and after, as long as the page stayed open.
+ */
+test('deleting one account of two takes its titles off the home page at once, and for good', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(180000);
+    await resetMockServers(request, ['xtream']);
+    const deletedName = 'Delete Rails Xtream';
+    const keptChannel = 'Rails Kept Channel';
+    const m3uPath = writeTemporaryM3uFile(dataDir, 'delete-rails-kept.m3u', [
+        {
+            groupTitle: 'News',
+            name: keptChannel,
+            url: 'https://streams.example.test/delete-rails-kept.m3u8',
+        },
+    ]);
+    const app = await launchElectronApp(dataDir);
+    try {
+        const page = app.mainWindow;
         await importM3uPlaylistFromNativeDialog(app, m3uPath);
         await waitForM3uCatalog(page);
         // The other account's title on the home page: a favourite channel.
@@ -177,18 +187,18 @@ test('deleting the only account empties the app at once, and nothing brings it b
 
         // « Supprimer » then « Annuler »: the home page as it was.
         await openSources(page);
-        const itsPoster = page.getByTestId('account-poster').filter({
+        const poster = page.getByTestId('account-poster').filter({
             has: page.locator('.poster__name', { hasText: deletedName }),
         });
-        await expect(itsPoster).toHaveCount(1, { timeout: 20000 });
-        await itsPoster.getByTestId('account-delete').click();
+        await expect(poster).toHaveCount(1, { timeout: 20000 });
+        await poster.getByTestId('account-delete').click();
         await page.locator('.source-removal-toast__undo').click();
         await goToDashboard(page);
         await expect.poll(shownOfIt, { timeout: 20000 }).toEqual(itsTitles);
 
         // « Supprimer »: its titles leave at once, while Undo is offered.
         await openSources(page);
-        await itsPoster.getByTestId('account-delete').click();
+        await poster.getByTestId('account-delete').click();
         await goToDashboard(page);
         await expect.poll(shownOfIt, { timeout: 3000 }).toEqual([]);
         await expect(

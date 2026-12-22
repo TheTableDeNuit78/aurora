@@ -47,13 +47,6 @@
         width: 260px !important;
         padding-inline-end: 0;
     }
-
-    // Its groups keep that width, not the list's, while the column slides
-    // (`live-layout`).
-    .sidebar.sidebar--rail > .sidebar-content {
-        width: 259px;
-        min-width: 259px;
-    }
 }
 
 .sidebar--rail::ng-deep > .resize-handle {

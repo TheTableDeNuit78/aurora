@@ -125,7 +125,7 @@
                 "electron-backend:build",
                 "electron-backend:generate-builder-metadata",
                 "web-backend:build",
-                "web:hosted-from-build"
+                "web:build-hosted"
             ],
             "executor": "nx-electron:package",
             "options": {
@@ -148,7 +148,7 @@
                 "electron-backend:build",
                 "electron-backend:generate-builder-metadata",
                 "web-backend:build",
-                "web:hosted-from-build"
+                "web:build-hosted"
             ],
             "executor": "nx-electron:make",
             "options": {

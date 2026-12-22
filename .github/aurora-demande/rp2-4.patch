@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/resizable/resizable.scss b/libs/ui/components/src/lib/resizable/resizable.scss
-index 77521990b..f76584a12 100644
---- a/libs/ui/components/src/lib/resizable/resizable.scss
-+++ b/libs/ui/components/src/lib/resizable/resizable.scss
-@@ -21,7 +21,7 @@ body.resizing-active {
- // much: only a block that asks for it (`--resizable-width: inherit`) reads it.
- @property --resizable-width {
-     syntax: '<length>';
--    inherits: false;
-+    inherits: true;
-     initial-value: 0px;
- }
- 
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts
+index e5e69b853..65c392403 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts
+@@ -224,7 +224,7 @@ export class SerialDetailsMenuService {
+                 container?.watchPresenter.toggleSeasonWatched();
+                 return;
+             case SERIES_MENU_ACTION.SeriesWatched:
+-                container?.watchPresenter.toggleSeriesWatched();
++                container?.watchPresenter.toggleSeasonWatched();
+                 return;
+             case SERIES_MENU_ACTION.ResetProgress:
+                 await this.bindings()?.resetProgress();

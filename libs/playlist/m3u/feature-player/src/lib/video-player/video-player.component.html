@@ -21,7 +21,6 @@
         [maxWidth]="sidebarMaxWidth"
         [defaultWidth]="sidebarWidth()"
         [style.width.px]="sidebarWidth()"
-        [style.--resizable-width.px]="sidebarWidth()"
         [storageKey]="sidebarStorageKey()"
         (widthChange)="onSidebarWidthChange($event)"
         (resizeEnd)="onSidebarResizeEnd($event)"
@@ -41,7 +40,6 @@
         }
         @defer {
             <app-sidebar
-                class="sidebar-content"
                 [channels]="(channels$ | async)!"
                 [channelsLoading]="channelsLoading()"
                 [activeView]="activeView()"
@@ -56,14 +54,12 @@
             />
         } @loading {
             <app-channel-list-loading-state
-                class="sidebar-content"
                 [view]="activeView()"
                 [showEpg]="supportsEpg"
                 [railOnly]="showsTiles()"
             />
         } @placeholder {
             <app-channel-list-loading-state
-                class="sidebar-content"
                 [view]="activeView()"
                 [showEpg]="supportsEpg"
                 [railOnly]="showsTiles()"
