@@ -88,10 +88,18 @@ jobs:
 
             # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
             # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
-            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Raté, il est retenté 4 fois, espacées (run n° 47).
             - name: Poser Electron, une fois, avant les essais
               if: ${{ matrix.groupe.sorte != 'web' }}
-              run: pnpm exec install-electron || pnpm exec install-electron
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
 
             - name: Install Chromium
               if: ${{ matrix.groupe.sorte != 'electron' }}
@@ -146,10 +154,18 @@ jobs:
 
             # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
             # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
-            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Raté, il est retenté 4 fois, espacées (run n° 47).
             - name: Poser Electron, une fois, avant les essais
               if: ${{ matrix.groupe.sorte != 'web' }}
-              run: pnpm exec install-electron || pnpm exec install-electron
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
 
             - name: Install Chromium
               if: ${{ matrix.groupe.sorte != 'electron' }}
@@ -361,9 +377,17 @@ jobs:
 
             # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
             # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
-            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Raté, il est retenté 4 fois, espacées (run n° 47).
             - name: Poser Electron, une fois, avant les essais
-              run: pnpm exec install-electron || pnpm exec install-electron
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
 
             # Le serveur du téléphone : la cible e2e ne dépend que de electron-backend:build-e2e
             # (apps/electron-backend-e2e/project.json:33-34 ; la cible de la l. 26 a aussi web-backend:build et web:build-hosted) ;
@@ -453,9 +477,17 @@ jobs:
 
             # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
             # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
-            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Raté, il est retenté 4 fois, espacées (run n° 47).
             - name: Poser Electron, une fois, avant les essais
-              run: pnpm exec install-electron || pnpm exec install-electron
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
 
             - name: Les 3 e2e, le curseur au milieu puis dans le coin
               shell: bash
@@ -687,9 +719,17 @@ jobs:
 
             # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
             # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
-            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Raté, il est retenté 4 fois, espacées (run n° 47).
             - name: Poser Electron, une fois, avant les essais
-              run: pnpm exec install-electron || pnpm exec install-electron
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
 
             - name: Install Chromium
               run: pnpm exec playwright install chromium

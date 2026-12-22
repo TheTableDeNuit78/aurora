@@ -263,5 +263,33 @@ describe('withSelection — the grid sorts again at the tick only (C338 a)', () 
             TestBed.inject(TmdbCardNamesTick).bump();
             expect(store.selectItemsFromSelectedCategory()).toBe(before);
         });
+
+        // 3R-LISTE-CHERCHE-TITRE-MONTRE-F1: sorted by date, the list keeps
+        // the same array, whose folded titles would keep the old names.
+        it(`finds a film by its card's name from the tick on (category ${category})`, () => {
+            store.setSelectedCategory(category);
+            store.setContentSortMode('date-desc');
+            store.setCategorySearchTerm('bataille');
+            const before = store.selectItemsFromSelectedCategory();
+            expect(before).toEqual([]);
+
+            names.set(new Map([['|FR| Battle of Oslo', "La Bataille d'Oslo"]]));
+            expect(store.selectItemsFromSelectedCategory()).toBe(before);
+
+            TestBed.inject(TmdbCardNamesTick).bump();
+            expect(titles(store.selectItemsFromSelectedCategory())).toEqual([
+                '|FR| Battle of Oslo',
+            ]);
+        });
     }
+
+    it('counts elsewhere a film found by its card’s name, from the tick on', () => {
+        store.setSelectedCategory(99);
+        store.setCategorySearchTerm('bataille');
+        expect(store.searchElsewhere()).toEqual([]);
+
+        names.set(new Map([['|FR| Battle of Oslo', "La Bataille d'Oslo"]]));
+        TestBed.inject(TmdbCardNamesTick).bump();
+        expect(store.searchElsewhere()).toEqual([{ name: 'Films', count: 1 }]);
+    });
 });

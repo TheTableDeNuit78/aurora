@@ -1,9 +1,19 @@
 {
- "source": "dfbe0c2ab1ebeb0a699bd634273eede90abe643e",
+ "source": "995b78fc6b5e44016b4ca8cff86597357ce058df",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/sonde-local-storage.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-explicit-category-visibility.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-process-exit.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
@@ -13,30 +23,59 @@
    "telephone": false
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "rp1-0",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "history-clear, l'effacement : l'app ne demande plus l'écriture de l'archive avant de vider l'historique",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+    "de": 169,
+    "a": 182
+   }
+  },
+  {
+   "id": "rp1-1",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "recovery-ack, l'accusé : l'app ne demande plus l'écriture de l'archive résolue avant d'effacer le journal",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
+    "de": 155,
+    "a": 168
+   }
+  },
+  {
+   "id": "rp1-2",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "recovery-ack, la relance : la base du stockage local effacée entre les deux",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
+    "de": 186,
+    "a": 192
+   }
+  }
+ ],
  "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/sonde-local-storage.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 122,
-   "fois": 20,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/sonde-local-storage.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 124,
-   "fois": 20,
-   "workers": 2
-  },
   {
    "e2e": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 21,
+   "ligne": 17,
    "fois": 100,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 18,
+   "fois": 20,
    "workers": 2
   }
  ]

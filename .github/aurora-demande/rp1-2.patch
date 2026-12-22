@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts b/apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts
+index 526fe2058..3ddd2f584 100644
+--- a/apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts
++++ b/apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts
+@@ -181,6 +181,7 @@ test('crash after recovery acknowledgment cannot resurrect removed dormant histo
+         expect(current.revision).toEqual(expect.any(String));
+         await waitForLocalStorageOnDisk(dataDir, current.revision);
+         await crashElectronApp(app, dataDir);
++        (await import('node:fs')).rmSync(`${dataDir}/user-data/Local Storage/leveldb`, { recursive: true, force: true });
+         app = await launchElectronApp(dataDir);
+         page = app.mainWindow;
+         const kept = await page.evaluate(
