@@ -415,6 +415,36 @@ test.describe('@telephone @self-hosted le chemin de Hugo : Films du catalogue du
             await context.close();
         }
     });
+
+    // 3R-TEL-AVIS-HAUT-SERVEUR-MOT-F5 (la 5, 12 déc. 2026 ; Hugo, 10 déc. à
+    // 15:03 : « en haut il me dit sreveur indisponible , les sources
+    // enregistrees restant accessible ») : le PC quitté, l'avis du haut dit le
+    // PC, comme le bandeau du bas, et plus « Serveur indisponible ».
+    test('Films ouvert, le PC quitté : l’avis du haut dit le PC, comme le bandeau', async ({
+        browser,
+    }) => {
+        test.setTimeout(120_000);
+        const { context, page } = await telephoneSurFilms(browser);
+        try {
+            await page.route(`${AURORA_STORAGE_BACKEND_URL}/**`, (route) =>
+                route.abort('connectionrefused')
+            );
+            // Le téléphone repris en main : la synchro regarde aussitôt
+            // (`focus`, source-sync.service.ts), sans attendre sa minuterie.
+            await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+            const avis = page.locator('[data-test-id="source-sync-status"]');
+            await expect(avis).toContainText(
+                'Ton PC ne répond pas. Les sources enregistrées restent accessibles.',
+                { timeout: 20_000 }
+            );
+            await expect(avis).not.toContainText('Serveur indisponible');
+            await page.screenshot({
+                path: test.info().outputPath('avis-haut-pc-injoignable.png'),
+            });
+        } finally {
+            await context.close();
+        }
+    });
 });
 
 /**
@@ -439,7 +469,9 @@ async function telephoneSurFilms(
         await page.route('**/assets/app-config.js', (route) =>
             route.fulfill({
                 contentType: 'application/javascript',
-                body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(AURORA_STORAGE_BACKEND_URL)} };\n`,
+                // SERVED_BY_PC : comme le serveur du PC le dit à la page
+                // qu'il sert (hosted-web-app.ts).
+                body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(AURORA_STORAGE_BACKEND_URL)}, SERVED_BY_PC: true };\n`,
             })
         );
         await page.route('https://**', (route) => route.abort());

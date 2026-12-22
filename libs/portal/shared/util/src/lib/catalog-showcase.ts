@@ -111,7 +111,7 @@ export interface CatalogShowcaseCategories {
  */
 @Injectable({ providedIn: 'root' })
 export class CatalogShowcaseLayoutService {
-    /** The command palette's "Refresh playlist", lent by the shell. */
+    /** The account's "Refresh", lent by the shell. */
     readonly refresh = signal<CatalogShowcaseCommand | null>(null);
     /** The categories column's "Manage categories", lent by its sidebar. */
     readonly manageCategories = signal<CatalogShowcaseCommand | null>(null);
@@ -121,6 +121,41 @@ export class CatalogShowcaseLayoutService {
     readonly active = signal(false);
     /** Height, in px, of what runs above the categories (showcase + title). */
     readonly leadHeight = signal(0);
+    /** The shell's element, where the column's start is read (`attachShell`). */
+    private shell: HTMLElement | null = null;
+
+    /**
+     * The shell lends the element that carries `--catalog-lead-height`, so a
+     * page's measure moves the column in the very frame it is taken
+     * (`measureLead`). Returns the hand-back, for the shell's teardown.
+     */
+    attachShell(element: HTMLElement): () => void {
+        this.shell = element;
+        return () => {
+            if (this.shell === element) {
+                this.shell = null;
+            }
+        };
+    }
+
+    /**
+     * A page measured what runs above the categories, from its
+     * ResizeObserver. The signal alone moved the column at the next change
+     * detection, a frame after the showcase had been drawn — at least one
+     * frame, and on an app start that reopens Films, as long as the start
+     * kept the main thread busy: the column stood at the top, over the
+     * showcase fading in (3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4),
+     * and 386px too low when a showcase's skeleton left
+     * (3R-COLONNE-CATEGORIES-UNE-IMAGE-EN-RETARD-F5). Written on the shell
+     * here as well: a style set in a ResizeObserver's callback is laid out
+     * and painted in that same frame. The variable is read only under the
+     * shell's `catalog-showcase` class, and the shell's own binding keeps it
+     * afterwards — or removes it when the page leaves that layout.
+     */
+    measureLead(height: number): void {
+        this.leadHeight.set(height);
+        this.shell?.style.setProperty('--catalog-lead-height', `${height}px`);
+    }
     /**
      * True when the page itself never scrolls, only its grid — the old
      * Direct (T12 D3, `notes/ecrans-ancien/direct.md` « Fixe / défile »):
@@ -134,7 +169,7 @@ export class CatalogShowcaseLayoutService {
      * True while a notice heads the catalogue, the Xtream account's "showing
      * your saved catalog" strip: run under the bar, it would hide behind it,
      * so the page keeps IPTVnator's layout below the bar meanwhile — as the
-     * shell does under the self-hosted server's offline banner.
+     * shell does under the offline banner (4-29).
      */
     readonly noticeAbove = computed(() => this.notices().size > 0);
     /** The pages whose top is still clear of the bar (`watchTop`). */

@@ -31,8 +31,8 @@ describe('normalizeTimelineSegments', () => {
     it('sorts, fills the gaps and shares the duration', () => {
         const segments = normalizeTimelineSegments(
             [
-                { startSeconds: 300, endSeconds: 450, title: 'Chapter 2' },
-                { startSeconds: 60, endSeconds: 300, title: 'Chapter 1' },
+                { startSeconds: 300, endSeconds: 450, title: 'The news' },
+                { startSeconds: 60, endSeconds: 300, title: 'The film' },
             ],
             600
         );
@@ -47,13 +47,13 @@ describe('normalizeTimelineSegments', () => {
             expect.objectContaining({
                 startSeconds: 60,
                 endSeconds: 300,
-                title: 'Chapter 1',
+                title: 'The film',
                 share: 0.4,
             }),
             expect.objectContaining({
                 startSeconds: 300,
                 endSeconds: 450,
-                title: 'Chapter 2',
+                title: 'The news',
                 share: 0.25,
             }),
             expect.objectContaining({

@@ -42,9 +42,7 @@ leases live inside those JSON records and are checked during compare-and-swap;
 legacy records without leases remain valid. No schema migration is required.
 Server state and receipts also commit together, including durable reset barriers. The owning
 runtime must verify the selected instance/source incarnation and provide the
-connection. Electron read/list/pending/compare-and-swap operations run in the
-database worker through the fixed `DB_ACTIVITY_LOCAL` IPC. NAS routes use a
-separate server store and persisted source incarnations. See the
+connection. NAS routes use a separate server store and persisted source incarnations. See the
 [self-hosted activity contract](../../../docs/architecture/pwa-self-hosted.md#viewing-activity-synchronization).
 
 ## Favorites-sync storage
@@ -53,8 +51,7 @@ separate server store and persisted source incarnations. See the
 projection/outbox tables and server state/receipt tables. Constructors preserve
 all historical favorites, catalogs, playlists, history and activity tables.
 Membership changes and local sync intent commit together; server removals retain
-a persistent revision. Electron uses the worker-only `DB_FAVORITES_LOCAL` CAS
-bridge. The owning runtime verifies instance, consent and source incarnation.
+a persistent revision. The owning runtime verifies instance, consent and source incarnation.
 See [the favorites contract](../../../docs/architecture/pwa-self-hosted.md#favorites-synchronization).
 
 ## History-sync storage
@@ -62,7 +59,7 @@ See [the favorites contract](../../../docs/architecture/pwa-self-hosted.md#favor
 `@iptvnator/shared/database/history-sync` owns additive source-scoped local/server
 history tables and durable operation receipts. It does not migrate, delete or
 upload legacy recently-viewed rows. Local projection/outbox updates share a
-transaction; native renderer writes use `DB_HISTORY_LOCAL` compare-and-swap.
+transaction.
 Server touches, removals and clears persist with their receipt decision.
 Server acceptance time uses a persisted per-instance clock in the same transaction
 as state and receipts. Its first write seeds from pre-clock source states; normal

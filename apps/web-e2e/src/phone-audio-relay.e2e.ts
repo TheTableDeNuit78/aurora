@@ -228,8 +228,19 @@ test.describe('phone sound through the PC relay @self-hosted', () => {
             // One connection to the provider, the PC's: the phone never read it.
             expect(providerReads).toEqual([]);
 
-            // Leaving the episode lets the PC stop its ffmpeg.
+            // The episode left goes on in the mini (4b-1: this browser has a
+            // mouse), through the same relay; closed there, the PC stops its
+            // ffmpeg.
             await page.goBack();
+            const close = page.locator('[data-testid="mini-close"]');
+            await expect(close).toBeVisible();
+            const before = await playedSeconds(video);
+            await expect
+                .poll(() => playedSeconds(video), { timeout: 10_000 })
+                .toBeGreaterThan(before);
+            expect(closed).toEqual([]);
+            await close.click();
+            await expect(close).toHaveCount(0);
             await expect
                 .poll(() => closed, { timeout: 10_000 })
                 .toEqual(['DELETE']);

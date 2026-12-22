@@ -9,6 +9,7 @@ import {
     m3uFixturePath,
     openSources,
     test,
+    m3uChannels,
 } from './electron-test-fixtures';
 
 test.describe('Electron Native Playlist Import', () => {
@@ -21,9 +22,7 @@ test.describe('Electron Native Playlist Import', () => {
             await importM3uPlaylistFromNativeDialog(app, m3uFixturePath);
 
             await app.mainWindow.waitForURL(/\/workspace\/playlists\/.+/);
-            await expect(
-                app.mainWindow.getByTestId('channel-item')
-            ).toHaveCount(4);
+            await expect(m3uChannels(app.mainWindow)).toHaveCount(4);
         } finally {
             await closeElectronApp(app);
         }
@@ -43,9 +42,7 @@ test.describe('Electron Native Playlist Import', () => {
             await app.mainWindow.waitForURL(/\/workspace\/playlists\/.+/, {
                 timeout: 30000,
             });
-            await expect(
-                app.mainWindow.getByTestId('channel-item')
-            ).toHaveCount(4);
+            await expect(m3uChannels(app.mainWindow)).toHaveCount(4);
         } finally {
             await closeElectronApp(app);
         }
@@ -97,9 +94,7 @@ test.describe('Electron Native Playlist Import', () => {
             await app.mainWindow.waitForURL(/\/workspace\/playlists\/.+/, {
                 timeout: 30000,
             });
-            await expect(
-                app.mainWindow.getByTestId('channel-item')
-            ).toHaveCount(4);
+            await expect(m3uChannels(app.mainWindow)).toHaveCount(4);
         } finally {
             await closeElectronApp(app);
         }

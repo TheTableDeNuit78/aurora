@@ -27,8 +27,7 @@ import {
     WorkspaceShellContextPanel,
 } from '@iptvnator/workspace/shell/util';
 import { WorkspaceContextPanelComponent } from '../../../workspace-context-panel/workspace-context-panel.component';
-import { WorkspaceSourcesFiltersPanelComponent } from '../../../workspace-sources-filters-panel/workspace-sources-filters-panel.component';
-import { WorkspaceShellFacade } from '../../services/workspace-shell.facade';
+import { drawerLayoutFollowedLate } from './drawer-layout';
 
 const LIVE_SECTIONS: ReadonlySet<PortalRailSection> = new Set(['live', 'itv']);
 
@@ -52,13 +51,23 @@ type ContextPanel = Pick<
         ResizableDirective,
         TranslatePipe,
         WorkspaceContextPanelComponent,
-        WorkspaceSourcesFiltersPanelComponent,
     ],
     templateUrl: './workspace-shell-context-sidebar.component.html',
     styleUrl: './workspace-shell-context-sidebar.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class.drawer-layout]': 'drawerLayout()',
+    },
 })
 export class WorkspaceShellContextSidebarComponent {
+    /**
+     * The phone's drawer layout, two frames late: where it and the
+     * stylesheet's breakpoint disagree, a crossing has just happened, and
+     * the column's and the drawer's transitions are held off (see
+     * `drawerLayoutFollowedLate`).
+     */
+    protected readonly drawerLayout = drawerLayoutFollowedLate();
+
     private readonly liveSidebarStateService = inject(
         LiveLayoutSidebarStateService
     );
@@ -76,29 +85,12 @@ export class WorkspaceShellContextSidebarComponent {
     readonly variant = input.required<WorkspaceShellContextPanel>();
     readonly context = input<WorkspacePortalContext | null>(null);
     readonly section = input<PortalRailSection | null>(null);
-    readonly hasPlaylists = input(true);
     /**
      * Films' showcase (T7a F3): the categories become the old Aurora's
      * column (films.md § 2.4), 260px by default, 180 to 640, with a width of
      * its own so the shared one of the other columns does not move.
      */
     readonly showcase = input(false);
-
-    // Provided by the shell around this column; optional keeps a spec of the
-    // column alone light.
-    private readonly shell = inject(WorkspaceShellFacade, { optional: true });
-    /**
-     * T19 « Comptes »: the Sources filters only while the shell shows this
-     * column. Folded under the account poster (or on « Playlists M3U »), the
-     * column stays in the page, hidden and inert; a filters panel there would
-     * double the one the Sources page sets beside its list.
-     */
-    readonly showsSourcesFilters = computed(
-        () =>
-            this.variant() === 'sources' &&
-            this.hasPlaylists() &&
-            (this.shell?.showContextPanel() ?? true)
-    );
 
     readonly isLiveCategoryRoute = computed(() => {
         const section = this.section();

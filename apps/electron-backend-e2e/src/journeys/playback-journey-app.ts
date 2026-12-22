@@ -73,11 +73,12 @@ export const PLAYBACK_JOURNEY_SEED: LaunchJourneySeedOptions = {
 };
 
 /**
- * The portal chosen in the bar's switcher → its live section → first
- * category, as a user would. Sources had the portal's row to click until
+ * The portal chosen on « Comptes » → its live section → first category,
+ * as a user would. Sources had the portal's row to click until
  * S2-6 (cfb651429, C167 b, 29 Nov 2026): « Comptes » with an account is the
- * mock-up's poster alone now, so the row this waited 120 s for is gone and
- * an account opens from the bar (`enterAccount`). None of it is measured:
+ * mock-up's poster alone now, so the row this waited 120 s for is gone: the
+ * account is chosen by its card, then its bar tab opens it
+ * (`enterAccount`). None of it is measured:
  * the journey starts at the channel click.
  */
 async function openLiveCategory(page: Page, timeoutMs: number): Promise<void> {

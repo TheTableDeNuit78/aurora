@@ -5,6 +5,7 @@ import {
     AURORA_PLAYING_MAX_STREAMS,
     AURORA_PLAYING_PC_DEVICE,
     AURORA_PLAYING_RENEW_MS,
+    createRandomId,
     parseAuroraPlayingUrls,
     type SourceServerRequest,
     type SourceServerResponse,
@@ -13,7 +14,7 @@ import {
 /**
  * T3, step 5 (« le téléphone lit »), the phone's side: what its players read
  * goes to the PC's server at once — when the page opens, and at each change —,
- * then again every 15 s while it reads, so the PC's ⚠ checker waits as long
+ * then again every 15 s while it reads, so the PC's downloads wait as long
  * as the phone reads; « nothing » when it stops. A phone that dies or leaves
  * the house says nothing more: the server forgets it after 45 s. Its name
  * lives in the interfaces (C407 D): the phone's read of its PC's stops
@@ -31,10 +32,15 @@ export interface AuroraPlayingReportDeps {
     injector: Injector;
 }
 
-/** This phone's name for the server, made once and kept. */
+/**
+ * This phone's name for the server, made once and kept. The phone opens its
+ * PC's page over plain http on the LAN, where `crypto.randomUUID` does not
+ * exist: `createRandomId` makes the name there too (before, the report never
+ * started on the phone, the very device it is for).
+ */
 export function auroraPlayingDevice(
     storage: Storage,
-    random: () => string = () => crypto.randomUUID()
+    random: () => string = createRandomId
 ): string {
     const saved = storage.getItem(AURORA_PLAYING_DEVICE_KEY);
     // The PC's name is its page's alone: the server refuses it to a phone.

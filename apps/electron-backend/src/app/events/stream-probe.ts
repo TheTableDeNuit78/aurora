@@ -19,24 +19,6 @@ import { requestWithValidatedRedirects } from '../util/validated-axios';
 import { NEVER_CONNECTED } from '../util/never-connected';
 
 const PROBE_TIMEOUT_MS = 10000;
-/** The longest wait a caller may ask (`waitMs`), never more. */
-const PROBE_TIMEOUT_MAX_MS = 30000;
-const PROBE_TIMEOUT_MIN_MS = 1000;
-
-/**
- * C361 a (Hugo, 5 Dec 2026 at 02:48: « C361A »): the ⚠'s probe waits 25 s —
- * on Hugo's provider some dead channels answer « 200 » only after 20.5 s,
- * then end without a byte; at 10 s they were never marked. Any other probe,
- * or a wait that is not a number, keeps 10 s; a wait is held within 1-30 s.
- */
-export function probeTimeoutMs(waitMs: unknown): number {
-    if (typeof waitMs !== 'number' || !Number.isFinite(waitMs))
-        return PROBE_TIMEOUT_MS;
-    return Math.min(
-        PROBE_TIMEOUT_MAX_MS,
-        Math.max(PROBE_TIMEOUT_MIN_MS, Math.round(waitMs))
-    );
-}
 
 export interface StreamProbePayload {
     url: string;
@@ -57,14 +39,6 @@ export interface StreamProbePayload {
      * Off by default: the other callers keep their answer at the headers.
      */
     detectEmptyBody?: boolean;
-    /**
-     * 3R-T1, add (4): a probe its caller may cut (`STREAM_PROBE_CANCEL`) — the
-     * ⚠'s background probe, cut as soon as a playback starts, so the
-     * account's single place is never held by a probe when Hugo clicks.
-     */
-    probeId?: string;
-    /** C361 a: how long the provider may take to answer (`probeTimeoutMs`). */
-    waitMs?: number;
 }
 
 export interface StreamProbeResponse {
@@ -119,14 +93,6 @@ function isHtml(contentType: unknown): boolean {
     return /^\s*text\/html\b/i.test(String(contentType ?? ''));
 }
 
-/** The probes in flight a caller may still cut, by their id. */
-const cuttable = new Map<string, AbortController>();
-
-/** Cuts a probe in flight; one already over, or unknown, is left alone. */
-export function cancelStreamProbe(probeId: string): void {
-    cuttable.get(probeId)?.abort();
-}
-
 /**
  * The first chunk says « not empty », the end before it says « empty ». An
  * HTML body is read to its end instead (`MEDIA_PROBE_BYTES` at most): ended
@@ -135,7 +101,6 @@ export function cancelStreamProbe(probeId: string): void {
 function bodyIsEmpty(
     body: ProbeBody | undefined,
     contentLength: unknown,
-    signal?: AbortSignal,
     contentType?: unknown
 ): Promise<boolean | undefined> {
     if (String(contentLength ?? '').trim() === '0') {
@@ -143,7 +108,7 @@ function bodyIsEmpty(
     }
     const page = isHtml(contentType);
     const listen = page ? body?.on : body?.once;
-    if (typeof listen !== 'function' || signal?.aborted) {
+    if (typeof listen !== 'function') {
         return Promise.resolve(undefined);
     }
     return new Promise((resolve) => {
@@ -152,13 +117,9 @@ function bodyIsEmpty(
             if (settled) return;
             settled = true;
             clearTimeout(timer);
-            signal?.removeEventListener('abort', cut);
             resolve(value);
         };
-        // Cut while waiting for the first byte: nothing is said.
-        const cut = () => settle(undefined);
         const timer = setTimeout(() => settle(undefined), EMPTY_BODY_WAIT_MS);
-        signal?.addEventListener('abort', cut, { once: true });
         let read = 0;
         listen.call(body, 'data', (chunk: unknown) => {
             if (!page) return settle(false);
@@ -176,25 +137,6 @@ export async function runStreamProbe(
     payload: StreamProbePayload
 ): Promise<StreamProbeResponse> {
     const method = payload.method ?? 'HEAD';
-    const probeId = payload.probeId;
-    const cut = probeId ? new AbortController() : undefined;
-    if (probeId && cut) cuttable.set(probeId, cut);
-    try {
-        const response = await probeOnce(payload, method, cut?.signal);
-        // Cut: no verdict at all — never a « 200 » from a stream let go.
-        return cut?.signal.aborted
-            ? { status: 0, url: payload.url, error: 'cancelled' }
-            : response;
-    } finally {
-        if (probeId && cuttable.get(probeId) === cut) cuttable.delete(probeId);
-    }
-}
-
-async function probeOnce(
-    payload: StreamProbePayload,
-    method: 'GET' | 'HEAD',
-    signal: AbortSignal | undefined
-): Promise<StreamProbeResponse> {
     const config: AxiosRequestConfig = {
         method,
         url: payload.url,
@@ -214,10 +156,9 @@ async function probeOnce(
                 ? { Range: `bytes=0-${MEDIA_PROBE_BYTES - 1}` }
                 : {}),
         },
-        timeout: probeTimeoutMs(payload.waitMs),
+        timeout: PROBE_TIMEOUT_MS,
         responseType: method === 'GET' ? 'stream' : undefined,
         validateStatus: () => true,
-        ...(signal ? { signal } : {}),
     };
 
     // Monotonic: a wall-clock change mid-probe must not yield a negative latency.
@@ -249,7 +190,6 @@ async function probeOnce(
             ? await bodyIsEmpty(
                   responseBody,
                   headers?.['content-length'],
-                  signal,
                   headers?.['content-type']
               )
             : undefined;
@@ -299,10 +239,6 @@ export function registerStreamProbeHandlers(): void {
         'STREAM_PROBE_URL',
         async (_event, payload: StreamProbePayload) => runStreamProbe(payload)
     );
-
-    ipcMain.handle('STREAM_PROBE_CANCEL', async (_event, probeId: unknown) => {
-        if (typeof probeId === 'string') cancelStreamProbe(probeId);
-    });
 
     // Retained for the Xtream catchup variant probe, which predates this
     // module and whose renderer call site still uses the old channel.

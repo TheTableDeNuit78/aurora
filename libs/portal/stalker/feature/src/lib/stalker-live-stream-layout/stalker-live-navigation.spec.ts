@@ -101,10 +101,8 @@ describe('StalkerLiveNavigation', () => {
         store.searchPhrase.set('3');
         TestBed.tick();
         expect(navigation.channels()).toEqual([first, second]);
-        navigation.adjacent('down');
+        expect(navigation.zap('down')).toBe(true);
         expect(play).toHaveBeenLastCalledWith(second);
-        navigation.selectNumber(1);
-        expect(play).toHaveBeenLastCalledWith(first);
         expect(store.selectedCategoryId()).toBe('sports');
     });
 
@@ -112,17 +110,16 @@ describe('StalkerLiveNavigation', () => {
         navigation.prepare(first)();
         rows.set([third]);
         navigation.prepare(third); // Rejected resolver never calls the commit.
-        navigation.adjacent('down');
+        expect(navigation.zap('down')).toBe(true);
         expect(play).toHaveBeenCalledWith(second);
     });
 
-    it('preserves the queue on remote selection and same-channel replay', () => {
+    it('preserves the queue on a preserved selection and same-channel replay', () => {
         navigation.prepare(first)();
         rows.set([third]);
         navigation.prepare(second, 'preserve')();
         navigation.prepare(second)();
-        navigation.selectNumber(1);
-        expect(play).toHaveBeenCalledWith(first);
+        expect(navigation.channels()).toEqual([first, second]);
     });
 
     it('captures the fullscreen filtered list independently of sidebar search', () => {
@@ -261,8 +258,8 @@ describe('StalkerLiveNavigation', () => {
         expect(store.selectedCategoryId()).toBe('news');
     });
 
-    // 1-l (Hugo, 27 Nov 2026 at 02:21): the player's ⏮/⏭ walk the same
-    // playback order as PageUp/PageDown, and say when they could not.
+    // 1-l (Hugo, 27 Nov 2026 at 02:21): the player's ⏮/⏭ walk the captured
+    // playback order, and say when they could not.
     describe('zap (⏮/⏭ of the player)', () => {
         it('plays the channel after or before, looping, in the captured order', () => {
             rows.set([first, second, third]);
@@ -286,10 +283,6 @@ describe('StalkerLiveNavigation', () => {
             expect(navigation.zap('down')).toBe(false);
             expect(navigation.zap('up')).toBe(false);
             expect(play).not.toHaveBeenCalled();
-
-            // PageUp/PageDown keep their behaviour: one channel replays.
-            navigation.adjacent('down');
-            expect(play).toHaveBeenCalledWith(first);
         });
     });
 });

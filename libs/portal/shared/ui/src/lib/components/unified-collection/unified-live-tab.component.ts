@@ -25,10 +25,8 @@ import {
     UnifiedCollectionItem,
     UnifiedFavoriteChannel,
 } from '@iptvnator/portal/shared/util';
-import { setupUnifiedLiveTabRemoteControl } from './unified-live-tab-remote-control';
 import { ResolvedLiveCollectionDetail } from '@iptvnator/portal/shared/data-access';
 import {
-    EpgDateNavigationDirection,
     EpgListViewComponent,
     EpgProgramActivationEvent,
     EpgTimelineComponent,
@@ -126,7 +124,6 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     private readonly router = inject(Router);
 
     readonly epgVisibility = createUnifiedLiveEpgVisibility();
-    readonly supportsEpg = this.runtime.supportsEpg;
 
     private readonly fullscreenChannelPanelTemplate = viewChild<
         TemplateRef<FullscreenChannelPanelContext>
@@ -166,7 +163,6 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     });
     readonly inlinePlayback = this.view.inlinePlayback;
     readonly currentStreamUrl = this.view.currentStreamUrl;
-    readonly inlinePlayer = this.view.inlinePlayer;
     readonly archiveContextKey = this.view.archiveContextKey;
     readonly openInPlaylistTarget = this.view.openInPlaylistTarget;
     readonly openInPlaylistName = this.view.openInPlaylistName;
@@ -247,7 +243,6 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
         sortMode: this.sortMode,
     });
     readonly channelsForList = this.channelRows.all;
-    readonly visibleChannels = this.channelRows.visible;
     readonly fullscreenPanelChannels = this.channelRows.fullscreenPanel;
 
     constructor() {
@@ -301,20 +296,6 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
             }
 
             void this.selection.activate(matchedItem, true);
-        });
-
-        setupUnifiedLiveTabRemoteControl({
-            visibleChannels: this.visibleChannels,
-            activeUid: this.activeUid,
-            activeSourceType: computed(
-                () => this.activeItem()?.sourceType ?? null
-            ),
-            activeChannelName: computed(() => this.activeItem()?.name ?? null),
-            isPlaybackActive: computed(() => this.activeDetail() !== null),
-            epgSummary: this.liveEpgPanelSummary,
-            playChannel: (channel) => {
-                void this.onChannelPlaybackRequested(channel);
-            },
         });
 
         const tickInterval = setInterval(
@@ -384,10 +365,6 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
 
     onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
         this.epgView.setPanelCollapsed(collapsed);
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.epgView.navigateDate(direction);
     }
 
     onLiveEpgSelectedDateChange(selectedDate: string): void {

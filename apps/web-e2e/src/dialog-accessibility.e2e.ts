@@ -8,30 +8,11 @@ import {
     routeEpisodeClip,
     selectWebPlayer,
 } from './xtream-series-playback.fixture';
-import { applyUiTheme, rasterTextContrast } from './ui-consistency.fixture';
-import type { Locator } from '@playwright/test';
 import { configureMockProviderBackend } from './provider-target-route';
 import { playXtreamLiveChannel } from './xtream-live-channel.helpers';
-import { openActiveAccountInfo } from './workspace-bar.helpers';
+import { openActiveAccountPage } from './workspace-bar.helpers';
 
 test.use({ serviceWorkers: 'block' });
-
-/** Hide only the label during sampling, retaining the pill's painted tint. */
-async function chipTextContrast(pill: Locator): Promise<number> {
-    await pill.evaluate((element) => {
-        const label = document.createElement('span');
-        label.append(...element.childNodes);
-        element.append(label);
-    });
-    try {
-        return await rasterTextContrast(pill.locator('span'));
-    } finally {
-        await pill.evaluate((element) => {
-            const label = element.querySelector('span');
-            label?.replaceWith(...label.childNodes);
-        });
-    }
-}
 
 test.beforeEach(async ({ page }) => {
     await page.route('https://**', (route) => route.abort());
@@ -40,73 +21,39 @@ test.beforeEach(async ({ page }) => {
     await page.goto('/');
 });
 
-test('account info keeps keyboard scrolling and aligned, readable status in small PWA windows', async ({
+// C531 (Hugo, 16 Dec 2026 at 16:38: « infos du compte oui tout est dans
+// compte »): IPTVnator's account dialog is gone — the Comptes page shows the
+// open account, in a small window as in a large one. By its tab, since the
+// palette's « Account info » left the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+test('« Comptes » shows the open account on its page, not in a dialog, in small PWA windows', async ({
     page,
 }, testInfo) => {
     test.setTimeout(120_000);
     await addXtreamPortal(page);
-    for (const dark of [false, true]) {
-        await applyUiTheme(page, dark);
-        for (const viewport of [
-            { width: 1024, height: 520 },
-            { width: 390, height: 844 },
-        ]) {
-            await page.setViewportSize(viewport);
-            // The account just added is still importing under its loading
-            // screen, which holds Ctrl+K back: a single press there was lost
-            // and the palette's field was waited for 120 s (B1, 14 Dec 2026,
-            // dev build). The palette's helper presses again until it shows.
-            await openActiveAccountInfo(page);
-            const dialog = page.getByRole('dialog');
-            await expect(dialog.locator('.account-stat').first()).toBeVisible();
-            const body = dialog.getByRole('region', {
-                name: 'Account Information',
-            });
-            await expect(body).toBeFocused();
-            const status = dialog.locator(
-                '.account-dialog__status-pill--active'
-            );
-            await expect
-                .poll(() => chipTextContrast(status))
-                .toBeGreaterThanOrEqual(4.5);
-            if (viewport.width > 640) {
-                const centers = await dialog.evaluate((element) =>
-                    [
-                        '.app-dialog__icon',
-                        '.app-dialog__close',
-                        '.account-dialog__status-pill',
-                    ].map((selector) => {
-                        const rect = element
-                            .querySelector(selector)!
-                            .getBoundingClientRect();
-                        return rect.top + rect.height / 2;
-                    })
-                );
-                expect(
-                    Math.max(...centers) - Math.min(...centers)
-                ).toBeLessThanOrEqual(2);
-            }
-            await page.screenshot({
-                path: testInfo.outputPath(
-                    `account-${dark ? 'dark' : 'light'}-${viewport.width}x${viewport.height}.png`
-                ),
-            });
-            await page.keyboard.press('PageDown');
-            await expect
-                .poll(() => body.evaluate((element) => element.scrollTop))
-                .toBeGreaterThan(0);
-            await expect(
-                dialog.getByRole('button', { name: 'Close dialog' })
-            ).toBeInViewport();
-            for (const chip of await dialog.locator('.account-chip').all()) {
-                await chip.scrollIntoViewIfNeeded();
-                await expect
-                    .poll(() => chipTextContrast(chip))
-                    .toBeGreaterThanOrEqual(4.5);
-            }
-            await page.keyboard.press('Escape');
-            await expect(dialog).toBeHidden();
-        }
+    for (const viewport of [
+        { width: 1024, height: 520 },
+        { width: 390, height: 844 },
+    ]) {
+        await page.setViewportSize(viewport);
+        // The account just added may still import under its loading
+        // screen: the bar's helper clicks again until the page opens.
+        await openActiveAccountPage(page);
+        await expect(page).toHaveURL(/\/workspace\/sources$/);
+        // The web config has no `testIdAttribute`: the attribute, spelt out.
+        const name = page.locator(
+            '[data-test-id="account-poster"] .poster__name'
+        );
+        await expect(name).toHaveText('Mock Xtream Portal');
+        await expect(name).toBeInViewport();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await page.screenshot({
+            path: testInfo.outputPath(
+                `account-page-${viewport.width}x${viewport.height}.png`
+            ),
+        });
+        // Back goes to the films.
+        await page.goBack();
+        await expect(page).toHaveURL(/xtreams.*vod/);
     }
 });
 
@@ -185,7 +132,9 @@ test('a long programme remains keyboard-scrollable with reachable actions on a p
     await expect(dialog).toBeHidden();
 });
 
-test('focused account and shortcut regions keep playback keys away from a mounted player', async ({
+// The keyboard list stood for it until it left the app
+// (3R-ENLEVER-RACCOURCIS-ET-TOUCHES-F4); the account dialog did before C531.
+test('a dialog over a mounted player keeps the playback keys away from it', async ({
     page,
     request,
 }) => {
@@ -200,32 +149,31 @@ test('focused account and shortcut regions keep playback keys away from a mounte
         )
         .toBeGreaterThanOrEqual(2);
     await video.evaluate((element: HTMLVideoElement) => element.pause());
-    const volume = await video.evaluate(
-        (element: HTMLVideoElement) => element.volume
+    const { volume, muted } = await video.evaluate(
+        (element: HTMLVideoElement) => ({
+            volume: element.volume,
+            muted: element.muted,
+        })
     );
     await page.setViewportSize({ width: 1024, height: 520 });
 
-    for (const kind of ['account', 'shortcuts']) {
-        await page.locator('body').focus();
-        if (kind === 'account') {
-            // The same single Ctrl+K as above, pressed again until shown.
-            await openActiveAccountInfo(page);
-        } else {
-            await page.keyboard.press('?');
-        }
-        const dialog = page.getByRole('dialog');
-        const region = dialog.getByRole('region');
-        await expect(region).toBeFocused();
-        for (const key of ['ArrowDown', ' ', 'k', 'm']) {
-            await page.keyboard.press(key);
-            await expect(video).toHaveJSProperty('volume', volume);
-            await expect(video).toHaveJSProperty('paused', true);
-        }
-        await page.keyboard.press('PageDown');
-        await expect
-            .poll(() => region.evaluate((element) => element.scrollTop))
-            .toBeGreaterThan(0);
-        await page.keyboard.press('Escape');
-        await expect(dialog).toBeHidden();
+    await page.locator('[data-testid="episode-more-button"]').first().click();
+    await page.locator('[data-testid="episode-info-button"]').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    for (const key of ['ArrowDown', ' ', 'k', 'm']) {
+        await page.keyboard.press(key);
+        await expect(video).toHaveJSProperty('volume', volume);
+        await expect(video).toHaveJSProperty('muted', muted);
+        await expect(video).toHaveJSProperty('paused', true);
     }
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    // The witness: once it is closed, the same key reaches the player (the
+    // focus came back to the episode's button, which keeps its own keys).
+    await page.evaluate(() =>
+        (document.activeElement as HTMLElement | null)?.blur()
+    );
+    await page.keyboard.press('ArrowDown');
+    await expect(video).not.toHaveJSProperty('volume', volume);
 });

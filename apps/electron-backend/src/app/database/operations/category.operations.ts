@@ -9,6 +9,7 @@ import {
     updateExplicitCategoryVisibility,
 } from './category-visibility';
 import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
+import { hasImportedCategories, placeKeptCategories } from './titles-of-his';
 
 export type XtreamCategoryInput = {
     category_name: string;
@@ -69,11 +70,19 @@ export function normalizeXtreamCategories(
 
 async function insertXtreamCategories(
     db: AppDatabase,
-    values: XtreamCategoryValue[]
+    values: XtreamCategoryValue[],
+    aroundKept: boolean
 ): Promise<void> {
+    const { playlistId, type } = values[0];
     // Bound statement parameters while keeping all category writes atomic.
     db.transaction((tx) =>
-        insertCategoriesWithChoices(tx, values[0].playlistId, values)
+        insertCategoriesWithChoices(
+            tx,
+            playlistId,
+            aroundKept
+                ? placeKeptCategories(tx, playlistId, type, values)
+                : values
+        )
     );
 }
 
@@ -152,7 +161,10 @@ export async function saveCategories(
             )
         );
 
-    if ((existingCategories[0]?.count ?? 0) > 0) {
+    // Those kept for his titles alone are not an import: the rest is written
+    // around them (`titles-of-his.ts`).
+    const aroundKept = (existingCategories[0]?.count ?? 0) > 0;
+    if (aroundKept && hasImportedCategories(db, playlistId, type)) {
         return { success: true };
     }
 
@@ -182,11 +194,11 @@ export async function saveCategories(
     if (capturePhase) {
         await capturePhase.captureAsync(
             XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_CATEGORIES_WRITE_TRANSACTIONS,
-            () => insertXtreamCategories(db, values),
+            () => insertXtreamCategories(db, values, aroundKept),
             () => ({ itemCount: values.length })
         );
     } else {
-        await insertXtreamCategories(db, values);
+        await insertXtreamCategories(db, values, aroundKept);
     }
 
     return { success: true };

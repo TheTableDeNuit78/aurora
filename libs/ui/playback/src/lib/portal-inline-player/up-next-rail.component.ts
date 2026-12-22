@@ -6,6 +6,7 @@ import {
     ElementRef,
     input,
     output,
+    signal,
     untracked,
     viewChild,
 } from '@angular/core';
@@ -30,6 +31,9 @@ export class UpNextRailComponent {
 
     readonly episodeSelected = output<UpNextRailItem>();
 
+    /** Stills that failed to load; their rows fall back to the number. */
+    readonly failedStills = signal<ReadonlySet<number>>(new Set());
+
     private readonly list = viewChild<ElementRef<HTMLElement>>('list');
     private readonly playingId = computed(
         () => this.items().find((item) => item.isPlaying)?.id ?? null
@@ -46,6 +50,19 @@ export class UpNextRailComponent {
             }
             untracked(() => this.scrollPlayingRowIntoView());
         });
+    }
+
+    hasStill(item: UpNextRailItem): boolean {
+        return item.thumbnailUrl !== null && !this.failedStills().has(item.id);
+    }
+
+    onStillError(item: UpNextRailItem): void {
+        this.failedStills.update((failed) => new Set(failed).add(item.id));
+    }
+
+    /** « 02 », as the series sheet writes an episode's number. */
+    twoDigits(episodeNumber: number): string {
+        return String(episodeNumber).padStart(2, '0');
     }
 
     onSelect(item: UpNextRailItem): void {

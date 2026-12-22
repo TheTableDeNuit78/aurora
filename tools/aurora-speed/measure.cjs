@@ -20,6 +20,8 @@
 // Last, Movies a 4th time and its 1st card's sheet again (window 1, 27 Nov 2026: a sheet reopened, 0bbc56f70), then « Récemment
 // ajoutés » from the « ⋯ » menu (Nouveautés, 86a512b60): the menu opened, 700 ms, then the click the time counts from.
 // Then closes the exe through CDP (Browser.close).
+// "vue" (window 4, 15 Dec 2026): the window measured, read once after the launch — the page's CSS px, its density, the hidden
+// desktop's screen and the window's place —, so that check-speed-locks.mjs can tell a slower app from a bigger window.
 // MESURE_SERIES_D_ABORD=1 (window 1, 27 Nov 2026, #11 A): a short pass instead — Series first (its 1st visit, before Movies has
 // read anything), Live, then Series again (the witness: a warm visit that A does not touch). The other tours never see it.
 // MESURE_CODE=1 (window 4, 27 Nov 2026, 4-R5): the "fiche" tours also list the scripts asked from the click to the address
@@ -276,6 +278,20 @@ function demarrageDansLaPage() {
     });
 }
 
+// La fenêtre mesurée (la 4, 15 déc. 2026, 3R-VERROUS-TOMBES-12DEC-F5) : la page en px CSS, sa densité, l'écran du bureau caché et
+// la place de la fenêtre. Le temps d'une image dépend des pixels à peindre : sur l'écran éteint, le bureau caché fait 1024×768
+// (C541), et rien ne prouvait qu'un passage mesurait la même fenêtre que le suivant. check-speed-locks.mjs la dit, et ne juge
+// rien si elle change d'un passage à l'autre. Tout passe par `window.` : son essai la lance sur une fausse fenêtre.
+function vueDansLaPage() {
+    return {
+        largeur: window.innerWidth,
+        hauteur: window.innerHeight,
+        dpr: window.devicePixelRatio,
+        ecran: { largeur: window.screen.width, hauteur: window.screen.height },
+        place: { x: window.screenX, y: window.screenY },
+    };
+}
+
 // Les fiches ouvertes comme Hugo (la 4, 27 nov. 2026, H26 4-2 et 4-9 ; measure.cjs cédé par la 1 à 04:09) : la souris 1 s sur
 // une carte jamais ouverte, puis un vrai clic. Le guet se pose AVANT le clic, et compte depuis son appui (pointerdown).
 const SURVOL_MS = 1000;
@@ -498,8 +514,11 @@ async function ficheSurvol(page, ecran) {
         port,
         debut: new Date().toISOString(),
         demarrage: await page.evaluate(demarrageDansLaPage),
+        // Après le démarrage : la fenêtre a pris sa taille gardée, et rien ne la change ensuite.
+        vue: await page.evaluate(vueDansLaPage),
         etapes: [],
     };
+    console.log('vue', JSON.stringify(resultat.vue));
     await pause(2000);
     const tousLesTours = [
         ['films', '/vod$', 1],
@@ -565,7 +584,7 @@ async function ficheSurvol(page, ecran) {
             const reste =
                 (r.clicEpoch ?? Date.now()) + CODE_APRES_CLIC_MS - Date.now();
             if (reste > 0) await pause(reste);
-            await reseau.send('Network.disable').catch(() => {});
+            await reseau.send('Network.disable').catch(() => undefined);
             // Les morceaux demandés du clic à l'adresse (ce que l'adresse a pu attendre), jusqu'au contenu, puis sur 1,5 s.
             r.codeAvantAdresse = codeEntre(requetes, r.clicEpoch, r.adresse);
             r.codeAvantContenu = codeEntre(requetes, r.clicEpoch, r.contenu);
@@ -588,14 +607,16 @@ async function ficheSurvol(page, ecran) {
     fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
     console.log('démarrage', JSON.stringify(resultat.demarrage));
     const cdp = await nav.newBrowserCDPSession();
-    await cdp.send('Browser.close').catch(() => {});
+    await cdp.send('Browser.close').catch(() => undefined);
     process.exit(0);
 })().catch(async (e) => {
     console.error('ERREUR', e.message);
     try {
         const nav = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
         const cdp = await nav.newBrowserCDPSession();
-        await cdp.send('Browser.close').catch(() => {});
-    } catch {}
+        await cdp.send('Browser.close').catch(() => undefined);
+    } catch {
+        // L'exe n'a plus de CDP : il est déjà fermé, rien à fermer.
+    }
     process.exit(1);
 });

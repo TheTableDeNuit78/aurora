@@ -60,11 +60,6 @@ describe('XtreamCatalogFacadeService', () => {
     const positionsPlaylistId = signal<string | null>(null);
     const currentPlaylist = signal<XtreamPlaylistData | null>(PLAYLIST_ONE);
     const mergeDuplicatesState = signal({ vod: false, series: false });
-    const mutedVod = signal<{
-        playlistId: string;
-        ids: ReadonlySet<number>;
-    } | null>(null);
-    const hideMutedVod = signal(false);
 
     const xtreamStore = {
         selectedContentType: contentType,
@@ -98,13 +93,6 @@ describe('XtreamCatalogFacadeService', () => {
                 [type]: value,
             }))
         ),
-        // The real store's muted films (C72 A), read back by initialize().
-        mutedVod,
-        hideMutedVod,
-        setMutedVod: jest.fn((playlistId: string, ids: ReadonlySet<number>) =>
-            mutedVod.set({ playlistId, ids })
-        ),
-        setHideMutedVod: jest.fn((value: boolean) => hideMutedVod.set(value)),
         loadMoreContent: jest.fn(),
         saveCatalogScrollState: jest.fn(),
         consumeCatalogScrollState: jest.fn().mockReturnValue(null),
@@ -302,24 +290,6 @@ describe('XtreamCatalogFacadeService', () => {
         } finally {
             localStorage.removeItem('aurora-catalog-merge-duplicates-vod');
             mergeDuplicatesState.set({ vod: false, series: false });
-        }
-    });
-
-    it('reads the muted films of the account shown back on each catalog entry (C72 A)', () => {
-        localStorage.setItem('aurora-muted-titles-playlist-1-vod', '[5,6]');
-        localStorage.setItem('aurora-catalog-hide-muted-vod', '1');
-        try {
-            expect(service.mutedTitles.count()).toBe(0);
-            service.initialize('11');
-            expect(service.mutedTitles.count()).toBe(2);
-            expect(service.mutedTitles.enabled()).toBe(true);
-            expect([...service.mutedTitles.ids()]).toEqual(['5', '6']);
-            expect(service.mutedTitles.supported()).toBe(true);
-        } finally {
-            localStorage.removeItem('aurora-muted-titles-playlist-1-vod');
-            localStorage.removeItem('aurora-catalog-hide-muted-vod');
-            mutedVod.set(null);
-            hideMutedVod.set(false);
         }
     });
 

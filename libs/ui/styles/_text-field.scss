@@ -1,0 +1,145 @@
+// The text field of Aurora, on Material's outlined `mat-form-field`: its name
+// over it, a box whose line says it is in use or wrong, its hint or its error
+// under it. Its default is the field of « Ajoute ton abonnement »
+// (`welcome-account.component.scss`), worn by every dialog (`app-dialog-shell`);
+// the settings page gives it its own measures (`settings-fields.scss`).
+// Material keeps the field's work — the names its label and its hint give, when
+// an error shows — and loses its notch and the label that floats in it.
+@use 'sass:math';
+@use '@angular/material' as mat;
+
+/// For `.mat-mdc-form-field.mat-form-field-appearance-outline`.
+/// `$ring`: the 4px halo of the field in use, none by default.
+@mixin text-field(
+    $height: 52px,
+    $radius: 14px,
+    $text: 15px,
+    $line: var(--app-line-strong),
+    $line-focus: var(--app-selection-color),
+    $ground: var(--app-widget-bg),
+    $ring: null
+) {
+    @include mat.form-field-overrides(
+        (
+            // The line is inside the height; what is typed is 24px tall.
+            container-height: $height - 2px,
+            container-vertical-padding: math.div($height - 26px, 2),
+            outlined-container-shape: $radius,
+            outlined-outline-color: transparent,
+            outlined-hover-outline-color: transparent,
+            outlined-focus-outline-color: transparent,
+            outlined-disabled-outline-color: transparent,
+            outlined-error-outline-color: transparent,
+            outlined-error-hover-outline-color: transparent,
+            outlined-error-focus-outline-color: transparent,
+            outlined-label-text-size: 13px,
+            outlined-label-text-populated-size: 13px,
+            outlined-label-text-weight: 600,
+            outlined-label-text-color: var(--app-heading-color),
+            outlined-hover-label-text-color: var(--app-heading-color),
+            outlined-focus-label-text-color: var(--app-heading-color),
+            outlined-error-label-text-color: var(--app-heading-color),
+            outlined-error-hover-label-text-color: var(--app-heading-color),
+            outlined-error-focus-label-text-color: var(--app-heading-color),
+            error-text-color: var(--app-danger-text)
+        )
+    );
+
+    .mat-mdc-text-field-wrapper {
+        // The label's 17px line and the 7px under it.
+        margin-top: 24px;
+        overflow: visible;
+        border: 1px solid $line;
+        border-radius: $radius;
+        background: $ground;
+        @if $ring {
+            transition:
+                border-color 200ms,
+                box-shadow 200ms;
+        } @else {
+            transition: border-color 200ms;
+        }
+    }
+
+    // A field its row names has no label to leave room for.
+    .mat-mdc-text-field-wrapper.mdc-text-field--no-label {
+        margin-top: 0;
+    }
+
+    &.mat-focused .mat-mdc-text-field-wrapper {
+        border-color: $line-focus;
+        @if $ring {
+            box-shadow: 0 0 0 4px $ring;
+        }
+    }
+
+    &.mat-form-field-invalid .mat-mdc-text-field-wrapper {
+        border-color: var(--app-danger-text);
+    }
+
+    // Material cuts what starts before its notch.
+    .mdc-notched-outline .mdc-notched-outline__notch {
+        clip-path: none;
+    }
+
+    .mdc-notched-outline .mat-mdc-floating-label.mdc-floating-label {
+        position: absolute;
+        top: auto;
+        bottom: calc(100% + 8px);
+        inset-inline-start: -1px;
+        max-width: calc(100% + 2px);
+        line-height: 17px;
+        // Out of the box, a click on it has to reach the field by itself.
+        pointer-events: auto;
+        // Material writes a transform on the label itself beside a prefix.
+        transform: none !important;
+    }
+
+    // A field that may stay empty says so in its label.
+    .mat-mdc-form-field-required-marker {
+        display: none;
+    }
+
+    // Material hides it until its label leaves the box.
+    .mat-mdc-input-element::placeholder {
+        color: var(--app-faint-color, var(--app-muted-color));
+        opacity: 1;
+    }
+
+    .mat-mdc-input-element,
+    .mat-mdc-select-value {
+        font-size: $text;
+    }
+
+    // Smaller than Material's 16px line, it sat on its baseline and made the
+    // box a pixel taller.
+    .mat-mdc-input-element {
+        vertical-align: top;
+    }
+
+    .mat-mdc-form-field-icon-prefix,
+    .mat-mdc-form-field-icon-suffix {
+        color: var(--app-faint-color, var(--app-muted-color));
+    }
+
+    .mat-mdc-form-field-subscript-wrapper {
+        margin-top: 0;
+        font-size: 12.5px;
+        letter-spacing: 0;
+        line-height: 1.45;
+    }
+
+    .mat-mdc-form-field-hint-wrapper,
+    .mat-mdc-form-field-error-wrapper {
+        padding: 0;
+    }
+
+    .mat-mdc-form-field-hint,
+    .mat-mdc-form-field-error {
+        margin-top: 6px;
+    }
+
+    .mat-mdc-form-field-hint {
+        color: var(--app-faint-color, var(--app-muted-color));
+    }
+}

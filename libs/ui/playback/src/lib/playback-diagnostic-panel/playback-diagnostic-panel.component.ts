@@ -20,10 +20,13 @@ import {
     computed,
     effect,
     inject,
+    Injector,
     signal,
     input,
     output,
+    untracked,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
@@ -31,9 +34,12 @@ import {
     PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
     type PlaybackRecommendation,
-    type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
-import { StreamProbeService } from '@iptvnator/services';
+import {
+    DownloadsService,
+    NetworkStatusService,
+    StreamProbeService,
+} from '@iptvnator/services';
 import type {
     ResolvedPortalPlayback,
     VodSourceDescriptor,
@@ -50,13 +56,16 @@ import {
     PROVIDER_UNREACHABLE,
 } from './playback-diagnostic-view.util';
 import {
+    answeredSince,
+    DOWNLOADS_PAGE,
+    PLAYBACK_OFFLINE,
+    readsOverNetwork,
+} from './playback-offline.util';
+import {
     getRecommendationIcon,
-    getRecommendationKey,
     getRecommendationLabelKey,
-    getRecommendationParams,
     getRecommendationReasonKey,
     getRecommendationTestId,
-    isTemporaryBuiltInRecommendation,
 } from './playback-recommendation-view.util';
 
 /** How many recovery options the error screen shows before it stops helping. */
@@ -135,8 +144,54 @@ export class PlaybackDiagnosticPanelComponent {
             this.probes.isUnreachable(this.playback().streamUrl)
     );
 
+    /**
+     * 4-27-RESEAU-UN-SEUL-SERVICE-F1: the app's one follower of the network;
+     * `offlineSince` is when the device went, not when this panel came.
+     */
+    private readonly network = inject(NetworkStatusService);
+    private readonly downloads = inject(DownloadsService);
+    private readonly injector = inject(Injector);
+    /**
+     * 4-27 (idea 57): the device says it has no network, this stream comes
+     * over it, and the failure is one a missing connection gives — the
+     * cause, said before every other (a silent or unreachable provider, an
+     * account in use: none can be told without a connection). A server that
+     * answered since goes first (the old Aurora's rule): it proves the
+     * connection. The player still tries; the network back restarts it
+     * (idea 37, `whenOnline`).
+     */
+    readonly offline = computed(() => {
+        const since = this.network.offlineSince();
+        const url = this.playback().streamUrl;
+        if (
+            since === null ||
+            !readsOverNetwork(url) ||
+            !TRANSPORT_FAILURES.has(this.diagnostic().code)
+        )
+            return false;
+        const answer = this.probes.onDemandAvailable
+            ? this.probes.lastAnswer(url)
+            : null;
+        return !answeredSince(answer, since);
+    });
+    /**
+     * What plays without the internet, offered while it is missing: only
+     * where downloads live (the PC), and only when one is on its disk.
+     */
+    readonly offersDownloads = computed(
+        () =>
+            this.offline() &&
+            this.downloads.isAvailable() &&
+            this.downloads
+                .downloads()
+                .some(
+                    (item) =>
+                        item.status === 'completed' &&
+                        item.fileAvailability !== 'missing'
+                )
+    );
+
     readonly retryRequested = output<void>();
-    readonly playerRequested = output<PlaybackRecommendationTarget>();
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
 
@@ -163,6 +218,25 @@ export class PlaybackDiagnosticPanelComponent {
                 }
             );
         });
+        // 4-27-RESEAU-UN-SEUL-SERVICE-F1: each failure reads the device as it
+        // is — an « online » Chromium never sent would keep « no connection »
+        // up on a working network; an offline that goes on keeps its time.
+        effect(() => {
+            this.diagnostic();
+            untracked(() => this.network.check());
+        });
+        // 4-27: offline, the list the offer reads is asked again once — the
+        // PC checks each file on its disk (library-rescan.ts), as the old
+        // Aurora did (D148): a file gone is never offered.
+        effect(() => {
+            if (!this.offline() || !this.downloads.isAvailable()) return;
+            untracked(() => void this.downloads.loadDownloads());
+        });
+    }
+
+    /** 4-27: the Downloads page, where what is on the disk plays. */
+    openDownloads(): void {
+        void this.injector.get(Router).navigateByUrl(DOWNLOADS_PAGE);
     }
 
     private readonly document = inject(DOCUMENT);
@@ -179,6 +253,7 @@ export class PlaybackDiagnosticPanelComponent {
         const known = {
             silent: this.providerSilent(),
             accountInUse: this.accountInUse(),
+            deviceOffline: this.offline(),
         };
         // C510 B: on the phone, its PC asks for it (C425 B's ask).
         if (!this.probes.onDemandAvailable)
@@ -250,6 +325,7 @@ export class PlaybackDiagnosticPanelComponent {
      */
     readonly shownRecommendations = this.recommendations;
     readonly diagnosticHeadlineKey = computed(() => {
+        if (this.offline()) return `${PLAYBACK_OFFLINE}.HEADLINE`;
         if (this.providerSilent())
             return this.playback().contentInfo?.contentType === 'episode'
                 ? `${PROVIDER_SILENT}.EPISODE`
@@ -263,9 +339,8 @@ export class PlaybackDiagnosticPanelComponent {
             : 'PLAYBACK_DIAGNOSTICS.UNTRANSFERABLE_FAILURE_TITLE';
     });
 
-    readonly getDiagnosticTitleKey = getDiagnosticTitleKey;
-
     titleKey(issue: PlaybackDiagnostic): string {
+        if (this.offline()) return `${PLAYBACK_OFFLINE}.TITLE`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.TITLE`;
         if (this.providerUnreachable()) return `${PROVIDER_UNREACHABLE}.TITLE`;
         return namesAccountInUse(issue, this.accountInUse())
@@ -274,14 +349,14 @@ export class PlaybackDiagnosticPanelComponent {
     }
     readonly getDiagnosticCodecHint = getDiagnosticCodecHint;
     readonly getDiagnosticDetails = getDiagnosticDetails;
-    readonly getRecommendationKey = getRecommendationKey;
     readonly getRecommendationLabelKey = getRecommendationLabelKey;
     readonly getRecommendationTestId = getRecommendationTestId;
     readonly getRecommendationIcon = getRecommendationIcon;
-    readonly getRecommendationParams = getRecommendationParams;
-    readonly isTemporaryBuiltInRecommendation =
-        isTemporaryBuiltInRecommendation;
     getDiagnosticDescriptionKey(issue: PlaybackDiagnostic): string {
+        if (this.offline())
+            return this.offersDownloads()
+                ? `${PLAYBACK_OFFLINE}.DESCRIPTION_DOWNLOADS`
+                : `${PLAYBACK_OFFLINE}.DESCRIPTION`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.DESCRIPTION`;
         if (this.providerUnreachable())
             return `${PROVIDER_UNREACHABLE}.DESCRIPTION`;
@@ -303,6 +378,7 @@ export class PlaybackDiagnosticPanelComponent {
      */
     reasonKeyFor(offer: PlaybackRecommendation): string {
         if (offer.action === 'retry') {
+            if (this.offline()) return `${PLAYBACK_OFFLINE}.RETRY_HINT`;
             if (this.providerSilent()) return `${PROVIDER_SILENT}.RETRY_HINT`;
             if (this.providerUnreachable())
                 return `${PROVIDER_UNREACHABLE}.RETRY_HINT`;
@@ -313,18 +389,8 @@ export class PlaybackDiagnosticPanelComponent {
     }
 
     activate(recommendation: PlaybackRecommendation): void {
-        if (this.pending()) {
-            return;
-        }
-        switch (recommendation.action) {
-            case 'retry':
-                this.retryRequested.emit();
-                return;
-            case 'player':
-                this.playerRequested.emit(recommendation.target);
-                return;
-            case 'alternative-source':
-                return;
+        if (!this.pending() && recommendation.action === 'retry') {
+            this.retryRequested.emit();
         }
     }
 }

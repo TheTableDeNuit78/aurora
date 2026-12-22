@@ -21,7 +21,7 @@ test.skip(
     'Run with the hosted-server Nx target'
 );
 
-test('starts locally, reconnects through the hosted library, and stops on request', async () => {
+test('starts locally, starts again with the app, and stops on request', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'iptvnator-hosted-e2e-'));
     const origin = `http://127.0.0.1:${HOSTED_SERVER_PORT}`;
     let desktop: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
@@ -45,12 +45,13 @@ test('starts locally, reconnects through the hosted library, and stops on reques
         expect(identity.auth).toBe('token');
         expect(identity.instanceId).toEqual(expect.any(String));
 
-        // Keep the process restart under the fixture's ownership.
-        await desktop.electronApp.evaluate(({ app }) => {
-            app.relaunch = () => undefined;
-            app.exit = () => undefined;
-        });
-        await page.getByTestId('hosted-server-connect').click();
+        // The PC hosts its server; it never becomes its client (C572 A).
+        await expect(page.getByTestId('hosted-server-connect')).toHaveCount(0);
+        await expect(page.getByTestId('source-server-url')).toHaveCount(0);
+        await expect(page.getByTestId('source-server-connect')).toHaveCount(0);
+
+        await closeElectronApp(desktop);
+        desktop = undefined;
         await expect
             .poll(async () => {
                 try {
@@ -61,23 +62,13 @@ test('starts locally, reconnects through the hosted library, and stops on reques
                 }
             })
             .toBe(false);
-        await closeElectronApp(desktop);
-        desktop = undefined;
 
         desktop = await launchElectronApp(directory);
-        expect(
-            await desktop.electronApp.evaluate(
-                () => process.env['IPTVNATOR_SOURCE_PROFILE']
-            )
-        ).toMatch(/^[a-f0-9]{64}$/);
         page = desktop.mainWindow;
         await openSettings(page);
         await openSettingsSection(page, 'server');
         await expect(page.getByTestId('hosted-server-status')).toHaveText(
             'Server running'
-        );
-        await expect(page.getByTestId('source-server-state')).toContainText(
-            'Connected'
         );
         expect(
             (await (await fetch(origin + '/api/v1/instance')).json()).instanceId

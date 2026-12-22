@@ -1,3 +1,4 @@
+import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
@@ -268,6 +269,84 @@ describe('AllChannelsViewComponent', () => {
         expect(sidebarToggleRequested).toHaveBeenCalledTimes(1);
     });
 
+    it('offers the way back to the tiles while a channel plays', () => {
+        const back = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="all-channels-back"]'
+            ) as HTMLButtonElement | null;
+        const tilesRequested = jest.fn();
+        component.tilesRequested.subscribe(tilesRequested);
+        expect(back()).toBeNull();
+
+        fixture.componentRef.setInput('activeChannelUrl', primaryChannel.url);
+        fixture.detectChanges();
+        expect(back()?.getAttribute('aria-label')).toBe(
+            'CHANNELS.BACK_TO_ALL_CHANNELS'
+        );
+        back()?.click();
+        expect(tilesRequested).toHaveBeenCalledTimes(1);
+    });
+
+    describe('opened beside the channel that plays', () => {
+        const many = Array.from({ length: 60 }, (_, index) =>
+            createChannel(
+                `many-${index}`,
+                `Channel ${index}`,
+                `https://example.com/many-${index}.m3u8`
+            )
+        );
+        /** Each scroll: the row asked for, and the list's height just then. */
+        let scrolls: [number, string][];
+
+        const open = async (activeChannelUrl?: string): Promise<void> => {
+            fixture.destroy();
+            fixture = TestBed.createComponent(AllChannelsViewComponent);
+            for (const [name, value] of Object.entries({
+                channels: many,
+                channelEpgMap: new Map<string, null>(),
+                channelIconMap: new Map<string, string>(),
+                progressTick: 0,
+                shouldShowEpg: false,
+                itemSize: 52,
+                activeChannelUrl,
+            })) {
+                fixture.componentRef.setInput(name, value);
+            }
+            fixture.autoDetectChanges();
+            await fixture.whenStable();
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        };
+
+        beforeEach(() => {
+            scrolls = [];
+            jest.spyOn(
+                CdkVirtualScrollViewport.prototype,
+                'scrollToIndex'
+            ).mockImplementation((index) => {
+                const spacer = fixture.nativeElement.querySelector(
+                    '.cdk-virtual-scroll-spacer'
+                ) as HTMLElement;
+                scrolls.push([index, spacer.style.height]);
+            });
+        });
+
+        afterEach(() => jest.restoreAllMocks());
+
+        it('shows it, a few rows above, once the list has its whole height', async () => {
+            await open(many[40].url);
+            expect(scrolls).toEqual([[37, '3120px']]);
+        });
+
+        it.each([
+            ['nothing plays', undefined],
+            ['it is one of the first rows', many[3].url],
+            ['it left the playlist', 'https://example.com/gone.m3u8'],
+        ])('stays at its top when %s', async (_, url) => {
+            await open(url);
+            expect(scrolls).toEqual([]);
+        });
+    });
+
     it('stores viewport coordinates for the context menu and opens the dialog for that channel', async () => {
         const openMenuSpy = jest
             .spyOn(component.channelContextMenu(), 'open')
@@ -291,7 +370,7 @@ describe('AllChannelsViewComponent', () => {
             expect.objectContaining({
                 data: primaryChannel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '760px',
+                width: '560px',
             })
         );
     });

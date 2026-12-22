@@ -6,7 +6,11 @@
  * search across every account — its title-index, FTS and M3U payload
  * helpers — left the app: R3, C215 a.)
  */
-import { titleLanguageLabel } from '@iptvnator/shared/interfaces';
+import {
+    foldSearchIndexLetters,
+    foldSearchLetters,
+    titleLanguageLabel,
+} from '@iptvnator/shared/interfaces';
 
 /** Minimum length the trigram FTS index can match (trigram = 3 chars). */
 const MIN_COMPOUND_WORD_LENGTH = 3;
@@ -61,12 +65,20 @@ function getCaseVariants(value: string): string[] {
 // same title would be found or missed depending on the user's OS locale, and
 // the query would not line up with the SQLite FTS index, which folds
 // locale-invariantly. Issue #609: "İnş" and "inş" returned different results.
+//
+// 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026): the letters no
+// accent comes off are folded too (`foldSearchLetters`: « Cœur » → "coeur",
+// « Białystok » → "bialystok", the Greek final « ς » → "σ"), as the index
+// reads its titles — the ranking (`scoreSearchTextMatch`) dropped every title
+// the index found through them. The same fold on both sides keeps each match.
 export function normalizeSearchMatchText(value: unknown): string {
     return typeof value === 'string'
-        ? value
-              .normalize('NFKD')
-              .replace(/[\u0300-\u036f]/g, '')
-              .toLowerCase()
+        ? foldSearchLetters(
+              value
+                  .normalize('NFKD')
+                  .replace(/[\u0300-\u036f]/g, '')
+                  .toLowerCase()
+          )
               .replace(/[^\p{L}\p{N}]+/gu, ' ')
               .trim()
               .replace(/\s+/g, ' ')
@@ -109,7 +121,7 @@ function normalizeSqlSearchText(value: unknown): string {
               // Re-compose first so canonically equivalent spellings of the
               // query produce one token: a decomposed "e" + U+0301 would
               // otherwise lose its accent below and stop matching a stored
-              // precomposed "é". Same rule as `foldSearchText`.
+              // precomposed "é". Same rule as `foldSearchCase`.
               .normalize('NFC')
               // Drop the combining marks case folding leaves behind, before the
               // split below can read them as word separators: "İ" (U+0130)
@@ -178,7 +190,8 @@ export function buildLikePatterns(
  * spellings of 3 letters or more, quoted so a reserved word such as `and` is
  * search text (`"amelie"`, `("café" OR "cafe")`); '' when it has none — a
  * shorter word stays on its LIKE patterns. The index folds accents
- * (`remove_diacritics`), which LIKE cannot.
+ * (`remove_diacritics`) and the letters of `SEARCH_INDEX_LETTER_FOLDS`
+ * (« coeur » finds « Cœur »), which LIKE cannot.
  */
 export function buildContentTitleFtsTokenMatchQuery(
     tokens: readonly string[]
@@ -242,12 +255,23 @@ export function buildGluedCompoundFtsMatchQuery(word: string): string {
     return buildFtsMatchQueryFromTokenGroups([getGluedWordSpellings(word)]);
 }
 
+/**
+ * A spelling as the index holds it (`foldSearchIndexLetters`: « cœur » →
+ * « coeur »), quoted. After the 3-letter filter: a shorter word stays on its
+ * LIKE patterns, as before, even if folding would lengthen it (« æ »).
+ */
+function quoteFtsPhrases(phrases: readonly string[]): string[] {
+    return [...new Set(phrases.map(foldSearchIndexLetters))].map(
+        (phrase) => `"${phrase.replace(/"/g, '""')}"`
+    );
+}
+
 function buildFtsMatchQueryFromTokenGroups(groups: string[][]): string {
     return groups
         .map((tokens) => {
-            const quotedTokens = tokens
-                .filter((token) => token.length >= 3)
-                .map((token) => `"${token.replace(/"/g, '""')}"`);
+            const quotedTokens = quoteFtsPhrases(
+                tokens.filter((token) => token.length >= 3)
+            );
 
             if (quotedTokens.length <= 1) {
                 return quotedTokens[0] ?? '';
@@ -323,18 +347,16 @@ export function buildLabelledTitleFtsMatchQuery(
                   (token) => `${normalizeSearchMatchText(token)} ${nextInitial}`
               )
             : [];
-    const phrases = [
-        ...new Set([
+    const phrases = quoteFtsPhrases(
+        [
             ...firstGroup.flatMap((token) =>
                 LANGUAGE_LABEL_SEPARATORS.map(
                     (separator) => `${separator}${token}`
                 )
             ),
             ...startPhrases,
-        ]),
-    ]
-        .filter((phrase) => phrase.length >= MIN_COMPOUND_WORD_LENGTH)
-        .map((phrase) => `"${phrase.replace(/"/g, '""')}"`);
+        ].filter((phrase) => phrase.length >= MIN_COMPOUND_WORD_LENGTH)
+    );
     if (phrases.length === 0) {
         return '';
     }
@@ -377,34 +399,6 @@ export function buildLabelledTitleLikePatterns(token: string): string[] {
     return [...prefixes].flatMap((prefix) =>
         LANGUAGE_LABEL_SEPARATORS.map((separator) => `%${separator}${prefix}`)
     );
-}
-
-/**
- * Whitespace-delimited words from the raw search term that still contain
- * internal punctuation after trimming their edges — e.g. `a&e`, `x-men`,
- * `l'équipe`. Tokenization splits these into (often 1-letter) fragments
- * whose short-token handling anchors the search to the title start, so the
- * intact word is preserved as an additional exact-substring search unit
- * (issue #1161: "A&E" not finding "US: A&E").
- */
-export function getCompoundSearchWords(value: unknown): string[] {
-    if (typeof value !== 'string') {
-        return [];
-    }
-
-    const words = new Set<string>();
-    for (const rawWord of value.split(/\s+/)) {
-        const word = rawWord.replace(WORD_EDGE_PUNCTUATION_REGEXP, '');
-        if (
-            word.length < MIN_COMPOUND_WORD_LENGTH ||
-            !INNER_PUNCTUATION_REGEXP.test(word)
-        ) {
-            continue;
-        }
-        words.add(word);
-    }
-
-    return [...words];
 }
 
 /**

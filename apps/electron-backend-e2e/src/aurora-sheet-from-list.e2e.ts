@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { closePlayingDetail } from './dashboard-e2e-flows';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -106,7 +107,11 @@ test.describe('Aurora: a sheet draws what the list knows at once (C141 a)', () =
                 ).toHaveAttribute('data-e2e-head', 'first');
                 console.log(`[C141 a] film head drawn after ${drawnAfter} ms`);
 
-                // Reopened in the session: the kept answer, at once.
+                // Reopened in the session: the kept answer, at once. The
+                // sheet's Back closes the player first (S2-3b), as a real
+                // return does: left while it plays, the film would go on in
+                // the PC's mini over the list (4b-1).
+                await closePlayingDetail(page);
                 await page.goBack();
                 await expect(
                     page.locator('.category-content-layout mat-card').first()

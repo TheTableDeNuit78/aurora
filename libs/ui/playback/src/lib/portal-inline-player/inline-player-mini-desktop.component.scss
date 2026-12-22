@@ -1,0 +1,226 @@
+@use '../player-controls/player-palette' as palette;
+
+// 4b-1 — what lies over the PC's mini-player (notes/maquettes-validees/
+// mini.html, frame 1: l. 32-37, 52-54, 61-62, 86-98, 125-139). The mini's
+// box itself (392 px, rounded 16, its border and shadow) is the player's
+// (`portal-inline-player-mini.scss`); this fills it: the picture's top, then
+// the row of 56 px under it (`MINI_DESKTOP_ROW`).
+:host {
+    @include palette.progress-token;
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: block;
+    color: #eeeef2;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.mini-desk__picture {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 56px;
+    left: 0;
+}
+
+.mini-desk__live {
+    position: absolute;
+    top: 13px;
+    left: 14px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 11px 4px 9px;
+    border-radius: 999px;
+    background: rgba(14, 14, 18, 0.7);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+}
+
+.mini-desk__live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #957bff;
+    box-shadow: 0 0 0 3px rgba(149, 123, 255, 0.25);
+}
+
+// mini.html:98 — top right while the mini sits on the left; it faces the
+// area's middle (`miniDesktopGripSide`).
+.mini-desk__grip {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: rgba(14, 14, 18, 0.7);
+    color: #eeeef2;
+    cursor: nesw-resize;
+    app-region: no-drag;
+}
+
+.mini-desk__grip--left {
+    right: auto;
+    left: 8px;
+    cursor: nwse-resize;
+}
+
+.mini-desk__shade {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 90px;
+    background: linear-gradient(180deg, transparent, rgba(14, 14, 18, 0.92));
+    pointer-events: none;
+}
+
+.mini-desk__what {
+    position: absolute;
+    right: 14px;
+    bottom: 28px;
+    left: 14px;
+    pointer-events: none;
+}
+
+.mini-desk__title {
+    display: block;
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.mini-desk__line {
+    display: block;
+    margin-top: 2px;
+    overflow: hidden;
+    color: #9494a4;
+    font-size: 12.5px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.mini-desk__progress {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    left: 14px;
+    display: block;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(238, 238, 242, 0.14);
+    pointer-events: none;
+}
+
+.mini-desk__progress-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    // The player's one progress fill (player-progress.palette.spec.ts), the
+    // mock-up's prism: one film, one bar, big or small.
+    background: var(--pc-progress);
+    transform-origin: left center;
+}
+
+.mini-desk__row {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    height: 56px;
+    padding: 10px 12px;
+    cursor: default;
+}
+
+.mini-desk__round {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #3a3a47;
+    border-radius: 999px;
+    background: rgba(14, 14, 18, 0.5);
+    color: #eeeef2;
+    cursor: pointer;
+    transition:
+        background 0.2s,
+        border-color 0.2s;
+    app-region: no-drag;
+}
+
+.mini-desk__round:hover,
+.mini-desk__round:focus-visible {
+    border-color: #957bff;
+    background: #1a1a22;
+}
+
+.mini-desk__round:focus-visible {
+    outline: 2px solid #957bff;
+    outline-offset: 2px;
+}
+
+.mini-desk__time {
+    flex-grow: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: #9494a4;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+// mini.html:95-96, 123 — laid into `.mini-parking` (fixed over the window)
+// while the mini is held: the four corners, the aimed one in violet, and
+// « lâche ici : … » over it.
+.mini-desk-guide {
+    position: absolute;
+    box-sizing: border-box;
+    border: 2px dashed #3a3a47;
+    border-radius: 16px;
+    pointer-events: none;
+}
+
+.mini-desk-guide--aimed {
+    border-color: #957bff;
+    background: rgba(149, 123, 255, 0.1);
+}
+
+.mini-desk-guide__label {
+    position: absolute;
+    color: #c9bcff;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mini-desk__round {
+        transition: none;
+    }
+}

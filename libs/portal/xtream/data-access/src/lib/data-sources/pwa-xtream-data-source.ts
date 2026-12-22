@@ -66,7 +66,10 @@ import {
 } from './pwa-collection-identity';
 import { PwaCollectionStorage } from './pwa-collection-storage';
 import { PwaCollectionCatalog } from './pwa-collection-catalog';
-import type { XtreamCachedContentItem } from './pwa-cached-content';
+import {
+    leftOutCacheKey,
+    type XtreamCachedContentItem,
+} from './pwa-cached-content';
 import type {
     PwaCatalogAnswer,
     PwaCatalogStore,
@@ -674,8 +677,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         void excludeHidden;
         const results: XtreamCachedContentItem[] = [];
         // 3R-RECHERCHE-SANS-ACCENTS-F5: without its accents, its apostrophe
-        // or its hyphen, a title is found as on the PC (`foldSearchText`
-        // kept them: « amelie » never met « Amélie » here).
+        // or its hyphen, a title is found as on the PC (the fold it used,
+        // now `foldSearchCase`, kept them: « amelie » never met « Amélie »).
         const matches = createSearchTitleMatcher(searchTerm);
 
         for (const type of types) {
@@ -756,7 +759,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                     ids,
                     normalizedContentId
                 ),
-            backdropUrl
+            backdropUrl,
+            typeof contentId === 'number' ? undefined : contentId.identity
         );
     }
 
@@ -1061,15 +1065,23 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         preferred?: Record<string, CollectionIdentity>
     ): Map<CollectionKey, XtreamContentItem> {
         if (!ids.length) return new Map();
-        const cached = ([] as XtreamContentItem[]).concat(
-            ...XTREAM_CONTENT_TYPES.map((type) =>
-                this.collectionCatalog.select(
-                    (this.contentCache.get(`${playlistId}-${type}-content`) ??
-                        []) as XtreamContentItem[],
-                    ids
-                )
-            )
-        );
+        const cached: XtreamContentItem[] = [];
+        for (const type of XTREAM_CONTENT_TYPES) {
+            for (const key of [
+                `${playlistId}-${type}-content`,
+                // Out of the lists beside its French copy: not gone.
+                leftOutCacheKey(playlistId, type),
+            ]) {
+                const rows = this.contentCache.get(key);
+                if (!rows) continue;
+                cached.push(
+                    ...this.collectionCatalog.select(
+                        rows as XtreamContentItem[],
+                        ids
+                    )
+                );
+            }
+        }
         return findCollectionItems(
             ids,
             cached,
@@ -1521,6 +1533,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             lists.categories
         );
         this.contentCache.set(`${playlistId}-${type}-content`, lists.items);
+        const leftOutKey = leftOutCacheKey(playlistId, type);
+        if (lists.leftOut) this.contentCache.set(leftOutKey, lists.leftOut);
+        else this.contentCache.delete(leftOutKey);
     }
 
     /**

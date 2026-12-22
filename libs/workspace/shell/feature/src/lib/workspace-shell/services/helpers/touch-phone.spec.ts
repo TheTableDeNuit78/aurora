@@ -4,15 +4,12 @@ import { TOUCH_PHONE_MEDIA } from './touch-phone';
 
 // The phone held upright (M0) is one media query, written in three style
 // sheets besides touch-phone.ts: they must say the same, or the bottom bar
-// shows while « Aurora » stays hidden, or the guide's loading panel covers
-// the bar.
+// shows while « Aurora » stays hidden.
 const ROOT = resolve(__dirname, '../../../../../../../../..');
 const read = (path: string) => readFileSync(resolve(ROOT, path), 'utf8');
 const SHELL = 'libs/workspace/shell/feature/src/lib/workspace-shell';
 const BOTTOM_BAR = `${SHELL}/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.scss`;
 const RAIL = `${SHELL}/components/workspace-shell-rail/workspace-shell-rail.component.scss`;
-const EPG_PANEL =
-    'libs/ui/epg/src/lib/epg-progress-panel/epg-progress-panel-view.component.scss';
 // M1: the Favoris | Historique switch (inline styles) and Comptes in Réglages.
 const COLLECTION = 'apps/web/src/app/global-collection-route.component.ts';
 const SETTINGS_CARDS =
@@ -38,7 +35,7 @@ describe('the phone held upright in the style sheets', () => {
         );
     });
 
-    it('sets the guide loading panel just above the bottom bar', () => {
+    it('writes the bottom bar’s height once', () => {
         // The bar writes its height once, in `$bar-height` (since the banner
         // set above the tabs, 11 Dec. 2026), and takes its own height from it.
         const sheet = read(BOTTOM_BAR);
@@ -46,11 +43,6 @@ describe('the phone held upright in the style sheets', () => {
         expect(bar?.[1]).toBe('74');
         expect(sheet).toMatch(
             /height:\s*calc\(#\{\$bar-height\} \+ env\(safe-area-inset-bottom, 0px\)\);/
-        );
-        expect(phoneBlock(read(EPG_PANEL))).toMatch(
-            new RegExp(
-                `\\.epg-progress-panel\\s*\\{\\s*bottom:\\s*calc\\(12px \\+ ${bar?.[1]}px \\+ env\\(safe-area-inset-bottom, 0px\\)\\);`
-            )
         );
     });
 

@@ -29,11 +29,16 @@ const MAX_DEVICES = 16;
  * out of reach may still read. The PC's own stops come from its page
  * (`pcStops`, the same machine's clock), under `AURORA_PLAYING_PC_DEVICE`;
  * a reader leaves its own out (`?except=`), counting them itself.
+ * 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2, C560 point 1 B, Hugo,
+ * 16 Dec 2026 at 16:38: « 5 oui »): and what the PC reads now (`pcPlaying`,
+ * from its page with its stops), as `pc` — for its phone's « Compte plein »
+ * to say « ton PC »; never to the PC (`?except=pc`).
  */
 export function createAuroraPlayingRouter(
     storage: ServerStorage,
     now: () => number = Date.now,
-    pcStops: () => readonly AuroraElsewhereStop[] = () => []
+    pcStops: () => readonly AuroraElsewhereStop[] = () => [],
+    pcPlaying: () => readonly string[] = () => []
 ): Router {
     const router = Router();
     const json = express.json({ limit: '32kb' });
@@ -71,6 +76,10 @@ export function createAuroraPlayingRouter(
             // Oldest first, the newest kept when there are too many.
             .sort((a, b) => a.at - b.at)
             .slice(-AURORA_PLAYING_MAX_STOPPED);
+        const pc =
+            except === AURORA_PLAYING_PC_DEVICE
+                ? []
+                : [...new Set(pcPlaying())];
         return {
             urls: [...urls],
             expiresInMs: first === null ? null : first - at,
@@ -83,6 +92,8 @@ export function createAuroraPlayingRouter(
                       })),
                   }
                 : {}),
+            // None: the PC reads nothing, or the answer an older server gave.
+            ...(pc.length > 0 ? { pc } : {}),
         };
     };
 

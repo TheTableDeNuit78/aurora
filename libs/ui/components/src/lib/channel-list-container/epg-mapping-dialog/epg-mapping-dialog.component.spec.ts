@@ -80,6 +80,52 @@ describe('EPG mapping search recovery', () => {
         expect(fixture.componentInstance.searchFailed()).toBe(false);
     }));
 
+    // Hugo, 19 Dec 2026 at 01:12: every screen of IPTVnator's is made again.
+    const text = (selector: string) =>
+        [...fixture.nativeElement.querySelectorAll(selector)].map((node) =>
+            (node as HTMLElement).textContent?.trim()
+        );
+
+    it('says what it waits for, and « no channel » only once it has looked', fakeAsync(() => {
+        expect(text('.epg-mapping-empty')).toEqual([
+            'EPG_MAPPING_DIALOG.SEARCH_HINT',
+        ]);
+        bridge.searchEpgChannels.mockResolvedValueOnce([]);
+        fixture.componentInstance.onSearchInput('news');
+        fixture.detectChanges();
+        expect(text('.epg-mapping-empty')).toEqual([
+            'EPG_MAPPING_DIALOG.LOADING',
+        ]);
+        tick(301);
+        flushMicrotasks();
+        fixture.detectChanges();
+        expect(text('.epg-mapping-empty')).toEqual([
+            'EPG_MAPPING_DIALOG.NO_RESULTS',
+        ]);
+    }));
+
+    it('shows which channel is chosen, in a word and to a screen reader', fakeAsync(() => {
+        bridge.searchEpgChannels.mockResolvedValue([
+            ...matches,
+            { id: 'demo2', displayName: 'Demo sport', iconUrl: null },
+        ]);
+        search('demo');
+        const rows: HTMLButtonElement[] = [
+            ...fixture.nativeElement.querySelectorAll('.epg-mapping-result'),
+        ];
+        rows[1].click();
+        fixture.detectChanges();
+        expect(rows.map((row) => row.getAttribute('aria-pressed'))).toEqual([
+            'false',
+            'true',
+        ]);
+        expect(text('.epg-mapping-result__choose')).toEqual([
+            'EPG_MAPPING_DIALOG.CHOOSE',
+            'EPG_MAPPING_DIALOG.CHOSEN',
+        ]);
+        expect(text('.app-dialog__subtitle')).toEqual(['News']);
+    }));
+
     it('clears a previous selection when the query changes', fakeAsync(() => {
         search('news');
         fixture.componentInstance.selectChannel('demo');

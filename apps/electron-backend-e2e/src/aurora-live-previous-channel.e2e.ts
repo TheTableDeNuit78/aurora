@@ -12,6 +12,7 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
+import { expectOverlayContrastOnWhite } from './theme-contrast';
 import { liveChannels } from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
@@ -87,9 +88,18 @@ test.describe('Aurora: Direct goes back to the previous channel (idea 34)', () =
             await expect(playingTitle(page)).toHaveText('FR - TF1 FHD');
             await page.locator('app-web-player-view').hover();
             await expect(
-                page.getByTestId('player-controls-stream-info-button')
+                page.locator('.player-controls__bar--visible')
             ).toBeVisible();
             await expect(button).toHaveCount(0);
+            // The channel has an archive: the corner holds « Revoir depuis
+            // le début » (idea 17), alone. That an empty corner is not drawn,
+            // nor its scrim, is player-controls.component.channel-recall.spec.
+            const corner = page.locator('.player-controls__corner');
+            const scrim = page.locator('.player-controls__top-scrim');
+            await expect(
+                corner.getByTestId('player-controls-start-over')
+            ).toBeVisible();
+            await expect(corner.locator('button')).toHaveCount(1);
 
             // A second one: ⌫ goes back to the first, a second ⌫ comes back.
             await play(page, 'FRANCE 2', 'FR - FRANCE 2');
@@ -102,8 +112,8 @@ test.describe('Aurora: Direct goes back to the previous channel (idea 34)', () =
                 timeout: 30_000,
             });
 
-            // The button, in the player's top corner beside the stream info,
-            // names the channel it goes back to.
+            // The button, in the player's top corner, names the channel it
+            // goes back to.
             await page.locator('app-web-player-view').hover();
             await expect(button).toBeVisible();
             // The colon holds to its word (3R-FR-INSECABLE-PONCTUATION);
@@ -112,9 +122,17 @@ test.describe('Aurora: Direct goes back to the previous channel (idea 34)', () =
                 'aria-label',
                 'Chaîne précédente\u00a0: FR - TF1 FHD (⌫)'
             );
-            const corner = page.locator('.player-controls__corner');
-            await expect(corner).toHaveClass(/player-controls__corner--wide/u);
+            await expect(corner.locator('button')).toHaveCount(2);
             await button.hover();
+            // The icon sits over live video, so it is only readable because of
+            // the top scrim: asserted against a white backing, the worst case
+            // the scrim exists for, which no unit test can see.
+            await expect(scrim).toHaveCSS('opacity', '1');
+            await expect(scrim).toHaveCSS('background-image', /gradient/u);
+            await expectOverlayContrastOnWhite(
+                page.locator('app-player-controls'),
+                button
+            );
             await expect(page.locator('.mat-mdc-tooltip')).toHaveText(
                 'Chaîne précédente : FR - TF1 FHD (⌫)'
             );

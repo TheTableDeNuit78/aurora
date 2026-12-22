@@ -1,9 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
 import { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import {
+    DESKTOP_POINTER_MEDIA,
+    MiniPlayerService,
+} from './mini-player.service';
 import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
 
 @Component({
@@ -19,7 +25,6 @@ class StubWebPlayerViewComponent {
     readonly upNext = input<unknown>(null);
     readonly playback = input<unknown>(null);
     readonly volume = input(1);
-    readonly playerOverride = input<unknown>(null);
     readonly startTime = input(0);
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
@@ -27,7 +32,6 @@ class StubWebPlayerViewComponent {
     readonly timeUpdate = output<{ currentTime: number; duration: number }>();
     // A tripwire: the real view lost this output (3R-LECTEURS-HTML5-SEUL-F5,
     // U1, with its PlaybackFallbackRequest type).
-    readonly externalFallbackRequested = output<unknown>();
     readonly alternativeSourceRequested = output<string>();
     readonly playbackFailed = output<unknown>();
     readonly playbackStarted = output<ResolvedPortalPlayback>();
@@ -116,6 +120,72 @@ describe('PortalInlinePlayerComponent', () => {
         expect(headingText()).toBe('Insecure · S01E02 - Pilot');
     });
 
+    // 4b-1 — seen in G4a (18 Dec 2026): on a PC, « Close player » left the
+    // film playing in the mini, over its own sheet's « ⋯ ».
+    it('« Close player » closes on a PC, where only leaving the page makes the mini', () => {
+        const before = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+        Object.defineProperty(window, 'matchMedia', {
+            configurable: true,
+            writable: true,
+            value: (query: string) => ({
+                matches: query === DESKTOP_POINTER_MEDIA,
+                media: query,
+                addEventListener: () => undefined,
+                removeEventListener: () => undefined,
+            }),
+        });
+        const pc = TestBed.createComponent(PortalInlinePlayerComponent);
+        try {
+            const closed = jest.fn();
+            pc.componentInstance.closed.subscribe(closed);
+            pc.componentRef.setInput('playbackSessionKey', 'pc');
+            pc.componentRef.setInput('playback', {
+                streamUrl: 'https://example.test/movie/7.mp4',
+                title: 'Dune',
+            });
+            pc.detectChanges();
+            const service = TestBed.inject(MiniPlayerService);
+            expect(service.state()).toBe('full');
+
+            const buttons = (
+                pc.nativeElement as HTMLElement
+            ).querySelectorAll<HTMLButtonElement>(
+                '.player-shell__actions button'
+            );
+            buttons[buttons.length - 1].click();
+
+            expect(closed).toHaveBeenCalledTimes(1);
+            expect(service.state()).toBe('full');
+        } finally {
+            pc.destroy();
+            if (before) {
+                Object.defineProperty(window, 'matchMedia', before);
+            } else {
+                delete (window as { matchMedia?: unknown }).matchMedia;
+            }
+        }
+    });
+
+    // jsdom knows neither :active nor hit testing: the click itself is
+    // inline-player-layout.e2e.ts's; this keeps its rule.
+    it('a button held down keeps the faded bar until its release (3R-LECTEUR-CLIC-FERMER-PERDU-F5)', () => {
+        const sheet = readFileSync(
+            resolve(
+                process.cwd(),
+                'libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.scss'
+            ),
+            'utf8'
+        );
+        const [, states, rule] =
+            /\.player-shell__header--idle:has\(([^{]*)\)\s*\{([^}]*)\}/.exec(
+                sheet
+            ) ?? [];
+
+        expect(states?.split(/,\s*/)).toEqual([':focus-visible', ':active']);
+        expect(rule).toContain('opacity: 1;');
+        expect(rule).toContain('pointer-events: auto;');
+    });
+
     it('keeps a film’s title alone', () => {
         fixture.componentRef.setInput('playback', {
             streamUrl: 'https://example.test/movie/7.mp4',
@@ -150,7 +220,7 @@ describe('PortalInlinePlayerComponent', () => {
         expect(button()?.disabled).toBe(true);
     });
 
-    it('renders episode metadata below the title and forwards embedded MPV navigation events', () => {
+    it('renders episode metadata below the title and forwards the navigation events', () => {
         const events: string[] = [];
         const seriesNavigation = {
             canPrevious: true,
@@ -213,32 +283,6 @@ describe('PortalInlinePlayerComponent', () => {
         webPlayer.nextEpisodeRequested.emit();
 
         expect(events).toEqual(['ended', 'previous', 'next']);
-    });
-
-    // 3R-LECTEURS-HTML5-SEUL-F5 (U1): « forwards the exact resolved playback
-    // fallback request unchanged » left — the player has no MPV/VLC request
-    // to relay any more: no output, no handler, and a request from the view
-    // (the stub still emits the old shape) starts nothing.
-    it('relays no MPV/VLC fallback request: it has no such output any more', () => {
-        const playback: ResolvedPortalPlayback = {
-            streamUrl: 'https://example.test/live.m3u8',
-            title: 'Header-bearing live stream',
-            isLive: true,
-            headers: { Authorization: 'Bearer token' },
-        };
-        const request = { player: 'mpv', playback, trackLaunch: jest.fn() };
-        fixture.componentRef.setInput('playback', playback);
-        fixture.detectChanges();
-
-        expect('externalFallbackRequested' in component).toBe(false);
-        expect('onExternalFallbackRequested' in component).toBe(false);
-
-        const webPlayer = fixture.debugElement.query(
-            By.directive(StubWebPlayerViewComponent)
-        ).componentInstance as StubWebPlayerViewComponent;
-        webPlayer.externalFallbackRequested.emit(request);
-
-        expect(request.trackLaunch).not.toHaveBeenCalled();
     });
 
     // 3R-EPISODE-ROND-DEMARRAGE-F4: the view's first picture reaches the host
@@ -427,10 +471,7 @@ describe('PortalInlinePlayerComponent', () => {
     // […] avoir que le lecteur intégré, pas le fond »): IPTVnator's
     // « Ambient mode » drew a blurred copy of the poster behind the player.
     describe('no backdrop behind the player (S2-7)', () => {
-        async function setup(
-            ambientEnabled: boolean,
-            player = 'html5'
-        ): Promise<void> {
+        async function setup(): Promise<void> {
             TestBed.resetTestingModule();
             await TestBed.configureTestingModule({
                 imports: [
@@ -441,8 +482,6 @@ describe('PortalInlinePlayerComponent', () => {
                     {
                         provide: SettingsStore,
                         useValue: {
-                            player: signal(player),
-                            playerAmbientMode: signal(ambientEnabled),
                             stripCountryPrefix: signal(false),
                         },
                     },
@@ -469,32 +508,26 @@ describe('PortalInlinePlayerComponent', () => {
                 )
             );
 
-        it.each([
-            ['on', true, 'html5'],
-            ['off', false, 'html5'],
-        ])(
-            'draws no blurred poster behind a film, « Ambient mode » %s',
-            async (_, ambient, player) => {
-                await setup(ambient, player);
-                fixture.componentRef.setInput('playback', {
-                    streamUrl: 'https://example.com/movie.mp4',
-                    title: 'Some Movie',
-                    thumbnail: 'https://cdn.example.com/poster.jpg',
-                });
-                fixture.detectChanges();
+        it('draws no blurred poster behind a film', async () => {
+            await setup();
+            fixture.componentRef.setInput('playback', {
+                streamUrl: 'https://example.com/movie.mp4',
+                title: 'Some Movie',
+                thumbnail: 'https://cdn.example.com/poster.jpg',
+            });
+            fixture.detectChanges();
 
-                expect(backdrops()).toEqual([]);
-                // The bar and the player stay (C168 a).
-                const element = fixture.nativeElement as HTMLElement;
-                expect(
-                    element.querySelector('.player-shell__header')
-                ).not.toBeNull();
-                expect(
-                    element.querySelector(
-                        '.player-shell__viewport app-web-player-view'
-                    )
-                ).not.toBeNull();
-            }
-        );
+            expect(backdrops()).toEqual([]);
+            // The bar and the player stay (C168 a).
+            const element = fixture.nativeElement as HTMLElement;
+            expect(
+                element.querySelector('.player-shell__header')
+            ).not.toBeNull();
+            expect(
+                element.querySelector(
+                    '.player-shell__viewport app-web-player-view'
+                )
+            ).not.toBeNull();
+        });
     });
 });

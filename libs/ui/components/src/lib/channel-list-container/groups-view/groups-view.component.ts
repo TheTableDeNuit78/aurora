@@ -34,10 +34,9 @@ import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
 import {
     PlaylistChannelSortMode,
     getPlaylistChannelSortModeLabelKey,
-    persistPlaylistChannelSortMode,
-    restorePlaylistChannelSortMode,
     sortPlaylistChannelItems,
 } from '../channel-list-sort.util';
+import { GroupChannelsSortService } from './group-channels-sort.service';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
@@ -51,10 +50,8 @@ import {
     GroupManagementDialogComponent,
     GroupManagementDialogGroup,
 } from './group-management-dialog/group-management-dialog.component';
-import { dialogSize } from '../../dialog-shell/dialog-size';
 import { createGroupsRailReveal } from './groups-rail-reveal';
 
-const GROUP_CHANNEL_SORT_STORAGE_KEY = 'm3u-groups-channel-sort-mode';
 /** Rail width inside the fullscreen channel panel; see the `compact` input. */
 const COMPACT_GROUPS_NAV_WIDTH = 148;
 
@@ -97,6 +94,7 @@ export class GroupsViewComponent {
     private readonly dialog = inject(MatDialog);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly sort = inject(GroupChannelsSortService);
     get supportsEpgMapping(): boolean {
         return (
             this.epgPreferences.enabled() && this.epgBridge.supportsEpgMapping
@@ -127,6 +125,11 @@ export class GroupsViewComponent {
      * dozen pixels wide.
      */
     readonly compact = input(false);
+    /**
+     * The groups alone: while nothing plays, the host shows the selected
+     * group's channels as tiles beside them (`app-m3u-live-tiles`).
+     */
+    readonly railOnly = input(false);
     readonly navMinWidth = computed(() =>
         this.compact() ? COMPACT_GROUPS_NAV_WIDTH : 164
     );
@@ -193,6 +196,9 @@ export class GroupsViewComponent {
     /** Emits when the user clicks the inline collapse toggle in the groups header */
     readonly sidebarToggleRequested = output<void>();
 
+    /** The way back to the group's tiles, the player left. */
+    readonly tilesRequested = output<void>();
+
     /**
      * The group currently shown in the channel pane, by title. Emitted for
      * both manual clicks and the auto-selection below, so a host can follow
@@ -204,9 +210,7 @@ export class GroupsViewComponent {
     readonly isGroupSearchOpen = signal(false);
     readonly localGroupSearchTerm = signal('');
     readonly selectedGroupKey = signal<string | null>(null);
-    readonly groupChannelSortMode = signal<PlaylistChannelSortMode>(
-        restorePlaylistChannelSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY)
-    );
+    readonly groupChannelSortMode = this.sort.mode;
     readonly groupChannelSortLabelKey = computed(() =>
         getPlaylistChannelSortModeLabelKey(this.groupChannelSortMode())
     );
@@ -218,10 +222,13 @@ export class GroupsViewComponent {
     readonly itemSize = computed(() => (this.shouldShowEpg() ? 68 : 52));
     readonly contextMenuChannel = signal<Channel | null>(null);
 
+    /** The rail's width is its host's: no handle, nothing asked or kept. */
+    private readonly pinned = computed(() => this.compact() || this.railOnly());
     private previousActiveChannelUrl: string | undefined;
     private preservedContentWidth = 0;
 
     constructor() {
+        this.sort.restore();
         effect(() => {
             const filteredGroups = this.filteredGroups();
             const visibleGroupKeys = new Set(
@@ -477,7 +484,11 @@ export class GroupsViewComponent {
                 groups,
                 hiddenGroupTitles: this.hiddenGroupTitles(),
             },
-            ...dialogSize('md'),
+            // As « Catégories à afficher ».
+            width: '480px',
+            maxWidth: '92vw',
+            maxHeight: '82vh',
+            panelClass: 'group-management-panel',
         });
 
         dialogRef.afterClosed().subscribe((result) => {
@@ -490,23 +501,22 @@ export class GroupsViewComponent {
     }
 
     setGroupChannelSortMode(mode: PlaylistChannelSortMode): void {
-        this.groupChannelSortMode.set(mode);
-        persistPlaylistChannelSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY, mode);
+        this.sort.set(mode);
     }
 
     onGroupsNavResizeStart(): void {
-        if (this.compact()) return;
+        if (this.pinned()) return;
         this.preservedContentWidth = this.measureContentPanelWidth();
     }
 
     onGroupsNavWidthChange(width: number): void {
-        // The pinned panel rail must never ask the page's sidebar to resize.
-        if (this.compact()) return;
+        // A pinned rail must never ask the page's sidebar to resize.
+        if (this.pinned()) return;
         this.emitSidebarWidthRequest(width, this.sidebarWidthRequested);
     }
 
     onGroupsNavResizeEnd(width: number): void {
-        if (this.compact()) return;
+        if (this.pinned()) return;
         this.emitSidebarWidthRequest(width, this.sidebarWidthRequestEnded);
         this.preservedContentWidth = 0;
     }

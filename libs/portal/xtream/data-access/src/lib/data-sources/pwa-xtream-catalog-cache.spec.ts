@@ -835,6 +835,39 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
         expect(apiService.getStreams).not.toHaveBeenCalled();
     });
 
+    it('a title left out beside its French copy is neither listed nor searched, yet a favorite of it is never « gone from the catalog » (Hugo, 20 Dec 2026 at 01:25)', async () => {
+        load(
+            new IndexedDbPwaCatalogStore(() => fake.factory),
+            undefined,
+            signal(true)
+        );
+        const base = pcCatalog('l1', ['FR - Heat', 'NL - Heat']);
+        const first = dataSource.getContent(ACCOUNT, credentials, 'movie');
+        (await nextRequest(http, catalogUrl('movie'))).flush(
+            {
+                ...base,
+                categories: [{ ...(base.categories[0] as object), fr: 1 }],
+                items: base.items.map((item, index) => ({
+                    ...(item as object),
+                    fr: [1, 3][index],
+                })),
+            },
+            { headers: { ETag: '"l1"' } }
+        );
+        expect(titles(await first)).toEqual(['FR - Heat']);
+        expect(
+            titles(await dataSource.searchContent(ACCOUNT, 'heat', ['movie']))
+        ).toEqual(['FR - Heat']);
+        expect(
+            await dataSource.getContentByXtreamId(51, ACCOUNT, 'movie')
+        ).toMatchObject({ title: 'NL - Heat', category_id: '2000000001' });
+        await dataSource.addFavorite({ id: 51, type: 'movie' }, ACCOUNT);
+        expect(titles(await dataSource.getFavorites(ACCOUNT))).toEqual([
+            'NL - Heat',
+        ]);
+        await settle();
+    });
+
     // 3R-TEL-CATEGORIES-PC-VERS-TEL-F5 (Hugo, 8 Dec 2026 at 22:16, TESTS.md:
     // « x mais si je fais l'inverse cache sur pc rien n'est envoye au
     // portable naormal? »): before, the PC's catalog was asked once a session.

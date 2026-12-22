@@ -118,6 +118,45 @@ test.describe("Films as the old Aurora's", () => {
             expect(
                 Math.abs((await box(column)).y - leadFoot)
             ).toBeLessThanOrEqual(2);
+
+            // 3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4 and
+            // 3R-COLONNE-CATEGORIES-UNE-IMAGE-EN-RETARD-F5: what runs above
+            // the categories changes height (its skeleton leaving, a start
+            // that reopens Films). Read in the frame of the page's own
+            // measure — an observer made after the page's is called after
+            // it, before that frame is painted — the categories already start
+            // below the new foot; they waited for the next detection.
+            const grown = await lead.evaluate(
+                (element) =>
+                    new Promise<{ foot: number; column: number }>((done) => {
+                        const target = element as HTMLElement;
+                        const categories = document.querySelector(
+                            '.workspace-shell.catalog-showcase app-workspace-shell-context-sidebar'
+                        );
+                        requestAnimationFrame(() => {
+                            target.style.minHeight = `${target.offsetHeight + 120}px`;
+                            const observer = new ResizeObserver(() => {
+                                observer.disconnect();
+                                done({
+                                    foot: target.getBoundingClientRect().bottom,
+                                    column:
+                                        categories?.getBoundingClientRect()
+                                            .top ?? Number.NaN,
+                                });
+                            });
+                            observer.observe(target);
+                        });
+                    })
+            );
+            expect(grown.foot).toBeGreaterThan(leadFoot + 100);
+            expect(Math.abs(grown.column - grown.foot)).toBeLessThanOrEqual(2);
+            await lead.evaluate((element) => {
+                (element as HTMLElement).style.minHeight = '';
+            });
+            await frames(page);
+            expect(
+                Math.abs((await box(column)).y - leadFoot)
+            ).toBeLessThanOrEqual(2);
         } finally {
             await closeElectronApp(app);
         }
@@ -462,44 +501,36 @@ test.describe("Films as the old Aurora's", () => {
 
             // Elsewhere the round takes the theme's action colour, its arrow
             // the ink IPTVnator sets on it: at least 3:1 (white on dark's
-            // #78adff read 2.28:1).
-            for (const theme of ['dark', 'light']) {
-                const ratio = await first
-                    .locator('.grid-card-play')
-                    .evaluate((element, name) => {
-                        document.body.dataset['appTheme'] = name;
-                        document.body.classList.toggle(
-                            'dark-theme',
-                            name !== 'light'
+            // #78adff read 2.28:1). The light preset is no longer checked: the
+            // app never puts it (3R-THEME-CLAIR-BOUCLES-E2E-F2).
+            const ratio = await first
+                .locator('.grid-card-play')
+                .evaluate((element) => {
+                    document.body.dataset['appTheme'] = 'dark';
+                    document.body.classList.add('dark-theme');
+                    const s = getComputedStyle(element);
+                    const lum = (css: string) => {
+                        const [r, g, b] = (css.match(/[\d.]+/g) ?? []).map(
+                            (v) => {
+                                const c = Number(v) / 255;
+                                return c <= 0.03928
+                                    ? c / 12.92
+                                    : ((c + 0.055) / 1.055) ** 2.4;
+                            }
                         );
-                        document.body.classList.toggle(
-                            'light-theme',
-                            name === 'light'
-                        );
-                        const s = getComputedStyle(element);
-                        const lum = (css: string) => {
-                            const [r, g, b] = (css.match(/[\d.]+/g) ?? []).map(
-                                (v) => {
-                                    const c = Number(v) / 255;
-                                    return c <= 0.03928
-                                        ? c / 12.92
-                                        : ((c + 0.055) / 1.055) ** 2.4;
-                                }
-                            );
-                            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-                        };
-                        const [hi, lo] = [
-                            lum(s.color),
-                            lum(s.backgroundColor),
-                        ].sort((x, y) => y - x);
-                        return {
-                            image: s.backgroundImage,
-                            value: (hi + 0.05) / (lo + 0.05),
-                        };
-                    }, theme);
-                expect(ratio.image).toBe('none');
-                expect(ratio.value).toBeGreaterThanOrEqual(3);
-            }
+                        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                    };
+                    const [hi, lo] = [
+                        lum(s.color),
+                        lum(s.backgroundColor),
+                    ].sort((x, y) => y - x);
+                    return {
+                        image: s.backgroundImage,
+                        value: (hi + 0.05) / (lo + 0.05),
+                    };
+                });
+            expect(ratio.image).toBe('none');
+            expect(ratio.value).toBeGreaterThanOrEqual(3);
         } finally {
             await closeElectronApp(app);
         }
@@ -539,48 +570,42 @@ test.describe("Films as the old Aurora's", () => {
             const seen = grid.getByTestId('grid-card-seen').first();
             await expect(seen).toBeVisible({ timeout: 30_000 });
 
-            const white = 'rgb(255, 255, 255)';
             const ink = 'rgb(14, 14, 18)';
-            const lightGreen = 'rgb(21, 128, 61)';
             const darkGreen = 'rgb(74, 222, 128)';
             // Cream, Mocha, Night Owl and Black OLED left the stylesheet (4 b):
-            // Aurora is the only preset the app puts (C99 A).
-            for (const [theme, mode, green, letters] of [
-                ['light', 'light', lightGreen, white],
-                ['dark', 'dark', darkGreen, ink],
-                ['aurora', 'dark', 'rgb(56, 209, 138)', ink],
+            // Aurora is the only preset the app puts (C99 A); the light one is
+            // no longer checked (3R-THEME-CLAIR-BOUCLES-E2E-F2).
+            for (const [theme, green, letters] of [
+                ['dark', darkGreen, ink],
+                ['aurora', 'rgb(56, 209, 138)', ink],
             ] as const) {
-                const look = await seen.evaluate(
-                    (element, [name, dark]) => {
-                        document.body.dataset['appTheme'] = name;
-                        document.body.classList.toggle('dark-theme', dark);
-                        document.body.classList.toggle('light-theme', !dark);
-                        const s = getComputedStyle(element);
-                        const icon = element.querySelector('mat-icon');
-                        const lum = (css: string) => {
-                            const [r, g, b] = (css.match(/[\d.]+/g) ?? []).map(
-                                (v) => {
-                                    const c = Number(v) / 255;
-                                    return c <= 0.03928
-                                        ? c / 12.92
-                                        : ((c + 0.055) / 1.055) ** 2.4;
-                                }
-                            );
-                            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-                        };
-                        const [hi, lo] = [
-                            lum(s.color),
-                            lum(s.backgroundColor),
-                        ].sort((x, y) => y - x);
-                        return {
-                            background: s.backgroundColor,
-                            letters: s.color,
-                            tick: icon ? getComputedStyle(icon).color : '',
-                            ratio: (hi + 0.05) / (lo + 0.05),
-                        };
-                    },
-                    [theme, mode === 'dark'] as const
-                );
+                const look = await seen.evaluate((element, name) => {
+                    document.body.dataset['appTheme'] = name;
+                    document.body.classList.add('dark-theme');
+                    const s = getComputedStyle(element);
+                    const icon = element.querySelector('mat-icon');
+                    const lum = (css: string) => {
+                        const [r, g, b] = (css.match(/[\d.]+/g) ?? []).map(
+                            (v) => {
+                                const c = Number(v) / 255;
+                                return c <= 0.03928
+                                    ? c / 12.92
+                                    : ((c + 0.055) / 1.055) ** 2.4;
+                            }
+                        );
+                        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                    };
+                    const [hi, lo] = [
+                        lum(s.color),
+                        lum(s.backgroundColor),
+                    ].sort((x, y) => y - x);
+                    return {
+                        background: s.backgroundColor,
+                        letters: s.color,
+                        tick: icon ? getComputedStyle(icon).color : '',
+                        ratio: (hi + 0.05) / (lo + 0.05),
+                    };
+                }, theme);
                 expect(look, theme).toMatchObject({
                     background: green,
                     letters,

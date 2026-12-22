@@ -2,24 +2,57 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     inject,
     input,
+    signal,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AppStartupRecoveryComponent } from './app-startup-recovery.component';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, NavigationError, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { TranslatePipe } from '@ngx-translate/core';
-import { filter, map } from 'rxjs';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { filter, map, tap } from 'rxjs';
 import {
     PlaylistActions,
     selectPlaylistsLoadFailed,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
-import { SERVER_SIGN_IN_PATH } from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import {
+    isTouchPhoneAnyWay,
+    readStartupBar,
+} from '@iptvnator/workspace/shell/util';
 
-/** The first route also waits for settings and XMLTV source reconciliation. */
+/** Between two names of the bar: two em spaces, where the line may break. */
+const GAP = '\u2003\u2003';
+
+/** What a phone waits before the way out: index.html's own delay (C594 A). */
+const LATE_AFTER_MS = 15_000;
+
+/**
+ * The first screen of the launch, until the first route and the accounts are
+ * there. 3R-DEMARRAGE-ET-SECOURS-TROP-DE-VIDE-F5
+ * (C588 B, C589 B; Hugo, 19 Dec 2026 at 20:20: « 57B , 58B », « il y a trop
+ * de vide » in the text alone on the left): the Accueil is drawn in grey, his
+ * own bar's screens at its top, and a small bar at the bottom says what the
+ * launch waits for, each step turning until it is there — the accounts read,
+ * then the settings with the guide's sources (`settingsReadyResolver` runs
+ * `loadSettings`, which reconciles them). When the accounts cannot be read,
+ * the same drawing stands still and dark behind a box with the ways out.
+ *
+ * 3R-DEMARRAGE-MORCEAU-PERDU-SANS-FIN-F5: the same box when the first page
+ * cannot open (`lost`) — its code is a file of its own, which the PC serves to
+ * a phone —, and, on a phone, a way out under the steps once the wait is long
+ * (`late`): a file never answered raises no error. Both used to turn for ever.
+ *
+ * Still light: no Material, no icon registry, one image the loading screen
+ * already shows. The grey blocks are written in the template, never made by a
+ * loop, and the bar's names are three texts: Angular inserts the whole screen
+ * at once, so drawing it adds next to nothing to the changes the launch
+ * counts (`renderer.domMutationsToFirstCard`).
+ */
 @Component({
     selector: 'app-startup-status',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,109 +60,129 @@ import { SERVER_SIGN_IN_PATH } from '@iptvnator/services';
     template: `
         @if (!complete()) {
             <section
-                [attr.role]="failed() ? 'alert' : 'status'"
+                [attr.role]="stopped() ? 'alert' : 'status'"
                 aria-live="polite"
             >
-                <svg
-                    class="startup-watermark"
-                    viewBox="0 0 256 256"
+                <div
+                    class="startup-outline"
+                    [class.startup-home]="opensHome"
                     aria-hidden="true"
-                    focusable="false"
                 >
-                    <g fill="none" stroke="currentColor" stroke-width="5">
-                        <rect x="46" y="53" width="166" height="115" rx="2" />
-                        <path d="M128 168v32M67 200h122" />
-                        <path
-                            d="M94 101Q129 72 165 101M101 109Q129 85 158 109M108 117Q129 99 151 117"
-                        />
-                    </g>
-                    <path
-                        d="M119 126Q129 120 139 126L129 138Z"
-                        fill="currentColor"
-                    />
-                </svg>
-                @if (!failed()) {
-                    <div class="startup-spinner" aria-hidden="true">
-                        <div class="startup-spinner__container">
-                            <div class="startup-spinner__layer">
-                                <div
-                                    class="startup-spinner__clipper startup-spinner__clipper--left"
-                                >
-                                    <svg
-                                        viewBox="0 0 25.2 25.2"
-                                        focusable="false"
-                                    >
-                                        <circle r="11" cx="50%" cy="50%" />
-                                    </svg>
-                                </div>
-                                <div class="startup-spinner__gap">
-                                    <svg
-                                        viewBox="0 0 25.2 25.2"
-                                        focusable="false"
-                                    >
-                                        <circle r="11" cx="50%" cy="50%" />
-                                    </svg>
-                                </div>
-                                <div
-                                    class="startup-spinner__clipper startup-spinner__clipper--right"
-                                >
-                                    <svg
-                                        viewBox="0 0 25.2 25.2"
-                                        focusable="false"
-                                    >
-                                        <circle r="11" cx="50%" cy="50%" />
-                                    </svg>
-                                </div>
+                    <div class="startup-top">
+                        <span class="startup-brand"
+                            ><img
+                                src="./assets/icons/icon-64.png"
+                                alt=""
+                            />Aurora</span
+                        >
+                        <span class="startup-tabs"
+                            >{{ tabs().before }}<b>{{ tabs().open }}</b
+                            >{{ tabs().after }}</span
+                        >
+                    </div>
+                    <div class="startup-hero"><i></i><i></i><i></i><i></i></div>
+                    <i></i>
+                    <div><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                    <i></i>
+                    <div><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                    <i></i>
+                    <div><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                    <i></i>
+                    <div><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                </div>
+                @if (!stopped()) {
+                    <div class="startup-box">
+                        <h1>{{ 'STARTUP.PREPARING' | translate }}</h1>
+                        <ul class="startup-steps">
+                            <li [class.startup-done]="sourcesReady()">
+                                {{ 'STARTUP.STEP_SOURCES' | translate }}
+                            </li>
+                            <li [class.startup-done]="routeReady()">
+                                {{ 'STARTUP.STEP_SETTINGS' | translate }}
+                            </li>
+                        </ul>
+                        @if (late()) {
+                            <p>
+                                {{ 'STARTUP.LATE' | translate }}
+                                {{ 'STARTUP.LOST_NETWORK' | translate }}
+                            </p>
+                            <ng-container [ngTemplateOutlet]="reloadButton" />
+                        }
+                    </div>
+                } @else {
+                    <div class="startup-box startup-failed">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path
+                                d="M12 4 2.8 20h18.4L12 4ZM12 10v4.5M12 17.3v.01"
+                            />
+                        </svg>
+                        @if (lost()) {
+                            <h1>{{ 'STARTUP.LOST' | translate }}</h1>
+                            <p>{{ lostHint | translate }}</p>
+                            <div class="startup-buttons">
+                                <ng-container
+                                    [ngTemplateOutlet]="reloadButton"
+                                />
                             </div>
-                        </div>
+                        } @else {
+                            <h1>{{ 'STARTUP.FAILED' | translate }}</h1>
+                            <p>{{ 'STARTUP.FAILED_DETAIL' | translate }}</p>
+                            <div class="startup-buttons">
+                                <!--
+                                    Material's button loads with the failure
+                                    branch so the first screen does not carry
+                                    the button chunk. A native button retries
+                                    while the chunk downloads and stays when
+                                    the load fails.
+                                -->
+                                @defer (on immediate) {
+                                    <app-startup-recovery />
+                                } @placeholder {
+                                    <ng-container
+                                        [ngTemplateOutlet]="nativeRetry"
+                                    />
+                                } @error {
+                                    <ng-container
+                                        [ngTemplateOutlet]="nativeRetry"
+                                    />
+                                }
+                            </div>
+                        }
+                        <ng-template #nativeRetry>
+                            <button
+                                class="startup-button startup-primary"
+                                type="button"
+                                (click)="retry()"
+                            >
+                                {{ 'RETRY' | translate }}
+                            </button>
+                            <button
+                                type="button"
+                                class="startup-button"
+                                data-test-id="startup-open-settings"
+                                [attr.aria-label]="
+                                    'WORKSPACE.SHELL.OPEN_SETTINGS' | translate
+                                "
+                                (click)="openSettings()"
+                            >
+                                {{
+                                    'WORKSPACE.SHELL.RAIL_SETTINGS' | translate
+                                }}
+                            </button>
+                        </ng-template>
                     </div>
                 }
-                <h1>
-                    {{
-                        (failed() ? 'STARTUP.FAILED' : 'STARTUP.PREPARING')
-                            | translate
-                    }}
-                </h1>
-                <p>
-                    {{
-                        (failed()
-                            ? 'STARTUP.FAILED_DETAIL'
-                            : 'STARTUP.PREPARING_DETAIL'
-                        ) | translate
-                    }}
-                </p>
-                @if (failed()) {
-                    <!--
-                        Material's button loads with the failure branch so the
-                        first screen does not carry the button chunk. A native
-                        button retries while the chunk downloads and stays when
-                        the load fails.
-                    -->
-                    @defer (on immediate) {
-                        <app-startup-recovery />
-                    } @placeholder {
-                        <ng-container [ngTemplateOutlet]="nativeRetry" />
-                    } @error {
-                        <ng-container [ngTemplateOutlet]="nativeRetry" />
-                    }
-                    <ng-template #nativeRetry>
-                        <button
-                            class="startup-button"
-                            type="button"
-                            (click)="retry()"
-                        >
-                            {{ 'RETRY' | translate }}
-                        </button>
-                        <button
-                            type="button"
-                            class="startup-button startup-secondary"
-                            data-test-id="startup-open-settings"
-                            (click)="openSettings()"
-                        >
-                            {{ 'WORKSPACE.SHELL.OPEN_SETTINGS' | translate }}
-                        </button>
-                    </ng-template>
-                }
+                <!-- No chunk of its own: what is missing may be one. -->
+                <ng-template #reloadButton>
+                    <button
+                        class="startup-button startup-primary"
+                        type="button"
+                        data-test-id="startup-reload"
+                        (click)="reload()"
+                    >
+                        {{ 'RETRY' | translate }}
+                    </button>
+                </ng-template>
             </section>
         }
     `,
@@ -138,14 +191,96 @@ import { SERVER_SIGN_IN_PATH } from '@iptvnator/services';
 export class AppStartupStatusComponent {
     private readonly store = inject(Store);
     readonly routeReady = input(false);
-    private readonly sourcesReady = this.store.selectSignal(
-        selectPlaylistsLoadingFlag
-    );
+    readonly sourcesReady = this.store.selectSignal(selectPlaylistsLoadingFlag);
     readonly failed = this.store.selectSignal(selectPlaylistsLoadFailed);
     private readonly router = inject(Router);
+    private readonly document = inject(DOCUMENT);
+    private readonly location = inject(Location);
+    private readonly navigationFailed = toSignal(
+        this.router.events.pipe(
+            filter((event) => event instanceof NavigationError),
+            // The router has already put the address back, « / » at the launch:
+            // a new start, ours or the browser's, opens the page asked for.
+            tap(({ url }) => {
+                if (!this.routeReady()) this.location.replaceState(url);
+            }),
+            map(() => true)
+        ),
+        { initialValue: false }
+    );
+    /**
+     * The first page could not open: nothing will open it but a new start.
+     * Before the accounts' own failure, whose « Réessayer » reads them again
+     * and would leave this page missing.
+     */
+    readonly lost = computed(
+        () => this.navigationFailed() && !this.routeReady()
+    );
+    /** The launch stands still: the box and its ways out, no step turning. */
+    readonly stopped = computed(() => this.lost() || this.failed());
+    /** The desktop app has its files on its own disk; a browser, from the PC. */
+    readonly lostHint = inject(RuntimeCapabilitiesService).isElectron
+        ? 'STARTUP.LOST_PC'
+        : 'STARTUP.LOST_NETWORK';
+    /** A phone only, as index.html's own message (C594 A). */
+    readonly late = signal(false);
+
+    constructor() {
+        if (!isTouchPhoneAnyWay()) return;
+        const timer = setTimeout(() => this.late.set(true), LATE_AFTER_MS);
+        inject(DestroyRef).onDestroy(() => clearTimeout(timer));
+    }
+
     openSettings(): void {
         void this.router.navigateByUrl('/workspace/settings');
     }
+
+    /** The bar as it was last time: the settings are only being read now. */
+    private readonly bar = readStartupBar();
+    private readonly path = this.location.path().split(/[?#]/)[0];
+    /**
+     * Whether « Accueil » is what comes next: its address, or none and the
+     * app opens there. Elsewhere (a page reloaded, the last view restored, no
+     * Accueil) the drawing has no showcase and no screen lit in its bar.
+     */
+    readonly opensHome = /^(\/workspace)?\/?$/.test(this.path)
+        ? this.bar.opensHome
+        : this.path === '/workspace/dashboard';
+    private readonly labels = toSignal(
+        inject(TranslateService)
+            .stream(this.bar.tabs.map(labelKey))
+            .pipe(
+                map((texts: Record<string, string>) =>
+                    // A name never breaks: the bar hides whole names only.
+                    this.bar.tabs.map((tab) =>
+                        texts[labelKey(tab)].replace(/ /g, '\u00a0')
+                    )
+                )
+            ),
+        { initialValue: [] as string[] }
+    );
+    /** The bar's names in three texts: those before the open one, it, after. */
+    readonly tabs = computed(() => {
+        const labels = this.labels();
+        const open =
+            this.opensHome && !this.stopped()
+                ? this.bar.tabs.indexOf('home')
+                : -1;
+        return {
+            before: labels
+                .slice(0, open < 0 ? labels.length : open)
+                .map((label) => label + GAP)
+                .join(''),
+            open: labels[open] ?? '',
+            after:
+                open < 0
+                    ? ''
+                    : labels
+                          .slice(open + 1)
+                          .map((label) => GAP + label)
+                          .join(''),
+        };
+    });
     private readonly url = toSignal(
         this.router.events.pipe(
             filter((event) => event instanceof NavigationEnd),
@@ -154,12 +289,11 @@ export class AppStartupStatusComponent {
         { initialValue: this.router.url }
     );
     /**
-     * Sign-in and all settings remain reachable while the source inventory
+     * All settings remain reachable while the source inventory
      * is pending or failed, so recovery never depends on a provider download.
      */
     private readonly onRecoveryPage = computed(
         () =>
-            this.url().startsWith(SERVER_SIGN_IN_PATH) ||
             this.url().split(/[?#]/)[0] === '/workspace/settings' ||
             this.url().startsWith('/workspace/settings/')
     );
@@ -171,4 +305,17 @@ export class AppStartupStatusComponent {
     retry(): void {
         this.store.dispatch(PlaylistActions.loadPlaylists());
     }
+
+    /**
+     * A new start: a browser may keep a module's failed load for the page's
+     * whole life, so asking the router again could fail without a request.
+     */
+    reload(): void {
+        this.document.defaultView?.location.reload();
+    }
+}
+
+/** The bar's own name of a screen (`workspace-bar-tabs.ts`). */
+function labelKey(tab: string): string {
+    return `WORKSPACE.SHELL.BAR.${tab.toUpperCase()}`;
 }

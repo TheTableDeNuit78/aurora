@@ -59,7 +59,6 @@ describe("HostedAudioRelay's probe (C510 B: the phone asks the PC's probe)", () 
             referer: null,
             origin: null,
             detectEmptyBody: true,
-            waitMs: 25_000,
         });
         expect(answer).toEqual({
             id: 3,
@@ -160,7 +159,7 @@ describe("HostedAudioRelay's probe (C510 B: the phone asks the PC's probe)", () 
         expect(parseHostedAudioRelayRequest(value)).toBeNull();
     });
 
-    it('keeps « detectEmptyBody » for true only, a wait that is a number, and text headers', () => {
+    it('keeps « detectEmptyBody » for true only, text headers, and nothing it does not know', () => {
         expect(
             parseHostedAudioRelayRequest({
                 id: 6,
@@ -169,7 +168,7 @@ describe("HostedAudioRelay's probe (C510 B: the phone asks the PC's probe)", () 
                     url: FILM,
                     method: 'GET',
                     detectEmptyBody: 'true',
-                    waitMs: Number.NaN,
+                    waitMs: 25_000,
                     referer: 42,
                     origin: 'http://panel.example',
                     probeId: 'never-the-phone-s',

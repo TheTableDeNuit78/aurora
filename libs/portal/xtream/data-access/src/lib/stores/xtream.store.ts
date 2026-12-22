@@ -23,7 +23,6 @@ import {
     withContent,
     withEpg,
     withHiddenTitles,
-    withMutedTitles,
     withPlaybackPositions,
     withPlayer,
     withPortal,
@@ -56,7 +55,6 @@ export const XtreamStore = signalStore(
     withPortal(),
     withContent(),
     withPlaybackPositions(),
-    withMutedTitles(),
     withHiddenTitles(),
     // « Masquer les vus » left (29 Nov); its saved choices go at start (C348 a).
     withRetiredHideWatchedKeys(),
@@ -493,6 +491,3 @@ export const XtreamStore = signalStore(
         },
     }))
 );
-
-// Type alias for the store
-export type XtreamStoreType = InstanceType<typeof XtreamStore>;

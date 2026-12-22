@@ -4,6 +4,7 @@ import {
     Component,
     computed,
     inject,
+    input,
     output,
     signal,
 } from '@angular/core';
@@ -11,7 +12,10 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { MatIcon } from '@angular/material/icon';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { PlaylistActions } from '@iptvnator/m3u-state';
+import {
+    PlaylistActions,
+    StalkerPortalsShownService,
+} from '@iptvnator/m3u-state';
 import {
     announceContentLanguageChange,
     SettingsStore,
@@ -26,6 +30,8 @@ import { createWelcomeXtreamChecks } from './welcome-xtream-checks';
  * The welcome without any account (3B-BIENVENUE-MAQUETTE, « La vérification
  * qui parle »): an Xtream account or an M3U list, checked while typed, added
  * from here. The Stalker portal and a file on this PC open the add dialog.
+ * `inDialog`: the same screen in the « Ajouter un compte » box of Comptes
+ * (3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5), which brings the title and the margins.
  */
 @Component({
     selector: 'app-welcome-account',
@@ -45,6 +51,7 @@ import { createWelcomeXtreamChecks } from './welcome-xtream-checks';
     ],
     host: {
         class: 'welcome-account',
+        '[class.welcome-account--dialog]': 'inDialog()',
         'data-test-id': 'welcome-account',
     },
 })
@@ -53,8 +60,13 @@ export class WelcomeAccountComponent {
     private readonly settings = inject(SettingsStore);
     private readonly translate = inject(TranslateService);
 
+    readonly inDialog = input(false);
     /** `file` and `stalker`: the add dialog takes over. */
     readonly addPlaylistClicked = output<PlaylistType>();
+    /** The account or the list is sent to the store: the box closes on it. */
+    readonly accountAdded = output<void>();
+    /** « Portails Stalker » (C546 D): the Stalker link, only when shown. */
+    readonly stalkerShown = inject(StalkerPortalsShownService).shown;
 
     readonly kind = signal<WelcomeKind>('xtream');
     readonly xtream = createWelcomeXtreamChecks((ms) =>
@@ -63,7 +75,7 @@ export class WelcomeAccountComponent {
             this.translate.currentLang || this.translate.defaultLang || 'fr'
         )
     );
-    readonly m3u = createWelcomeM3uChecks();
+    readonly m3u = createWelcomeM3uChecks(() => this.accountAdded.emit());
     readonly showBackup = signal(false);
     readonly frenchOnly = computed(
         () => this.settings.showFrenchContentOnly?.() !== false
@@ -99,10 +111,11 @@ export class WelcomeAccountComponent {
     /** C353 a: once written, the account opens the Accueil (not Films). */
     connectXtream(): void {
         const playlist = this.xtream.take();
-        if (playlist)
-            this.store.dispatch(
-                PlaylistActions.addPlaylist({ playlist, landing: 'dashboard' })
-            );
+        if (!playlist) return;
+        this.store.dispatch(
+            PlaylistActions.addPlaylist({ playlist, landing: 'dashboard' })
+        );
+        this.accountAdded.emit();
     }
 
     /** The get.php address of an Xtream account, added as one. */

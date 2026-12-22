@@ -35,7 +35,7 @@ import {
 
 // ---------------------------------------------------------------------------
 // A skeleton must hold the place of what it precedes: the same header
-// heights, the same first-row position and the same rail heights, so content
+// heights, the same place for the groups and the same rail heights, so content
 // arrives without moving anything. Each loading state is kept on screen by
 // holding the IPC channel that answers it, measured, then released and
 // compared with what replaced it. The M3U skeleton swaps the whole channel
@@ -52,19 +52,7 @@ const recentlyAddedChannel = 'DB_GET_GLOBAL_RECENTLY_ADDED';
 const maxDashboardShiftScore = 0.01;
 
 const loadingState = 'app-channel-list-loading-state';
-const firstSkeletonRow = `${loadingState} app-channel-list-item-skeleton`;
-const firstChannelRow = 'app-channel-list-item';
-
-// No layout shift once the skeleton gave way, the shifts named when one
-// happened (3R-E2E-TROIS-INSTABLES-A-6-F4: at 6 workers, 13 Dec 2026, the
-// score alone said 0.0885 and nothing of the node that moved).
-async function expectNoLayoutShift(page: Page, view: string): Promise<void> {
-    const report = await readLayoutShifts(page);
-    expect(
-        report.score,
-        `${view}: layout shifts ${JSON.stringify(report.shifts)}`
-    ).toBe(0);
-}
+const tilesPage = 'app-m3u-live-tiles';
 
 // From the Sources page: the Home page has no « Recently used sources » rail
 // any more (Hugo, 17 Nov 2026 at 21:13).
@@ -76,7 +64,7 @@ async function openM3uFromSources(page: Page): Promise<void> {
 }
 
 test.describe('Skeleton geometry', () => {
-    test('M3U channel list skeletons put the headers and the first row where the list lands', async ({
+    test('M3U skeletons put the headers and the groups where the loaded page has them', async ({
         dataDir,
     }) => {
         test.setTimeout(120_000);
@@ -90,26 +78,27 @@ test.describe('Skeleton geometry', () => {
             await importM3uPlaylistFromNativeDialog(app, m3uFixturePath);
             await openSources(page);
 
-            // All channels, the default view.
+            // All channels, the default view: Direct's page, whose header
+            // stands from the first render. Its toolbar comes with the
+            // channels, above the tiles, as on an account's Direct: the
+            // tiles' own place is not compared.
             let hold = await holdIpcChannel(app, playlistChannel);
             await openM3uFromSources(page);
             await hold.waitUntilHeld();
             await expect(
-                page.locator(`${loadingState} .channels-loading-header`)
+                page.locator(`${tilesPage} .grid-skeleton-card`).first()
             ).toBeVisible();
+            await expect(page.locator(loadingState)).toHaveCount(0);
             const allSkeleton = await measureBoxes(page, {
-                header: `${loadingState} .channels-loading-header`,
-                divider: `${loadingState} .channels-loading-divider`,
-                row: firstSkeletonRow,
+                header: `${tilesPage} .live-page-header`,
             });
-            await observeLayoutShifts(page);
             await hold.release();
-            await expect(page.locator(firstChannelRow).first()).toBeVisible();
+            await expect(
+                page.locator(`${tilesPage} mat-card.grid-card--tile`).first()
+            ).toBeVisible();
             await waitForContentQuiet(page);
             const all = await measureBoxes(page, {
-                header: '.all-channels-header',
-                divider: '.all-channels-divider',
-                row: firstChannelRow,
+                header: `${tilesPage} .live-page-header`,
             });
             const allEvidence = { skeleton: allSkeleton, loaded: all };
             expectSameEdge(
@@ -124,47 +113,34 @@ test.describe('Skeleton geometry', () => {
                 allSkeleton.header.height,
                 allEvidence
             );
-            expectSameEdge(
-                'All channels divider',
-                all.divider.bottom,
-                allSkeleton.divider.bottom,
-                allEvidence
-            );
-            expectSameEdge(
-                'All channels first row',
-                all.row.top,
-                allSkeleton.row.top,
-                allEvidence
-            );
-            await expectNoLayoutShift(page, 'All channels');
 
             // Groups: entering the section again from the dashboard reloads
             // the playlist, so the skeleton shows once more.
             await openWorkspaceSection(page, 'Groups');
-            await expect(page.locator('.groups-content-header')).toBeVisible();
+            await expect(page.locator('.group-nav-item').first()).toBeVisible();
             await goToDashboard(page);
             hold = await holdIpcChannel(app, playlistChannel);
             await page.goBack();
             await hold.waitUntilHeld();
             await expect(
-                page.locator(`${loadingState} .groups-loading-content__header`)
+                page.locator(`${loadingState} .groups-loading-nav__header`)
             ).toBeVisible();
             const groupsSkeleton = await measureBoxes(page, {
                 navHeader: `${loadingState} .groups-loading-nav__header`,
                 // The second item: the selected first one is lifted by 1px.
                 navItem: `${loadingState} .groups-loading-nav__item:nth-child(2)`,
-                header: `${loadingState} .groups-loading-content__header`,
-                row: firstSkeletonRow,
+                // The group's channels are tiles, as above.
+                header: `${tilesPage} .live-page-header`,
             });
-            await observeLayoutShifts(page);
             await hold.release();
-            await expect(page.locator(firstChannelRow).first()).toBeVisible();
+            await expect(
+                page.locator(`${tilesPage} mat-card.grid-card--tile`).first()
+            ).toBeVisible();
             await waitForContentQuiet(page);
             const groups = await measureBoxes(page, {
                 navHeader: '.groups-nav-header',
                 navItem: '.group-nav-item:nth-child(2)',
-                header: '.groups-content-header',
-                row: firstChannelRow,
+                header: `${tilesPage} .live-page-header`,
             });
             const groupsEvidence = { skeleton: groupsSkeleton, loaded: groups };
             expectSameEdge(
@@ -197,13 +173,6 @@ test.describe('Skeleton geometry', () => {
                 groupsSkeleton.header.height,
                 groupsEvidence
             );
-            expectSameEdge(
-                'Group first row',
-                groups.row.top,
-                groupsSkeleton.row.top,
-                groupsEvidence
-            );
-            await expectNoLayoutShift(page, 'Groups');
         } finally {
             await closeElectronApp(app);
         }

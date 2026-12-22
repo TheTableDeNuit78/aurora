@@ -408,7 +408,11 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await expect(titre).not.toBeEmpty();
         expect((await boite(titre)).y).toBeGreaterThanOrEqual(52);
 
-        // Les boutons des commandes à 44 px, la lecture à 64 px.
+        // Les boutons des commandes à 44 px, la lecture à 64 px. Les commandes
+        // arrivent après l'en-tête du lecteur (`@defer` de web-player-view) :
+        // attendues d'abord, sinon la liste se lit vide sous la charge.
+        const lecture = page.locator('.player-controls__play').first();
+        await expect(lecture).toBeVisible();
         const tailles = await page
             .locator('.player-controls__bar button[mat-icon-button]')
             .evaluateAll((boutons) =>
@@ -419,7 +423,6 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
             );
         expect(tailles.length).toBeGreaterThan(0);
         expect(new Set(tailles)).toEqual(new Set(['44px × 44px']));
-        const lecture = page.locator('.player-controls__play').first();
         await expect(lecture).toHaveCSS('width', '64px');
         await expect(lecture).toHaveCSS('height', '64px');
 

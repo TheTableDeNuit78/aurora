@@ -4,11 +4,17 @@ import { openSourceEditor, sourceRowByTitle } from './sources-pwa.helpers';
 import { postWithRetry, setInputValue } from './e2e-helpers';
 import { expect, test } from './fixtures';
 import {
+    expectStalkerPortalAdded,
+    openAddPlaylistWithStalker,
+    STALKER_METHOD,
+} from './stalker-portals.helpers';
+import {
     expectActiveSource,
     openAddPlaylist,
     openBarMore,
     openBarTab,
 } from './workspace-bar.helpers';
+import { m3uChannel } from './m3u-channels.helpers';
 
 const WEB_BACKEND_PORT = process.env['WEB_BACKEND_PORT'] ?? '3333';
 const WEB_BACKEND_URL = `http://localhost:${WEB_BACKEND_PORT}`;
@@ -103,11 +109,9 @@ async function addM3uPlaylist(page: Page): Promise<void> {
 }
 
 async function addStalkerPortal(page: Page): Promise<void> {
-    await openAddPlaylist(page);
-    const dialog = page.locator('mat-dialog-container');
-    await expect(dialog).toBeVisible();
-    // v0.22 redesign: tabs were replaced with a flat 5-card radio picker.
-    await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+    // « Stalker portals » switched on first when the dialog lacks it (C546 D).
+    const dialog = await openAddPlaylistWithStalker(page);
+    await dialog.getByRole('radio', { name: STALKER_METHOD }).click();
 
     await setInputValue(dialog.locator('input#title'), 'Self-hosted Stalker');
     await setInputValue(dialog.locator('input#portalUrl'), STALKER_PORTAL_URL);
@@ -119,7 +123,7 @@ async function addStalkerPortal(page: Page): Promise<void> {
     });
     await expect(addButton).toBeEnabled({ timeout: 10_000 });
     await addButton.click();
-    await expect(dialog).toBeHidden();
+    await expectStalkerPortalAdded(dialog);
     await page.waitForURL(/stalker.*vod/);
 }
 
@@ -281,7 +285,9 @@ test('@self-hosted keeps the original library with a legacy proxy lacking discov
     await page.reload();
     await page.goto('/workspace/sources');
     await expect(sourceRowByTitle(page, 'Self-hosted M3U')).toBeVisible();
-    await expect(page.getByTestId('source-sync-status')).toHaveCount(0);
+    await expect(
+        page.locator('[data-test-id="source-sync-status"]')
+    ).toHaveCount(0);
     expect(
         await page.evaluate(() =>
             localStorage.getItem('iptvnator:source-server')
@@ -353,9 +359,9 @@ test('@self-hosted Xtream portal loads through web-backend proxy', async ({
     const more = page.locator('#rail-more-panel');
     await expect(more).toBeVisible();
     for (const name of ['Recently added', 'Advanced search']) {
-        await expect(
-            more.getByRole('link', { name, exact: true })
-        ).toHaveCount(0);
+        await expect(more.getByRole('link', { name, exact: true })).toHaveCount(
+            0
+        );
     }
     await page.keyboard.press('Escape');
     await expect(more).toBeHidden();
@@ -385,9 +391,13 @@ test('@self-hosted M3U URL loads through web-backend proxy', async ({
 
     await addM3uPlaylist(page);
 
-    await expectActiveSource(page, { detail: '4 channels' }, { timeout: 15_000 });
-    await expect(page.getByText('1. Channel 1')).toBeVisible();
-    await expect(page.getByText('4. HappyKids TV')).toBeVisible();
+    await expectActiveSource(
+        page,
+        { detail: '4 channels' },
+        { timeout: 15_000 }
+    );
+    await expect(m3uChannel(page, 'Channel 1')).toBeVisible();
+    await expect(m3uChannel(page, 'HappyKids TV')).toBeVisible();
     expectRequestsUseTargetId(parseRequests, '/parse');
 });
 
@@ -615,7 +625,7 @@ test('@self-hosted M3U User-Agent reaches the provider on import and refresh', a
             .getByRole('button', { name: 'Add playlist', exact: true })
             .click();
         await page.waitForURL(/playlists.*all/);
-        await expect(page.getByText('1. Initial UA Channel')).toBeVisible();
+        await expect(m3uChannel(page, 'Initial UA Channel')).toBeVisible();
         const catalogUrl = page.url();
         await page.reload();
         await page.goto('/workspace/sources');
@@ -643,7 +653,7 @@ test('@self-hosted M3U User-Agent reaches the provider on import and refresh', a
             })
             .toBe(true);
         await page.goto(catalogUrl);
-        await expect(page.getByText('1. Refreshed UA Channel')).toBeVisible();
+        await expect(m3uChannel(page, 'Refreshed UA Channel')).toBeVisible();
         expect(received.slice(1)).toEqual([userAgent, userAgent]);
     } finally {
         await new Promise<void>((resolve, reject) =>

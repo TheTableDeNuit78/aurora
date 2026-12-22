@@ -7,15 +7,15 @@ import {
     PORTAL_CONNECTIVITY_GUARD,
     store,
 } from '../services/store.service';
-import { httpServer } from '../server/http-server';
 import { setHostConnectivityGuardEnabled } from '../util/host-connectivity-guard';
 import { setFrenchContentOnlySetting } from '../services/french-content-only-setting';
 import { forgetRetiredStoreKeys } from '../services/retired-store-keys';
 
 export default class SettingsEvents {
     static bootstrapSettingsEvents(): Electron.IpcMain {
-        // The embedded MPV player's keys (C318 c) and the outside MPV/VLC's
-        // (3R-LECTEURS-P18F-2-3): nothing reads them now.
+        // The embedded MPV player's keys (C318 c), the outside MPV/VLC's
+        // (3R-LECTEURS-P18F-2-3) and the remote control's
+        // (3R-TELECOMMANDE-SUPPRIMER-F5): nothing reads them now.
         forgetRetiredStoreKeys(store);
         setHostConnectivityGuardEnabled(
             store.get(PORTAL_CONNECTIVITY_GUARD, true) !== false
@@ -58,25 +58,6 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
 
     // No `updateChannel`: Aurora has no updater (Hugo #434, 16 Nov 2026),
     // and its channel left with it (3R-CODE-MORT-MAJ-DEBRANCHEES-F1).
-
-    // Handle remote control settings
-    if (
-        arg.remoteControl !== undefined ||
-        arg.remoteControlPort !== undefined
-    ) {
-        const enabled = arg.remoteControl ?? store.get('remoteControl', false);
-        const port =
-            arg.remoteControlPort ?? store.get('remoteControlPort', 8765);
-
-        // Save to store
-        if (arg.remoteControl !== undefined) {
-            store.set('remoteControl', enabled);
-        }
-        if (arg.remoteControlPort !== undefined) {
-            store.set('remoteControlPort', port);
-        }
-
-        // Update HTTP server
-        return httpServer.updateSettings(enabled, port);
-    }
+    // The remote control left the app (3R-TELECOMMANDE-SUPPRIMER-F5): its
+    // switch and port an older renderer may still send are stored nowhere.
 });

@@ -11,7 +11,8 @@ import { MOCK_SERVER } from './xtream-series-playback.fixture';
  *
  * Sous « Tout », la colonne dit combien de catégories « N'afficher que le
  * français » cache — ni cachées ni montrées à la main — et la puce ouvre
- * « Catégories à afficher » ; là, « Tout » dit combien restent cachées. Un
+ * « Catégories à afficher » ; là, « Tout » dit combien restent cachées, dans
+ * le dialogue (4-3-TOAST-SUR-ENREGISTRER-F1 : plus de toast sur son pied). Un
  * navigateur servi par le PC (`#c=` comme son QR) lit les listes du PC ; le
  * téléphone et le grand écran ont chacun leur dessin. Le PC (Electron) lit sa
  * base : ses essais jest (context-foreign-hidden-chip.component.spec.ts).
@@ -215,7 +216,7 @@ test.describe('4-3 « ⊘ N in another language » sous « Tout » @self-hosted'
         'One shared server database; touch emulation targets Chromium'
     );
 
-    test('au téléphone : la puce, « Catégories à afficher », le toast de « Tout », puis la puce suit le PC', async ({
+    test('au téléphone : la puce, « Catégories à afficher », la phrase de « Tout » dans le dialogue, puis la puce suit le PC', async ({
         browser,
         request,
     }) => {
@@ -244,13 +245,30 @@ test.describe('4-3 « ⊘ N in another language » sous « Tout » @self-hosted'
             await capture(page, 'TELEPHONE');
 
             const dialogue = await gestionParLaPuce(page, true);
-            // « All » coche Comédie ; DE et EN restent décochées : il le dit.
+            // « All » coche Comédie ; DE et EN restent décochées : il le dit,
+            // dans le dialogue, sous « Tout » (4-3-TOAST-SUR-ENREGISTRER-F1 :
+            // un toast se posait 7 s sur « Enregistrer »).
             await dialogue.locator('.bulk-action').first().tap();
-            await expect(page.locator('mat-snack-bar-container')).toContainText(
-                '2 categories stay hidden',
-                { timeout: 10_000 }
+            await expect(
+                dialogue.locator('.category-foreign-note')
+            ).toContainText('2 categories stay hidden', { timeout: 10_000 });
+            await expect(page.locator('mat-snack-bar-container')).toHaveCount(
+                0
             );
-            await capture(page, 'TOAST');
+            // Rien ne couvre « Enregistrer » : son centre est à lui.
+            const enregistrer = dialogue.locator('button[mat-flat-button]');
+            await expect(enregistrer).toHaveText('Save');
+            expect(
+                await enregistrer.evaluate((bouton) => {
+                    const r = bouton.getBoundingClientRect();
+                    const dessus = document.elementFromPoint(
+                        r.x + r.width / 2,
+                        r.y + r.height / 2
+                    );
+                    return dessus !== null && bouton.contains(dessus);
+                })
+            ).toBe(true);
+            await capture(page, 'TOUT');
             await dialogue.locator('button[mat-button]').tap();
             await expect(dialogue).toBeHidden();
 

@@ -1,8 +1,10 @@
-import { PlaylistMeta, StalkerPortalActions } from '@iptvnator/shared/interfaces';
+import {
+    PlaylistMeta,
+    StalkerPortalActions,
+} from '@iptvnator/shared/interfaces';
 import { StalkerSessionService } from '../../stalker-session.service';
 import { shouldResolveMovieFileId } from './stalker-playback-command.utils';
 import {
-    fetchStalkerExpireDate,
     fetchStalkerMovieFileId,
     fetchStalkerPlaybackLink,
 } from './stalker-player-request.utils';
@@ -344,9 +346,9 @@ describe('stalker-player-request.utils', () => {
             // unusable, and a portal-owned URL then goes to `create_link`
             // rather than being served as a known 401. The command has to be
             // portal-owned for the handshake to run at all.
-            (
-                stalkerSession.ensureToken as jest.Mock
-            ).mockRejectedValue(new Error('portal down'));
+            (stalkerSession.ensureToken as jest.Mock).mockRejectedValue(
+                new Error('portal down')
+            );
             (
                 stalkerSession.makeAuthenticatedRequest as jest.Mock
             ).mockResolvedValue({
@@ -465,26 +467,5 @@ describe('stalker-player-request.utils', () => {
                 'http://demo.example/stalker_portal/media/video_77.mpg'
             );
         });
-    });
-
-    it('returns a localized expire date string from account info', async () => {
-        const expireDate = 1_713_139_200;
-        dataService.sendIpcEvent.mockResolvedValue({
-            js: {
-                account_info: {
-                    expire_date: expireDate,
-                },
-            },
-        });
-
-        await expect(
-            fetchStalkerExpireDate(
-                {
-                    dataService: dataService as never,
-                    stalkerSession: stalkerSession as StalkerSessionService,
-                },
-                PLAYLIST
-            )
-        ).resolves.toBe(new Date(expireDate * 1000).toLocaleDateString());
     });
 });

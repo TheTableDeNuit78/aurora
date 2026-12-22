@@ -27,14 +27,18 @@ async function openAddPlaylistSettled(page: Page): Promise<void> {
     });
 }
 
-for (const available of [true, false]) {
-    test(`@web @m3u @xtream URL suggestion is optional and keeps the draft: API=${available}`, async ({
+// 3R-ENLEVER-TESTER-HTTPS-HTTP-F4 (Hugo, 18 Dec 2026): « Tester HTTPS et
+// HTTP » left the form, so nothing asks the provider while the draft is typed.
+// The two drafts differ by how the link writes the password: as typed, or
+// percent-encoded.
+for (const encoded of [false, true]) {
+    test(`@web @m3u @xtream URL suggestion is optional and keeps the draft: encoded password=${encoded}`, async ({
         page,
     }) => {
-        const password = available ? "sec'ret!" : 'p&ss';
-        const sourceUrl = available
-            ? `${providerUrl}/get.php?username=demo&password=${password}`
-            : playlistUrl;
+        const password = encoded ? 'p&ss' : "sec'ret!";
+        const sourceUrl = encoded
+            ? playlistUrl
+            : `${providerUrl}/get.php?username=demo&password=${password}`;
         await configureMockProviderBackend(page);
         const targets = await interceptProviderTargetRegistration(page);
         const requested: string[] = [];
@@ -45,11 +49,8 @@ for (const available of [true, false]) {
         await page.route('**/localhost:3000/xtream**', async (route) => {
             const url = new URL(route.request().url());
             requested.push(getRegisteredProviderUrl(url, targets) ?? '');
-            expect(url.searchParams.get('userAgent')).toBe('VLC/3.0.21');
             await route.fulfill({
-                json: available
-                    ? { payload: { user_info: { auth: 1, status: 'Active' } } }
-                    : { connectionFailure: { kind: 'tls', canTryHttp: false } },
+                json: { payload: { user_info: { auth: 1, status: 'Active' } } },
             });
         });
         await page.goto('/');
@@ -94,17 +95,15 @@ for (const available of [true, false]) {
         await expect(
             dialog.locator('[data-test-id="xtream-advanced-settings"]')
         ).toHaveAttribute('open', '');
+        // No connection test to click: only « Add playlist » and the way back.
+        await expect(
+            dialog.getByRole('button', { name: /HTTPS/i })
+        ).toHaveCount(0);
+        await expect(dialog.locator('#xtream-http-test-notice')).toHaveCount(0);
+        await expect(
+            dialog.locator('app-xtream-code-import [role="status"]')
+        ).toHaveCount(0);
         expect(requested).toEqual([]);
-
-        await dialog
-            .getByRole('button', { name: 'Test HTTPS and HTTP', exact: true })
-            .click();
-        await expect(dialog.getByRole('status')).toContainText(
-            available
-                ? 'Connected. The portal is active.'
-                : 'Could not establish a secure connection'
-        );
-        expect(requested).toEqual([providerUrl]);
 
         await dialog
             .getByRole('button', { name: 'Back to M3U link', exact: true })
@@ -130,6 +129,7 @@ for (const available of [true, false]) {
         await expect(
             dialog.getByRole('button', { name: 'Add playlist', exact: true })
         ).toBeDisabled();
+        expect(requested).toEqual([]);
     });
 }
 
@@ -186,7 +186,8 @@ test('@web @m3u @xtream optional settings and server details are disclosed only 
     await expect(
         dialog.locator('app-xtream-code-import [formcontrolname="userAgent"]')
     ).not.toBeVisible();
-    await expect(dialog.locator('#xtream-http-test-notice')).toBeVisible();
+    // 3R-ENLEVER-TESTER-HTTPS-HTTP-F4: no notice about a test over plain HTTP.
+    await expect(dialog.locator('#xtream-http-test-notice')).toHaveCount(0);
     await dialog
         .locator('[data-test-id="xtream-advanced-settings"] > summary')
         .press('Enter');

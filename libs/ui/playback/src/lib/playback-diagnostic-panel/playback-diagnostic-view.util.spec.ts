@@ -7,7 +7,6 @@ import {
     getDiagnosticCodecHint,
     getDiagnosticDescriptionKey,
     getDiagnosticDetails,
-    getDiagnosticMeta,
     getDiagnosticTitleKey,
 } from './playback-diagnostic-view.util';
 
@@ -56,11 +55,10 @@ describe('playback diagnostic view formatters', () => {
         videoCodecs: ['hvc1.1.6.L93.B0'],
     };
 
-    it('preserves existing title, metadata, codec and detail formatting', () => {
+    it('preserves existing title, codec and detail formatting', () => {
         expect(getDiagnosticTitleKey(issue)).toBe(
             'PLAYBACK_DIAGNOSTICS.UNSUPPORTED_CODEC.TITLE'
         );
-        expect(getDiagnosticMeta(issue)).toBe('hvc1.1.6.L93.B0, ac-3');
         expect(getDiagnosticCodecHint(issue)).toBe('HEVC, AC-3');
         expect(getDiagnosticDetails(issue)).toEqual(
             expect.arrayContaining([

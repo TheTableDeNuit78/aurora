@@ -18,6 +18,7 @@ import {
     type PortalCatalogFacade,
 } from '@iptvnator/portal/shared/util';
 import { createCatalogCountryScope } from './catalog-country-scope';
+import { watchCatalogHeaderLine } from './catalog-header-line';
 import { createCatalogCoverSizes } from './catalog-cover-sizes';
 import { createCatalogViewOptions } from './catalog-view-options';
 
@@ -132,11 +133,20 @@ export function createCategoryContentShowcase(
             untracked(() => layout.leadHeight.set(0));
             return;
         }
+        // On the shell in the same frame, not at the next detection.
         const observer = new ResizeObserver(() =>
-            layout.leadHeight.set(lead.offsetHeight)
+            layout.measureLead(lead.offsetHeight)
         );
         observer.observe(lead);
         onCleanup(() => observer.disconnect());
+    });
+    // 4-12: the line the cards scroll under is the header's real bottom,
+    // read from the header itself (`catalog-header-line.ts`).
+    effect((onCleanup) => {
+        const lead = page.showcaseLead()?.nativeElement;
+        if (lead) {
+            onCleanup(watchCatalogHeaderLine(lead));
+        }
     });
     // C276 a: with no showcase at its top (a search, the showcase loading),
     // the bar rests until the title goes under it. This page's own report:

@@ -17,7 +17,7 @@ import {
 } from './electron-test-fixtures';
 import { fetchXtreamLiveFixture } from './portal-mock-fixtures';
 import { openM3uPlaylists } from './support/open-active-account';
-import { applyTheme, expectTextContrast } from './theme-contrast';
+import { expectTextContrast } from './theme-contrast';
 
 // ---------------------------------------------------------------------------
 // The catalog header's sort list, whole at 1280px in en and fr: in the web
@@ -241,7 +241,7 @@ test.describe('Electron catalog sort menus', () => {
         }
     });
 
-    test('shows aligned radio rows with a legible check in the live, category and source sort menus, in light and dark themes', async ({
+    test('shows aligned radio rows with a legible check in the live, category and source sort menus, in Aurora', async ({
         dataDir,
         request,
     }) => {
@@ -274,45 +274,39 @@ test.describe('Electron catalog sort menus', () => {
                     .first()
             ).toBeVisible({ timeout: 20_000 });
 
-            for (const theme of ['light', 'dark'] as const) {
-                await applyTheme(page, theme);
+            await page
+                .getByRole('button', { name: 'Sort channels', exact: true })
+                .click();
+            let menu = openMenuPanel(page);
+            await expect(menu).toBeVisible();
+            await settleAnimations(menu);
+            await expectRadioGroup(menu, 0, 'aurora live channels');
+            await expectCheckedRowLegible(menu);
+            await menu.getByRole('menuitemradio', { name: 'Name Z-A' }).click();
+            await expect(menu).toBeHidden();
+            await page
+                .getByRole('button', { name: 'Sort channels', exact: true })
+                .click();
+            menu = openMenuPanel(page);
+            await settleAnimations(menu);
+            await expectRadioGroup(menu, 2, 'aurora live channels');
+            await menu
+                .getByRole('menuitemradio', { name: 'Server order' })
+                .click();
+            await expect(menu).toBeHidden();
 
-                await page
-                    .getByRole('button', { name: 'Sort channels', exact: true })
-                    .click();
-                let menu = openMenuPanel(page);
-                await expect(menu).toBeVisible();
-                await settleAnimations(menu);
-                await expectRadioGroup(menu, 0, `${theme} live channels`);
-                await expectCheckedRowLegible(menu);
-                await menu
-                    .getByRole('menuitemradio', { name: 'Name Z-A' })
-                    .click();
-                await expect(menu).toBeHidden();
-                await page
-                    .getByRole('button', { name: 'Sort channels', exact: true })
-                    .click();
-                menu = openMenuPanel(page);
-                await settleAnimations(menu);
-                await expectRadioGroup(menu, 2, `${theme} live channels`);
-                await menu
-                    .getByRole('menuitemradio', { name: 'Server order' })
-                    .click();
-                await expect(menu).toBeHidden();
-
-                await page
-                    .getByRole('button', {
-                        name: 'Sort categories',
-                        exact: true,
-                    })
-                    .click();
-                menu = openMenuPanel(page);
-                await expect(menu).toBeVisible();
-                await settleAnimations(menu);
-                await expectRadioGroup(menu, 0, `${theme} categories`);
-                await expectCheckedRowLegible(menu);
-                await closeMenu(page, menu);
-            }
+            await page
+                .getByRole('button', {
+                    name: 'Sort categories',
+                    exact: true,
+                })
+                .click();
+            menu = openMenuPanel(page);
+            await expect(menu).toBeVisible();
+            await settleAnimations(menu);
+            await expectRadioGroup(menu, 0, 'aurora categories');
+            await expectCheckedRowLegible(menu);
+            await closeMenu(page, menu);
 
             // The sources' sort lives on « Playlists M3U » (S2-6, C167 b:
             // « Comptes » with an account is the mock-up's poster alone), so
@@ -332,18 +326,13 @@ test.describe('Electron catalog sort menus', () => {
                 page.locator('app-workspace-sources .sort-trigger')
             ).toHaveCount(0);
             await openM3uPlaylists(page);
-            for (const theme of ['light', 'dark'] as const) {
-                await applyTheme(page, theme);
-                await page
-                    .locator('app-workspace-sources .sort-trigger')
-                    .click();
-                const menu = openMenuPanel(page);
-                await expect(menu).toBeVisible();
-                await settleAnimations(menu);
-                await expectRadioGroup(menu, 0, `${theme} sources`);
-                await expectCheckedRowLegible(menu);
-                await closeMenu(page, menu);
-            }
+            await page.locator('app-workspace-sources .sort-trigger').click();
+            menu = openMenuPanel(page);
+            await expect(menu).toBeVisible();
+            await settleAnimations(menu);
+            await expectRadioGroup(menu, 0, 'aurora sources');
+            await expectCheckedRowLegible(menu);
+            await closeMenu(page, menu);
         } finally {
             await closeElectronApp(app);
             for (const server of servers) {

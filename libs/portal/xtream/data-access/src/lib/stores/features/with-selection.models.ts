@@ -41,8 +41,6 @@ export interface CatalogScrollState {
     watchStateFilter: PortalWatchStateFilter;
     /** « Sans doublons » on for this list (C61 2 B): another list of rows. */
     mergeDuplicates: boolean;
-    /** Muted films hidden from this list (C72 A); absent when shown. */
-    hideMuted?: true;
     /** Direct sorted by name (C64 A); absent in the provider's order. */
     liveSortMode?: Exclude<XtreamLiveSortMode, 'server'>;
     visibleCount: number;
@@ -115,7 +113,6 @@ export const matchesCurrentSelection = (
     snapshot.sortMode === current.sortMode &&
     snapshot.watchStateFilter === current.watchStateFilter &&
     snapshot.mergeDuplicates === current.mergeDuplicates &&
-    snapshot.hideMuted === current.hideMuted &&
     snapshot.liveSortMode === current.liveSortMode;
 
 export interface XtreamSelectionCategory {

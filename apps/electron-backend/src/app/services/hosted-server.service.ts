@@ -29,7 +29,6 @@ import {
 import { onPcAccountsChanged } from './hosted-mirror-signal';
 import { pcActivityDb } from './hosted-server-activity-db';
 import { mirrorActivity } from './hosted-server-activity-mirror';
-import { mirrorMuted } from './hosted-mirror-muted';
 import {
     HOME_HIDDEN_PATH,
     hostedHomeHidden,
@@ -47,7 +46,6 @@ import { createMirrorRunner } from './hosted-server-mirror-runner';
 import {
     HOSTED_MIRROR_ACTIVITY,
     HOSTED_MIRROR_LINKS,
-    HOSTED_MIRROR_MUTED,
     HOSTED_MIRROR_HOME_HIDDEN,
     HOSTED_SERVER_ENABLED,
     HOSTED_SERVER_LAN_ADDRESS,
@@ -78,7 +76,7 @@ let sweep: ReturnType<typeof setInterval> | undefined;
 let stopHomeHiddenWatch: (() => void) | undefined;
 
 let mirrorWindow: () => BrowserWindow | null = () => null;
-/** The page of the main window, where the checker keeps its ⚠. */
+/** The page of the main window, where the Home page keeps its marks. */
 const mainPage = () => {
     const window = mirrorWindow();
     return window && !window.isDestroyed() ? window.webContents : null;
@@ -155,25 +153,13 @@ const mirror = createMirrorRunner({
             !window.isDestroyed()
         )
             window.webContents.send(HOSTED_MIRROR_WATCHED_CHANGED, changed);
-        // C246 a: then the ⚠ titles, in the page where the checker keeps
-        // them; C277 b1: then « Retirer de ton accueil », on its own lane.
-        const inPage = { apiUrl, code, instanceId, page: mainPage };
-        const warn = (what: string) => (error: unknown) =>
-            console.warn(
-                `[hosted-mirror] ${what}: ${(error as Error)?.message ?? String(error)}`
-            );
-        await mirrorMuted({
-            ...inPage,
-            accounts: sharedXtreamAccounts,
-            memory: () => store.get(HOSTED_MIRROR_MUTED, undefined),
-            keep: (memory) => store.set(HOSTED_MIRROR_MUTED, memory),
-        }).catch(warn('muted titles'));
+        // C277 b1: then « Retirer de ton accueil », on its own lane.
         await homeHidden.run();
     },
     log: (message) => console.warn(message),
 });
 
-/** T3 step 5: what the phone reads, for the PC's ⚠ checker. */
+/** T3 step 5: what the phone reads, for the PC's downloads' pause. */
 const playingRelay = createPlayingRelay({
     session: ownSession,
     page: mainPage,
@@ -241,7 +227,6 @@ async function start(lanAddress: string): Promise<void> {
                 IPTVNATOR_DATA_DIR: hostedServerDataDir(),
                 // The E2E data root would take precedence over the hosted directory.
                 IPTVNATOR_E2E_DATA_DIR: '',
-                IPTVNATOR_SOURCE_PROFILE: '',
                 IPTVNATOR_ACCESS_TOKEN: code,
                 IPTVNATOR_HOSTED_ASSETS: assets,
                 IPTVNATOR_HOSTED_LAN: lanHost,
@@ -312,7 +297,7 @@ async function start(lanAddress: string): Promise<void> {
             ...(lanHost ? { lanUrl: `http://${lanHost}:${PORT}` } : {}),
         };
         // A device wrote on the server (the phone's page): the PC takes it —
-        // what the phone reads goes to the checker, the rest to the mirror.
+        // what the phone reads goes to the PC's page, the rest to the mirror.
         process.on('message', (message: HostedServerWorkerMessage) => {
             if (message && typeof message === 'object' && 'changed' in message)
                 if (message.changed === AURORA_PLAYING_PATH)
@@ -378,10 +363,6 @@ function run(operation: () => Promise<void>): Promise<HostedServerStatus> {
 
 export function restoreHostedServer(): Promise<HostedServerStatus> {
     return run(() => start(store.get(HOSTED_SERVER_LAN_ADDRESS, '')));
-}
-
-export function stopHostedServerForRestart(): Promise<HostedServerStatus> {
-    return run(shutdownWorker);
 }
 
 export function stopHostedServerOnQuit(): void {

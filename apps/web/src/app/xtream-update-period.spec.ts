@@ -36,7 +36,6 @@ import {
     createEpgBridgeStub,
     MockSettingsStore,
     setSettingsSection,
-    stubSettingsSideEffects,
 } from './settings/test-stubs/settings-test-harness.stub';
 import {
     startXtreamDailyUpdate,
@@ -228,7 +227,6 @@ describe('Settings: « Nouveautés » (3R-NOUVEAUTES-REGLAGE)', () => {
     function render(): void {
         fixture = TestBed.createComponent(SettingsComponent);
         component = fixture.componentInstance;
-        stubSettingsSideEffects(component);
         setSettingsSection('general');
         fixture.detectChanges();
     }

@@ -14,6 +14,7 @@ import {
     test,
     restartElectronApp,
 } from './electron-test-fixtures';
+import { expectTextContrast } from './theme-contrast';
 
 test('desktop shows scanning for newly enabled Movies and Series and preserves an all-disabled source', async ({
     dataDir,
@@ -124,9 +125,24 @@ test('desktop shows scanning for newly enabled Movies and Series and preserves a
                         '.workspace-loading-overlay__progress-copy'
                     )
                 ).toContainText(next.label);
-                await expect(
-                    scanning.locator('mat-progress-bar')
-                ).toHaveAttribute('mode', 'indeterminate');
+                // Nothing to count while the provider answers.
+                const bar = scanning.getByRole('progressbar');
+                await expect(bar).toBeVisible();
+                await expect(bar).not.toHaveAttribute('aria-valuenow');
+                for (const part of [
+                    'badge',
+                    'phase',
+                    'progress-copy',
+                    'detail',
+                ])
+                    await expectTextContrast(
+                        scanning.locator(`.workspace-loading-overlay__${part}`)
+                    );
+                await page.screenshot({
+                    path: test
+                        .info()
+                        .outputPath(`scan-${next.type}-aurora.png`),
+                });
             } finally {
                 release();
                 await saving;

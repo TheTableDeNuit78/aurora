@@ -14,40 +14,7 @@ import {
 } from './dashboard-hero-rotation-clock';
 import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
 import type { DashboardHeroSlide } from './dashboard-hero.utils';
-
-const slide = (id: string, title: string): DashboardHeroSlide => ({
-    id,
-    kind: 'continue',
-    contentType: 'movie',
-    title,
-    language: null,
-    newThisWeek: false,
-    technical: '4K',
-    favorite: null,
-    typeLabelKey: 'WORKSPACE.DASHBOARD.TYPE_MOVIE',
-    reasonLabelKey: 'WORKSPACE.DASHBOARD.CONTINUE_WATCHING',
-    episodeBadge: null,
-    rating: null,
-    genres: [],
-    year: null,
-    source: 'Source',
-    programmeTitle: null,
-    category: null,
-    timeRange: null,
-    description: null,
-    progress: null,
-    accentHue: 200,
-    backdropSource: 'fallback',
-    hasBackdrop: false,
-    primaryAction: {
-        labelKey: 'WORKSPACE.DASHBOARD.HERO_CONTINUE',
-        icon: 'play_arrow',
-        link: ['/workspace', id],
-        testId: 'dashboard-hero-primary-action',
-    },
-    secondaryAction: null,
-    download: null,
-});
+import { heroSpecSlide as slide } from './dashboard-hero.spec-helpers';
 
 describe('DashboardHeroComponent', () => {
     let fixture: ComponentFixture<DashboardHeroComponent>;

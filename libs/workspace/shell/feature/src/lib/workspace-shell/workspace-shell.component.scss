@@ -11,11 +11,8 @@
 // "tu fais vraiment comme avant"), its search and the page's buttons inside
 // it, then the content at full width. IPTVnator had a second bar under it.
 .workspace-shell {
-    // The bar's band: 90px (barre.md § 1.5). On macOS it also holds the
-    // traffic lights, which app zoom does not scale: zoomed out, it stays
-    // tall enough to contain them (`TrafficLightsClearanceDirective`
-    // publishes the clearance), and the bar starts after them.
-    --workspace-bar-band: max(90px, var(--traffic-lights-clear-y, 0px));
+    // The bar's band: 90px (barre.md § 1.5).
+    --workspace-bar-band: 90px;
     // The band the "Back" pill takes under the bar (`has-back`).
     --workspace-back-band: 38px;
     display: grid;
@@ -256,8 +253,8 @@ app-workspace-shell-bottom-bar {
 
     position: relative;
     display: grid;
-    // Server banner (empty unless the self-hosted server is offline), then
-    // the scroller.
+    // One row per child: the offline banner (4-29, empty but in its outage),
+    // then the scroller, the only one that takes what is left.
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
@@ -317,10 +314,10 @@ app-workspace-shell-bottom-bar {
     @include scrollbar.page(var(--workspace-under-bar, 0px));
 }
 
-// The offline banner has no stylesheet of its own: a component stylesheet
-// adds a <style> to every launch, which the launch journey counts. Its
-// elements are the banner's, hence ::ng-deep under this host.
-:host ::ng-deep app-workspace-shell-server-banner {
+// The offline banner (4-29) has no stylesheet of its own: a component
+// stylesheet adds a <style> to every launch, which the launch journey counts.
+// Its elements are the banner's, hence ::ng-deep under this host.
+:host ::ng-deep app-workspace-shell-offline-banner {
     display: block;
     min-width: 0;
 
@@ -343,7 +340,8 @@ app-workspace-shell-bottom-bar {
             min-width: 0;
         }
 
-        button {
+        button,
+        a {
             flex-shrink: 0;
             margin-left: auto;
         }

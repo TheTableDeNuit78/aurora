@@ -1,69 +1,48 @@
-@use '@angular/material' as mat;
-@use '../../../../../../ui/styles/catalog-toolbar' as toolbar;
-@use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
+@use '../../../../../../ui/styles/check-list';
 
 // The old Aurora's « Catégories à afficher » (films.md § 2.5, § 5.5): its
 // `.modalBox`, `.modalHead`, `.modalBody` (`styles.css:8134-8157`) and
-// `.catMgr` (:2400-2450).
+// `.catMgr` (:2400-2450), shared with the groups of an M3U list
+// (`check-list`).
 
-// The frame is the dialog's and the shell's, outside this component; the
-// panel's class (`CATEGORY_MANAGEMENT_PANEL`) keeps it to this window.
+// The frame is the dialog's and the shell's, outside this component. Aurora
+// draws every shell dialog as the old modal (`--app-dialog-*`, its
+// palette); this window keeps that modal in every theme, in the theme's
+// colours, through the same tokens on its panel (`CATEGORY_MANAGEMENT_PANEL`).
 ::ng-deep .category-management-panel {
-    .mat-mdc-dialog-container {
-        @include mat.dialog-overrides(
-            (
-                container-shape: 18px,
-                container-color: var(--app-content-bg, #15151c),
-                container-elevation-shadow: 0 18px 50px rgba(0, 0, 0, 0.6),
-            )
-        );
-    }
-
-    .mat-mdc-dialog-surface {
-        border-color: var(--app-separator, #24242e);
-    }
-
-    app-dialog-shell {
-        --app-dialog-close-top: 11px;
-
-        max-height: 82vh;
-        @include mat.dialog-overrides(
-            (
-                content-padding: 16px,
-                with-actions-content-padding: 16px,
-                actions-padding: 12px 16px,
-            )
-        );
-    }
+    --app-dialog-radius: 18px;
+    --app-dialog-bg: var(--app-content-bg, #15151c);
+    --app-dialog-edge: var(--app-separator, #24242e);
+    --app-dialog-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+    --app-dialog-header-padding: 14px 38px 14px 16px;
+    --app-dialog-header-align: center;
+    --app-dialog-heading-min-height: 24px;
+    --app-dialog-title-size: 15px;
+    --app-dialog-title-weight: 700;
+    --app-dialog-title-tracking: normal;
+    --app-dialog-title-line-height: 1.5;
+    --app-dialog-close-top: 12px;
+    --app-dialog-close-size: 24px;
+    --app-dialog-close-icon-size: 16px;
+    --app-dialog-close-color: var(--app-faint-color, var(--app-muted-color));
+    --app-dialog-close-hover-layer: 0;
+    --app-dialog-body-padding: 16px;
+    --app-dialog-body-padding-bottom-with-footer: 0px;
+    --app-dialog-footer-padding: 14px 16px 16px;
+    --app-dialog-footer-edge: none;
 
     .app-dialog__header {
-        align-items: center;
-        min-height: 24px;
-        padding: 14px 52px 14px 16px;
         border-bottom-color: var(--app-separator, #24242e);
-
-        .app-dialog__title {
-            font-size: 15px;
-            font-weight: 700;
-            letter-spacing: normal;
-            line-height: 1.5;
-        }
     }
 
-    .app-dialog__footer {
-        border-top-color: var(--app-separator, #24242e);
+    // The old `.modalBox`'s 82 % of the window.
+    app-dialog-shell {
+        max-height: 82vh;
     }
 }
 
-// The list is the only part that scrolls: inside the shell's column body
-// the wrapper flexes to the height left under the cap, and the list flexes
-// inside it, so the search and bulk actions stay put.
 .category-management {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    flex: 1 1 auto;
-    min-height: 0;
+    @include check-list.box;
 }
 
 .loading-container {
@@ -75,46 +54,49 @@
     gap: 16px;
 }
 
-// The old `input.searchBox`, all the window's width.
 .search-inline {
-    flex: none;
-
-    @include toolbar.list-search;
-
-    &__clear {
-        position: absolute;
-        right: 6px;
-        width: 24px;
-        height: 24px;
-        min-width: 24px;
-        padding: 0;
-        line-height: 24px;
-
-        mat-icon {
-            width: 16px;
-            height: 16px;
-            font-size: 16px;
-        }
-    }
+    @include check-list.search;
 }
 
 .header-actions {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
+    @include check-list.actions;
 }
 
 .selection-info,
 .category-hint {
-    margin: 0;
-    color: var(--app-muted-color, #9494a4);
-    font-size: 12px;
-    line-height: 1.5;
+    @include check-list.note;
 }
 
 .selection-info {
     flex: 1;
+}
+
+// 4-3-TOAST-SUR-ENREGISTRER-F1: the hint and, under it, what « All » left
+// hidden. Empty, the note is flat: the list stays 9px under the hint.
+.category-notes {
+    flex: none;
+}
+
+.category-foreign-note {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+
+    // Not greyed as the hint: it tells what « All » did not do.
+    &__text {
+        display: block;
+        padding-top: 3px;
+        color: var(--app-heading-color, #eeeef2);
+    }
+}
+
+// A failed save, above « Save » until the next try.
+.category-save-failure {
+    flex: none;
+    margin: 0;
+    color: var(--mat-sys-error);
+    font-size: 12px;
+    line-height: 1.5;
 }
 
 .bulk-actions {
@@ -122,26 +104,12 @@
     gap: 8px;
 }
 
-// The old `.btn.small.ghost`.
 .bulk-action {
-    @include toolbar.button;
-    border-color: transparent;
-    background: transparent;
-
-    &:hover:not(:disabled) {
-        border-color: transparent;
-    }
+    @include check-list.bulk-action;
 }
 
 .categories-list {
-    flex: 1 1 auto;
-    min-height: 120px;
-    max-height: 56vh;
-    padding: 4px;
-    overflow-y: auto;
-    border: 1px solid var(--app-separator, #24242e);
-    border-radius: 9px;
-    @include scrollbar.page;
+    @include check-list.list;
 }
 
 .category-tag-group + .category-tag-group {
@@ -152,65 +120,7 @@
 
 .category-tag-head,
 .category-item {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 5px 7px;
-    border-radius: 9px;
-    color: var(--app-muted-color, #9494a4);
-    font-size: 13px;
-    line-height: 1.5;
-    cursor: pointer;
-
-    &:hover {
-        background: var(--app-card-hover-bg, #24242e);
-        color: var(--app-heading-color, #eeeef2);
-    }
-
-    // The old native box: 13px in the iris, 16.5px from the row's edge to
-    // its name's gap; no state layer, no touch target over its neighbours.
-    mat-checkbox {
-        display: flex;
-        flex: none;
-        width: 13px;
-        height: 13px;
-        margin: 3px 3px 3px 4px;
-        @include mat.checkbox-overrides(
-            (
-                state-layer-size: 13px,
-                touch-target-display: none,
-                selected-icon-color: var(--app-iris-focus-ring, #7c5cff),
-                selected-hover-icon-color: var(--app-iris-focus-ring, #7c5cff),
-                selected-focus-icon-color: var(--app-iris-focus-ring, #7c5cff),
-                selected-pressed-icon-color: var(--app-iris-focus-ring, #7c5cff),
-                selected-checkmark-color: #fff,
-            )
-        );
-
-        ::ng-deep {
-            // Material's own frame stays 18px, whatever the state layer's.
-            .mdc-checkbox {
-                flex: none;
-                width: 13px;
-                height: 13px;
-            }
-
-            .mdc-checkbox__background {
-                top: 0;
-                left: 0;
-                width: 13px;
-                height: 13px;
-                border-width: 1px;
-                border-radius: 2.5px;
-            }
-
-            .mdc-checkbox__ripple,
-            .mat-mdc-checkbox-ripple,
-            .mdc-label {
-                display: none;
-            }
-        }
-    }
+    @include check-list.row;
 }
 
 .category-tag-head {
@@ -227,18 +137,12 @@
     margin-left: auto;
 }
 
-// IPTVnator's count of titles, after the name: quieter than it.
 .item-count {
-    flex: none;
-    color: var(--app-faint-color, var(--app-muted-color));
-    font-size: 12px;
+    @include check-list.count;
 }
 
 .category-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @include check-list.name;
 }
 
 .category-language {
@@ -248,10 +152,7 @@
 }
 
 .empty-message {
-    padding: 5px 7px;
-    color: var(--app-muted-color, #9494a4);
-    font-size: 12px;
-    line-height: 1.5;
+    @include check-list.empty;
 }
 
 // The saving spinner replaces the label inside the accent button.

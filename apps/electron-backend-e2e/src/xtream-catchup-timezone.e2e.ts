@@ -297,22 +297,15 @@ test('@epg @xtream @electron copies the archive URL without starting archive pla
         await expect(
             dialog.getByText(/URL may contain account credentials/)
         ).toBeVisible();
-        for (const dark of [false, true]) {
-            await app.mainWindow.evaluate((enabled) => {
-                document.body.classList.toggle('dark-theme', enabled);
-            }, dark);
-            await expect(
-                dialog.getByRole('button', {
-                    name: 'Copy archive URL',
-                    exact: true,
-                })
-            ).toBeInViewport();
-            await dialog.screenshot({
-                path: test
-                    .info()
-                    .outputPath(`archive-copy-${dark ? 'dark' : 'light'}.png`),
-            });
-        }
+        await expect(
+            dialog.getByRole('button', {
+                name: 'Copy archive URL',
+                exact: true,
+            })
+        ).toBeInViewport();
+        await dialog.screenshot({
+            path: test.info().outputPath('archive-copy-aurora.png'),
+        });
         await useSystemClipboard(app.mainWindow);
         await dialog
             .getByRole('button', { name: 'Copy archive URL', exact: true })

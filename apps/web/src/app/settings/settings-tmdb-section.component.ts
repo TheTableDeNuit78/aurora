@@ -1,13 +1,8 @@
-import { MatDialog } from '@angular/material/dialog';
-import { dialogSize } from '@iptvnator/ui/components/dialog-size';
-import { SettingsTmdbTransferDialogComponent } from './settings-tmdb-transfer-dialog.component';
 import { AgeRatingPresentationService } from '@iptvnator/services/age-rating';
 import {
     Component,
     inject,
     input,
-    output,
-    ViewContainerRef,
     signal,
     ViewEncapsulation,
     ChangeDetectionStrategy,
@@ -22,7 +17,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DialogService } from '@iptvnator/ui/components';
-import { TmdbApiService, TmdbCacheService } from '@iptvnator/services';
+import {
+    injectByteSizeText,
+    TmdbApiService,
+    TmdbCacheService,
+} from '@iptvnator/services';
 import type { TmdbCacheStats } from '@iptvnator/shared/interfaces';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
@@ -94,15 +93,12 @@ type TmdbKeyTestState = 'idle' | 'testing' | 'success' | 'error';
     ],
 })
 export class SettingsTmdbSectionComponent {
-    private readonly dialog = inject(MatDialog);
-    private readonly viewContainerRef = inject(ViewContainerRef);
     private readonly tmdbApi = inject(TmdbApiService);
     private readonly tmdbCache = inject(TmdbCacheService);
     private readonly dialogService = inject(DialogService);
     private readonly translate = inject(TranslateService);
 
     readonly form = input.required<FormGroup>();
-    readonly transferSaved = output<void>();
     readonly ageRatings = inject(AgeRatingPresentationService);
 
     get ageRatingCountryControl(): FormControl | null {
@@ -112,6 +108,8 @@ export class SettingsTmdbSectionComponent {
 
     readonly keyTestState = signal<TmdbKeyTestState>('idle');
     readonly cacheStats = signal<TmdbCacheStats | null>(null);
+    /** « 12,4 Mo » in French, « 12.4 MB » in English. */
+    protected readonly formatBytes = injectByteSizeText();
     readonly cacheError = signal(false);
     readonly isClearing = signal(false);
 
@@ -140,21 +138,6 @@ export class SettingsTmdbSectionComponent {
     get m3uVodDetailsControl(): FormControl | null {
         const control = this.form().get('m3uVodDetails');
         return control instanceof FormControl ? control : null;
-    }
-
-    openTransfer(): void {
-        if (this.form().dirty) return;
-        this.dialog
-            .open(SettingsTmdbTransferDialogComponent, {
-                ...dialogSize('md'),
-                viewContainerRef: this.viewContainerRef,
-            })
-            .afterClosed()
-            .subscribe((saved) => {
-                if (!saved) return;
-                this.keyTestState.set('idle');
-                this.transferSaved.emit();
-            });
     }
 
     async testApiKey(): Promise<void> {
@@ -207,21 +190,6 @@ export class SettingsTmdbSectionComponent {
         } finally {
             this.isClearing.set(false);
         }
-    }
-
-    /** "12.4 MB" — cache payloads are JSON, so decimal units read right */
-    formatBytes(bytes: number): string {
-        if (bytes < 1024) {
-            return `${bytes} B`;
-        }
-        const units = ['KB', 'MB', 'GB'];
-        let value = bytes / 1024;
-        let unit = 0;
-        while (value >= 1024 && unit < units.length - 1) {
-            value /= 1024;
-            unit++;
-        }
-        return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
     }
 
     private async refreshCacheStats(): Promise<void> {

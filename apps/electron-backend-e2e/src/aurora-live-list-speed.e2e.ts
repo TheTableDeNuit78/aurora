@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { APIRequestContext } from '@playwright/test';
 import {
     addXtreamPortal,
     clickCategoryByNameExact,
@@ -11,9 +12,14 @@ import {
     test,
     waitForXtreamWorkspaceReady,
     workspaceRoot,
+    xtreamMockServer,
 } from './electron-test-fixtures';
 import { launchFate } from './aurora-live-list-speed.support';
-import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
+import {
+    fetchXtreamEpgFixture,
+    type XtreamCategory,
+    type XtreamLiveStream,
+} from './portal-mock-fixtures';
 
 // ---------------------------------------------------------------------------
 // H26 5-10 b (window 5, 27 Nov 2026): the speed lock of Direct's side list.
@@ -56,7 +62,14 @@ import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
 // played through is thrown away, never judged; 27 Nov at 18:12). A launch
 // whose tile already showed its programme when the probe was armed measured
 // nothing either: redone twice at most, then it fails (`launchFate`,
-// aurora-live-list-speed.support.ts; 3R-E2E-TROIS-INSTABLES-A-6-F4).
+// aurora-live-list-speed.support.ts; 3R-E2E-TROIS-INSTABLES-A-6-F4). That
+// was a race with the view Direct opens on, which holds the tile: lost 20
+// times in 27 launches once `openBarTab` waited for the page (3192470f0, the
+// passage of the 24, 17 Dec 2026), 0 to 2 in 6 to 8 before. Now settled
+// before the probe: the fixture's category until its tile shows its
+// programme (the guide queue's cache holds it — the path every passage
+// measured: « attenteTuile » 0 ms), then a category without it
+// (`categoryWithout`), so the witness's click lays its tile out anew.
 //   AURORA_LISTE_VITESSE_MESURE_SEULE=1  measure and write, judge nothing
 //   AURORA_MODE_JEU_CJS=<mode-jeu.cjs>   redo a launch taken while Hugo plays
 //   AURORA_E2E_SORTIE=<path>             also write <path>-liste-vitesse.json
@@ -285,6 +298,35 @@ async function probeWhenDone(
     return read();
 }
 
+/**
+ * A live category of the fake server that holds channels but not `channel`
+ * (« Overflow Live » beside « EPG Focus »): shown before the witness's click,
+ * it takes the fixture's tile off the screen.
+ */
+async function categoryWithout(
+    request: APIRequestContext,
+    channel: string
+): Promise<string> {
+    const api = `${xtreamMockServer}/player_api.php?username=${credentials.username}&password=${credentials.password}`;
+    const read = async <T>(action: string): Promise<T[]> =>
+        (await (await request.get(`${api}&action=${action}`)).json()) as T[];
+    const categories = await read<XtreamCategory>('get_live_categories');
+    const streams = await read<XtreamLiveStream>('get_live_streams');
+    const idsOf = (wanted: (stream: XtreamLiveStream) => boolean) =>
+        new Set(streams.filter(wanted).map((s) => String(s.category_id)));
+    const holding = idsOf((stream) => stream.name === channel);
+    const filled = idsOf(() => true);
+    const other = categories.find(
+        (category) =>
+            filled.has(String(category.category_id)) &&
+            !holding.has(String(category.category_id))
+    );
+    if (!other) {
+        throw new Error(`no live category without « ${channel} »`);
+    }
+    return other.category_name;
+}
+
 function median(values: number[]): number | null {
     if (values.length === 0) return null;
     const sorted = [...values].sort((a, b) => a - b);
@@ -313,6 +355,7 @@ test.describe("Aurora: Direct's side list and tiles, their speed locks (H26 5-10
         const fixture = await fetchXtreamEpgFixture(request, credentials);
         const name = fixture.stream.name ?? '';
         expect(name).not.toBe('');
+        const otherCategory = await categoryWithout(request, name);
 
         const passages: Passage[] = [];
         for (const [index, mode] of modes.entries()) {
@@ -341,13 +384,30 @@ test.describe("Aurora: Direct's side list and tiles, their speed locks (H26 5-10
                     await waitForXtreamWorkspaceReady(page);
                     await openWorkspaceSection(page, 'Live TV');
                     await expect(page).toHaveURL(/\/live(\?|$)/);
+                    const tiles = page.locator(
+                        '#live-channel-tiles mat-card.grid-card--tile'
+                    );
+                    const fixtureTile = tiles.and(
+                        page.getByTitle(name, { exact: true })
+                    );
+                    await expect(tiles.first()).toBeVisible({
+                        timeout: 30_000,
+                    });
+
+                    // Settled before the probe (the head of this file): the
+                    // guide queue's cache holds the tile's programme, and the
+                    // tile is off the screen.
+                    await clickCategoryByNameExact(page, fixture.categoryName);
                     await expect(
-                        page
-                            .locator(
-                                '#live-channel-tiles mat-card.grid-card--tile'
-                            )
-                            .first()
-                    ).toBeVisible({ timeout: 30_000 });
+                        fixtureTile.first().locator('.channel-tile-now-title')
+                    ).toHaveText(/\S/, { timeout: 30_000 });
+                    await clickCategoryByNameExact(page, otherCategory);
+                    await expect(fixtureTile).toHaveCount(0, {
+                        timeout: 30_000,
+                    });
+                    await expect(tiles.first()).toBeVisible({
+                        timeout: 30_000,
+                    });
 
                     // The witness: the category, until the channel's tile shows
                     // its programme (and the guide queue's cache holds it).

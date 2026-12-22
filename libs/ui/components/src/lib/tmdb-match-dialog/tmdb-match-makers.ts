@@ -8,8 +8,8 @@ import {
 
 /**
  * C204 d (C312 b; Hugo, C260 1: « les homonymes avec leur affiche, leur année
- * ET leur réalisateur »): who made each title of « Corriger la correspondance
- * TMDB », asked only for the rows shown, once per title in the session — a
+ * ET leur réalisateur »): who made each title of « Choisir la bonne
+ * fiche », asked only for the rows shown, once per title in the session — a
  * search typed again, or the dialog opened again, asks nothing more. An error
  * is not kept: the next showing asks again. Bounded: the oldest goes first.
  */

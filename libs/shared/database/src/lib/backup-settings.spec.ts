@@ -53,10 +53,8 @@ function runOnSqlite<T>(body: string): T {
 }
 
 interface Out {
-    hadBefore: boolean;
     firstChanged: number;
     firstRows: Record<string, string>;
-    hasAfter: boolean;
     sameChanged: number;
     oneChanged: number;
     oneRows: Record<string, string>;
@@ -70,7 +68,6 @@ interface Out {
 const BODY = `
     const sqlite = open();
     sqlite.prepare("INSERT INTO app_state (key, value) VALUES ('aurora:heard-french:p1', '{}')").run();
-    out.hadBefore = settings.hasMirroredAppSettings(sqlite);
     const first = {
         theme: 'dark',
         language: 'fr',
@@ -83,7 +80,6 @@ const BODY = `
     };
     out.firstChanged = settings.mirrorAppSettings(sqlite, first);
     out.firstRows = rows(sqlite);
-    out.hasAfter = settings.hasMirroredAppSettings(sqlite);
     out.sameChanged = settings.mirrorAppSettings(sqlite, first);
     out.oneChanged = settings.mirrorAppSettings(sqlite, { ...first, theme: 'light' });
     out.oneRows = rows(sqlite);
@@ -103,7 +99,6 @@ describe('backup-settings (3R-FIREBASE-TOUT-PETIT)', () => {
     }, 60_000);
 
     it('keeps one row per setting, as JSON, and never this PC’s own paths', () => {
-        expect(out.hadBefore).toBe(false);
         expect(out.firstChanged).toBe(4);
         expect(out.firstRows).toEqual({
             'aurora:settings:app.epgUrl': '["http://epg.test/a.xml"]',
@@ -111,7 +106,6 @@ describe('backup-settings (3R-FIREBASE-TOUT-PETIT)', () => {
             'aurora:settings:app.theme': '"dark"',
             'aurora:settings:app.tmdb': '{"apiKey":"k-123","language":"fr-FR"}',
         });
-        expect(out.hasAfter).toBe(true);
     });
 
     it('touches only the settings that changed', () => {

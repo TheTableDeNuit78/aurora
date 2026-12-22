@@ -20,7 +20,6 @@ import {
     getStalkerTitle,
     getXtreamTitle,
 } from './portal-mock-fixtures';
-import { applyTheme } from './theme-contrast';
 
 test('@stalker @electron shows current-portal and Xtream recommendations together', async ({
     dataDir,
@@ -101,13 +100,10 @@ test('@stalker @electron shows current-portal and Xtream recommendations togethe
         ).toBeHidden();
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await rail.scrollIntoViewIfNeeded();
-        for (const theme of ['light', 'dark'] as const) {
-            await applyTheme(page, theme);
-            await page.screenshot({
-                animations: 'disabled',
-                path: testInfo.outputPath(`stalker-similar-${theme}.png`),
-            });
-        }
+        await page.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath('stalker-similar-aurora.png'),
+        });
         await page.setViewportSize({ width: 375, height: 800 });
         const next = rail.getByRole('button', { name: 'Next', exact: true });
         await expect(next).toBeVisible();

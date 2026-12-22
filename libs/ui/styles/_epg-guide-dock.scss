@@ -12,7 +12,7 @@
     }
 
     // The player keeps its DOM position and is only re-flowed into a docked strip;
-    // no remount, so playback (and native-view Embedded MPV bounds) survive.
+    // no remount, so playback survives.
     // Idée 2 « La frise sous l'image » (`notes/maquettes-validees/guide-tv.html`,
     // `.i2-haut` / `.i2-grille`): the `--app-guide-dock-*` and
     // `--app-guide-host-*` variables give Aurora its 512 × 288 image, its sheet

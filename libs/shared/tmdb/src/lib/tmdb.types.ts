@@ -303,4 +303,6 @@ export interface TmdbEnrichmentQuery {
     providerSheet?: unknown;
     /** C204 c: the poster the provider's list shows, the last tie-breaker. */
     providerPoster?: string | null;
+    /** The item as its list names it: its label tells the title's language. */
+    matchIdentity?: { title?: string | null };
 }

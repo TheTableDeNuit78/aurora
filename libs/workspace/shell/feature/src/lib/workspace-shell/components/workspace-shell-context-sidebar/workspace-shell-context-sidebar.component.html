@@ -14,20 +14,7 @@
     </button>
 </div>
 
-@if (showsSourcesFilters()) {
-    <aside
-        tabindex="-1"
-        cdkFocusInitial
-        class="context-panel context-panel--sources"
-        appResizable
-        [minWidth]="220"
-        [maxWidth]="440"
-        [defaultWidth]="290"
-        storageKey="sidebar-width"
-    >
-        <app-workspace-sources-filters-panel />
-    </aside>
-} @else if (variant() === 'category') {
+@if (variant() === 'category') {
     @if (context(); as context) {
         @if (section(); as section) {
             <!-- One column for both modes (V): the Films showcase's has a

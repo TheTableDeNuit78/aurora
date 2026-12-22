@@ -6,6 +6,10 @@ import {
     addStalkerPortal,
     interceptPwaProviderRequests,
 } from './sources-pwa.helpers';
+import {
+    openAddPlaylistWithStalker,
+    STALKER_METHOD,
+} from './stalker-portals.helpers';
 import { openAddPlaylist, openBarTab } from './workspace-bar.helpers';
 
 /**
@@ -19,7 +23,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function openMethod(page: Page, method: RegExp): Promise<Locator> {
-    await openAddPlaylist(page);
+    // Stalker is offered once « Stalker portals » is on (C546 D).
+    if (method === STALKER_METHOD) await openAddPlaylistWithStalker(page);
+    else await openAddPlaylist(page);
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('radio', { name: method }).click();
@@ -162,7 +168,7 @@ for (const [code, sentence] of [
 test('@sources @pwa gives the Stalker form the shared labels and a masked password', async ({
     page,
 }) => {
-    const dialog = await openMethod(page, /Stalker portal/i);
+    const dialog = await openMethod(page, STALKER_METHOD);
 
     await expect(
         dialog.getByRole('textbox', { name: 'Playlist title' })
@@ -225,17 +231,13 @@ test('@sources @pwa preserves a failed M3U draft and discards cancelled response
     await expect(url).toHaveValue('https://fixture.example/audit.m3u');
     await page.screenshot({
         animations: 'disabled',
-        path: testInfo.outputPath('m3u-error-light.png'),
-    });
-    await page.evaluate(() => {
-        document.body.classList.remove('light-theme');
-        document.body.classList.add('dark-theme');
+        path: testInfo.outputPath('m3u-error.png'),
     });
     await page.setViewportSize({ width: 390, height: 844 });
     await dialog.getByRole('alert').scrollIntoViewIfNeeded();
     await page.screenshot({
         animations: 'disabled',
-        path: testInfo.outputPath('m3u-error-mobile-dark.png'),
+        path: testInfo.outputPath('m3u-error-mobile.png'),
     });
     await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -271,7 +273,7 @@ test('@sources @pwa Stalker cancel ignores late discovery', async ({
             json: { payload: { js: [{ id: '1', title: 'Audit' }] } },
         });
     });
-    const dialog = await openMethod(page, /Stalker portal/i);
+    const dialog = await openMethod(page, STALKER_METHOD);
     await dialog.locator('#title').fill('Cancelled Stalker');
     await dialog
         .locator('#portalUrl')

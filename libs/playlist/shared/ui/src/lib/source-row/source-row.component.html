@@ -3,12 +3,7 @@
     cdkDrag
     [cdkDragDisabled]="!draggable() || busy()"
     cdkDragPreviewContainer="parent"
-    [class.source-row--compact]="compact()"
-    [class.source-row--card]="card()"
     [class.source-row--current]="current()"
-    [class.source-row--highlighted]="highlighted()"
-    [class.source-row--failing]="failing()"
-    [class.source-row--menu-open]="menuOpen()"
     [class.source-row--busy]="busy()"
     (click)="onRowClick()"
     (keydown)="onRowKeydown($event)"
@@ -23,23 +18,15 @@
             svgIcon="drag_indicator"
         />
     }
-    <!-- The old card has no tile: its name and grey line stand alone. -->
-    @if (!card()) {
-        <app-source-tile
-            [playlist]="playlist()"
-            [status]="status()"
-            [size]="compact() ? 'md' : 'lg'"
-        />
-    }
     <div
         class="source-row__body"
-        [attr.role]="compact() ? null : 'button'"
-        [attr.tabindex]="compact() ? null : 0"
-        [attr.aria-label]="compact() ? null : label()"
-        [attr.aria-current]="(!compact() && current()) || null"
-        [attr.aria-disabled]="(!compact() && busy()) || null"
-        (keydown.enter)="compact() || onActivationKey($event)"
-        (keydown.space)="compact() || onActivationKey($event)"
+        role="button"
+        tabindex="0"
+        [attr.aria-label]="label()"
+        [attr.aria-current]="current() || null"
+        [attr.aria-disabled]="busy() || null"
+        (keydown.enter)="onActivationKey($event)"
+        (keydown.space)="onActivationKey($event)"
     >
         <!-- A word space between its texts (&ngsp;, kept by Angular): the
              flex boxes never draw it, but without it their words ran
@@ -58,7 +45,7 @@
         </div>
         &ngsp;
         <div class="source-row__meta">
-            @for (part of shownMeta(); track part.kind; let first = $first) {
+            @for (part of meta(); track part.kind; let first = $first) {
                 @if (!first) {
                     <span class="source-row__sep" aria-hidden="true">·</span>
                 }
@@ -92,134 +79,102 @@
     </div>
 
     <div class="source-row__actions">
-        @if (compact()) {
-            @if (current()) {
-                <mat-icon
-                    class="source-row__check"
-                    aria-hidden="true"
-                    svgIcon="check"
-                />
-            }
-            <!-- Pointer-only: a focusable control inside a listbox option is
-                 an invalid structure. The list opens this menu from the
-                 keyboard (Shift+F10). -->
-            <span
-                class="source-row__more source-row__more--compact"
-                aria-hidden="true"
-                [matMenuTriggerFor]="menu"
-                [matMenuTriggerRestoreFocus]="false"
-                (menuOpened)="menuOpen.set(true)"
-                (menuClosed)="onMenuClosed()"
-                (click)="$event.stopPropagation()"
-            >
-                <mat-icon svgIcon="more_horiz" />
-            </span>
-        } @else {
-            @if (card()) {
-                <!-- « Chaînes »: the old card's first button; here it opens
-                     the playlist, as a click on the card does. -->
-                <button
-                    mat-button
-                    type="button"
-                    class="source-row__channels"
-                    [disabled]="busy()"
-                    (click)="$event.stopPropagation(); activated.emit()"
-                >
-                    {{ 'WORKSPACE.SOURCES.ROW.CHANNELS' | translate }}
-                </button>
-            }
-            @if (canCancelBusy()) {
-                <button
-                    mat-icon-button
-                    type="button"
-                    class="source-row__action source-row__action--visible source-row__cancel"
-                    (click)="
-                        $event.stopPropagation(); cancelBusyRequested.emit()
-                    "
-                    [matTooltip]="
-                        'WORKSPACE.SHELL.XTREAM_IMPORT_CANCEL' | translate
-                    "
-                    [attr.aria-label]="
-                        'WORKSPACE.SHELL.XTREAM_IMPORT_CANCEL' | translate
-                    "
-                >
-                    <mat-icon svgIcon="close" />
-                </button>
-            }
-            @if (failing() && canRecheck()) {
-                <button
-                    mat-button
-                    type="button"
-                    class="source-row__retry"
-                    [disabled]="busy()"
-                    (click)="$event.stopPropagation(); recheck()"
-                >
-                    <mat-icon svgIcon="refresh" />
-                    {{ 'RETRY' | translate }}
-                </button>
-            } @else if (canRefresh()) {
-                <button
-                    mat-icon-button
-                    type="button"
-                    class="source-row__action source-row__refresh"
-                    [class.source-row__action--visible]="refreshing()"
-                    [disabled]="busy()"
-                    (click)="$event.stopPropagation(); refreshRequested.emit()"
-                    [matTooltip]="'HOME.PLAYLISTS.REFRESH' | translate"
-                    [attr.aria-label]="'HOME.PLAYLISTS.REFRESH' | translate"
-                    aria-keyshortcuts="R"
-                >
-                    @if (refreshing()) {
-                        <mat-spinner diameter="14" strokeWidth="2" />
-                    } @else {
-                        <mat-icon svgIcon="sync" />
-                    }
-                </button>
-            }
+        <!-- « Chaînes »: the old card's first button; here it opens
+             the playlist, as a click on the card does. -->
+        <button
+            mat-button
+            type="button"
+            class="source-row__channels"
+            [disabled]="busy()"
+            (click)="$event.stopPropagation(); activated.emit()"
+        >
+            {{ 'WORKSPACE.SOURCES.ROW.CHANNELS' | translate }}
+        </button>
+        @if (canCancelBusy()) {
             <button
                 mat-icon-button
                 type="button"
-                class="source-row__action source-row__edit"
-                [disabled]="busy()"
-                (click)="$event.stopPropagation(); editRequested.emit()"
-                [matTooltip]="'WORKSPACE.SOURCES.ROW.EDIT' | translate"
-                [attr.aria-label]="'WORKSPACE.SOURCES.ROW.EDIT' | translate"
-            >
-                <mat-icon svgIcon="edit" />
-            </button>
-            @if (card()) {
-                <!-- The old card's red « Supprimer cette playlist »: the
-                     same delete, with Undo, as the ⋯ menu's. -->
-                <button
-                    mat-icon-button
-                    type="button"
-                    class="source-row__action source-row__remove"
-                    [disabled]="busy() || !removable()"
-                    (click)="$event.stopPropagation(); removeRequested.emit()"
-                    [matTooltip]="'HOME.PLAYLISTS.REMOVE' | translate"
-                    [attr.aria-label]="'HOME.PLAYLISTS.REMOVE' | translate"
-                >
-                    <mat-icon svgIcon="delete" />
-                </button>
-            }
-            <button
-                mat-icon-button
-                type="button"
-                class="source-row__action source-row__more"
-                [disabled]="busy()"
-                [matMenuTriggerFor]="menu"
-                (menuOpened)="menuOpen.set(true)"
-                (menuClosed)="onMenuClosed()"
-                (click)="$event.stopPropagation()"
-                [matTooltip]="'HOME.PLAYLISTS.PLAYLIST_ACTIONS' | translate"
-                [matTooltipDisabled]="menuOpen()"
+                class="source-row__action source-row__action--visible source-row__cancel"
+                (click)="$event.stopPropagation(); cancelBusyRequested.emit()"
+                [matTooltip]="
+                    'WORKSPACE.SHELL.XTREAM_IMPORT_CANCEL' | translate
+                "
                 [attr.aria-label]="
-                    'HOME.PLAYLISTS.PLAYLIST_ACTIONS' | translate
+                    'WORKSPACE.SHELL.XTREAM_IMPORT_CANCEL' | translate
                 "
             >
-                <mat-icon svgIcon="more_horiz" />
+                <mat-icon svgIcon="close" />
             </button>
         }
+        @if (failing() && canRecheck()) {
+            <button
+                mat-button
+                type="button"
+                class="source-row__retry"
+                [disabled]="busy()"
+                (click)="$event.stopPropagation(); recheck()"
+            >
+                <mat-icon svgIcon="refresh" />
+                {{ 'RETRY' | translate }}
+            </button>
+        } @else if (canRefresh()) {
+            <button
+                mat-icon-button
+                type="button"
+                class="source-row__action source-row__refresh"
+                [class.source-row__action--visible]="refreshing()"
+                [disabled]="busy()"
+                (click)="$event.stopPropagation(); refreshRequested.emit()"
+                [matTooltip]="'HOME.PLAYLISTS.REFRESH' | translate"
+                [attr.aria-label]="'HOME.PLAYLISTS.REFRESH' | translate"
+                aria-keyshortcuts="R"
+            >
+                @if (refreshing()) {
+                    <mat-spinner diameter="14" strokeWidth="2" />
+                } @else {
+                    <mat-icon svgIcon="sync" />
+                }
+            </button>
+        }
+        <button
+            mat-icon-button
+            type="button"
+            class="source-row__action source-row__edit"
+            [disabled]="busy()"
+            (click)="$event.stopPropagation(); editRequested.emit()"
+            [matTooltip]="'WORKSPACE.SOURCES.ROW.EDIT' | translate"
+            [attr.aria-label]="'WORKSPACE.SOURCES.ROW.EDIT' | translate"
+        >
+            <mat-icon svgIcon="edit" />
+        </button>
+        <!-- The old card's red « Supprimer cette playlist »: the
+             same delete, with Undo, as the ⋯ menu's. -->
+        <button
+            mat-icon-button
+            type="button"
+            class="source-row__action source-row__remove"
+            [disabled]="busy() || !removable()"
+            (click)="$event.stopPropagation(); removeRequested.emit()"
+            [matTooltip]="'HOME.PLAYLISTS.REMOVE' | translate"
+            [attr.aria-label]="'HOME.PLAYLISTS.REMOVE' | translate"
+        >
+            <mat-icon svgIcon="delete" />
+        </button>
+        <button
+            mat-icon-button
+            type="button"
+            class="source-row__action source-row__more"
+            [disabled]="busy()"
+            [matMenuTriggerFor]="menu"
+            (menuOpened)="menuOpen.set(true)"
+            (menuClosed)="menuOpen.set(false)"
+            (click)="$event.stopPropagation()"
+            [matTooltip]="'HOME.PLAYLISTS.PLAYLIST_ACTIONS' | translate"
+            [matTooltipDisabled]="menuOpen()"
+            [attr.aria-label]="'HOME.PLAYLISTS.PLAYLIST_ACTIONS' | translate"
+        >
+            <mat-icon svgIcon="more_horiz" />
+        </button>
     </div>
 </div>
 
@@ -233,54 +188,23 @@
             >
                 <mat-icon svgIcon="sync" />
                 <span>{{ 'HOME.PLAYLISTS.REFRESH' | translate }}</span>
-                @if (!compact()) {
-                    <kbd class="app-menu-item__kbd" aria-hidden="true">R</kbd>
-                }
+                <kbd class="app-menu-item__kbd" aria-hidden="true">R</kbd>
             </button>
         }
-        @if (compact()) {
-            <button
-                mat-menu-item
-                type="button"
-                (click)="playlistInfoRequested.emit()"
-            >
-                <mat-icon svgIcon="info" />
-                <span>{{ 'WORKSPACE.SHELL.PLAYLIST_INFO' | translate }}</span>
-            </button>
-            @if (hasAccountInfo()) {
-                <button
-                    mat-menu-item
-                    type="button"
-                    (click)="accountInfoRequested.emit()"
-                >
-                    <mat-icon svgIcon="person" />
-                    <span>{{
-                        'WORKSPACE.SHELL.ACCOUNT_INFO' | translate
-                    }}</span>
-                </button>
-            }
-        } @else {
-            <button mat-menu-item type="button" (click)="editRequested.emit()">
-                <mat-icon svgIcon="edit" />
-                <span>{{ 'WORKSPACE.SOURCES.ROW.EDIT' | translate }}</span>
-            </button>
-            @if (copyUrl()) {
-                <button
-                    mat-menu-item
-                    type="button"
-                    (click)="copyUrlToClipboard()"
-                >
-                    <mat-icon svgIcon="content_copy" />
-                    <span>{{
-                        'WORKSPACE.SOURCES.ROW.COPY_URL' | translate
-                    }}</span>
-                </button>
-            }
-            <button mat-menu-item type="button" (click)="activated.emit()">
-                <mat-icon svgIcon="arrow_forward" />
-                <span>{{ 'WORKSPACE.SOURCES.ROW.OPEN' | translate }}</span>
+        <button mat-menu-item type="button" (click)="editRequested.emit()">
+            <mat-icon svgIcon="edit" />
+            <span>{{ 'WORKSPACE.SOURCES.ROW.EDIT' | translate }}</span>
+        </button>
+        @if (copyUrl()) {
+            <button mat-menu-item type="button" (click)="copyUrlToClipboard()">
+                <mat-icon svgIcon="content_copy" />
+                <span>{{ 'WORKSPACE.SOURCES.ROW.COPY_URL' | translate }}</span>
             </button>
         }
+        <button mat-menu-item type="button" (click)="activated.emit()">
+            <mat-icon svgIcon="arrow_forward" />
+            <span>{{ 'WORKSPACE.SOURCES.ROW.OPEN' | translate }}</span>
+        </button>
         @if (canRecheck()) {
             <button mat-menu-item type="button" (click)="recheck()">
                 <mat-icon svgIcon="network_check" />

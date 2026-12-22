@@ -136,12 +136,6 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
             opacity: 0.55;
         }
 
-        // A film known to answer without a byte (C72 A): its whole poster
-        // fades, what sits on it included (the old `.mediaCard.muet .poster`).
-        &.grid-card--muted .card-thumbnail-container {
-            opacity: 0.72;
-        }
-
         mat-card-actions {
             display: block;
             min-height: 0;
@@ -291,7 +285,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
     }
 
     .grid-card-tag--4k {
-        background: linear-gradient(120deg, #6a5cff, #ff6cab);
+        background: linear-gradient(120deg, #6a5cff, #cd3d80);
     }
 
     .grid-card-tag--hdr {

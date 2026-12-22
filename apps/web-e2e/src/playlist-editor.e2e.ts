@@ -188,108 +188,128 @@ test('independent EPG save clears its rendered draft without saving the title', 
     );
 });
 
-for (const theme of ['light', 'dark']) {
-    for (const [index, title] of titles.entries()) {
-        test(`${title} (${theme}) keeps actions reachable in narrow and short windows`, async ({
-            page,
-        }, testInfo) => {
-            const dialog = await openEditor(page, title);
-            await page.evaluate((theme) => {
-                document.body.classList.toggle('dark-theme', theme === 'dark');
-                document.body.classList.toggle(
-                    'light-theme',
-                    theme === 'light'
-                );
-            }, theme);
+// 3R-ECRANS-IPTVNATOR (Hugo, 19 Dec 2026 at 01:12): the fields of « Ajoute ton
+// abonnement ». Material's notch cut the first letters of a name moved out of
+// it, which only a real page shows.
+test('a field has its whole name over its box, and the name leads to it', async ({
+    page,
+}) => {
+    const dialog = await openEditor(page, titles[0]);
+    const field = dialog.locator('mat-form-field', {
+        has: page.locator('[formControlName="userAgent"]'),
+    });
+    const name = field.locator('label');
+    await name.scrollIntoViewIfNeeded();
 
-            for (const viewport of [
-                { width: 390, height: 844 },
-                { width: 1200, height: 500 },
-                { width: 390, height: 500 },
-                { width: 320, height: 480 },
-            ]) {
-                await page.setViewportSize(viewport);
-                await expect
-                    .poll(() =>
-                        dialog.evaluate((container) => {
-                            const surface = container.querySelector(
-                                '.mat-mdc-dialog-surface'
-                            )!;
-                            const box = surface.getBoundingClientRect();
-                            return {
-                                inside:
-                                    box.top >= 0 &&
-                                    box.bottom <= innerHeight + 1,
-                                overflows: Array.from(
-                                    container.querySelectorAll(
-                                        'mat-dialog-content, .mat-mdc-dialog-surface, .playlist-epg-source-row'
-                                    )
-                                )
-                                    .filter(
-                                        (e) => e.scrollWidth > e.clientWidth + 1
-                                    )
-                                    .map((e) => ({
-                                        tag: e.tagName,
-                                        cls: e.className,
-                                        scroll: e.scrollWidth,
-                                        client: e.clientWidth,
-                                    })),
-                            };
-                        })
-                    )
-                    .toEqual({ inside: true, overflows: [] });
-                const save = dialog.locator('button[type="submit"]');
-                await save.scrollIntoViewIfNeeded();
-                await expect
-                    .poll(() =>
-                        save.evaluate((button) => {
-                            const box = button.getBoundingClientRect();
-                            const frame = button
-                                .closest('.mat-mdc-dialog-surface')!
-                                .getBoundingClientRect();
-                            // Fractional CSS pixels at the surface border can yield
-                            // 0.99375 in IntersectionObserver for a fully reachable button.
-                            return (
-                                box.top >= Math.max(0, frame.top) - 1 &&
-                                box.bottom <=
-                                    Math.min(innerHeight, frame.bottom) + 1
-                            );
-                        })
-                    )
-                    .toBe(true);
-                if (index === 0 && viewport.width < 640) {
-                    const actions = dialog
-                        .locator('.playlist-epg-source-row')
-                        .first()
-                        .locator('button');
-                    const tops = await actions.evaluateAll((buttons) =>
-                        buttons.map((b) => b.getBoundingClientRect().top)
-                    );
-                    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(
-                        1
-                    );
+    await expect
+        .poll(async () => {
+            const over = await name.boundingBox();
+            const box = await field
+                .locator('.mat-mdc-text-field-wrapper')
+                .boundingBox();
+            return (
+                over &&
+                box && {
+                    fromItsEdge: Math.round(over.x - box.x),
+                    above: Math.round(box.y - over.y - over.height),
+                    height: Math.round(box.height),
                 }
-                await page.screenshot({
-                    path: testInfo.outputPath(
-                        `${theme}-${index}-${viewport.width}x${viewport.height}.png`
-                    ),
-                });
+            );
+        })
+        .toEqual({ fromItsEdge: 0, above: 7, height: 52 });
+    await name.click({ position: { x: 2, y: 8 } });
+    await expect(field.locator('input')).toBeFocused();
+});
+
+for (const [index, title] of titles.entries()) {
+    test(`${title} keeps actions reachable in narrow and short windows`, async ({
+        page,
+    }, testInfo) => {
+        const dialog = await openEditor(page, title);
+        for (const viewport of [
+            { width: 390, height: 844 },
+            { width: 1200, height: 500 },
+            { width: 390, height: 500 },
+            { width: 320, height: 480 },
+        ]) {
+            await page.setViewportSize(viewport);
+            await expect
+                .poll(() =>
+                    dialog.evaluate((container) => {
+                        const surface = container.querySelector(
+                            '.mat-mdc-dialog-surface'
+                        )!;
+                        const box = surface.getBoundingClientRect();
+                        return {
+                            inside:
+                                box.top >= 0 && box.bottom <= innerHeight + 1,
+                            overflows: Array.from(
+                                container.querySelectorAll(
+                                    'mat-dialog-content, .mat-mdc-dialog-surface, .playlist-epg-source-row'
+                                )
+                            )
+                                .filter(
+                                    (e) => e.scrollWidth > e.clientWidth + 1
+                                )
+                                .map((e) => ({
+                                    tag: e.tagName,
+                                    cls: e.className,
+                                    scroll: e.scrollWidth,
+                                    client: e.clientWidth,
+                                })),
+                        };
+                    })
+                )
+                .toEqual({ inside: true, overflows: [] });
+            const save = dialog.locator('button[type="submit"]');
+            await save.scrollIntoViewIfNeeded();
+            await expect
+                .poll(() =>
+                    save.evaluate((button) => {
+                        const box = button.getBoundingClientRect();
+                        const frame = button
+                            .closest('.mat-mdc-dialog-surface')!
+                            .getBoundingClientRect();
+                        // Fractional CSS pixels at the surface border can yield
+                        // 0.99375 in IntersectionObserver for a fully reachable button.
+                        return (
+                            box.top >= Math.max(0, frame.top) - 1 &&
+                            box.bottom <=
+                                Math.min(innerHeight, frame.bottom) + 1
+                        );
+                    })
+                )
+                .toBe(true);
+            if (index === 0 && viewport.width < 640) {
+                const actions = dialog
+                    .locator('.playlist-epg-source-row')
+                    .first()
+                    .locator('button');
+                const tops = await actions.evaluateAll((buttons) =>
+                    buttons.map((b) => b.getBoundingClientRect().top)
+                );
+                expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
             }
-            // Exercise the decision, not only its geometry, at the hardest size.
-            await dialog
-                .locator('[formControlName="title"]')
-                .fill(`${title} ${theme}`);
-            await saveAndClose(dialog);
-            await page.reload();
-            await expect(
-                sourceNamed(page, `${title} ${theme}`).first()
-            ).toBeVisible();
-            const renamed = await openEditor(page, `${title} ${theme}`);
-            await expect(
-                renamed.locator('[formControlName="title"]')
-            ).toHaveValue(`${title} ${theme}`);
-        });
-    }
+            await page.screenshot({
+                path: testInfo.outputPath(
+                    `aurora-${index}-${viewport.width}x${viewport.height}.png`
+                ),
+            });
+        }
+        // Exercise the decision, not only its geometry, at the hardest size.
+        await dialog
+            .locator('[formControlName="title"]')
+            .fill(`${title} aurora`);
+        await saveAndClose(dialog);
+        await page.reload();
+        await expect(
+            sourceNamed(page, `${title} aurora`).first()
+        ).toBeVisible();
+        const renamed = await openEditor(page, `${title} aurora`);
+        await expect(renamed.locator('[formControlName="title"]')).toHaveValue(
+            `${title} aurora`
+        );
+    });
 }
 
 async function saveAndClose(dialog: Locator) {
@@ -384,42 +404,34 @@ async function labelContrast(label: Locator) {
     });
 }
 
-for (const theme of ['light', 'dark']) {
-    for (const title of titles) {
-        test(`${title} (${theme}) enabled label contrast`, async ({
-            page,
-        }, testInfo) => {
-            const dialog = await openEditor(page, title);
-            await page.evaluate(
-                (dark) => document.body.classList.toggle('dark-theme', dark),
-                theme === 'dark'
+for (const title of titles) {
+    test(`${title} enabled label contrast`, async ({ page }, testInfo) => {
+        const dialog = await openEditor(page, title);
+        const input = dialog.locator('[formControlName="title"]');
+        const label = dialog.locator(
+            'mat-form-field:has(input[formControlName="title"]) mat-label'
+        );
+        const agent = dialog.locator('[formControlName="userAgent"]');
+        if (title === titles[0]) {
+            const resting = dialog.locator(
+                'mat-form-field:has(input[formControlName="userAgent"]) mat-label'
             );
-            const input = dialog.locator('[formControlName="title"]');
-            const label = dialog.locator(
-                'mat-form-field:has(input[formControlName="title"]) mat-label'
-            );
-            const agent = dialog.locator('[formControlName="userAgent"]');
-            if (title === titles[0]) {
-                const resting = dialog.locator(
-                    'mat-form-field:has(input[formControlName="userAgent"]) mat-label'
-                );
-                await expect
-                    .poll(() => labelContrast(resting))
-                    .toBeGreaterThanOrEqual(4.5);
-                await agent.hover();
-                await expect
-                    .poll(() => labelContrast(resting))
-                    .toBeGreaterThanOrEqual(4.5);
-            }
-            await input.focus();
             await expect
-                .poll(() => labelContrast(label))
+                .poll(() => labelContrast(resting))
                 .toBeGreaterThanOrEqual(4.5);
-            await page.screenshot({
-                path: testInfo.outputPath(`label-${theme}.png`),
-            });
+            await agent.hover();
+            await expect
+                .poll(() => labelContrast(resting))
+                .toBeGreaterThanOrEqual(4.5);
+        }
+        await input.focus();
+        await expect
+            .poll(() => labelContrast(label))
+            .toBeGreaterThanOrEqual(4.5);
+        await page.screenshot({
+            path: testInfo.outputPath('label-aurora.png'),
         });
-    }
+    });
 }
 
 test('Xtream edit blocks malformed connection fields and saves supported inputs without a network test', async ({
@@ -430,8 +442,9 @@ test('Xtream edit blocks malformed connection fields and saves supported inputs 
     const username = dialog.locator('[formControlName="username"]');
     const password = dialog.locator('[formControlName="password"]');
     const save = dialog.locator('button[type="submit"]');
+    // 3R-ENLEVER-TESTER-HTTPS-HTTP-F4: the editor has no connection test.
     const testConnection = dialog.locator(
-        'button[aria-describedby="xtream-edit-http-test-notice"]'
+        '#xtream-edit-http-test-notice, [aria-describedby*="http-test"]'
     );
     await server.fill('not-a-url');
     await username.fill('  ');
@@ -439,10 +452,13 @@ test('Xtream edit blocks malformed connection fields and saves supported inputs 
     await dialog.locator('[formControlName="title"]').focus();
     await expect(dialog.locator('mat-error')).toHaveCount(3);
     await expect(save).toBeDisabled();
-    await expect(testConnection).toBeDisabled();
+    await expect(testConnection).toHaveCount(0);
     await password.press('Enter');
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
+    // Gone before the next one opens: while it fades out, the page holds two
+    // dialogs, and `getByRole('dialog')` refuses both (seen on 20 Dec 2026).
+    await expect(dialog).toHaveCount(0);
     dialog = await openEditor(page, titles[1]);
     await expect(dialog.locator('[formControlName="serverUrl"]')).toHaveValue(
         'https://xtream.example.test'
@@ -525,61 +541,51 @@ function enabledEpgRow(dialog: Locator, url: string) {
     );
 }
 
-for (const theme of ['light', 'dark']) {
-    test(`large EPG catalogs mount in batches and preserve candidate selections (${theme})`, async ({
-        page,
-    }, testInfo) => {
-        const catalog = Array.from(
-            { length: 600 },
-            (_, index) => `https://guide.example.test/catalog/${index}.xml`
-        );
-        await seedEpgProvenance(page, catalog);
-        let dialog = await openEditor(page, titles[0]);
-        await page.evaluate(
-            (dark) => document.body.classList.toggle('dark-theme', dark),
-            theme === 'dark'
-        );
-        const available = dialog.getByTestId('playlist-epg-available');
-        const rows = dialog.locator('[data-epg-source-state="available"]');
-        await expect(rows).toHaveCount(0);
-        await available.locator('summary').click();
-        await expect(rows).toHaveCount(25);
-        await dialog.getByTestId('playlist-epg-show-more').click();
-        await expect(rows).toHaveCount(50);
-        await expect(rows.nth(25).getByRole('button')).toBeFocused();
-        await rows.nth(49).getByRole('button').click();
-        await expect(enabledEpgRow(dialog, catalog[49])).toHaveCount(1);
-        await expect(rows).toHaveCount(50);
-        await available.locator('summary').click();
-        await expect(rows).toHaveCount(0);
-        await available.locator('summary').click();
-        await expect(rows).toHaveCount(25);
-        await page.setViewportSize({ width: 390, height: 500 });
-        await expect
-            .poll(() =>
-                dialog.evaluate(
-                    (node) => node.scrollWidth <= node.clientWidth + 1
-                )
-            )
-            .toBe(true);
-        await available.locator('summary').scrollIntoViewIfNeeded();
-        await page.screenshot({
-            path: testInfo.outputPath(`epg-large-${theme}.png`),
-        });
-        await dialog
-            .getByRole('button', { name: 'Close', exact: true })
-            .click();
-        await page.reload();
-        dialog = await openEditor(page, titles[0]);
-        await expect(
-            dialog.locator('[data-epg-source-state="available"]')
-        ).toHaveCount(0);
-        await expect(enabledEpgRow(dialog, catalog[49])).toHaveCount(1);
-        await expect(
-            dialog.getByTestId('playlist-epg-detected-count')
-        ).toHaveText('From playlist: 1 of 600 enabled.');
+test('large EPG catalogs mount in batches and preserve candidate selections', async ({
+    page,
+}, testInfo) => {
+    const catalog = Array.from(
+        { length: 600 },
+        (_, index) => `https://guide.example.test/catalog/${index}.xml`
+    );
+    await seedEpgProvenance(page, catalog);
+    let dialog = await openEditor(page, titles[0]);
+    const available = dialog.getByTestId('playlist-epg-available');
+    const rows = dialog.locator('[data-epg-source-state="available"]');
+    await expect(rows).toHaveCount(0);
+    await available.locator('summary').click();
+    await expect(rows).toHaveCount(25);
+    await dialog.getByTestId('playlist-epg-show-more').click();
+    await expect(rows).toHaveCount(50);
+    await expect(rows.nth(25).getByRole('button')).toBeFocused();
+    await rows.nth(49).getByRole('button').click();
+    await expect(enabledEpgRow(dialog, catalog[49])).toHaveCount(1);
+    await expect(rows).toHaveCount(50);
+    await available.locator('summary').click();
+    await expect(rows).toHaveCount(0);
+    await available.locator('summary').click();
+    await expect(rows).toHaveCount(25);
+    await page.setViewportSize({ width: 390, height: 500 });
+    await expect
+        .poll(() =>
+            dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)
+        )
+        .toBe(true);
+    await available.locator('summary').scrollIntoViewIfNeeded();
+    await page.screenshot({
+        path: testInfo.outputPath('epg-large-aurora.png'),
     });
-}
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.reload();
+    dialog = await openEditor(page, titles[0]);
+    await expect(
+        dialog.locator('[data-epg-source-state="available"]')
+    ).toHaveCount(0);
+    await expect(enabledEpgRow(dialog, catalog[49])).toHaveCount(1);
+    await expect(dialog.getByTestId('playlist-epg-detected-count')).toHaveText(
+        'From playlist: 1 of 600 enabled.'
+    );
+});
 
 test('EPG provenance and global settings scope remain clear after reload', async ({
     page,
@@ -687,57 +693,51 @@ test('EPG detected candidates can be enabled and removed with accurate counts an
     ).toHaveCount(2);
 });
 
-for (const theme of ['light', 'dark']) {
-    // Aurora ships English and French only (Hugo, 16 nov. 2026): French
-    // replaces German as the longer translation.
-    test(`EPG provenance and long French actions reflow (${theme})`, async ({
-        page,
-    }, testInfo) => {
-        await seedEpgProvenance(page);
-        await page.goto('/workspace/settings/general');
-        await page.locator('[data-test-id="select-language"]').click();
-        await page.locator('mat-option[data-test-id="fr"]').click();
-        const settingsSave = page.locator('[data-test-id="save-settings"]');
-        await settingsSave.click();
-        await expect(settingsSave).toBeHidden();
-        await page.goto('/workspace/sources');
-        const dialog = await openEditor(page, titles[0]);
-        await page.evaluate(
-            (dark) => document.body.classList.toggle('dark-theme', dark),
-            theme === 'dark'
-        );
-        await dialog
-            .getByTestId('playlist-epg-available')
-            .locator('summary')
-            .click();
-        for (const viewport of [
-            { width: 320, height: 480 },
-            { width: 390, height: 844 },
-            { width: 1200, height: 500 },
-        ]) {
-            await page.setViewportSize(viewport);
-            await expect
-                .poll(() =>
-                    dialog.evaluate((container) =>
-                        Array.from(
-                            container.querySelectorAll(
-                                '.mat-mdc-dialog-surface,mat-dialog-content,.playlist-epg-source-row'
-                            )
-                        ).every((e) => e.scrollWidth <= e.clientWidth + 1)
-                    )
+// Aurora ships English and French only (Hugo, 16 nov. 2026): French
+// replaces German as the longer translation.
+test('EPG provenance and long French actions reflow', async ({
+    page,
+}, testInfo) => {
+    await seedEpgProvenance(page);
+    await page.goto('/workspace/settings/general');
+    await page.locator('[data-test-id="select-language"]').click();
+    await page.locator('mat-option[data-test-id="fr"]').click();
+    const settingsSave = page.locator('[data-test-id="save-settings"]');
+    await settingsSave.click();
+    await expect(settingsSave).toBeHidden();
+    await page.goto('/workspace/sources');
+    const dialog = await openEditor(page, titles[0]);
+    await dialog
+        .getByTestId('playlist-epg-available')
+        .locator('summary')
+        .click();
+    for (const viewport of [
+        { width: 320, height: 480 },
+        { width: 390, height: 844 },
+        { width: 1200, height: 500 },
+    ]) {
+        await page.setViewportSize(viewport);
+        await expect
+            .poll(() =>
+                dialog.evaluate((container) =>
+                    Array.from(
+                        container.querySelectorAll(
+                            '.mat-mdc-dialog-surface,mat-dialog-content,.playlist-epg-source-row'
+                        )
+                    ).every((e) => e.scrollWidth <= e.clientWidth + 1)
                 )
-                .toBe(true);
-            const enable = dialog.getByRole('button', {
-                name: 'Activer pour cette playlist',
-                exact: true,
-            });
-            await enable.scrollIntoViewIfNeeded();
-            await expect(enable).toBeInViewport();
-            await page.screenshot({
-                path: testInfo.outputPath(
-                    `epg-french-${theme}-${viewport.width}x${viewport.height}.png`
-                ),
-            });
-        }
-    });
-}
+            )
+            .toBe(true);
+        const enable = dialog.getByRole('button', {
+            name: 'Activer pour cette playlist',
+            exact: true,
+        });
+        await enable.scrollIntoViewIfNeeded();
+        await expect(enable).toBeInViewport();
+        await page.screenshot({
+            path: testInfo.outputPath(
+                `epg-french-aurora-${viewport.width}x${viewport.height}.png`
+            ),
+        });
+    }
+});

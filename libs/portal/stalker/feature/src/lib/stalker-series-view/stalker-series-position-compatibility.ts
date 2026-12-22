@@ -12,7 +12,6 @@ export interface ReconciledStalkerSeriesPositions {
 
 export class StalkerSeriesPositionPartialSaveError extends Error {
     readonly cause: unknown;
-    readonly scopedPositionSaved = true as const;
 
     constructor(cause: unknown) {
         super(
@@ -54,16 +53,11 @@ function isCompatibleLegacyPosition(
 
 export function reconcileStalkerSeriesPositions(options: {
     seriesXtreamId: number;
-    episodesBySeason: Readonly<
-        Record<string, readonly XtreamSerieEpisode[]>
-    >;
+    episodesBySeason: Readonly<Record<string, readonly XtreamSerieEpisode[]>>;
     seriesPositions: readonly PlaybackPositionData[];
 }): ReconciledStalkerSeriesPositions {
     const positionsByTrackingId = new Map<number, PlaybackPositionData>();
-    const legacyPositionByTrackingId = new Map<
-        number,
-        PlaybackPositionData
-    >();
+    const legacyPositionByTrackingId = new Map<number, PlaybackPositionData>();
     const indexedPositions = new Map<number, PlaybackPositionData>();
 
     for (const position of options.seriesPositions) {
@@ -89,10 +83,7 @@ export function reconcileStalkerSeriesPositions(options: {
 
             const legacyTrackingId = (episode as StalkerMappedEpisode)
                 .legacyTrackingId;
-            if (
-                legacyTrackingId == null ||
-                legacyTrackingId === trackingId
-            ) {
+            if (legacyTrackingId == null || legacyTrackingId === trackingId) {
                 continue;
             }
 
@@ -136,8 +127,7 @@ function ownsLegacyPosition(
         legacyPosition.seriesXtreamId != null &&
         position.seriesXtreamId === legacyPosition.seriesXtreamId &&
         (!position.playlistId || position.playlistId === playlistId) &&
-        (!legacyPosition.playlistId ||
-            legacyPosition.playlistId === playlistId)
+        (!legacyPosition.playlistId || legacyPosition.playlistId === playlistId)
     );
 }
 

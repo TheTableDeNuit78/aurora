@@ -217,13 +217,12 @@ describe("the phone's probe through the PC (C510 B)", () => {
 });
 
 describe('streamProbeAskOf', () => {
-    it('keeps « detectEmptyBody » for true only, and a wait that is a number', () => {
+    it('keeps « detectEmptyBody » for true only, and nothing it does not know: the wait a page of before still asks', () => {
         expect(
             streamProbeAskOf({
                 url: FILM,
                 method: 'GET',
                 detectEmptyBody: 'true',
-                waitMs: '25000',
                 userAgent: 7,
             })
         ).toEqual({
@@ -247,11 +246,7 @@ describe('streamProbeAskOf', () => {
             referer: null,
             origin: null,
             detectEmptyBody: true,
-            waitMs: 25_000,
         });
-        expect(
-            streamProbeAskOf({ url: FILM, method: 'GET', waitMs: Infinity })
-        ).not.toHaveProperty('waitMs');
     });
 
     it.each([[null], [42], ['text'], [[FILM]]])('refuses %p', (body) => {

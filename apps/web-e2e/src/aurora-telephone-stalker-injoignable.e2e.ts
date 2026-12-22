@@ -6,6 +6,7 @@ import {
     interceptStalkerRequests,
     MOCK_SERVER,
 } from './stalker-portal.fixture';
+import { showStalkerPortals } from './stalker-portals.helpers';
 
 /**
  * 3R-TEL-BANDEAU-STALKER-F4 (la 4, 10 déc. 2026) : au téléphone, un portail
@@ -22,8 +23,6 @@ import {
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
  */
 
-const LANGUE = 'iptvnator:preferred-language';
-
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
 
 test.beforeEach(async ({ page }) => {
@@ -31,6 +30,24 @@ test.beforeEach(async ({ page }) => {
     await page.goto('/');
     await interceptStalkerRequests(page);
 });
+
+/**
+ * L'app en français par les Réglages, puis la page d'avant. Enregistrés (la
+ * méthode « Stalker portal » y allume « Portails Stalker », C546 D), ils
+ * gardent leur langue et l'emportent sur celle du démarrage : la poser dans
+ * `localStorage` ne suffit plus.
+ */
+async function passerEnFrancais(page: Page): Promise<void> {
+    const avant = page.url();
+    await page.goto('/workspace/settings/general');
+    await page.getByTestId('select-language').click();
+    await page.locator('mat-option[data-test-id="fr"]').click();
+    const enregistrer = page.getByTestId('save-settings');
+    // Un envoi de formulaire qu'Angular arrête : aucune navigation à attendre.
+    await enregistrer.click({ noWaitAfter: true });
+    await expect(enregistrer).toBeHidden();
+    await page.goto(avant);
+}
 
 /**
  * Chaque bandeau ouvert, relevé dès le chargement suivant de la page (un
@@ -125,10 +142,7 @@ test.describe('@telephone un portail Stalker qui ne répond plus', () => {
             page,
         }) => {
             await addStalkerPortal(page);
-            await page.evaluate(
-                (cle) => localStorage.setItem(cle, 'fr'),
-                LANGUE
-            );
+            await passerEnFrancais(page);
 
             await tomber(page);
             const bandeaux = await releverLesBandeaux(page);
@@ -189,10 +203,7 @@ test.describe('@telephone un portail Stalker qui ne répond plus', () => {
             page,
         }) => {
             await addStalkerPortal(page);
-            await page.evaluate(
-                (cle) => localStorage.setItem(cle, 'fr'),
-                LANGUE
-            );
+            await passerEnFrancais(page);
 
             await page.route(chemin, (route) =>
                 route.abort('connectionrefused')
@@ -241,7 +252,7 @@ test.describe('@telephone un portail Stalker qui ne répond plus', () => {
         page,
     }) => {
         await addStalkerPortal(page);
-        await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
+        await passerEnFrancais(page);
 
         const chemin = '**/localhost:3000/stalker**';
         const couper = (route: Route) => route.abort('connectionrefused');
@@ -294,7 +305,7 @@ test.describe('@telephone un portail Stalker qui ne répond plus', () => {
         page,
     }) => {
         await addStalkerPortal(page);
-        await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
+        await passerEnFrancais(page);
         await page.route('**/localhost:3000/stalker**', (route) =>
             route.abort('connectionrefused')
         );
@@ -350,6 +361,10 @@ test.describe('@telephone un portail Stalker qui ne répond plus', () => {
         page,
     }) => {
         await refuserLEnregistrement(page, nomIntrouvable);
+        // « Portails Stalker » allumé avant le rechargement, où le relevé
+        // commence (C546 D) : son « Settings saved » n'est pas un bandeau du
+        // portail, et le réglage tient au rechargement.
+        await showStalkerPortals(page);
         const bandeaux = await releverLesBandeaux(page);
         await page.reload();
         await addStalkerPortal(page, { name: 'Portail introuvable' });

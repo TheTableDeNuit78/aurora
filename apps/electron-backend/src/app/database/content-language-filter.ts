@@ -2,6 +2,7 @@ import type BetterSqlite3 from 'better-sqlite3';
 import { sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
+    HEARD_FRENCH_COPIES_PREFIX,
     HEARD_FRENCH_PREFIX,
     heardAsFrench,
     isForeignLanguageCategory,
@@ -12,6 +13,12 @@ import {
     parseXtreamCategoryLanguageExceptions,
     XTREAM_CATEGORY_LANGUAGE_EXCEPTIONS_PREFIX,
 } from '@iptvnator/shared/interfaces/xtream-category-language-exceptions';
+import {
+    copiesRowAccount,
+    HeardFrenchLeftOut,
+    heardTitleId,
+    sameIds,
+} from './heard-french-left-out';
 
 /**
  * "Show French content only" in the SQLite worker (Hugo, 17 Nov 2026 at
@@ -66,8 +73,22 @@ const HEARD_TYPES: readonly HeardType[] = ['movie', 'series'];
  */
 let heardIdLists: Map<HeardType, string> | null = null;
 
-const exceptionId = (playlistId: unknown, type: unknown, xtreamId: unknown) =>
-    `${String(playlistId)}\u0000${String(type)}\u0000${Number(xtreamId)}`;
+/**
+ * The titles of `heardFrench` left out of the catalog, their French copy
+ * being listed (`heard-french-left-out.ts`): weighed again at each read that
+ * lists them.
+ */
+let copies = new HeardFrenchLeftOut(null);
+let leftOut: ReadonlySet<string> = new Set();
+
+const exceptionId = heardTitleId;
+
+function weighLeftOut(): void {
+    const now = copies.now(heardFrench);
+    if (sameIds(now, leftOut)) return;
+    leftOut = now;
+    heardIdLists = null;
+}
 
 function replaceHeardFrench(playlistId: string, raw: string | null) {
     heardIdLists = null;
@@ -96,6 +117,7 @@ function heardIdSqlList(type: HeardType): string {
             HEARD_TYPES.map((heardType) => [heardType, []])
         );
         for (const id of heardFrench.keys()) {
+            if (leftOut.has(id)) continue;
             const [, heardType, xtreamId] = id.split('\u0000');
             byType.get(heardType as HeardType)?.push(Number(xtreamId));
         }
@@ -131,8 +153,13 @@ function ensureLanguageExceptionsLoaded(): void {
             key: string;
             value: string | null;
         }[];
+        const copiesRows = select.all(`${HEARD_FRENCH_COPIES_PREFIX}%`) as {
+            key: string;
+            value: string | null;
+        }[];
         languageExceptions.clear();
         heardFrench.clear();
+        copies.clear();
         heardIdLists = null;
         for (const row of rows) {
             try {
@@ -151,6 +178,10 @@ function ensureLanguageExceptionsLoaded(): void {
                 row.key.slice(HEARD_FRENCH_PREFIX.length),
                 row.value
             );
+        }
+        for (const row of copiesRows) {
+            const playlistId = copiesRowAccount(row.key);
+            if (playlistId) copies.replace(playlistId, row.value);
         }
         languageExceptionsLoaded = true;
     } catch {
@@ -195,6 +226,12 @@ export function noteHeardFrenchWrite(key: string, value: string): void {
     replaceHeardFrench(key.slice(HEARD_FRENCH_PREFIX.length), value);
 }
 
+/** A pass found other French copies of the titles heard: told at once too. */
+export function noteHeardFrenchCopies(playlistId: string, value: string): void {
+    ensureLanguageExceptionsLoaded();
+    copies.replace(playlistId, value);
+}
+
 /**
  * 3R-ECOUTE-TOUT: another connection wrote rows of titles heard (the main
  * process's Firebase read-back, on a new PC): every row is read again on the
@@ -214,12 +251,43 @@ export function heardFrenchXtreamIds(
 ): number[] {
     if (!frenchContentOnly) return [];
     ensureLanguageExceptionsLoaded();
+    weighLeftOut();
     const prefix = `${playlistId}\u0000${type}\u0000`;
     const ids: number[] = [];
     for (const id of heardFrench.keys()) {
-        if (id.startsWith(prefix)) ids.push(Number(id.slice(prefix.length)));
+        if (id.startsWith(prefix) && !leftOut.has(id))
+            ids.push(Number(id.slice(prefix.length)));
     }
     return ids;
+}
+
+/**
+ * Every title heard in French, all accounts, as the provider names it: the
+ * ones whose label says « FR » (`provideHeardFrenchLabels`). None while the
+ * option is off: each label is the provider's own again.
+ */
+export function heardFrenchTitles(): string[] {
+    if (!frenchContentOnly) return [];
+    ensureLanguageExceptionsLoaded();
+    return [...new Set(heardFrench.values())];
+}
+
+/**
+ * The xtream ids of one account's titles heard in French that its lists leave
+ * out, their French copy being there: the phone's catalog marks them
+ * (`PC_CATALOG_FRENCH.leftOut`).
+ */
+export function leftOutXtreamIds(
+    playlistId: string,
+    type: 'movie' | 'series'
+): number[] {
+    if (!frenchContentOnly) return [];
+    ensureLanguageExceptionsLoaded();
+    weighLeftOut();
+    const prefix = `${playlistId}\u0000${type}\u0000`;
+    return [...leftOut]
+        .filter((id) => id.startsWith(prefix))
+        .map((id) => Number(id.slice(prefix.length)));
 }
 
 export function setFrenchContentOnlyFilter(active: boolean): void {
@@ -242,6 +310,8 @@ export function registerContentLanguageFunctions(
     languageExceptions.clear();
     heardFrench.clear();
     heardIdLists = null;
+    copies = new HeardFrenchLeftOut(languageExceptionSource);
+    leftOut = new Set();
     // Not deterministic: the categories shown by hand change at run time.
     sqlite.function(
         'aurora_language_exception',
@@ -305,6 +375,7 @@ export function frenchContentCondition(
 ): SQL | undefined {
     if (!frenchContentOnly) return undefined;
     ensureLanguageExceptionsLoaded();
+    weighLeftOut();
     const rule = sql`(aurora_foreign_category(${categoryName}) = 0 AND aurora_foreign_title(${title}) = 0)`;
     const lists: SQL[] = [];
     for (const type of HEARD_TYPES) {

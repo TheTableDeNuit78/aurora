@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { closePlayingDetail } from './dashboard-e2e-flows';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -348,7 +349,7 @@ test('@electron @aurora draws the head of an actor sheet like the validated mock
         await expect(cameFrom.first()).toHaveText('Came from here');
         await expect(cameFrom.first()).toHaveCSS(
             'background-image',
-            'linear-gradient(120deg, rgb(106, 92, 255), rgb(157, 92, 255))'
+            'linear-gradient(120deg, rgb(106, 92, 255), rgb(145, 79, 241))'
         );
         await expect(cameFrom.first()).toHaveCSS('color', 'rgb(255, 255, 255)');
         for (const badge of await cameFrom.all()) {
@@ -504,7 +505,7 @@ test('@electron @aurora draws the IPTV row and the whole filmography like the va
         await expect(chosen).toHaveAttribute('aria-pressed', 'true');
         await expect(chosen).toHaveCSS(
             'background-image',
-            'linear-gradient(120deg, rgb(106, 92, 255), rgb(157, 92, 255))'
+            'linear-gradient(120deg, rgb(106, 92, 255), rgb(145, 79, 241))'
         );
         await expect(chosen).toHaveCSS('color', 'rgb(255, 255, 255)');
         await expect(chosen).toHaveCSS('font-weight', '600');
@@ -956,7 +957,13 @@ test('@electron @aurora plays from the actor sheet: « Reprendre » and « Lire 
             page.locator('app-portal-inline-player app-web-player-view')
         ).toHaveCount(1);
 
-        // Back: the sheet; « ▶ Lire » on the series plays its episode.
+        // Back: the sheet; « ▶ Lire » on the series plays its episode. The
+        // film's Back closes its player first (S2-3b), as a real return does:
+        // left while it plays, it would go on in the PC's mini (4b-1).
+        await closePlayingDetail(page);
+        await expect(
+            page.locator('app-portal-inline-player app-web-player-view')
+        ).toHaveCount(0);
         await page.goBack();
         await expect(page).toHaveURL(new RegExp(`/actor/${PERSON_ID}`));
         await startAndConfirmPlayback(

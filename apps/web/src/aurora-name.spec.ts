@@ -36,7 +36,7 @@ describe('Aurora name', () => {
     it('titles the window, the splash and the installed web app Aurora', () => {
         const html = read('index.html');
         expect(html).toContain('<title>Aurora</title>');
-        expect(html).toContain('aria-label="Loading Aurora"');
+        expect(html).toContain('aria-label="Chargement d’Aurora"');
         expect(html).toContain('<span class="splash-mark">Aurora</span>');
         const manifest = JSON.parse(read('manifest.webmanifest'));
         expect(manifest.name).toBe('Aurora');
@@ -73,8 +73,9 @@ describe('Aurora name', () => {
             });
         }
         const en = flatten(JSON.parse(read('assets/i18n/en.json')));
-        expect(en['HOME.TITLE']).toBe('Aurora');
-        expect(en['HOME.PLAYLISTS.WELCOME_TITLE']).toBe('Welcome to Aurora');
+        expect(en['HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_QUESTION']).toBe(
+            'Reinstalling Aurora?'
+        );
     });
 
     // « Le reste d'à propos, tu supprimes » and « La version de l'app, je m'en
@@ -98,6 +99,25 @@ describe('Aurora name', () => {
             );
             const left = Object.keys(strings).filter(
                 (key) => key.startsWith('ABOUT.') || gone.includes(key)
+            );
+            expect({ locale, left }).toEqual({ locale, left: [] });
+        }
+    });
+
+    // « Le code mort, c'est vraiment du code mort, supprime-le aussi » (Hugo,
+    // 12 Dec 2026 at 16:09, C531 A): IPTVnator's updater left, its texts too.
+    // Its title was kept for the browser build's notice, which left too:
+    // « Le truc nouvelle version, tu peux la supprimer » (19 Dec 2026 at 01:19).
+    it('keeps no translation of an update notice, IPTVnator’s or the browser’s', () => {
+        for (const locale of ['en', 'fr']) {
+            const strings = flatten(
+                JSON.parse(read(`assets/i18n/${locale}.json`))
+            );
+            const left = Object.keys(strings).filter(
+                (key) =>
+                    key.startsWith('SETTINGS.APP_UPDATE_') ||
+                    key.startsWith('PWA_') ||
+                    key === 'STARTUP.CHECK_UPDATES'
             );
             expect({ locale, left }).toEqual({ locale, left: [] });
         }

@@ -24,7 +24,6 @@ type TestDownloadsService = {
     isLoadingDownloads: Signal<boolean>;
     hasAuthoritativeDownloadList: Signal<boolean>;
     hasLoadedDownloads: Signal<boolean>;
-    getDownload: DownloadsService['getDownload'];
     loadDownloads: DownloadsService['loadDownloads'];
     loadDownloadFolder: DownloadsService['loadDownloadFolder'];
     pauseDownload: DownloadsService['pauseDownload'];
@@ -509,17 +508,6 @@ describe('DownloadsService', () => {
             success: true,
         });
         expect(electron.downloadsRedownloadMissing).toHaveBeenCalledWith(42);
-    });
-
-    it('gets a download from the current signal by managed id', () => {
-        const matching = {
-            ...createDownload(42),
-            metadataSnapshot,
-        };
-        const service = createService([createDownload(7), matching]);
-
-        expect(service.getDownload(42)).toBe(matching);
-        expect(service.getDownload(99)).toBeUndefined();
     });
 
     it('updates metadata by managed id and reloads the authoritative list on success', async () => {

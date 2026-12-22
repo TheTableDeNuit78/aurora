@@ -103,7 +103,6 @@ describe('VideoPlayerComponent — guide gating', () => {
                     useValue: {
                         supportsEpg: true,
                         isElectron: false,
-                        supportsRemoteControl: false,
                     },
                 },
                 { provide: PlaylistsService, useValue: playlistsServiceMock },
@@ -198,8 +197,8 @@ describe('VideoPlayerComponent — guide gating', () => {
         overlayContainer.appendChild(dialog);
         document.body.appendChild(overlayContainer);
 
-        // The header action and the command palette go through `openGuide()`
-        // without an event to inspect.
+        // The header action goes through `openGuide()` without an event to
+        // inspect.
         component.openGuide();
         expect(component.guideOpen()).toBe(false);
 

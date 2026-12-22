@@ -11,7 +11,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import {
     CatalogShowcaseLayoutService,
     LiveLayoutSidebarStateService,
@@ -22,7 +22,6 @@ import {
     TOUCH_PHONE_MEDIA,
     WorkspaceShellContextDrawerService,
 } from '@iptvnator/workspace/shell/util';
-import { WorkspaceShellFacade } from '../../services/workspace-shell.facade';
 
 @Directive({
     selector: '[appResizable]',
@@ -78,34 +77,20 @@ class FakeMediaQueryList extends EventTarget {
     }
 }
 
-@Component({
-    selector: 'app-workspace-sources-filters-panel',
-    template: '',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: true,
-})
-class MockWorkspaceSourcesFiltersPanelComponent {}
-
 describe('WorkspaceShellContextSidebarComponent', () => {
     let fixture: ComponentFixture<WorkspaceShellContextSidebarComponent>;
     let liveSidebarService: LiveLayoutSidebarStateService;
     const drawerOpen = signal(false);
     const xtreamBlocked = signal(false);
-    const columnShown = signal(true);
 
     beforeEach(async () => {
         localStorage.removeItem('live-sidebar-state:portal');
         drawerOpen.set(false);
         xtreamBlocked.set(false);
-        columnShown.set(true);
 
         await TestBed.configureTestingModule({
             imports: [WorkspaceShellContextSidebarComponent],
             providers: [
-                {
-                    provide: WorkspaceShellFacade,
-                    useValue: { showContextPanel: columnShown },
-                },
                 {
                     provide: WorkspaceShellContextDrawerService,
                     useValue: {
@@ -126,9 +111,9 @@ describe('WorkspaceShellContextSidebarComponent', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: of(null),
-                        onTranslationChange: of(null),
-                        onDefaultLangChange: of(null),
+                        onLangChange: NEVER,
+                        onTranslationChange: NEVER,
+                        onDefaultLangChange: NEVER,
                         currentLang: 'en',
                         defaultLang: 'en',
                     },
@@ -141,7 +126,6 @@ describe('WorkspaceShellContextSidebarComponent', () => {
                         MatIcon,
                         MockResizableDirective,
                         MockWorkspaceContextPanelComponent,
-                        MockWorkspaceSourcesFiltersPanelComponent,
                         TranslatePipe,
                     ],
                 },
@@ -328,10 +312,6 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         fixture.componentRef.setInput('showcase', false);
         fixture.detectChanges();
         expect(handleOf('aside.context-panel--route')).toEqual([true, hint]);
-
-        fixture.componentRef.setInput('variant', 'sources');
-        fixture.detectChanges();
-        expect(handleOf('aside.context-panel--sources')).toEqual([false, '']);
     });
 
     // V (18 Nov 2026): Home → Films, opening a film and coming back each
@@ -544,28 +524,6 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             fixture.destroy();
             expect(layout.categories()).toBeNull();
         });
-    });
-
-    // T19 « Comptes »: under the account poster the shell keeps this column
-    // in the page, hidden and inert; a filters panel there would double the
-    // one the Sources page sets beside its list (its ids, its store reads),
-    // and tests that take the first one would pick the hidden copy.
-    it('renders the Sources filters only while the shell shows the column (T19)', () => {
-        fixture.componentRef.setInput('variant', 'sources');
-        fixture.detectChanges();
-        const panel = (): Element | null =>
-            fixture.nativeElement.querySelector(
-                'app-workspace-sources-filters-panel'
-            );
-        expect(panel()).not.toBeNull();
-
-        columnShown.set(false);
-        fixture.detectChanges();
-        expect(panel()).toBeNull();
-
-        columnShown.set(true);
-        fixture.detectChanges();
-        expect(panel()).not.toBeNull();
     });
 
     // C527 A (Hugo, 12 Dec 2026 at 13:35: « 527A »): since C225 a (86d2401ab,

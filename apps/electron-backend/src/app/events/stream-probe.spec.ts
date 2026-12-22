@@ -158,92 +158,6 @@ describe('stream probe', () => {
         expect(destroyProbeBody).toHaveBeenCalledTimes(1);
     });
 
-    // 3R-T1, add (4) (the 5, 30 Nov 2026 at 18:17): a probe in flight is cut
-    // when a playback starts — the account's single place is never held by
-    // it when Hugo clicks.
-    describe('a probe its caller cuts (STREAM_PROBE_CANCEL)', () => {
-        const cuttableGet = (probeId?: string) =>
-            registeredHandlers.get('STREAM_PROBE_URL')?.(
-                {},
-                {
-                    url: 'http://example.com/live/1.ts',
-                    method: 'GET',
-                    detectEmptyBody: true,
-                    ...(probeId ? { probeId } : {}),
-                }
-            ) as Promise<Record<string, unknown>>;
-        const cancel = (probeId: unknown) =>
-            registeredHandlers.get('STREAM_PROBE_CANCEL')?.({}, probeId);
-
-        it('aborts the request in flight, and answers 0: no verdict', async () => {
-            let signal: AbortSignal | undefined;
-            axiosMock.mockImplementationOnce(
-                (config: { signal?: AbortSignal }) =>
-                    new Promise((_resolve, reject) => {
-                        signal = config.signal;
-                        config.signal?.addEventListener('abort', () =>
-                            reject(new Error('canceled'))
-                        );
-                    })
-            );
-            axiosMock.isAxiosError.mockReturnValue(false);
-
-            const answer = cuttableGet('p1');
-            while (!signal)
-                await new Promise((resolve) => setTimeout(resolve, 0));
-            expect(signal.aborted).toBe(false);
-            await cancel('p1');
-
-            expect(signal?.aborted).toBe(true);
-            await expect(answer).resolves.toEqual({
-                status: 0,
-                url: 'http://example.com/live/1.ts',
-                error: 'cancelled',
-            });
-        });
-
-        it('stops waiting for the first byte, releases the stream, and still says nothing', async () => {
-            const { PassThrough } = await import('node:stream');
-            const silent = new PassThrough();
-            axiosMock.mockImplementationOnce((config: { url?: string }) =>
-                Promise.resolve({
-                    status: 200,
-                    headers: {},
-                    data: silent,
-                    config,
-                })
-            );
-
-            const answer = cuttableGet('p2');
-            while (silent.listenerCount('data') === 0)
-                await new Promise((resolve) => setTimeout(resolve, 0));
-            await cancel('p2');
-
-            await expect(answer).resolves.toEqual(
-                expect.objectContaining({ status: 0, error: 'cancelled' })
-            );
-            expect(silent.destroyed).toBe(true);
-        });
-
-        it('never cuts a probe without an id, nor another one, nor one already over', async () => {
-            const configs: { signal?: AbortSignal }[] = [];
-            axiosMock.mockImplementation((config: { signal?: AbortSignal }) => {
-                configs.push(config);
-                return Promise.resolve({ status: 200, headers: {}, config });
-            });
-
-            await cancel('p3');
-            await cancel(42);
-            const plain = await cuttableGet();
-            const over = await cuttableGet('p3');
-            await cancel('p3');
-
-            expect(configs[0]?.signal).toBeUndefined();
-            expect(configs[1]?.signal?.aborted).toBe(false);
-            expect([plain['status'], over['status']]).toEqual([200, 200]);
-        });
-    });
-
     // C72 A (Hugo, 18 Nov 2026 at 20:05): a title that answers with no byte at
     // all is « muet », like the old app's `vide` (relay.ts:481-492).
     describe('whether a ranged GET sent any byte', () => {
@@ -628,34 +542,20 @@ describe('stream probe', () => {
         ).toEqual({ status: 0, url: 'http://example.com/movie.mkv' });
     });
 
-    // C361 a (Hugo, 5 Dec 2026 at 02:48): some dead channels answer « 200 »
-    // only after 20.5 s, then end without a byte. The ⚠'s probe asks 25 s;
-    // every other probe keeps its 10 s, and no caller gets past 30 s.
-    it('waits as long as the ⚠’s probe asks, 10 s for any other, never past 30 s (C361 a)', async () => {
+    it('waits 10 s for an answer, whatever wait a caller sends', async () => {
         const probeHandler = registeredHandlers.get('STREAM_PROBE_URL');
         axiosMock.mockImplementation((config: { url?: string }) =>
             Promise.resolve({ status: 200, headers: {}, config })
         );
-        const waited = async (extra: Record<string, unknown>) => {
+        for (const extra of [{}, { method: 'GET', waitMs: 25_000 }]) {
             axiosMock.mockClear();
             await probeHandler?.(
                 {},
                 { url: 'http://example.com/live/1.ts', ...extra }
             );
-            return (axiosMock.mock.calls[0][0] as { timeout?: number }).timeout;
-        };
-
-        expect(await waited({})).toBe(10_000);
-        expect(
-            await waited({
-                method: 'GET',
-                detectEmptyBody: true,
-                waitMs: 25_000,
-            })
-        ).toBe(25_000);
-        expect(await waited({ waitMs: 600_000 })).toBe(30_000);
-        expect(await waited({ waitMs: 5 })).toBe(1_000);
-        expect(await waited({ waitMs: '25000' })).toBe(10_000);
-        expect(await waited({ waitMs: Number.NaN })).toBe(10_000);
+            expect(axiosMock.mock.calls[0][0]).toMatchObject({
+                timeout: 10_000,
+            });
+        }
     });
 });

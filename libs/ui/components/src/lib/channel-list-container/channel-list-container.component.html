@@ -3,6 +3,7 @@
         [view]="activeView()"
         [showEpg]="shouldShowEpg()"
         [showHeader]="!compact()"
+        [railOnly]="railOnly()"
     />
 } @else if (showChannelViews()) {
     @if (
@@ -36,6 +37,7 @@
                 (channelPlaybackRequested)="onChannelPlaybackRequested($event)"
                 (favoriteToggled)="onFavoriteToggled($event)"
                 (sidebarToggleRequested)="sidebarToggleRequested.emit()"
+                (tilesRequested)="leaveChannel()"
             />
         }
         @case ('groups') {
@@ -44,6 +46,7 @@
                 [searchTerm]="workspaceSearchTerm()"
                 [showHeader]="!compact()"
                 [compact]="compact()"
+                [railOnly]="railOnly()"
                 [channelEpgMap]="channelEpgMap()"
                 [channelIconMap]="channelIconMap()"
                 [progressTick]="progressTick()"
@@ -62,6 +65,7 @@
                 (sidebarWidthRequestEnded)="onSidebarWidthRequestEnded($event)"
                 (sidebarToggleRequested)="sidebarToggleRequested.emit()"
                 (selectedGroupChange)="selectedGroupChange.emit($event)"
+                (tilesRequested)="leaveChannel()"
             />
         }
         @case ('favorites') {

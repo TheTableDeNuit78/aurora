@@ -144,13 +144,6 @@
         @include geometry.phone-host-tokens;
     }
 
-    // As the sources' row itself (`dashboard-rail-phone.scss`).
-    :host:has(
-        > .rail-skeleton[data-test-id='dashboard-recent-sources-rail-skeleton']
-    ) {
-        display: none;
-    }
-
     .rail-skeleton {
         gap: geometry.$phone-stack-gap;
     }

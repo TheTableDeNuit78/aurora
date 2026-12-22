@@ -14,6 +14,12 @@
             "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
         },
         {
+            "file": "apps/web/src/app/settings/_phone-box.scss",
+            "value": "650",
+            "count": 1,
+            "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
+        },
+        {
             "file": "apps/web/src/app/settings/settings-overview-cards.component.scss",
             "value": "650",
             "count": 1,
@@ -21,12 +27,6 @@
         },
         {
             "file": "apps/web/src/app/settings/settings-phone.scss",
-            "value": "650",
-            "count": 1,
-            "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
-        },
-        {
-            "file": "apps/web/src/app/settings/settings-server-section.component.scss",
             "value": "650",
             "count": 1,
             "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."

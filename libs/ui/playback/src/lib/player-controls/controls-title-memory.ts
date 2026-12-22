@@ -315,7 +315,6 @@ export class ControlsTitleMemory {
             capabilities: source.capabilities,
             state: source.state,
             commands,
-            streamStats: source.streamStats,
         };
     }
 

@@ -19,7 +19,7 @@ export const SETTINGS_NAV_GROUPS: readonly {
 
 /**
  * Settings section pages in navigation order. Single source for the settings
- * page navigation, the settings search index and the command palette.
+ * page navigation and the settings search index.
  * Sections without a group are pinned to the navigation footer.
  *
  * No About page: Aurora hid it (Hugo, 17 Nov 2026 at 02:42: « il faudrait le
@@ -67,13 +67,6 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
             navLabelKey: 'SETTINGS.NAV_TMDB',
             icon: 'movie',
             group: 'library',
-        },
-        {
-            id: 'remote-control',
-            navLabelKey: 'SETTINGS.NAV_REMOTE',
-            icon: 'smartphone',
-            requires: ['remote-control'],
-            group: 'devices',
         },
         // On a phone held upright, « Serveur » is « Connexion au PC », and
         // Backup is not offered: in server mode the phone's accounts are the

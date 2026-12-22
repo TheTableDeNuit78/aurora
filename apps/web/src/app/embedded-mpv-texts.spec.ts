@@ -68,13 +68,6 @@ const LEFT_WITH_IT = [
     'EMBEDDED_MPV.PLAYER.NOT_AVAILABLE',
 ];
 
-/** The four shortcuts that once named the embedded MPV: they drive the HTML5 player. */
-const PLAYER_SHORTCUTS = [
-    'PLAY_PAUSE',
-    'TOGGLE_FULLSCREEN',
-    'SEEK',
-    'CLOSE_PLAYER_POPOVERS',
-];
 const NAMES_A_PLAYER_THAT_LEFT = /\b(MPV|VLC)\b/i;
 
 describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
@@ -115,20 +108,8 @@ describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
         expect(names(fr)).toEqual(names(en));
     });
 
-    it('names MPV or VLC in no keyboard shortcut and no stream-format help: the keys drive the HTML5 player (3R-LECTEURS-TEXTES-MPV-RESTANTS-F4)', () => {
+    it('names MPV or VLC in no stream-format help (3R-LECTEURS-TEXTES-MPV-RESTANTS-F4)', () => {
         for (const texts of [fr, en]) {
-            const items = at(texts, 'WORKSPACE.SHORTCUTS.ITEMS') as Texts;
-            expect(Object.keys(items).length).toBeGreaterThan(10);
-            for (const key of PLAYER_SHORTCUTS) {
-                expect(typeof items[key]).toBe('string');
-            }
-            expect(
-                Object.entries(items)
-                    .filter(([, text]) =>
-                        NAMES_A_PLAYER_THAT_LEFT.test(String(text))
-                    )
-                    .map(([key]) => key)
-            ).toEqual([]);
             const help = at(texts, 'SETTINGS.STREAM_FORMAT_DESCRIPTION');
             expect(typeof help).toBe('string');
             expect(String(help)).not.toMatch(NAMES_A_PLAYER_THAT_LEFT);
@@ -146,15 +127,15 @@ describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
 
     // P18f E2: MPV and VLC can no longer be launched from the app, so their
     // launch and session errors (EXTERNAL_PLAYER.ERRORS) left with the page
-    // code that showed them. The two button texts stay: the button state
-    // still names them (external-playback-button-state.ts, kept with the TV
-    // cast code, on hold).
-    it('keeps no error text of an outside MPV or VLC, only the button texts (P18f E2)', () => {
+    // code that showed them. The two button texts (OPENING_IN, STOP) left
+    // after them (3R-INUTILE-RELEVE-F5, lot 4): the button state that named
+    // them is gone, no code shows them, and tools/i18n/check-unused.mjs
+    // refuses a text no code shows. The group that follows it in the files
+    // is still there: the absence is read in the real texts.
+    it('keeps no text of an outside MPV or VLC: the whole group left (P18f E2, 3R-INUTILE-RELEVE-F5)', () => {
         for (const texts of [fr, en]) {
-            expect(at(texts, 'EXTERNAL_PLAYER.ERRORS')).toBeUndefined();
-            expect(
-                Object.keys(at(texts, 'EXTERNAL_PLAYER') as Texts).sort()
-            ).toEqual(['OPENING_IN', 'STOP']);
+            expect(at(texts, 'EXTERNAL_PLAYER')).toBeUndefined();
+            expect(typeof at(texts, 'HOSTED_SERVER.TITLE')).toBe('string');
         }
     });
 });

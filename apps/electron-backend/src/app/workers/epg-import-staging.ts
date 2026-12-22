@@ -4,7 +4,7 @@ import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
 type StagingTable = 'epg_import_channels' | 'epg_import_programmes';
 type StagedRow = { sequence: number; payload: string };
 
-/** Keeps streamed batches off the live guide until the entire XML is valid. */
+/** Keeps streamed batches off the live guide until the XML is read to its end. */
 export class EpgImportStaging {
     private committed = false;
     private readonly stageChannels: (rows: ParsedChannel[]) => void;

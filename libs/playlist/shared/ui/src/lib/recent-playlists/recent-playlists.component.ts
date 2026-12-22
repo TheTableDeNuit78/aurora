@@ -12,9 +12,7 @@ import {
     output,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { MatIcon } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -59,9 +57,10 @@ import { playlistInfoDialogConfig } from './playlist-info/playlist-info-dialog';
 import { SourceListRefreshService } from './source-list-refresh.service';
 
 /**
- * The Sources page list: every source that passes the side list's type and
- * status filters and the header search, in the chosen sort order, as
- * `app-source-row`s. Sources being deleted (Undo pending) are left out.
+ * The cards of « Playlists M3U » (T18: the old Aurora's, two by row), or of
+ * every source while « Comptes » has no account to show: those the page's
+ * search finds, in the chosen sort order, as `app-source-row`s. Sources being
+ * deleted (Undo pending) are left out.
  */
 @Component({
     selector: 'app-recent-playlists',
@@ -73,8 +72,6 @@ import { SourceListRefreshService } from './source-list-refresh.service';
         DragDropModule,
         EmptyStateComponent,
         M3uEmptyComponent,
-        MatButton,
-        MatIcon,
         SourceRowComponent,
         TranslatePipe,
     ],
@@ -110,16 +107,6 @@ export class RecentPlaylistsComponent {
     readonly isCustomSort = computed(
         () => this.sortOptions().by === SortBy.CUSTOM
     );
-    readonly hasFilters = computed(() => {
-        const filter = this.viewState.filter();
-        return filter.type !== 'all' || filter.status !== 'all';
-    });
-    /**
-     * « Playlists M3U » (the bar's tab sets the M3U filter): the old Aurora's
-     * cards, two by row, and its empty screen (T18). Sources keeps its rows.
-     */
-    readonly cards = computed(() => this.viewState.filter().type === 'm3u');
-
     /** Every source except those whose delete is pending. */
     readonly playlists = computed(() => {
         const pending = this.removal.pendingIds();
@@ -130,11 +117,11 @@ export class RecentPlaylistsComponent {
 
     /**
      * The old « Aucune playlist M3U » screen: no M3U playlist at all. One
-     * hidden by the search or the status filter still says « no match ».
+     * hidden by the search still says « no match ».
      */
     readonly noM3u = computed(
         () =>
-            this.cards() &&
+            this.viewState.type() === 'm3u' &&
             !this.playlists().some(
                 (playlist) => resolvePlaylistSourceKind(playlist) === 'm3u'
             )
@@ -146,21 +133,13 @@ export class RecentPlaylistsComponent {
             return status ? sourceStatusBucket(status.reachability) : null;
         };
         const options = this.sortOptions();
-        const filter = this.viewState.filter();
-        // C91 B: « Playlists M3U » folds the filters panel, so a status
-        // chosen on « Comptes » could be neither seen nor undone there; the
-        // page lists every M3U, as the old Aurora's (no such filter).
-        const usesStatus =
-            this.statusService.supportsStatusFilter && !this.cards();
         const matching = filterSources(
             this.playlists(),
-            usesStatus ? filter : { ...filter, status: 'all' },
-            this.searchQueryInput(),
-            bucketOf
+            this.viewState.type(),
+            this.searchQueryInput()
         );
-        // A running delete keeps its row, whatever the filters: its
-        // progress and Cancel live there (one started from the switcher
-        // has nowhere else to show).
+        // A running delete keeps its card, whatever the search: its
+        // progress and Cancel live there.
         const filtered = this.playlists().filter(
             (playlist) =>
                 matching.includes(playlist) ||
@@ -177,13 +156,9 @@ export class RecentPlaylistsComponent {
     });
 
     constructor() {
-        // A status filter hides the sources it has no result for, so the
-        // checks follow the library rather than the rows on screen.
+        // « Clean up » counts the sources that do not respond across the
+        // library, so the checks follow it rather than the cards on screen.
         keepSourcesChecked(() => this.playlists());
-    }
-
-    resetFilters(): void {
-        this.viewState.reset();
     }
 
     /**
@@ -257,7 +232,7 @@ export class RecentPlaylistsComponent {
         this.removal.remove(playlist, next);
     }
 
-    /** Refreshing from this page, or from the playlist switcher. */
+    /** Refreshing from this page, or from elsewhere (the startup auto-refresh). */
     isRefreshing(item: PlaylistMeta): boolean {
         return (
             this.refresh.isRefreshing(item._id) ||
@@ -312,10 +287,6 @@ export class RecentPlaylistsComponent {
 
     onAddPlaylist(type?: PlaylistType): void {
         this.addPlaylistClicked.emit(type);
-    }
-
-    isDeletePending(playlistId: string): boolean {
-        return this.removal.isPending(playlistId);
     }
 
     isRefreshPending(playlistId: string): boolean {

@@ -14,6 +14,7 @@ import {
     waitForStalkerCatalog,
     waitForXtreamWorkspaceReady,
     writeTemporaryM3uFile,
+    m3uChannels,
 } from './electron-test-fixtures';
 import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
 
@@ -80,6 +81,16 @@ test('@electron @aurora @m3u Direct of an M3U playlist: its lists have the 16px 
         await importM3uPlaylistFromNativeDialog(app, filePath);
         await waitForM3uCatalog(page);
 
+        // « Toutes les chaînes »: the tiles, then the list beside the
+        // channel that plays.
+        const tiles = await barOf(
+            page,
+            'app-m3u-live-tiles app-grid-list.live-all-items-grid'
+        );
+        measured.push(`tiles: ${tiles.width}px`);
+        expect.soft(tiles.width, `the tiles ${tiles.raw}`).toBe(16);
+        await m3uChannels(page).first().click();
+
         const all = await barOf(
             page,
             'app-all-channels-view cdk-virtual-scroll-viewport.scroll-viewport'
@@ -123,7 +134,7 @@ test('@electron @aurora @stalker Direct of a Stalker portal: its lists have the 
 
         const overview = await barOf(
             page,
-            'app-stalker-itv-all-items div.all-items-content'
+            'app-stalker-itv-all-items app-grid-list.live-all-items-grid'
         );
         measured.push(`all: ${overview.width}px`);
         expect.soft(overview.width, `all channels ${overview.raw}`).toBe(16);

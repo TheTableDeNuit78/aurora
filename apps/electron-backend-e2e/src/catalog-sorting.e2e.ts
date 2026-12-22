@@ -26,6 +26,11 @@ import {
     getXtreamDateValue,
     getXtreamTitle,
 } from './portal-mock-fixtures';
+import {
+    closeDesktopMini,
+    expectChannelPicture,
+    routePlayableStreams,
+} from './playable-stream-fixture';
 
 test.describe('Electron Catalog Sorting', () => {
     test('sorts Xtream live channels by server order and name, with persistence after revisit', async ({
@@ -55,6 +60,7 @@ test.describe('Electron Catalog Sorting', () => {
         const app = await launchElectronApp(dataDir);
 
         try {
+            await routePlayableStreams(app.mainWindow);
             await addXtreamPortal(app.mainWindow);
             await waitForXtreamWorkspaceReady(app.mainWindow);
             await openWorkspaceSection(app.mainWindow, 'Live TV');
@@ -80,7 +86,11 @@ test.describe('Electron Catalog Sorting', () => {
             );
 
             await setLiveSortMode(app.mainWindow, 'Name A-Z');
+            await expectChannelPicture(app.mainWindow);
             await openWorkspaceSection(app.mainWindow, 'Movies');
+            // The channel goes on in the mini (4b-1): closed, Direct comes
+            // back with its tiles.
+            await closeDesktopMini(app.mainWindow);
             await openWorkspaceSection(app.mainWindow, 'Live TV');
             await clickCategoryByNameExact(
                 app.mainWindow,

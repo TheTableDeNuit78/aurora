@@ -11,7 +11,6 @@ import { DialogService } from '@iptvnator/ui/components';
 import {
     CollectionScope,
     ScopeToggleService,
-    WorkspaceViewCommandService,
 } from '@iptvnator/portal/shared/util';
 import {
     UnifiedFavoritesDataService,
@@ -146,10 +145,6 @@ describe('UnifiedCollectionPageComponent — the end of T14 Favourites', () => {
                 {
                     provide: DialogService,
                     useValue: { openConfirmDialog: jest.fn() },
-                },
-                {
-                    provide: WorkspaceViewCommandService,
-                    useValue: { registerCommand: jest.fn(() => jest.fn()) },
                 },
                 {
                     provide: RuntimeCapabilitiesService,

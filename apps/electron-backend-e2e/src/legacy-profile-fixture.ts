@@ -109,12 +109,7 @@ app.whenReady().then(() => new BrowserWindow({
 }).loadFile(join(__dirname, 'index.html')));`
     );
     const app = await electron.launch({
-        args: [
-            ...(process.platform === 'linux' && process.env['CI']
-                ? ['--no-sandbox', '--disable-gpu']
-                : []),
-            fixture,
-        ],
+        args: [fixture],
         env: { ...process.env, NODE_ENV: 'test' },
     });
     try {

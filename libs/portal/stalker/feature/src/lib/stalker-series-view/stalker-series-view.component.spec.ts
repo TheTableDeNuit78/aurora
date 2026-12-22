@@ -157,19 +157,6 @@ describe('StalkerSeriesViewComponent', () => {
             fixture.componentInstance.inlinePlayback()?.contentInfo
                 ?.contentXtreamId
         ).toBe(Number(second.id));
-
-        // The app's player asking for MPV/VLC finds no taker.
-        const trackLaunch = jest.fn();
-        const inlinePlayer = fixture.debugElement.query(
-            By.directive(StubPortalInlinePlayerComponent)
-        ).componentInstance as StubPortalInlinePlayerComponent;
-        inlinePlayer.externalFallbackRequested.emit({
-            playback: fixture.componentInstance.inlinePlayback(),
-            player: 'mpv',
-            trackLaunch,
-        });
-        await settleStart();
-        expect(trackLaunch).not.toHaveBeenCalled();
     });
 
     // 3R-EPISODE-ROND-DEMARRAGE-F4 (C507 B): the row of the episode whose

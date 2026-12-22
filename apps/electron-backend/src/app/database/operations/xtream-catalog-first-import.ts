@@ -18,6 +18,7 @@ import {
     normalizeXtreamContentValues,
     type XtreamContentValue,
 } from './xtream-content-operation-steps';
+import { isNotTitleOfHis, placeKeptCategories } from './titles-of-his';
 import { forgetXtreamDetailAnswers } from './xtream-detail-answers.operations';
 
 type FirstImportType = 'live' | 'movie' | 'series';
@@ -48,6 +49,9 @@ export interface XtreamFirstImportCounts {
  * catalog, from the lists the main process downloaded, without the account
  * being opened. The same rows as an import (`saveCategories` and
  * `saveContent`: the same normalizers), then `completed`.
+ *
+ * Titles kept for him alone (`titles-of-his.ts`) are no catalog: the rest is
+ * written around them, and they keep their ids.
  *
  * One transaction, the status and the empty catalog checked again inside it:
  * the account's route may import it meanwhile (it waits for no activity), and
@@ -97,7 +101,9 @@ export async function importXtreamCatalogFirst(
                 schema.categories,
                 eq(schema.content.categoryId, schema.categories.id)
             )
-            .where(and(ofType, eq(schema.content.type, type)))
+            .where(
+                and(ofType, eq(schema.content.type, type), isNotTitleOfHis())
+            )
             .limit(1)
             .all();
         if (anyRow.length > 0) return null;
@@ -111,7 +117,11 @@ export async function importXtreamCatalogFirst(
                 .all()
                 .map((category) => category.xtreamId)
         );
-        insertCategoriesWithChoices(tx, playlistId, [...incoming.values()]);
+        insertCategoriesWithChoices(
+            tx,
+            playlistId,
+            placeKeptCategories(tx, playlistId, dbType, [...incoming.values()])
+        );
         const written = tx
             .select({
                 id: schema.categories.id,

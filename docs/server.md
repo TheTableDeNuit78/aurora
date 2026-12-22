@@ -1,9 +1,8 @@
 # The server built into the desktop app
 
 The desktop app ships the `web-backend` server and the browser app (PWA). It
-starts them itself so a phone, a tablet or another computer can open the
-library. The self-hosted Docker image is gone: the server runs from the desktop
-app.
+starts them itself so a phone or another computer can open the library. The
+self-hosted Docker image is gone: the server runs from the desktop app.
 
 ## Run the server from the desktop app
 
@@ -15,14 +14,13 @@ makes the server unavailable to other devices.
 If the server fails to start automatically, choose **Disable automatic start**
 to stop trying again when the app opens.
 
-To use a tablet or another computer, enable **Allow devices on my home
+To use a phone or another computer, enable **Allow devices on my home
 network** before starting. Open the address shown in Settings on the other
 device and enter the access code. Use this option only on a trusted network.
 HTTP carries the code and library data without encryption.
 
-Under **Connection on this device**, you can connect the desktop to its own
-server or to another server. Connecting to your own server lets you preview
-and import the desktop's original local sources into the shared library.
+The desktop app hosts this server; it never becomes the client of one, its own
+or another computer's (C572 A, 18 Dec 2026). It always opens its own library.
 
 ## What the browser app cannot do
 
@@ -35,11 +33,9 @@ The phone and other browsers run the PWA, not the desktop application:
   synchronization** on each client. Favorites have a separate **Sync favorites
   with this server** opt-in, initially off. Everyone with server access shares
   the consented collections.
-- A browser cannot launch local desktop players or Embedded MPV. If a stream
-  does not play inline in the browser, use the in-app copy URL action and open
-  the stream manually in an external player such as MPV or VLC.
-- Desktop-only features such as the download manager, external-player process
-  control, and remote-control integrations are outside the browser.
+- If a stream does not play inline in the browser, use the in-app copy URL
+  action and open the stream in a player of your own.
+- Desktop-only features such as the download manager are outside the browser.
 
 ## Connect your clients
 
@@ -47,10 +43,8 @@ The phone and other browsers run the PWA, not the desktop application:
    Settings. `localhost` means the device you are currently using, so it is not
    the server's address when entered on another computer or phone.
 2. On a phone or another browser, open that address and enter the access code.
-3. Another desktop opens **Settings → Server**, enters the address and code,
-   then chooses **Connect**. The client adds `/api` automatically; an existing
-   `/api` suffix is also accepted. Connection changes restart/reload the
-   application.
+3. The client adds `/api` automatically; an existing `/api` suffix is also
+   accepted. Connection changes reload the page.
 4. After connecting, the page shows **Connected** and the last synchronization
    time. To copy the device's original sources, choose **Import local sources**,
    review the preview and confirm. Disconnecting returns to the retained local

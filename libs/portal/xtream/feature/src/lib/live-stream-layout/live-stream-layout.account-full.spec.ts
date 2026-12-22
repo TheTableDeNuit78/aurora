@@ -73,10 +73,7 @@ describe('Direct asks « Compte plein » before the first start on an account', 
             {
                 still: expect.any(Function),
                 dropped: expect.any(AbortSignal),
-            },
-            // 3R-DELAI-CHAINE-RATEE-10S-F4: held by the channel, its
-            // address not known before the answer.
-            `live:${sampleChannel.xtream_id}`
+            }
         );
         expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
         expect(xtreamStore.addRecentItem).not.toHaveBeenCalled();
@@ -164,9 +161,8 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         expect(xtreamStore.constructStreamUrl).toHaveBeenLastCalledWith(next);
     });
 
-    // 3R-SONDE-ATTENTE-VISIBLE: while the start waits on the provider (or on
-    // our own probe giving its place back, up to 32 s), the clicked channel's
-    // card shows it starts. The grid reads it as it reads the muted ids.
+    // 3R-SONDE-ATTENTE-VISIBLE: while the start waits on the provider, the
+    // clicked channel's card shows it starts.
     const KEY = (channel: { xtream_id: number }) => String(channel.xtream_id);
 
     it('shows the clicked channel as starting while the provider answers (3R-SONDE-ATTENTE-VISIBLE)', async () => {
@@ -557,72 +553,6 @@ describe('Direct asks « Compte plein » before the first start on an account', 
             component.onInlinePlaybackFailed('network-error');
             await settle();
             expect(component['liveStartingIds']().size).toBe(0);
-        });
-
-        // 3R-DELAI-CHAINE-RATEE-10S-F4: the hold kept 10 s after the
-        // channel's start goes once nothing takes over — the failed
-        // channel's ask (C179's word, the ⚠ of a 407) waited for it, 10.07
-        // to 10.29 s after the click. A takeover keeps it, for its player.
-        describe('lets the start’s hold go once nothing takes over (3R-DELAI-CHAINE-RATEE-10S-F4)', () => {
-            const key = `live:${sampleChannel.xtream_id}`;
-
-            it('lets it go at the answer when no address nor twin is left', async () => {
-                const { component } = await started([sampleChannel]);
-                expect(accountFull.confirmStart.mock.calls[0][2]).toBe(key);
-
-                component.onInlinePlaybackFailed('network-error');
-                expect(accountFull.startFailed).not.toHaveBeenCalled();
-                await settle();
-                expect(accountFull.startFailed).toHaveBeenCalledTimes(1);
-                expect(accountFull.startFailed).toHaveBeenCalledWith(
-                    xtreamStore.currentPlaylist().id,
-                    key
-                );
-            });
-
-            it('keeps it while a twin takes over, and lets the channel’s go when the twin fails too', async () => {
-                const { component } = await started([sampleChannel, twin]);
-                component.onInlinePlaybackFailed('network-error');
-                await settle();
-                expect(component['liveStandIn']()).toBe(twin);
-                expect(accountFull.startFailed).not.toHaveBeenCalled();
-
-                component.onInlinePlaybackFailed('network-error');
-                await settle();
-                expect(accountFull.startFailed).toHaveBeenCalledTimes(1);
-                expect(accountFull.startFailed).toHaveBeenCalledWith(
-                    xtreamStore.currentPlaylist().id,
-                    key
-                );
-            });
-
-            it('keeps it when another address of the account takes over', async () => {
-                streamFailover.moveOn.mockResolvedValueOnce(true);
-                const { component } = await started([sampleChannel]);
-
-                component.onInlinePlaybackFailed('network-error');
-                await settle();
-                expect(xtreamStore.constructStreamUrl).toHaveBeenLastCalledWith(
-                    sampleChannel
-                );
-                expect(accountFull.startFailed).not.toHaveBeenCalled();
-            });
-
-            it('keeps it when a newer click took the start before the answer', async () => {
-                let answer!: (moved: boolean) => void;
-                streamFailover.moveOn.mockReturnValueOnce(
-                    new Promise<boolean>((r) => (answer = r))
-                );
-                const { component, next } = await started([sampleChannel]);
-                component.onInlinePlaybackFailed('network-error');
-                accountFull.confirmStart.mockReturnValueOnce(
-                    new Promise<boolean>(() => undefined)
-                );
-                component.playLive(next, true);
-                answer(false);
-                await settle();
-                expect(accountFull.startFailed).not.toHaveBeenCalled();
-            });
         });
 
         it('J6: a late answer leaves a newer click its mark', async () => {

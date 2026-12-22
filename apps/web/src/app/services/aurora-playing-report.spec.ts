@@ -1,9 +1,10 @@
 import { Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type {
-    AuroraPlayingReport,
-    SourceServerRequest,
-    SourceServerResponse,
+import {
+    AURORA_PLAYING_DEVICE_PATTERN,
+    type AuroraPlayingReport,
+    type SourceServerRequest,
+    type SourceServerResponse,
 } from '@iptvnator/shared/interfaces';
 import {
     AURORA_PLAYING_DEVICE_KEY,
@@ -17,6 +18,21 @@ const settle = async () => {
     TestBed.tick();
     for (let i = 0; i < 10; i++) await Promise.resolve();
 };
+
+// A page over plain http (the phone's) has no crypto.randomUUID; put back
+// after each test.
+const nativeRandomUuid = crypto.randomUUID;
+const withoutRandomUuid = () =>
+    Object.defineProperty(crypto, 'randomUUID', {
+        configurable: true,
+        value: undefined,
+    });
+afterEach(() =>
+    Object.defineProperty(crypto, 'randomUUID', {
+        configurable: true,
+        value: nativeRandomUuid,
+    })
+);
 
 function setup(
     options: {
@@ -101,6 +117,17 @@ describe('auroraPlayingDevice (T3, step 5)', () => {
 
     it('keeps it where the phone’s read of its PC’s stops finds it', () => {
         expect(AURORA_PLAYING_DEVICE_KEY).toBe('aurora-playing-device');
+    });
+
+    // The phone opens its PC's page over plain http on the LAN: no
+    // crypto.randomUUID there (a secure page only).
+    it('makes a name the server takes on a page without crypto.randomUUID, and keeps it', () => {
+        withoutRandomUuid();
+        const made = auroraPlayingDevice(localStorage);
+        expect(made).toMatch(AURORA_PLAYING_DEVICE_PATTERN);
+        expect(made).not.toBe('device');
+        expect(localStorage.getItem(AURORA_PLAYING_DEVICE_KEY)).toBe(made);
+        expect(auroraPlayingDevice(localStorage)).toBe(made);
     });
 });
 
@@ -222,5 +249,42 @@ describe('startAuroraPlayingReport (T3, step 5: « le téléphone lit »)', () =
         phone.renew();
         await settle();
         expect(phone.sent).toEqual([[]]);
+    });
+
+    // 3R-TELEPHONE-RAPPORT-LECTURE-HTTP-F1: on the phone itself — its PC's
+    // page over plain http — the report never started (a TypeError at its
+    // first name), and the PC never knew what the phone read.
+    it('starts on the phone’s plain http page, where crypto.randomUUID is missing', async () => {
+        withoutRandomUuid();
+        const devices: string[] = [];
+        const request = jest.fn(
+            async (
+                sent: SourceServerRequest
+            ): Promise<SourceServerResponse> => {
+                devices.push((sent.playing as AuroraPlayingReport).device);
+                return { status: 200 };
+            }
+        );
+        const stop = startAuroraPlayingReport(
+            {
+                setInterval: jest.fn(() => 7),
+                clearInterval: jest.fn(),
+            } as unknown as Pick<Window, 'setInterval' | 'clearInterval'>,
+            {
+                storage: localStorage,
+                request,
+                instanceId: () => 'pc-1',
+                playingNow: signal<readonly string[]>([TV]),
+                injector: TestBed.inject(Injector),
+            }
+        );
+        await settle();
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(devices[0]).toMatch(AURORA_PLAYING_DEVICE_PATTERN);
+        expect(devices[0]).not.toBe('device');
+        expect(localStorage.getItem(AURORA_PLAYING_DEVICE_KEY)).toBe(
+            devices[0]
+        );
+        stop();
     });
 });

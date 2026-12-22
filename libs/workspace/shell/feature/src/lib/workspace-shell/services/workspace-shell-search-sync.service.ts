@@ -123,7 +123,7 @@ export class WorkspaceShellSearchSyncService {
     }
 
     /**
-     * Adopts a term from outside the input box (URL `q`, command palette) into
+     * Adopts a term from outside the input box (URL `q`) into
      * both signals. The trim keeps the applied-terms-are-always-trimmed
      * invariant structural for URL-sourced values too: an externally crafted
      * `?q=Bein%20` must not put an untrimmed term into `appliedSearchQuery`,

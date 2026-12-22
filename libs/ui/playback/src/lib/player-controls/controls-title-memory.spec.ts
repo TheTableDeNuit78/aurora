@@ -44,7 +44,6 @@ const CAPABILITIES = {
     pictureInPicture: false,
     fullscreen: true,
     seriesNavigation: false,
-    streamStats: false,
 } satisfies PlayerControlsCapabilities;
 
 const tracks = (labels: string[], selected = -1): PlayerTrack[] =>

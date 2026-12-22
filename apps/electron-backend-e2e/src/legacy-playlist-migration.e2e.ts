@@ -20,7 +20,6 @@ import {
 } from './electron-test-fixtures';
 import { seedLegacyProfile, legacyPlaylists } from './legacy-profile-fixture';
 import { captureElectronProcess } from './electron-process-lifecycle';
-import { applyTheme } from './theme-contrast';
 
 interface StartupTestGlobals {
     __failPlaylistReads: boolean;
@@ -88,9 +87,6 @@ require(${JSON.stringify(electronMainPath)});`
     );
     const app = await electron.launch({
         args: [
-            ...(process.platform === 'linux' && process.env['CI']
-                ? ['--no-sandbox', '--disable-gpu']
-                : []),
             '-r',
             e2eMainLoaderPath,
             wrapper,
@@ -285,13 +281,10 @@ test.describe('v0.19 profile migration', () => {
                             )
                         )
                         .toBe(true);
-                    for (const theme of ['light', 'dark'] as const) {
-                        await applyTheme(page, theme);
-                        await page.screenshot({
-                            path: testInfo.outputPath(`startup-${theme}.png`),
-                            animations: 'disabled',
-                        });
-                    }
+                    await page.screenshot({
+                        path: testInfo.outputPath('startup-aurora.png'),
+                        animations: 'disabled',
+                    });
                     await page.setViewportSize({ width: 480, height: 640 });
                     await expect(page.locator('body')).toHaveJSProperty(
                         'scrollWidth',

@@ -10,6 +10,11 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import {
+    closeDesktopMini,
+    expectChannelPicture,
+    routePlayableStreams,
+} from './playable-stream-fixture';
 
 /**
  * The workspace context panels share one stored width but clamp it to their
@@ -93,7 +98,8 @@ async function openLiveCategory(page: Page): Promise<Locator> {
 
 /**
  * Plays the open category's first tile, for its channel list and the plain
- * column. Leaving Direct stops the player: coming back shows the tiles again.
+ * column. Leaving Direct keeps the channel in the mini (4b-1): once that is
+ * closed, coming back shows the tiles again.
  */
 async function playFirstLiveTile(page: Page): Promise<Locator> {
     const tile = page
@@ -124,6 +130,7 @@ test.describe('Electron shared sidebar width', () => {
         try {
             const page = app.mainWindow;
             await page.setViewportSize({ width: 1440, height: 900 });
+            await routePlayableStreams(page);
             await addXtreamPortal(page);
             await openWorkspaceSection(page, 'Live TV');
             await waitForXtreamWorkspaceReady(page);
@@ -140,6 +147,7 @@ test.describe('Electron shared sidebar width', () => {
 
             // The settings show their sections as pills on the page (mock-up
             // reglages.html): no side panel, and the stored width stays.
+            await expectChannelPicture(page);
             await openSettings(page);
             await expect(
                 page.locator('.settings-pills .settings-section-item.active')
@@ -147,6 +155,7 @@ test.describe('Electron shared sidebar width', () => {
             await expect(page.locator('aside.context-panel')).toHaveCount(0);
             expect(await storedWidth(page, SHOWCASE_WIDTH_KEY)).toBe('520');
 
+            await closeDesktopMini(page);
             await page.goBack();
             await page.waitForURL(categoriesUrl);
             await playFirstLiveTile(page);

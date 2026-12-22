@@ -47,9 +47,7 @@ export class WorkspaceShellHeaderComponent {
     readonly searchQuery = input('');
     readonly canUseSearch = input(false);
     readonly searchPlaceholder = input('');
-    readonly searchScopeLabel = input('');
     readonly searchStatusLabel = input('');
-    readonly canClearCategoryScope = input(false);
     readonly headerShortcut = input<WorkspaceHeaderAction | null>(null);
     readonly headerSidebarToggle = input<WorkspaceHeaderSidebarToggle | null>(
         null
@@ -88,7 +86,7 @@ export class WorkspaceShellHeaderComponent {
     /**
      * The search page on a phone held upright: it has no field of its own and
      * takes its query from this one, so the field lies open across the bar
-     * there, its palette button inside.
+     * there.
      */
     readonly phoneSearchScreen = input(false);
     /**
@@ -100,18 +98,6 @@ export class WorkspaceShellHeaderComponent {
      */
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
-    /**
-     * Variant-aware labels: the drawer holds categories on portal routes,
-     * type filters on sources/collection routes, and section navigation on
-     * the settings route — a fixed "Categories & filters" label would
-     * misdescribe two of the three.
-     */
-    readonly contextDrawerToggleAriaKey = input(
-        'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOGGLE'
-    );
-    readonly contextDrawerTooltipKey = input(
-        'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOOLTIP'
-    );
 
     /** A phone held upright, followed when it turns (`TOUCH_PHONE_MEDIA`). */
     private readonly phone = touchPhone();
@@ -167,18 +153,9 @@ export class WorkspaceShellHeaderComponent {
     readonly searchSubmitted = output<string>();
     /** The phone's magnifier: open the page Enter would open, no term. */
     readonly searchPageRequested = output<void>();
-    readonly commandPaletteRequested = output<void>();
     readonly headerShortcutRequested = output<void>();
     readonly headerSidebarToggleRequested = output<void>();
     readonly contextDrawerToggleRequested = output<void>();
-    readonly clearCategoryScopeRequested = output<void>();
-
-    onClearCategoryScope(event: MouseEvent): void {
-        event.preventDefault();
-        event.stopPropagation();
-        this.clearCategoryScopeRequested.emit();
-        this.searchInput()?.nativeElement.focus();
-    }
 
     focusSearchInput(options: { select?: boolean } = {}): void {
         const inputElement = this.searchInput()?.nativeElement;
@@ -226,10 +203,6 @@ export class WorkspaceShellHeaderComponent {
         }
         keyboard.preventDefault();
         this.backRequested.emit();
-    }
-
-    onCommandPaletteRequested(): void {
-        this.commandPaletteRequested.emit();
     }
 
     onSearchPageRequested(): void {

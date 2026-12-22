@@ -1,6 +1,5 @@
 import type { Locator } from '@playwright/test';
 import {
-    addXtreamPortal,
     buildM3uContent,
     channelItemByTitle,
     closeElectronApp,
@@ -8,10 +7,10 @@ import {
     expect,
     importM3uPlaylistFromUrl,
     launchElectronApp,
+    openSettings,
+    openSettingsSection,
     openWorkspaceSection,
-    resetMockServers,
     test,
-    waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 
 // ---------------------------------------------------------------------------
@@ -23,21 +22,26 @@ import {
 
 const UNBREAKABLE_NAME =
     'Channel_name_with_no_spaces_at_all_as_some_providers_write_them_1080p';
+const UNBREAKABLE_URL = `https://example.com/live/${'0123456789abcdef'.repeat(12)}.m3u8`;
 
 /**
- * Imports a one-channel playlist and opens that channel's details in a
- * narrow window, where the heading has no room beside the tile and the
- * close button and the hero band's stats stack.
+ * Imports a one-channel playlist and opens that channel's details, in a
+ * narrow window unless told otherwise: there the heading and the address of
+ * the stream have no room on one line.
  */
-async function openChannelDetailsNarrow(
+async function openChannelDetails(
     app: Awaited<ReturnType<typeof launchElectronApp>>,
-    resourceUrl: string
+    resourceUrl: string,
+    viewport = { width: 560, height: 760 }
 ): Promise<Locator> {
     const page = app.mainWindow;
     await page.route('https://example.com/**', (route) => route.abort());
     await importM3uPlaylistFromUrl(page, resourceUrl);
-    await page.setViewportSize({ width: 560, height: 760 });
+    await page.setViewportSize(viewport);
     await openWorkspaceSection(page, 'Live TV');
+    // The menu is the list's: it comes beside the channel that plays.
+    await channelItemByTitle(page, UNBREAKABLE_NAME).click();
+    await expect(page.getByTestId('channel-item')).toBeVisible();
     await channelItemByTitle(page, UNBREAKABLE_NAME).click({
         button: 'right',
     });
@@ -59,43 +63,12 @@ async function openChannelDetailsNarrow(
     return dialog;
 }
 
-/**
- * Opens the Xtream account dialog through the command palette and waits for
- * its stats band; the dialog has no footer, so its header close is its only
- * in-dialog dismissal.
- */
-async function openAccountInfoDialog(
-    page: Awaited<ReturnType<typeof launchElectronApp>>['mainWindow']
-): Promise<Locator> {
-    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
-    await page.locator('body').focus();
-    await page.keyboard.press(`${modifier}+K`);
-    const palette = page.locator(
-        'mat-dialog-container app-workspace-command-palette'
-    );
-    await expect(palette).toBeVisible();
-    await palette.locator('input[type="search"]').fill('account');
-    await palette.getByRole('button', { name: /Account info/i }).click();
-
-    const dialog = page.locator('mat-dialog-container').last();
-    await expect(dialog.locator('.account-stat').first()).toBeVisible({
-        timeout: 20_000,
-    });
-    // Bounding boxes include the opening scale, but scrollbar widths and
-    // computed padding do not. Measure after the surface reaches full size.
-    await expect(dialog.locator('.mat-mdc-dialog-surface')).toHaveCSS(
-        'transform',
-        'none'
-    );
-    return dialog;
-}
-
 async function serveUnbreakableChannel() {
     return createMutableTextServer(
         buildM3uContent([
             {
                 name: UNBREAKABLE_NAME,
-                url: 'https://example.com/live/unbreakable.m3u8',
+                url: UNBREAKABLE_URL,
             },
         ]),
         {
@@ -106,36 +79,156 @@ async function serveUnbreakableChannel() {
 }
 
 test.describe('Dialog shell', () => {
-    test('scrolls account information with the keyboard while retaining the header', async ({
+    test('draws every shell dialog as the old modal in Aurora (C531)', async ({
         dataDir,
-        request,
     }) => {
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
+        // Aurora, the default theme, draws the kit's shell as the old modal
+        // (`notes/ecrans-ancien/communs.md` § D): a black 55 % veil without
+        // blur, the raised #15151c box with its #24242e line, 18px corners
+        // and the 2nd shadow; a 14px 16px head with a 15px bold title and
+        // no icon tile; the grey 16px cross 16px under the head's top and
+        // 19px in from the box's edge (the old 1px line, 16px padding, 2px),
+        // in a 24px target; a 16px body and the buttons 14px under it with
+        // no line; the opening in 130ms on the old ease.
+        test.setTimeout(150_000);
+        const m3u = await serveUnbreakableChannel();
+        let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
         try {
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            await page.setViewportSize({ width: 1024, height: 520 });
-            const dialog = await openAccountInfoDialog(page);
-            const body = dialog.getByRole('region', {
-                name: 'Account Information',
+            app = await launchElectronApp(dataDir);
+            const page = app.mainWindow;
+            const dialog = await openChannelDetails(app, m3u.resourceUrl, {
+                width: 1024,
+                height: 720,
             });
-            await expect(body).toBeFocused();
-            await page.keyboard.press('PageDown');
-            await expect
-                .poll(() => body.evaluate((element) => element.scrollTop))
-                .toBeGreaterThan(0);
-            const close = dialog.getByRole('button', { name: 'Close dialog' });
-            await expect(close).toBeInViewport();
-            await page.keyboard.press('Tab');
-            await expect(close).toBeFocused();
-            await page.keyboard.press('Shift+Tab');
-            await expect(body).toBeFocused();
+            // The cross is measured at rest, the pointer away from it.
+            await page.mouse.move(5, 5);
+            // The captures come first and the checks are soft: on the code
+            // before the shell took the old modal, the test still runs to its
+            // end and keeps both captures, then fails.
+            await page.screenshot({
+                animations: 'disabled',
+                path: test.info().outputPath('coque-chaine.png'),
+            });
+            const look = await dialog.evaluate((container) => {
+                const css = (element: Element) => getComputedStyle(element);
+                const pick = (selector: string) =>
+                    container.querySelector(selector) as HTMLElement;
+                const surface = pick('.mat-mdc-dialog-surface');
+                const header = pick('.app-dialog__header');
+                const title = pick('.app-dialog__title');
+                const close = pick('.app-dialog__close');
+                const cross = close.querySelector('mat-icon') as HTMLElement;
+                const veil = document.querySelector(
+                    '.cdk-overlay-dark-backdrop'
+                ) as HTMLElement;
+                const frame = surface.getBoundingClientRect();
+                const head = header.getBoundingClientRect();
+                const target = close.getBoundingClientRect();
+                const icon = cross.getBoundingClientRect();
+                return {
+                    veil: css(veil).backgroundColor,
+                    veilFilter: css(veil).backdropFilter,
+                    radius: css(surface).borderTopLeftRadius,
+                    background: css(surface).backgroundColor,
+                    edge: css(surface).borderTopColor,
+                    shadow: css(surface).boxShadow,
+                    opening: css(surface).transitionDuration,
+                    ease: css(surface).transitionTimingFunction,
+                    headPadding: css(header).padding,
+                    headLine: css(header).borderBottomColor,
+                    tile: css(pick('.app-dialog__icon')).display,
+                    titleSize: css(title).fontSize,
+                    titleWeight: css(title).fontWeight,
+                    target: [
+                        Math.round(target.width),
+                        Math.round(target.height),
+                    ],
+                    icon: [Math.round(icon.width), Math.round(icon.height)],
+                    crossColor: css(close).color,
+                    // The target 12px under the head's top, 15px in from the
+                    // box's outer edge; the icon in its middle: 16px and 19px.
+                    targetTop: Math.round(target.top - head.top),
+                    targetEnd: Math.round(frame.right - target.right),
+                    iconCentred:
+                        Math.abs(
+                            icon.top +
+                                icon.height / 2 -
+                                (target.top + target.height / 2)
+                        ) <= 1 &&
+                        Math.abs(
+                            icon.left +
+                                icon.width / 2 -
+                                (target.left + target.width / 2)
+                        ) <= 1,
+                };
+            });
+            expect.soft(look).toEqual({
+                veil: 'rgba(0, 0, 0, 0.55)',
+                veilFilter: 'none',
+                radius: '18px',
+                background: 'rgb(21, 21, 28)',
+                edge: 'rgb(36, 36, 46)',
+                shadow: 'rgba(0, 0, 0, 0.6) 0px 18px 50px 0px',
+                opening: '0.13s',
+                ease: 'cubic-bezier(0.2, 0.7, 0.3, 1)',
+                headPadding: '14px 38px 14px 16px',
+                headLine: 'rgb(36, 36, 46)',
+                tile: 'none',
+                titleSize: '15px',
+                titleWeight: '700',
+                target: [24, 24],
+                icon: [16, 16],
+                crossColor: 'rgb(139, 139, 148)',
+                targetTop: 12,
+                targetEnd: 15,
+                iconCentred: true,
+            });
             await page.keyboard.press('Escape');
             await expect(dialog).toBeHidden();
+
+            // A dialog with buttons: the confirmation of « Clear EPG data ».
+            await openSettings(page);
+            await openSettingsSection(page, 'epg');
+            await page
+                .getByRole('button', { name: 'Clear EPG data', exact: true })
+                .click();
+            const confirm = page.locator('mat-dialog-container');
+            await expect(confirm.locator('.app-dialog__footer')).toBeVisible();
+            await expect(confirm.locator('.mat-mdc-dialog-surface')).toHaveCSS(
+                'transform',
+                'none'
+            );
+            await page.screenshot({
+                animations: 'disabled',
+                path: test.info().outputPath('coque-confirmation.png'),
+            });
+            expect
+                .soft(
+                    await confirm.evaluate((container) => {
+                        const css = (selector: string) =>
+                            getComputedStyle(
+                                container.querySelector(selector) as HTMLElement
+                            );
+                        return {
+                            body: css('.app-dialog__body').padding,
+                            footer: css('.app-dialog__footer').padding,
+                            footerLine: css('.app-dialog__footer')
+                                .borderTopStyle,
+                        };
+                    })
+                )
+                .toEqual({
+                    body: '16px 16px 0px',
+                    footer: '14px 16px 16px',
+                    footerLine: 'none',
+                });
+            await confirm
+                .getByRole('button', { name: 'Cancel', exact: true })
+                .click();
+            await expect(confirm).toHaveCount(0);
         } finally {
-            await closeElectronApp(app);
+            if (app) await closeElectronApp(app);
+            await m3u.close();
         }
     });
 
@@ -146,7 +239,7 @@ test.describe('Dialog shell', () => {
         let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
         try {
             app = await launchElectronApp(dataDir);
-            const dialog = await openChannelDetailsNarrow(app, m3u.resourceUrl);
+            const dialog = await openChannelDetails(app, m3u.resourceUrl);
             await expect(dialog.locator('.app-dialog__title')).toBeVisible();
             await expect(dialog.locator('.mat-mdc-dialog-surface')).toHaveCSS(
                 'transform',
@@ -187,138 +280,57 @@ test.describe('Dialog shell', () => {
         }
     });
 
-    test('keeps a hero band stretched to the dialog in a narrow window', async ({
+    test('breaks an unbreakable address inside its frame in a narrow window', async ({
         dataDir,
-        request,
     }) => {
-        // The band is a grid; a narrow-window rule that re-aligns its status
-        // pills must not touch the grid itself, or its column stops
-        // stretching and the stats shrink to their content. The account
-        // dialog shows it: its stats stack in one column there, with short
-        // values that are far narrower than the band.
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
+        // The address of a stream is one word of two hundred letters: it wraps
+        // inside its frame, « Copy » stays in the box beside it, and nothing
+        // scrolls sideways. « Copy » is never pressed: the clipboard is the
+        // one of whoever runs the test.
+        const m3u = await serveUnbreakableChannel();
+        let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
         try {
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            await page.setViewportSize({ width: 560, height: 760 });
-            // Exercise classic scrollbar geometry even on overlay-scrollbar
-            // hosts, and make the opening transition observable on fast CPUs.
-            await page.addStyleTag({
-                content: `
-                    .mat-mdc-dialog-surface {
-                        transition-duration: 600ms !important;
-                    }
-                    mat-dialog-content { scrollbar-gutter: stable; }
-                    mat-dialog-content::-webkit-scrollbar { width: 16px; }
-                `,
-            });
-            const dialog = await openAccountInfoDialog(page);
-            await expect(dialog.locator('.app-dialog__title')).toBeVisible();
-            await expect(dialog.locator('.mat-mdc-dialog-surface')).toHaveCSS(
-                'transform',
-                'none'
-            );
-            const readGeometry = () =>
-                dialog.evaluate((container) => {
-                    const hero = container.querySelector(
-                        '.account-dialog__hero'
-                    ) as HTMLElement;
-                    const stats = container.querySelector(
-                        '.account-dialog__hero-stats'
-                    ) as HTMLElement;
-                    const body = container.querySelector(
-                        'mat-dialog-content'
-                    ) as HTMLElement;
-                    const heroStyle = getComputedStyle(hero);
-                    return {
-                        heroWidth: hero.getBoundingClientRect().width,
-                        // The body's width without its scrollbar: the CI runners
-                        // draw a classic 15px one inside the box, a local Mac
-                        // overlays it. The bounding width keeps the fraction the
-                        // integer clientWidth would round away.
-                        bodyWidth:
-                            body.getBoundingClientRect().width -
-                            (body.offsetWidth - body.clientWidth),
-                        statsWidth: stats.getBoundingClientRect().width,
-                        heroInner:
-                            hero.getBoundingClientRect().width -
-                            parseFloat(heroStyle.paddingLeft) -
-                            parseFloat(heroStyle.paddingRight),
-                    };
-                });
-            // Bounding rects follow the entry transform; integer scrollbar
-            // metrics do not. Keep the strict geometry check through settling.
-            let geometry = await readGeometry();
-            await expect
-                .poll(async () => {
-                    geometry = await readGeometry();
-                    return Math.abs(geometry.heroWidth - geometry.bodyWidth);
-                })
-                .toBeLessThanOrEqual(1);
-            expect(geometry.statsWidth).toBeGreaterThanOrEqual(
-                geometry.heroInner - 1
-            );
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
+            app = await launchElectronApp(dataDir);
+            const dialog = await openChannelDetails(app, m3u.resourceUrl);
+            const row = dialog
+                .locator('.channel-dialog__row')
+                .filter({ hasText: UNBREAKABLE_URL });
+            await expect(row).toHaveCount(1);
+            await expect(
+                row.getByRole('button', { name: 'Copy stream URL' })
+            ).toBeVisible();
 
-    test('keeps the header close in place in a short window when the dialog has no footer', async ({
-        dataDir,
-        request,
-    }) => {
-        // Under 600px of height the shell lets Material's surface scroll a
-        // dialog whole, so a stacked footer never squeezes the body. A
-        // dialog without a footer has only the header close to dismiss it
-        // with the mouse, and a scrolling surface would carry it away: such
-        // a dialog keeps the body as the scroll owner instead.
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            await page.setViewportSize({ width: 1024, height: 520 });
-            const dialog = await openAccountInfoDialog(page);
-            await expect(dialog.locator('.account-panel').first()).toBeVisible({
-                timeout: 20_000,
-            });
-            // Scroll both candidate owners to their end: a box with nothing
-            // to scroll stays at 0, so the two scrollTop values name the
-            // owner (a wheel event does not reach the surface under
-            // Playwright's Electron driver, so this is set directly).
-            const state = await dialog.evaluate((container) => {
-                const body = container.querySelector(
+            const geometry = await row.evaluate((element) => {
+                const pick = (selector: string) =>
+                    element.querySelector(selector) as HTMLElement;
+                const body = element.closest(
                     'mat-dialog-content'
                 ) as HTMLElement;
-                const surface = container.querySelector(
-                    '.mat-mdc-dialog-surface'
-                ) as HTMLElement;
-                for (const owner of [body, surface]) {
-                    owner.scrollTop = owner.scrollHeight;
-                }
-                const close = container
-                    .querySelector('.app-dialog__close')
-                    ?.getBoundingClientRect();
-                const frame = surface.getBoundingClientRect();
+                const value = pick('dd');
+                const frame = (
+                    element.parentElement as HTMLElement
+                ).getBoundingClientRect();
                 return {
-                    bodyScrolled: body.scrollTop,
-                    surfaceScrolled: surface.scrollTop,
-                    closeInsideFrame:
-                        !!close &&
-                        close.top >= frame.top - 1 &&
-                        close.bottom <= frame.bottom + 1,
+                    lines: Math.round(
+                        value.getBoundingClientRect().height /
+                            parseFloat(getComputedStyle(value).lineHeight)
+                    ),
+                    valueOverflows: value.scrollWidth > value.clientWidth + 1,
+                    bodyOverflows: body.scrollWidth > body.clientWidth + 1,
+                    buttonInside:
+                        pick('button').getBoundingClientRect().right <=
+                        frame.right,
                 };
             });
-            // The content is taller than the 520px window, and the body
-            // took the scroll: the header, and its close, stayed in place.
-            expect(state.bodyScrolled).toBeGreaterThan(0);
-            expect(state.surfaceScrolled).toBe(0);
-            expect(state.closeInsideFrame).toBe(true);
+            expect(geometry.lines).toBeGreaterThan(1);
+            expect(geometry).toMatchObject({
+                valueOverflows: false,
+                bodyOverflows: false,
+                buttonInside: true,
+            });
         } finally {
-            await closeElectronApp(app);
+            if (app) await closeElectronApp(app);
+            await m3u.close();
         }
     });
 });

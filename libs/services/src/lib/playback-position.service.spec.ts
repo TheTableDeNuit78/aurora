@@ -25,7 +25,6 @@ describe('PlaybackPositionService', () => {
             | 'getAllPlaybackPositionsOrThrow'
             | 'replaceAllPlaybackPositions'
             | 'assertSupportsAtomicReplacement'
-            | 'clearAllPlaybackPositions'
             | 'clearPlaybackPosition'
             | 'savePlaybackPositionsBatch'
             | 'clearPlaybackPositionsBatch'
@@ -47,7 +46,6 @@ describe('PlaybackPositionService', () => {
             getAllPlaybackPositionsOrThrow: jest.fn().mockResolvedValue([]),
             replaceAllPlaybackPositions: jest.fn().mockResolvedValue(undefined),
             assertSupportsAtomicReplacement: jest.fn(),
-            clearAllPlaybackPositions: jest.fn().mockResolvedValue(undefined),
             clearPlaybackPosition: jest.fn().mockResolvedValue(undefined),
             savePlaybackPositionsBatch: jest.fn().mockResolvedValue(undefined),
             clearPlaybackPositionsBatch: jest.fn().mockResolvedValue(undefined),
@@ -83,7 +81,6 @@ describe('PlaybackPositionService', () => {
             'unavailable'
         );
         expect(bridge.replaceAllPlaybackPositions).not.toHaveBeenCalled();
-        expect(bridge.clearAllPlaybackPositions).not.toHaveBeenCalled();
         expect(bridge.savePlaybackPosition).not.toHaveBeenCalled();
     });
 
@@ -98,7 +95,6 @@ describe('PlaybackPositionService', () => {
             service.replaceAllPlaybackPositions('playlist-1', [])
         ).rejects.toBe(error);
         expect(bridge.getAllPlaybackPositions).not.toHaveBeenCalled();
-        expect(bridge.clearAllPlaybackPositions).not.toHaveBeenCalled();
         expect(bridge.replaceAllPlaybackPositions).toHaveBeenCalledWith(
             'playlist-1',
             []
@@ -126,7 +122,6 @@ describe('PlaybackPositionService', () => {
         await expect(
             service.getAllPlaybackPositions('playlist-1')
         ).resolves.toEqual([position]);
-        await service.clearAllPlaybackPositions('playlist-1');
         await service.clearPlaybackPosition('playlist-1', 100, 'vod');
 
         // The acknowledged call: the lenient one cannot tell a failed save.
@@ -148,9 +143,6 @@ describe('PlaybackPositionService', () => {
             5
         );
         expect(bridge.getAllPlaybackPositions).toHaveBeenCalledWith(
-            'playlist-1'
-        );
-        expect(bridge.clearAllPlaybackPositions).toHaveBeenCalledWith(
             'playlist-1'
         );
         expect(bridge.clearPlaybackPosition).toHaveBeenCalledWith(
@@ -176,9 +168,6 @@ describe('PlaybackPositionService', () => {
         bridge.getAllPlaybackPositions.mockRejectedValue(
             new Error('all failed')
         );
-        bridge.clearAllPlaybackPositions.mockRejectedValue(
-            new Error('clear all failed')
-        );
         bridge.clearPlaybackPosition.mockRejectedValue(
             new Error('clear one failed')
         );
@@ -198,9 +187,6 @@ describe('PlaybackPositionService', () => {
         await expect(
             service.getAllPlaybackPositions('playlist-1')
         ).resolves.toEqual([]);
-        await expect(
-            service.clearAllPlaybackPositions('playlist-1')
-        ).resolves.toBeUndefined();
         await expect(
             service.clearPlaybackPosition('playlist-1', 100, 'vod')
         ).resolves.toBeUndefined();

@@ -6,6 +6,7 @@ import {
 import { cleanupStoredCatchupPartial } from './download-catchup-removal';
 import { promoteCatchupDownload } from './download-catchup-completion';
 import { recoverCatchupCompletion } from './download-catchup-finalize';
+import { writeSubtitlesAfterFilm } from './download-subtitles-store';
 import { eq, sql } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -72,6 +73,13 @@ export async function handleDownloadFailure(
             existingCompletedFileProgress.filePath,
             existingCompletedFileProgress.bytesDownloaded,
             existingCompletedFileProgress.totalBytes
+        );
+        // 4-14: a film found complete on a retry gets its subtitles too
+        // (those already beside it are kept, never written over).
+        await writeSubtitlesAfterFilm(
+            db,
+            task,
+            existingCompletedFileProgress.filePath
         );
         return;
     }
@@ -154,6 +162,9 @@ export async function completeDownloadFromPartial(
         fileSize,
         progress.totalBytes
     );
+    // 4-14: the film is complete and recorded first — its subtitles never
+    // hold it back, and a cancelled film never leaves one alone.
+    await writeSubtitlesAfterFilm(db, task, reservation.path);
 }
 
 export async function persistCompletion(

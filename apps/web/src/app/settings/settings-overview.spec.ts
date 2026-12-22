@@ -41,11 +41,11 @@ describe('buildSettingsOverview', () => {
             { general: 7, appearance: 4, playback: 15 },
             ['showCoverTitles', 'coverSize', 'showCaptions', 'unmappedControl']
         );
-        // The theme has no row since Aurora is the only theme (C99 A,
-        // 20 Nov 2026), nor the player choice since the HTML5 player alone
-        // stays (3R-LECTEURS-HTML5-SEUL-F5): a stored value that differs
-        // counts nowhere — nor the MPV/VLC settings, gone from the form
-        // (3R-LECTEURS-P18F-2-3), nor the hidden double-click (C514 A).
+        // The player choice has no row since the HTML5 player alone stays
+        // (3R-LECTEURS-HTML5-SEUL-F5): a stored value that differs counts
+        // nowhere — nor those gone from the form: the theme (Aurora alone,
+        // C99 A), the MPV/VLC settings (3R-LECTEURS-P18F-2-3) and the hidden
+        // double-click (C514 A).
         for (const hidden of [
             ['theme'],
             ['player', 'openStreamOnDoubleClick', 'mpvPlayerPath'],
@@ -133,8 +133,8 @@ describe('buildSettingsOverview', () => {
             null,
             [
                 'dashboardRails.hero',
-                // Stored, but its row left (Hugo, 17 Nov 2026): no chip.
-                'dashboardRails.recentSources',
+                // Stored, but its row left (HTML5 alone): no chip.
+                'player',
             ]
         );
 
@@ -150,7 +150,6 @@ describe('buildSettingsOverview', () => {
             epg: 'calendar_month',
             dashboard: 'dashboard',
             tmdb: 'loyalty',
-            'remote-control': 'smartphone',
             server: 'refresh',
             backup: 'storage',
         });

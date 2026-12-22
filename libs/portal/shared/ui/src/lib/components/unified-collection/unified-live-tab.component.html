@@ -32,12 +32,15 @@
 <div class="content-container">
     @if (activeDetail()) {
         <!-- 3R-TEL-LECTEUR-DIRECT-FAVORIS-F5: on a phone, the whole screen
-             (‹, the channel's name), then the mini over the list; nothing on
-             the PC. -->
+             (‹, the channel's name), then the mini over the list; on the PC,
+             the mini once the page is left (4b-1): the panel's programme. -->
         <div
             class="video-player"
             [appLivePlayerPhone]="currentStreamUrl()"
             [livePlayerTitle]="activeDetail()?.playback?.title ?? ''"
+            [livePlayerProgramme]="liveEpgPanelSummary()"
+            [livePlayerEpgOffset]="epgOffsetMinutes()"
+            [livePlayerArchive]="!!activeTimeshift()"
             (livePlayerClosed)="onClose()"
         >
             <app-web-player-view
@@ -45,7 +48,6 @@
                 [streamUrl]="currentStreamUrl()"
                 [title]="activeDetail()?.playback?.title ?? ''"
                 [playback]="inlinePlayback()"
-                [playerOverride]="inlinePlayer()"
                 [timelineSegments]="catchupTimelineSegments()"
             />
             <app-live-player-phone-chrome />

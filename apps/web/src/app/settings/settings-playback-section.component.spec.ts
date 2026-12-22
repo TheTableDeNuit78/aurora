@@ -88,17 +88,13 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(option?.textContent).toContain('auto');
     });
 
-    it.each([VideoPlayer.Html5Player, VideoPlayer.Html5Player])(
-        'shows shared web controls for %s',
-        (player) => {
-            fixture.componentRef.setInput('form', createForm(player));
-            fixture.detectChanges();
+    it('shows shared web controls', () => {
+        fixture.detectChanges();
 
-            expect(
-                queryByTestId('web-player-shared-controls-setting')
-            ).not.toBeNull();
-        }
-    );
+        expect(
+            queryByTestId('web-player-shared-controls-setting')
+        ).not.toBeNull();
+    });
 
     it('binds the shared web controls switch to the settings form', () => {
         const form = createForm();
@@ -168,19 +164,15 @@ describe('SettingsPlaybackSectionComponent', () => {
 
     // C318 c (Hugo: the HTML5 player is the only built-in player): the
     // embedded MPV left the app, so no build offers its engine settings.
-    it.each([VideoPlayer.Html5Player, VideoPlayer.MPV, VideoPlayer.VLC])(
-        'offers no embedded MPV setting with %s',
-        (player) => {
-            fixture.componentRef.setInput('form', createForm(player));
-            fixture.detectChanges();
+    it('offers no embedded MPV setting', () => {
+        fixture.detectChanges();
 
-            expect(
-                fixture.nativeElement.querySelector(
-                    '[data-test-id^="embedded-mpv"]'
-                )
-            ).toBeNull();
-        }
-    );
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-test-id^="embedded-mpv"]'
+            )
+        ).toBeNull();
+    });
 
     // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
     // supprimer »): the recordings left Aurora, so no build offers a folder
@@ -216,19 +208,16 @@ describe('SettingsPlaybackSectionComponent', () => {
         );
     });
 
-    it.each([VideoPlayer.Html5Player, VideoPlayer.Html5Player])(
-        'offers the fullscreen channel panel toggle for web player %s with shared controls',
-        (player) => {
-            const form = createForm(player);
-            form.get('webPlayerSharedControls')?.setValue(true);
-            fixture.componentRef.setInput('form', form);
-            fixture.detectChanges();
+    it('offers the fullscreen channel panel toggle with shared controls', () => {
+        const form = createForm();
+        form.get('webPlayerSharedControls')?.setValue(true);
+        fixture.componentRef.setInput('form', form);
+        fixture.detectChanges();
 
-            expect(
-                queryByTestId('fullscreen-channel-panel-setting')
-            ).not.toBeNull();
-        }
-    );
+        expect(
+            queryByTestId('fullscreen-channel-panel-setting')
+        ).not.toBeNull();
+    });
 
     it('hides the fullscreen channel panel toggle for a web player on the legacy vendor chrome', () => {
         // The vendor chrome fullscreens the engine's own element, outside
@@ -247,7 +236,6 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
     return new FormGroup({
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
-        playerAmbientMode: new FormControl(false),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
         playerUpNextRail: new FormControl(true),

@@ -27,19 +27,8 @@ import {
     type AuroraLoadingScreenState,
 } from './helpers/aurora-loading-screen';
 import {
-    XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS,
-    type XtreamImportPhaseTone,
-} from './helpers/workspace-shell-constants';
-import {
-    buildXtreamImportDetailLabel,
     buildXtreamImportPhaseLabel,
-    buildXtreamImportPhaseTone,
-    buildXtreamImportProgressLabel,
-    buildXtreamImportSourceLabel,
-    buildXtreamImportTypeLabel,
     buildXtreamRefreshPreparationPhaseLabel,
-    buildXtreamRefreshPreparationProgressLabel,
-    formatLocalizedNumber,
 } from './helpers/workspace-shell-import-labels';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 
@@ -72,25 +61,22 @@ export class WorkspaceShellXtreamImportService {
         params?: Record<string, string | number>
     ): string => this.translate.instant(key, params);
 
-    readonly xtreamImportCount = this.xtreamStore.getImportCount;
-    readonly xtreamItemsToImport = this.xtreamStore.itemsToImport;
     readonly refreshPreparation = this.playlistRefreshAction.refreshPreparation;
     readonly activeRefreshPreparation = computed(
         () => this.refreshPreparation() ?? null
     );
-    readonly xtreamActiveImportCount = computed(() => {
+    private readonly xtreamActiveImportCount = computed(() => {
         const preparation = this.activeRefreshPreparation();
         return preparation
             ? (preparation.current ?? 0)
             : this.xtreamStore.activeImportCurrentCount();
     });
-    readonly xtreamActiveItemsToImport = computed(() => {
+    private readonly xtreamActiveItemsToImport = computed(() => {
         const preparation = this.activeRefreshPreparation();
         return preparation
             ? (preparation.total ?? 0)
             : this.xtreamStore.activeImportTotalCount();
     });
-    readonly xtreamImportPhase = this.xtreamStore.currentImportPhase;
     readonly isCancellingXtreamImport = this.xtreamStore.isCancellingImport;
 
     readonly canCancelXtreamImport = computed(
@@ -132,10 +118,11 @@ export class WorkspaceShellXtreamImportService {
      * preparation of the shown playlist (any on the dashboard). That wait
      * gets Aurora's full-screen loading screen, after
      * `AURORA_LOADING_SCREEN_DELAY_MS` (at once for an account added in this
-     * session). A session that has only read the saved catalog so far keeps
-     * IPTVnator's card after `XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS`, so a warm
-     * open never flashes anything, even while another playlist prepares a
-     * refresh.
+     * session). A session that has only read the saved catalog so far covers
+     * nothing, however long it takes: each page shows its own wait (the grey
+     * cards, the « loading » of Direct, the spinner of the search) and the
+     * rest of the app stays open. IPTVnator's card, which held the window,
+     * is gone (Hugo, 19 Dec 2026 at 01:12).
      */
     private readonly isProviderWork = computed(() => {
         if (this.xtreamStore.isImporting()) {
@@ -167,13 +154,7 @@ export class WorkspaceShellXtreamImportService {
                 : (['live', 'vod', 'series'] as const);
         return types.some((type) => states[type] !== 'ready');
     });
-    private readonly localLoadDelayElapsed = signal(false);
     private readonly auroraDelayElapsed = signal(false);
-    /**
-     * The card was already up for a saved-catalog read when provider work
-     * began: it stays until the loading screen takes over, never a blank.
-     */
-    private readonly cardHeld = signal(false);
 
     /** Accounts added in this session, until their first loading ends. */
     private readonly addedPlaylistIds = signal<ReadonlySet<string>>(new Set());
@@ -197,20 +178,6 @@ export class WorkspaceShellXtreamImportService {
     );
     readonly isAuroraLoadingReady = computed(
         () => this.auroraScreenState() === 'ready'
-    );
-
-    /** IPTVnator's import card: saved-catalog reads that outlast its delay. */
-    private readonly showXtreamImportCard = computed(
-        () =>
-            this.isOverlayWanted() &&
-            this.localLoadDelayElapsed() &&
-            (!this.isProviderWork() || this.cardHeld()) &&
-            this.auroraScreenState() === 'hidden' &&
-            !this.auroraDismissed()
-    );
-
-    readonly showXtreamImportOverlay = computed(
-        () => this.showAuroraLoadingScreen() || this.showXtreamImportCard()
     );
 
     readonly auroraLoadingSteps = computed(() =>
@@ -238,69 +205,7 @@ export class WorkspaceShellXtreamImportService {
         )
     );
 
-    readonly xtreamImportTitleLabel = computed(() => {
-        this.languageTick();
-        if (this.activeRefreshPreparation()) {
-            return this.translateText('WORKSPACE.SHELL.XTREAM_REFRESH_TITLE');
-        }
-
-        return this.translateText('WORKSPACE.SHELL.XTREAM_IMPORT_TITLE');
-    });
-
-    readonly xtreamImportTypeLabel = computed(() => {
-        this.languageTick();
-        return buildXtreamImportTypeLabel(
-            this.xtreamStore.activeImportContentType(),
-            this.translateText
-        );
-    });
-
-    readonly xtreamImportProgressLabel = computed(() => {
-        this.languageTick();
-        const formatNumber = (value: number): string =>
-            formatLocalizedNumber(
-                value,
-                this.translate.currentLang,
-                this.translate.defaultLang
-            );
-        const preparation = this.activeRefreshPreparation();
-
-        if (preparation) {
-            return buildXtreamRefreshPreparationProgressLabel(
-                this.xtreamActiveImportCount(),
-                this.xtreamActiveItemsToImport(),
-                this.translateText,
-                formatNumber
-            );
-        }
-
-        return buildXtreamImportProgressLabel(
-            this.xtreamImportTypeLabel(),
-            this.xtreamActiveImportCount(),
-            this.xtreamActiveItemsToImport(),
-            this.translateText,
-            formatNumber
-        );
-    });
-
-    readonly xtreamImportPhaseTone = computed<XtreamImportPhaseTone>(() => {
-        if (this.activeRefreshPreparation()) {
-            return 'local';
-        }
-
-        return buildXtreamImportPhaseTone(
-            this.xtreamStore.currentImportPhase()
-        );
-    });
-
-    readonly xtreamImportSourceLabel = computed(() => {
-        this.languageTick();
-        return buildXtreamImportSourceLabel(
-            this.xtreamImportPhaseTone(),
-            this.translateText
-        );
-    });
-
+    /** What the import or the refresh does now, for the loading screen. */
     readonly xtreamImportPhaseLabel = computed(() => {
         this.languageTick();
         const preparation = this.activeRefreshPreparation();
@@ -318,43 +223,19 @@ export class WorkspaceShellXtreamImportService {
         );
     });
 
-    readonly xtreamImportDetailLabel = computed(() => {
-        this.languageTick();
-        if (this.activeRefreshPreparation()) {
-            return this.translateText(
-                'WORKSPACE.SHELL.XTREAM_REFRESH_DETAIL_LOCAL'
-            );
-        }
-
-        return buildXtreamImportDetailLabel(
-            this.xtreamStore.currentImportPhase(),
-            this.xtreamImportPhaseTone(),
-            this.translateText
-        );
-    });
-
     constructor() {
-        // Restart both delays for every wait: they run from the moment the
-        // route starts waiting and reset as soon as the wait ends.
+        // Restart the delay for every wait: it runs from the moment the
+        // route starts waiting and resets as soon as the wait ends.
         effect((onCleanup) => {
             if (!this.isOverlayWanted()) {
-                this.localLoadDelayElapsed.set(false);
                 this.auroraDelayElapsed.set(false);
-                this.cardHeld.set(false);
                 return;
             }
-            const cardTimer = setTimeout(() => {
-                this.cardHeld.set(!this.isProviderWork());
-                this.localLoadDelayElapsed.set(true);
-            }, XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
-            const screenTimer = setTimeout(
+            const timer = setTimeout(
                 () => this.auroraDelayElapsed.set(true),
                 AURORA_LOADING_SCREEN_DELAY_MS
             );
-            onCleanup(() => {
-                clearTimeout(cardTimer);
-                clearTimeout(screenTimer);
-            });
+            onCleanup(() => clearTimeout(timer));
         });
 
         // The loading screen: up once provider work outlasts its delay (at
@@ -470,9 +351,6 @@ export class WorkspaceShellXtreamImportService {
         () =>
             !this.xtreamStore.contentInitBlockReason() &&
             Boolean(this.xtreamStore.activeImportSessionId())
-    );
-    readonly isRefreshPreparationRunning = computed(() =>
-        Boolean(this.activeRefreshPreparation())
     );
 
     isRefreshPreparationRunningForPlaylist(playlistId: string): boolean {

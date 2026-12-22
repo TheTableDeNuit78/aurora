@@ -151,7 +151,8 @@ export async function askCardTitle(
             CARD_TITLE_LANGUAGE,
             mediaType,
             known,
-            candidate.title
+            candidate.title,
+            choice?.mode === 'manual'
         );
     }
     return resolveCardTitle(

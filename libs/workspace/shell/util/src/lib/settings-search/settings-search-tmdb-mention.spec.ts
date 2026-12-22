@@ -1,14 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
-import {
-    RuntimeCapabilitiesService,
-    ServerStorageStatusService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { SettingsSearchService } from './settings-search.service';
 import type { SettingsSearchEntry } from './settings-search.types';
@@ -45,12 +41,6 @@ function searchSettings(query: string): SettingsSearchEntry[] {
     TestBed.configureTestingModule({
         providers: [
             {
-                provide: ServerStorageStatusService,
-                useValue: {
-                    isActive: signal(false).asReadonly(),
-                } satisfies Pick<ServerStorageStatusService, 'isActive'>,
-            },
-            {
                 provide: RuntimeCapabilitiesService,
                 useValue: {
                     isElectron: true,
@@ -58,7 +48,6 @@ function searchSettings(query: string): SettingsSearchEntry[] {
                     supportsEpgDataManagement: true,
                     supportsEpg: true,
                     supportsProviderEpg: true,
-                    supportsRemoteControl: true,
                     supportsStartupWindowMode: true,
                     supportsPortalConnectivityGuard: true,
                 } satisfies Pick<
@@ -68,7 +57,6 @@ function searchSettings(query: string): SettingsSearchEntry[] {
                     | 'supportsEpgDataManagement'
                     | 'supportsEpg'
                     | 'supportsProviderEpg'
-                    | 'supportsRemoteControl'
                     | 'supportsStartupWindowMode'
                     | 'supportsPortalConnectivityGuard'
                 >,

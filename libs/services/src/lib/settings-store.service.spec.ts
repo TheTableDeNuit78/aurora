@@ -10,7 +10,6 @@ import {
     StartupBehavior,
     STORE_KEY,
     StreamFormat,
-    Theme,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from './settings-store.service';
@@ -28,7 +27,6 @@ const expectedDashboardRails = (
     liveFavorites: true,
     recentlyWatchedLive: true,
     favoriteMoviesAndSeries: true,
-    recentSources: true,
     xtreamRecentlyAdded: true,
     tmdbTrending: true,
     tmdbRecommendations: true,
@@ -65,7 +63,7 @@ describe('SettingsStore dashboard rail settings', () => {
 
     afterEach(() => injector.destroy());
 
-    it('reflects a committed TMDB transfer without writing settings again', async () => {
+    it('reflects a committed TMDB key without writing settings again', async () => {
         storedSettings = {
             tmdb: { enabled: true, apiKey: 'synthetic-old-key' },
         };
@@ -265,7 +263,7 @@ describe('SettingsStore dashboard rail settings', () => {
         const store = injector.get(SettingsStore);
         await store.loadSettings();
         expect(store.getSettings().ageRatingCountry).toBe('DE');
-        await store.updateSettings({ theme: Theme.DarkTheme });
+        await store.updateSettings({ coverSize: 'large' });
         expect(storage.set).toHaveBeenLastCalledWith(
             STORE_KEY.Settings,
             expect.objectContaining({ ageRatingCountry: 'DE' })
@@ -306,22 +304,21 @@ describe('SettingsStore dashboard rail settings', () => {
     it('replaces a language Aurora no longer ships without losing unrelated settings', async () => {
         storedSettings = {
             language: 'pt' as Language,
-            theme: Theme.DarkTheme,
+            coverSize: 'large',
             epgUrl: ['saved-guide'],
         };
         const store = injector.get(SettingsStore);
         await store.loadSettings();
-        // Choice C33 A: a retired language becomes French. The saved Dark
-        // opens in Aurora, the only theme since C99 A (20 Nov 2026).
+        // Choice C33 A: a retired language becomes French.
         expect(store.language()).toBe(Language.FRENCH);
-        expect(store.theme()).toBe(Theme.AuroraTheme);
+        expect(store.getSettings().coverSize).toBe('large');
         expect(store.epgUrl()).toEqual(['saved-guide']);
         await store.updateSettings({ showDashboard: false });
         expect(storage.set).toHaveBeenLastCalledWith(
             STORE_KEY.Settings,
             expect.objectContaining({
                 language: Language.FRENCH,
-                theme: Theme.AuroraTheme,
+                coverSize: 'large',
                 epgUrl: ['saved-guide'],
             })
         );
@@ -331,51 +328,38 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.language()).toBe(Language.FRENCH);
     });
 
-    // C99 A (Hugo, 20 Nov 2026 at 20:49: « c99 A »): Aurora alone. Any theme
-    // saved before — System included — opens in Aurora, and the next save
-    // writes Aurora; a theme sent with an update becomes Aurora too.
-    it.each(Object.values(Theme))(
-        'opens saved theme %s in Aurora and keeps Aurora through updates',
-        async (theme) => {
-            storedSettings = { theme };
-            const store = injector.get(SettingsStore);
-            await store.loadSettings();
-            expect(store.theme()).toBe(Theme.AuroraTheme);
-            await store.updateSettings({ showCaptions: true });
-            expect(storage.set).toHaveBeenLastCalledWith(
-                STORE_KEY.Settings,
-                expect.objectContaining({ theme: Theme.AuroraTheme })
-            );
-            await store.updateSettings({ theme });
-            expect(store.theme()).toBe(Theme.AuroraTheme);
-        }
-    );
-
-    it.each(['UNKNOWN_THEME', null, undefined])(
-        'normalizes invalid saved theme %p to the default Aurora preset',
-        async (theme) => {
-            storedSettings = { theme: theme as unknown as Theme };
-            const store = injector.get(SettingsStore);
-            await store.loadSettings();
-            expect(store.theme()).toBe(Theme.AuroraTheme);
-        }
-    );
-
-    it('opens on the Aurora preset when nothing is saved', async () => {
+    // 3R-THEMES-RESTE-MORT-F4 (Hugo, 18 Dec 2026 at 02:09: « le code mort, on
+    // supprime »): Aurora is the only theme (C99 A) and nothing is drawn
+    // behind the player (C181 a), so neither is a setting any more. What an
+    // older version saved goes at load, and the next save writes without it.
+    it.each([
+        'SYSTEM_THEME',
+        'LIGHT_THEME',
+        'AURORA_THEME',
+        'UNKNOWN_THEME',
+        null,
+    ])('drops a saved theme %p and a saved ambient fill', async (theme) => {
+        storedSettings = {
+            theme,
+            playerAmbientMode: true,
+            coverSize: 'large',
+        } as Partial<Settings>;
         const store = injector.get(SettingsStore);
         await store.loadSettings();
-        expect(store.theme()).toBe(Theme.AuroraTheme);
-    });
 
-    it('normalizes an invalid theme update before persisting it', async () => {
-        const store = injector.get(SettingsStore);
-        await store.loadSettings();
-        await store.updateSettings({ theme: 'UNKNOWN_THEME' as Theme });
-        expect(store.theme()).toBe(Theme.AuroraTheme);
-        expect(storage.set).toHaveBeenLastCalledWith(
-            STORE_KEY.Settings,
-            expect.objectContaining({ theme: Theme.AuroraTheme })
-        );
+        expect(store.getSettings().coverSize).toBe('large');
+        for (const name of ['theme', 'playerAmbientMode'])
+            expect(store.getSettings()).not.toHaveProperty(name);
+
+        await store.updateSettings({ showCaptions: true });
+
+        const written = storage.set.mock.lastCall?.[1];
+        expect(written).toMatchObject({
+            coverSize: 'large',
+            showCaptions: true,
+        });
+        for (const name of ['theme', 'playerAmbientMode'])
+            expect(written).not.toHaveProperty(name);
     });
 
     it('reconciles only after persistence and restores the previous EPG list on a failed save', async () => {
@@ -926,24 +910,6 @@ describe('SettingsStore dashboard rail settings', () => {
         );
     });
 
-    it('defaults ambient player mode to false when the stored field is missing', async () => {
-        storedSettings = {};
-        const store = injector.get(SettingsStore);
-
-        await store.loadSettings();
-
-        expect(store.getSettings().playerAmbientMode).toBe(false);
-    });
-
-    it('restores a persisted true ambient player mode preference', async () => {
-        storedSettings = { playerAmbientMode: true };
-        const store = injector.get(SettingsStore);
-
-        await store.loadSettings();
-
-        expect(store.getSettings().playerAmbientMode).toBe(true);
-    });
-
     it('defaults the up next rail to true when the stored field is missing', async () => {
         storedSettings = {};
         const store = injector.get(SettingsStore);
@@ -1063,12 +1029,9 @@ describe('SettingsStore dashboard rail settings', () => {
             showCaptions: false,
             showDashboard: true,
             startupBehavior: StartupBehavior.FirstView,
-            theme: Theme.SystemTheme,
-            remoteControl: false,
-            remoteControlPort: 8765,
             epgUrl: [],
             dashboardRails: {
-                recentSources: false,
+                tmdbTrending: false,
             },
         } as unknown as Partial<Settings>;
 
@@ -1085,7 +1048,7 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.getSettings().dashboardRails).toEqual(
             expectedDashboardRails({
                 liveFavorites: false,
-                recentSources: false,
+                tmdbTrending: false,
             })
         );
         expect(storage.set).toHaveBeenCalledWith(
@@ -1093,11 +1056,32 @@ describe('SettingsStore dashboard rail settings', () => {
             expect.objectContaining({
                 dashboardRails: expectedDashboardRails({
                     liveFavorites: false,
-                    recentSources: false,
+                    tmdbTrending: false,
                 }),
             })
         );
     });
+
+    // The Home page's « Recently used sources » row left the app; its setting
+    // is still in the settings saved before, on this PC and in the backup.
+    it.each([true, false])(
+        'reads settings that still carry the sources row (%s) without keeping it',
+        async (recentSources) => {
+            storedSettings = {
+                dashboardRails: {
+                    ...expectedDashboardRails({ continueWatching: false }),
+                    recentSources,
+                },
+            } as unknown as Partial<Settings>;
+
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+
+            expect(store.getSettings().dashboardRails).toEqual(
+                expectedDashboardRails({ continueWatching: false })
+            );
+        }
+    );
 });
 
 describe('SettingsStore storage failure reporting', () => {

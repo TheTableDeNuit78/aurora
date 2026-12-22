@@ -10,8 +10,8 @@ import {
 } from './player-settings-panel.fixture';
 
 /**
- * Keyboard and assistive-technology access to the shared controls in both
- * app themes: every dock control and every settings choice shows a focus
+ * Keyboard and assistive-technology access to the shared controls in
+ * Aurora: every dock control and every settings choice shows a focus
  * ring in the overlay's own colour, each settings radio group is one Tab
  * stop with arrow-key navigation, the open panel passes axe, its headings
  * stay readable over bright frames, and long German and Russian headings
@@ -23,7 +23,7 @@ import {
 test.use({ serviceWorkers: 'block' });
 
 /** `--pc-text`, the overlay's text colour, as computed styles report it. */
-const RING_COLOR = 'rgb(231, 236, 243)';
+const RING_COLOR = 'rgb(238, 238, 242)';
 const AXE_SOURCE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
 interface FocusStop {
@@ -95,12 +95,6 @@ async function tabUntil(
     return stops;
 }
 
-async function applyTheme(page: Page, theme: 'light' | 'dark') {
-    await page.evaluate((dark) => {
-        document.body.classList.toggle('dark-theme', dark);
-    }, theme === 'dark');
-}
-
 async function expectNoAxeViolations(panel: Locator) {
     await panel.page().evaluate(AXE_SOURCE);
     const violations = await panel.evaluate(async (element) => {
@@ -166,7 +160,7 @@ function headingContrast(panel: Locator) {
     });
 }
 
-test('@web @playback keyboard reaches the dock and the settings radios with a visible ring in both themes', async ({
+test('@web @playback keyboard reaches the dock and the settings radios with a visible ring in Aurora', async ({
     page,
     browserName,
 }) => {
@@ -186,152 +180,146 @@ test('@web @playback keyboard reaches the dock and the settings radios with a vi
     );
     const panel = controls.getByRole('dialog', { name: 'Settings' });
 
-    for (const theme of ['light', 'dark'] as const) {
-        await applyTheme(page, theme);
+    // --- The dock, from the timeline to the last control. -------------
+    await controls.getByRole('slider', { name: 'Playback position' }).focus();
+    const dockButtons = (
+        await tabUntil(page, browserName, { within: 'app-player-controls' })
+    ).filter((stop) => stop.iconButton);
+    // Every icon button wears the ring in Aurora.
+    expect(dockButtons.map((stop) => stop.outline)).toEqual(
+        dockButtons.map(() => 'solid 2px')
+    );
+    expect(dockButtons.map((stop) => stop.outlineColor)).toEqual(
+        dockButtons.map(() => RING_COLOR)
+    );
+    expect(dockButtons.map((stop) => stop.label)).toEqual(
+        expect.arrayContaining([
+            'Mute',
+            'Back 10 seconds',
+            'Forward 10 seconds',
+            'Settings',
+            'Enter fullscreen',
+        ])
+    );
 
-        // --- The dock, from the timeline to the last control. -------------
-        await controls
-            .getByRole('slider', { name: 'Playback position' })
-            .focus();
-        const dockButtons = (
-            await tabUntil(page, browserName, { within: 'app-player-controls' })
-        ).filter((stop) => stop.iconButton);
-        // Every icon button wears the ring, whatever the app theme.
-        expect(dockButtons.map((stop) => stop.outline)).toEqual(
-            dockButtons.map(() => 'solid 2px')
-        );
-        expect(dockButtons.map((stop) => stop.outlineColor)).toEqual(
-            dockButtons.map(() => RING_COLOR)
-        );
-        expect(dockButtons.map((stop) => stop.label)).toEqual(
-            expect.arrayContaining([
-                'Mute',
-                'Back 10 seconds',
-                'Forward 10 seconds',
-                'Settings',
-                'Enter fullscreen',
-            ])
-        );
+    // --- Open the panel from the keyboard: focus moves into it. -------
+    await tabUntil(page, browserName, {
+        target: '[data-test-id="player-controls-settings-button"]',
+        direction: 'backward',
+        max: 10,
+    });
+    await expect(tune).toBeFocused();
+    await expect(tune).toHaveAttribute('aria-haspopup', 'dialog');
+    await page.screenshot({
+        path: test.info().outputPath('aurora-dock-focus.png'),
+    });
+    await page.keyboard.press('Enter');
+    await expect(panel).toBeVisible();
+    await expect(panel).toBeFocused();
 
-        // --- Open the panel from the keyboard: focus moves into it. -------
-        await tabUntil(page, browserName, {
-            target: '[data-test-id="player-controls-settings-button"]',
-            direction: 'backward',
-            max: 10,
-        });
-        await expect(tune).toBeFocused();
-        await expect(tune).toHaveAttribute('aria-haspopup', 'dialog');
-        await page.screenshot({
-            path: test.info().outputPath(`${theme}-dock-focus.png`),
-        });
-        await page.keyboard.press('Enter');
-        await expect(panel).toBeVisible();
-        await expect(panel).toBeFocused();
+    // Tab enters every radio group once, on its checked option, and
+    // every stop wears the ring.
+    const panelStops = await tabUntil(page, browserName, {
+        target: '[data-test-id="player-settings-speed"]',
+    });
+    expect(panelStops.map((stop) => stop.outline)).toEqual(
+        panelStops.map(() => 'solid 2px')
+    );
+    expect(panelStops.map((stop) => stop.outlineColor)).toEqual(
+        panelStops.map(() => RING_COLOR)
+    );
+    const radioStops = panelStops.filter((stop) => stop.role === 'radio');
+    // Subtitle size, subtitle colour and speed: one stop each, checked.
+    expect(radioStops.map((stop) => stop.checked)).toEqual([
+        'true',
+        'true',
+        'true',
+    ]);
+    expect(new Set(radioStops.map((stop) => stop.group)).size).toBe(3);
 
-        // Tab enters every radio group once, on its checked option, and
-        // every stop wears the ring.
-        const panelStops = await tabUntil(page, browserName, {
-            target: '[data-test-id="player-settings-speed"]',
-        });
-        expect(panelStops.map((stop) => stop.outline)).toEqual(
-            panelStops.map(() => 'solid 2px')
-        );
-        expect(panelStops.map((stop) => stop.outlineColor)).toEqual(
-            panelStops.map(() => RING_COLOR)
-        );
-        const radioStops = panelStops.filter((stop) => stop.role === 'radio');
-        // Subtitle size, subtitle colour and speed: one stop each, checked.
-        expect(radioStops.map((stop) => stop.checked)).toEqual([
-            'true',
-            'true',
-            'true',
-        ]);
-        expect(new Set(radioStops.map((stop) => stop.group)).size).toBe(3);
+    // --- Arrows move focus and apply the option they reach. ----------
+    const speedGroup = panel.locator(
+        '[data-test-id="player-settings-speed"] [role="radiogroup"]'
+    );
+    const rate = () =>
+        video.evaluate((el: HTMLVideoElement) => el.playbackRate);
+    await page.keyboard.press('ArrowRight');
+    const moved = await focusStop(page);
+    expect(moved?.role).toBe('radio');
+    await expect.poll(rate).toBe(Number.parseFloat(moved?.label ?? ''));
+    await expect(
+        speedGroup.locator('[role="radio"][aria-checked="true"]')
+    ).toHaveText(moved?.label ?? '');
+    await page.keyboard.press('Home');
+    expect((await focusStop(page))?.label).toBe('0.5×');
+    await expect.poll(rate).toBe(0.5);
+    await expect(
+        speedGroup.locator('[role="radio"][aria-checked="true"]')
+    ).toHaveText('0.5×');
+    // The ends wrap, as in a native radio group.
+    await page.keyboard.press('ArrowLeft');
+    expect((await focusStop(page))?.label).toBe('2×');
+    await expect.poll(rate).toBe(2);
+    await expect(speedGroup.locator('[tabindex="0"]')).toHaveText('2×');
+    // Leaving and re-entering lands on the checked option — the one the
+    // engine reports, so wait for it to confirm the switch first.
+    await expect(
+        speedGroup.locator('[role="radio"][aria-checked="true"]')
+    ).toHaveText('2×');
+    await pressTab(page, browserName, 'backward');
+    await pressTab(page, browserName);
+    expect((await focusStop(page))?.label).toBe('2×');
 
-        // --- Arrows move focus and apply the option they reach. ----------
-        const speedGroup = panel.locator(
-            '[data-test-id="player-settings-speed"] [role="radiogroup"]'
-        );
-        const rate = () =>
-            video.evaluate((el: HTMLVideoElement) => el.playbackRate);
-        await page.keyboard.press('ArrowRight');
-        const moved = await focusStop(page);
-        expect(moved?.role).toBe('radio');
-        await expect.poll(rate).toBe(Number.parseFloat(moved?.label ?? ''));
-        await expect(
-            speedGroup.locator('[role="radio"][aria-checked="true"]')
-        ).toHaveText(moved?.label ?? '');
-        await page.keyboard.press('Home');
-        expect((await focusStop(page))?.label).toBe('0.5×');
-        await expect.poll(rate).toBe(0.5);
-        await expect(
-            speedGroup.locator('[role="radio"][aria-checked="true"]')
-        ).toHaveText('0.5×');
-        // The ends wrap, as in a native radio group.
-        await page.keyboard.press('ArrowLeft');
-        expect((await focusStop(page))?.label).toBe('2×');
-        await expect.poll(rate).toBe(2);
-        await expect(speedGroup.locator('[tabindex="0"]')).toHaveText('2×');
-        // Leaving and re-entering lands on the checked option — the one the
-        // engine reports, so wait for it to confirm the switch first.
-        await expect(
-            speedGroup.locator('[role="radio"][aria-checked="true"]')
-        ).toHaveText('2×');
-        await pressTab(page, browserName, 'backward');
-        await pressTab(page, browserName);
-        expect((await focusStop(page))?.label).toBe('2×');
+    // --- A focused selected swatch differs from a selected one. -------
+    await tabUntil(page, browserName, {
+        target: '.player-settings__swatches',
+        direction: 'backward',
+        max: 5,
+    });
+    const focusedSwatch = panel.locator('.player-settings__swatch:focus');
+    await expect(focusedSwatch).toHaveAttribute('aria-checked', 'true');
+    await expect(focusedSwatch).toHaveCSS('outline-style', 'solid');
+    // The arrow checks the next swatch, which takes focus and the ring.
+    await page.keyboard.press('ArrowRight');
+    await expect(focusedSwatch).toHaveAttribute('aria-checked', 'true');
+    await expect(focusedSwatch).toHaveCSS('outline-style', 'solid');
+    // Tab moves on to the speed group: the checked swatch keeps its
+    // selected border but loses the ring.
+    await pressTab(page, browserName);
+    expect(
+        await focusIsInside(page, '[data-test-id="player-settings-speed"]')
+    ).toBe(true);
+    const selectedOnly = panel.locator(
+        '.player-settings__swatch[aria-checked="true"]'
+    );
+    await expect(selectedOnly).toHaveCount(1);
+    await expect(selectedOnly).not.toBeFocused();
+    await expect(selectedOnly).toHaveCSS('outline-style', 'none');
+    await expect(selectedOnly).toHaveCSS(
+        'border-top-color',
+        'rgb(255, 255, 255)'
+    );
 
-        // --- A focused selected swatch differs from a selected one. -------
-        await tabUntil(page, browserName, {
-            target: '.player-settings__swatches',
-            direction: 'backward',
-            max: 5,
-        });
-        const focusedSwatch = panel.locator('.player-settings__swatch:focus');
-        await expect(focusedSwatch).toHaveAttribute('aria-checked', 'true');
-        await expect(focusedSwatch).toHaveCSS('outline-style', 'solid');
-        // The arrow checks the next swatch, which takes focus and the ring.
-        await page.keyboard.press('ArrowRight');
-        await expect(focusedSwatch).toHaveAttribute('aria-checked', 'true');
-        await expect(focusedSwatch).toHaveCSS('outline-style', 'solid');
-        // Tab moves on to the speed group: the checked swatch keeps its
-        // selected border but loses the ring.
-        await pressTab(page, browserName);
-        expect(
-            await focusIsInside(page, '[data-test-id="player-settings-speed"]')
-        ).toBe(true);
-        const selectedOnly = panel.locator(
-            '.player-settings__swatch[aria-checked="true"]'
-        );
-        await expect(selectedOnly).toHaveCount(1);
-        await expect(selectedOnly).not.toBeFocused();
-        await expect(selectedOnly).toHaveCSS('outline-style', 'none');
-        await expect(selectedOnly).toHaveCSS(
-            'border-top-color',
-            'rgb(255, 255, 255)'
-        );
+    // --- Headings, axe and closing. ----------------------------------
+    const contrast = await headingContrast(panel);
+    expect(contrast.length).toBeGreaterThan(0);
+    expect(
+        contrast.filter(
+            (heading) => heading.midGrey < 4.5 || heading.white < 4.5
+        )
+    ).toEqual([]);
+    await expectNoAxeViolations(panel);
+    await page.screenshot({
+        path: test.info().outputPath('aurora-panel-focus.png'),
+    });
 
-        // --- Headings, axe and closing. ----------------------------------
-        const contrast = await headingContrast(panel);
-        expect(contrast.length).toBeGreaterThan(0);
-        expect(
-            contrast.filter(
-                (heading) => heading.midGrey < 4.5 || heading.white < 4.5
-            )
-        ).toEqual([]);
-        await expectNoAxeViolations(panel);
-        await page.screenshot({
-            path: test.info().outputPath(`${theme}-panel-focus.png`),
-        });
-
-        // Focus is on a speed radio, which has no tooltip. Material spends
-        // an Escape on any tooltip still showing (the swatch's fades out),
-        // so wait for it to go before closing.
-        await expect(page.locator('.mat-mdc-tooltip')).toHaveCount(0);
-        await page.keyboard.press('Escape');
-        await expect(panel).toHaveCount(0);
-        await expect(tune).toBeFocused();
-    }
+    // Focus is on a speed radio, which has no tooltip. Material spends
+    // an Escape on any tooltip still showing (the swatch's fades out),
+    // so wait for it to go before closing.
+    await expect(page.locator('.mat-mdc-tooltip')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(tune).toBeFocused();
 });
 
 // Aurora ships English and French only (Hugo, 16 nov. 2026). German and
@@ -367,43 +355,37 @@ for (const [locale, speedHeading] of [['fr', 'Vitesse de lecture']] as const) {
             sheet.locator('[data-test-id="player-settings-speed"] h3')
         ).toHaveText(speedHeading);
 
-        for (const theme of ['light', 'dark'] as const) {
-            await applyTheme(page, theme);
-            const headings = await sheet.evaluate((host) =>
-                Array.from(host.querySelectorAll('h3, h4'), (heading) => {
-                    const box = heading.getBoundingClientRect();
-                    const control = heading.nextElementSibling;
-                    const style = getComputedStyle(heading);
-                    return {
-                        text: heading.textContent?.trim(),
-                        overflow: heading.scrollWidth - heading.clientWidth,
-                        // A group heading sits in the sheet's left column,
-                        // beside its control.
-                        intoControl:
-                            heading.tagName === 'H3' && control
-                                ? box.right -
-                                  control.getBoundingClientRect().left
-                                : 0,
-                        lines: Math.round(
-                            (box.height -
-                                Number.parseFloat(style.paddingTop) -
-                                Number.parseFloat(style.paddingBottom)) /
-                                Number.parseFloat(style.lineHeight)
-                        ),
-                    };
-                })
-            );
-            for (const heading of headings) {
-                expect(heading.overflow, heading.text).toBeLessThanOrEqual(0);
-                expect(heading.intoControl, heading.text).toBeLessThanOrEqual(
-                    0
-                );
-            }
-            expect(
-                headings.find((heading) => heading.text === speedHeading)?.lines
-            ).toBeGreaterThanOrEqual(1);
-            await expectNoAxeViolations(sheet);
+        const headings = await sheet.evaluate((host) =>
+            Array.from(host.querySelectorAll('h3, h4'), (heading) => {
+                const box = heading.getBoundingClientRect();
+                const control = heading.nextElementSibling;
+                const style = getComputedStyle(heading);
+                return {
+                    text: heading.textContent?.trim(),
+                    overflow: heading.scrollWidth - heading.clientWidth,
+                    // A group heading sits in the sheet's left column,
+                    // beside its control.
+                    intoControl:
+                        heading.tagName === 'H3' && control
+                            ? box.right - control.getBoundingClientRect().left
+                            : 0,
+                    lines: Math.round(
+                        (box.height -
+                            Number.parseFloat(style.paddingTop) -
+                            Number.parseFloat(style.paddingBottom)) /
+                            Number.parseFloat(style.lineHeight)
+                    ),
+                };
+            })
+        );
+        for (const heading of headings) {
+            expect(heading.overflow, heading.text).toBeLessThanOrEqual(0);
+            expect(heading.intoControl, heading.text).toBeLessThanOrEqual(0);
         }
+        expect(
+            headings.find((heading) => heading.text === speedHeading)?.lines
+        ).toBeGreaterThanOrEqual(1);
+        await expectNoAxeViolations(sheet);
         await page.screenshot({
             path: test.info().outputPath(`${locale}-sheet.png`),
         });

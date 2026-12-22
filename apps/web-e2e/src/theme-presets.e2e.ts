@@ -10,7 +10,6 @@ async function expectAurora(page: Page) {
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-app-theme', 'aurora');
     await expect(body).toHaveClass(/dark-theme/);
-    await expect(body).not.toHaveClass(/light-theme/);
 }
 
 async function openAppearance(page: Page) {
@@ -69,8 +68,15 @@ test.describe('PWA theme: Aurora alone', () => {
     test('@theme @settings @pwa @web offers no theme to pick, and stays Aurora whatever the OS says', async ({
         page,
     }) => {
-        await expect(page.locator('[data-setting-id]')).toHaveCount(2);
-        await expect(page.locator('[data-setting-id="theme"]')).toHaveCount(0);
+        await expect
+            .poll(() =>
+                page
+                    .locator('[data-setting-id]')
+                    .evaluateAll((rows) =>
+                        rows.map((row) => row.getAttribute('data-setting-id'))
+                    )
+            )
+            .toEqual(['cover-size', 'cover-titles', 'bar-order']);
         await expect(page.locator('[data-test-id="select-theme"]')).toHaveCount(
             0
         );
@@ -108,9 +114,9 @@ test.describe('PWA theme: Aurora alone', () => {
                 )
             ).toBe('aurora');
 
-            // The next save writes Aurora over the old value. On Appearance
-            // the staged size is a trial (no save bar): Ctrl+S closes it,
-            // then the write lands.
+            // The next save writes the settings without the old value. On
+            // Appearance the staged size is a trial (no save bar): Ctrl+S
+            // closes it, then the write lands.
             await openAppearance(page);
             await page.locator('[data-test-id="cover-size-large"]').click();
             const trial = page.locator('[data-test-id="settings-trial"]');
@@ -148,7 +154,7 @@ test.describe('PWA theme: Aurora alone', () => {
                         }
                     })
                 )
-                .toBe('AURORA_THEME');
+                .toBeUndefined();
         });
     }
 
@@ -209,7 +215,7 @@ test.describe('PWA theme: Aurora alone', () => {
         await expect(prefix).toBeChecked({ checked: !savedPrefix });
     });
 
-    test('@theme @settings @search @web reveals Appearance rows from settings search and the command palette, and no theme row', async ({
+    test('@theme @settings @search @web reveals Appearance rows from settings search, and no theme row', async ({
         page,
     }) => {
         // The page's own field: the bar has none on Settings (defect #20).
@@ -236,17 +242,8 @@ test.describe('PWA theme: Aurora alone', () => {
                 page.locator('[data-test-id="settings-search-result-theme"]')
             ).toHaveCount(0);
         }
+        // The command palette, which found « cover size » too, left the app
+        // (3R-PALETTE-CTRL-K-SUPPRIMER-F1): the page's field above is its door.
         await search.fill('');
-        await page.keyboard.press('Control+k');
-        const palette = page.locator('.workspace-command-palette-overlay');
-        await palette.locator('input[type="search"]').fill('cover size');
-        await palette
-            .locator('.palette-command', { hasText: /cover size/i })
-            .first()
-            .click();
-        await expect(page).toHaveURL(/\/workspace\/settings\/appearance$/);
-        await expect(
-            page.locator('[data-setting-id="cover-size"]')
-        ).toBeFocused();
     });
 });

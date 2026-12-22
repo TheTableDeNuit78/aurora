@@ -11,6 +11,8 @@ declare global {
     interface Window {
         __IPTVNATOR_CONFIG__?: {
             BACKEND_URL?: string;
+            /** A page the PC's own server serves (the phone); not the dev server. */
+            SERVED_BY_PC?: boolean;
         };
         electron: ElectronBridgeApi;
         process: NodeJS.Process;

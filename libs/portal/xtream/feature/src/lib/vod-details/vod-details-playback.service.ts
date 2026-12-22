@@ -10,7 +10,6 @@ import {
 import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
-    createExternalPlaybackButtonState,
     createInlinePlaybackPositionWriter,
     createLogger,
     createPendingPlaybackStart,
@@ -32,6 +31,7 @@ import {
     createExternalLaunchOwner,
     startRouteOwnedPlayback,
 } from './vod-details-external-launch-owner';
+import { ownedExternalSession } from './vod-details-external-session';
 import {
     injectXtreamRecentHistory,
     xtreamPlayedDetail,
@@ -109,20 +109,14 @@ export class VodDetailsPlaybackService {
     /** The ROUTE copy's own row: what Resume, its label and its timecode read. */
     readonly routePlaybackPosition = this.positions.route;
 
-    private readonly externalButton = createExternalPlaybackButtonState({
-        session: this.externalPlayback.activeSession,
-        playlistId: computed(() => this.xtreamStore.currentPlaylist()?.id),
-        contentId: computed(() => this.bindings()?.vodId()),
-        alsoOwns: computed(
-            () =>
-                this.externalLaunchOwner.current() ??
-                this.bindings()?.activeSource?.() ??
-                null
-        ),
-    });
-
     /** Read by « Sur la télé » (`VodDetailsTvCastService`); always null now. */
-    readonly matchedExternalPlayback = this.externalButton.matchedSession;
+    readonly matchedExternalPlayback = computed(() =>
+        ownedExternalSession(this.externalPlayback.activeSession(), {
+            routePlaylistId: this.xtreamStore.currentPlaylist()?.id,
+            routeContentId: this.bindings()?.vodId(),
+            alternative: this.bindings()?.activeSource?.() ?? null,
+        })
+    );
 
     /** Whether the ROUTE copy has somewhere to resume from. */
     readonly hasPlaybackPosition = this.positions.hasResumable;
@@ -205,15 +199,6 @@ export class VodDetailsPlaybackService {
     async resumeVod(vodItem: XtreamVodDetails | null): Promise<boolean> {
         const playback = this.buildVodPlayback(vodItem, true);
         return playback ? await this.startPlayback(playback) : false;
-    }
-
-    onPrimaryAction(vodItem: XtreamVodDetails | null): void {
-        if (!vodItem) return;
-        if (this.hasPlaybackPosition()) {
-            void this.resumeVod(vodItem);
-        } else {
-            void this.playVod(vodItem);
-        }
     }
 
     closeInlinePlayer(): void {

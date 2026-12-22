@@ -58,17 +58,12 @@
 
         <ng-template appDetailActions>
             @if (offlineDetail.kind === 'movie') {
-                <button
-                    mat-flat-button
-                    type="button"
-                    class="offline-detail__primary-action"
-                    data-testid="offline-play"
+                <app-detail-action-button
+                    testId="offline-play"
+                    [label]="'DOWNLOADS.OFFLINE_DETAIL.PLAY' | translate"
                     [disabled]="isPending(offlineDetail.item)"
-                    (click)="runFileAction('play', offlineDetail.item)"
-                >
-                    <mat-icon aria-hidden="true" svgIcon="play_arrow" />
-                    {{ 'DOWNLOADS.OFFLINE_DETAIL.PLAY' | translate }}
-                </button>
+                    (pressed)="runFileAction('play', offlineDetail.item)"
+                />
             }
 
             <span
@@ -86,24 +81,22 @@
                         : ''
                 "
             >
-                <button
-                    mat-flat-button
-                    type="button"
-                    data-testid="view-in-portal"
-                    [disabled]="!canOpenInPortal() || providerPending()"
-                    [attr.aria-busy]="
-                        providerLoading() || providerPending() ? true : null
+                <app-detail-action-button
+                    variant="secondary"
+                    icon="open_in_new"
+                    testId="view-in-portal"
+                    [label]="
+                        'DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL' | translate
                     "
-                    [attr.aria-describedby]="
+                    [disabled]="!canOpenInPortal() || providerPending()"
+                    [busy]="providerLoading() || providerPending()"
+                    [describedBy]="
                         providerUnavailable()
                             ? 'offline-view-in-portal-unavailable'
                             : null
                     "
-                    (click)="viewInPortal()"
-                >
-                    <mat-icon aria-hidden="true" svgIcon="open_in_new" />
-                    {{ 'DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL' | translate }}
-                </button>
+                    (pressed)="viewInPortal()"
+                />
             </span>
             @if (providerUnavailable()) {
                 <span
@@ -118,30 +111,14 @@
             }
 
             @if (offlineDetail.kind === 'movie') {
-                <button
-                    mat-icon-button
-                    type="button"
-                    data-testid="movie-overflow"
-                    [matMenuTriggerFor]="movieMenu"
-                    [disabled]="isPending(offlineDetail.item)"
-                    [attr.aria-label]="
+                <app-vod-more-menu
+                    testId="movie-overflow"
+                    [label]="
                         ('DOWNLOADS.MORE_ACTIONS' | translate) + ': ' + title()
                     "
-                >
-                    <mat-icon aria-hidden="true" svgIcon="more_vert" />
-                </button>
-                <mat-menu #movieMenu="matMenu">
-                    <button
-                        mat-menu-item
-                        type="button"
-                        data-testid="movie-reveal"
-                        [disabled]="isPending(offlineDetail.item)"
-                        (click)="runFileAction('reveal', offlineDetail.item)"
-                    >
-                        <mat-icon aria-hidden="true" svgIcon="folder_open" />
-                        <span>{{ 'DOWNLOADS.REVEAL' | translate }}</span>
-                    </button>
-                </mat-menu>
+                    [sections]="movieMenu()"
+                    (selected)="runFileAction('reveal', offlineDetail.item)"
+                />
             }
         </ng-template>
 
@@ -157,37 +134,37 @@
                               }
                 "
             >
-                <div
-                    class="offline-detail__season-tabs"
-                    role="tablist"
-                    [attr.aria-label]="
-                        downloadedEpisodesKey(count())
-                            | translate: { count: count() }
-                    "
-                >
-                    @for (
-                        season of offlineDetail.seasons;
-                        track seasonTestId(season);
-                        let seasonIndex = $index
-                    ) {
-                        <button
-                            type="button"
-                            role="tab"
-                            class="offline-detail__season-tab"
-                            [class.offline-detail__season-tab--selected]="
-                                isSelectedSeason(season)
-                            "
-                            [attr.aria-selected]="isSelectedSeason(season)"
-                            [attr.tabindex]="seasonTabIndex(season)"
-                            [id]="seasonTabId(season)"
-                            [attr.aria-controls]="
-                                seasonTestId(season) + '-panel'
-                            "
-                            [attr.data-testid]="seasonTestId(season)"
-                            (click)="selectSeason(season)"
-                            (keydown)="onSeasonKeydown($event, seasonIndex)"
-                        >
-                            <span>
+                <div class="offline-detail__season-row">
+                    <div
+                        class="offline-detail__season-tabs"
+                        role="tablist"
+                        [attr.aria-label]="
+                            downloadedEpisodesKey(count())
+                                | translate: { count: count() }
+                        "
+                    >
+                        @for (
+                            season of offlineDetail.seasons;
+                            track seasonTestId(season);
+                            let seasonIndex = $index
+                        ) {
+                            <button
+                                type="button"
+                                role="tab"
+                                class="offline-detail__season-tab"
+                                [class.offline-detail__season-tab--selected]="
+                                    isSelectedSeason(season)
+                                "
+                                [attr.aria-selected]="isSelectedSeason(season)"
+                                [attr.tabindex]="seasonTabIndex(season)"
+                                [id]="seasonTabId(season)"
+                                [attr.aria-controls]="
+                                    seasonTestId(season) + '-panel'
+                                "
+                                [attr.data-testid]="seasonTestId(season)"
+                                (click)="selectSeason(season)"
+                                (keydown)="onSeasonKeydown($event, seasonIndex)"
+                            >
                                 @if (season.seasonNumberState === 'known') {
                                     {{
                                         'DOWNLOADS.SEASON'
@@ -199,18 +176,34 @@
                                 } @else {
                                     S??
                                 }
-                            </span>
-                            <span class="offline-detail__season-count">
-                                {{
-                                    downloadedEpisodesKey(
-                                        season.episodes.length
-                                    )
-                                        | translate
-                                            : { count: season.episodes.length }
-                                }}
-                            </span>
-                        </button>
-                    }
+                                <!-- « Season 1 2 », as the series sheet; the
+                                 tab's name says what the 2 counts. -->
+                                <span
+                                    class="offline-detail__season-count"
+                                    aria-hidden="true"
+                                    >{{ season.episodes.length }}</span
+                                >
+                                <span class="offline-detail__visually-hidden">
+                                    {{
+                                        downloadedEpisodesKey(
+                                            season.episodes.length
+                                        )
+                                            | translate
+                                                : {
+                                                      count: season.episodes
+                                                          .length,
+                                                  }
+                                    }}
+                                </span>
+                            </button>
+                        }
+                    </div>
+                    <span class="offline-detail__season-total">
+                        {{
+                            downloadedEpisodesKey(count())
+                                | translate: { count: count() }
+                        }}
+                    </span>
                 </div>
 
                 @if (selectedSeason(); as season) {
@@ -230,95 +223,120 @@
                                     'offline-episode-' + episode.item.id
                                 "
                             >
-                                <div class="offline-detail__episode-copy">
-                                    <span class="offline-detail__coordinate">
-                                        {{
-                                            episodeCoordinate(
-                                                episode.seasonNumber,
-                                                episode.episodeNumber
-                                            )
-                                        }}
-                                    </span>
-                                    <strong
-                                        class="offline-detail__episode-title"
-                                    >
-                                        {{
-                                            episodeTitle(
-                                                episode.item,
-                                                $safeNavigationMigration(
-                                                    episode.episodeMetadata
-                                                        ?.title
-                                                )
-                                            )
-                                        }}
-                                    </strong>
-                                    <div class="offline-detail__episode-facts">
-                                        @if (
-                                            formatItemBytes(episode.item);
-                                            as size
-                                        ) {
-                                            <span>
-                                                {{
-                                                    'DOWNLOADS.OFFLINE_DETAIL.FILE_SIZE'
-                                                        | translate: { size }
-                                                }}
-                                            </span>
-                                        }
+                                <!-- The episode's own name, else « Épisode
+                                     2 », as on the series sheet. -->
+                                @let name =
+                                    episodeName(episode, title()) ||
+                                    (episode.episodeNumber === null
+                                        ? episode.item.title
+                                        : ('PORTALS.DETAIL.EPISODE_NUMBER'
+                                          | translate
+                                              : {
+                                                    episode:
+                                                        episode.episodeNumber,
+                                                }));
+                                @let coordinate =
+                                    episodeCoordinate(
+                                        episode.seasonNumber,
+                                        episode.episodeNumber
+                                    );
+                                <button
+                                    type="button"
+                                    class="offline-detail__target"
+                                    [attr.data-testid]="
+                                        'episode-play-' + episode.item.id
+                                    "
+                                    [disabled]="isPending(episode.item)"
+                                    [attr.aria-label]="
+                                        ('DOWNLOADS.OFFLINE_DETAIL.PLAY'
+                                            | translate) +
+                                        ': ' +
+                                        coordinate +
+                                        ' ' +
+                                        name
+                                    "
+                                    (click)="
+                                        runFileAction('play', episode.item)
+                                    "
+                                ></button>
+                                <div
+                                    class="offline-detail__thumb"
+                                    aria-hidden="true"
+                                >
+                                    @if (episodeStill(episode); as url) {
+                                        <img
+                                            alt=""
+                                            loading="lazy"
+                                            [src]="url"
+                                            (error)="onStillError(url)"
+                                        />
+                                    } @else {
                                         <span
-                                            class="offline-detail__episode-available"
+                                            class="offline-detail__still-number"
+                                            >{{ stillNumber(episode) }}</span
                                         >
-                                            <mat-icon
-                                                aria-hidden="true"
-                                                svgIcon="download_done"
-                                            />
-                                            {{
-                                                'DOWNLOADS.OFFLINE_DETAIL.AVAILABLE'
-                                                    | translate
-                                            }}
-                                        </span>
+                                    }
+                                    <span class="offline-detail__play">
+                                        <span
+                                            class="offline-detail__play-glyph"
+                                        ></span>
+                                    </span>
+                                </div>
+                                <div class="offline-detail__main">
+                                    <span class="offline-detail__coordinate">{{
+                                        coordinate
+                                    }}</span>
+                                    <div class="offline-detail__text">
+                                        <!-- Plays as its row does; the
+                                             keyboard keeps the row's one
+                                             target. -->
+                                        <h4
+                                            class="offline-detail__episode-title"
+                                            (click)="
+                                                runFileAction(
+                                                    'play',
+                                                    episode.item
+                                                )
+                                            "
+                                        >
+                                            {{ name }}
+                                        </h4>
+                                        @if (episodePlot(episode); as plot) {
+                                            <p class="offline-detail__plot">
+                                                {{ plot }}
+                                            </p>
+                                        }
                                     </div>
                                 </div>
-                                <div class="offline-detail__episode-actions">
-                                    <button
-                                        mat-flat-button
-                                        type="button"
-                                        [attr.data-testid]="
-                                            'episode-play-' + episode.item.id
-                                        "
-                                        [disabled]="isPending(episode.item)"
-                                        [attr.aria-label]="
-                                            ('DOWNLOADS.OFFLINE_DETAIL.PLAY'
-                                                | translate) +
-                                            ': ' +
-                                            episodeCoordinate(
-                                                episode.seasonNumber,
-                                                episode.episodeNumber
-                                            ) +
-                                            ' ' +
-                                            episodeTitle(
-                                                episode.item,
-                                                $safeNavigationMigration(
-                                                    episode.episodeMetadata
-                                                        ?.title
-                                                )
-                                            )
-                                        "
-                                        (click)="
-                                            runFileAction('play', episode.item)
-                                        "
-                                    >
-                                        <mat-icon
-                                            aria-hidden="true"
-                                            svgIcon="play_arrow"
-                                        />
+                                <span class="offline-detail__episode-available">
+                                    {{
+                                        'DOWNLOADS.OFFLINE_DETAIL.AVAILABLE'
+                                            | translate
+                                    }}
+                                </span>
+                                <small class="offline-detail__episode-size">
+                                    @if (
+                                        formatItemBytes(episode.item);
+                                        as size
+                                    ) {
                                         {{
-                                            'DOWNLOADS.OFFLINE_DETAIL.PLAY'
-                                                | translate
+                                            'DOWNLOADS.OFFLINE_DETAIL.FILE_SIZE'
+                                                | translate: { size }
                                         }}
-                                    </button>
+                                    }
+                                </small>
+                                <div class="offline-detail__episode-actions">
+                                    <!-- Drawn over the row's target, which
+                                         takes its click. -->
+                                    <span
+                                        class="offline-detail__action offline-detail__action--filled"
+                                        aria-hidden="true"
+                                    >
+                                        <mat-icon svgIcon="play_arrow" />
+                                    </span>
                                     <button
-                                        mat-icon-button
                                         type="button"
+                                        class="offline-detail__action"
                                         [matMenuTriggerFor]="episodeMenu"
                                         [disabled]="isPending(episode.item)"
                                         [attr.data-testid]="
@@ -329,21 +347,18 @@
                                             ('DOWNLOADS.MORE_ACTIONS'
                                                 | translate) +
                                             ': ' +
-                                            episodeTitle(
-                                                episode.item,
-                                                $safeNavigationMigration(
-                                                    episode.episodeMetadata
-                                                        ?.title
-                                                )
-                                            )
+                                            name
                                         "
                                     >
                                         <mat-icon
                                             aria-hidden="true"
-                                            svgIcon="more_vert"
+                                            svgIcon="more_horiz"
                                         />
                                     </button>
-                                    <mat-menu #episodeMenu="matMenu">
+                                    <mat-menu
+                                        #episodeMenu="matMenu"
+                                        xPosition="before"
+                                    >
                                         <button
                                             mat-menu-item
                                             type="button"
@@ -356,18 +371,9 @@
                                                 ('DOWNLOADS.REVEAL'
                                                     | translate) +
                                                 ': ' +
-                                                episodeCoordinate(
-                                                    episode.seasonNumber,
-                                                    episode.episodeNumber
-                                                ) +
+                                                coordinate +
                                                 ' ' +
-                                                episodeTitle(
-                                                    episode.item,
-                                                    $safeNavigationMigration(
-                                                        episode.episodeMetadata
-                                                            ?.title
-                                                    )
-                                                )
+                                                name
                                             "
                                             (click)="
                                                 runFileAction(
@@ -416,39 +422,32 @@
     >
         @if (redirectFailed()) {
             <div hero-error-actions class="offline-detail__not-found-actions">
-                <button
-                    mat-flat-button
-                    type="button"
-                    data-testid="redirect-back"
-                    (click)="goBack()"
-                >
-                    <mat-icon aria-hidden="true" svgIcon="arrow_back" />
-                    {{ 'DOWNLOADS.OFFLINE_DETAIL.BACK' | translate }}
-                </button>
-                <button
-                    mat-flat-button
-                    type="button"
-                    data-testid="redirect-retry"
-                    (click)="retryRedirect()"
-                >
-                    <mat-icon aria-hidden="true" svgIcon="refresh" />
-                    {{ 'DOWNLOADS.RETRY' | translate }}
-                </button>
+                <app-detail-action-button
+                    icon="refresh"
+                    testId="redirect-retry"
+                    [label]="'DOWNLOADS.RETRY' | translate"
+                    (pressed)="retryRedirect()"
+                />
+                <app-detail-action-button
+                    variant="secondary"
+                    icon="arrow_back"
+                    testId="redirect-back"
+                    [label]="'DOWNLOADS.OFFLINE_DETAIL.BACK' | translate"
+                    (pressed)="goBack()"
+                />
             </div>
         } @else if (showNotFound()) {
             <div hero-error-actions class="offline-detail__not-found-actions">
                 <p>
                     {{ 'DOWNLOADS.OFFLINE_DETAIL.NOT_FOUND_BODY' | translate }}
                 </p>
-                <button
-                    mat-flat-button
-                    type="button"
-                    data-testid="not-found-back"
-                    (click)="goBack()"
-                >
-                    <mat-icon aria-hidden="true" svgIcon="arrow_back" />
-                    {{ 'DOWNLOADS.OFFLINE_DETAIL.BACK' | translate }}
-                </button>
+                <app-detail-action-button
+                    variant="secondary"
+                    icon="arrow_back"
+                    testId="not-found-back"
+                    [label]="'DOWNLOADS.OFFLINE_DETAIL.BACK' | translate"
+                    (pressed)="goBack()"
+                />
             </div>
         }
     </app-portal-detail-shell>

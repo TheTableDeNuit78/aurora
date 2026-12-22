@@ -3,6 +3,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
+import { runInNewContext } from 'node:vm';
 import { Router } from 'express';
 import { closeGracefully } from './graceful-shutdown';
 import { listenHosted } from './hosted-listener';
@@ -102,11 +103,28 @@ it('serves browser routes and authenticated API at one origin and rejects foreig
             expect(response.status).toBe(200);
             expect(response.headers.get('content-type')).toContain('text/html');
             expect(await response.text()).toContain('Synthetic PWA');
+            // 3R-ENLEVER-NOUVELLE-VERSION-TEL-F5: no notice says a new
+            // version is ready; the phone asks the PC for the page each time
+            // it opens, so it has it already.
+            expect(response.headers.get('cache-control')).toBe('no-cache');
         }
         const config = await fetch(origin + '/assets/app-config.js');
         expect(config.headers.get('cache-control')).toBe('no-store');
-        expect(await config.text()).toContain('"/api"');
+        // 3R-TEL-AVIS-HAUT-SERVEUR-MOT-F5: the page the PC serves knows it.
+        const page: { window: { __IPTVNATOR_CONFIG__?: unknown } } = {
+            window: {},
+        };
+        runInNewContext(await config.text(), page);
+        expect(page.window.__IPTVNATOR_CONFIG__).toEqual({
+            BACKEND_URL: '/api',
+            SERVED_BY_PC: true,
+        });
         expect((await fetch(origin + '/missing.js')).status).toBe(404);
+        // A service worker an older version left in a browser reads this file
+        // at each opening: the 404 is what makes it leave, never the page.
+        expect(
+            (await fetch(origin + '/ngsw.json?ngsw-cache-bust=0.5')).status
+        ).toBe(404);
         expect((await fetch(origin + '/api/health')).status).toBe(200);
         expect((await fetch(origin + '/api/unknown')).status).toBe(401);
         expect(

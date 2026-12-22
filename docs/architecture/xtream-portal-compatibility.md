@@ -475,13 +475,10 @@ explicit archive replay retries the journal reset first; a reset failure leaves
 the archive pending and prevents backup history from being replaced by an older
 cache journal.
 The read-only progress signal reports the current type, network/local phase and
-worker save counts. The editor stays modal with its close button hidden and uses
-the same shared `ImportProgressComponent` as the workspace scanning overlay;
+worker save counts. The editor stays modal with its close button hidden and shows
+`XtreamSelectionProgressComponent`, drawn like Aurora's loading screen;
 disable-only edits do not show scanning. This path does not advertise cancellation
 it cannot perform.
-Connected desktop sources use the same refresh path, including already cached
-catalogs. Their metadata save goes through the authoritative server-aware playlist
-service and dispatches the returned revision without a second persistence effect.
 Edit-time requests honor the source's custom User-Agent, just like ordinary
 imports. Catalog visibility checks use reactive playlist metadata already held by
 NgRx, so each category/content/cache check does not repeat a playlist IPC read.
@@ -584,9 +581,6 @@ unloaded types retain durable restore data for re-export and later re-enabling.
 Replay merges with current source history and does not overwrite later progress,
 favorite removals or source-pin edits. See [backup restoration](./playlist-backup-restore.md).
 
-See [isolated Linux testing](../development/xtream-content-selection-testing.md)
-for the development build and manual validation checklist.
-
 ## PWA Collection Persistence
 
 Collection operations carry `{ id, type }`: `id` remains the SQLite row ID
@@ -662,7 +656,7 @@ the normalized `serverUrl` plus trimmed credentials.
 
 The playlist editor validates Xtream server URLs with that same normalizer and
 requires nonblank username/password fields. Inline errors identify each invalid
-field; Save and Test are disabled until the connection input is valid. These
+field; Save is disabled until the connection input is valid. These
 validators apply only to Xtream: M3U metadata and optional Stalker credentials
 keep their own rules. Saving valid edits or changing a title never requires a
 successful network test. Stored sources with missing credentials still show both
@@ -670,34 +664,24 @@ credential inputs so the user can repair them.
 
 ### Explicit protocol discovery
 
-Add and Edit source share `XtreamConnectionTestService` and form-owned
-`createXtreamConnectionTestState` (`@iptvnator/services`). The explicit
-**Test HTTPS and HTTP** button has a visible, accessible pre-request notice
-that credentials may be sent over unencrypted HTTP. Clicking that action supplies
-`allowHttpFallback`; the service defaults it to false, so an ordinary programmatic
-test cannot authorize plaintext credentials. No modal or persistent opt-in is
-needed. The test first probes the entered base, including the existing account-action variants.
-Only an initial `ECONNREFUSED` or TLS wrong-version failure permits one HTTP
-candidate on the same hostname/path. Default HTTPS port 443 becomes HTTP 80;
-nonstandard explicit ports are preserved, never scanned. DNS, timeout, reset,
-certificate, HTTP authorization, and redirected-destination failures cannot
-trigger a downgrade. Aggregate and nested cause errors require positive
-evidence from every address; mixed failures, cycles and truncated error trees
-fail closed. TLS verification diagnostics include incomplete certificate chains.
-On Android, the embedded backend can confirm an initial direct HTTPS refusal
-with a TCP-only check before the HTTPS request. It requires the platform's
-`ECONNREFUSED` errno for every resolved address and sends no credentials.
-A response from an earlier account-action variant also
-prevents downgrade. HTTP failures (including panels returning 500 for unsupported actions)
-still try the remaining account actions on the same candidate.
+Aurora has none. The **Test HTTPS and HTTP** button left the app
+(3R-ENLEVER-TESTER-HTTPS-HTTP-F4): neither the Add form nor the editor tests a
+connection, and nothing replaces a typed address. Add/Save persists the typed,
+normalized address through the existing metadata path, without a network test.
+`tools/testing/aurora-without-https-http-test.test.mjs` keeps the button, its
+notice and its protocol fallback out.
 
-An active account on HTTP replaces only the form's `serverUrl`, with localized
-copy explaining that HTTP is unencrypted. Add/Save persists through the existing
-metadata path; Test never writes storage. Edits, reset, destruction and newer
-tests invalidate pending results and prevent a stale fallback request. Add/Save
-is disabled while that form's test is running. Empty or whitespace-only
-credentials produce a localized validation message without a network request. Passive status checks, startup,
-refresh and playback never perform protocol discovery.
+Only the first screen tests an account while it is typed, through
+`XtreamConnectionTestService` and the form-owned
+`createXtreamConnectionTestState` (`@iptvnator/services`). The test probes the
+entered base, including the existing account-action variants, and never the
+same address over another protocol: an HTTPS address that refuses the
+connection is reported as it is, not retried over HTTP. HTTP failures
+(including panels returning 500 for unsupported actions) still try the
+remaining account actions on the same address. Edits and destruction
+invalidate a pending result. Empty or whitespace-only credentials make no
+network request. Passive status checks, startup, refresh and playback never
+perform protocol discovery either.
 Every completed current test refreshes `PortalStatusService` for the exact
 connection: account responses publish status and expiration; terminal failures
 publish unavailable with no expiration, without another network request.
@@ -709,8 +693,7 @@ only for `connectionTest` requests. Electron returns it rather than throwing
 through IPC (which loses custom error fields); the PWA proxy strips the control
 parameter before contacting the provider and preserves validated redirect-chain
 evidence. PWA URL/DNS-policy refusals and Electron URL/redirect-policy errors are local
-connection failures, never reported as provider HTTP statuses or used to
-authorize HTTP. Older backends without the envelope cannot authorize HTTP discovery.
+connection failures, never reported as provider HTTP statuses.
 Provider JSON remains nested in `payload` and cannot provide this evidence.
 
 Electron resolves two more outcomes instead of rejecting them, because Electron
@@ -776,162 +759,29 @@ and private-network checks.
 
 ## Provider EPG
 
-The Xtream Live TV header, command palette, timeline and list panel, and `G`
+The Xtream Live TV header, timeline and list panel, and `G`
 open the shared multi-channel programme guide while a channel is playing.
 On desktop, past programmes in the grid can play from their own channel's
 archive within the provider's retention window. The grid uses the same archive
 playback path as the Live TV EPG panel and keeps its displayed channel order.
 The EPG time correction applies to the programme end and retention checks.
 Replay URLs keep the provider's original timestamps.
-With MPV or VLC selected, the preload must support session updates and closing
-an exact session, and the session must have opened before the guide can open.
-When the player reports the stream stopped, an open guide keeps its schedule
-visible and lets the user retry. If VLC's playback state cannot be read, Enter
-or a double-click that starts on the active row explicitly retries it, even
-after an earlier successful VLC status read. Cancelling a different pending
-tune still retries the playing VLC stream if its status remains unreadable.
-A double-click on a new row commits the tune requested by its first click.
-The guide keeps the player mounted in the dock and hides the live sidebars
-while preserving their browsing state. Short screens show a compact dock so
-schedule rows remain visible. If an external channel switch fails and the
-player restores the previous session or rejects a switch while the old session
-is still playing, the guide keeps its scope and search. Enter and double-click
-close the guide only after the requested stream opens, including in the inline
-player. Committing the same row after an inline playback error or stream end
-retries the stream; committing while it is still opening waits for that attempt.
-An inline retry must confirm again even when the stream URL is unchanged.
-An embedded MPV reconnect also waits for the resumed stream to play.
-A guide or remote switch reuses the managed player when available. Otherwise
-it waits for the exact previous process to exit before opening the new channel,
-so a one-connection account does not have two simultaneous streams. An older
-VLC launch that has not spawned cannot take the newer guide's private reuse slot.
-A newer tune waits for an already dispatched launch to become closable, and for an
-already cancelled launch to exit. Selecting the previous channel while it is
-stopping restarts it after exit and waits for that
-playback to open, including when a click still lands on its active row.
-An explicit Stop in the playback dock cancels an earlier external tune from
-the same playlist, including during category or archive lookup or while waiting
-for the player to exit. A tune already dispatched is cancelled by launch ID; its exact
-session is closed when it becomes available. The dock's own Stop still owns
-teardown of the session it targeted and clears any failed tune kept for the
-remote. The handoff's exact close does not cancel its replacement.
-Selecting the same channel during a dock Stop also waits for that process to
-exit and confirms only the restarted stream.
-If a replacement fails after the previous stream ends, the already open guide
-keeps its scope and search so the user can retry, including when both streams
-used the same process.
-A fresh or reused MPV
-process with IPC confirms its requested playlist entry, including siblings left
-by nested redirects, and clears confirmation when that input ends or another
-entry takes over. A late load or replay of the same entry can confirm again.
-If the launcher exits before `loadfile` is sent, or the socket never accepts it,
-MPV retries with the original URL argument after the idle process exits. Stop
-or disabling instance reuse cancels that fallback and any pending IPC write.
-An opening request cancelled by Stop or by disabling reuse waits for that exact
-child to exit before releasing the next queued request.
-The Unix socket lives in a private directory owned by the app user. The app
-removes it when the child exits or on orderly shutdown, even if a detached
-player is still running. Older MPV versions that acknowledge without an
-entry ID keep the remote queue without confirming guide playback.
-VLC guide launches use a private Unix socket for control where available, and
-otherwise open directly without an unauthenticated TCP control port. VLC RC
-checks the requested input before and after reading its playback clock. URL
-comparison preserves escaped delimiters such as `%2F`.
-VLC skips known direct media when verifying a mismatched input. A HEAD request
-can follow up to three validated redirects within the same request limits. The
-verifier reads only the identified playlist from the address that answered
-HEAD, without resolving DNS again or following a GET redirect.
-An unidentifiable input stays unverified. If the original URL has an M3U
-extension and rejects HEAD as unsupported, it can be read directly.
-When VLC opens a direct child of a plain M3U, the verifier resolves relative
-entries against the final playlist URL. It rechecks the active input
-before confirming. A playlist with an M3U extension or media type can omit the
-header; HLS tags still exclude it. A mismatched child can refresh a previously
-identified playlist after five seconds. Failed reads get up to three consecutive
-retries. Playlist verification uses VLC's Origin as the fallback
-Referer. Guide playback and verification use the same User-Agent, with the
-standard Xtream player value when no override was provided.
-A host change or HTTPS downgrade keeps only the standard User-Agent for
-subsequent requests.
-A readable zero stays pending; an unrelated URL invalidates confirmation. A
-stopped VLC input must pass the clock check again before the guide marks it live.
-VLC's initial stopped state leaves a new tune pending until confirmation,
-timeout, or the launch ends.
-Retrying the same unverified input closes the exact MPV or VLC session first,
-including a VLC session restored after a failed switch. Temporary RC failures
-keep the committed selection pending until a readiness timeout or terminal outcome.
-If the player cannot verify readiness, the guide stays available for a retry and a
-committed selection keeps it open. Committing the still-playing channel cancels
-every outstanding switch away from it, including timed-out launches that can
-still start playing. With MPV or VLC, it waits for those switches to settle
-and retunes the original channel if the player no longer has it open. An unverified
-VLC launch cannot replace confirmed playback.
-The dock, player panel and remote status follow the confirmed session. The remote
-keeps channel and programme metadata tied to the same playback. An unverified
-channel can keep remote tuning available, including the first launch from the
-sidebar. It supplies its tuning queue but no unconfirmed programme metadata.
-An opened archive without media observation can still return to the live
-stream for its channel, using the archive's saved queue. After switching to
-the inline player, Return to Live follows inline playback even if the external
-archive is still open.
-Selecting the number of a channel already playing live cancels pending tunes,
-including archive lookups, without reopening it.
-The tune request service coordinates guide activation and playback confirmation.
-It invalidates category and archive lookups, inline confirmation and deferred
-retunes when Stop or a newer selection wins.
-A native launch waiting for the previous player to exit checks this again before
-dispatch. Choosing the same waiting launch can adopt it as the latest request.
-Selecting a live channel in the guide, including **Watch Live** from programme
-details, also retires older archive lookups while reusing any matching player
-launch. When the queue has only one inline channel, the remote's channel
-buttons can retry it after playback fails or ends.
-The player panel stays on confirmed playback while a remote tune is pending.
-The dock restores Stop for the surviving session when the launch that owns
-the dock ends. An idle failed replacement closes before that restore. If the
-first launch fails or exits before confirming
-playback, its channel and queue remain available for remote tuning without
-now-playing details, including when it exits after the readiness timeout.
-An explicit Stop clears the exact unconfirmed tune, even
-after a closable error or if MPV or VLC exits with a nonzero code while stopping.
-Consecutive remote tuning commands advance from the latest requested channel
-until it opens or fails. A VLC fallback from an older launch cannot retire a
-newer tune.
-IINA keeps the selection-based remote queue because its launcher can exit
-while playback continues. MPV without an observation bridge keeps the queue
-captured when the channel was selected, without confirming guide playback.
-Browsing another channel does not replace the remote order or detach the
-guide. Confirming the already playing channel in the guide replaces a sidebar
-preview with that channel's programme without restarting it or changing its
-saved remote order. A detached session's Stop or retry state does not affect
-inline tuning or its remote queue. Starting archive playback from a preview
-commits that preview's order when the archive session opens. An earlier live tune confirming
-does not cancel a newer archive lookup. Inline and external archive requests
-both check their own channel and category after resolving the URL.
-If a relock withholds that
-channel or the pending replacement, the guide hides the withheld channel and
-closes its external session even if it finishes opening later, reports a
-closable error, has already left the dock or returns while teardown is pending.
-If the guide closes while its programme details have focus, it waits for that
-dialog to close before returning focus to the workspace.
-If teardown fails, unlocking the
-category restores Stop for that same active session. Cancelling a queued replacement
-leaves the allowed player running. If a replacement fails, the guide follows
-the newest allowed session in the playlist that has opened and is still live. The
-app retries an exact close if the external player cannot confirm its exit.
-A replacement that opens and exits before the guide updates clears its
-pending switch, restores the surviving channel's panel, and can be retried.
-Returning to Live TV in external-player mode reattaches the guide to a session
-still playing on the same playlist and provider connection, including a failed
-replacement's survivor or a session displaced from the global dock. A server or
-account change prevents reattachment to the previous connection. Each session
-keeps its own category and queue, even when launches share a stream URL.
-A retry closes a prior session by its ID; VLC never infers ownership from the URL.
-Pending live and archive requests recheck that connection after asynchronous lookups.
-Native lifecycle events carry the requesting launch's identifier so
-unrelated players at the same URL cannot claim that session.
-The queue saved for a same-channel replay is the queue it preserves.
-Restoring a surviving session restores that session's order even if the
-channel is the same. Guide tuning captures the rows visible after filtering.
+A click on another channel's row tunes it at once. A double-click on it, or
+Enter, also closes the guide, only once that stream has started. Committing the
+channel that already plays never starts it again: a failed or ended player
+tries again, and the guide closes when its picture is there; while it is still
+opening, the guide waits for that attempt. The guide keeps the player mounted
+in the dock and hides the live sidebars while preserving their browsing state.
+Short screens show a compact dock so schedule rows remain visible.
+`XtreamTuneRequests` decides which request still counts: a newer tune, a
+replay, Stop or a change of the account's server, user or password retires the
+older ones, a replay's archive lookup included, so a late answer never starts
+anything. The rows visible after filtering become the queue that the next and
+previous channel follow. If the guide closes while its programme details have
+focus, it waits for that dialog to close before returning focus to the
+workspace.
+MPV, VLC and the remote control left the app (C318 c, 3R-TELECOMMANDE-SUPPRIMER-F5):
+the guide waits for, reuses and closes no other process.
 The guide uses the current playlist's visible, unlocked
 live catalogue and can scope it to a category or resolved live favorites.
 If a saved favorite resolves to a locked or hidden copy, the guide uses a
@@ -941,8 +791,8 @@ once in All Channels. Choosing another copy of a stream already playing
 switches its EPG mapping without restarting playback and keeps temporarily
 hidden channels in the saved queue. If the stream is still opening, the last
 choice supplies its mapping when it opens. Programme
-details play the copy they describe while it remains available. Remote tuning
-also retains the category copy saved in the queue. Changing the copy of the
+details play the copy they describe while it remains available. The next and
+previous channel also keep the category copy saved in the queue. Changing the copy of the
 playing channel replaces that entry in the saved queue and preserves its order.
 
 Xtream supplies full schedules per stream. The guide starts with the rendered
@@ -952,7 +802,7 @@ same schedule for the player panel. The grid releases rows outside its rendered 
 and buffer. Rendered rows and the playing stream's dock revalidate after their
 schedules expire, even if the playing row is outside the current scope. The
 dock follows the playing copy's latest XMLTV identity after a catalog recheck
-and keeps the player panel and remote programme current when the guide closes.
+and keeps the player panel current when the guide closes.
 After the guide closes, a refresh of the playing channel's panel replaces the
 guide snapshot. The latest confirmed schedule stays tied to the playing channel,
 even while the panel previews a different channel or the channel list is
@@ -1071,8 +921,8 @@ the shared constant instead of inlining the string again.
 
 Ordinary movie Play/Resume and series episode playback copy the initiating
 playlist's `userAgent`, `referrer` (as descriptor `referer`), and `origin` into
-`ResolvedPortalPlayback`. Inline playback and forced MPV/VLC launches consume
-that same descriptor; episode navigation resolves the headers again for the
+`ResolvedPortalPlayback`. Playback consumes that
+same descriptor; episode navigation resolves the headers again for the
 next episode. Missing overrides remain absent so the transport keeps its
 existing defaults. Multi-source alternatives retain their own source's headers.
 An explicit Origin reaches inline Electron requests even when it differs from
@@ -1124,19 +974,15 @@ refresh preserve the chosen TS while the candidate URLs, headers and mode stay
 the same; an actual transport/provider change discards that selection. This deliberately avoids a sticky
 playlist preference and reevaluates advertised formats on the next channel.
 
-| Player/path                              | Initial Auto failure support                                                                                                                                                                               |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| HTML5 / ArtPlayer, hls.js                | One advertised TS attempt after terminal HLS manifest/level/segment HTTP failure; waits for the engine's own bounded retries                                                                               |
-| Video.js / VHS                           | Only an observable terminal HTTP diagnostic can trigger an attempt. A sole HLS rendition's failing segment can remain in VHS retry/exclusion cycles without such a diagnostic; use manual TS for that case |
-| External MPV / VLC                       | Manual TS only. Process launch/exit and best-effort playing telemetry do not reliably identify the initial HLS media HTTP failure                                                                          |
-| Embedded MPV                             | Manual TS only; no equivalent structured HTTP diagnostic                                                                                                                                                   |
-| Unified Favorites/Recent live resolution | Manual TS; it does not own fresh session account-format evidence                                                                                                                                           |
+| Player/path                              | Initial Auto failure support                                                                                                 |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| HTML5, hls.js                            | One advertised TS attempt after terminal HLS manifest/level/segment HTTP failure; waits for the engine's own bounded retries |
+| Unified Favorites/Recent live resolution | Manual TS; it does not own fresh session account-format evidence                                                             |
 
 For manual recovery, stop the current player, choose **Settings > Playback >
-Stream Format > ts**, save, and reopen the channel. This keeps the chosen player
-and avoids a second uncorrelated external process. The settings description
+Stream Format > ts**, save, and reopen the channel. The settings description
 explains this route. This is partial playback coverage of #1513, not a claim
-that all external-player and VHS scenarios automatically recover.
+that every failure recovers on its own.
 
 Synthetic regression media lives in the mock's `live-fallback:live-fallback`
 account: HLS manifest 200 plus segment 403, manifest 403, a playable local
@@ -1236,7 +1082,7 @@ after the portal later reports HLS-only playback. The probe uses a short range
 `GET`, follows only validated redirects, and accepts only `200` or `206` as
 playable. MPEG-TS is preferred before HLS when the provider allows it because
 some portals return a valid HLS manifest while the first media segment fails in
-Chromium/video.js. PWA fallback keeps the REST MPEG-TS URL when no Electron
+Chromium. PWA fallback keeps the REST MPEG-TS URL when no Electron
 probe API is available.
 
 Catch-up is offered from the Xtream Live TV tab and from the unified
@@ -1359,44 +1205,20 @@ store exposes an error state to the shared search layout; Retry retains the
 query, content-type filters and hidden-category choice. New searches clear the
 error, and obsolete failures cannot replace newer results.
 
-## Forced external launches from detail pages
+## Series page ownership
 
-The "…" menu's MPV/VLC launch follows the shared rules in
-[Forced External Launches From Detail Pages](./embedded-inline-playback.md#forced-external-launches-from-detail-pages).
-The movie page's pin and reset rules are in
-[VOD Multi-Source](./vod-multi-source.md#menu-launch-and-reset-follow-the-primary-button).
-
-The series page keeps its launch state at module level in
-`serial-details-external-launch.ts`, so it outlives a recreated page:
+MPV and VLC left the app (C318 c): the "…" menu has no external-player row
+any more, and the module-level forced-launch chain that served it is gone.
+What the series page keeps of it, in `serial-details-playback.service.ts`:
 
 - The owner is `playlist:series` (`launchOwner()`). It changes when the page
   shows another series and is null once the page is gone.
-- Forced launches of one owner run on one chain. A later launch waits for the
-  earlier one to settle, closes the owner's running episode session and then
-  launches. Each step rechecks the owner, and a launch that resolves after the
-  page left the owner closes the session it opened.
-- The duplicate guard is keyed by page token plus episode. The token
-  (`pageToken()`) is owner, page instance and visit, so a launch left behind
-  by an earlier visit of the same series does not swallow a launch from the
-  reopened page; that launch queues on the owner's chain.
-- While a forced launch of the owner is pending (`forcedLaunchPending`), a
-  start that does not force a player is queued instead of started. One choice
-  is kept per owner, the latest wins, and it carries the host and `start` of
-  the page that made it. Once the chain settles, the player the launch opened
-  is closed first while the owner stays pending. The choice is dropped when
-  that page no longer shows the owner or the close was not confirmed.
-- The pending flag also disables the menu's external-player row and the
-  season and series watched actions, and counts as active playback for "Reset
-  progress".
-- The launch-position marker and a launch-failure message apply only while
-  the page token is unchanged.
+- The page token (`pageToken()`) is owner, page instance and visit:
+  `AccountPlaceGate` reads it, so an answer that comes back after the page
+  left the series, or returned to it, starts nothing.
 
-Regression coverage: `serial-details-external-launch.spec.ts` (chain,
-duplicate guard, queued choice), `serial-details-playback.service.spec.ts`
-(page token, the queued start, the launch-position marker),
-`serial-details-menu.service.spec.ts` (launch-failure message, the rows held
-while a launch is pending) and, for the external-player and reset rows,
-`libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts`.
+The movie page's restart and reset rules are in
+[VOD Multi-Source](./vod-multi-source.md#menu-restart-and-reset-follow-the-primary-button).
 
 ## Framework-free TV catalog recency
 
@@ -1406,7 +1228,6 @@ dates, and falls back to `last_modified` for series without a usable `added`
 value. It does not infer addition time from release dates or IDs. TV applies
 this timestamp before client pagination; see [TV application](tv-application.md).
 The Angular selection store's sort behavior is unchanged.
-
 
 ## Optional shared favorites
 
@@ -1418,11 +1239,10 @@ The shared snapshot cannot turn a known TMDB/year conflict into a playable catal
 row. Global collections and dashboard use the same projection when this profile
 has used favorites sync. Recently Viewed has a separate optional history sidecar;
 collection order stays local.
-Native collection actions select storage with `supportsPortableFavorites(playlistId)`
-for each source. After opt-out, a new/restored source without a verified favorites
-context keeps ordinary SQLite behavior, including favorite-ID removal of unlinked
-rows. Bulk removal shares the single-item path; mixed collection reordering updates
-only native source positions while retaining the complete local collection order.
+Collection actions select storage once, with `supportsPortalActivityStorage`: SQLite
+on the desktop, including favorite-ID removal of unlinked rows, and the selected data
+source on the phone. Bulk removal shares the single-item path; on the desktop,
+reordering also saves the source positions next to the complete local collection order.
 Received PWA references resolve through the needed typed catalogs before their
 collection cards become playable. Reuse the data source's cache and visibility
 filtering, share concurrent loads, index requested rows once per typed catalog,
@@ -1453,7 +1273,6 @@ The pure lookup lives in the existing metadata module: an empty content cache
 returns immediately, and populated caches have already loaded that module during
 normalization, so membership actions never fetch a new lookup chunk.
 
-
 ## Optional shared viewing history
 
 The [history opt-in](pwa-self-hosted.md#recently-viewed-synchronization) uses typed
@@ -1471,12 +1290,11 @@ received entries; history metadata never supplies playback URLs.
 An incompatible archived row does not prevent an identity-aware catalog lookup.
 A replacement must confirm the received identity; missing, sparse or conflicting
 matches retain the conflict, and explicit snapshot rejection remains enforced.
-The data source's
-`supportsPortableHistory(playlistId)` permits confirmed provider-only starts on
-verified history sources, including native playback without a SQLite content row.
-Ordinary native sources still require that row; metadata backfill remains row-only.
-The series detail menu can hide portable history without a native catalog row,
-using the typed provider ID and the same source/profile ownership fence.
+The desktop requires a
+SQLite content row to record a start; without SQLite (the phone), the provider ID
+stands for a cold title, for the start as for its metadata. The series detail menu
+hides a series from Continue Watching by that same rule, with the typed provider ID
+and the same source/profile ownership fence.
 The active recent-items cache reloads on shared-history invalidation, keeping an
 open series menu's Hide action current. Reloads discard retired source/profile
 results, and the store removes its listener when destroyed.

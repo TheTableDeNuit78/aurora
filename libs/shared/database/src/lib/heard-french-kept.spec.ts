@@ -71,11 +71,15 @@ const SAME_PROVIDER_BODY = `
     account.run('o', 'autre', 'http://autre.example', 'hugo');
     store.writeHeardFrench(db, 's', [['movie:1', ${JSON.stringify(FRENCH)}], ['movie:2', ${JSON.stringify(OTHER)}], ['series:3', ${JSON.stringify(UNKNOWN)}]]);
     store.writeHeardFrench(db, 'o', [['movie:1', { ...${JSON.stringify(FRENCH)}, t: 5 }]]);
+    const copiesOf = (id) => db.prepare('SELECT value FROM app_state WHERE key = ?').get('aurora:heard-french-copies:' + id)?.value ?? null;
+    for (const id of ['s', 'o']) store.writeHeardFrenchCopies(db, id, { 'movie:1': { n: 'FR - Heat (1995)', c: [[9, 'Heat']] } });
+    out.copiesBeforeDelete = [copiesOf('s') !== null, copiesOf('o') !== null];
     const before = read('s');
     out.shownBeforeDelete = shownKeys('s');
     db.prepare("DELETE FROM playlists WHERE id = 's'").run();
     out.afterDelete = { heard: count('s'), kept: keptCount(), shownRow: shownRow('s') };
     out.otherShownAfterDelete = shownKeys('o');
+    out.copiesAfterDelete = [copiesOf('s') !== null, copiesOf('o') !== null];
     // Another provider: the same server with another user, then another server
     account.run('u', 'user', 'https://mon.fournisseur.example', 'marie');
     account.run('x', 'x', 'http://x.example', 'hugo');
@@ -133,6 +137,9 @@ describe('heard-french kept by provider (C335 c)', () => {
             shownRow: null,
         });
         expect(out['otherShownAfterDelete']).toEqual(['movie:1']);
+        // The French copies of its titles go the same way
+        expect(out['copiesBeforeDelete']).toEqual([true, true]);
+        expect(out['copiesAfterDelete']).toEqual([false, true]);
         expect(out['othersTook']).toBe(0);
         expect(out['taken']).toEqual({
             'movie:1': FRENCH,

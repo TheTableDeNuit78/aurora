@@ -8,10 +8,7 @@ import type { DownloadItem } from '@iptvnator/services';
 import { textWithIconNames } from '@iptvnator/ui/icons/testing';
 import type { DownloadItemAction } from './download-actions';
 import type { DownloadListItemViewModel } from './download-manager.viewmodel';
-import {
-    DownloadQueueComponent,
-    formatDownloadBytes,
-} from './download-queue.component';
+import { DownloadQueueComponent } from './download-queue.component';
 
 // The old Aurora's downloads (`notes/ecrans-ancien/telechargements.md`): two
 // lists, « En cours (N) » then « Historique », one row per download with its
@@ -705,23 +702,6 @@ describe('DownloadQueueComponent', () => {
                 '.download-queue__progress[aria-live]'
             )
         ).toBeNull();
-    });
-
-    it.each([
-        [undefined, '0 B'],
-        [0, '0 B'],
-        [-1, '0 B'],
-        [Number.NaN, '0 B'],
-        [Number.POSITIVE_INFINITY, '0 B'],
-        [0.5, '0.5 B'],
-        [1023, '1023 B'],
-        [1024, '1 KB'],
-        [1.5 * 1024 ** 2, '1.5 MB'],
-        [2 * 1024 ** 3, '2 GB'],
-        [3.25 * 1024 ** 4, '3.3 TB'],
-        [1024 ** 5, '1024 TB'],
-    ])('formats byte metadata %p as %s', (bytes, expected) => {
-        expect(formatDownloadBytes(bytes)).toBe(expected);
     });
 
     it('renders downloaded/total bytes and episode/error metadata without a permanent source', () => {

@@ -102,6 +102,43 @@ describe('EPG worker UTF-8 input', () => {
         }
     );
 
+    // C579 A: each of these faults lost the whole guide, a title or an hour.
+    it('publishes a badly written guide, its faults repaired', async () => {
+        openEpgSourceStream.mockResolvedValue(
+            Readable.from([
+                Buffer.from(
+                    '<tv><channel id="a&e"><display-name>A&E</display-name></channel>' +
+                        '<programme start="202612192000 +01:00" stop="20261219210000 CET" channel="a&e">' +
+                        '<title><![CDATA[Tom & Jerry]]></title><desc>L&rsquo;&eacute;t&eacute;&nbsp;\u0001de Tom & Jerry</desc></programme></tv>'
+                ),
+            ])
+        );
+
+        await handleMessage({ type: 'FETCH_EPG', url: sourceUrl });
+
+        expect(storedChannels()).toEqual([
+            expect.objectContaining({
+                id: 'a&e',
+                displayName: [{ lang: '', value: 'A&E' }],
+            }),
+        ]);
+        expect(storedPrograms()).toEqual([
+            expect.objectContaining({
+                channel: 'a&e',
+                start: '2026-12-19T19:00:00.000Z',
+                stop: '2026-12-19T20:00:00.000Z',
+                title: [{ lang: '', value: 'Tom & Jerry' }],
+                desc: [{ lang: '', value: 'L’été de Tom & Jerry' }],
+            }),
+        ]);
+        expect(commitImport).toHaveBeenCalledTimes(1);
+        expect(postMessage).toHaveBeenCalledWith({
+            type: 'EPG_COMPLETE',
+            url: sourceUrl,
+            stats: { totalChannels: 1, totalPrograms: 1 },
+        });
+    });
+
     it('reports a stream failure while a UTF-8 character is incomplete', async () => {
         openEpgSourceStream.mockResolvedValue(
             Readable.from(

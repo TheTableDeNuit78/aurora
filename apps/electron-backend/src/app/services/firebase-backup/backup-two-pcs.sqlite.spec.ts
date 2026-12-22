@@ -4,8 +4,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { Theme } from '@iptvnator/shared/interfaces';
 import { startFakeFirebase, type FakeFirebase } from './testing/fake-firebase';
+import { stepsInOrder } from './testing/steps-in-order.test-helpers';
 
 /**
  * 3R-FIREBASE-PC-NEUF-VERIF — Hugo, 3 Dec 2026 at 19:25, on his cases
@@ -65,8 +65,7 @@ interface Seen {
     readonly position: number | null;
     readonly heard: readonly { type: string; xtreamId: number; v: string }[];
     readonly heardShown: readonly string[];
-    readonly theme: unknown;
-    readonly muted: Record<string, string> | null;
+    readonly coverSize: unknown;
     readonly homeHidden: string | null;
     readonly hiddenCategories: readonly number[];
     readonly alsoInFrench: string | null;
@@ -75,6 +74,7 @@ interface Seen {
 }
 
 describe('Two PCs, one Firebase backup, each PC with its real SQLite base (3R-FIREBASE-PC-NEUF-VERIF)', () => {
+    const step = stepsInOrder();
     let fake: FakeFirebase;
     let pcA = '';
     let pcB = '';
@@ -145,7 +145,7 @@ describe('Two PCs, one Firebase backup, each PC with its real SQLite base (3R-FI
                 rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     });
 
-    it(
+    step(
         '1. PC A keeps its things, signs in and sends: Firebase holds them, never an address, a login or a password in clear',
         async () => {
             a = await session(pcA, 'a-keeps');
@@ -157,7 +157,7 @@ describe('Two PCs, one Firebase backup, each PC with its real SQLite base (3R-FI
             expect(a.position).toBe(1234);
             expect(a.heardShown).toEqual(['movie:701']);
             expect(a.alsoInFrench).not.toBeNull();
-            expect(a.theme).toBe(Theme.DarkTheme);
+            expect(a.coverSize).toBe('small');
             expect(a.hiddenCategories).toEqual([8]);
             const tree = branches();
             for (const branch of BRANCHES)
@@ -174,7 +174,7 @@ describe('Two PCs, one Firebase backup, each PC with its real SQLite base (3R-FI
         ESSAY_LIMIT_MS
     );
 
-    it(
+    step(
         '2. PC B, empty, signs in: once its catalog came, it has all of A — « Aussi en français » filled at once',
         async () => {
             const b = await session(pcB, 'b-joins');
@@ -196,8 +196,7 @@ describe('Two PCs, one Firebase backup, each PC with its real SQLite base (3R-FI
             ]);
             expect(b.heardShown).toEqual(['movie:701']);
             expect(b.alsoInFrench).toBe(a.alsoInFrench);
-            expect(b.theme).toBe(Theme.DarkTheme);
-            expect(b.muted).toEqual(a.muted);
+            expect(b.coverSize).toBe('small');
             expect(b.homeHidden).toBe(a.homeHidden);
             expect(b.hiddenCategories).toEqual([8]);
             // Essay 3's send, made by this same session.
@@ -207,7 +206,7 @@ describe('Two PCs, one Firebase backup, each PC with its real SQLite base (3R-FI
         ESSAY_LIMIT_MS
     );
 
-    it('3. B’s start and send overwrite nothing of A in Firebase', () => {
+    step('3. B’s start and send overwrite nothing of A in Firebase', () => {
         const tree = each(branches());
         for (const branch of BRANCHES)
             expect({ [branch]: tree[branch] }).toEqual({
@@ -215,20 +214,22 @@ describe('Two PCs, one Firebase backup, each PC with its real SQLite base (3R-FI
             });
     });
 
-    it('3 bis. the cause: B’s catalog import queues nothing of what the backup brought back', () => {
-        expect(joined.marksBeforeCatalog).toEqual([]);
-        expect(joined.marksAfterCatalog).toEqual([]);
-    });
+    step(
+        '3 bis. the cause: B’s catalog import queues nothing of what the backup brought back',
+        () => {
+            expect(joined.marksBeforeCatalog).toEqual([]);
+            expect(joined.marksAfterCatalog).toEqual([]);
+        }
+    );
 
-    it(
+    step(
         '4. « Restaurer » on A after a newer change of its own: nothing moves on A',
         async () => {
             const restored = await session(pcA, 'a-restores');
             expect(restored.restore).toBeNull();
-            // The light theme was still waiting in A's queue when Firebase was read.
+            // The larger covers were still waiting in A's queue when Firebase was read.
             expect(restored.pendingBefore).toBeGreaterThan(0);
-            expect(restored.theme).toBe(Theme.LightTheme);
-            expect(restored.muted).toEqual(a.muted);
+            expect(restored.coverSize).toBe('large');
             expect(restored.homeHidden).toBe(a.homeHidden);
             expect(restored.hiddenCategories).toEqual([8]);
             expect(restored.accounts).toEqual(a.accounts);
@@ -239,7 +240,7 @@ describe('Two PCs, one Firebase backup, each PC with its real SQLite base (3R-FI
         ESSAY_LIMIT_MS
     );
 
-    it(
+    step(
         '5. « Restaurer » twice on B: nothing twice',
         async () => {
             const b = await session(pcB, 'b-restores-twice');
@@ -252,10 +253,14 @@ describe('Two PCs, one Firebase backup, each PC with its real SQLite base (3R-FI
         ESSAY_LIMIT_MS
     );
 
-    it('6. each PC ended by itself; its folder goes', () => {
+    step('6. each PC ended by itself; its folder goes', () => {
         for (const dir of [pcA, pcB]) {
             rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
             expect(existsSync(dir)).toBe(false);
         }
     });
+
+    step.inOneCase(
+        'plays its steps in order, each from where the one before left the PCs'
+    );
 });

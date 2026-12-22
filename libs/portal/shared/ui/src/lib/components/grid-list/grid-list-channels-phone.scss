@@ -206,11 +206,9 @@
             margin-left: 22px;
         }
 
-        // 6. The « ⚠ » and the grey hourglass after the name, at the text's
-        // size (the mock-up's `.etat`, `direct.html:58-60`), no longer on the
-        // tile's corner; the hourglass keeps its grey.
-        .channel-tile-muted,
-        .channel-tile-unchecked {
+        // 6. The « ⚠ » after the name, at the text's size (the mock-up's
+        // `.etat`, `direct.html:58-60`), no longer on the tile's corner.
+        .channel-tile-unavailable {
             position: static;
             flex: none;
             display: inline-grid;
@@ -218,18 +216,14 @@
             height: auto;
             border-radius: 0;
             background: transparent;
+            color: #f5b941;
 
-            mat-icon,
-            .mat-icon {
+            mat-icon {
                 width: 15px;
                 height: 15px;
                 font-size: 15px;
                 line-height: 15px;
             }
-        }
-
-        .channel-tile-muted {
-            color: #f5b941;
         }
 
         // 7. The skeleton, the row's shape: the logo's square, a line.

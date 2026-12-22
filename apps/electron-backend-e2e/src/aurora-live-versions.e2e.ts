@@ -8,6 +8,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import { streamsAsked } from './support/streams-asked';
 import {
     configureLiveFormat,
     expectLiveFormatPlaying,
@@ -16,12 +17,13 @@ import {
 // ---------------------------------------------------------------------------
 // C235 b and C236 a (Hugo, 30 Nov 2026 at 17:59, 18:07 and 18:12): one
 // channel's versions are its rows under one name once the country and the
-// quality are left out. A ⚠ channel whose version in its own country plays
-// starts that version in its place; another country's is only offered, in a
-// bar under the player. The `versions` portal: « FR - FRANCE 2 FHD ◉ » and
-// « CH - BOOMERANG HD » answer 200 without a byte; « FR - FRANCE 2 HD » and
-// « BE - BOOMERANG HD » loop a real clip. Nothing is clicked before the
-// background has asked them all. Switzerland, not the Netherlands: the
+// quality are left out. A channel that sends nothing and whose version in
+// its own country plays starts that version in its place; another country's
+// is only offered, in a bar under the player. The `versions` portal: « FR -
+// FRANCE 2 FHD ◉ » (10000) and « CH - BOOMERANG HD » answer 200 without a
+// byte; « FR - FRANCE 2 HD » (10003) and « BE - BOOMERANG HD » loop a real
+// clip. Nothing is asked before the first click
+// (3R-ENLEVER-NE-REPONDENT-PAS-F4). Switzerland, not the Netherlands: the
 // French-only list hides a Dutch channel.
 // ---------------------------------------------------------------------------
 
@@ -31,29 +33,7 @@ const tile = (page: Page, ...words: string[]) =>
             words.map((word) => `[aria-label*="${word}"]`).join('')
     );
 
-/** What the app keeps of the account's channels: [silent ids, asked ids]. */
-const kept = () => {
-    const ids = (
-        prefix: string,
-        suffix: string,
-        read: (entry: unknown) => unknown
-    ) =>
-        Object.keys(localStorage)
-            .filter((key) => key.startsWith(prefix) && key.endsWith(suffix))
-            .flatMap(
-                (key) =>
-                    JSON.parse(localStorage.getItem(key) ?? '[]') as unknown[]
-            )
-            .map(read)
-            .map(Number)
-            .sort((a, b) => a - b);
-    return [
-        ids('aurora-muted-titles-', '-live', (id) => id),
-        ids('aurora-live-asked-', '', (entry) => (entry as unknown[])[0]),
-    ];
-};
-
-test.describe('Aurora: a ⚠ channel’s versions (C235 b, C236 a)', () => {
+test.describe('Aurora: the versions of a channel that sends nothing (C235 b, C236 a)', () => {
     test('plays its own country’s version that plays, and offers another country’s', async ({
         dataDir,
         request,
@@ -76,30 +56,7 @@ test.describe('Aurora: a ⚠ channel’s versions (C235 b, C236 a)', () => {
                 timeout: 60_000,
             });
 
-            // The background asks the six: the two silent ones kept, the
-            // others answered of late.
-            await expect
-                .poll(() => page.evaluate(kept), { timeout: 120_000 })
-                .toEqual([
-                    [10000, 10001],
-                    [10000, 10001, 10002, 10003, 10004, 10005],
-                ]);
-            // C236 a: France 2 FHD's own country has a version that plays —
-            // no ⚠ on its tile; Boomerang CH has none there — its ⚠ stays,
-            // the only one in the grid.
-            const marks = page.locator(
-                'app-grid-list.live-all-items-grid [data-test-id="channel-tile-muted"]'
-            );
-            await expect(marks).toHaveCount(1, { timeout: 30_000 });
-            await expect(
-                tile(page, 'FRANCE 2 FHD').locator(
-                    '[data-test-id="channel-tile-muted"]'
-                )
-            ).toHaveCount(0);
-            await page.mouse.move(0, 0);
-            await page.screenshot({
-                path: testInfo.outputPath('direct-sans-avertissement.png'),
-            });
+            expect(await streamsAsked(request, 'versions')).toEqual([]);
 
             // 3R-CASE-ROND-SONDE (Hugo, 5 Dec 2026 at 02:48: « oui »): the
             // first start on the account asks « Compte plein »; past its
@@ -239,6 +196,25 @@ test.describe('Aurora: a ⚠ channel’s versions (C235 b, C236 a)', () => {
             await page.screenshot({
                 path: testInfo.outputPath('direct-version-autre-pays.png'),
             });
+
+            // France 2 FHD again: its HD version plays at once, the stream
+            // that sent nothing is not asked a second time.
+            const askedOf = async (id: number) =>
+                (await streamsAsked(request, 'versions')).filter(
+                    (asked) => asked === id
+                ).length;
+            const silent = await askedOf(10000);
+            const played = await askedOf(10003);
+            expect(silent).toBeGreaterThan(0);
+            await page
+                .locator('app-channel-list-item')
+                .filter({ hasText: 'FR - FRANCE 2 FHD' })
+                .click();
+            await expect
+                .poll(() => askedOf(10003), { timeout: 30_000 })
+                .toBeGreaterThan(played);
+            await expectLiveFormatPlaying(page, 'html5');
+            expect(await askedOf(10000)).toBe(silent);
         } finally {
             await closeElectronApp(app);
         }

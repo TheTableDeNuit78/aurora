@@ -9,9 +9,8 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { NgComponentOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -37,11 +36,16 @@ import {
     PORTAL_PLAYBACK_POSITIONS,
     clearNavigationStateKeys,
     getStalkerSimilarOrigin,
+    injectAccountSearchStart,
     queryParamSignal,
     STALKER_SIMILAR_ORIGIN,
     workspacePortalCommands,
 } from '@iptvnator/portal/shared/util';
 import { createLogger } from '@iptvnator/portal/shared/util';
+import {
+    RadioGroupDirective,
+    RadioOptionDirective,
+} from '@iptvnator/ui/components/radio-group';
 import {
     StalkerSelectedVodItem,
     StalkerVodSource,
@@ -74,9 +78,10 @@ interface StalkerFilter {
     selector: 'app-stalker-search',
     imports: [
         ContentCardComponent,
-        FormsModule,
         MatButtonModule,
-        MatCheckboxModule,
+        NgComponentOutlet,
+        RadioGroupDirective,
+        RadioOptionDirective,
         SearchLayoutComponent,
         StalkerInlineDetailComponent,
         TranslatePipe,
@@ -135,6 +140,11 @@ export class StalkerSearchComponent {
         this.activatedRoute,
         'q',
         (value) => (value ?? '').trim()
+    );
+    /** « Avant même de taper » while nothing is typed, as the account's search. */
+    protected readonly accountStart = injectAccountSearchStart(
+        () => this.routeSearchTerm(),
+        this.logger
     );
 
     private readonly currentPlaylist = computed(() => {
@@ -310,7 +320,7 @@ export class StalkerSearchComponent {
         return this.inlineDetail().categoryId !== null;
     }
 
-    /** Get results count for layout */
+    /** The titles on screen: the infinite scroll measures itself on them. */
     get resultsCount(): number {
         return this.searchResults().length;
     }

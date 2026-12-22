@@ -8,6 +8,7 @@ import {
     importM3uPlaylistFromNativeDialog,
     launchElectronApp,
     LaunchedElectronApp,
+    m3uChannels,
     openPlaylistRecent,
     openWorkspaceSection,
     resetMockServers,
@@ -101,10 +102,16 @@ function headerToggle(page: Page) {
     return page.locator('app-workspace-shell-header .header-sidebar-toggle');
 }
 
-function hiddenStateRestoreButton(page: Page) {
-    return page.locator(
-        'app-channel-list-hidden-state button.empty-state-action'
-    );
+/**
+ * « Toutes les chaînes » has no rail while nothing plays: its channels are
+ * tiles (3R-ECRANS-IPTVNATOR-M3U-STALKER-F5, 19 Dec 2026), so the bar has no
+ * list to hide. « Groups » keeps the rail.
+ */
+async function expectTilesWithoutRail(page: Page): Promise<void> {
+    await expect(page.locator('app-m3u-live-tiles')).toBeVisible();
+    await expect(page.locator('.sidebar')).toHaveCount(0);
+    await expect(page.locator('.sidebar-restore')).toHaveCount(0);
+    await expect(headerToggle(page)).toHaveCount(0);
 }
 
 /**
@@ -153,7 +160,8 @@ async function expectRailExpanded(page: Page): Promise<void> {
         /sidebar-collapsed/
     );
     await expect(page.locator('.sidebar-restore')).toHaveCount(0);
-    await expect(page.getByTestId('channel-item').first()).toBeVisible();
+    // « Groups » shows its channels as tiles while nothing plays.
+    await expect(m3uChannels(page).first()).toBeVisible();
     await expect(headerToggle(page)).toHaveAttribute('aria-pressed', 'true');
 }
 
@@ -194,10 +202,8 @@ test.describe('Live channel rail collapse (#1458)', () => {
             ).toHaveCount(0);
 
             await reopenPlaylist(app.mainWindow, sourceTitle);
-            await expect(
-                app.mainWindow.getByTestId('channel-item')
-            ).toHaveCount(3);
-            await expectRailExpanded(app.mainWindow);
+            await expect(m3uChannels(app.mainWindow)).toHaveCount(3);
+            await expectTilesWithoutRail(app.mainWindow);
             expect(await storedItemCount(app.mainWindow, playlistId)).toBe(3);
 
             const restarted = await restartElectronApp(app, dataDir);
@@ -205,10 +211,8 @@ test.describe('Live channel rail collapse (#1458)', () => {
             app.mainWindow = restarted.mainWindow;
 
             await reopenPlaylist(app.mainWindow, sourceTitle);
-            await expect(
-                app.mainWindow.getByTestId('channel-item')
-            ).toHaveCount(3);
-            await expectRailExpanded(app.mainWindow);
+            await expect(m3uChannels(app.mainWindow)).toHaveCount(3);
+            await expectTilesWithoutRail(app.mainWindow);
             expect(await storedItemCount(app.mainWindow, playlistId)).toBe(3);
         } finally {
             await closeElectronApp(app);
@@ -235,36 +239,30 @@ test.describe('Live channel rail collapse (#1458)', () => {
         try {
             await importM3uPlaylistFromNativeDialog(app, firstPath);
             await waitForM3uCatalog(app.mainWindow);
+            await expectTilesWithoutRail(app.mainWindow);
+            // Nothing to hide here: the shortcut must not hide, unseen, the
+            // rail of « Groups ».
+            await app.mainWindow.keyboard.press('Control+b');
+            await openWorkspaceSection(app.mainWindow, 'Groups');
             await expectRailExpanded(app.mainWindow);
             expect(await readStorage(app.mainWindow, M3U_STATE_KEY)).not.toBe(
                 'collapsed'
             );
 
-            // The chevron in the "All channels" header hides the rail. With
-            // nothing playing, the content area must say so instead of
-            // asking the user to pick from a list they cannot see.
-            await app.mainWindow
-                .locator('.all-channels-sidebar-toggle')
-                .first()
-                .click();
+            // The groups hide; the selected one's tiles stay, the way back
+            // beside their title.
+            await headerToggle(app.mainWindow).click();
             await expectRailCollapsed(app.mainWindow);
+            await expect(m3uChannels(app.mainWindow).first()).toBeVisible();
             await expect(
                 app.mainWindow.locator('app-channel-list-hidden-state')
-            ).toBeVisible();
-            await expect(
-                hiddenStateRestoreButton(app.mainWindow)
-            ).toBeVisible();
-            await expect(
-                app.mainWindow.locator('app-portal-empty-state', {
-                    hasText: 'select a channel',
-                })
             ).toHaveCount(0);
+            const wayBack = app.mainWindow.locator('.sidebar-restore');
+            await expectWayBackClear(app.mainWindow, wayBack);
             expect(await readStorage(app.mainWindow, M3U_STATE_KEY)).toBe(
                 'collapsed'
             );
-
-            // The full-size action restores the rail.
-            await hiddenStateRestoreButton(app.mainWindow).click();
+            await wayBack.click();
             await expectRailExpanded(app.mainWindow);
             expect(await readStorage(app.mainWindow, M3U_STATE_KEY)).toBe(
                 'expanded'
@@ -290,13 +288,13 @@ test.describe('Live channel rail collapse (#1458)', () => {
             await reopenPlaylist(app.mainWindow, firstTitle);
             const playlistId = playlistIdFromUrl(app.mainWindow);
             expect(await storedItemCount(app.mainWindow, playlistId)).toBe(3);
+            await expectTilesWithoutRail(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
             await expectRailCollapsed(app.mainWindow);
-            await expect(
-                hiddenStateRestoreButton(app.mainWindow)
-            ).toBeVisible();
 
             await importM3uPlaylistFromNativeDialog(app, secondPath);
-            await app.mainWindow.waitForURL(/\/workspace\/playlists\/.+\/all$/);
+            await waitForM3uCatalog(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
             await expectRailCollapsed(app.mainWindow);
 
             // Ctrl/Cmd+B still works and is reflected by the header toggle.
@@ -336,6 +334,7 @@ test.describe('Live channel rail collapse (#1458)', () => {
 
             await importM3uPlaylistFromNativeDialog(app, m3uPath);
             await waitForM3uCatalog(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
             await expectRailExpanded(app.mainWindow);
 
             const restarted = await restartElectronApp(app, dataDir);
@@ -343,6 +342,7 @@ test.describe('Live channel rail collapse (#1458)', () => {
             app.mainWindow = restarted.mainWindow;
 
             await reopenPlaylist(app.mainWindow, m3uTitle);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
             await expectRailExpanded(app.mainWindow);
             expect(await readStorage(app.mainWindow, LEGACY_STATE_KEY)).toBe(
                 null
@@ -411,6 +411,7 @@ test.describe('Live channel rail collapse (#1458)', () => {
             );
 
             await reopenPlaylist(app.mainWindow, m3uTitle);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
             await expectRailCollapsed(app.mainWindow);
             await headerToggle(app.mainWindow).click();
             await expectRailExpanded(app.mainWindow);
@@ -454,15 +455,25 @@ test.describe('Live channel rail collapse (#1458)', () => {
             await expect(hideCategories).toBeVisible();
             await expect(showCategories).toHaveCount(0);
 
-            // The channel list hidden from the bar comes back from its handle.
+            // The channel list hidden from the bar comes back from its handle,
+            // and the categories column goes and comes with it.
+            const column = page.locator(
+                'app-workspace-shell-context-sidebar > .context-panel'
+            );
+            const columnWidth = async () =>
+                Math.round((await column.boundingBox())?.width ?? -1);
+            await expect.poll(columnWidth).toBe(260);
             await headerToggle(page).click();
             await expect(headerToggle(page)).toHaveAttribute(
                 'aria-pressed',
                 'false'
             );
+            // Its 1px transparent border stays.
+            await expect.poll(columnWidth).toBeLessThanOrEqual(1);
             const restore = page.locator('.sidebar-restore');
             await expectWayBackClear(page, restore);
             await restore.click();
+            await expect.poll(columnWidth).toBe(260);
             await expect(headerToggle(page)).toHaveAttribute(
                 'aria-pressed',
                 'true'

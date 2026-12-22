@@ -154,6 +154,38 @@ test.describe('@telephone les chaînes du Direct, téléphone tenu debout', () =
         await etoile.tap();
         await expect(etoile).toHaveAttribute('aria-pressed', 'false');
     });
+
+    // 3R-TEL-RETOUR-COUVRE-DIRECT-F5 : la liste d'un portail Stalker se
+    // masque au téléphone, et cet état vaut pour le Direct de tous les
+    // comptes ; le bouton qui la ramène flottait sur « Direct ».
+    test('la liste masquée, « Direct » commence après le bouton de retour, et la page des catégories reste la sienne', async ({
+        page,
+    }) => {
+        await ouvrirLeDirect(page);
+        await page.evaluate(() =>
+            localStorage.setItem('live-sidebar-state:portal', 'collapsed')
+        );
+        await page.reload();
+        const retour = page.locator('.content-container > .sidebar-restore');
+        await expect(retour).toBeVisible();
+        await expect(
+            page.locator('app-grid-list mat-card.grid-card--tile').first()
+        ).toBeVisible();
+        await expect(
+            page.locator('app-workspace-shell-context-sidebar')
+        ).toHaveClass(/category-page/);
+
+        const bouton = await boite(retour);
+        const titre = await boite(page.getByTestId('live-page-title'));
+        expect(titre.x).toBeGreaterThanOrEqual(bouton.x + bouton.width);
+        expect(Math.round(titre.x)).toBe(56);
+
+        await retour.tap();
+        await expect(retour).toHaveCount(0);
+        expect(
+            Math.round((await boite(page.getByTestId('live-page-title'))).x)
+        ).toBe(16);
+    });
 });
 
 // 3R-TEL-VERTICAL-F5 (C411 B) : le téléphone couché n'a plus de Direct à lui

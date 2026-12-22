@@ -73,9 +73,10 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
                 await setNetwork(page, false);
                 await row.click();
                 await expect(banner).toBeVisible({ timeout: 60_000 });
-                await expect(banner).toContainText(
-                    'Impossible de charger le flux'
-                );
+                // 4-27: the cause goes first. No request of the app's own
+                // answers for the channel behind it since 18 Dec 2026
+                // (3R-ENLEVER-NE-REPONDENT-PAS-F4): nothing denies the cut.
+                await expect(banner).toContainText('Pas de connexion Internet');
                 // No server answered: no HTTP code, so not « Serveur occupé ».
                 await expect(banner).not.toContainText('HTTP');
                 await page.mouse.move(8, 890);

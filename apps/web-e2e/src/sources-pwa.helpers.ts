@@ -13,6 +13,11 @@ import {
     XTREAM_MOCK_SERVER,
     type PwaMockIdentity,
 } from './pwa-mock-state';
+import {
+    expectStalkerPortalAdded,
+    openAddPlaylistWithStalker,
+    STALKER_METHOD,
+} from './stalker-portals.helpers';
 import { openAddPlaylist, openBarTab } from './workspace-bar.helpers';
 export {
     STALKER_MOCK_SERVER,
@@ -151,9 +156,9 @@ export async function addStalkerPortal(
     title: string,
     identity: PwaMockIdentity
 ): Promise<void> {
-    await openAddPlaylistDialog(page);
-    const dialog = page.locator('mat-dialog-container');
-    await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+    // « Stalker portals » switched on first when the dialog lacks it (C546 D).
+    const dialog = await openAddPlaylistWithStalker(page);
+    await dialog.getByRole('radio', { name: STALKER_METHOD }).click();
     await setInputValue(dialog.locator('input#title'), title);
     await setInputValue(dialog.locator('input#portalUrl'), STALKER_PORTAL_URL);
     await setInputValue(
@@ -167,7 +172,7 @@ export async function addStalkerPortal(
     });
     await expect(addButton).toBeEnabled({ timeout: 10_000 });
     await addButton.click();
-    await expect(dialog).toBeHidden();
+    await expectStalkerPortalAdded(dialog);
     await page.waitForURL(/stalker.*vod/);
 }
 
@@ -286,9 +291,13 @@ async function barLabel(page: Page, tab: 'M3U' | 'ACCOUNTS'): Promise<string> {
  * field filled before that loses the focus to it, mid-typing (seen on
  * 29 Nov 2026 at 05:19: the EPG address typed into the title). The Electron
  * twin waits the same way (electron-test-fixtures.ts, `openSourceEditor`).
+ * Open first: Material starts that transition on the frame after it attaches
+ * the dialog; before it, no animation runs yet, and there is none to wait for.
  */
 export async function settleDialog(dialog: Locator): Promise<void> {
     await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveClass(/(^|\s)mdc-dialog--open(\s|$)/);
+    await expect(dialog).not.toHaveClass(/mdc-dialog--opening/);
     await dialog.evaluate(async (element) => {
         await Promise.all(
             element

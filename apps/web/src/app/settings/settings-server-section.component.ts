@@ -21,12 +21,6 @@ import {
     ReactiveFormsModule,
     Validators,
 } from '@angular/forms';
-import { MatDialog } from '@angular/material/dialog';
-import { dialogSize } from '@iptvnator/ui/components/dialog-size';
-import {
-    SERVER_GUIDES,
-    SettingsServerAboutDialogComponent,
-} from './settings-server-about-dialog.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -83,8 +77,6 @@ import {
     styleUrl: './settings-server-section.component.scss',
 })
 export class SettingsServerSectionComponent {
-    private readonly dialog = inject(MatDialog);
-    readonly guides = SERVER_GUIDES;
     /** On a phone held upright, the page is « Connexion au PC » (C395 c). */
     protected readonly phone = touchPhone();
     readonly sync = inject(SourceSyncService);
@@ -92,9 +84,6 @@ export class SettingsServerSectionComponent {
         .supportsHostedServer;
 
     readonly hostedServer = viewChild(SettingsHostedServerComponent);
-    readonly localServerUrl = computed(
-        () => this.hostedServer()?.status().localUrl
-    );
     /** The PC's server runs: its phone code shows (3R-TEL-CODE6). */
     readonly hostedRunning = computed(
         () => this.hostedServer()?.status().state === 'running'
@@ -114,7 +103,7 @@ export class SettingsServerSectionComponent {
         // refuses, the code field is taken at once — unless one is typed in.
         effect(() => {
             const input = this.tokenInput()?.nativeElement;
-            if (!this.isPhone || !input || this.codeTaken) return;
+            if (!input || this.codeTaken) return;
             if (this.sync.state() !== 'locked') return;
             this.codeTaken = true;
             const active = input.ownerDocument.activeElement;
@@ -123,23 +112,6 @@ export class SettingsServerSectionComponent {
         });
     }
 
-    showAbout(): void {
-        this.dialog.open(SettingsServerAboutDialogComponent, dialogSize('md'));
-    }
-
-    async connectHosted(url: string): Promise<void> {
-        if (this.busy()) return;
-        try {
-            const code = await window.electron.hostedServerAccessCode!();
-            this.urlControl.setValue(url);
-            this.token = code;
-            await this.connect();
-        } catch {
-            this.message.set('HOSTED_SERVER.CODE_FAILED');
-        } finally {
-            this.token = '';
-        }
-    }
     readonly busy = signal(false);
     readonly checking = signal(false);
     readonly connecting = signal(false);
@@ -159,9 +131,7 @@ export class SettingsServerSectionComponent {
     readonly savedConnection = signal(
         this.sync.connection || this.sync.connectionReadFailed
             ? null
-            : window.electron?.sourceSyncConfigure
-              ? (window.electron.sourceSyncSavedConnection?.() ?? null)
-              : readSavedBrowserSourceConnection()
+            : readSavedBrowserSourceConnection()
     );
     readonly urlControl = new FormControl(
         this.sync.connection?.apiUrl ?? this.savedConnection()?.apiUrl ?? '',
@@ -239,46 +209,35 @@ export class SettingsServerSectionComponent {
                 input === saved?.apiUrl
                     ? input
                     : normalizeSourceServerUrl(input);
-            if (window.electron?.sourceSyncConfigure) {
-                await window.electron.sourceSyncConfigure(
-                    apiUrl,
-                    this.token,
-                    !this.isCurrentServer(),
-                    reuse?.instanceId
-                );
-                this.token = '';
-                if (this.isCurrentServer()) await this.sync.refresh();
-            } else {
-                await connectBrowserSourceServer(
-                    apiUrl,
-                    this.token,
-                    this.isCurrentServer()
-                        ? this.sync.connection?.instanceId
-                        : undefined,
-                    reuse
-                );
-                // C278 a (Hugo, 1 Dec 2026 18:31): a code typed by hand turns
-                // on favourites, history and Continue watching with the PC, as
-                // the QR does — `main.ts` after the reload, here on the same
-                // server. Not a reconnection with the saved code.
-                const typed = this.token !== '';
-                this.token = '';
-                if (typed) this.markSyncPending();
-                if (this.isCurrentServer()) {
-                    await this.sync.refresh();
-                    // Sent here for the code: back to the films.
-                    if (this.sync.state() === 'connected') {
-                        // Not awaited: each one asks the PC; the mark stays
-                        // until all three are on, for the next start.
-                        if (typed)
-                            void enableSyncAfterQr(
-                                localStorage,
-                                syncLoaders(this.environment)
-                            );
-                        this.codeField.returnAfterCode();
-                    }
-                } else this.reloadPage();
-            }
+            await connectBrowserSourceServer(
+                apiUrl,
+                this.token,
+                this.isCurrentServer()
+                    ? this.sync.connection?.instanceId
+                    : undefined,
+                reuse
+            );
+            // C278 a (Hugo, 1 Dec 2026 18:31): a code typed by hand turns
+            // on favourites, history and Continue watching with the PC, as
+            // the QR does — `main.ts` after the reload, here on the same
+            // server. Not a reconnection with the saved code.
+            const typed = this.token !== '';
+            this.token = '';
+            if (typed) this.markSyncPending();
+            if (this.isCurrentServer()) {
+                await this.sync.refresh();
+                // Sent here for the code: back to the films.
+                if (this.sync.state() === 'connected') {
+                    // Not awaited: each one asks the PC; the mark stays
+                    // until all three are on, for the next start.
+                    if (typed)
+                        void enableSyncAfterQr(
+                            localStorage,
+                            syncLoaders(this.environment)
+                        );
+                    this.codeField.returnAfterCode();
+                }
+            } else this.reloadPage();
         } catch (error) {
             this.showError(error, 'SOURCE_SYNC.CONNECTION_FAILED');
         } finally {
@@ -287,14 +246,12 @@ export class SettingsServerSectionComponent {
         }
     }
 
-    async forgetServer(urlInput: HTMLInputElement): Promise<void> {
+    forgetServer(urlInput: HTMLInputElement): void {
         if (this.busy()) return;
         this.busy.set(true);
         this.message.set('');
         try {
-            if (window.electron?.sourceSyncForget)
-                await window.electron.sourceSyncForget();
-            else forgetSavedBrowserSourceConnection();
+            forgetSavedBrowserSourceConnection();
             if (this.isSavedServer()) {
                 this.urlControl.reset('');
                 this.token = '';
@@ -308,16 +265,12 @@ export class SettingsServerSectionComponent {
         }
     }
 
-    async disconnect(): Promise<void> {
+    disconnect(): void {
         this.busy.set(true);
         try {
-            if (window.electron?.sourceSyncDisconnect)
-                await window.electron.sourceSyncDisconnect();
-            else {
-                if (!disconnectBrowserSourceConnection())
-                    throw new Error('SOURCE_SYNC.REQUEST_FAILED');
-                location.reload();
-            }
+            if (!disconnectBrowserSourceConnection())
+                throw new Error('SOURCE_SYNC.REQUEST_FAILED');
+            location.reload();
         } catch (error) {
             this.showError(error);
         } finally {

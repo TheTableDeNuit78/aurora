@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from 'fs';
-import { join } from 'path';
+import { basename, join } from 'path';
 import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
@@ -46,6 +46,12 @@ async function useDownloadsFolder(
             }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
     }, folder);
     await app.mainWindow.getByRole('button', { name: 'Change Folder' }).click();
+    // The folder is authorized once the dialog has answered: a download
+    // started before is refused (« not authorized by a native folder
+    // dialog », seen here on 15 and 18 Dec 2026, as in downloads.e2e.ts).
+    await expect(app.mainWindow.getByTestId('downloads-folder')).toContainText(
+        basename(folder)
+    );
 }
 
 test.describe('Electron download reliability', () => {

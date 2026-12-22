@@ -490,9 +490,12 @@ describe('StalkerPortalImportComponent identity handling', () => {
 
         await component.addPlaylist();
 
+        // The fake TranslateService has no language: English, the app's
+        // default (3R-INFOS-COMPTE-DATES-LANGUE-SYSTEME-F4) — never the
+        // system's.
         expect(translate.instant).toHaveBeenCalledWith(
             'HOME.STALKER_PORTAL.VALIDATED_EXPIRES',
-            { date: new Date(1893456000 * 1000).toLocaleDateString() }
+            { date: new Date(1893456000 * 1000).toLocaleDateString('en') }
         );
         expect(snackBar.open).toHaveBeenCalledWith(
             'HOME.STALKER_PORTAL.VALIDATED_EXPIRES',
@@ -500,6 +503,45 @@ describe('StalkerPortalImportComponent identity handling', () => {
             expect.any(Object)
         );
     });
+
+    // 3R-INFOS-COMPTE-DATES-LANGUE-SYSTEME-F4: the date followed the
+    // system's language (`toLocaleDateString()`), not the sentence's.
+    // 14 March 2025 at 12:00 UTC: no time zone moves the day.
+    it.each([
+        ['en', undefined, '3/14/2025'],
+        ['fr', undefined, '14/03/2025'],
+        ['de', undefined, '14.3.2025'],
+        [undefined, 'fr', '14/03/2025'],
+    ])(
+        'writes the announced expiry in the app’s language (current %p, default %p)',
+        async (currentLang, defaultLang, expected) => {
+            Object.assign(TestBed.inject(TranslateService), {
+                currentLang,
+                defaultLang,
+            });
+            portalDiscovery.discover.mockResolvedValue({
+                status: 'resolved',
+                portalUrl:
+                    'https://portal.example.com/stalker_portal/server/load.php',
+                isFullStalkerPortal: true,
+                token: 'token-1',
+                accountInfo: { login: 'demo', expire_date: 1741953600 },
+            });
+            component.form.patchValue({
+                title: 'Expiring Portal',
+                macAddress: '00:1A:79:AA:BB:CC',
+                portalUrl: 'https://portal.example.com/stalker_portal/c',
+            });
+
+            await component.addPlaylist();
+
+            expect(
+                TestBed.inject(TranslateService).instant
+            ).toHaveBeenCalledWith('HOME.STALKER_PORTAL.VALIDATED_EXPIRES', {
+                date: expected,
+            });
+        }
+    );
 
     // Portals encode an unlimited account as -1, "0" or a zero date, and
     // the wire value is often a string despite the API's number type.
@@ -547,7 +589,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
 
         expect(translate.instant).toHaveBeenCalledWith(
             'HOME.STALKER_PORTAL.VALIDATED_EXPIRES',
-            { date: new Date(2030, 0, 15).toLocaleDateString() }
+            { date: '1/15/2030' }
         );
     });
 

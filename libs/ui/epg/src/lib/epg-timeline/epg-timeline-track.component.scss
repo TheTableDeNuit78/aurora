@@ -1,10 +1,15 @@
 @use '../epg-theme' as *;
+@use '../epg-channel-panel' as panel;
 @use '../../../../styles/focus-ring';
 
+// The programmes of one channel, drawn as a row of the Guide TV
+// (`epg-guide-row.component.scss`, `.i2-p`). Every width and the two edges
+// (38px above, 18px under) are the ribbon's own: `epg-timeline-render.util.ts`
+// and its tiers count on them.
 :host {
-    box-sizing: border-box;
     position: relative;
     display: block;
+    box-sizing: border-box;
     height: 100%;
     min-height: 96px;
 }
@@ -13,24 +18,31 @@
     box-sizing: border-box;
 }
 
-/* ── grid ── */
+/* ── hours (`.i2-heures`) ── */
 .epg-timeline__tick,
 .epg-timeline__daydiv {
     position: absolute;
     top: 0;
     bottom: 0;
-}
-
-.epg-timeline__tick {
-    border-left: 1px solid $line;
 
     span {
         position: absolute;
-        top: 6px;
-        left: 7px;
-        font-family: $font-mono;
-        font-size: 10.5px;
-        color: $text-tertiary;
+        top: 8px;
+        left: 8px;
+        line-height: 1.35;
+    }
+}
+
+.epg-timeline__tick {
+    border-left: 1px solid panel.$rule;
+
+    span {
+        @include panel.clock(12px);
+    }
+
+    // Under the now badge: the words hide, the line stays.
+    &.is-covered span {
+        color: transparent;
     }
 }
 
@@ -38,45 +50,38 @@
     border-left: 1px solid var(--app-selection-border);
 
     span {
-        position: absolute;
-        top: 6px;
-        left: 8px;
-        font-family: $font-mono;
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
+        font-size: 12px;
+        font-weight: 600;
         color: $accent-text;
         white-space: nowrap;
-        text-transform: uppercase;
     }
 }
 
-/* ── blocks ── */
+/* ── programmes (`.i2-p`) ── */
 .epg-timeline__block {
     position: absolute;
     top: 38px;
     bottom: 18px;
-    border-radius: 11px;
-    padding: 13px 14px;
-    overflow: hidden;
-    cursor: pointer;
-    border: 1px solid $line-strong;
-    background: $surface-1;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
     gap: 6px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    overflow: hidden;
+    background: $surface-1;
+    cursor: pointer;
     transform: translateZ(0);
     backface-visibility: hidden;
     transition:
-        transform 120ms,
-        border-color 120ms,
-        background 120ms;
+        transform 0.18s ease,
+        box-shadow 0.18s ease,
+        opacity 0.18s ease;
 
     &:hover {
-        transform: translate3d(0, -2px, 0);
-        border-color: $accent-blue;
         z-index: 5;
+        box-shadow: panel.$lift-shadow;
+        transform: translate3d(0, -1px, 0);
     }
 
     &:focus-visible {
@@ -84,58 +89,73 @@
         z-index: 5;
     }
 
+    // `.passe`: half there, whole again under the pointer or the keyboard,
+    // where its « Regarder » shows.
     &.is-past {
+        opacity: 0.5;
+
+        &:hover,
+        &:focus-visible,
+        &:focus-within {
+            opacity: 1;
+        }
+    }
+
+    &.is-now,
+    &.is-playing {
+        background: panel.$watched-bg;
         opacity: 1;
-        background: transparent;
+
+        .epg-timeline__block-title {
+            font-weight: 600;
+        }
+    }
+
+    // `.regarde`: the programme on the screen — the live one, or the one
+    // played from the archive.
+    &.is-watched {
+        box-shadow: inset 0 0 0 1px panel.$watched-ring;
 
         &:hover {
-            opacity: 0.9;
-        }
-    }
-
-    &.is-now {
-        background: var(--app-selection-surface);
-        border-color: $accent-blue;
-        opacity: 1;
-
-        .epg-timeline__block-title {
-            color: $text-primary;
-            font-weight: 600;
-        }
-    }
-
-    &.is-playing {
-        background: var(--app-selection-surface-strong);
-        border-color: $accent-blue;
-        opacity: 1;
-
-        .epg-timeline__block-title {
-            color: $text-primary;
-            font-weight: 600;
+            box-shadow:
+                inset 0 0 0 1px panel.$watched-ring,
+                panel.$lift-shadow;
         }
     }
 
     &.is-selected {
         box-shadow: inset 0 0 0 2px $accent-blue;
     }
+}
 
-    /* short programmes get a faint amber wash so they read as "brief" */
-    &.is-short:not(.is-now):not(.is-playing) {
-        background: rgba(255, 210, 74, 0.06);
-    }
+/* The elapsed part of what is on now: the old app's 3px iris bar along the
+   bottom edge, on its pale track. */
+.epg-timeline__block.is-now::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    @include panel.progress-track;
+    border-radius: 0;
 }
 
 .epg-timeline__fill {
     position: absolute;
-    left: 0;
     top: 0;
     bottom: 0;
-    z-index: 0;
+    left: 0;
+    z-index: 1;
     pointer-events: none;
 
-    &--live {
-        background: var(--app-selection-surface);
-        border-right: 2px solid $accent-cyan;
+    &--live::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 3px;
+        @include panel.progress-fill;
     }
 }
 
@@ -144,62 +164,60 @@
 .epg-timeline__block-top {
     position: relative;
     z-index: 1;
-    flex: 1 1 auto;
-    min-height: 0;
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
+    min-height: 0;
     overflow: hidden;
 }
 
 .epg-timeline__block-foot {
     position: relative;
     z-index: 1;
-    flex: 0 0 auto;
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
 }
 
 .epg-timeline__block-time {
-    font-family: $font-mono;
-    font-size: 11px;
-    color: $text-tertiary;
+    @include panel.clock;
     white-space: nowrap;
 }
 
 .epg-timeline__block-title {
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1.3;
-    color: $text-primary;
     /* wrap onto as many lines as the card height allows, then clip (the
        parent block-top has overflow:hidden). The generous line-clamp only
        adds an ellipsis to genuinely long titles. */
     display: -webkit-box;
+    overflow: hidden;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: $text-primary;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
     -webkit-line-clamp: 8;
     line-clamp: 8;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    overflow-wrap: anywhere;
 }
 
 /* Wide-tier cards with a short title have spare vertical room — fill it with a
    dimmed description preview that sits under the title. Only rendered for
    tier=wide (see template). */
 .epg-timeline__block-desc {
+    display: -webkit-box;
     flex: 0 0 auto;
     min-height: 0;
     margin: 0;
-    color: $text-secondary;
-    font-size: 11px;
+    overflow: hidden;
+    font-size: 11.5px;
     line-height: 1.35;
-    display: -webkit-box;
+    color: panel.$faint;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    overflow-wrap: anywhere;
 }
 
 /* Whole-line clipping for wide cards: lock time/title/desc with flex-shrink:0 so
@@ -226,9 +244,9 @@
 
 /* narrow — vertical title, no time, centred */
 .epg-timeline__block[data-tier='narrow'] {
-    padding: 10px 3px;
     align-items: center;
     justify-content: center;
+    padding: 10px 3px;
 
     .epg-timeline__block-time,
     .epg-timeline__block-foot,
@@ -244,15 +262,15 @@
     }
 
     .epg-timeline__block-title {
+        display: block;
+        max-height: 100%;
+        overflow: hidden;
+        font-size: 11.5px;
+        color: panel.$soft;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         writing-mode: vertical-rl;
         transform: rotate(180deg);
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        overflow: hidden;
-        max-height: 100%;
-        font-size: 11px;
-        color: $text-secondary;
-        display: block;
         -webkit-line-clamp: initial;
 
         // Native vertical scripts already read top-to-bottom with upright glyphs.
@@ -269,10 +287,9 @@
 
 /* micro — no text, just a marker tick */
 .epg-timeline__block[data-tier='micro'] {
-    padding: 0;
     align-items: center;
     justify-content: flex-start;
-    background: $surface-2;
+    padding: 0;
 
     .epg-timeline__block-top,
     .epg-timeline__block-foot,
@@ -284,9 +301,9 @@
         content: '';
         width: 3px;
         height: 22px;
-        border-radius: 2px;
-        background: $text-tertiary;
         margin-top: 14px;
+        border-radius: 999px;
+        background: panel.$faint;
     }
 
     &.is-now::before,
@@ -299,23 +316,17 @@
 .epg-timeline__tag {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-family: $font-mono;
-    font-size: 9.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
 
     &.is-now {
         color: $live-text;
 
         &::before {
             content: '';
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: $accent-live;
-            box-shadow: 0 0 6px $accent-live;
+            @include panel.live-dot;
         }
     }
 
@@ -325,28 +336,22 @@
 }
 
 .epg-timeline__watch {
+    @include panel.pill(26px);
     display: none;
-    align-items: center;
     gap: 6px;
-    height: 27px;
-    padding: 0 11px;
-    border-radius: 999px;
-    background: $surface-2;
-    border: 1px solid $line-strong;
-    color: $text-primary;
-    font: inherit;
+    padding: 0 10px;
+    background: $surface-3;
     font-size: 11.5px;
-    font-weight: 600;
-    cursor: pointer;
+    color: $text-primary;
 
     mat-icon {
-        font-size: 14px;
         width: 14px;
         height: 14px;
+        font-size: 14px;
     }
 
     &:hover {
-        border-color: $accent-blue;
+        background: $surface-3;
         color: $accent-text;
     }
 }
@@ -357,32 +362,31 @@
 
 .epg-timeline__info {
     position: absolute;
-    top: 9px;
-    right: 9px;
+    top: 7px;
+    right: 7px;
     z-index: 2;
-    width: 26px;
-    height: 26px;
     display: grid;
     place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
     border: none;
-    border-radius: 7px;
-    background: $surface-2;
+    border-radius: 50%;
+    background: $surface-3;
     color: $text-secondary;
     cursor: pointer;
     opacity: 0;
     transition:
         opacity 120ms,
-        background 120ms,
         color 120ms;
 
     mat-icon {
-        font-size: 16px;
         width: 16px;
         height: 16px;
+        font-size: 16px;
     }
 
     &:hover {
-        background: $surface-3;
         color: $text-primary;
     }
 }
@@ -392,93 +396,88 @@
     opacity: 1;
 }
 
-/* ── group-of-shorts chip (E) ── */
+/* ── group-of-shorts chip (E), on the Guide TV's hatched band (`.vide`) ── */
 .epg-timeline__group {
     position: absolute;
     top: 38px;
     bottom: 18px;
-    border-radius: 11px;
-    padding: 11px 10px;
-    cursor: pointer;
-    border: 1px dashed $line-strong;
-    background: repeating-linear-gradient(
-        135deg,
-        $surface-1 0 7px,
-        $surface-2 7px 14px
-    );
-    color: $text-primary;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
+    padding: 10px;
+    border: 0;
+    border-radius: 9px;
+    overflow: hidden;
+    background: repeating-linear-gradient(
+        135deg,
+        color-mix(in srgb, $text-primary 5%, transparent) 0 6px,
+        transparent 6px 13px
+    );
+    color: $text-primary;
     font: inherit;
     text-align: left;
-    overflow: hidden;
+    cursor: pointer;
 
     &:hover {
-        border-color: $accent-blue;
+        z-index: 5;
+        background-color: $surface-1;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 1px);
         z-index: 5;
     }
 }
 
 .epg-timeline__group-count {
     font-size: 15px;
-    font-weight: 700;
-    color: $text-primary;
+    font-weight: 600;
 }
 
 .epg-timeline__group-label {
-    font-size: 10.5px;
-    color: $text-tertiary;
+    font-size: 11.5px;
     line-height: 1.2;
+    color: panel.$faint;
 }
 
 .epg-timeline__group-hint {
     margin-top: auto;
-    font-family: $font-mono;
-    font-size: 9px;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 11.5px;
     color: $accent-text;
     white-space: nowrap;
 }
 
-/* ── playhead ── */
+/* ── now: the Guide TV's badge and line (`.i2-maintenant`) ── */
 .epg-timeline__playhead {
     position: absolute;
-    top: 30px;
+    top: 28px;
     bottom: 0;
-    width: 2px;
-    background: $accent-live;
-    box-shadow: 0 0 10px rgba(255, 91, 110, 0.7);
     z-index: 6;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--app-guide-now-line, #{$accent-live});
+    box-shadow: var(
+        --app-guide-now-glow,
+        0 0 10px color-mix(in srgb, #{$accent-live} 60%, transparent)
+    );
     pointer-events: none;
-
-    &::before {
-        content: '';
-        position: absolute;
-        top: -5px;
-        left: -4px;
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: $accent-live;
-        box-shadow: 0 0 8px $accent-live;
-    }
 
     span {
         position: absolute;
         top: -22px;
         left: 50%;
-        transform: translateX(-50%);
-        font-family: $font-mono;
-        font-size: 9.5px;
-        font-weight: 700;
-        color: var(--app-widget-bg);
-        background: $accent-live;
-        padding: 1px 5px;
-        border-radius: 4px;
+        height: 20px;
+        padding: 0 8px;
+        border-radius: 999px;
+        background: var(--app-guide-now-badge, #{$accent-live});
+        color: var(--app-guide-now-badge-ink, $on-live);
+        font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        line-height: 20px;
         white-space: nowrap;
+        transform: translateX(-50%);
     }
 }
 
@@ -487,39 +486,39 @@
     position: fixed;
     z-index: 1200;
     width: 248px;
-    background: $surface-1;
+    padding: 12px 14px;
     border: 1px solid $line-strong;
-    border-radius: 10px;
+    border-radius: 12px;
+    background: $surface-1;
     box-shadow: var(--app-widget-shadow);
-    padding: 13px 14px;
     pointer-events: none;
 }
 
 .epg-timeline__pop-time {
-    font-family: $font-mono;
-    font-size: 10.5px;
-    color: $accent-text;
-    margin-bottom: 5px;
+    margin-bottom: 4px;
+    @include panel.clock;
 }
 
 .epg-timeline__pop-title {
+    margin-bottom: 5px;
     font-size: 13.5px;
     font-weight: 600;
     line-height: 1.3;
     color: $text-primary;
-    margin-bottom: 6px;
 }
 
 .epg-timeline__pop-desc {
-    font-size: 12px;
-    color: $text-secondary;
-    line-height: 1.45;
     display: -webkit-box;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.45;
+    color: panel.$soft;
+    -webkit-box-orient: vertical;
     -webkit-line-clamp: 4;
     line-clamp: 4;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
 }
+
+@include panel.live-keyframes;
 
 @media (prefers-reduced-motion: reduce) {
     .epg-timeline__block {

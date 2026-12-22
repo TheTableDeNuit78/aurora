@@ -45,11 +45,9 @@ describe('RuntimeCapabilitiesService', () => {
 
         const service = new RuntimeCapabilitiesService();
 
-        expect(service.environment).toBe('pwa');
         expect(service.isPwa).toBe(true);
         expect(service.isElectron).toBe(false);
         expect(service.platform).toBeUndefined();
-        expect(service.isMacOS).toBe(false);
         expect(service.supportsEpg).toBe(false);
         expect(service.supportsSqlite).toBe(false);
         expect(service.supportsXtreamSqliteDataSource).toBe(false);
@@ -61,7 +59,6 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsStalkerPlaylistSqliteSync).toBe(false);
         expect(service.supportsPlaylistRefresh).toBe(false);
         expect(service.supportsDesktopFileSave).toBe(false);
-        expect(service.supportsRemoteControl).toBe(false);
         expect(service.supportsXtreamSectionNavigation).toBe(true);
         expect(service.supportsEpgImport).toBe(false);
         expect(service.supportsEpgFilePicker).toBe(false);
@@ -119,7 +116,6 @@ describe('RuntimeCapabilitiesService', () => {
             dbGetSeriesPlaybackPositions: jest.fn(),
             dbGetRecentPlaybackPositions: jest.fn(),
             dbGetAllPlaybackPositions: jest.fn(),
-            dbClearAllPlaybackPositions: jest.fn(),
             dbClearPlaybackPosition: jest.fn(),
             dbSavePlaybackPositionsBatch: jest.fn(),
             dbClearPlaybackPositionsBatch: jest.fn(),
@@ -148,9 +144,6 @@ describe('RuntimeCapabilitiesService', () => {
             onPlaylistRefreshEvent: jest.fn(),
             saveFileDialog: jest.fn(),
             writeFile: jest.fn(),
-            updateRemoteControlStatus: jest.fn(),
-            onChannelChange: jest.fn(),
-            onRemoteControlCommand: jest.fn(),
             xtreamRequest: jest.fn(),
             fetchEpg: jest.fn(),
             getChannelPrograms: jest.fn(),
@@ -169,11 +162,9 @@ describe('RuntimeCapabilitiesService', () => {
 
         const service = new RuntimeCapabilitiesService();
 
-        expect(service.environment).toBe('electron');
         expect(service.isElectron).toBe(true);
         expect(service.isPwa).toBe(false);
         expect(service.platform).toBe('darwin');
-        expect(service.isMacOS).toBe(true);
         expect(service.supportsEpg).toBe(true);
         expect(service.supportsSqlite).toBe(true);
         expect(service.supportsXtreamSqliteDataSource).toBe(true);
@@ -185,7 +176,6 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsStalkerPlaylistSqliteSync).toBe(true);
         expect(service.supportsPlaylistRefresh).toBe(true);
         expect(service.supportsDesktopFileSave).toBe(true);
-        expect(service.supportsRemoteControl).toBe(true);
         expect(service.supportsXtreamSectionNavigation).toBe(true);
         expect(service.supportsEpgImport).toBe(true);
         expect(service.supportsEpgFilePicker).toBe(true);
@@ -208,14 +198,12 @@ describe('RuntimeCapabilitiesService', () => {
 
     it('keeps feature-specific capabilities false when an Electron bridge is partial', () => {
         testWindow.electron = {
-            updateRemoteControlStatus: jest.fn(),
+            saveFileDialog: jest.fn(),
         };
 
         const service = new RuntimeCapabilitiesService();
 
-        expect(service.environment).toBe('electron');
         expect(service.platform).toBeUndefined();
-        expect(service.isMacOS).toBe(false);
         expect(service.supportsEpg).toBe(false);
         expect(service.supportsSqlite).toBe(false);
         expect(service.supportsXtreamSqliteDataSource).toBe(false);
@@ -227,7 +215,6 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsStalkerPlaylistSqliteSync).toBe(false);
         expect(service.supportsPlaylistRefresh).toBe(false);
         expect(service.supportsDesktopFileSave).toBe(false);
-        expect(service.supportsRemoteControl).toBe(false);
         expect(service.supportsXtreamSectionNavigation).toBe(false);
         expect(service.supportsEpgImport).toBe(false);
         expect(service.supportsEpgProgress).toBe(false);
@@ -249,7 +236,6 @@ describe('RuntimeCapabilitiesService', () => {
         testWindow.electron = {};
 
         expect(service.isElectron).toBe(true);
-        expect(service.environment).toBe('electron');
     });
 
     it('keeps the Xtream SQLite data source disabled when only generic SQLite methods exist', () => {
@@ -322,31 +308,21 @@ describe('RuntimeCapabilitiesService', () => {
     });
 
     // Hugo's choice C50 A (17 Nov 2026 at 17:40): Windows' own title bar.
-    it('draws its own window buttons on Linux only; Windows has its title bar and the menu under « ⋯ »', () => {
+    it('keeps the menu under « ⋯ » where Windows draws the title bar', () => {
         const service = new RuntimeCapabilitiesService();
-        const windowControls = {
-            minimizeWindow: jest.fn(),
-            toggleMaximizeWindow: jest.fn(),
-            closeWindow: jest.fn(),
-            getWindowState: jest.fn(),
-            onWindowStateChange: jest.fn(),
+        const bridge = {
             showApplicationMenu: jest.fn(() => Promise.resolve()),
         };
 
-        testWindow.electron = { platform: 'win32', ...windowControls };
+        testWindow.electron = { platform: 'win32', ...bridge };
         expect(service.usesNativeTitleBar).toBe(true);
-        expect(service.usesCustomWindowControls).toBe(false);
         expect(service.offersAppMenuUnderMore).toBe(true);
         service.openApplicationMenu();
-        expect(windowControls.showApplicationMenu).toHaveBeenCalledTimes(1);
+        expect(bridge.showApplicationMenu).toHaveBeenCalledTimes(1);
 
-        testWindow.electron = { platform: 'linux', ...windowControls };
+        // A browser that says another system: no native bar, no menu.
+        testWindow.electron = { platform: 'other', ...bridge };
         expect(service.usesNativeTitleBar).toBe(false);
-        expect(service.usesCustomWindowControls).toBe(true);
-        expect(service.offersAppMenuUnderMore).toBe(false);
-
-        testWindow.electron = { platform: 'darwin', ...windowControls };
-        expect(service.usesCustomWindowControls).toBe(false);
         expect(service.offersAppMenuUnderMore).toBe(false);
 
         testWindow.electron = { platform: 'win32' };
@@ -364,7 +340,7 @@ describe('RuntimeCapabilitiesService', () => {
 
         // An Electron bridge without the subscription (an older preload)
         // forwards no gestures.
-        testWindow.electron = { platform: 'darwin', minimizeWindow: jest.fn() };
+        testWindow.electron = { platform: 'win32', focusAppWindow: jest.fn() };
         expect(service.isElectron).toBe(true);
         expect(service.supportsWindowBackGestures).toBe(false);
 
@@ -633,7 +609,6 @@ describe('RuntimeCapabilitiesService', () => {
             dbGetSeriesPlaybackPositions: jest.fn(),
             dbGetRecentPlaybackPositions: jest.fn(),
             dbGetAllPlaybackPositions: jest.fn(),
-            dbClearAllPlaybackPositions: jest.fn(),
         };
 
         const service = new RuntimeCapabilitiesService();
@@ -731,7 +706,6 @@ function createXtreamSqliteBridge(): Record<string, jest.Mock> {
     return {
         dbAddFavorite: jest.fn(),
         dbAddRecentItem: jest.fn(),
-        dbClearAllPlaybackPositions: jest.fn(),
         dbClearPlaybackPosition: jest.fn(),
         dbSavePlaybackPositionsBatch: jest.fn(),
         dbClearPlaybackPositionsBatch: jest.fn(),

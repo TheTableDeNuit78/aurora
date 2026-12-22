@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer, request as httpRequest } from 'node:http';
 import type {
@@ -17,7 +17,6 @@ import {
     saveSourceDialog,
     test,
 } from './electron-test-fixtures';
-import { startSourceSyncServer } from './source-sync-test-server';
 import {
     catalogActions,
     recordCatalogRequests,
@@ -68,23 +67,14 @@ test('catalog request recorder pins its upstream host for absolute-form requests
     }
 });
 
-test('server-connected desktop refreshes cached re-enabled catalogs and exports only its own dormant state', async ({
+test('the desktop refreshes cached re-enabled catalogs and exports only its own dormant state', async ({
     dataDir,
 }) => {
     test.setTimeout(120000);
-    const server = await startSourceSyncServer();
     const recorder = await recordCatalogRequests();
-    const instance = await (await fetch(`${server.apiUrl}/v1/instance`)).json();
-    writeFileSync(
-        join(dataDir, 'source-server.json'),
-        JSON.stringify({
-            apiUrl: server.apiUrl,
-            instanceId: instance.instanceId,
-        })
-    );
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
-    const title = 'Server cached catalogs';
+    const title = 'Cached catalogs';
     try {
         await addXtreamPortal(page, { name: title, serverUrl: recorder.url });
         await expect
@@ -162,7 +152,8 @@ test('server-connected desktop refreshes cached re-enabled catalogs and exports 
         ).not.toBeVisible();
 
         const standaloneKey = `xtream-catalog-restore-${id}`;
-        const serverKey = `iptvnator-server:${instance.instanceId}:${standaloneKey}`;
+        // The same source, in the profile of a server: never the PC's.
+        const serverKey = `iptvnator-server:another-profile:${standaloneKey}`;
         const archive = (xtreamId: number) =>
             JSON.stringify({
                 version: 1,
@@ -207,16 +198,13 @@ test('server-connected desktop refreshes cached re-enabled catalogs and exports 
         ) as XtreamPlaylistBackupEntry;
         expect(
             exported.userState.recentlyViewed.map((row) => row.xtreamId)
-        ).toContain(99002);
+        ).toContain(99001);
         expect(
             exported.userState.recentlyViewed.map((row) => row.xtreamId)
-        ).not.toContain(99001);
+        ).not.toContain(99002);
         expect(
-            await page.evaluate(
-                (key) => localStorage.getItem(key),
-                standaloneKey
-            )
-        ).toBe(archive(99001));
+            await page.evaluate((key) => localStorage.getItem(key), serverKey)
+        ).toBe(archive(99002));
         await page
             .getByRole('button', { name: 'Delete all', exact: true })
             .click();
@@ -228,18 +216,17 @@ test('server-connected desktop refreshes cached re-enabled catalogs and exports 
             page.getByText('All playlists and playlist data were removed.')
         ).toBeVisible();
         expect(
-            await page.evaluate((key) => localStorage.getItem(key), serverKey)
-        ).toBeNull();
-        expect(
             await page.evaluate(
                 (key) => localStorage.getItem(key),
                 standaloneKey
             )
-        ).toBe(archive(99001));
+        ).toBeNull();
+        expect(
+            await page.evaluate((key) => localStorage.getItem(key), serverKey)
+        ).toBe(archive(99002));
     } finally {
         await closeElectronApp(app);
         await recorder.close();
-        await server.close();
     }
 });
 

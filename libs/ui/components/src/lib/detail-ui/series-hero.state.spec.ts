@@ -177,12 +177,6 @@ describe('buildSeriesDownloadSections', () => {
         expect(busy.items[0].labelKey).toBe('DOWNLOADS.ADDING_TO_QUEUE');
         expect(busy.items[0].disabled).toBe(true);
     });
-
-    it('offers nothing where downloads are not shown', () => {
-        expect(
-            buildSeriesDownloadSections({ ...DOWNLOAD, downloadVisible: false })
-        ).toEqual([]);
-    });
 });
 
 // C262 (Hugo, 1 Dec 2026, 03:36-03:41): « Retélécharger » and « Supprimer
@@ -259,9 +253,19 @@ describe('buildSeriesDownloadSections — the season on the disk (C262)', () => 
         expect(disk.items.map((item) => item.disabled)).toEqual([true, true]);
     });
 
-    it('offers nothing where downloads are not shown, files or not', () => {
+    it.each<[string, Partial<typeof DOWNLOAD>]>([
+        ['files on the disk', {}],
+        [
+            'episodes left to queue',
+            { downloadCount: 6, downloadDisabled: false, diskCount: 0 },
+        ],
+    ])('offers nothing where downloads are not shown, %s', (_what, state) => {
         expect(
-            buildSeriesDownloadSections({ ...DOWNLOAD, downloadVisible: false })
+            buildSeriesDownloadSections({
+                ...DOWNLOAD,
+                ...state,
+                downloadVisible: false,
+            })
         ).toEqual([]);
     });
 });

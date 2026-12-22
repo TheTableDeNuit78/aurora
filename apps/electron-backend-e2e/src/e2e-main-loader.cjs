@@ -42,10 +42,24 @@
  * (e2e-clipboard.preload.cjs). A test that reads the real clipboard opens it
  * itself (`useSystemClipboard`, e2e-locks.ts); `IPTVNATOR_E2E_CLIPBOARD=system`
  * leaves the preload out for a whole launch.
+ *
+ * The content trace: a launch given AURORA_E2E_CONTENT_TRACE_FILE (by
+ * `launchElectronApp`, when AURORA_E2E_CONTENT_TRACE names a folder) starts
+ * Electron's contentTracing at the native `ready`, before the app's own
+ * ready handler runs (performance/e2e-content-trace.cjs says why it must be
+ * here); the test saves it to that file before the app closes.
  */
 const { join } = require('node:path');
-const { app, screen, session } = require('electron');
+const { app, contentTracing, screen, session } = require('electron');
 const { keepMainWindowSize } = require('./e2e-window-size.cjs');
+
+if (process.env.AURORA_E2E_CONTENT_TRACE_FILE) {
+    // Checked by buildElectronLaunchArgs before every launch.
+    require('./performance/e2e-content-trace.cjs').startContentTraceBeforeTheAppIsReady(
+        app,
+        contentTracing
+    );
+}
 
 if (process.env.IPTVNATOR_E2E_WINDOW !== 'screen') {
     // `screen` is only usable once the app is ready; the main window is

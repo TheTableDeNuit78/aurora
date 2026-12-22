@@ -111,9 +111,9 @@ const restes = (page: Page): Promise<string[]> =>
             })
     );
 
-// L'app est prête quand sa barre l'est : son « ⋯ » porte l'ajout d'une source
-// (la barre de l'ancien Aurora, 17 nov. 2026).
-const ajouter = (page: Page) => page.locator('[data-test-id="rail-more"]');
+// L'app est prête quand sa barre l'est : sa roue y est toujours (« ⋯ », lui,
+// se cache quand il n'a rien à montrer).
+const roue = (page: Page) => page.locator('[data-test-id="bar-settings"]');
 
 test.use({ serviceWorkers: 'block' });
 
@@ -122,7 +122,7 @@ test('@intro elle paraît avant l’app, part de zéro, s’en va seule et rend 
 }, info) => {
     await page.addInitScript(temoin, 'on');
     await page.goto('/');
-    await expect(ajouter(page)).toBeVisible({ timeout: 20000 });
+    await expect(roue(page)).toBeVisible({ timeout: 20000 });
     // L'intro vient avant l'app : la vérification « jamais » des essais d'en bas tient.
     expect((await lire(page)).vueA).not.toBeNull();
 
@@ -198,7 +198,7 @@ for (const [geste, faire] of [
         await expect(
             page.getByRole('radiogroup', { name: 'Connection method' })
         ).toHaveCount(0);
-        await expect(ajouter(page)).toBeVisible({ timeout: 20000 });
+        await expect(roue(page)).toBeVisible({ timeout: 20000 });
     });
 }
 
@@ -208,7 +208,7 @@ test('@intro jamais sous « moins d’animations », même forcée', async ({
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(temoin, 'on');
     await page.goto('/');
-    await expect(ajouter(page)).toBeVisible({ timeout: 20000 });
+    await expect(roue(page)).toBeVisible({ timeout: 20000 });
     expect((await lire(page)).vueA).toBeNull();
     await expect(page.locator(INTRO)).toHaveCount(0);
 });
@@ -218,7 +218,7 @@ test('@intro jamais sous Playwright sans l’interrupteur (navigator.webdriver)'
 }) => {
     await page.addInitScript(temoin, null);
     await page.goto('/');
-    await expect(ajouter(page)).toBeVisible({ timeout: 20000 });
+    await expect(roue(page)).toBeVisible({ timeout: 20000 });
     expect((await lire(page)).vueA).toBeNull();
     await expect(page.locator(INTRO)).toHaveCount(0);
 });

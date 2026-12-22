@@ -6,6 +6,7 @@ import { ReplaySubject } from 'rxjs';
 import { InfiniteScrollDirective } from '@iptvnator/portal/shared/ui';
 import { PortalCatalogSortMode } from '@iptvnator/portal/shared/util';
 import { CategoryContentViewComponent } from '../category-content-view.component';
+import { MockGridListComponent } from './mock-grid-list.test-stubs';
 
 /**
  * The page's infinite scroll (moved out of the page's spec as it was, to
@@ -251,6 +252,86 @@ export function registerInfiniteScrollCases({
             infiniteFixture.detectChanges();
 
             expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+        });
+
+        // 4-12-RETOUR-REGLAGES-F4: the page noted its title at the top — when
+        // a scroll ended, or when a card opened —, then was destroyed
+        // (Settings); back on it, that title comes back, or the px when its
+        // card is not there.
+        function backOnThePage(
+            notedAt: number,
+            titleDrawn: boolean,
+            notedBy: 'scrollend' | 'card' = 'scrollend'
+        ) {
+            catalog.consumeSavedScrollPosition.mockReturnValue(null);
+            const left = createInfiniteFixture();
+            left.detectChanges();
+            const leftGrid = left.debugElement.query(
+                By.directive(MockGridListComponent)
+            );
+            (
+                leftGrid.componentInstance as MockGridListComponent
+            ).reportedTopTitle = {
+                key: '42',
+                layout: '4x190',
+                fromLine: -42,
+            };
+            Object.defineProperty(leftGrid.nativeElement, 'scrollTop', {
+                configurable: true,
+                value: notedAt,
+            });
+            if (notedBy === 'card') {
+                left.componentInstance.onItemClick({ xtream_id: 42 });
+            } else {
+                leftGrid.nativeElement.dispatchEvent(new Event('scrollend'));
+            }
+            left.destroy();
+
+            catalog.consumeSavedScrollPosition.mockReturnValue(500);
+            const back = TestBed.createComponent(CategoryContentViewComponent);
+            back.detectChanges();
+            const grid = back.debugElement.query(
+                By.directive(MockGridListComponent)
+            );
+            const mock = grid.componentInstance as MockGridListComponent;
+            mock.titleDrawn = titleDrawn;
+            const scrollTo = jest.fn();
+            Object.defineProperty(grid.nativeElement, 'scrollTo', {
+                configurable: true,
+                value: scrollTo,
+            });
+            flushAnimationFrames();
+            return { back, mock, scrollTo };
+        }
+
+        it('brings the title at the top back, not the px (4-12-RETOUR-REGLAGES-F4)', () => {
+            const { mock, scrollTo } = backOnThePage(500, true);
+
+            expect(mock.restoredTopTitles).toEqual([
+                { key: '42', layout: '4x190', fromLine: -42, scrollTop: 500 },
+            ]);
+            expect(scrollTo).not.toHaveBeenCalled();
+        });
+
+        it('restores the px without the title’s card, and past a title noted at another offset', () => {
+            const gone = backOnThePage(500, false);
+            expect(gone.mock.restoredTopTitles).toHaveLength(1);
+            expect(gone.scrollTo).toHaveBeenCalledWith({ top: 500 });
+            gone.back.destroy();
+
+            // Noted at 480, the offset saved at 500: not where the title was.
+            const elsewhere = backOnThePage(480, true);
+            expect(elsewhere.mock.restoredTopTitles).toEqual([]);
+            expect(elsewhere.scrollTo).toHaveBeenCalledWith({ top: 500 });
+        });
+
+        it('notes the title at the top when a card opens, a scroll ended or not', () => {
+            const { mock, scrollTo } = backOnThePage(500, true, 'card');
+
+            expect(mock.restoredTopTitles).toEqual([
+                { key: '42', layout: '4x190', fromLine: -42, scrollTop: 500 },
+            ]);
+            expect(scrollTo).not.toHaveBeenCalled();
         });
     });
 }

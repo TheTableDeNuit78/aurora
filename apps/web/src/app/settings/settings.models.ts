@@ -3,8 +3,6 @@ import {
     EpgViewMode,
     StartupBehavior,
     StartupWindowMode,
-    Theme,
-    ThemePreset,
 } from '@iptvnator/shared/interfaces';
 
 /** Where an unknown or unavailable section param leads. */
@@ -23,12 +21,6 @@ export interface SettingsSection {
     visible: boolean;
     /** Navigation group; absent for sections pinned to the nav footer. */
     group?: string;
-}
-
-export interface ThemeOption {
-    value: Theme;
-    presetId?: ThemePreset['id'];
-    labelKey: string;
 }
 
 export interface StartupBehaviorOption {

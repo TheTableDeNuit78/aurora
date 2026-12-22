@@ -501,7 +501,6 @@ describe('keeping pending activity local', () => {
                 );
                 const reopened = new ActivityPositionAdapter(
                     f.client,
-                    undefined,
                     new ActivityLocalOnlyPositions(
                         'synthetic-nas',
                         localStorage
@@ -584,7 +583,6 @@ describe('keeping pending activity local', () => {
         );
         const reopened = new ActivityPositionAdapter(
             reopenedClient,
-            undefined,
             new ActivityLocalOnlyPositions('synthetic-nas', localStorage)
         );
         await reopened.invoke(f.raw, 'savePlaybackPosition', [

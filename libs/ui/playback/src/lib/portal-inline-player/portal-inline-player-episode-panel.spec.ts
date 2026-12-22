@@ -19,13 +19,11 @@ class StubWebPlayerViewComponent {
     readonly upNext = input<unknown>(null);
     readonly playback = input<unknown>(null);
     readonly volume = input(1);
-    readonly playerOverride = input<unknown>(null);
     readonly startTime = input(0);
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
     readonly providerSilent = input(false);
     readonly timeUpdate = output<{ currentTime: number; duration: number }>();
-    readonly externalFallbackRequested = output<unknown>();
     readonly alternativeSourceRequested = output<string>();
     readonly playbackFailed = output<unknown>();
     readonly playbackEnded = output<void>();
@@ -66,8 +64,6 @@ describe('PortalInlinePlayerComponent fullscreen episode panel host', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        player: signal('html5'),
-                        playerAmbientMode: signal(false),
                         playerUpNextRail: signal(true),
                         stripCountryPrefix: signal(false),
                         fullscreenChannelPanel: panelEnabled,
@@ -106,8 +102,20 @@ describe('PortalInlinePlayerComponent fullscreen episode panel host', () => {
     };
     const seriesEpisodes = {
         '1': [
-            { id: '11', season: 1, episode_num: 1, title: 'Pilot', info: [] },
-            { id: '12', season: 1, episode_num: 2, title: 'Two', info: [] },
+            {
+                id: '11',
+                season: 1,
+                episode_num: 1,
+                title: 'FR - Money Heist - S01E01 - Pilot',
+                info: [],
+            },
+            {
+                id: '12',
+                season: 1,
+                episode_num: 2,
+                title: 'La casa de papel - S01E02 - Two',
+                info: [],
+            },
         ],
         '2': [
             { id: '21', season: 2, episode_num: 1, title: 'Three', info: [] },
@@ -215,6 +223,8 @@ describe('PortalInlinePlayerComponent fullscreen episode panel host', () => {
         const seasonsPicked: string[] = [];
         fixture.componentRef.setInput('playback', episodePlayback);
         fixture.componentRef.setInput('seriesEpisodes', seriesEpisodes);
+        fixture.componentRef.setInput('seriesTitle', 'La casa de papel');
+        fixture.componentRef.setInput('seriesProviderName', 'FR - Money Heist');
         component.upNextEpisodeSelected.subscribe((item) => picked.push(item));
         component.episodePanelSeasonSelected.subscribe((key) =>
             seasonsPicked.push(key)
@@ -227,6 +237,12 @@ describe('PortalInlinePlayerComponent fullscreen episode panel host', () => {
         );
         expect(rows).toHaveLength(2);
         expect(rows[1].getAttribute('aria-current')).toBe('true');
+        // Without the series' name, the sheet's as well as the provider's.
+        expect(
+            Array.from(body.querySelectorAll('.episode-panel__title')).map(
+                (title) => title.textContent?.trim()
+            )
+        ).toEqual(['Pilot', 'Two']);
 
         rows[0].click();
         expect(picked).toEqual([

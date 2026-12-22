@@ -5,6 +5,7 @@ import {
     TextOnlySnackBar,
 } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
+import { NetworkStatusService } from '@iptvnator/services';
 
 /**
  * 3R-DIRECT-ATTENTE-MOT: how long a channel of Direct may turn without its
@@ -21,6 +22,14 @@ export const LIVE_START_OTHER_SOURCE_KEY =
     'XTREAM.LIVE_START.TRYING_ANOTHER_SOURCE';
 
 /**
+ * « Pas de connexion Internet : la chaîne partira dès qu’elle revient… »
+ * (4-27, idea 57): said in place of the two words above while the device
+ * says it is offline — no source answers then, and the start goes on by
+ * itself once the network is back (idea 37).
+ */
+export const LIVE_START_OFFLINE_KEY = 'XTREAM.LIVE_START.OFFLINE';
+
+/**
  * 3R-DIRECT-ATTENTE-MOT (Hugo, 7 Dec 2026 at 16:17: « defois ile st long le
  * rond et donc au debut je pensais quil ne voulait jamais partir »): while a
  * channel of Direct turns without its picture, the app may try another
@@ -30,9 +39,9 @@ export const LIVE_START_OTHER_SOURCE_KEY =
  * the spinner (the first picture, the stop, another click, Direct left,
  * nothing more to try), and no timer outlives it.
  *
- * One word at a time, never over « Ta place se libère »
- * (`AccountFullCheckService`): while the start waits for its place, the word
- * waits too, and its 5 s count again from « go ». Nothing kept on disk.
+ * Never under the « Compte plein » sheet (`AccountFullCheckService`): while
+ * the start waits for its place, the word waits too, and its 5 s count again
+ * from « go ». Nothing kept on disk.
  */
 export class LiveStartSlowNotice {
     private timer: ReturnType<typeof setTimeout> | null = null;
@@ -52,7 +61,17 @@ export class LiveStartSlowNotice {
          */
         private readonly stillStarting: () => boolean,
         /** The bar and the texts are taken only to open a word. */
-        private readonly injector: Injector = inject(Injector)
+        private readonly injector: Injector = inject(Injector),
+        /**
+         * 4-27: read as a word opens; offline, the word says so. Its 5 s
+         * stay: `navigator.onLine` false is a hint, never a proof (a
+         * firewall may hide the check Windows makes), and a channel that
+         * starts within them says nothing. By default the app's one follower
+         * of the network (4-27-RESEAU-UN-SEUL-SERVICE-F1), asked for the
+         * device as it is: a missed « online » is caught up, for all.
+         */
+        private readonly isOffline: () => boolean = () =>
+            !injector.get(NetworkStatusService).check()
     ) {}
 
     /**
@@ -111,7 +130,8 @@ export class LiveStartSlowNotice {
         this.timer = null;
     }
 
-    private show(key: string): void {
+    private show(wanted: string): void {
+        const key = this.isOffline() ? LIVE_START_OFFLINE_KEY : wanted;
         if (this.shownKey === key) return;
         this.notice?.dismiss();
         this.shownKey = key;

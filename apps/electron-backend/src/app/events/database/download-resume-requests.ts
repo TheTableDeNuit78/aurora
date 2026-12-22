@@ -10,6 +10,7 @@ import { sanitizeFilename, createFileName } from './download-request-options';
 import { assertDownloadMediaFile } from './download-media-file';
 import { resolveStoredDownloadHeaders } from './download-request-headers';
 import { enqueueDownload, hasRuntimeDownload } from './download-runtime';
+import { NEXT_QUEUE_POSITION } from './download-queue-order';
 
 export async function retryDownloadRequest(
     downloadId: number,
@@ -62,10 +63,12 @@ export async function retryDownloadRequest(
           : createFileName(item.title, item.url);
     assertDownloadMediaFile(fileName);
     const headers = await resolveStoredDownloadHeaders(db, item);
+    // 4-22: a retried one goes to the end of the queue, where it will start.
     const queuedUpdate = retainedFilePath
         ? {
               errorMessage: null,
               fileName,
+              queuePosition: NEXT_QUEUE_POSITION,
               status: 'queued' as const,
               updatedAt: sql`CURRENT_TIMESTAMP`,
           }
@@ -74,6 +77,7 @@ export async function retryDownloadRequest(
               errorMessage: null,
               fileName,
               filePath: null,
+              queuePosition: NEXT_QUEUE_POSITION,
               resumeValidator: null,
               status: 'queued' as const,
               totalBytes: null,
@@ -145,7 +149,8 @@ export async function resumeDownloadRequest(
     const headers = await resolveStoredDownloadHeaders(db, item);
 
     // Claim the row atomically: a concurrent resume for the same id loses
-    // this conditional update and must not enqueue a second task.
+    // this conditional update and must not enqueue a second task. 4-22: it
+    // keeps its place in the queue (it no longer goes to the end).
     const claim = await db
         .update(schema.downloads)
         .set({

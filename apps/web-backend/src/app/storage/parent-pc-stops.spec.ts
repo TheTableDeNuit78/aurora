@@ -45,6 +45,22 @@ describe('createParentPcStops (C407 D, the other way)', () => {
         expect(pc.stops()).toEqual([]);
     });
 
+    it('takes what the PC reads with its stops, http(s) addresses each once; absent, it reads nothing (4-IDEE-13 2/2)', () => {
+        const pc = createParentPcStops();
+        expect(pc.playing()).toEqual([]);
+        pc.receive({
+            pcStops: [{ url: FILM, at: 1 }],
+            pcPlaying: [TV, TV, 'file:///C:/secret.txt', 42],
+        });
+        expect(pc.playing()).toEqual([TV]);
+        expect(pc.stops()).toEqual([{ url: FILM, at: 1 }]);
+        // The next message without it: the PC stopped reading.
+        pc.receive({ pcStops: [{ url: FILM, at: 1 }] });
+        expect(pc.playing()).toEqual([]);
+        pc.receive({ pcStops: [], pcPlaying: 'not a list' });
+        expect(pc.playing()).toEqual([]);
+    });
+
     it('leaves the PC’s other messages to their readers, and keeps its list', () => {
         const pc = createParentPcStops();
         pc.receive({ pcStops: [{ url: FILM, at: 1 }] });

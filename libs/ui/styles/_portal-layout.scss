@@ -1,5 +1,6 @@
 // ─── Shared mixin for live-stream portal layouts ──────────────────────────────
-// Used by: xtream live-stream-layout and stalker live-stream-layout.
+// Used by: xtream live-stream-layout, stalker live-stream-layout and the
+// collections' unified-live-tab (with `live-layout-phone-player`, below).
 //
 // Include this mixin in a component's SCSS to get the shared flex host+sidebar
 // skeleton, then add only the component-specific rules underneath.
@@ -228,12 +229,29 @@
         }
     }
 
-    // ─── A channel playing on a phone ────────────────────────────────────────
-    // 3R-TEL-LECTEUR-DIRECT-STALKER-F5 and -FAVORIS-F5: big or the mini
-    // (`LivePlayerPhoneDirective`), the player is out of the page's flow; the
-    // host sets the class meanwhile. The list is the page under it
-    // (mini-lecteur.html) and the player's column keeps no room of its own.
-    // Folded, the column stays: it holds the list's way back.
+    // The player's floor, not the list's ceiling, is what has to hold — but
+    // only where the screen can afford it. A landscape phone already spends
+    // 30vh on the stacked categories panel, so claiming 240px more here left
+    // nothing for the channel list; there, the two panes just share what is
+    // left. Keyed on height because that, not width, is what runs out.
+    @media (max-width: 640px) and (min-height: 600px) {
+        .content-container {
+            min-height: 240px;
+        }
+    }
+}
+
+// ─── A channel playing on a phone ────────────────────────────────────────────
+// 3R-TEL-LECTEUR-DIRECT-STALKER-F5 and -FAVORIS-F5: big or the mini
+// (`LivePlayerPhoneDirective`), the player is out of the page's flow; the
+// host sets the class meanwhile. The list is the page under it
+// (mini-lecteur.html) and the player's column keeps no room of its own.
+// Folded, the column stays: it holds the list's way back.
+// Only for the hosts that set `live-layout--phone-player` (Stalker, the
+// collections), included after `live-layout`; Xtream lays its phone player
+// out in its own template (`phonePlayer`) and carries none of it
+// (3R-FEUILLE-XTREAM-CLASSE-TEL-PARTAGEE-F5: `live-stream-layout-sheet.spec`).
+@mixin live-layout-phone-player {
     :host(.live-layout--phone-player) {
         > .sidebar:not(.sidebar-collapsed) {
             flex: 1 1 auto;
@@ -252,17 +270,6 @@
             flex: 0 0 0;
             min-width: 0;
             min-height: 0;
-        }
-    }
-
-    // The player's floor, not the list's ceiling, is what has to hold — but
-    // only where the screen can afford it. A landscape phone already spends
-    // 30vh on the stacked categories panel, so claiming 240px more here left
-    // nothing for the channel list; there, the two panes just share what is
-    // left. Keyed on height because that, not width, is what runs out.
-    @media (max-width: 640px) and (min-height: 600px) {
-        .content-container {
-            min-height: 240px;
         }
     }
 }

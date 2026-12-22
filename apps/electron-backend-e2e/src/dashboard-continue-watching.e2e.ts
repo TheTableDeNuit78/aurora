@@ -235,20 +235,10 @@ async function closePlayer(page: Page): Promise<void> {
 }
 
 async function playFirstEpisode(page: Page): Promise<void> {
-    const seasonCard = page.locator('.season-card').first();
     const episodeCard = page
         .locator('.episode-card, .episode-list-item')
         .first();
-    await expect
-        .poll(
-            async () =>
-                (await seasonCard.count()) + (await episodeCard.count()),
-            { timeout: 20_000 }
-        )
-        .toBeGreaterThan(0);
-    if ((await seasonCard.count()) > 0) {
-        await seasonCard.click();
-    }
+    await expect(episodeCard).toBeVisible({ timeout: 20_000 });
     await episodeCard.click();
 }
 

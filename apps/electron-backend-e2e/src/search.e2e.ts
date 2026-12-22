@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 import {
     addStalkerPortal,
     addXtreamPortal,
+    CHANNEL_STAR,
     closeElectronApp,
     defaultStalkerMacAddress,
     expect,
@@ -1927,9 +1928,12 @@ function channelItemByTitle(page: Page, title: string) {
         }),
     });
     // Favourites' « Tout » draws its channels as tiles, filtered by the
-    // same search as the list (T14 F4).
+    // same search as the list (T14 F4); so does an M3U playlist while
+    // nothing plays (3R-ECRANS-IPTVNATOR-M3U-STALKER-F5).
     const tile = page
-        .locator('app-unified-favorites-families mat-card.grid-card--tile')
+        .locator(
+            'app-unified-favorites-families mat-card.grid-card--tile, app-m3u-live-tiles mat-card.grid-card--tile'
+        )
         .and(page.getByTitle(flexibleTextPattern(title)));
     return row.or(tile);
 }
@@ -1942,15 +1946,12 @@ async function toggleFavoriteForChannel(
 
     await expect(item).toBeVisible();
     await item.hover();
-    const favoriteButton = item.locator('.favorite-button').first();
+    const favoriteButton = item.locator(CHANNEL_STAR).first();
 
     await expect(favoriteButton).toBeVisible();
     await favoriteButton.click();
-    // The registry's star (C99 A: no icon font, so no ligature text).
-    await expect(favoriteButton.locator('mat-icon')).toHaveAttribute(
-        'data-mat-icon-name',
-        /star/
-    );
+    // Said on the star itself, on a tile as on a row.
+    await expect(favoriteButton).toHaveAttribute('aria-pressed', 'true');
 }
 
 function getXtreamTitle(item: XtreamVodStream): string {

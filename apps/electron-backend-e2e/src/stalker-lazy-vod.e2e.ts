@@ -108,11 +108,11 @@ for (const [title, movie, season] of [
             await expect(app.mainWindow).toHaveURL(
                 /\/workspace\/stalker\/[^/]+\/search(\?|$)/
             );
+            // Nothing typed yet: our page « Avant même de taper ».
             await expect(
-                app.mainWindow.getByRole('heading', {
-                    name: 'Search for content',
-                    exact: true,
-                })
+                app.mainWindow
+                    .locator('app-search-before-typing')
+                    .getByTestId('search-door-movies')
             ).toBeVisible();
             await fillWorkspaceSearch(app.mainWindow, title);
             await expect(

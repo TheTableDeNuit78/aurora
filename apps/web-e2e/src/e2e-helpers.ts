@@ -5,7 +5,6 @@ import type {
     TestInfo,
 } from '@playwright/test';
 import { expect } from './fixtures';
-import sharp from 'sharp';
 import { rasterTextContrast } from './ui-consistency.fixture';
 
 /**
@@ -177,74 +176,9 @@ export async function surfaceContrast(locator: Locator): Promise<{
     });
 }
 
-/** Compare the actual hero edge with the same pixels with just its border hidden.
- * Both rasters retain artwork, gradients, opacity and backdrop filters. Matching
- * pixels prevent artwork detail from being mistaken for a visible button edge. */
-export async function rasterizedBorderContrast(
-    locator: Locator
-): Promise<number> {
-    const screenshot = () =>
-        locator.screenshot({ animations: 'disabled', scale: 'css' });
-    const visible = await screenshot();
-    const originalStyle = await locator.getAttribute('style');
-    let hidden: Buffer;
-    try {
-        await locator.evaluate((element) => {
-            const style = (element as HTMLElement).style;
-            style.setProperty('transition', 'none', 'important');
-            style.setProperty('border-top-color', 'transparent', 'important');
-        });
-        hidden = await screenshot();
-    } finally {
-        await locator.evaluate((element, style) => {
-            if (style === null) element.removeAttribute('style');
-            else element.setAttribute('style', style);
-        }, originalStyle);
-    }
-    const decode = (buffer: Buffer) =>
-        sharp(buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    const [before, after] = await Promise.all([
-        decode(visible),
-        decode(hidden),
-    ]);
-    expect(after.info).toEqual(before.info);
-    const luminance = (data: Buffer, x: number, y: number) => {
-        const offset = (y * before.info.width + x) * before.info.channels;
-        return [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
-            const value = data[offset + index] / 255;
-            return (
-                sum +
-                weight *
-                    (value <= 0.04045
-                        ? value / 12.92
-                        : ((value + 0.055) / 1.055) ** 2.4)
-            );
-        }, 0);
-    };
-    const ratios: number[] = [];
-    // Avoid rounded corners. Inspect three raster rows to tolerate a fractional
-    // CSS edge, retaining the strongest edge pixel in each sampled column.
-    for (
-        let x = Math.ceil(before.info.width / 4);
-        x < (before.info.width * 3) / 4;
-        x++
-    ) {
-        let strongest = 1;
-        for (let y = 0; y < Math.min(3, before.info.height); y++) {
-            const a = luminance(before.data, x, y);
-            const b = luminance(after.data, x, y);
-            strongest = Math.max(
-                strongest,
-                (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-            );
-        }
-        ratios.push(strongest);
-    }
-    ratios.sort((a, b) => a - b);
-    return ratios[Math.floor(ratios.length / 2)];
-}
-
-/** Check the shared series UI under the Stalker host before testing watched state. */
+/** Check the shared series UI under the Stalker host before testing watched state,
+ * in Aurora, the only theme (the name stays for stalker.e2e.ts, kept by another
+ * window's pending work; 3R-THEME-CLAIR-BOUCLES-E2E-F2). */
 export async function expectSeriesSurfacesInBothThemes(
     page: Page,
     testInfo: TestInfo
@@ -252,46 +186,40 @@ export async function expectSeriesSurfacesInBothThemes(
     // Shared episode surfaces must also resolve the Stalker host's theme.
     await page.setViewportSize({ width: 1600, height: 1100 });
     await expect(page.locator('.hero__content')).toHaveCSS('opacity', '1');
-    for (const theme of ['light', 'dark']) {
-        await page.evaluate(
-            (dark) => document.body.classList.toggle('dark-theme', dark),
-            theme === 'dark'
-        );
-        const shell = page.locator('app-portal-detail-shell');
-        // The old Aurora's bare star (no border, no fill): its glyph must
-        // read on the hero in either theme, 3:1 like a control's glyph.
-        await expect
-            .poll(() =>
-                rasterTextContrast(
-                    shell
-                        .locator('[data-testid="series-favorite-toggle"]')
-                        .first()
-                        .locator('mat-icon')
-                )
+    const shell = page.locator('app-portal-detail-shell');
+    // The old Aurora's bare star (no border, no fill): its glyph must
+    // read on the hero in Aurora, 3:1 like a control's glyph.
+    await expect
+        .poll(() =>
+            rasterTextContrast(
+                shell
+                    .locator('[data-testid="series-favorite-toggle"]')
+                    .first()
+                    .locator('mat-icon')
             )
-            .toBeGreaterThanOrEqual(3);
-        // The modeled Stalker series carry neither stills (every episode
-        // repeats the series poster) nor plots. C140 a (Hugo, 25 Nov 2026):
-        // like the old app, each row keeps its 148 × 84 tile (the poster,
-        // else « 04 ») and its 100px, and the grid toggle stays.
-        const rows = shell.locator('app-episode-item');
-        await expect(rows.first()).toBeVisible();
-        const count = await rows.count();
-        expect(count).toBeGreaterThan(0);
-        await expect(
-            shell.locator('app-episode-item.episode-item--bare')
-        ).toHaveCount(0);
-        await expect(shell.locator('.episode-item__thumb')).toHaveCount(count);
-        await expect(shell.locator('mat-button-toggle-group')).toHaveCount(1);
-        // 84px tile + 8px above and below, plus the 1px row line.
-        expect(
-            Math.round((await rows.first().boundingBox())?.height ?? 0)
-        ).toBe(101);
-        await shell.screenshot({
-            path: testInfo.outputPath(`stalker-series-rows-${theme}.png`),
-            animations: 'disabled',
-        });
-    }
+        )
+        .toBeGreaterThanOrEqual(3);
+    // The modeled Stalker series carry neither stills (every episode
+    // repeats the series poster) nor plots. C140 a (Hugo, 25 Nov 2026):
+    // like the old app, each row keeps its 148 × 84 tile (the poster,
+    // else « 04 ») and its 100px, and the grid toggle stays.
+    const rows = shell.locator('app-episode-item');
+    await expect(rows.first()).toBeVisible();
+    const count = await rows.count();
+    expect(count).toBeGreaterThan(0);
+    await expect(
+        shell.locator('app-episode-item.episode-item--bare')
+    ).toHaveCount(0);
+    await expect(shell.locator('.episode-item__thumb')).toHaveCount(count);
+    await expect(shell.locator('mat-button-toggle-group')).toHaveCount(1);
+    // 84px tile + 8px above and below, plus the 1px row line.
+    expect(Math.round((await rows.first().boundingBox())?.height ?? 0)).toBe(
+        101
+    );
+    await shell.screenshot({
+        path: testInfo.outputPath('stalker-series-rows-aurora.png'),
+        animations: 'disabled',
+    });
 }
 
 /** Opens the series "…" menu (if closed) and returns the row with that test id. */

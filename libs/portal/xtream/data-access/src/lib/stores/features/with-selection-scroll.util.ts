@@ -6,10 +6,6 @@ import {
     SelectionState,
 } from './with-selection.models';
 import { mergeOn } from './with-selection-content.util';
-import {
-    hiddenMutedIds,
-    type ShownListStore,
-} from './with-muted-titles.feature';
 
 type SelectionSignals = {
     readonly [K in keyof SelectionState]: Signal<SelectionState[K]>;
@@ -36,8 +32,7 @@ export function catalogSelectionIdentity(
         | 'watchStateFilter'
         | 'mergeDuplicates'
         | 'liveSortMode'
-    > &
-        ShownListStore
+    >
 ): CatalogSelectionIdentity {
     const contentType = store.selectedContentType();
     const liveSortMode = store.liveSortMode();
@@ -48,8 +43,6 @@ export function catalogSelectionIdentity(
         sortMode: store.contentSortMode(),
         watchStateFilter: store.watchStateFilter(),
         mergeDuplicates: mergeOn(contentType, store.mergeDuplicates()),
-        // Muted films hidden (C72 A): another list, named only when it is.
-        ...(hiddenMutedIds(store) ? { hideMuted: true as const } : {}),
         // Direct sorted by name (C64 A): another order of the same rows.
         ...(contentType === 'live' && liveSortMode !== 'server'
             ? { liveSortMode }

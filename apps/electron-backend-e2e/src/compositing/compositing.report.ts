@@ -2,6 +2,7 @@ import type { CDPSession, Page } from '@playwright/test';
 
 import {
     addXtreamPortal,
+    channelItemByTitle,
     clickCategoryByNameExact,
     clickFirstGridListCard,
     closeElectronApp,
@@ -184,7 +185,14 @@ test('compositing report', async ({ dataDir, request }) => {
         await clickCategoryByNameExact(page, live.categoryName);
         await toggleFavoriteForChannel(page, getXtreamTitle(live.items[0]));
         await measure('live-tv', TILE_POOL_SETTLE_MS);
-        await page.getByTestId('channel-item').first().click();
+        // C63 A: a category keeps its tiles until a channel plays, and the
+        // list comes as one plays — the channel is clicked by its title, row
+        // or tile, as compositing.e2e.ts does (a click on the first row
+        // waited 30 s for a list that never came).
+        await channelItemByTitle(page, getXtreamTitle(live.items[0]))
+            .first()
+            .click();
+        await expect(page.getByTestId('channel-item').first()).toBeVisible();
         await measure('xtream-live-playing', TILE_POOL_SETTLE_MS);
         const guideShortcut = page.getByTestId('xtream-epg-guide');
         await guideShortcut.click();

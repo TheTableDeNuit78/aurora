@@ -32,9 +32,9 @@ import {
     sortByMode,
     sortLiveByMode,
     filterBySearchTerm,
+    prepareSearchOf,
     buildCountMap,
     categoriesOfType,
-    streamsOfType,
 } from './with-selection-content.util';
 import { injectShownCatalog } from './with-selection-french-only';
 import {
@@ -55,7 +55,6 @@ export type {
     CatalogScrollState,
     XtreamCategorySortMode,
     XtreamLiveSortMode,
-    XtreamMergeDuplicates,
 } from './with-selection.models';
 export { getNumericRating } from './with-selection-content.util';
 
@@ -166,42 +165,64 @@ export function withSelection() {
             // Depends on category / search / sort — but NOT on page or limit.
             // This prevents re-sorting the full array on every page-navigation.
             // ---------------------------------------------------------------------------
+            // 3R-FILTRES-PLI-LENTEUR-F5: the list the search runs through,
+            // apart from the term — the same array from one letter to the
+            // next, so the search folds its titles once, not at each letter
+            // (a category was filtered anew at each one). Films and Séries
+            // sort after the search, Direct before it, as they always did.
+            const searchedContent = computed(() => {
+                const categoryId = store.selectedCategoryId();
+                const categoryType = store.selectedContentType();
+                if (!categoryId) {
+                    return sortedContent();
+                }
+                const inCategory = getVisibleContentForType(
+                    categoryType
+                ).filter((item) => Number(item.category_id) === categoryId);
+                return categoryType === 'vod' || categoryType === 'series'
+                    ? inCategory
+                    : sortLiveByMode(inCategory, store.liveSortMode());
+            });
+            // The list « elsewhere » searches (`foundElsewhere`), read only
+            // once the page is idle: opening a category does not sort the
+            // whole type for it.
+            const wholeTypeOnceIdle = (): XtreamSelectionItem[] =>
+                sortedContent();
+
             const filteredAndSortedContent = computed(() => {
                 const categoryId = store.selectedCategoryId();
                 const categoryType = store.selectedContentType();
                 const sortMode = store.contentSortMode();
                 const searchTerm = store.categorySearchTerm();
+                const searched = searchedContent();
+                if (!searchTerm.trim()) {
+                    // Its titles folded while the page is idle: the first
+                    // letter typed does not pay for them.
+                    prepareSearchOf(searched);
+                    if (
+                        categoryId &&
+                        (categoryType === 'vod' || categoryType === 'series')
+                    ) {
+                        // And the whole type's, which « elsewhere » looks
+                        // through when the category finds nothing.
+                        prepareSearchOf(wholeTypeOnceIdle);
+                    }
+                }
 
                 if (categoryType === 'vod' || categoryType === 'series') {
-                    let filtered = categoryId
-                        ? getVisibleContentForType(categoryType).filter(
-                              (item) => Number(item.category_id) === categoryId
-                          )
-                        : sortedContent();
-
-                    filtered = filterBySearchTerm(filtered, searchTerm);
+                    const filtered = filterBySearchTerm(searched, searchTerm);
                     if (!categoryId && !searchTerm) return filtered;
                     if (readsShownNames(sortMode)) cardNames.version();
                     return sortByMode(filtered, sortMode, categoryType);
                 }
 
-                if (!categoryId) {
-                    return filterBySearchTerm(sortedContent(), searchTerm);
-                }
-
-                const filtered = getVisibleContentForType(categoryType).filter(
-                    (item) => Number(item.category_id) === categoryId
-                );
-                return filterBySearchTerm(
-                    sortLiveByMode(filtered, store.liveSortMode()),
-                    searchTerm
-                );
+                return filterBySearchTerm(searched, searchTerm);
             });
 
-            // « Masquer les vus » (C109 1), « Masquer ce titre » (C73 B) and
-            // « Masquer ceux qui ne répondent pas » (C72 A), then « Sans
-            // doublons » (C61 2 B): each title's first copy that is kept, in
-            // the sorted list, before the watch filter and the render window.
+            // « Masquer les vus » (C109 1) and « Masquer ce titre » (C73 B),
+            // then « Sans doublons » (C61 2 B): each title's first copy that
+            // is kept, in the sorted list, before the watch filter and the
+            // render window.
             const mergedContent = computed(() =>
                 shownTitles(store, filteredAndSortedContent())
             );
@@ -257,23 +278,6 @@ export function withSelection() {
                 getVisibleContentByType: computed(
                     () => getVisibleContentForType
                 ),
-
-                /**
-                 * Get the selected item by ID from content
-                 */
-                getSelectedItemById: computed(() => {
-                    const categoryType = store.selectedContentType();
-                    const selectedItem = store.selectedItem();
-
-                    if (!selectedItem) return null;
-
-                    return streamsOfType(parent, categoryType).find(
-                        (item) =>
-                            item.stream_id === selectedItem.stream_id ||
-                            item.id === selectedItem.id ||
-                            item.series_id === selectedItem.series_id
-                    );
-                }),
 
                 /**
                  * The visible slice of the selected category — the first

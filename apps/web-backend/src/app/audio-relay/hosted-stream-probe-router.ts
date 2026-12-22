@@ -8,9 +8,9 @@ import { createAccessGuard } from '../storage/access-guard';
 import type { AudioRelayLink } from './parent-audio-relay-link';
 
 /**
- * How long the phone's probe waits for the PC: its longest wait (30 s,
- * `probeTimeoutMs`), the body read for « empty » (5 s), and room for the
- * provider's redirects — past it, the phone « could not check ».
+ * How long the phone's probe waits for the PC: its own wait (10 s), the body
+ * read for « empty » (5 s), and ample room for the provider's redirects —
+ * past it, the phone « could not check ».
  */
 export const HOSTED_STREAM_PROBE_ANSWER_MS = 45_000;
 
@@ -43,7 +43,6 @@ export function streamProbeAskOf(body: unknown): HostedStreamProbeAsk | null {
     const method = fields['method'];
     if (!url || !isWebAddress(url) || (method !== 'GET' && method !== 'HEAD'))
         return null;
-    const waitMs = fields['waitMs'];
     return {
         url,
         method,
@@ -53,9 +52,6 @@ export function streamProbeAskOf(body: unknown): HostedStreamProbeAsk | null {
         // `true` only, as the PC's own bridge sends it.
         ...(fields['detectEmptyBody'] === true
             ? { detectEmptyBody: true as const }
-            : {}),
-        ...(typeof waitMs === 'number' && Number.isFinite(waitMs)
-            ? { waitMs }
             : {}),
     };
 }
@@ -86,9 +82,9 @@ function responseOf(
 /**
  * C510 B (Hugo, 11 Dec 2026 at 15:51: « 510. On fait ton avis »): the
  * phone's page asks a stream through here, and the PC's probe answers — what
- * its player needs to say « Ton fournisseur ne répond pas », mark a title that
- * failed, and copy the server's answer in its diagnostic. Asks for the access
- * code like the rest; the address holds the account and is never logged.
+ * its player needs to say « Ton fournisseur ne répond pas », and to copy the
+ * server's answer in its diagnostic. Asks for the access code like the rest;
+ * the address holds the account and is never logged.
  * 503 and null: no PC, or no answer in time — the phone « could not check ».
  */
 export function createHostedStreamProbeRouter(

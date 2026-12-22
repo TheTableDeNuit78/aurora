@@ -41,7 +41,6 @@ import {
     SeasonContainerSeriesPlaybackToggleRequest,
     SimilarRailComponent,
     VodMoreMenuComponent,
-    scrollToCastCrewRow,
 } from '@iptvnator/ui/components';
 import {
     PlaybackPositionData,
@@ -49,7 +48,6 @@ import {
     TmdbEnrichedCastMember,
     XtreamSerieEpisode,
     pickSeasonMarkedTitle,
-    seriesStatusLabelKey,
 } from '@iptvnator/shared/interfaces';
 import {
     createInlinePlaybackPositionWriter,
@@ -268,9 +266,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
 
     private readonly tmdbSeasons = inject(StalkerSeriesTmdbSeasonsService);
     private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
-
-    /** Maps the status token to its translated label key */
-    readonly seriesStatusLabelKey = seriesStatusLabelKey;
 
     /**
      * TMDB recommendations found in the user's Xtream portals (batched DB
@@ -768,6 +763,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
             episodesBySeason: this.mappedSeasons(),
             currentEpisodeId: this.inlineEpisodeState()?.episode.id,
             playbackPositions: this.episodePlaybackPositions(),
+            seriesTitle: this.displayItem()?.info?.name,
         })
     );
 
@@ -969,8 +965,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
             await this.loadAndPlayVodSeriesSeason(quickStart.lazySeason);
         }
     }
-
-    readonly scrollToCast = scrollToCastCrewRow;
 
     /** Clears every saved episode position of the series. */
     async resetProgress(): Promise<void> {

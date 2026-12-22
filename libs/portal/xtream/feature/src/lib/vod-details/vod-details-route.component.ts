@@ -49,11 +49,7 @@ import {
     leaveSheet,
     PortalInlinePlayerComponent,
 } from '@iptvnator/ui/playback';
-import {
-    DownloadsService,
-    SettingsStore,
-    type TmdbMatchContext,
-} from '@iptvnator/services';
+import { DownloadsService, type TmdbMatchContext } from '@iptvnator/services';
 import {
     getXtreamVodInfo,
     normalizeXtreamVod,
@@ -72,7 +68,6 @@ import { VodDetailsWatchedService } from './vod-details-watched.service';
 import { VodDetailsHeroPresenter } from './vod-details-hero.presenter';
 import { VodDetailsSagaService } from './vod-details-saga.service';
 import { VodDetailsMenuService } from './vod-details-menu.service';
-import { probeOpenedFilmForMutedList } from './vod-details-muted-probe';
 import { injectTitleFailureCheck } from '../xtream-failed-title-check';
 import { greyedMenuSections } from './vod-details-preview';
 import { createVodDetailRetry } from './vod-details-retry';
@@ -127,7 +122,6 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
     ],
 })
 export class VodDetailsRouteComponent implements OnInit, OnDestroy {
-    private readonly settingsStore = inject(SettingsStore);
     private readonly route = inject(ActivatedRoute);
     private readonly navigation = injectXtreamDetailNavigation('movie');
     private readonly xtreamStore = inject(XtreamStore);
@@ -163,16 +157,13 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             .state ?? window.history.state
     );
     readonly inlinePlayback = this.playback.inlinePlayback;
-    /** C425 B: a failure asks the provider; its silence is told, its ⚠ kept. */
+    /** C425 B: a failure asks the provider; its silence is told. */
     private readonly titleFailure = injectTitleFailureCheck(
         this.inlinePlayback
     );
     readonly providerSilent = this.titleFailure.providerSilent;
     readonly vodPlaybackPosition = this.playback.vodPlaybackPosition;
-    /** The route copy's own row — what Resume acts on. */
-    readonly routePlaybackPosition = this.playback.routePlaybackPosition;
 
-    readonly theme = this.settingsStore.theme;
     readonly isElectron = this.downloadsService.isAvailable;
 
     readonly isFavorite = this.xtreamStore.isFavorite;
@@ -255,7 +246,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     });
     readonly playableVodItem = this.selection.playableVodItem;
     readonly fallbackView = this.selection.fallbackView;
-    readonly isLoadingDetails = this.xtreamStore.isLoadingDetails;
     readonly detailsError = this.xtreamStore.detailsError;
     readonly startBlocked = this.playback.startBlocked;
     /** C228 d: « Sur la télé », in the desktop app only. */
@@ -305,7 +295,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
      */
 
     constructor() {
-        probeOpenedFilmForMutedList(this.selection);
         this.downloads.bind({ routeContentId: this.selectedVodId });
 
         this.similar.bind({
@@ -670,8 +659,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     checkSource(sourceId: string): void {
         this.msUi.checkSource(sourceId);
     }
-
-    readonly autoFailoverSupported = this.msUi.autoFailoverSupported;
 
     setAutoFailover(enabled: boolean): void {
         this.msUi.setAutoFailover(enabled);

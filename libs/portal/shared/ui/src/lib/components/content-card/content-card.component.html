@@ -67,32 +67,6 @@
                     >{{ language }}</span
                 >
             }
-
-            @if (channelMark() === 'muted') {
-                <!-- C239 g: Direct's « ⚠ » (`.channel-tile-muted`), top right. -->
-                <span
-                    class="content-card__channel-mark"
-                    data-test-id="content-card-muted"
-                    aria-hidden="true"
-                    [attr.title]="
-                        'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE' | translate
-                    "
-                >
-                    <mat-icon svgIcon="warning" />
-                </span>
-            } @else if (channelMark() === 'unchecked') {
-                <!-- C239 g: not checked yet — Direct's grey hourglass. -->
-                <span
-                    class="content-card__channel-mark content-card__channel-mark--unchecked"
-                    data-test-id="content-card-unchecked"
-                    aria-hidden="true"
-                    [attr.title]="
-                        'WORKSPACE.SHOWCASE_TOOLBAR.UNCHECKED_TITLE' | translate
-                    "
-                >
-                    <mat-icon svgIcon="hourglass_top" />
-                </span>
-            }
         </div>
 
         @if (aurora() && !disabled() && !postersOnly()) {

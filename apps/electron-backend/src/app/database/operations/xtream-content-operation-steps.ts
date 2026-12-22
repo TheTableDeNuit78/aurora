@@ -1,4 +1,4 @@
-import { inArray } from 'drizzle-orm';
+import { and, inArray } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
 import {
@@ -8,6 +8,7 @@ import {
     deleteContentByCategoryGroups,
 } from './catalog-deletion';
 import { scoreSearchTextMatch } from './content-search.util';
+import { holdsNothingWatched, isNotWatched } from './titles-of-his';
 import {
     checkpointOperation,
     chunkValues,
@@ -112,19 +113,29 @@ export async function writeXtreamContentValues(
 /**
  * Drops one content type's cached catalog: content in row-budgeted category
  * groups, then exactly the captured categories in one statement.
+ *
+ * With `keepWatched`, the titles of his history stay, with their categories:
+ * `recently_viewed` goes with its title (a cascade), and a provider that does
+ * not answer would take his history with the cache
+ * (3R-REPRENDRE-DONNEES-CATALOGUE-F5).
  */
 export async function deleteXtreamCacheRows(
     db: AppDatabase,
     contentRowCounts: readonly CategoryRowCount[],
-    categoryIds: readonly number[]
+    categoryIds: readonly number[],
+    keepWatched: boolean
 ): Promise<{ success: boolean }> {
     await deleteContentByCategoryGroups(db, contentRowCounts, {
         phase: 'deleting-content',
+        only: keepWatched ? isNotWatched() : undefined,
     });
     if (categoryIds.length > 0) {
         await deleteCategoriesWhere(
             db,
-            inArray(schema.categories.id, [...categoryIds])
+            and(
+                inArray(schema.categories.id, [...categoryIds]),
+                keepWatched ? holdsNothingWatched() : undefined
+            )
         );
     }
 

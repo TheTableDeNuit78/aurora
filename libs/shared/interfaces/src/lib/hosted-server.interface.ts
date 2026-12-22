@@ -84,13 +84,15 @@ export type HostedServerWorkerMessage =
 /**
  * What the PC sends its server: `stop`, the relay's answers, its TMDB key
  * (3R-TEL-ACTEUR-TMDB-F5; null: none, or TMDB off on the PC), or its own
- * stops (C407 D: the whole list each time, oldest first).
+ * stops (C407 D: the whole list each time, oldest first), with what its
+ * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2: absent,
+ * they read nothing).
  */
 export type HostedServerParentMessage =
     | 'stop'
     | { audioRelayAnswer: HostedAudioRelayAnswer }
     | { tmdbKey: string | null }
-    | { pcStops: AuroraElsewhereStop[] };
+    | { pcStops: AuroraElsewhereStop[]; pcPlaying?: string[] };
 
 /**
  * C329 a (Hugo, 3 Dec 2026 at 19:56): the phone has no ffmpeg; its page asks
@@ -124,8 +126,7 @@ export type HostedAudioRelayAnswer =
  * browser cannot ask a provider itself (CORS: 200, 403 and 404 look alike), so
  * its page asks the server, which asks the PC — the PC's own probe, the same
  * checks. Only what the player says needs it: « Ton fournisseur ne répond
- * pas », the ⚠ of a title that failed, the server's answer in the copied
- * diagnostic; the PC's background checks stay the PC's.
+ * pas », and the server's answer in the copied diagnostic.
  */
 export interface HostedStreamProbeAsk {
     readonly url: string;
@@ -135,8 +136,6 @@ export interface HostedStreamProbeAsk {
     readonly origin?: string | null;
     /** C72 A: a ranged GET's body read for « empty ». */
     readonly detectEmptyBody?: true;
-    /** C361 a: how long the provider may take (the PC holds it in 1-30 s). */
-    readonly waitMs?: number;
 }
 
 /** What the PC's probe heard — never the address (it holds the account). */

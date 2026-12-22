@@ -61,8 +61,8 @@ export class SourceListRefreshService {
     private readonly dataService = inject(DataService);
     private readonly playlistRefreshService = inject(PlaylistRefreshService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
-    // Root registry: the switcher, the removal guard and cleanup consult it,
-    // so a row refresh must not be visible only to this page.
+    // Root registry: the removal guard and cleanup consult it, so a row
+    // refresh must not be visible only to this page.
     private readonly activity = inject(SourceActivityService);
     private readonly releases = new Map<string, () => void>();
     private readonly snackBar = inject(MatSnackBar);

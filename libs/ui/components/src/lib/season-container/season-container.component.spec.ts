@@ -529,19 +529,24 @@ describe('SeasonContainerComponent', () => {
         component.episodeClicked.subscribe((episode) => played.push(episode));
         fixture.detectChanges();
 
-        (
-            fixture.nativeElement.querySelector(
-                '[data-testid="episode-more-button"]'
-            ) as HTMLButtonElement
-        ).click();
+        const more = fixture.nativeElement.querySelector(
+            '[data-testid="episode-more-button"]'
+        ) as HTMLButtonElement;
+        more.click();
         fixture.detectChanges();
+        expect(more.getAttribute('aria-expanded')).toBe('true');
         const infoButton = document.querySelector(
             '[data-testid="episode-info-button"]'
         ) as HTMLButtonElement;
         expect(infoButton).toBeTruthy();
         infoButton.click();
+        fixture.detectChanges();
 
+        // The menu closes under the dialog: left open, it ate the first
+        // « Retour » once the dialog had closed (19 Dec 2026).
+        expect(more.getAttribute('aria-expanded')).not.toBe('true');
         expect(dialogOpen).toHaveBeenCalledTimes(1);
+        expect(dialogOpen.mock.calls[0][1].restoreFocus).toBe(more);
         const data = dialogOpen.mock.calls[0][1].data;
         expect(data.episodeLabel).toBe('S01E01');
         expect(data.plot).toBe('Pilot episode');

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, NavigationExtras, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { EMPTY, of, Subject } from 'rxjs';
+import { EMPTY, NEVER, Subject } from 'rxjs';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
@@ -14,6 +14,7 @@ import { SEARCH_INPUT_DEBOUNCE_MS } from './helpers/workspace-shell-constants';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellSearchService } from './workspace-shell-search.service';
 import { WorkspaceShellSearchSyncService } from './workspace-shell-search-sync.service';
+import { clearCategoryScope } from '../../workspace-context-panel/workspace-context-panel-route.utils';
 
 const DOWNLOADS_URL = '/workspace/downloads';
 
@@ -53,6 +54,20 @@ describe('WorkspaceShellSearchSyncService', () => {
         currentNavigation.set(null);
         trigger = origin;
         events.next(new NavigationEnd(1, url, url));
+    }
+
+    /** The open category clicked again, as the categories panel does. */
+    function clearScope(provider: string, section: string): void {
+        clearCategoryScope({
+            router: TestBed.inject(Router),
+            provider,
+            store: TestBed.inject<unknown>(
+                provider === 'xtreams' ? XtreamStore : StalkerStore
+            ),
+            playlistId: 'pl-1',
+            section,
+            searchQuery: service.searchQuery(),
+        } as Parameters<typeof clearCategoryScope>[0]);
     }
 
     beforeEach(() => {
@@ -112,7 +127,7 @@ describe('WorkspaceShellSearchSyncService', () => {
                     provide: TranslateService,
                     useValue: {
                         instant: jest.fn((key: string) => key),
-                        onLangChange: of(null),
+                        onLangChange: NEVER,
                         onDefaultLangChange: EMPTY,
                         onTranslationChange: EMPTY,
                     },
@@ -121,7 +136,6 @@ describe('WorkspaceShellSearchSyncService', () => {
                     provide: RuntimeCapabilitiesService,
                     useValue: {
                         isElectron: true,
-                        isMacOS: true,
                         supportsDownloads: true,
                     },
                 },
@@ -130,7 +144,6 @@ describe('WorkspaceShellSearchSyncService', () => {
                     useValue: {
                         setSearchTerm: jest.fn(),
                         setCategorySearchTerm: jest.fn(),
-                        getSelectedCategory: signal(null),
                         selectedCategoryId: xtreamCategoryId,
                         setSelectedCategory: jest.fn((id: number | null) =>
                             xtreamCategoryId.set(id)
@@ -142,10 +155,6 @@ describe('WorkspaceShellSearchSyncService', () => {
                     provide: StalkerStore,
                     useValue: {
                         setSearchPhrase: jest.fn(),
-                        getSelectedCategoryLabel: signal({
-                            name: '',
-                            labelKey: null,
-                        }),
                         itvFullListActive: signal(false),
                         selectedCategoryId: stalkerCategoryId,
                         setSelectedCategory: jest.fn((id: string) =>
@@ -229,7 +238,7 @@ describe('WorkspaceShellSearchSyncService', () => {
                 router.navigateByUrl.mockClear();
 
                 service.onSearchInput(pending);
-                searchService.clearCategoryScope();
+                clearScope(provider, section);
 
                 expect(router.navigate).toHaveBeenCalledWith(
                     ['/workspace', provider, 'pl-1', section],
@@ -262,7 +271,7 @@ describe('WorkspaceShellSearchSyncService', () => {
             TestBed.flushEffects();
             router.navigateByUrl.mockClear();
             service.onSearchInput('Alpha ');
-            searchService.clearCategoryScope();
+            clearScope('xtreams', 'vod');
             const extras: NavigationExtras = router.navigate.mock.calls[0][1];
             currentNavigation.set({ extras });
 
@@ -295,7 +304,7 @@ describe('WorkspaceShellSearchSyncService', () => {
             TestBed.flushEffects();
             router.navigateByUrl.mockClear();
             service.onSearchInput('Beta');
-            searchService.clearCategoryScope();
+            clearScope('xtreams', 'vod');
             const extras: NavigationExtras = router.navigate.mock.calls[0][1];
             currentNavigation.set({ extras });
             service.onSearchInput(latest);
@@ -312,31 +321,6 @@ describe('WorkspaceShellSearchSyncService', () => {
                 '/workspace/xtreams/pl-1/vod?q=Alpha',
                 { replaceUrl: true }
             );
-        }
-    );
-
-    it.each([
-        ['xtreams', 'live', true],
-        ['stalker', 'itv', true],
-        // Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): not a section.
-        ['stalker', 'radio', false],
-        ['xtreams', 'favorites', false],
-        ['stalker', 'search', false],
-    ])(
-        'allows category clearing on %s %s: %s',
-        (provider, section, expected) => {
-            navigateTo(`/workspace/${provider}/pl-1/${section}`);
-            xtreamCategoryId.set(7);
-            stalkerCategoryId.set('7');
-
-            expect(searchService.canClearCategoryScope()).toBe(expected);
-
-            if (!expected) {
-                searchService.clearCategoryScope();
-                expect(xtreamCategoryId()).toBe(7);
-                expect(stalkerCategoryId()).toBe('7');
-                expect(router.navigate).not.toHaveBeenCalled();
-            }
         }
     );
 
@@ -421,7 +405,7 @@ describe('WorkspaceShellSearchSyncService', () => {
     });
 
     it('adopts a same-page q that differs from the applied term', () => {
-        // Back/forward and the command palette change `q` in place; that is
+        // Back/forward changes `q` in place; that is
         // real search intent and wins over whatever is being typed.
         service.onSearchInput('Beta Movie');
         navigateTo(`${DOWNLOADS_URL}?q=Alpha`);

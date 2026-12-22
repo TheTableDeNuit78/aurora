@@ -142,29 +142,29 @@ test('checks every colour on its own, inside color-mix() too', () => {
 });
 
 test('counts an exception as used only where it excuses a focus indicator', () => {
-    const diagnostic = RING_EXCEPTIONS.find(({ value }) => value === '#ffb24c');
+    const player = RING_EXCEPTIONS.find(({ value }) => value === '#ffffff');
     const others = RING_EXCEPTIONS.filter(
-        (exception) => exception !== diagnostic
+        (exception) => exception !== player
     ).map(({ file, value }) => ({
         file,
         source: `.x:focus-visible { outline: 2px solid ${value}; }`,
     }));
-    // The amber stays as a text colour after its ring moved to the token.
+    // The white stays as a text colour after its ring moved to the token.
     const textOnly = {
-        file: diagnostic.file,
+        file: player.file,
         source: [
-            '.label { color: #ffb24c; }',
+            '.label { color: #ffffff; }',
             '.button:focus-visible { outline: 2px solid var(--app-focus-ring); }',
         ].join('\n'),
     };
 
-    assert.deepEqual(findUnusedExceptions([...others, textOnly]), [diagnostic]);
+    assert.deepEqual(findUnusedExceptions([...others, textOnly]), [player]);
     assert.deepEqual(
         findUnusedExceptions([
             ...others,
             {
-                file: diagnostic.file,
-                source: '.button:focus-visible { outline: 2px solid #ffb24c; }',
+                file: player.file,
+                source: '.button:focus-visible { outline: 2px solid #ffffff; }',
             },
         ]),
         []

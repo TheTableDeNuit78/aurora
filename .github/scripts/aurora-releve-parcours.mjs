@@ -46,6 +46,22 @@ export function direParcours(id, parcours, references) {
     return lignes.join('\n');
 }
 
+/** Le détail d'un passage : chaque appel par son nom, et ce qui a bougé à chaque saut (la 2, 22 déc. 2026, 15:09, pour 5-LANCEMENT-COMPTEURS-REMONTES-F2). */
+export function direDetail(parcours) {
+    const lignes = [];
+    for (const p of parcours.iterations.filter((i) => !i.warmup)) {
+        const e = p.evidence ?? {};
+        const appels = Object.entries(e.ipcCallsByMethod ?? {});
+        if (!lignes.length && appels.length) lignes.push(`appels : ${appels.map(([n, v]) => (v > 1 ? `${n} x${v}` : n)).join(', ')}`);
+        const sauts = [...(e.layoutShift?.shifts ?? []), ...(e.settle?.lateShifts ?? [])];
+        for (const s of sauts) {
+            const quoi = (s.sources ?? []).map((q) => `${q.node} (x ${q.deltaX}, y ${q.deltaY}, l ${q.deltaWidth}, h ${q.deltaHeight})`).join(' ; ');
+            lignes.push(`passage ${p.index}, saut ${s.value} à ${s.sinceStartMs ?? `+${s.afterFirstCardMs}`} ms : ${quoi || 'aucun élément dit'}`);
+        }
+    }
+    return lignes.join('\n');
+}
+
 /** Les références que ce résumé doit porter : toutes, sauf celle qui se mesure ailleurs. */
 export function aJuger(references) {
     return Object.entries(references.journeys)
@@ -70,6 +86,7 @@ function lire(fichier) {
     for (const [id, parcours] of Object.entries(resume.journeys)) {
         console.log(annotation('notice', `Parcours ${id} (${resume.harness.platform})`, direParcours(id, parcours, references)));
     }
+    if (resume.journeys.launch) console.log(annotation('notice', 'Lancement, le détail', direDetail(resume.journeys.launch) || 'aucun détail'));
     const noms = aJuger(references);
     const r = spawnSync(process.execPath, ['tools/performance/check-journey-ratchet.mjs', '--summary', fichier, ...noms.flatMap((n) => ['--only', n])], { encoding: 'utf8' });
     const sortie = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();

@@ -53,12 +53,12 @@
     }
 
     &.is-on {
-        background: linear-gradient(120deg, #6a5cff, #9d5cff);
+        background: var(--app-chosen-bg, #6a5cff);
         color: #fff;
         font-weight: 600;
 
         b {
-            opacity: 0.8;
+            opacity: 1;
         }
     }
 }

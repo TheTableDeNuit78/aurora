@@ -81,7 +81,7 @@ export class EpisodeItemComponent {
     /** Distinct per-episode still available; otherwise a dimmed fallback. */
     readonly showStill = input(true);
     readonly launching = input(false);
-    /** Playing inline or in an external player session. */
+    /** Playing inline. */
     readonly playing = input(false);
     /** The "now playing / continue" row of the season. */
     readonly current = input(false);
@@ -118,8 +118,9 @@ export class EpisodeItemComponent {
     readonly restartRequested = output<void>();
     /** « Sur la télé »: this episode, then the next ones (C228 d). */
     readonly castRequested = output<void>();
-    readonly watchedToggled = output<Event>();
-    readonly infoRequested = output<Event>();
+    readonly watchedToggled = output<void>();
+    /** Its details: « ⋯ », which takes the focus back once they close. */
+    readonly infoRequested = output<HTMLElement>();
 
     readonly info = computed(() => resolveEpisodeInfo(this.episode()));
     readonly watched = computed(() => isPortalPlaybackWatched(this.position()));

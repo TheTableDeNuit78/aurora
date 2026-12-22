@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
  *   fallback, or to nothing, without an error: a renamed or removed token
  *   quietly changes what users see.
  * - A `prefers-color-scheme` query follows the OS, while the app theme is the
- *   `.dark-theme` class set from Settings. With the app set to dark on a light
- *   OS such a rule paints light-theme colours into the dark theme.
+ *   `.dark-theme` class, the only one. On a light OS such a rule paints light
+ *   colours into it. No file may ask, the settings service included.
  */
 
 /** Source files whose styles or templates can read custom properties. */
@@ -34,12 +34,6 @@ const EXTERNAL_PREFIX = /^--(mat|mdc|cdk)-/;
  * C318 c removed ArtPlayer, whose `--art-subtitle-bottom` was the one.
  */
 const EXTERNAL_PROPERTIES = new Map();
-
-/**
- * Resolves the "system" theme setting to the app class; the one place that
- * may ask for the OS colour scheme.
- */
-const COLOR_SCHEME_RESOLVER = 'apps/web/src/app/services/settings.service.ts';
 
 const NAME = '--[A-Za-z0-9_-]+';
 const READ = new RegExp(`var\\(\\s*(${NAME})`, 'g');
@@ -179,7 +173,6 @@ export function findUndeclaredReads(sources) {
 }
 
 export function findColorSchemeQueries(file, source) {
-    if (file === COLOR_SCHEME_RESOLVER) return [];
     const code = stripComments(source);
     const lineAt = lineLocator(code);
     return [...code.matchAll(COLOR_SCHEME_QUERY)].map((match) => ({

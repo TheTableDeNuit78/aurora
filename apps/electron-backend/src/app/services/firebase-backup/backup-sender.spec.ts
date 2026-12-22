@@ -510,16 +510,77 @@ describe('sendBackupMarks (3R-FIREBASE)', () => {
         expect(backupPath({ kind: 'account', key: long })).toMatch(
             /^accounts\/%h[0-9a-f]{64}$/
         );
-        // Any segment: escaped, or hashed past 768 escaped bytes.
+        // Any segment: escaped, or hashed when it alone overfills a place —
+        // 768 bytes, less `/users/<uid>` at its longest (135) and the room
+        // kept for the value's keys (128): 505, its « / » counted.
         expect(backupPathSegment('movie')).toBe('movie');
         expect(backupPathSegment('a.b')).toBe(firebaseKey('a.b'));
         expect(backupPathSegment('/'.repeat(300))).toBe(
             hashedSegment('/'.repeat(300))
         );
-        expect(backupPathSegment('x'.repeat(768))).toBe('x'.repeat(768));
-        expect(backupPathSegment('x'.repeat(769))).toBe(
-            hashedSegment('x'.repeat(769))
+        expect(backupPathSegment('x'.repeat(504))).toBe('x'.repeat(504));
+        expect(backupPathSegment('x'.repeat(505))).toBe(
+            hashedSegment('x'.repeat(505))
         );
+    });
+
+    // 3R-FIREBASE-CLE-768-F4: the database's 768 bytes are the whole path's
+    // (Google's emulator refuses a key of 766 bytes under `users/<uid>`). An
+    // id of 700 bytes was kept as is — a key the database takes alone — and
+    // its PATCH refused, again at each send.
+    it('keeps each place within 768 bytes, users/<uid> and its value included', async () => {
+        const ids = {
+            // Kept before; past 768 bytes once under users/<uid>.
+            refused: 'x'.repeat(700),
+            // Fits alone, not beside the branch, account and type.
+            beside: 'x'.repeat(450),
+        };
+        const longType = 'y'.repeat(480);
+        const marks = {
+            refused: key('acc-1', 'movie', ids.refused),
+            beside: key('acc-1', 'movie', ids.beside),
+            both: key('acc-1', longType, '7'),
+        };
+        const values = {
+            refused: { ...FAVORITE, xtream_id: ids.refused },
+            beside: { ...FAVORITE, xtream_id: ids.beside },
+            both: { ...FAVORITE, type: longType, xtream_id: 7 },
+        };
+        outbox.put('account', 'acc-1', { name: 'A', type: 'xtream' });
+        for (const name of ['refused', 'beside', 'both'] as const)
+            outbox.put('favorite', marks[name], values[name]);
+
+        expect(await sendBackupMarks(deps())).toEqual({
+            sent: 4,
+            skipped: 0,
+            left: false,
+            error: null,
+        });
+
+        const at = (name: keyof typeof marks): string =>
+            backupPath({ kind: 'favorite', key: marks[name] }) ?? '';
+        const account = `favorites/${accountSegment('acc-1')}`;
+        expect(at('refused')).toBe(
+            `${account}/movie/${hashedSegment(ids.refused)}`
+        );
+        expect(at('beside')).toBe(
+            `${account}/movie/${hashedSegment(ids.beside)}`
+        );
+        // A short id stays: hashed, it would only grow (66 bytes).
+        expect(at('both')).toBe(
+            `${account}/${hashedSegment(longType)}/${firebaseKey('7')}`
+        );
+        // Each read back whole, its own fields naming what was hashed.
+        for (const name of ['refused', 'beside', 'both'] as const)
+            expect(child(stored(at(name)), 'v')).toEqual(values[name]);
+        // The id first: a long type stays when hashing the id is enough.
+        const longId = 'z'.repeat(200);
+        expect(
+            backupPath({
+                kind: 'favorite',
+                key: key('acc-1', 'y'.repeat(300), longId),
+            })
+        ).toBe(`${account}/${'y'.repeat(300)}/${hashedSegment(longId)}`);
     });
 
     it('keeps the session renewed between two PATCHes, and gives it back', async () => {

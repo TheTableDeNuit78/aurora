@@ -12,6 +12,7 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
@@ -58,6 +59,7 @@ export class SerialDetailsMenuService {
     private readonly dataSource = inject(XTREAM_DATA_SOURCE, {
         optional: true,
     });
+    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly router = inject(Router);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translate = inject(TranslateService);
@@ -320,11 +322,11 @@ export class SerialDetailsMenuService {
                 playlistId,
                 'series'
             );
+            // Without SQLite (the phone), the history keys a series by its
+            // provider ID, as the write that put it there did.
             const contentId =
                 content?.id ??
-                ((await this.dataSource.supportsPortableHistory?.(playlistId))
-                    ? seriesId
-                    : null);
+                (this.runtime.supportsXtreamSqliteDataSource ? null : seriesId);
             if (!contentId || !current()) {
                 return;
             }

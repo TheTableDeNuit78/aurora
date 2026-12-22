@@ -45,7 +45,6 @@ class StubPortalInlinePlayerComponent {
     readonly playbackSessionKey = input.required<string>();
     readonly playback = input<ResolvedPortalPlayback | null>(null);
     readonly volume = input(1);
-    readonly playerOverride = input<unknown>(null);
     readonly overview = input<string | null>(null);
     readonly year = input<string | null>(null);
     readonly closed = output<void>();
@@ -218,14 +217,6 @@ describe('M3uVodDetailComponent', () => {
         });
 
         expect(inlinePlayerStub()?.volume()).toBe(0.35);
-    });
-
-    it('forces no engine on the player — it follows the cleaned settings, MPV and VLC are gone', async () => {
-        // 3R-LECTEURS-P18F-2-3: the host used to hand down the player read raw
-        // from storage, where a removed MPV could linger and render no engine.
-        await create({ channel: channel(), playback: playback() });
-
-        expect(inlinePlayerStub()?.playerOverride()).toBeNull();
     });
 
     it('keeps the playback payload identical when TMDB metadata lands', async () => {

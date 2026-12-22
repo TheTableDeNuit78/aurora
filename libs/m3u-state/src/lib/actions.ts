@@ -77,6 +77,8 @@ export const ChannelActions = createActionGroup({
     events: {
         'Set Channels Loading': props<{ loading: boolean }>(),
         'Set Channels': props<{ channels: Channel[] }>(),
+        /** Those of another playlist, dropped before this one's are read. */
+        'Clear Channels': emptyProps(),
         'Set Active Channel': props<{
             channel: Channel;
             startPlayback?: boolean;
@@ -100,7 +102,6 @@ export const EpgActions = createActionGroup({
         'Set Current Epg Program': props<{ program: EpgProgram }>(),
         'Reset Active Epg Program': emptyProps(),
         'Return To Live Playback': emptyProps(),
-        'Set Epg Available Flag': props<{ value: boolean }>(),
     },
 });
 

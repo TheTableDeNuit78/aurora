@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { showStalkerPortals } from './stalker-portals.helpers';
 
 /**
  * Le premier lancement au téléphone tenu debout (Hugo, 8 déc. 2026 à 01:41 :
@@ -73,11 +74,25 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
             expect(xtream.height).toBeGreaterThanOrEqual(44);
             expect(xtream.x).toBeGreaterThanOrEqual(16);
             expect(m3u.x + m3u.width).toBeLessThanOrEqual(374 + 1);
-            const stalker = await boite(page.getByTestId('welcome-stalker'));
-            expect(stalker.y).toBeGreaterThan(xtream.y + xtream.height - 1);
-            expect(stalker.height).toBeGreaterThanOrEqual(44);
+            // C546 D : « Portails Stalker » éteint par défaut, aucun portail :
+            // pas de lien Stalker (la maquette du téléphone n'en a pas).
+            await expect(page.getByTestId('welcome-stalker')).toHaveCount(0);
         });
     }
+
+    test('« Portails Stalker » allumé : son lien sous les genres, 44 px', async ({
+        page,
+    }) => {
+        await bienvenue(page);
+        await showStalkerPortals(page);
+
+        const lien = page.getByTestId('welcome-stalker');
+        await expect(lien).toBeVisible();
+        const xtream = await boite(page.getByTestId('welcome-kind-xtream'));
+        const stalker = await boite(lien);
+        expect(stalker.y).toBeGreaterThan(xtream.y + xtream.height - 1);
+        expect(stalker.height).toBeGreaterThanOrEqual(44);
+    });
 
     test('Xtream : les champs de 46 px l’un sous l’autre, « Se connecter » sur toute la carte', async ({
         page,

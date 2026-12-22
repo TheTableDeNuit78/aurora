@@ -37,10 +37,6 @@ describe('StalkerStore API compatibility smoke', () => {
                     useValue: {
                         addPortalFavorite: jest.fn(() => of(undefined)),
                         removeFromPortalFavorites: jest.fn(() => of(undefined)),
-                        addPortalRecentlyViewed: jest.fn(() => of(undefined)),
-                        removeFromPortalRecentlyViewed: jest.fn(() =>
-                            of(undefined)
-                        ),
                     },
                 },
                 {
@@ -122,9 +118,6 @@ describe('StalkerStore API compatibility smoke', () => {
         const expectedMethods: StalkerStoreMember[] = [
             'setSelectedContentType',
             'setSelectedCategory',
-            'setSelectedSerialId',
-            'setSelectedVodId',
-            'setSelectedItvId',
             'setPage',
             'setCurrentPlaylist',
             'setSelectedItem',
@@ -137,13 +130,10 @@ describe('StalkerStore API compatibility smoke', () => {
             'fetchVodSeriesEpisodes',
             'getSelectedCategory',
             'fetchLinkToPlay',
-            'getExpireDate',
             'addToFavorites',
             'removeFromFavorites',
             'fetchMovieFileId',
             'resolveVodPlayback',
-            'addToRecentlyViewed',
-            'removeFromRecentlyViewed',
             'fetchChannelEpg',
         ];
 

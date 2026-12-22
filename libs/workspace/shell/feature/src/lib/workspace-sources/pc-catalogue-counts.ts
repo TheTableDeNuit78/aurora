@@ -50,7 +50,9 @@ export interface PcCataloguePage {
  * PC itself, a plain web page) — found as `PwaXtreamDataSource` finds its
  * catalogs, so the same interceptor signs it.
  */
-export function pcCatalogueUrl(account: PlaylistMeta): string | null {
+export function pcCatalogueUrl(
+    account: Pick<PlaylistMeta, '_id' | 'serverUrl'>
+): string | null {
     if (!account.serverUrl) return null;
     try {
         const connection = sourceConnection();

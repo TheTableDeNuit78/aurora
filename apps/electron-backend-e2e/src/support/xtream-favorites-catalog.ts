@@ -206,9 +206,9 @@ export async function refreshFavoriteCatalog(
         () =>
             entry === 'sources'
                 ? refreshSource(page, title)
-                : // From inside the account: the palette's « Refresh
-                  // playlist », since R3 took the switcher (and its row
-                  // menu) out.
+                : // From inside the account: « Refresh » of the open
+                  // section's toolbar, since R3 took the switcher (and its
+                  // row menu) out and the palette left the app.
                   refreshOpenAccount(page),
         expectedEnd
     );

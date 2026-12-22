@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { chainesQuiJouent } from './live-channels-playing.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addXtreamPortal,
@@ -13,7 +12,7 @@ import {
  * Le cadenas du lecteur du Direct au téléphone (3R-TEL-LECTEUR-DIRECT-CADENAS-F5) :
  * celui des fiches (3R-TEL-LECTEUR-VERROU, `aurora-telephone-verrou.e2e.ts`),
  * dans le coin du grand lecteur du Direct (`lecteur.html`, vue « Direct »,
- * l. 711), à gauche du coin des commandes (ⓘ). Verrouillé : ni commandes ni
+ * l. 711), à gauche du coin des commandes. Verrouillé : ni commandes ni
  * ‹, la chaîne continue, un toucher montre le rond, le rond déverrouille ; le
  * « retour » d'Android ne fait que montrer le rond ; en plein écran, le
  * cadenas et sa couche y entrent. Le PC n'a pas de cadenas.
@@ -27,13 +26,6 @@ const LANGUE = 'iptvnator:preferred-language';
 const DEBOUT = { width: 390, height: 844 };
 const COUCHE = { width: 844, height: 390 };
 const PC = { width: 1280, height: 800 };
-
-/** Six secondes de H.264 + AAC (fixtures/README.md du faux serveur). */
-const SEGMENT = readFileSync(
-    join(__dirname, '../../xtream-mock-server/src/fixtures/live.mpegts')
-);
-const SEGMENT_SECONDES = 6;
-const CORS = { 'Access-Control-Allow-Origin': '*' };
 
 const lecteur = (page: Page) =>
     page.locator(
@@ -58,52 +50,6 @@ async function boite(locator: Locator) {
     const b = await locator.boundingBox();
     if (!b) throw new Error('élément sans boîte');
     return b;
-}
-
-/**
- * Les chaînes du faux serveur jouent (il les renvoie vers une adresse que
- * l'essai coupe : la carte d'erreur ôterait le cadenas) : un direct HLS dont
- * la fenêtre de trois segments glisse toutes les 6 s, comme
- * `hls-live-recovery.e2e.ts`.
- */
-async function chainesQuiJouent(page: Page): Promise<void> {
-    const debut = Date.now();
-    await page.route(
-        (url) =>
-            url.origin === MOCK_SERVER && url.pathname.startsWith('/live/'),
-        async (route) => {
-            const chemin = new URL(route.request().url()).pathname;
-            if (!chemin.endsWith('.m3u8')) {
-                return route.fulfill({
-                    contentType: 'video/mp2t',
-                    headers: CORS,
-                    body: SEGMENT,
-                });
-            }
-            const premier = Math.floor(
-                (Date.now() - debut) / 1000 / SEGMENT_SECONDES
-            );
-            const lignes = [
-                '#EXTM3U',
-                '#EXT-X-VERSION:3',
-                `#EXT-X-TARGETDURATION:${SEGMENT_SECONDES}`,
-                `#EXT-X-MEDIA-SEQUENCE:${premier}`,
-                `#EXT-X-DISCONTINUITY-SEQUENCE:${premier}`,
-            ];
-            for (let rang = premier; rang < premier + 3; rang++) {
-                lignes.push(
-                    '#EXT-X-DISCONTINUITY',
-                    `#EXTINF:${SEGMENT_SECONDES}.0,`,
-                    `${MOCK_SERVER}/live/cadenas/segment-${rang}.ts`
-                );
-            }
-            return route.fulfill({
-                contentType: 'application/vnd.apple.mpegurl',
-                headers: { ...CORS, 'Cache-Control': 'no-store' },
-                body: `${lignes.join('\n')}\n`,
-            });
-        }
-    );
 }
 
 /** Le compte, l'app en français, les chaînes du Direct. */
@@ -178,6 +124,7 @@ test.beforeEach(async ({ page, request }) => {
     );
     await page.route('https://**', (route) => route.abort());
     await configureMockProviderBackend(page);
+    // La carte d'erreur ôterait le cadenas : les chaînes jouent.
     await chainesQuiJouent(page);
     await page.goto('/');
     await interceptXtreamRequests(page);

@@ -30,6 +30,7 @@ import {
 } from './electron-test-fixtures';
 import {
     createFilmPortal,
+    FILM_SECONDS,
     makeTestFilm,
     type TestFilm,
 } from './xtream-film-subtitles.fixture';
@@ -699,6 +700,122 @@ test("@electron @xtream « show subtitles » on shows the film's track of the in
         await expect(
             choices.filter({ hasText: 'French' }).first()
         ).toHaveAttribute('aria-checked', 'false');
+    } finally {
+        try {
+            if (app) await closeElectronApp(app);
+        } finally {
+            await portal.close();
+        }
+    }
+});
+
+/** A subtitle file of one's own: « Fichier N » from second N to N + 1.5. */
+function subtitleFile(): string {
+    const time = (seconds: number) => {
+        const whole = Math.floor(seconds);
+        const ms = Math.round((seconds - whole) * 1000);
+        return `00:00:${String(whole).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+    };
+    const lines = ['WEBVTT', ''];
+    for (let n = 1; n < FILM_SECONDS - 1; n += 2) {
+        lines.push(`${time(n)} --> ${time(n + 1.5)}`, `Fichier ${n}`, '');
+    }
+    return lines.join('\n');
+}
+
+/** What the loaded file « mine.vtt » shows, at which second of the film. */
+function readFile(element: HTMLVideoElement): ShownLine | null {
+    const start = Number(
+        /[?&]start=([\d.]+)/.exec(element.currentSrc)?.[1] ?? NaN
+    );
+    const file = Array.from(element.textTracks).find(
+        (track) => track.label === 'mine.vtt'
+    );
+    if (!file) return null;
+    const texts = Array.from(file.activeCues ?? []).map(
+        (cue) => (cue as VTTCue).text
+    );
+    return {
+        filmSeconds: start + element.currentTime,
+        texts,
+        mode: file.mode,
+    };
+}
+
+/** « Fichier N » is on screen from second N to N + 1.5 of the film. */
+function fileFitsTheFilm(line: ShownLine | null): boolean {
+    if (!line || line.texts.length !== 1) return false;
+    const n = Number(/^Fichier (\d+)$/.exec(line.texts[0])?.[1] ?? NaN);
+    return n - 0.35 <= line.filmSeconds && line.filmSeconds <= n + 1.85;
+}
+
+test('@electron @xtream a subtitle file loaded on a relayed film follows its jumps (3R-SOUS-TITRES-FICHIER-FILM-RELAYE-DECALES-F5)', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(180_000);
+    await resetMockServers(request, ['xtream']);
+    const portal = await createFilmPortal(film);
+    let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+    try {
+        app = await launchElectronApp(dataDir, {
+            args: ['--autoplay-policy=no-user-gesture-required'],
+        });
+        const page = app.mainWindow;
+        const video = await playRelayedFilm(page, portal.origin);
+        await page.setViewportSize({ width: 1264, height: 681 });
+        const relayStart = () =>
+            video.evaluate((v: HTMLVideoElement) =>
+                Number(/[?&]start=([\d.]+)/.exec(v.currentSrc)?.[1])
+            );
+        const fileFits = () => video.evaluate(readFile).then(fileFitsTheFilm);
+
+        // ⚙ « Load subtitle file… », the real file picker answered.
+        await subtitleChoices(page, video);
+        const chooser = page.waitForEvent('filechooser');
+        await page.getByTestId('player-controls-load-subtitle').click();
+        await (
+            await chooser
+        ).setFiles({
+            name: 'mine.vtt',
+            mimeType: 'text/vtt',
+            buffer: Buffer.from(subtitleFile()),
+        });
+        await expect
+            .poll(() => video.evaluate(readFile).then((line) => line?.mode), {
+                timeout: 10_000,
+            })
+            .toBe('showing');
+        await page.getByTestId('player-settings-close').dispatchEvent('click');
+        await expect(
+            page.getByTestId('player-controls-settings-panel')
+        ).toBeHidden();
+
+        // Each jump restarts the relay on another second of the film; the
+        // element counts from there. The file's line on screen must be the
+        // one of the film's second — before the fix it was the one of the
+        // element's, as far off as the relay's start.
+        await video.hover();
+        for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) {
+            const from = (await video.evaluate(readFile))?.filmSeconds ?? 0;
+            await page.keyboard.press(key);
+            await expect
+                .poll(
+                    async () =>
+                        key === 'ArrowRight'
+                            ? (await relayStart()) > from + 3
+                            : (await relayStart()) < from - 3,
+                    { timeout: 10_000 }
+                )
+                .toBe(true);
+            const start = await relayStart();
+            await expect.poll(fileFits, { timeout: 20_000 }).toBe(true);
+            console.log(
+                `${key} from ${from}: start ${start}, ${JSON.stringify(
+                    await video.evaluate(readFile)
+                )}`
+            );
+        }
     } finally {
         try {
             if (app) await closeElectronApp(app);

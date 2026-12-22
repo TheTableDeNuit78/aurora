@@ -1,7 +1,5 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { SettingsStore } from '@iptvnator/services';
-import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import {
     SERIES_MENU_ACTION,
     type SeasonContainerComponent,
@@ -23,14 +21,7 @@ describe('StalkerSeriesMenuService', () => {
         playbackActive.set(false);
         startPending.set(false);
         TestBed.configureTestingModule({
-            providers: [
-                StalkerSeriesMenuService,
-                // A VLC choice still stored must not matter (nothing reads it).
-                {
-                    provide: SettingsStore,
-                    useValue: { player: signal(VideoPlayer.VLC) },
-                },
-            ],
+            providers: [StalkerSeriesMenuService],
         });
         service = TestBed.inject(StalkerSeriesMenuService);
         service.bind({

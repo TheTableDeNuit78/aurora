@@ -145,6 +145,16 @@ describe('Direct’s player on a phone: its sheet', () => {
         ).toContain('display: none');
     });
 
+    it('hides the error card in the mini, which says it in one line; big, the card stays (3R-TEL-MINI-ERREUR-DEBORDE-F5)', () => {
+        expect(
+            declarations(sheet.both, `${MINI} app-playback-diagnostic-panel`)
+        ).toContain('display: none');
+        expect(sheet.both).not.toMatch(
+            /:not\(\.live-player-phone--mini\)[^{}]*app-playback-diagnostic-panel/
+        );
+        expect(sheet.outside).not.toContain('app-playback-diagnostic-panel');
+    });
+
     it('puts ‹ and the corner, then the name, then the extra line upright; ‹ · the name · the corner turned', () => {
         const upright = declarations(sheet.upright, '.live-player-phone__top');
         expect(upright).toContain(
@@ -158,7 +168,7 @@ describe('Direct’s player on a phone: its sheet', () => {
         expect(turned).toContain(
             'grid-template-columns: auto minmax(0, 1fr) auto'
         );
-        // The corner's own margin clears the controls' ⓘ, as the fiches'.
+        // The corner's own margin clears the controls' own, as the fiches'.
         expect(turned).not.toContain('padding-right');
         expect(
             declarations(
@@ -455,6 +465,51 @@ describe('Direct’s player on a phone: big, then the mini', () => {
         expect(element.classList).not.toContain('live-player-phone--mini');
         expect(element.parentElement?.classList).not.toContain('mini-parking');
         expect(byTestId('live-player-phone-back')).not.toBeNull();
+        await historySettled();
+    });
+
+    it('in the mini, a channel that failed: one short line, no pause; big again, the card (3R-TEL-MINI-ERREUR-DEBORDE-F5)', async () => {
+        mount(true);
+        const card = document.createElement('app-playback-diagnostic-panel');
+        player().querySelector('.picture')?.appendChild(card);
+        await Promise.resolve();
+        fixture.detectChanges();
+        byTestId('live-player-phone-back')?.click();
+        fixture.detectChanges();
+
+        expect(service.state()).toBe('mini');
+        expect(byTestId('mini-failure')?.textContent).toContain(
+            'PLAYBACK_DIAGNOSTICS.MINI_FAILURE'
+        );
+        expect(byTestId('mini-live')).not.toBeNull();
+        // The card stays in the player, for « en grand » (the sheet hides it).
+        expect(player().querySelector('app-playback-diagnostic-panel')).toBe(
+            card
+        );
+        const mini = player().querySelector<HTMLElement>(
+            'app-inline-player-mini'
+        );
+        for (const type of ['pointerdown', 'pointerup']) {
+            const event = new MouseEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                clientX: 200,
+                clientY: 760,
+            });
+            Object.defineProperty(event, 'pointerId', { value: 1 });
+            mini?.dispatchEvent(event);
+        }
+        fixture.detectChanges();
+        expect(byTestId('mini-expand')).not.toBeNull();
+        expect(byTestId('mini-close')).not.toBeNull();
+        expect(byTestId('mini-toggle')).toBeNull();
+
+        // The channel plays again: the line goes, pause comes back.
+        card.remove();
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(byTestId('mini-failure')).toBeNull();
+        expect(byTestId('mini-toggle')).not.toBeNull();
         await historySettled();
     });
 

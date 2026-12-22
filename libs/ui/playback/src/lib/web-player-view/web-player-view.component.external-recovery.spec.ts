@@ -1,5 +1,4 @@
 import { ClipboardModule } from '@angular/cdk/clipboard';
-import { signal } from '@angular/core';
 import {
     ComponentFixture,
     DeferBlockBehavior,
@@ -12,19 +11,12 @@ import { By } from '@angular/platform-browser';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-    PORTAL_EXTERNAL_PLAYBACK,
-    type PortalExternalPlayback,
-} from '@iptvnator/portal/shared/util';
-import {
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import {
-    type ExternalPlayerSession,
-    VideoPlayer,
-} from '@iptvnator/shared/interfaces';
+import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { VodSourceRowComponent } from '@iptvnator/ui/components';
 import { of } from 'rxjs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
@@ -35,15 +27,10 @@ import {
     StubHtmlVideoPlayerComponent,
 } from './web-player-view.spec-stubs';
 
-describe('WebPlayerViewComponent recovery panel with managed external players available (HTML5 only)', () => {
+describe('WebPlayerViewComponent recovery panel, HTML5 only', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     let component: WebPlayerViewComponentInstance;
-    let activeSession: ReturnType<typeof signal<ExternalPlayerSession | null>>;
-    let closeSession: jest.Mock<
-        Promise<void>,
-        Parameters<PortalExternalPlayback['closeSession']>
-    >;
 
     beforeAll(async () => {
         ({ WebPlayerViewComponent } =
@@ -51,11 +38,6 @@ describe('WebPlayerViewComponent recovery panel with managed external players av
     });
 
     beforeEach(async () => {
-        activeSession = signal<ExternalPlayerSession | null>(null);
-        closeSession = jest.fn<
-            Promise<void>,
-            Parameters<PortalExternalPlayback['closeSession']>
-        >(async () => undefined);
         await TestBed.configureTestingModule({
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
@@ -84,15 +66,6 @@ describe('WebPlayerViewComponent recovery panel with managed external players av
                     useValue: {
                         showCaptions: () => false,
                         webPlayerSharedControls: () => false,
-                    },
-                },
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: {
-                        activeSession,
-                        visibleSession: activeSession,
-                        dismissActiveSession: jest.fn(),
-                        closeSession,
                     },
                 },
             ],

@@ -7,14 +7,19 @@ import {
     type Playlist,
 } from '@iptvnator/shared/interfaces';
 import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
+import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     SourceSyncService,
     disconnectBrowserSourceConnection,
     saveBrowserSourceConnection,
 } from '@iptvnator/services/source-sync';
 import * as actualPairing from '../../qr-pairing';
+import {
+    answerSourceServer,
+    checkSourceServer,
+} from '../services/test-stubs/source-server-fetch.stub';
 
-const readLocalSourcesForImport = jest.fn();
+const readLocalSourcesForImport = jest.fn<Promise<Playlist[]>, []>();
 const requestSourceServer = jest.fn();
 // C278 a: the three syncs a typed code turns on, faked for each case; the
 // mark is read and cleared by the real `enableSyncAfterQr`.
@@ -28,12 +33,67 @@ const { SettingsServerSectionComponent } =
     await import('./settings-server-section.component');
 const { QR_SYNC_PENDING_KEY } = actualPairing;
 
+/** The phone's own `iptvnator` database, where its old sources stay. */
+function ownDatabase(): IDBFactory {
+    const open = () => {
+        const request = {} as Record<string, unknown> & {
+            onsuccess(): void;
+        };
+        void readLocalSourcesForImport().then((playlists) => {
+            request['result'] = {
+                objectStoreNames: { contains: () => true },
+                close: () => undefined,
+                transaction: () => ({
+                    objectStore: () => ({
+                        getAll: () => {
+                            const read = {
+                                result: playlists,
+                                onsuccess: () => undefined,
+                            };
+                            queueMicrotask(() => read.onsuccess());
+                            return read;
+                        },
+                    }),
+                }),
+            };
+            request.onsuccess();
+        });
+        return request;
+    };
+    return { open } as unknown as IDBFactory;
+}
+
+/** The PC's server, answering as a browser connection expects. */
+function serverAnswers(instanceId = 'nas', sourcesStatus = 200): jest.Mock {
+    const asked = jest.fn(async (url: string) => {
+        const instance = url.endsWith('/v1/instance');
+        const status = instance ? 200 : sourcesStatus;
+        return {
+            ok: status === 200,
+            status,
+            json: async () =>
+                instance
+                    ? {
+                          service: 'iptvnator',
+                          apiVersion: 1,
+                          storage: 'server',
+                          instanceId,
+                          capabilities: [SOURCE_SYNC_CAPABILITY],
+                      }
+                    : [],
+        };
+    });
+    globalThis.fetch = asked as unknown as typeof fetch;
+    return asked;
+}
+
 describe('source server settings', () => {
     let fixture: ComponentFixture<
         InstanceType<typeof SettingsServerSectionComponent>
     >;
     const originalElectron = window.electron;
     const originalFetch = globalThis.fetch;
+    const originalIndexedDb = globalThis.indexedDB;
     const activeConnection = {
         apiUrl: 'https://nas.test/api',
         instanceId: 'nas',
@@ -64,10 +124,17 @@ describe('source server settings', () => {
         sync.refresh.mockResolvedValue(undefined);
         (readLocalSourcesForImport as jest.Mock).mockResolvedValue([local]);
         (requestSourceServer as jest.Mock).mockResolvedValue({ status: 201 });
-        window.electron = {
-            sourceSyncLocalSources: readLocalSourcesForImport,
-            sourceSyncRequest: requestSourceServer,
-        } as unknown as typeof window.electron;
+        syncLoaders.mockReturnValue([]);
+        // The phone: the page the PC serves, linked to it.
+        window.electron = undefined as unknown as typeof window.electron;
+        globalThis.indexedDB = ownDatabase();
+        localStorage.setItem(
+            'iptvnator:source-server',
+            JSON.stringify(activeConnection)
+        );
+        await prepareSourceConnection();
+        checkSourceServer(activeConnection.instanceId);
+        answerSourceServer(requestSourceServer);
         await TestBed.configureTestingModule({
             imports: [
                 SettingsServerSectionComponent,
@@ -78,10 +145,14 @@ describe('source server settings', () => {
         fixture = TestBed.createComponent(SettingsServerSectionComponent);
         fixture.detectChanges();
     });
-    afterEach(() => {
+    afterEach(async () => {
         window.electron = originalElectron;
         globalThis.fetch = originalFetch;
+        globalThis.indexedDB = originalIndexedDb;
         TestBed.resetTestingModule();
+        localStorage.clear();
+        sessionStorage.clear();
+        await prepareSourceConnection();
     });
 
     function createDisconnectedSettings() {
@@ -121,6 +192,11 @@ describe('source server settings', () => {
 
         it('is « Serveur » on the PC, left to the page’s head on a phone held upright', () => {
             expect(title(fixture.nativeElement)).toBe('SOURCE_SYNC.TITLE');
+            // C531 A (Hugo #2347: « sup »): no « À propos » beside it.
+            expect(
+                fixture.nativeElement.querySelector('.server-page-header')
+                    .children.length
+            ).toBe(1);
 
             Object.defineProperty(globalThis, 'matchMedia', {
                 configurable: true,
@@ -141,16 +217,58 @@ describe('source server settings', () => {
             phone.detectChanges();
 
             expect(title(phone.nativeElement)).toBeUndefined();
-            // Its « À propos » stays in its header.
+            // Nothing left in its header (its « À propos » gone, C531 A):
+            // no empty header above the page's first group.
             expect(
-                phone.nativeElement.querySelector('.server-page-header button')
-                    ?.textContent
-            ).toContain('SOURCE_SYNC.ABOUT_TITLE');
+                phone.nativeElement.querySelector('.server-page-header')
+            ).toBeNull();
             phone.destroy();
         });
     });
 
-    it('shows connection status and editable API address in both runtimes', () => {
+    // C572 A (Hugo, 18 Dec 2026 at 13:47): the PC shares its library, it
+    // never joins another server.
+    it('asks for an address and a code on the phone, never on the PC', async () => {
+        const form = (host: HTMLElement) =>
+            ['url', 'token', 'connect'].filter((id) =>
+                host.querySelector(`[data-test-id="source-server-${id}"]`)
+            );
+        expect(form(fixture.nativeElement)).toEqual([
+            'url',
+            'token',
+            'connect',
+        ]);
+        expect(
+            fixture.nativeElement.querySelector('app-settings-hosted-server')
+        ).toBeNull();
+
+        sync.connection = null;
+        sync.state.set('local');
+        window.electron = {
+            hostedServerControl: jest.fn().mockResolvedValue({
+                state: 'running',
+                localUrl: 'http://127.0.0.1:4334',
+            }),
+            hostedServerAccessCode: jest.fn().mockResolvedValue('123456'),
+        } as unknown as typeof window.electron;
+        const pc = TestBed.createComponent(SettingsServerSectionComponent);
+        pc.detectChanges();
+        await pc.whenStable();
+        pc.detectChanges();
+
+        expect(
+            pc.nativeElement.querySelector('app-settings-hosted-server')
+        ).not.toBeNull();
+        expect(form(pc.nativeElement)).toEqual([]);
+        expect(
+            pc.nativeElement.querySelector(
+                '[data-test-id="hosted-server-connect"]'
+            )
+        ).toBeNull();
+        pc.destroy();
+    });
+
+    it('shows connection status and editable API address', () => {
         expect(
             fixture.nativeElement.querySelector(
                 '[data-test-id="source-server-state"]'
@@ -271,17 +389,23 @@ describe('source server settings', () => {
             else Reflect.deleteProperty(crypto, 'randomUUID');
         }
     });
-    it('keeps a failed import available for an idempotent retry', async () => {
-        (requestSourceServer as jest.Mock).mockResolvedValueOnce({
-            status: 503,
-        });
-        const component = fixture.componentInstance;
-        await component.previewImport();
-        await component.importSources();
-        expect(component.preview()).toEqual([local]);
-        expect(component.message()).toBe('SOURCE_SYNC.IMPORT_FAILED');
-        expect(sync.refresh).not.toHaveBeenCalled();
-    });
+    it.each([
+        [503, 'SOURCE_SYNC.OFFLINE'],
+        [413, 'SOURCE_SYNC.IMPORT_FAILED'],
+    ])(
+        'keeps an import failed by %s available for an idempotent retry',
+        async (status, message) => {
+            (requestSourceServer as jest.Mock).mockResolvedValueOnce({
+                status,
+            });
+            const component = fixture.componentInstance;
+            await component.previewImport();
+            await component.importSources();
+            expect(component.preview()).toEqual([local]);
+            expect(component.message()).toBe(message);
+            expect(sync.refresh).not.toHaveBeenCalled();
+        }
+    );
 
     it('disables the import action when the NAS cannot accept writes', () => {
         sync.state.set('offline');
@@ -293,64 +417,45 @@ describe('source server settings', () => {
         ).toBe(true);
     });
 
-    it('normalizes the NAS app URL and delegates native connection before clearing the token', async () => {
-        const configure = jest.fn().mockResolvedValue({});
-        window.electron = {
-            sourceSyncConfigure: configure,
-        } as unknown as typeof window.electron;
-        const component = fixture.componentInstance;
-        component.urlControl.setValue('https://nas.test/iptvnator');
-        component.token = 'new-token';
-        await component.connect();
-        expect(configure).toHaveBeenCalledWith(
-            'https://nas.test/iptvnator/api',
-            'new-token',
-            true,
-            undefined
-        );
-        expect(component.token).toBe('');
-        expect(component.busy()).toBe(false);
-    });
+    // The address of the app gains /api; the one in use is asked as it is.
+    it.each([
+        ['https://nas.test/iptvnator', 'https://nas.test/iptvnator/api'],
+        ['https://nas.test/backend', 'https://nas.test/backend', true],
+        ['http://127.0.0.1:3347', 'http://127.0.0.1:3347', true],
+    ])(
+        'asks the server typed as %s at %s, and clears the code',
+        async (typed, asked, current = false) => {
+            const original = activeConnection.apiUrl;
+            const fetched = serverAnswers();
+            const component = fixture.componentInstance;
+            component.reloadPage = jest.fn();
+            try {
+                if (current) activeConnection.apiUrl = typed;
+                component.urlControl.setValue(typed);
+                component.token = 'new-token';
+                await component.connect();
+            } finally {
+                activeConnection.apiUrl = original;
+            }
+            expect(fetched.mock.calls.map(([url]) => url)).toEqual([
+                `${asked}/v1/instance`,
+                `${asked}/v1/sources`,
+            ]);
+            expect(component.message()).toBe('');
+            expect(component.token).toBe('');
+            expect(component.busy()).toBe(false);
+        }
+    );
 
-    it('connects to the built-in server with its code and clears the field afterwards', async () => {
-        const configure = jest.fn().mockResolvedValue({});
-        const code = jest
-            .fn()
-            .mockResolvedValueOnce('synthetic-code')
-            .mockRejectedValueOnce(new Error('synthetic bridge error'));
-        window.electron = {
-            sourceSyncConfigure: configure,
-            hostedServerAccessCode: code,
-        } as unknown as typeof window.electron;
-        const component = fixture.componentInstance;
-        const origin = 'http://127.0.0.1:4334';
-
-        await component.connectHosted(origin);
-        expect(configure).toHaveBeenCalledWith(
-            origin + '/api',
-            'synthetic-code',
-            true,
-            undefined
-        );
-        expect(component.token).toBe('');
-        await component.connectHosted(origin);
-        expect(configure).toHaveBeenCalledTimes(1);
-        expect(component.message()).toBe('HOSTED_SERVER.CODE_FAILED');
-        expect(component.token).toBe('');
-    });
-
-    it('shows rejected credentials without leaking raw errors or confirming connection', async () => {
-        const configure = jest
-            .fn()
-            .mockRejectedValue(new Error('SOURCE_SYNC.LOCKED'));
-        window.electron = {
-            sourceSyncConfigure: configure,
-        } as unknown as typeof window.electron;
+    it('shows a refused code without leaking raw errors or confirming connection', async () => {
+        const fetched = serverAnswers('nas', 401);
         const component = fixture.componentInstance;
         component.token = 'bad-token';
         await component.connect();
+        expect(fetched).toHaveBeenCalledTimes(2);
         expect(component.message()).toBe('SOURCE_SYNC.LOCKED');
         expect(component.token).toBe('bad-token');
+        expect(sync.refresh).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -359,47 +464,36 @@ describe('source server settings', () => {
         'https://user:secret@nas.test',
         'https://nas.test?token=secret',
         'https://nas.test/#settings',
-    ])(
-        'rejects invalid address %s before contacting either runtime',
-        async (url) => {
-            const configure = jest.fn();
-            window.electron = {
-                sourceSyncConfigure: configure,
-            } as unknown as typeof window.electron;
-            globalThis.fetch = jest.fn();
-            const component = fixture.componentInstance;
-            component.urlControl.setValue(url);
-            component.token = 'keep-token';
-            await component.connect();
-            fixture.detectChanges();
-            expect(configure).not.toHaveBeenCalled();
-            expect(globalThis.fetch).not.toHaveBeenCalled();
-            expect(component.urlControl.touched).toBe(true);
-            expect(component.urlControl.invalid).toBe(true);
-            expect(component.token).toBe('keep-token');
-            expect(
-                fixture.nativeElement.querySelector('mat-error').textContent
-            ).toContain('SOURCE_SYNC.URL_INVALID');
-        }
-    );
+    ])('rejects invalid address %s before contacting it', async (url) => {
+        globalThis.fetch = jest.fn();
+        const component = fixture.componentInstance;
+        component.urlControl.setValue(url);
+        component.token = 'keep-token';
+        await component.connect();
+        fixture.detectChanges();
+        expect(globalThis.fetch).not.toHaveBeenCalled();
+        expect(component.urlControl.touched).toBe(true);
+        expect(component.urlControl.invalid).toBe(true);
+        expect(component.token).toBe('keep-token');
+        expect(
+            fixture.nativeElement.querySelector('mat-error').textContent
+        ).toContain('SOURCE_SYNC.URL_INVALID');
+    });
 
     it('announces a pending connection, prevents duplicate attempts and keeps input after network failure', async () => {
         let reject!: (error: Error) => void;
-        const configure = jest.fn().mockImplementation(
+        globalThis.fetch = jest.fn().mockImplementation(
             () =>
                 new Promise((_resolve, fail) => {
                     reject = fail;
                 })
         );
-        window.electron = {
-            sourceSyncConfigure: configure,
-        } as unknown as typeof window.electron;
         const component = fixture.componentInstance;
         component.token = 'keep-token';
         const pending = component.connect();
         await component.connect();
         fixture.detectChanges();
-        expect(configure).toHaveBeenCalledTimes(1);
+        expect(globalThis.fetch).toHaveBeenCalledTimes(1);
         expect(
             fixture.nativeElement.querySelector(
                 '[data-test-id="source-server-connect"]'
@@ -415,7 +509,7 @@ describe('source server settings', () => {
                 '[data-test-id="source-server-url"]'
             ).readOnly
         ).toBe(true);
-        reject(new Error('SOURCE_SYNC.OFFLINE'));
+        reject(new TypeError('Failed to fetch'));
         await pending;
         fixture.detectChanges();
         expect(component.message()).toBe('SOURCE_SYNC.CONNECTION_FAILED');
@@ -428,20 +522,28 @@ describe('source server settings', () => {
         ).toBe(false);
     });
 
-    it('links directly to client setup instructions', () => {
-        expect(
-            fixture.nativeElement.querySelector(
-                '[data-test-id="source-server-help"]'
-            ).href
-        ).toBe(
-            'https://github.com/4gray/iptvnator/blob/master/docker/README.md#connect-your-clients'
-        );
-    });
+    // C531 A (Hugo #2347, 16 Dec 2026: « À propos de la synchronisation par
+    // serveur : sup »): its box and the two links that led to IPTVnator's
+    // GitHub (its docker README) are gone; the page links nowhere outside.
+    it.each([
+        ['connected', true],
+        ['disconnected', false],
+    ])(
+        'links nowhere outside the app, nor opens IPTVnator’s « À propos » (%s)',
+        (_label, connected) => {
+            const page = connected ? fixture : createDisconnectedSettings();
+            const host: HTMLElement = page.nativeElement;
+            expect(host.querySelector('.server-header h2')).not.toBeNull();
+            expect(host.querySelectorAll('a').length).toBe(0);
+            expect(host.querySelector('[aria-haspopup="dialog"]')).toBeNull();
+            expect(host.textContent).not.toContain('ABOUT');
+            expect(host.textContent).not.toContain('GUIDE');
+        }
+    );
 
     it.each([401, 403])(
         'identifies an access challenge during discovery (%s)',
         async (status) => {
-            window.electron = {} as typeof window.electron;
             globalThis.fetch = jest
                 .fn()
                 .mockResolvedValue({ ok: false, status });
@@ -455,7 +557,6 @@ describe('source server settings', () => {
     );
 
     it('identifies an incompatible response without exposing its body', async () => {
-        window.electron = {} as typeof window.electron;
         fixture.componentInstance.urlControl.setValue('https://other-nas.test');
         globalThis.fetch = jest.fn().mockResolvedValue({
             ok: true,
@@ -468,92 +569,21 @@ describe('source server settings', () => {
         );
     });
 
-    it.each(['https://nas.test/backend', 'http://127.0.0.1:3347'])(
-        'preserves the selected API base %s when updating credentials',
-        async (apiUrl) => {
-            const configure = jest.fn().mockResolvedValue({});
-            window.electron = {
-                sourceSyncConfigure: configure,
-            } as unknown as typeof window.electron;
-            const original = activeConnection.apiUrl;
-            try {
-                activeConnection.apiUrl = apiUrl;
-                fixture.componentInstance.urlControl.setValue(apiUrl);
-                fixture.componentInstance.token = 'renewed-token';
-                await fixture.componentInstance.connect();
-                expect(configure).toHaveBeenCalledWith(
-                    apiUrl,
-                    'renewed-token',
-                    false,
-                    undefined
-                );
-            } finally {
-                activeConnection.apiUrl = original;
-            }
-        }
-    );
-
-    it.each(['native', 'browser'])(
-        'refreshes an unchanged %s connection without replacing its token or reloading',
-        async (runtime) => {
-            const configure = jest.fn();
-            window.electron = (
-                runtime === 'native' ? { sourceSyncConfigure: configure } : {}
-            ) as typeof window.electron;
-            globalThis.fetch = jest.fn();
-            fixture.componentInstance.urlControl.setValue('https://nas.test');
-            await fixture.componentInstance.connect();
-            expect(sync.refresh).toHaveBeenCalledTimes(1);
-            expect(configure).not.toHaveBeenCalled();
-            expect(globalThis.fetch).not.toHaveBeenCalled();
-            fixture.detectChanges();
-            expect(
-                fixture.nativeElement.querySelector(
-                    '[data-test-id="source-server-connect"]'
-                ).disabled
-            ).toBe(true);
-        }
-    );
-
-    it('returns to the retained native profile when disconnected', async () => {
-        const disconnect = jest.fn().mockResolvedValue(undefined);
-        window.electron = {
-            sourceSyncDisconnect: disconnect,
-        } as unknown as typeof window.electron;
-        await fixture.componentInstance.disconnect();
-        expect(disconnect).toHaveBeenCalledTimes(1);
-        expect(requestSourceServer).not.toHaveBeenCalled();
-    });
-
-    it('shows a saved native connection without a token field value and reconnects to its instance', async () => {
-        const configure = jest.fn().mockResolvedValue(undefined);
-        window.electron = {
-            sourceSyncConfigure: configure,
-            sourceSyncSavedConnection: () => ({
-                ...activeConnection,
-                hasToken: true,
-            }),
-        } as unknown as typeof window.electron;
-        const disconnected = createDisconnectedSettings();
-        const component = disconnected.componentInstance;
-
-        expect(component.token).toBe('');
-        expect(component.urlControl.value).toBe(activeConnection.apiUrl);
-        expect(disconnected.nativeElement.textContent).toContain(
-            'SOURCE_SYNC.RECONNECT'
-        );
-        await component.connect();
-
-        expect(configure).toHaveBeenCalledWith(
-            activeConnection.apiUrl,
-            '',
-            true,
-            activeConnection.instanceId
-        );
+    it('refreshes an unchanged connection without replacing its token or reloading', async () => {
+        globalThis.fetch = jest.fn();
+        fixture.componentInstance.urlControl.setValue('https://nas.test');
+        await fixture.componentInstance.connect();
+        expect(sync.refresh).toHaveBeenCalledTimes(1);
+        expect(globalThis.fetch).not.toHaveBeenCalled();
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-test-id="source-server-connect"]'
+            ).disabled
+        ).toBe(true);
     });
 
     it('clears the forgotten browser selection and restores focus to the address', async () => {
-        window.electron = {} as typeof window.electron;
         saveBrowserSourceConnection(activeConnection, 'synthetic-token');
         disconnectBrowserSourceConnection();
         const disconnected = createDisconnectedSettings();
@@ -564,7 +594,7 @@ describe('source server settings', () => {
         );
         if (!input) throw new Error('Expected a server address input');
 
-        await component.forgetServer(input);
+        component.forgetServer(input);
         disconnected.detectChanges();
 
         expect(component.urlControl.value).toBe('');
@@ -572,31 +602,30 @@ describe('source server settings', () => {
         expect(document.activeElement).toBe(input);
     });
 
-    it('keeps edited settings while forgetting the previous native server', async () => {
-        const forget = jest
-            .fn()
-            .mockRejectedValueOnce(new Error('Storage unavailable'))
-            .mockResolvedValueOnce(undefined);
-        window.electron = {
-            sourceSyncConfigure: jest.fn(),
-            sourceSyncSavedConnection: () => ({
-                ...activeConnection,
-                hasToken: true,
-            }),
-            sourceSyncForget: forget,
-        } as unknown as typeof window.electron;
+    it('keeps edited settings while forgetting the previous server', () => {
+        saveBrowserSourceConnection(activeConnection, 'synthetic-token');
+        disconnectBrowserSourceConnection();
         const { componentInstance: component } = createDisconnectedSettings();
         component.urlControl.setValue('https://other.test/api');
         component.token = 'new-token';
         const input = document.createElement('input');
 
-        await component.forgetServer(input);
+        const refused = jest
+            .spyOn(Storage.prototype, 'setItem')
+            .mockImplementation(() => {
+                throw new Error('Storage unavailable');
+            });
+        try {
+            component.forgetServer(input);
+        } finally {
+            refused.mockRestore();
+        }
         expect(component.savedConnection()?.apiUrl).toBe(
             activeConnection.apiUrl
         );
         expect(component.message()).toBe('SOURCE_SYNC.REQUEST_FAILED');
 
-        await component.forgetServer(input);
+        component.forgetServer(input);
         expect(component.savedConnection()).toBeNull();
         expect(component.urlControl.value).toBe('https://other.test/api');
         expect(component.token).toBe('new-token');
@@ -618,24 +647,6 @@ describe('source server settings', () => {
             };
         }
 
-        /** The PC's server, answering as a browser connection expects. */
-        function serverAnswers(instanceId = activeConnection.instanceId) {
-            globalThis.fetch = jest.fn(async (url: string) => ({
-                ok: true,
-                status: 200,
-                json: async () =>
-                    url.endsWith('/v1/instance')
-                        ? {
-                              service: 'iptvnator',
-                              apiVersion: 1,
-                              storage: 'server',
-                              instanceId,
-                              capabilities: [SOURCE_SYNC_CAPABILITY],
-                          }
-                        : [],
-            })) as unknown as typeof fetch;
-        }
-
         /** Stubs the reload, and keeps the mark as it was at that moment. */
         function watchReload(component: Settings): (string | null)[] {
             const marks: (string | null)[] = [];
@@ -648,7 +659,6 @@ describe('source server settings', () => {
         beforeEach(() => {
             localStorage.clear();
             sessionStorage.clear();
-            window.electron = {} as typeof window.electron;
             runtimes = [fakeRuntime(), fakeRuntime(), fakeRuntime()];
             syncLoaders.mockReturnValue(
                 runtimes.map((runtime) => () => Promise.resolve(runtime))
@@ -721,17 +731,30 @@ describe('source server settings', () => {
         it('leaves the syncs as they are on a reconnection with the saved code', async () => {
             saveBrowserSourceConnection(activeConnection, 'synthetic-token');
             disconnectBrowserSourceConnection();
-            serverAnswers();
-            const { componentInstance: component } =
-                createDisconnectedSettings();
+            const fetched = serverAnswers();
+            const disconnected = createDisconnectedSettings();
+            const component = disconnected.componentInstance;
             const marks = watchReload(component);
             expect(component.isSavedServer()).toBe(true);
             expect(component.token).toBe('');
+            expect(component.urlControl.value).toBe(activeConnection.apiUrl);
+            expect(disconnected.nativeElement.textContent).toContain(
+                'SOURCE_SYNC.RECONNECT'
+            );
 
             await component.connect();
 
             expect(component.message()).toBe('');
             expect(marks).toEqual([null]);
+            expect(fetched).toHaveBeenLastCalledWith(
+                `${activeConnection.apiUrl}/v1/sources`,
+                expect.objectContaining({
+                    headers: {
+                        Authorization: 'Bearer synthetic-token',
+                        'X-IPTVnator-Instance-Id': activeConnection.instanceId,
+                    },
+                })
+            );
             expect(enableSyncAfterQr).not.toHaveBeenCalled();
             for (const runtime of runtimes)
                 expect(runtime.setEnabled).not.toHaveBeenCalled();
@@ -754,27 +777,6 @@ describe('source server settings', () => {
                 expect(component.token).toBe('123456');
                 expect(marks).toEqual([]);
                 expect(localStorage.getItem(QR_SYNC_PENDING_KEY)).toBeNull();
-                expect(enableSyncAfterQr).not.toHaveBeenCalled();
-            }
-        );
-
-        it.each(['https://pc.test', 'https://nas.test/api'])(
-            'leaves no mark on the PC itself joining %s',
-            async (url) => {
-                const configure = jest.fn().mockResolvedValue({});
-                window.electron = {
-                    sourceSyncConfigure: configure,
-                } as unknown as typeof window.electron;
-                const component = fixture.componentInstance;
-                component.urlControl.setValue(url);
-                component.token = '123456';
-
-                await component.connect();
-
-                expect(configure).toHaveBeenCalledTimes(1);
-                expect(component.message()).toBe('');
-                expect(localStorage.getItem(QR_SYNC_PENDING_KEY)).toBeNull();
-                expect(syncLoaders).not.toHaveBeenCalled();
                 expect(enableSyncAfterQr).not.toHaveBeenCalled();
             }
         );

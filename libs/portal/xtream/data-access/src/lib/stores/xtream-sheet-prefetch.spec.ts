@@ -7,6 +7,7 @@ import {
 } from '@iptvnator/services';
 import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+import { HOST_UNREACHABLE_MESSAGE } from '@iptvnator/shared/interfaces/host-unreachable';
 import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
 import { XtreamApiService } from '../services/xtream-api.service';
 import { resolveXtreamVodDetailsSelection } from './xtream-details-request';
@@ -393,6 +394,166 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
         expect(sheet.drawn).toEqual([film('42')]);
         expect(api.getVodInfo).toHaveBeenCalledTimes(1);
         expect(sheet.options.request).not.toHaveBeenCalled();
+    });
+
+    // 3R-FICHE-FOURNISSEUR-FIGE-60-S-F5 (Hugo, 19 Dec 2026 at 21:35: « ton
+    // point 3 go »): a provider that lets the connection in and never answers.
+    // The sheet asked ahead ran out of its 30 s, its failure was dropped, and
+    // the opening that waited for it asked for 30 s more in grey.
+    describe.each([
+        ['vod', 'getVodInfo'],
+        ['series', 'getSeriesInfo'],
+    ] as const)('a %s asked ahead that fails', (kind, ask) => {
+        const silent = new Error('timeout of 30000ms exceeded');
+        const failAfter = (api: object, ms: number, error: Error) =>
+            (api as Record<string, jest.Mock>)[ask].mockImplementationOnce(
+                () =>
+                    new Promise((_done, fail) =>
+                        setTimeout(() => fail(error), ms)
+                    )
+            );
+        const openWhileAsked = async (ms: number, error: Error) => {
+            const { prefetch, kept, api } = setUp();
+            // The film sheet's code here already: nothing but the timers waits.
+            await kept.loadVodHelpers();
+            const key = xtreamDetailsAnswerKey(kind, 'p', '42');
+            await kept.restore('p');
+            jest.useFakeTimers();
+            failAfter(api, ms, error);
+            prefetch.prefetch({ kind, id: 42 }, true);
+            await jest.advanceTimersByTimeAsync(100);
+            expect(api[ask]).toHaveBeenCalledTimes(1);
+            const open = () => {
+                const sheet = opening<unknown>(key, () => api[ask](null, '42'));
+                void requestXtreamDetails(kept.answers, sheet.options);
+                return sheet;
+            };
+            return { api, open, sheet: open() };
+        };
+
+        it('slowly, its opening waiting: says why at once, never asking for as long again', async () => {
+            const { api, open, sheet } = await openWhileAsked(30_000, silent);
+            await jest.advanceTimersByTimeAsync(29_899);
+            expect(sheet.options.fail).not.toHaveBeenCalled();
+            await jest.advanceTimersByTimeAsync(1);
+
+            expect(sheet.options.fail.mock.calls).toEqual([[silent]]);
+            expect(sheet.options.request).not.toHaveBeenCalled();
+            expect(api[ask]).toHaveBeenCalledTimes(1);
+            expect(sheet.steps[sheet.steps.length - 1]).toBe('loading:false');
+
+            // The sheet opened again later asks: the failure is not kept.
+            const again = open();
+            await jest.advanceTimersByTimeAsync(0);
+            expect(again.options.request).toHaveBeenCalledTimes(1);
+            expect(again.options.fail).not.toHaveBeenCalled();
+            expect(again.drawn).toHaveLength(1);
+        });
+
+        it('slowly, its opening left meanwhile: the next opening asks', async () => {
+            const { open, sheet } = await openWhileAsked(30_000, silent);
+            sheet.options.isCurrent = () => false;
+            await jest.advanceTimersByTimeAsync(30_000);
+            expect(sheet.options.fail).not.toHaveBeenCalled();
+
+            const next = open();
+            await jest.advanceTimersByTimeAsync(0);
+            expect(next.drawn).toHaveLength(1);
+            expect(next.options.fail).not.toHaveBeenCalled();
+        });
+
+        it('quickly: its opening asks again at once, as before', async () => {
+            const { sheet } = await openWhileAsked(
+                1_000,
+                new Error('Request failed with status code 503')
+            );
+            await jest.advanceTimersByTimeAsync(1_000);
+            expect(sheet.options.request).toHaveBeenCalledTimes(1);
+            expect(sheet.options.fail).not.toHaveBeenCalled();
+            expect(sheet.drawn).toHaveLength(1);
+        });
+    });
+
+    // The same fix, read again by the 5th window (19 Dec 2026, 22:05): only a
+    // provider that gave no answer, and an opening that waited for it.
+    describe.each([
+        ['vod', 'getVodInfo'],
+        ['series', 'getSeriesInfo'],
+    ] as const)('a %s asked ahead that fails late', (kind, ask) => {
+        const openAt = async (openMs: number, failMs: number, error: Error) => {
+            const { prefetch, kept, api } = setUp();
+            await kept.loadVodHelpers();
+            const key = xtreamDetailsAnswerKey(kind, 'p', '42');
+            await kept.restore('p');
+            jest.useFakeTimers();
+            (api as unknown as Record<string, jest.Mock>)[
+                ask
+            ].mockImplementationOnce(
+                () =>
+                    new Promise((_done, fail) =>
+                        setTimeout(() => fail(error), failMs)
+                    )
+            );
+            prefetch.prefetch({ kind, id: 42 }, false);
+            await jest.advanceTimersByTimeAsync(openMs);
+            expect(api[ask]).toHaveBeenCalledTimes(1);
+            const sheet = opening<unknown>(key, () => api[ask](null, '42'));
+            void requestXtreamDetails(kept.answers, sheet.options);
+            await jest.advanceTimersByTimeAsync(failMs - openMs - 1);
+            expect(sheet.options.request).not.toHaveBeenCalled();
+            expect(sheet.options.fail).not.toHaveBeenCalled();
+            await jest.advanceTimersByTimeAsync(1);
+            return sheet;
+        };
+
+        // Each message as the sheet's store receives it, in its own words.
+        it.each([
+            ['axios, the connection let in', 'timeout of 30000ms exceeded'],
+            ['the desktop, no connection let in', HOST_UNREACHABLE_MESSAGE],
+            ['the system', 'connect ETIMEDOUT 192.0.2.1:80'],
+            ["the phone, by the PC's proxy", 'Bad Gateway (ECONNABORTED)'],
+        ])(
+            'no answer (%s): its opening says why at once',
+            async (_who, message) => {
+                const silent = new Error(message);
+                const sheet = await openAt(100, 30_000, silent);
+                expect(sheet.options.fail.mock.calls).toEqual([[silent]]);
+                expect(sheet.options.request).not.toHaveBeenCalled();
+            }
+        );
+
+        it("the phone's PC silent (status 0): its opening says why at once", async () => {
+            const silent = Object.assign(new Error('Unknown Error'), {
+                status: 0,
+            });
+            const sheet = await openAt(100, 30_000, silent);
+            expect(sheet.options.fail.mock.calls).toEqual([[silent]]);
+            expect(sheet.options.request).not.toHaveBeenCalled();
+        });
+
+        it('a 503 that took 6 s (the provider answered): its opening asks again at once', async () => {
+            const sheet = await openAt(
+                100,
+                6_000,
+                new Error(
+                    "Error invoking remote method 'XTREAM_REQUEST': Error: The provider answered with an error (503)"
+                )
+            );
+            expect(sheet.options.fail.mock.calls).toEqual([]);
+            expect(sheet.options.request).toHaveBeenCalledTimes(1);
+            expect(sheet.drawn).toHaveLength(1);
+        });
+
+        it('hovered at 0 s, clicked at 29 s, timed out at 30 s: its opening, 1 s old, asks', async () => {
+            const sheet = await openAt(
+                29_000,
+                30_000,
+                new Error('timeout of 30000ms exceeded')
+            );
+            expect(sheet.options.fail.mock.calls).toEqual([]);
+            expect(sheet.options.request).toHaveBeenCalledTimes(1);
+            expect(sheet.drawn).toHaveLength(1);
+        });
     });
 
     it("waits 300 ms at most for TMDB once the provider's answer is here", async () => {

@@ -25,7 +25,6 @@ import {
 } from '@iptvnator/services';
 import {
     PlaybackPositionData,
-    VideoPlayer,
     XtreamCategory,
     XtreamVodDetails,
     XtreamVodStream,
@@ -56,7 +55,6 @@ class StubPortalInlinePlayerComponent {
     readonly allSources = input<unknown>([]);
     readonly sourcesMatchKind = input<unknown>(null);
     readonly sourcesAutoFailoverEnabled = input(false);
-    readonly sourcesAutoFailoverSupported = input(true);
     readonly sourcesPlaybackLive = input(false);
     readonly sourcesAutoFailoverToggled = output<boolean>();
     readonly alternativeSourceRequested = output<string>();
@@ -67,7 +65,6 @@ class StubPortalInlinePlayerComponent {
     readonly closed = output<void>();
     readonly backClicked = output<void>();
     readonly streamUrlCopied = output<void>();
-    readonly externalFallbackRequested = output<unknown>();
     // « Sur la télé » in the player (Hugo, 1 Dec. 2026 at 14:09).
     readonly castAvailable = input(false);
     readonly castBusy = input(false);
@@ -112,8 +109,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
     const constructVodStreamUrl = jest
         .fn()
         .mockReturnValue('http://example.com/movie/650020.mp4');
-    // Settings › Player, read only to prove it no longer picks MPV/VLC.
-    const settingsPlayer = signal<VideoPlayer>(VideoPlayer.Html5Player);
     const startDownload = jest.fn().mockResolvedValue(undefined);
     const isDownloaded = jest.fn().mockReturnValue(false);
     const getDownloadedFilePath = jest.fn();
@@ -171,7 +166,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         vodStreamsPlaylistId.set('playlist-1');
         vodCategoriesPlaylistId.set('playlist-1');
         constructVodStreamUrl.mockClear();
-        settingsPlayer.set(VideoPlayer.Html5Player);
         startDownload.mockClear();
         isDownloaded
             .mockReset()
@@ -336,10 +330,8 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        theme: signal('dark'),
                         language: signal('en'),
                         ageRatingCountry: signal('auto'),
-                        player: settingsPlayer,
                     },
                 },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
@@ -611,7 +603,9 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         // copy's row, while `vodPlaybackPosition` follows whichever copy last
         // reported — multi-source can put those on different streams.
         fixture.componentInstance.vodPlaybackPosition.set(storedPosition);
-        fixture.componentInstance.routePlaybackPosition.set(storedPosition);
+        fixture.componentInstance['playback'].routePlaybackPosition.set(
+            storedPosition
+        );
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
         host.querySelector<HTMLButtonElement>(
@@ -702,37 +696,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         await fixture.componentInstance.downloadVod(item);
         expect(startDownload).not.toHaveBeenCalled();
         expect(fixture.componentInstance.inlinePlayback()).toBeNull();
-    });
-
-    // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde HTML5
-    // seul, par défaut, et supprime les autres »): a profile still set to
-    // MPV plays the film in the app, and the player's old « open in MPV/VLC »
-    // request reaches nothing.
-    it('never hands the film to MPV/VLC, whatever Settings › Player says', async () => {
-        settingsPlayer.set(VideoPlayer.MPV);
-        selectedItem.set(sparseItem());
-        fixture.detectChanges();
-
-        const host = fixture.nativeElement as HTMLElement;
-        host.querySelector<HTMLButtonElement>('button.play-btn')?.click();
-        await settle();
-        fixture.detectChanges();
-
-        const inlinePlayer = fixture.debugElement.query(
-            By.directive(StubPortalInlinePlayerComponent)
-        ).componentInstance as StubPortalInlinePlayerComponent;
-        expect(inlinePlayer.playback()).toEqual(
-            expect.objectContaining({ title: 'Catalog movie' })
-        );
-        expect(
-            host.querySelector('app-portal-detail-shell')?.classList
-        ).toContain('shell-host--watch');
-
-        inlinePlayer.externalFallbackRequested.emit({ player: 'mpv' });
-        await settle();
-        fixture.detectChanges();
-
-        expect(fixture.componentInstance.inlinePlayback()).not.toBeNull();
     });
 
     it('renders Offline and offline-first actions for sparse downloaded details', async () => {
@@ -1029,7 +992,9 @@ describe('VodDetailsRouteComponent fallback actions', () => {
 
         fixture.detectChanges();
         fixture.componentInstance.vodPlaybackPosition.set(position);
-        fixture.componentInstance.routePlaybackPosition.set(position);
+        fixture.componentInstance['playback'].routePlaybackPosition.set(
+            position
+        );
         fixture.detectChanges();
         await fixture.whenStable();
 
@@ -1039,9 +1004,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         );
         expect(primary?.disabled).toBe(false);
         expect(primary?.textContent).toContain('DOWNLOADS.PLAY_LOCAL');
-        expect(primary?.textContent).not.toContain(
-            'EXTERNAL_PLAYER.OPENING_IN'
-        );
         const provider = host.querySelector<HTMLButtonElement>(
             '[data-testid="vod-play-provider"]'
         );

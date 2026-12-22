@@ -122,7 +122,7 @@ data. Storage failures retain the original active restore for retry rather than
 acknowledging an incomplete restore.
 
 Dormant records use the active source profile's storage prefix, including the
-server instance ID in connected desktop mode. Export, replay, history clearing
+server instance ID in a connected browser. Export, replay, history clearing
 and source deletion only read or mutate that profile. A replay snapshot also
 retains its storage key, so switching profiles cannot consume an identical record
 owned by another server. Standalone records keep their existing unprefixed keys;

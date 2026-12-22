@@ -34,6 +34,8 @@ import {
     XtreamDailyRefreshService,
 } from '@iptvnator/services/xtream-daily-refresh';
 import type { PlaylistMetaUpdate } from '@iptvnator/shared/interfaces';
+import { WaitedSearchesService } from '@iptvnator/portal/shared/data-access';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { filter, firstValueFrom, type Observable } from 'rxjs';
 import { followUse } from './xtream-daily-update-in-use';
 import {
@@ -41,6 +43,10 @@ import {
     XtreamNewTitlesAnnouncer,
 } from './xtream-new-titles-notice';
 import { periodFor } from './xtream-update-period';
+import {
+    checkAfterUpdate,
+    queueWaitedArrivals,
+} from './xtream-waited-arrivals';
 
 /**
  * The new titles' count, text and « Voir » live in `@iptvnator/services`
@@ -181,8 +187,7 @@ export function startXtreamDailyUpdate(injector: EnvironmentInjector): void {
         followPlayback(injector).then((follower) =>
             follower.whenQuiet(XTREAM_TOAST_RETURN_SETTLE_MS)
         );
-    const whenPlaying = () =>
-        followPlayback(injector).then((follower) => follower.whenReading());
+    const whenPlaying = () => whenSomethingPlays(injector);
     const memory = new XtreamPassMemory();
     let running = false;
     let stopped = false;
@@ -229,6 +234,11 @@ export function startXtreamDailyUpdate(injector: EnvironmentInjector): void {
         if (!navigator.onLine) return;
         run();
     }, XTREAM_UPDATE_CHECK_MS);
+    // 4-26 (idea 6, Hugo: « le catalogue se recharge seul quand internet
+    // revient »): the network back, the pass skipped offline runs at once,
+    // not at the next check.
+    const networkBack = () => run();
+    window.addEventListener('online', networkBack);
     // The dashboard, the films, the series or « Nouveautés » opened (each
     // time), or clicked or typed in and not left within 3 s (once a minute
     // at most; `followUse`): an account read an hour ago is updated now, in
@@ -239,6 +249,7 @@ export function startXtreamDailyUpdate(injector: EnvironmentInjector): void {
     injector.get(DestroyRef).onDestroy(() => {
         stopped = true;
         clearInterval(timer);
+        window.removeEventListener('online', networkBack);
         use.stop();
     });
 }
@@ -299,6 +310,9 @@ export async function runXtreamDailyUpdate(
     const translate = inject(TranslateService);
     const router = inject(Router);
     const language = inject(XtreamNewTitlesLanguage);
+    // Idea 15: the searches he waits for, run again after each update.
+    const waited = inject(WaitedSearchesService);
+    const source = inject(XTREAM_DATA_SOURCE, { optional: true });
     const quiet = options.whenNothingPlays;
     const memory = options.memory;
     const period = options.period ?? XTREAM_DAILY_UPDATE_MS;
@@ -362,6 +376,12 @@ export async function runXtreamDailyUpdate(
                 playlistId: playlist._id,
                 ...xtreamNewTitleIds(result.outcome),
             });
+            await checkAfterUpdate(
+                waited,
+                source,
+                playlist._id,
+                result.outcome
+            ).catch(() => undefined);
             if (result.updateDate === undefined) memory?.failed(playlist._id);
             else memory?.forget(playlist._id);
             if (result.updateDate !== undefined) {
@@ -405,6 +425,13 @@ export async function runXtreamDailyUpdate(
         }
     }
 
+    // Idea 15: what he waited for, said after this pass's « liste
+    // raccourcie », before the new titles' toast (`queueWaitedArrivals`).
+    queueWaitedArrivals(
+        { snackBar, translate, router, waited },
+        shrunkToasts,
+        quiet
+    );
     if (newMovies + newSeries === 0) return;
     // Without a memory (one pass alone), its own: one toast all the same.
     const announcer = memory ?? new XtreamPassMemory();
@@ -445,15 +472,20 @@ export function whenNothingPlays(injector: Injector): Promise<void> {
     return followPlayback(injector).then((follower) => follower.whenQuiet());
 }
 
+/** Resolves once something plays — at once if something does. */
+export function whenSomethingPlays(injector: Injector): Promise<void> {
+    return followPlayback(injector).then((follower) => follower.whenReading());
+}
+
 /** The app injector's follower of what plays: one, made at the start. */
 const followers = new WeakMap<Injector, Promise<PlaybackFollower>>();
 
 function followPlayback(injector: Injector): Promise<PlaybackFollower> {
     let follower = followers.get(injector);
     if (!follower) {
-        // In its own chunk, as everywhere in this app (`live-channel-check.ts`,
-        // `main.ts`): the players' library is loaded lazily, never imported
-        // statically (@nx/enforce-module-boundaries).
+        // In its own chunk, as everywhere in this app (`main.ts`): the
+        // players' library is loaded lazily, never imported statically
+        // (@nx/enforce-module-boundaries).
         follower = import('@iptvnator/ui/playback/playing-streams').then(
             ({ PlayingAnywhereService }) =>
                 runInInjectionContext(

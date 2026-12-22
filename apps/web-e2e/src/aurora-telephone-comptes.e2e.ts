@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
+import { settleDialog } from './sources-pwa.helpers';
 import { importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
@@ -134,6 +135,57 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
         // Un téléphone plus étroit : 360 px.
         await page.setViewportSize({ width: 360, height: 800 });
         await mesurerCarte(page, 360);
+    });
+
+    // 3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5 (Hugo, 19 déc. 2026 à 01:17 : « On
+    // n'avait pas créé un écran, nous? ») : « Ajouter un compte » ouvre notre
+    // Bienvenue dans une boîte, à la taille du téléphone, jamais la boîte
+    // aux six tuiles d'IPTVnator.
+    test('« Ajouter un compte » ouvre notre écran, à la largeur du téléphone', async ({
+        page,
+    }, info) => {
+        await preparer(page);
+        await page.getByTestId('account-add').tap();
+        const fenetre = page.getByRole('dialog');
+        const bloc = fenetre.getByTestId('welcome-account');
+        await expect(bloc).toBeVisible();
+        // La boîte monte de 6 px en s'ouvrant : lues avant la fin, deux
+        // cartes d'une rangée sont à 1,6 px l'une de l'autre, et un bouton de
+        // 44 px fait 43,99999 (n2, 20 déc. 2026).
+        await settleDialog(fenetre);
+        await expect(page.locator('app-add-playlist')).toHaveCount(0);
+        await expect(fenetre.getByRole('heading')).toHaveText([
+            'Ajouter un compte',
+        ]);
+
+        for (const largeur of [TELEPHONE.width, 360]) {
+            await page.setViewportSize({ width: largeur, height: 800 });
+            await sansDebordement(page, largeur);
+            const contenu = fenetre.locator('mat-dialog-content');
+            expect(
+                await contenu.evaluate((e) => e.scrollWidth - e.clientWidth)
+            ).toBeLessThanOrEqual(0);
+
+            // Les cartes prennent toute la largeur de la boîte ; Xtream | M3U
+            // côte à côte, hauts d'un doigt ; le bouton sur toute la carte.
+            const b = await boite(bloc);
+            const carte = await boite(fenetre.locator('.welcome-card'));
+            expect(Math.abs(carte.width - b.width)).toBeLessThanOrEqual(1);
+            const xtream = await boite(
+                fenetre.getByTestId('welcome-kind-xtream')
+            );
+            const m3u = await boite(fenetre.getByTestId('welcome-kind-m3u'));
+            expect(Math.abs(xtream.y - m3u.y)).toBeLessThanOrEqual(1);
+            expect(xtream.height).toBeGreaterThanOrEqual(44);
+            const bouton = await boite(fenetre.getByTestId('welcome-connect'));
+            expect(bouton.height).toBeGreaterThanOrEqual(48);
+            expect(
+                Math.abs(bouton.width - (carte.width - 34))
+            ).toBeLessThanOrEqual(2);
+        }
+        await page.screenshot({
+            path: info.outputPath('tel-ajouter-un-compte.png'),
+        });
     });
 
     // 3R-TEL-VERTICAL-F5 (C411 B) : couché, plus de page du PC au

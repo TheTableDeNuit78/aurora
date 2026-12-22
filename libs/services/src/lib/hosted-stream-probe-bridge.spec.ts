@@ -66,7 +66,7 @@ describe('hostedStreamProbeBridge (C510 B, the phone asks its PC to probe)', () 
                 FILM,
                 'GET',
                 { userAgent: 'VLC/3.0', referer: 'http://ref.example' },
-                { detectEmptyBody: true, waitMs: 25_000 }
+                { detectEmptyBody: true }
             )
         ).resolves.toEqual({ status: 200, latencyMs: 412, emptyBody: true });
 
@@ -86,7 +86,6 @@ describe('hostedStreamProbeBridge (C510 B, the phone asks its PC to probe)', () 
             referer: 'http://ref.example',
             origin: null,
             detectEmptyBody: true,
-            waitMs: 25_000,
         });
         // Longer than the server's 45 s for the PC: its 503 is heard.
         expect(HOSTED_STREAM_PROBE_TIMEOUT_MS).toBe(50_000);
@@ -94,7 +93,7 @@ describe('hostedStreamProbeBridge (C510 B, the phone asks its PC to probe)', () 
         expect(init.signal).toBe(timeout.mock.results[0].value);
     });
 
-    it('asks for the body or a longer wait only when the caller does, as the PC’s own bridge', async () => {
+    it('asks for the body only when the caller does, as the PC’s own bridge', async () => {
         const fetchMock = answer(200, { status: 405 });
         globalThis.fetch = fetchMock;
         const bridge = hostedStreamProbeBridge();

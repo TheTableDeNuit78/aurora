@@ -65,6 +65,13 @@ export class InlinePlayerMiniComponent {
      * neither −10 s nor +10 s, as Direct's big player (`mini-lecteur.html:151`).
      */
     readonly live = input(false);
+    /**
+     * 3R-TEL-MINI-ERREUR-DEBORDE-F5 — the player's error card is up (its
+     * host reads it, `readPhoneChrome`): the big card does not fit the mini,
+     * which says so in one short line instead; « en grand » shows the card
+     * whole, and neither pause nor ±10 s is offered for a stream that failed.
+     */
+    readonly failed = input(false);
 
     private readonly service = inject(MiniPlayerService);
     private readonly document = inject(DOCUMENT);

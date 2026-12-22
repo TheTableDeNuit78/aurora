@@ -13,7 +13,7 @@ import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { ErrorDetails, ErrorTypes } from 'hls.js';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 import {
@@ -26,7 +26,6 @@ import {
     getDiagnosticCodecHint,
     getDiagnosticDescriptionKey as resolveDiagnosticDescriptionKey,
     getDiagnosticDetails,
-    getDiagnosticMeta,
     getDiagnosticTitleKey,
 } from '../playback-diagnostic-panel/playback-diagnostic-view.util';
 import {
@@ -243,10 +242,9 @@ describe('WebPlayerViewComponent', () => {
 
     it('renders explicit HTTP evidence without recommending an external fallback', () => {
         runtimeCapabilities.isElectron = true;
-        const issue = createHttpDiagnostic();
 
         fixture.detectChanges();
-        emitPlaybackIssue(issue);
+        emitPlaybackIssue(createStructuredHlsDiagnostic());
         fixture.detectChanges();
 
         const banner = fixture.debugElement.query(
@@ -258,15 +256,6 @@ describe('WebPlayerViewComponent', () => {
 
         expect(banner.nativeElement.textContent).toContain('HTTP 404');
         expect(mpvButton).toBeNull();
-        expect(getDiagnosticMeta(issue)).toBe('HTTP 404');
-        expect(getDiagnosticDetails(issue)).toEqual(
-            expect.arrayContaining([
-                {
-                    labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_ERROR_DETAILS',
-                    value: 'HTTP 404 · networkrequestfailed',
-                },
-            ])
-        );
     });
 
     it.each([
@@ -376,7 +365,6 @@ describe('WebPlayerViewComponent', () => {
         const details = getDiagnosticDetails(issue);
         const renderedDetails = details.map(({ value }) => value).join(' ');
 
-        expect(getDiagnosticMeta(issue)).toBe('HTTP 404');
         expect(details).toEqual(
             expect.arrayContaining([
                 {
@@ -425,10 +413,6 @@ describe('WebPlayerViewComponent', () => {
 
     it('preserves playback HTTP metadata for channel-based players', async () => {
         const streamUrl = 'https://example.com/live/channel.m3u8';
-        fixture.componentRef.setInput(
-            'playerOverride',
-            VideoPlayer.Html5Player
-        );
         fixture.componentRef.setInput('playback', {
             streamUrl,
             title: 'Header Locked Channel',
@@ -464,10 +448,6 @@ describe('WebPlayerViewComponent', () => {
 
     it('falls back to playback headers when explicit HTTP metadata is absent', async () => {
         const streamUrl = 'https://example.com/live/channel.m3u8';
-        fixture.componentRef.setInput(
-            'playerOverride',
-            VideoPlayer.Html5Player
-        );
         fixture.componentRef.setInput('playback', {
             streamUrl,
             title: 'Header Fallback Channel',
@@ -500,11 +480,6 @@ describe('WebPlayerViewComponent', () => {
     // supprimer »): the player records nothing, so the host hands the HTML5
     // player no folder, no channel snapshot, and listens for no recording stop.
     it('renders the HTML5 player without anything to record', async () => {
-        fixture.componentRef.setInput(
-            'playerOverride',
-            VideoPlayer.Html5Player
-        );
-
         expect(() => fixture.detectChanges()).not.toThrow();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -520,159 +495,61 @@ describe('WebPlayerViewComponent', () => {
         expect('recordingStopped' in host).toBe(false);
     });
 
-    describe('saved player changes', () => {
-        // The selected engine must come from the live SettingsStore signal.
-        // It used to come from a one-shot StorageMap snapshot taken at mount,
-        // so a saved player change (settings page, command palette) never
-        // reached an already-mounted Xtream/Stalker player.
-        // C318 c: the HTML5 player is the view's only engine now.
-        it('retains the mounted engine when the saved player becomes MPV/VLC', async () => {
-            fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
+    it('passes volume to the inline player', async () => {
+        fixture.componentRef.setInput('volume', 0.42);
 
-            expect(
-                fixture.debugElement.query(
-                    By.directive(StubHtmlVideoPlayerComponent)
-                )
-            ).not.toBeNull();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
 
-            // The view can neither render nor launch an external player, so
-            // the switch must not blank the viewport; it applies when the
-            // host starts the next playback.
-            await TestBed.inject(SettingsStore).updateSettings({
-                player: VideoPlayer.MPV,
-            });
-            fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
+        const playerElement = fixture.debugElement.query(
+            By.directive(StubHtmlVideoPlayerComponent)
+        );
+        expect(playerElement).not.toBeNull();
 
-            expect(
-                fixture.debugElement.query(
-                    By.directive(StubHtmlVideoPlayerComponent)
-                )
-            ).not.toBeNull();
-
-            // Choosing the HTML5 player again keeps the same engine shown.
-            await TestBed.inject(SettingsStore).updateSettings({
-                player: VideoPlayer.Html5Player,
-            });
-            fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
-
-            expect(
-                fixture.debugElement.query(
-                    By.directive(StubHtmlVideoPlayerComponent)
-                )
-            ).not.toBeNull();
-        });
-
-        it('keeps an explicit playerOverride ahead of the saved player', async () => {
-            fixture.componentRef.setInput(
-                'playerOverride',
-                VideoPlayer.Html5Player
-            );
-            fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
-
-            await TestBed.inject(SettingsStore).updateSettings({
-                player: VideoPlayer.VLC,
-            });
-            fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
-
-            expect(
-                fixture.debugElement.query(
-                    By.directive(StubHtmlVideoPlayerComponent)
-                )
-            ).not.toBeNull();
-        });
+        const playerInstance = playerElement.componentInstance as {
+            volume: () => number;
+        };
+        expect(playerInstance.volume()).toBe(0.42);
     });
 
-    it.each([
-        {
-            player: VideoPlayer.Html5Player,
-            directive: StubHtmlVideoPlayerComponent,
-        },
-        {
-            player: VideoPlayer.Html5Player,
-            directive: StubHtmlVideoPlayerComponent,
-        },
-    ])(
-        'passes volume to $player inline player',
-        async ({ player, directive }) => {
-            fixture.componentRef.setInput('playerOverride', player);
-            fixture.componentRef.setInput('volume', 0.42);
+    it('passes series navigation to the inline player and forwards episode navigation events', async () => {
+        const events: string[] = [];
+        const seriesNavigation = {
+            canPrevious: true,
+            canNext: false,
+            autoplayEnabled: true,
+        };
+        fixture.componentRef.setInput('seriesNavigation', seriesNavigation);
+        component.playbackEnded.subscribe(() => events.push('ended'));
+        component.previousEpisodeRequested.subscribe(() =>
+            events.push('previous')
+        );
+        component.nextEpisodeRequested.subscribe(() => events.push('next'));
 
-            fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
 
-            const playerElement = fixture.debugElement.query(
-                By.directive(directive)
-            );
-            expect(playerElement).not.toBeNull();
+        const playerElement = fixture.debugElement.query(
+            By.directive(StubHtmlVideoPlayerComponent)
+        );
+        expect(playerElement).not.toBeNull();
 
-            const playerInstance = playerElement.componentInstance as {
-                volume: () => number;
-            };
-            expect(playerInstance.volume()).toBe(0.42);
-        }
-    );
+        const player = playerElement.componentInstance as {
+            seriesNavigation: () => unknown;
+            playbackEnded: { emit: () => void };
+            previousEpisodeRequested: { emit: () => void };
+            nextEpisodeRequested: { emit: () => void };
+        };
+        expect(player.seriesNavigation()).toBe(seriesNavigation);
 
-    it.each([
-        {
-            player: VideoPlayer.Html5Player,
-            directive: StubHtmlVideoPlayerComponent,
-        },
-        {
-            player: VideoPlayer.Html5Player,
-            directive: StubHtmlVideoPlayerComponent,
-        },
-    ])(
-        'passes series navigation to $player and forwards episode navigation events',
-        async ({ player: selectedPlayer, directive }) => {
-            const events: string[] = [];
-            const seriesNavigation = {
-                canPrevious: true,
-                canNext: false,
-                autoplayEnabled: true,
-            };
-            fixture.componentRef.setInput('playerOverride', selectedPlayer);
-            fixture.componentRef.setInput('seriesNavigation', seriesNavigation);
-            component.playbackEnded.subscribe(() => events.push('ended'));
-            component.previousEpisodeRequested.subscribe(() =>
-                events.push('previous')
-            );
-            component.nextEpisodeRequested.subscribe(() => events.push('next'));
+        player.playbackEnded.emit();
+        player.previousEpisodeRequested.emit();
+        player.nextEpisodeRequested.emit();
 
-            fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
-
-            const playerElement = fixture.debugElement.query(
-                By.directive(directive)
-            );
-            expect(playerElement).not.toBeNull();
-
-            const player = playerElement.componentInstance as {
-                seriesNavigation: () => unknown;
-                playbackEnded: { emit: () => void };
-                previousEpisodeRequested: { emit: () => void };
-                nextEpisodeRequested: { emit: () => void };
-            };
-            expect(player.seriesNavigation()).toBe(seriesNavigation);
-
-            player.playbackEnded.emit();
-            player.previousEpisodeRequested.emit();
-            player.nextEpisodeRequested.emit();
-
-            expect(events).toEqual(['ended', 'previous', 'next']);
-        }
-    );
+        expect(events).toEqual(['ended', 'previous', 'next']);
+    });
 
     it('uses the PWA browser access diagnostic description key outside desktop', () => {
         const issue = createBrowserAccessDiagnostic();
@@ -1016,23 +893,6 @@ function createNetworkDiagnostic(): PlaybackDiagnostic {
         audioCodecs: [],
         videoCodecs: [],
         details: 'HttpStatusCodeInvalid {"code":456,"msg":"<none>"}',
-    };
-}
-
-function createHttpDiagnostic(): PlaybackDiagnostic {
-    return {
-        code: PlaybackDiagnosticCode.NetworkError,
-        source: PlaybackDiagnosticSource.Native,
-        sourceUrl: 'https://example.com/live/missing.m3u8',
-        container: 'm3u8',
-        mimeType: 'application/x-mpegURL',
-        player: 'html5',
-        audioCodecs: [],
-        videoCodecs: [],
-        nativeErrorCode: 4,
-        nativeErrorMessage: 'source not supported',
-        httpStatus: 404,
-        nativeErrorType: 'networkrequestfailed',
     };
 }
 

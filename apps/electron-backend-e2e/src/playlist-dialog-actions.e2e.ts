@@ -11,7 +11,6 @@ import {
     openSources,
     test,
 } from './electron-test-fixtures';
-import { applyTheme } from './theme-contrast';
 
 test('@electron @epg main Save waits for pending source cleanup without losing a new source', async ({
     dataDir,
@@ -148,12 +147,9 @@ test('@electron @epg playlist EPG saving names its independent scope', async ({
             exact: true,
         });
         await expect(save).toHaveText(/Save EPG sources/);
-        for (const theme of ['light', 'dark'] as const) {
-            await applyTheme(page, theme);
-            await expect(save).toHaveCSS('height', '40px');
-            await expect(save).toHaveCSS('border-top-left-radius', '10px');
-            await expect(save).toHaveCSS('border-top-style', 'none');
-        }
+        await expect(save).toHaveCSS('height', '40px');
+        await expect(save).toHaveCSS('border-top-left-radius', '10px');
+        await expect(save).toHaveCSS('border-top-style', 'none');
         await save.click();
         await expect(epg.locator('input[readonly]')).toHaveValue(
             server.resourceUrl
@@ -207,30 +203,27 @@ test('@electron @epg main playlist Save includes new EPG and fits a short phone 
             .locator('.playlist-epg-source-form input')
             .fill(server.resourceUrl);
         await page.setViewportSize({ width: 390, height: 500 });
-        for (const theme of ['light', 'dark'] as const) {
-            await applyTheme(page, theme);
-            await expect
-                .poll(() =>
-                    dialog.evaluate((container) => {
-                        const surface = container.querySelector(
-                            '.mat-mdc-dialog-surface'
-                        )!;
-                        const box = surface.getBoundingClientRect();
-                        return (
-                            box.top >= 0 &&
-                            box.bottom <= innerHeight + 1 &&
-                            surface.scrollWidth <= surface.clientWidth + 1
-                        );
-                    })
-                )
-                .toBe(true);
-            const save = dialog.locator('button[type="submit"]');
-            await save.scrollIntoViewIfNeeded();
-            await expect(save).toBeInViewport();
-            await page.screenshot({
-                path: testInfo.outputPath(`epg-main-save-${theme}.png`),
-            });
-        }
+        await expect
+            .poll(() =>
+                dialog.evaluate((container) => {
+                    const surface = container.querySelector(
+                        '.mat-mdc-dialog-surface'
+                    )!;
+                    const box = surface.getBoundingClientRect();
+                    return (
+                        box.top >= 0 &&
+                        box.bottom <= innerHeight + 1 &&
+                        surface.scrollWidth <= surface.clientWidth + 1
+                    );
+                })
+            )
+            .toBe(true);
+        const save = dialog.locator('button[type="submit"]');
+        await save.scrollIntoViewIfNeeded();
+        await expect(save).toBeInViewport();
+        await page.screenshot({
+            path: testInfo.outputPath('epg-main-save-aurora.png'),
+        });
         await dialog.locator('button[type="submit"]').click();
         await expect(dialog).toBeHidden();
         await expect

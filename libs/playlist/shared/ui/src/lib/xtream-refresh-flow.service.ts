@@ -316,17 +316,17 @@ export class XtreamRefreshFlowService {
      * place reads only the ticked types, so it would leave that catalog there;
      * the re-import, made for a changed selection, removes it and keeps its
      * history, favorites and positions (IPTVnator's refresh), and asks first.
+     * Its titles counted as they are: `hasXtreamContent` leaves out those kept
+     * for him alone, and a stopped deletion can leave just these.
      */
     private async holdsUnselectedCatalog(item: PlaylistMeta): Promise<boolean> {
-        const selected = new Set(
-            normalizeXtreamContentTypes(item.xtreamContentTypes)
+        const selected = normalizeXtreamContentTypes(item.xtreamContentTypes);
+        const unselected = XTREAM_CONTENT_TYPES.filter(
+            (type) => !selected.includes(type)
         );
-        for (const type of XTREAM_CONTENT_TYPES) {
-            if (selected.has(type)) continue;
-            if (await this.databaseService.hasXtreamContent(item._id, type))
-                return true;
-        }
-        return false;
+        if (!unselected.length) return false;
+        const held = await this.databaseService.countContent(item._id);
+        return unselected.some((type) => !!held?.[type]);
     }
 
     /**

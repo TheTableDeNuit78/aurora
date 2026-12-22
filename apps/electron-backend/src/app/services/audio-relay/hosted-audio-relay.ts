@@ -79,7 +79,6 @@ function parseProbe(value: unknown): HostedStreamProbeAsk | null {
         const text = fields[key];
         return isText(text) ? text : null;
     };
-    const waitMs = fields['waitMs'];
     return {
         url,
         method,
@@ -89,9 +88,6 @@ function parseProbe(value: unknown): HostedStreamProbeAsk | null {
         // `true` only: anything else keeps the answer at the headers.
         ...(fields['detectEmptyBody'] === true
             ? { detectEmptyBody: true as const }
-            : {}),
-        ...(typeof waitMs === 'number' && Number.isFinite(waitMs)
-            ? { waitMs }
             : {}),
     };
 }

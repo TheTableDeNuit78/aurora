@@ -148,7 +148,7 @@ async function photographier(page: Page, nom: string): Promise<void> {
         // l'affiche des Comptes (T19) : le temps qui reste, le trait de la frise et la latence du serveur.
         mask: [
             page.locator(
-                '.channel-tile-bar, .grid-epg-progress-track, [data-test-id="account-big"], .timeline__mark, [data-test-id="account-server"] .box__value'
+                '.channel-tile-bar, [data-test-id="account-big"], .timeline__mark, [data-test-id="account-server"] .box__value'
             ),
         ],
         // 3O-CAPTURES-TOLERANCE-COULEUR-F5 (14 déc. 2026) : le seuil de couleur par pixel de Playwright (0,2 par défaut)

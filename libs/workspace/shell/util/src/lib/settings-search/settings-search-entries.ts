@@ -3,7 +3,16 @@ import { SETTINGS_SERVER_PHONE_LABEL_KEY } from './settings-search-sections';
 import { SettingsSearchEntry } from './settings-search.types';
 
 const DASHBOARD_KEYWORDS = ['dashboard', 'home', 'rail', 'row'];
-const SERVER_KEYWORDS = ['server', 'self-hosted', 'nas', 'sync', 'docker'];
+// « serveur » too: on a phone the row reads « Connexion au PC », and no text on
+// it says the word any more.
+const SERVER_KEYWORDS = [
+    'server',
+    'serveur',
+    'self-hosted',
+    'nas',
+    'sync',
+    'docker',
+];
 
 function dashboardRail(
     id: string,
@@ -102,6 +111,22 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         ],
     },
     {
+        // C546 D: Stalker hidden where an account is added, until here.
+        id: 'show-stalker-portals',
+        section: 'general',
+        labelKey: 'SETTINGS.SHOW_STALKER_PORTALS',
+        descriptionKey: 'SETTINGS.SHOW_STALKER_PORTALS_DESCRIPTION',
+        keywords: [
+            'stalker',
+            'portal',
+            'portail',
+            'ministra',
+            'mac',
+            'account',
+            'compte',
+        ],
+    },
+    {
         id: 'portal-connectivity-guard',
         section: 'general',
         labelKey: 'SETTINGS.PORTAL_CONNECTIVITY_GUARD',
@@ -141,6 +166,27 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         labelKey: 'SETTINGS.COVER_TITLES',
         descriptionKey: 'SETTINGS.COVER_TITLES_DESCRIPTION',
         keywords: ['poster', 'cover', 'title', 'caption'],
+    },
+    // Idea 4 (4-20): not on a phone held upright, whose bottom bar keeps
+    // the mock-up's screens.
+    {
+        id: 'bar-order',
+        section: 'appearance',
+        labelKey: 'SETTINGS.BAR_ORDER',
+        descriptionKey: 'SETTINGS.BAR_ORDER_DESCRIPTION',
+        keywords: [
+            'bar',
+            'tabs',
+            'order',
+            'menu',
+            'navigation',
+            'screens',
+            'barre',
+            'onglets',
+            'ordre',
+            'écrans',
+        ],
+        requires: ['pc-layout'],
     },
     ...PLAYBACK_SETTINGS_SEARCH_ENTRIES,
     {
@@ -224,44 +270,11 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         'recommendations',
     ]),
     {
-        id: 'remote-control',
-        section: 'remote-control',
-        labelKey: 'SETTINGS.REMOTE_CONTROL',
-        descriptionKey: 'SETTINGS.REMOTE_CONTROL_DESCRIPTION',
-        keywords: ['remote', 'phone', 'mobile', 'companion'],
-        requires: ['remote-control'],
-    },
-    {
-        id: 'remote-control-port',
-        section: 'remote-control',
-        labelKey: 'SETTINGS.REMOTE_CONTROL_PORT',
-        descriptionKey: 'SETTINGS.REMOTE_CONTROL_PORT_DESCRIPTION',
-        keywords: ['remote', 'port', 'network'],
-        requires: ['remote-control'],
-        fallbackId: 'remote-control',
-    },
-    {
-        id: 'remote-control-url',
-        section: 'remote-control',
-        labelKey: 'SETTINGS.REMOTE_CONTROL_URL',
-        descriptionKey: 'SETTINGS.REMOTE_CONTROL_URL_DESCRIPTION',
-        keywords: ['remote', 'qr code', 'address', 'ip'],
-        requires: ['remote-control'],
-        fallbackId: 'remote-control',
-    },
-    {
         id: 'tmdb-enable',
         section: 'tmdb',
         labelKey: 'SETTINGS.TMDB_ENABLE',
         descriptionKey: 'SETTINGS.TMDB_ENABLE_DESCRIPTION',
         keywords: ['tmdb', 'themoviedb', 'metadata', 'posters', 'ratings'],
-    },
-    {
-        id: 'tmdb-key-transfer',
-        section: 'tmdb',
-        labelKey: 'SETTINGS.TMDB_TRANSFER.ACTION',
-        descriptionKey: 'SETTINGS.TMDB_TRANSFER.DESCRIPTION',
-        keywords: ['pairing', 'copy', 'device', 'api key'],
     },
     {
         id: 'tmdb-api-key',
@@ -311,12 +324,32 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['pc-layout'],
         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
     },
+    // The PC shares its library and never joins another server (C572 A): its
+    // row is its own server; the phone’s is the address and the code.
+    {
+        id: 'hosted-server',
+        section: 'server',
+        labelKey: 'HOSTED_SERVER.TITLE',
+        descriptionKey: 'HOSTED_SERVER.DESCRIPTION',
+        requires: ['desktop'],
+        keywords: [
+            'server',
+            'self-hosted',
+            'phone',
+            'mobile',
+            'téléphone',
+            'qr',
+            'code',
+            'lan',
+        ],
+    },
     {
         id: 'source-server',
         section: 'server',
         labelKey: 'SOURCE_SYNC.TITLE',
         phoneLabelKey: SETTINGS_SERVER_PHONE_LABEL_KEY,
         descriptionKey: 'SOURCE_SYNC.DESCRIPTION',
+        requires: ['browser-page'],
         keywords: [...SERVER_KEYWORDS, 'NAS', 'sync', 'sources'],
     },
     {

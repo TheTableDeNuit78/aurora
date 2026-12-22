@@ -1,22 +1,33 @@
-@if (player.active()) {
+@if (player.desktopMini()) {
+    <!-- 4b-1: the PC's mini of a channel (mini.html, frame 1, l. 127-135):
+         the programme on air, the channel under it, its bar and time. -->
+    @let view = player.desktopView();
+    <app-inline-player-mini-desktop
+        [live]="view.live"
+        [paused]="player.miniLink.paused()"
+        [progress]="view.progress"
+        [time]="view.time"
+        [title]="view.title"
+        [line]="view.line"
+        [showProgress]="view.showProgress"
+    />
+} @else if (player.active()) {
     @if (player.mini()) {
         <app-inline-player-mini
             [live]="true"
             [paused]="player.miniLink.paused()"
             [progress]="0"
+            [failed]="player.phone.chrome().diagnostic"
         />
     } @else if (!player.lock.locked()) {
         <!-- lecteur.html:707-711: ‹ in its round, the channel's name, the
-             lock in the corner, left of the controls' own (ⓘ…). It fades with
+             lock in the corner, left of the controls' own. It fades with
              the controls, as the fiches' row does; the locked screen shows the
              picture alone (3R-TEL-LECTEUR-DIRECT-CADENAS-F5). -->
         <div
             class="live-player-phone__top"
             [class.live-player-phone__top--hidden]="
                 !player.phone.chrome().visible
-            "
-            [class.live-player-phone__top--stats-open]="
-                player.phone.chrome().statsOpen
             "
             [style.--controls-corner-buttons]="
                 player.phone.chrome().cornerButtons
@@ -33,7 +44,7 @@
             </button>
             <div class="live-player-phone__title">{{ player.title() }}</div>
             <!-- The corner always holds its place (its margin clears the
-                 controls' ⓘ); in fullscreen the lock is in the fullscreen
+                 controls' own); in fullscreen the lock is in the fullscreen
                  element, and none under the error card. -->
             <div class="player-shell__phone-corner">
                 @if (player.lock.available() && !fullscreen.host()) {

@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { SourceSyncService } from '@iptvnator/services/source-sync';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
 import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
@@ -303,8 +304,8 @@ describe('SettingsOverviewCardsComponent', () => {
                 CARDS[0],
                 CARDS[1],
                 {
-                    id: 'remote-control',
-                    label: 'SETTINGS.NAV_REMOTE',
+                    id: 'device',
+                    label: 'X',
                     icon: 'smartphone',
                     size: 2,
                     changed: 0,
@@ -320,7 +321,7 @@ describe('SettingsOverviewCardsComponent', () => {
                 'SETTINGS.NAV_DATA',
             ]);
             expect(rowsOf('SETTINGS.NAV_GROUP_DEVICES')).toEqual([
-                'settings-section-remote-control',
+                'settings-section-device',
             ]);
 
             // « Bibliothèque » always holds « Comptes ».
@@ -537,6 +538,19 @@ describe('SettingsOverviewCardsComponent', () => {
                     '[data-test-id="settings-overview-accounts"]'
                 )
             );
+        });
+
+        // C573 A: the mini took the click meant for « EPG ».
+        it('keeps the PC mini-player clear of each card, until they go', async () => {
+            phone = false;
+            await render(CARDS);
+            const obstacles = TestBed.inject(MiniPlayerObstacles);
+            const cards = host.querySelectorAll('.settings-overview__card');
+            expect(cards).toHaveLength(3);
+            expect(obstacles.elements()).toEqual(Array.from(cards));
+
+            fixture.destroy();
+            expect(obstacles.elements()).toEqual([]);
         });
 
         it('brings the grid back when the phone turns, and the lines again', async () => {

@@ -5,7 +5,7 @@ import {
 } from './download-removal-requests';
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import { eq } from 'drizzle-orm';
-import { app, dialog, ipcMain, shell } from 'electron';
+import { app, dialog, ipcMain, net, shell } from 'electron';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join, win32 } from 'node:path';
 import { getDatabase } from '../../database/connection';
@@ -30,8 +30,14 @@ import {
     type StartDownloadRequest,
 } from './download-requests';
 import { redownloadMissingRequest } from './download-redownload';
-import { resetStaleDownloads } from './download-recovery';
-import { speedTestRequest } from './download-speed-test';
+import { moveDownloadRequest } from './download-move-request';
+import { isMovePlacement, readQueueOrder } from './download-queue-order';
+import { resetStaleDownloads as recoverStaleDownloads } from './download-recovery';
+import {
+    forgetStartupResume,
+    resumeDownloadsCutByRestart,
+} from './download-startup-resume';
+import { cancelSpeedTest, speedTestRequest } from './download-speed-test';
 import {
     broadcastDownloadUpdate,
     cancelDownload,
@@ -113,6 +119,7 @@ ipcMain.handle(
 );
 
 ipcMain.handle('DOWNLOADS_CANCEL', async (_event, downloadId: number) => {
+    forgetStartupResume(downloadId);
     try {
         console.log('[Downloads] Cancel download:', downloadId);
         return (await cancelDownload(downloadId))
@@ -125,6 +132,7 @@ ipcMain.handle('DOWNLOADS_CANCEL', async (_event, downloadId: number) => {
 });
 
 ipcMain.handle('DOWNLOADS_PAUSE', async (_event, downloadId: number) => {
+    forgetStartupResume(downloadId);
     try {
         console.log('[Downloads] Pause download:', downloadId);
         return (await pauseDownload(downloadId))
@@ -139,6 +147,7 @@ ipcMain.handle('DOWNLOADS_PAUSE', async (_event, downloadId: number) => {
 ipcMain.handle(
     'DOWNLOADS_RESUME',
     async (_event, downloadId: number, downloadFolder: string) => {
+        forgetStartupResume(downloadId);
         try {
             return await resumeDownloadRequest(
                 downloadId,
@@ -152,9 +161,33 @@ ipcMain.handle(
     }
 );
 
+// 4-22, monter ou descendre un téléchargement (C553 A, A, A).
+ipcMain.handle(
+    'DOWNLOADS_MOVE',
+    (
+        _event,
+        downloadId: unknown,
+        placement: unknown,
+        downloadFolder: unknown
+    ) => {
+        // Put first, it starts at once. ↑ ↓ only change its place: cut off by
+        // the restart, it still starts on its own, at its new place (4-40).
+        if (isMovePlacement(placement) && placement.position === 'first') {
+            forgetStartupResume(downloadId);
+        }
+        return moveDownloadRequest(
+            downloadId,
+            placement,
+            downloadFolder,
+            downloadDirectoryAuthorizer
+        );
+    }
+);
+
 ipcMain.handle(
     'DOWNLOADS_RETRY',
     async (_event, downloadId: number, downloadFolder: string) => {
+        forgetStartupResume(downloadId);
         try {
             return await retryDownloadRequest(
                 downloadId,
@@ -179,9 +212,10 @@ ipcMain.handle(
     }
 );
 
-ipcMain.handle('DOWNLOADS_REMOVE', (_event, downloadId: number) =>
-    removeDownloadRequest(downloadId)
-);
+ipcMain.handle('DOWNLOADS_REMOVE', (_event, downloadId: number) => {
+    forgetStartupResume(downloadId);
+    return removeDownloadRequest(downloadId);
+});
 
 // « Retirer du disque » (C66 3 B, Hugo, 18 Nov 2026 at 12:55): the chosen
 // finished files deleted, then their rows; each kept file says why.
@@ -203,10 +237,17 @@ ipcMain.handle('DOWNLOADS_REDOWNLOAD_FILE', (_event, downloadId: unknown) =>
 );
 
 // « Tester le débit » (Hugo, 17 Nov 2026 at 11:12): a bounded read of the
-// latest finished film or episode of this source, one test at a time.
-ipcMain.handle('DOWNLOADS_SPEED_TEST', (_event, playlistId?: string) =>
-    speedTestRequest(getDatabase, playlistId)
+// latest finished film or episode of this source, one test at a time. The
+// servers' health (4-19) reads a film of the catalogue when there is none.
+ipcMain.handle(
+    'DOWNLOADS_SPEED_TEST',
+    (_event, playlistId?: string, orCatalogue?: boolean) =>
+        speedTestRequest(getDatabase, playlistId, undefined, {
+            orCatalogue: orCatalogue === true,
+        })
 );
+
+ipcMain.handle('DOWNLOADS_SPEED_TEST_CANCEL', () => cancelSpeedTest());
 
 ipcMain.handle('DOWNLOADS_GET_LIST', async (_event, playlistId?: string) => {
     try {
@@ -264,10 +305,10 @@ ipcMain.handle('DOWNLOADS_FOLDER_EXISTS', (_event, folder: unknown) =>
 
 /**
  * The dialog's start as Windows writes it (`C:/Films` → `C:\Films`): the probe
- * also takes `C:/…`. Unchanged off Windows; never applied to the system folder.
+ * also takes `C:/…`. Never applied to the system folder.
  */
 function dialogStart(folder: string): string {
-    return process.platform === 'win32' ? win32.normalize(folder) : folder;
+    return win32.normalize(folder);
 }
 
 // 3R-SAUVEGARDE-DOSSIER-CHOISIR (Hugo, 7 Dec 2026 at 03:14): a folder given
@@ -331,5 +372,26 @@ ipcMain.handle('DOWNLOADS_PLAY_FILE', async (_event, filePath: string) => {
 ipcMain.handle('DOWNLOADS_CLEAR_COMPLETED', (_event, playlistId?: string) =>
     clearCompletedDownloadsRequest(playlistId)
 );
+
+/**
+ * The startup pass (deferred-events.ts, once the database is up): the
+ * recovery, then (4-40) the downloads it found cut off by the restart start
+ * again on their own, in the background — the startup never waits for the
+ * network — and in the folder « Resume » would use.
+ */
+async function resetStaleDownloads(): Promise<void> {
+    const cutByRestart = await recoverStaleDownloads();
+    if (!Array.isArray(cutByRestart) || cutByRestart.length === 0) return;
+    void resumeDownloadsCutByRestart(cutByRestart, {
+        isOnline: () => net.isOnline(),
+        readOrder: async (ids) => readQueueOrder(await getDatabase(), ids),
+        resume: async (downloadId) =>
+            resumeDownloadRequest(
+                downloadId,
+                await downloadDirectoryAuthorizer.getPreferredDirectory(),
+                downloadDirectoryAuthorizer
+            ),
+    });
+}
 
 export { resetStaleDownloads, setMainWindow };

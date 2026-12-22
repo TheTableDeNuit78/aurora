@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
@@ -15,6 +15,7 @@ import {
     injectTranslationTick,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
+import { keepStartupBar } from '@iptvnator/workspace/shell/util';
 import {
     buildWorkspaceBarTabs,
     buildWorkspaceMoreTabs,
@@ -89,6 +90,7 @@ export class WorkspaceBarService {
             context: this.routeState.railContext(),
             supportsDownloads: this.runtime.supportsDownloads,
             noAccount: this.routeState.noAccount(),
+            order: this.routeState.barOrder(),
             translate: (key, params) => this.translate.instant(key, params),
         };
         return [
@@ -96,6 +98,17 @@ export class WorkspaceBarService {
             ...buildWorkspaceMoreTabs(input),
         ];
     });
+
+    constructor() {
+        // The next start draws this bar before the settings are read (C588 B,
+        // `app-startup-status`); it leaves out what only « ⋯ » lists.
+        effect(() =>
+            keepStartupBar(
+                this.tabs().map((tab) => tab.key),
+                this.routeState.restoresLastView()
+            )
+        );
+    }
 
     private readonly guide = computed<WorkspaceHeaderAction | null>(() => {
         const action = this.header.headerShortcut();
@@ -107,7 +120,7 @@ export class WorkspaceBarService {
         return resolveActiveBarTab({
             kind: route.kind,
             section: route.section,
-            sourcesType: this.sourcesView.filter().type,
+            sourcesType: this.sourcesView.type(),
         });
     });
 
@@ -265,10 +278,7 @@ export class WorkspaceBarService {
 
         if (key === 'm3u') {
             this.sourcesView.setType('m3u');
-        } else if (
-            key === 'accounts' &&
-            this.sourcesView.filter().type === 'm3u'
-        ) {
+        } else if (key === 'accounts') {
             this.sourcesView.setType('all');
         }
 

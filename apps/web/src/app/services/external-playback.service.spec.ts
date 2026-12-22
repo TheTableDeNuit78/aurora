@@ -17,13 +17,11 @@ describe('ExternalPlaybackService', () => {
         });
 
         const service = new ExternalPlaybackService();
-        service.dismissActiveSession();
         await service.closeSession();
 
         expect(onExternalPlayerSessionUpdate).not.toHaveBeenCalled();
         expect(closeExternalPlayerSession).not.toHaveBeenCalled();
         expect(service.activeSession()).toBeNull();
-        expect(service.visibleSession()).toBeNull();
     });
 
     it('tells the TV send there is no session to close first, without any bridge (the browser)', async () => {
@@ -31,6 +29,5 @@ describe('ExternalPlaybackService', () => {
 
         expect(service.activeSession()).toBeNull();
         await expect(service.closeSession()).resolves.toBeUndefined();
-        expect(service.visibleSession()).toBeNull();
     });
 });

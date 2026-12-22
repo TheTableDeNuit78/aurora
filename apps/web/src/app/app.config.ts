@@ -13,6 +13,7 @@ import {
 import {
     FullscreenOverlayContainer,
     OverlayContainer,
+    OverlayKeyboardDispatcher,
 } from '@angular/cdk/overlay';
 import {
     ApplicationConfig,
@@ -25,7 +26,6 @@ import {
     RouteReuseStrategy,
     withComponentInputBinding,
 } from '@angular/router';
-import { provideServiceWorker } from '@angular/service-worker';
 import { provideEffects } from '@ngrx/effects';
 import { provideRouterStore, routerReducer } from '@ngrx/router-store';
 import { provideStore } from '@ngrx/store';
@@ -37,6 +37,7 @@ import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import {
     ACCOUNT_SEARCH_INITIAL,
     PORTAL_EXTERNAL_PLAYBACK,
+    WAITED_SEARCHES_AFTER_UPDATE,
 } from '@iptvnator/portal/shared/util/tokens';
 import { STALKER_PLAYLIST_CONNECTION_EDITOR } from '@iptvnator/playlist/shared/ui/stalker-connection-editor';
 import {
@@ -45,6 +46,7 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import {
     DataService,
+    provideHeardFrenchLabels,
     provideLazySnackBarDefaults,
     provideTmdbCardTitles,
 } from '@iptvnator/services';
@@ -61,7 +63,6 @@ import {
 } from './services/activity-sync.providers';
 import { providePortalPlaybackPositions } from './services/portal-playback-positions.service';
 import { PwaService } from './services/pwa.service';
-import { shouldEnableServiceWorker } from './services/runtime-config';
 import { LazyStalkerPlaylistConnectionEditor } from './services/lazy-stalker-playlist-connection-editor';
 import { provideWorkspaceShellActions } from './services/workspace-shell-actions.service';
 import {
@@ -71,6 +72,7 @@ import {
 import {
     catalogReloadGate,
     provideXtreamDailyUpdate,
+    waitedSearchesAfterUpdate,
 } from './xtream-daily-update';
 import { providePhoneDownloadPause } from './phone-download-pause';
 import { provideBackupLists } from './backup-lists.provider';
@@ -78,6 +80,7 @@ import { provideRemovedIntroSkipCleanup } from './removed-intro-skip';
 import { provideFirebaseRestoreReload } from './firebase-restore-reload';
 import { provideHostedTmdb } from './hosted-tmdb';
 import { MiniPlayerRouteReuseStrategy } from './mini-player-route-reuse';
+import { EscapePastTooltipsDispatcher } from './escape-past-tooltips';
 
 // AoT requires an exported function for factories
 export function HttpLoaderFactory(http: HttpClient): TranslateHttpLoader {
@@ -130,6 +133,11 @@ export const appConfig: ApplicationConfig = {
         // fullscreen channel panel's sort/context menus and the controls'
         // tooltips render while the player is fullscreen.
         { provide: OverlayContainer, useClass: FullscreenOverlayContainer },
+        // One Escape closes a dialog or a menu, a tooltip shown over it or not.
+        {
+            provide: OverlayKeyboardDispatcher,
+            useClass: EscapePastTooltipsDispatcher,
+        },
         // Toasts stand in the old Aurora's corner, the bottom right; their
         // look is the kit's (styles.scss).
         // Without importing @angular/material/snack-bar here: that
@@ -151,10 +159,6 @@ export const appConfig: ApplicationConfig = {
         provideEffects([PlaylistEffects]),
         provideRouterStore(),
         ...storeDevtoolsProviders,
-        provideServiceWorker('ngsw-worker.js', {
-            enabled: shouldEnableServiceWorker(),
-            registrationStrategy: 'registerWhenStable:30000',
-        }),
         importProvidersFrom(
             NgxIndexedDBModule.forRoot(dbConfig),
             NgxSkeletonLoaderModule.forRoot({
@@ -198,6 +202,8 @@ export const appConfig: ApplicationConfig = {
             useFactory: activityEventsFactory,
         },
         ...provideSourceSync(),
+        // « FR » on a title of another language heard in French
+        provideHeardFrenchLabels(),
         // C144 a: the cards' names in French, from TMDB (desktop app only)
         provideTmdbCardTitles(),
         // R5 (C207 b): each Xtream account updated once a day (desktop only)
@@ -205,11 +211,17 @@ export const appConfig: ApplicationConfig = {
         // 3R-TEL-CATALOGUE: the phone's lists take the PC's new catalog
         // once nothing plays (phone only: the desktop has its base)
         { provide: PWA_CATALOG_RELOAD_GATE, useFactory: catalogReloadGate },
+        // 4-15 (idea 15): after « Préparer », the searches he waits for run
+        // again, from their chunk (never on the startup path)
+        {
+            provide: WAITED_SEARCHES_AFTER_UPDATE,
+            useFactory: waitedSearchesAfterUpdate,
+        },
         // 3R-T3: the phone reading on an account pauses this PC's downloads
         // of it that would go over its plan (desktop only, C226 b's pause)
         providePhoneDownloadPause(),
-        // 3R-FIREBASE-TOUT-PETIT: the ⚠ titles and the titles taken off the
-        // Home page kept for the backup, read back on a new PC (desktop only)
+        // 3R-FIREBASE-TOUT-PETIT: the titles taken off the Home page, kept for
+        // the backup, read back on a new PC (desktop only)
         provideBackupLists(),
         // 3B-GENERIQUE-SUPPRIMER: what the removed intro skip kept, cleared
         provideRemovedIntroSkipCleanup(),

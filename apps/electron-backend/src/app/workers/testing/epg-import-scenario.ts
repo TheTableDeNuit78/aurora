@@ -13,6 +13,9 @@ import { EpgDatabase } from '../epg-database';
 export type EpgImportScenario =
     | 'valid'
     | 'malformed'
+    | 'malformed-truncated'
+    | 'unreadable'
+    | 'miswritten'
     | 'truncated'
     | 'gzip-error'
     | 'gzip-corrupt'
@@ -137,9 +140,16 @@ export async function runEpgImportScenario(
     const ending =
         scenario === 'malformed'
             ? '<broken></tv>'
-            : scenario === 'truncated' || scenario === 'cancelled'
-              ? ''
-              : '</tv>';
+            : scenario === 'malformed-truncated'
+              ? // The parser sees no end missing after a tag closed twice.
+                '</programme>'
+              : scenario === 'unreadable'
+                ? '<!broken ></tv>'
+                : scenario === 'miswritten'
+                  ? '<programme channel="shared" start="209901020000 +01:00" stop="20990102010000 CET"><title><![CDATA[Tom]]> & Jerry&hellip;</title><desc>L&rsquo;\u0001heure</desc></programme></tv>'
+                  : scenario === 'truncated' || scenario === 'cancelled'
+                    ? ''
+                    : '</tv>';
     const xml =
         scenario === 'empty'
             ? '<tv></tv>'

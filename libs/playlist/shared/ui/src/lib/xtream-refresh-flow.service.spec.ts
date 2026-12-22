@@ -43,6 +43,11 @@ function createPlaylistMeta(
     } as PlaylistMeta;
 }
 
+/** What the database holds of the account, type by type. */
+const titles = (
+    held: Partial<Record<'live' | 'movie' | 'series', number>>
+) => ({ live: 0, movie: 0, series: 0, ...held });
+
 /**
  * Records the reporter contract as the flow exercises it. `overrides` replaces
  * individual hooks — notably `isBusy`, and `waitForVisibleProgress`, which the
@@ -91,6 +96,7 @@ describe('XtreamRefreshFlowService', () => {
         updateXtreamPlaylistDetails: jest.Mock;
         hasXtreamContent: jest.Mock;
         hasXtreamCategories: jest.Mock;
+        countContent: jest.Mock;
     };
     let dataService: { sendIpcEvent: jest.Mock };
     let dialogService: { openConfirmDialog: jest.Mock };
@@ -131,6 +137,7 @@ describe('XtreamRefreshFlowService', () => {
             updateXtreamPlaylistDetails: jest.fn().mockResolvedValue(true),
             hasXtreamContent: jest.fn().mockResolvedValue(false),
             hasXtreamCategories: jest.fn().mockResolvedValue(false),
+            countContent: jest.fn().mockResolvedValue(titles({})),
         };
         dataService = {
             sendIpcEvent: jest.fn((event: string) => {
@@ -808,17 +815,18 @@ describe('XtreamRefreshFlowService', () => {
         it('hands over to the re-import when a type unticked since its import still holds its catalog', async () => {
             const { reporter, runs } = createReporter();
             const item = createPlaylistMeta({ xtreamContentTypes: ['movie'] });
-            // Films ticked; Direct unticked but still stored; Séries empty.
-            databaseService.hasXtreamContent.mockImplementation(
-                (_id: string, type: string) => Promise.resolve(type === 'live')
+            // Films ticked; Direct unticked, the one channel of his history
+            // left of it (`hasXtreamContent` says no); Séries empty.
+            databaseService.countContent.mockResolvedValue(
+                titles({ live: 1, movie: 12 })
             );
 
             await service.refresh(item, reporter);
 
             expect(dailyRefresh.updateAccount).not.toHaveBeenCalled();
             expect(dialogService.openConfirmDialog).toHaveBeenCalledTimes(1);
-            expect(databaseService.hasXtreamContent.mock.calls).toEqual([
-                [item._id, 'live'],
+            expect(databaseService.countContent.mock.calls).toEqual([
+                [item._id],
             ]);
             await confirmPromise;
             expect(new Set(runs.map(({ mode }) => mode))).toEqual(
@@ -826,7 +834,9 @@ describe('XtreamRefreshFlowService', () => {
             );
 
             // Once that catalog is gone, the next « Actualiser » is in place.
-            databaseService.hasXtreamContent.mockResolvedValue(false);
+            databaseService.countContent.mockResolvedValue(
+                titles({ movie: 12 })
+            );
             dailyRefresh.updateAccount.mockResolvedValueOnce({
                 status: 'done',
                 outcome: { types: [] },
@@ -1025,9 +1035,8 @@ describe('XtreamRefreshFlowService', () => {
                 });
                 // Direct unticked but still stored; Films failed; Séries
                 // finished.
-                databaseService.hasXtreamContent.mockImplementation(
-                    (_id: string, type: string) =>
-                        Promise.resolve(type === 'live')
+                databaseService.countContent.mockResolvedValue(
+                    titles({ live: 40, series: 9 })
                 );
                 databaseService.getXtreamImportStatus.mockImplementation(
                     (_id: string, type: string) =>

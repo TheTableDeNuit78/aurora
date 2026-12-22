@@ -25,9 +25,8 @@ import type { Locator, Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    applyTheme,
     expectTextContrast,
-    expectThemeSurface,
+    expectDarkSurface,
     expectSkeletonContrast,
 } from './theme-contrast';
 
@@ -173,39 +172,29 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block an
         }
         await expect(zoomButton).toHaveAttribute('data-zoom-level', 'detail');
 
-        for (const theme of ['light', 'dark', 'light'] as const) {
-            await applyTheme(app.mainWindow, theme);
-            await expectThemeSurface(timeline, theme);
+        await expectDarkSurface(timeline);
+        await expectTextContrast(timeline.locator('.epg-timeline__heading b'));
+        await expectTextContrast(
+            nowBlock.locator('.epg-timeline__block-title')
+        );
+        await expectTextContrast(nowBlock.locator('.epg-timeline__block-time'));
+        // Exercise the worst-case overlapping current/playing tints,
+        // including the sibling progress fill behind the small live label.
+        for (const playing of [false, true]) {
+            await nowBlock.evaluate((element, active) => {
+                element.classList.toggle('is-playing', active);
+            }, playing);
             await expectTextContrast(
-                timeline.locator('.epg-timeline__heading b')
-            );
-            await expectTextContrast(
-                nowBlock.locator('.epg-timeline__block-title')
-            );
-            await expectTextContrast(
-                nowBlock.locator('.epg-timeline__block-time')
-            );
-            // Exercise the worst-case overlapping current/playing tints,
-            // including the sibling progress fill behind the small live label.
-            for (const playing of [false, true]) {
-                await nowBlock.evaluate((element, active) => {
-                    element.classList.toggle('is-playing', active);
-                }, playing);
-                await expectTextContrast(
-                    nowBlock.locator('.epg-timeline__tag.is-now'),
-                    4.5,
-                    '.epg-timeline__fill--live'
-                );
-            }
-            await nowBlock.evaluate((element) =>
-                element.classList.remove('is-playing')
-            );
-            await nowBlock.hover();
-            await expectTextContrast(
-                nowBlock.locator('.epg-timeline__info'),
-                3
+                nowBlock.locator('.epg-timeline__tag.is-now'),
+                4.5,
+                '.epg-timeline__fill--live'
             );
         }
+        await nowBlock.evaluate((element) =>
+            element.classList.remove('is-playing')
+        );
+        await nowBlock.hover();
+        await expectTextContrast(nowBlock.locator('.epg-timeline__info'), 3);
 
         // At max zoom the on-air block is wide enough to expose the info
         // affordance (hidden on narrow/micro tiers), which opens the shared
@@ -233,15 +222,12 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block an
         expect(primaryBox.left).toBeGreaterThan(closeBox.left);
         expect(primaryBox.top).toBe(closeBox.top);
 
-        for (const theme of ['light', 'dark', 'light'] as const) {
-            await applyTheme(app.mainWindow, theme);
-            await expectThemeSurface(dialog.locator('.epg-dialog'), theme);
-            await expectTextContrast(dialog.locator('.epg-dialog__title'));
-            await expectTextContrast(dialog.locator('.epg-dialog__desc'));
-            await expectTextContrast(dialog.locator('.epg-dialog__close'), 3);
-        }
+        await expectDarkSurface(dialog.locator('.epg-dialog'));
+        await expectTextContrast(dialog.locator('.epg-dialog__title'));
+        await expectTextContrast(dialog.locator('.epg-dialog__desc'));
+        await expectTextContrast(dialog.locator('.epg-dialog__close'), 3);
         await app.mainWindow.screenshot({
-            path: test.info().outputPath('epg-light.png'),
+            path: test.info().outputPath('epg-aurora.png'),
         });
         await closeProgrammeDialog(app.mainWindow, dialog);
 
@@ -268,19 +254,16 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block an
             .click();
         const guide = app.mainWindow.locator('app-epg-list-view');
         await expect(guide).toBeVisible();
-        for (const theme of ['light', 'dark'] as const) {
-            await applyTheme(app.mainWindow, theme);
-            await expectThemeSurface(guide, theme);
-            await expectTextContrast(
-                guide.locator('[data-when="now"] .time').first()
-            );
-            await expectTextContrast(
-                guide.locator('[data-when="now"] .title').first()
-            );
-            await expectTextContrast(
-                guide.locator('[data-when="now"] .desc').first()
-            );
-        }
+        await expectDarkSurface(guide);
+        await expectTextContrast(
+            guide.locator('[data-when="now"] .time').first()
+        );
+        await expectTextContrast(
+            guide.locator('[data-when="now"] .title').first()
+        );
+        await expectTextContrast(
+            guide.locator('[data-when="now"] .desc').first()
+        );
         // The list view's info button opens the same dialog.
         await guide
             .locator('[data-when="now"]')
@@ -293,7 +276,7 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block an
         );
 
         // Keep a fresh channel's EPG IPC pending so the real list loading
-        // template stays mounted through both theme changes.
+        // template stays mounted through its contrast checks.
         await app.electronApp.evaluate(({ ipcMain }) => {
             ipcMain.removeHandler('XTREAM_REQUEST');
             ipcMain.handle(
@@ -310,14 +293,8 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block an
             .click();
         const skeleton = guide.locator('.sk-time').first();
         await expect(skeleton).toBeVisible();
-        for (const theme of ['light', 'dark'] as const) {
-            await applyTheme(app.mainWindow, theme);
-            await expectSkeletonContrast(skeleton, guide);
-            await expectSkeletonContrast(
-                guide.locator('.sk-title').first(),
-                guide
-            );
-        }
+        await expectSkeletonContrast(skeleton, guide);
+        await expectSkeletonContrast(guide.locator('.sk-title').first(), guide);
     } finally {
         await closeElectronApp(app);
     }
@@ -438,7 +415,7 @@ test('@epg @xtream @electron stacks the programme dialog actions on a phone', as
     }
 });
 
-test('@epg @stalker @theme @electron applies live themes to the shared Stalker guide', async ({
+test('@epg @stalker @theme @electron paints the shared Stalker guide in Aurora, the only theme', async ({
     dataDir,
     request,
 }) => {
@@ -464,16 +441,11 @@ test('@epg @stalker @theme @electron applies live themes to the shared Stalker g
             .click();
         const timeline = app.mainWindow.locator('app-epg-timeline');
         await expect(timeline).toBeVisible();
-        for (const theme of ['light', 'dark', 'light'] as const) {
-            await applyTheme(app.mainWindow, theme);
-            await expectThemeSurface(timeline, theme);
-            await expectTextContrast(
-                timeline.locator('.epg-timeline__heading b')
-            );
-            await app.mainWindow.screenshot({
-                path: test.info().outputPath(`stalker-${theme}.png`),
-            });
-        }
+        await expectDarkSurface(timeline);
+        await expectTextContrast(timeline.locator('.epg-timeline__heading b'));
+        await app.mainWindow.screenshot({
+            path: test.info().outputPath('stalker-aurora.png'),
+        });
     } finally {
         await closeElectronApp(app);
     }

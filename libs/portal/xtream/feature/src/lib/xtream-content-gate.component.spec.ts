@@ -6,11 +6,10 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { provideRouter, RouterOutlet } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { DataService } from '@iptvnator/services';
 import {
     XtreamContentInitBlockReason,
@@ -28,6 +27,7 @@ import { XtreamContentGateComponent } from './xtream-content-gate.component';
             <span class="mock-error__title">{{ title() }}</span>
             <span class="mock-error__description">{{ description() }}</span>
         </div>
+        <ng-content />
     `,
 })
 class MockPlaylistErrorViewComponent {
@@ -80,9 +80,9 @@ describe('XtreamContentGateComponent', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: of(null),
-                        onTranslationChange: of(null),
-                        onDefaultLangChange: of(null),
+                        onLangChange: NEVER,
+                        onTranslationChange: NEVER,
+                        onDefaultLangChange: NEVER,
                         currentLang: 'en',
                         defaultLang: 'en',
                     },
@@ -110,7 +110,6 @@ describe('XtreamContentGateComponent', () => {
             .overrideComponent(XtreamContentGateComponent, {
                 set: {
                     imports: [
-                        MatButtonModule,
                         MatIconModule,
                         MockPlaylistErrorViewComponent,
                         RouterOutlet,

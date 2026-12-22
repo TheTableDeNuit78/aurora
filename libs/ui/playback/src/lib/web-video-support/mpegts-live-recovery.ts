@@ -3,6 +3,7 @@ import {
     hlsReloadDelayMs,
     LIVE_MAX_NETWORK_ATTEMPTS,
     MEDIA_MAX_RECOVERIES,
+    MEDIA_RECOVERED_AFTER_PLAYED_S,
     MEDIA_RECOVERY_WINDOW_MS,
     REFUSED_SOURCE_MAX_ATTEMPTS,
 } from './hls-fatal-recovery';
@@ -59,7 +60,8 @@ export interface MpegTsLiveRecoveryInput {
     readonly played: boolean;
     /** Restarts since the stream last held {@link MPEGTS_STABLE_PLAYBACK_MS}. */
     readonly attempts: number;
-    /** Restarts for a media error within {@link MEDIA_RECOVERY_WINDOW_MS}. */
+    /** Restarts for a media error within {@link MEDIA_RECOVERY_WINDOW_MS}, and
+     * older ones the picture has not played again since. */
     readonly recentMediaRestarts: number;
 }
 
@@ -113,6 +115,14 @@ export interface MpegTsLiveRecoveryOptions {
     readonly isLive: () => boolean;
     /** Destroys the stopped engine and starts a new one on the same URL. */
     readonly restart: () => void;
+    /**
+     * How long the picture has played since the engine was started
+     * (`secondsPlayed`): restarts for a media error are forgotten with time
+     * only once it has played again (3R-MPEGTS-REPRISE-IMAGE-SANS-FIN-F4) —
+     * else a provider slow to answer had a channel whose media fails at once
+     * started again and again, never three times in 30 s, with no message.
+     */
+    readonly secondsPlayed: () => number;
     /**
      * The provider cut or closed the channel and a restart on the same URL is
      * on its way: its host may know another address of the account to play it
@@ -184,9 +194,11 @@ export class MpegTsLiveRecovery {
             return true;
         }
         const now = this.now();
-        this.mediaRestarts = this.mediaRestarts.filter(
-            (at) => now - at < MEDIA_RECOVERY_WINDOW_MS
-        );
+        if (this.options.secondsPlayed() >= MEDIA_RECOVERED_AFTER_PLAYED_S) {
+            this.mediaRestarts = this.mediaRestarts.filter(
+                (at) => now - at < MEDIA_RECOVERY_WINDOW_MS
+            );
+        }
         if (
             this.playedSinceRestart &&
             (this.restartedAt === null ||

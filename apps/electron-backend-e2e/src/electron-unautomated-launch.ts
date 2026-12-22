@@ -22,13 +22,6 @@ import { terminateElectronProcess } from './electron-process-termination';
 export interface UnautomatedElectronApp {
     /** Visibility reported by the main window's native show/hide events. */
     isWindowNativelyVisible(): Promise<boolean>;
-    /**
-     * Keeps the main window above the other windows of the desktop. Other
-     * Playwright workers open their windows at the same place, and on
-     * Windows Chromium reports a window another one fully covers as hidden
-     * (native occlusion tracking).
-     */
-    keepAboveOtherWindows(): Promise<void>;
     /** Evaluates an async function body in the main process with `electron`. */
     evaluateInMain<T>(body: string): Promise<T>;
     /** Evaluates an expression in the main window's page. */
@@ -227,9 +220,8 @@ async function stopElectron(
 export async function launchUnautomatedElectronApp(
     dataDir: string
 ): Promise<UnautomatedElectronApp> {
-    // On macOS show/hide follow Cocoa's occlusion notifications, which can
-    // arrive after isVisible() and native focus have become true. Observe
-    // from window creation so an early show cannot be missed while CDP connects.
+    // Observed from window creation, so that an early show cannot be missed
+    // while CDP connects.
     const bootstrap = join(dataDir, 'native-window-visibility.cjs');
     writeFileSync(
         bootstrap,
@@ -250,6 +242,11 @@ app.on('browser-window-created', (_event, window) => {
         buildElectronLaunchArgs([
             '--remote-debugging-port=0',
             '--inspect=0',
+            // The other workers open their windows at the same place, and on
+            // Windows Chromium calls a fully covered window hidden (native
+            // occlusion tracking). Chromium's own tests pass this switch for
+            // that: covered counts as visible, hidden and minimized do not.
+            '--disable-backgrounding-occluded-windows',
             '-r',
             bootstrap,
         ]),
@@ -275,11 +272,6 @@ app.on('browser-window-created', (_event, window) => {
                 evaluate<boolean>(
                     main,
                     `globalThis.__e2eNativeVisibleWindows.has(${MAIN_PROCESS_ELECTRON}.BrowserWindow.getAllWindows()[0]?.id)`
-                ),
-            keepAboveOtherWindows: () =>
-                evaluate<void>(
-                    main,
-                    `${MAIN_PROCESS_ELECTRON}.BrowserWindow.getAllWindows()[0].setAlwaysOnTop(true)`
                 ),
             evaluateInMain: (body) =>
                 evaluate(

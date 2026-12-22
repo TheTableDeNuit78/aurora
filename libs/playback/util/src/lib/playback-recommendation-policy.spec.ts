@@ -789,9 +789,7 @@ describe('recommendPlaybackRecovery', () => {
 // that used to call them, and the last one sweeps every diagnostic code.
 describe('recommendPlaybackRecovery without MPV or VLC', () => {
     const summary = (recoveryContext: PlaybackRecommendationContext) =>
-        recommendPlaybackRecovery(recoveryContext).map((r) =>
-            r.action === 'player' ? r.target : r.action
-        );
+        recommendPlaybackRecovery(recoveryContext).map((r) => r.action);
 
     it.each([
         {
@@ -879,13 +877,10 @@ describe('recommendPlaybackRecovery without MPV or VLC', () => {
                     context({ code, alternativeSourceCount })
                 );
 
-                // U1: a « player » action could only name HTML5 now, and the
-                // policy offers none since C318 c — nor any word of MPV/VLC.
-                expect(
-                    recommendations.filter((r) => r.action === 'player')
-                ).toEqual([]);
+                // Since 3R-LECTEUR-UNIQUE-MACHINERIE-MORTE-F4 the model has
+                // no « player » action either.
                 expect(JSON.stringify(recommendations)).not.toMatch(
-                    /mpv|vlc|external/i
+                    /"player"|"target"|html5|mpv|vlc|external/i
                 );
             }
         }

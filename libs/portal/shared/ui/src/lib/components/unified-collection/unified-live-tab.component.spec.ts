@@ -586,7 +586,6 @@ describe('UnifiedLiveTabComponent', () => {
         if (!playback) {
             throw new Error('Expected wrapper playback to be set');
         }
-        expect(webPlayer.playerOverride()).toBe(VideoPlayer.Html5Player);
         const host = fixture.nativeElement;
         expect(host.querySelector('app-html-video-player')).toBeNull();
         // Nothing hands a failing stream to MPV/VLC any more
@@ -805,7 +804,6 @@ describe('UnifiedLiveTabComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
-        expect(component.supportsEpg).toBe(false);
         expect(streamResolver.loadEpgItems).toHaveBeenCalledWith(item);
         expect(streamResolver.loadEpgForItems).toHaveBeenCalledWith([item]);
         const timeline = fixture.debugElement.query(

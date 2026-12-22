@@ -32,9 +32,11 @@
 </ng-template>
 
 <header class="welcome-account__head">
-    <h2 class="welcome-account__title">
-        {{ 'WELCOME.ACCOUNT.TITLE' | translate }}
-    </h2>
+    @if (!inDialog()) {
+        <h2 class="welcome-account__title">
+            {{ 'WELCOME.ACCOUNT.TITLE' | translate }}
+        </h2>
+    }
     <div class="welcome-account__kinds-column">
         <div
             class="welcome-account__kinds"
@@ -80,14 +82,16 @@
                 {{ 'WELCOME.ACCOUNT.KIND_M3U' | translate }}
             </button>
         </div>
-        <button
-            type="button"
-            class="welcome-link welcome-account__stalker"
-            data-test-id="welcome-stalker"
-            (click)="openDialog('stalker')"
-        >
-            {{ 'WELCOME.ACCOUNT.STALKER' | translate }}
-        </button>
+        @if (stalkerShown()) {
+            <button
+                type="button"
+                class="welcome-link welcome-account__stalker"
+                data-test-id="welcome-stalker"
+                (click)="openDialog('stalker')"
+            >
+                {{ 'WELCOME.ACCOUNT.STALKER' | translate }}
+            </button>
+        }
     </div>
 </header>
 

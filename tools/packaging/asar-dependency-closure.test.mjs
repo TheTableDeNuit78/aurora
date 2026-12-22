@@ -93,9 +93,13 @@ test('listAsarPackageEntries matches Electron ASAR listings from a bounded heade
     );
     await createAsarPackage(sourceRoot, archivePath);
 
+    // @electron/asar lists entries with the host separator (\ on Windows);
+    // ours are always /.
     assert.deepEqual(
         listAsarPackageEntries(archivePath),
-        listAsarPackageWithDependency(archivePath)
+        listAsarPackageWithDependency(archivePath).map((entry) =>
+            entry.split(path.sep).join('/')
+        )
     );
 });
 

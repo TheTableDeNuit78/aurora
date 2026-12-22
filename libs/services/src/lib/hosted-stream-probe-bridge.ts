@@ -34,10 +34,10 @@ const NOTHING_HEARD: HostedStreamProbeResponse = { status: 0 };
  * C510 B (Hugo, 11 Dec 2026 at 15:51: « 510. On fait ton avis »). The phone's
  * browser cannot ask a provider itself (CORS: 200, 403 and 404 look alike);
  * its page asks the server it came from, and the PC's probe answers — so the
- * phone's player can say « Ton fournisseur ne répond pas », mark a title that
- * failed, and copy the server's answer in its diagnostic. Null on the PC (its
- * own probe, `window.electron`), without a server, or while the server
- * refuses this device.
+ * phone's player can say « Ton fournisseur ne répond pas », and copy the
+ * server's answer in its diagnostic. Null on the PC (its own probe,
+ * `window.electron`), without a server, or while the server refuses this
+ * device.
  *
  * The stream's address carries the provider's credentials: it goes only to
  * the server this device verified (`assertSourceRequestAllowed`), as the
@@ -97,9 +97,6 @@ function probeBody(
         origin: headers?.origin ?? null,
         // As the PC's own bridge: asked only when the caller asks it.
         ...(options?.detectEmptyBody === true ? { detectEmptyBody: true } : {}),
-        ...(typeof options?.waitMs === 'number'
-            ? { waitMs: options.waitMs }
-            : {}),
     });
 }
 

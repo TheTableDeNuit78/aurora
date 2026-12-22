@@ -52,7 +52,7 @@ const MAQUETTE_PILL = {
             fontWeight: '600',
             color: 'rgb(255, 255, 255)',
             backgroundImage:
-                'linear-gradient(120deg, rgb(106, 92, 255), rgb(157, 92, 255))',
+                'linear-gradient(120deg, rgb(106, 92, 255), rgb(145, 79, 241))',
         },
         OFF,
     ],

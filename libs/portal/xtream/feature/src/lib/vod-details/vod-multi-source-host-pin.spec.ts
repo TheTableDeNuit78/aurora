@@ -115,6 +115,8 @@ describe('VodMultiSourceHostService — pinning', () => {
         // the user is about to press says "Resume".
         service.seedResumePosition(2538);
 
+        // No lookup is given, so "never watched" is never established:
+        // zeroing here would throw away a position nobody contradicted.
         await expect(service.playPinnedSource()).resolves.toBe('played');
 
         expect(resolver.resolve).toHaveBeenCalledWith(
@@ -208,30 +210,7 @@ describe('VodMultiSourceHostService — pinning', () => {
         expect(service.pendingPinnedSourceId()).toBe(ALT_TWO.id);
     });
 
-    it('restarts a pinned copy that was watched through', async () => {
-        pins.get.mockResolvedValue({
-            matchKey: 'title:the matrix:1999',
-            playlistId: ALT_TWO.playlistId,
-            contentId: ALT_TWO.contentId,
-            portalType: 'xtream',
-        });
-        await loadMovie([ALT_TWO]);
-        service.seedResumePosition(2538);
-
-        // The caller applies the same in-progress rule the button uses, so a
-        // finished copy arrives here as null. Anything else would show Play
-        // and then start near the end.
-        await expect(
-            service.playPinnedSource(jest.fn().mockResolvedValue(null))
-        ).resolves.toBe('played');
-
-        expect(resolver.resolve).toHaveBeenCalledWith(
-            expect.objectContaining({ id: ALT_TWO.id }),
-            { startTime: 0 }
-        );
-    });
-
-    it('starts a pinned source that was never watched from the beginning', async () => {
+    it('starts a pinned copy never watched, or watched through, from the beginning', async () => {
         pins.get.mockResolvedValue({
             matchKey: 'title:the matrix:1999',
             playlistId: ALT_TWO.playlistId,
@@ -242,6 +221,9 @@ describe('VodMultiSourceHostService — pinning', () => {
         // The position the PAGE loaded belongs to the route's copy.
         service.seedResumePosition(2538);
 
+        // Both arrive here as null: the caller applies the same in-progress
+        // rule the button uses. Anything else would show Play on a finished
+        // copy and then start near its end.
         await expect(
             service.playPinnedSource(jest.fn().mockResolvedValue(null))
         ).resolves.toBe('played');
@@ -253,26 +235,6 @@ describe('VodMultiSourceHostService — pinning', () => {
         expect(resolver.resolve).toHaveBeenCalledWith(
             expect.objectContaining({ id: ALT_TWO.id }),
             { startTime: 0 }
-        );
-    });
-
-    it('leaves the position alone when the host cannot look one up', async () => {
-        pins.get.mockResolvedValue({
-            matchKey: 'title:the matrix:1999',
-            playlistId: ALT_TWO.playlistId,
-            contentId: ALT_TWO.contentId,
-            portalType: 'xtream',
-        });
-        await loadMovie([ALT_TWO]);
-        service.seedResumePosition(2538);
-
-        // No lookup was performed, so "never watched" was never established —
-        // zeroing here would throw away a position nobody contradicted.
-        await expect(service.playPinnedSource()).resolves.toBe('played');
-
-        expect(resolver.resolve).toHaveBeenCalledWith(
-            expect.objectContaining({ id: ALT_TWO.id }),
-            { startTime: 2538 }
         );
     });
 

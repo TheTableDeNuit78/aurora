@@ -11,25 +11,11 @@
     <app-source-sync-status />
 }
 
-<app-epg-progress-panel />
-
-<app-update-notification-panel />
-
 @if (showsTvBar) {
     <!-- C228 d, C249 b: the TV's bar (the PC, or the phone through the PC),
          loaded once the app is idle, never at launch. -->
     @defer (on idle) {
         <app-tv-cast-bar />
-    }
-}
-
-@if (usesCustomWindowControls) {
-    <!-- 3R-TEL-VERTICAL-F5 (the start's bytes): Linux's frameless window
-         alone draws them (Windows keeps its own title bar, C50 A; the web and
-         the phone never): fetched there right after the start, never
-         elsewhere. They read the window's state when they come. -->
-    @defer (on immediate) {
-        <app-window-controls />
     }
 }
 

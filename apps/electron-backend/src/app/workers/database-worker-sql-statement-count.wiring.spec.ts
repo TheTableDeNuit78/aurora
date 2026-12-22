@@ -57,6 +57,10 @@ describe('database worker SQL statement count wiring', () => {
             dataDirectory = null;
         }
         jest.restoreAllMocks();
+        // A doMock outlives resetModules: the fake connection of the flush
+        // case must not stand in for the real one in the next case
+        // (shuffled order, 3O-MELANGE-15-SUITES-DEPENDENT-ORDRE-F2).
+        jest.dontMock('./database.worker-connection');
         jest.resetModules();
     });
 

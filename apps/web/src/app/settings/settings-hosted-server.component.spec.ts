@@ -63,6 +63,23 @@ describe('hosted server settings', () => {
         });
     });
 
+    // C531 A (Hugo #2347): its « Comment lancer un serveur sur cet
+    // ordinateur » led to IPTVnator's GitHub (its docker README): gone.
+    it('shows its title and line without any link outside the app', async () => {
+        fixture.detectChanges();
+        await jest.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        const host: HTMLElement = fixture.nativeElement;
+        expect(host.querySelector('.server-header h2')?.textContent).toContain(
+            'HOSTED_SERVER.TITLE'
+        );
+        expect(host.querySelector('.server-header p')?.textContent).toContain(
+            'HOSTED_SERVER.DESCRIPTION'
+        );
+        expect(host.querySelectorAll('a').length).toBe(0);
+        expect(host.textContent).not.toContain('GUIDE');
+    });
+
     it('uses the chosen address for LAN hosting and waits for an interface to be available', async () => {
         control.mockResolvedValueOnce({
             state: 'stopped',

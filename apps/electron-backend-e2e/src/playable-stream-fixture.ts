@@ -138,6 +138,42 @@ export async function closeInlinePlayer(page: Page): Promise<void> {
     }).toPass({ timeout: 15_000 });
 }
 
+/**
+ * Waits until the channel playing in Direct has a picture. Its page left
+ * before that, the channel goes with it instead of going on in the mini
+ * (`goesOnSmall`), so a test that closes the mini next waits here first
+ * (3R-E2E-SIDEBAR-WIDTH-INSTABLE-F4). With `routePlayableStreams`: the
+ * portal mock sends every channel to a public site, whose first picture comes
+ * when it can. Once there the picture stays, the clip over included.
+ */
+export async function expectChannelPicture(page: Page): Promise<void> {
+    await expect
+        .poll(
+            () =>
+                page.evaluate(() =>
+                    [
+                        ...document.querySelectorAll<HTMLVideoElement>(
+                            'app-live-stream-layout video'
+                        ),
+                    ].some((video) => !video.error && video.readyState >= 2)
+                ),
+            { timeout: 30_000 }
+        )
+        .toBe(true);
+}
+
+/**
+ * The PC's mini-player closed by its own ✕ (4b-1): a page left while something
+ * plays keeps it playing in the mini, and Direct comes back with its channel,
+ * not its tiles. By its `data-testid`: this suite's `getByTestId` reads
+ * `data-test-id`.
+ */
+export async function closeDesktopMini(page: Page): Promise<void> {
+    const close = page.locator('[data-testid="mini-close"]');
+    await close.click({ timeout: 15_000 });
+    await expect(close).toHaveCount(0);
+}
+
 async function fulfillPlayableStream(route: Route): Promise<void> {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname.endsWith('.m3u8')) {

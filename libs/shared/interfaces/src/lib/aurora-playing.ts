@@ -1,10 +1,10 @@
 /**
  * T3, step 5 (« le téléphone lit »): Hugo's plan has one place, and a phone's
  * video goes to the provider without passing by the PC's server — so the PC
- * would not know the phone reads, and its ⚠ checker could take the place
- * between two of its « is there room » reads. The phone says what it reads to
- * the PC's server, renewed while it reads; the server keeps it in memory only,
- * a while, and the PC hands it to its page.
+ * would not know the phone reads, and one of its downloads could take the
+ * place. The phone says what it reads to the PC's server, renewed while it
+ * reads; the server keeps it in memory only, a while, and the PC hands it to
+ * its page.
  */
 /** The route, as the server's write hook names it to the PC (`changed`). */
 export const AURORA_PLAYING_PATH = '/v1/aurora/playing';
@@ -44,6 +44,13 @@ export interface AuroraPlayingState {
      * ran out), `AURORA_PLAYING_STOPPED_MS` at most. Absent: an older server.
      */
     stopped?: AuroraPlayingStop[];
+    /**
+     * 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2, C560 point 1 B):
+     * what the PC's players read now, as its page gave it — for its phone's
+     * « Compte plein » to say « ton PC »; never to the PC itself (`?except=pc`).
+     * Absent: the PC reads nothing, or an older server.
+     */
+    pc?: string[];
 }
 
 /**

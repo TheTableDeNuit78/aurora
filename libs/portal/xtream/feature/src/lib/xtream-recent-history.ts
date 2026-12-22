@@ -115,12 +115,7 @@ async function saveWithoutListRefresh(
         contentType,
         ...(!keysByXtreamId && identity ? [identity] : [])
     );
-    const contentId =
-        content?.id ??
-        (keysByXtreamId ||
-        (await dataSource.supportsPortableHistory?.(playlistId))
-            ? id
-            : null);
+    const contentId = content?.id ?? (keysByXtreamId ? id : null);
     if (!current()) return;
     if (contentId != null) {
         await dataSource.addRecentItem(

@@ -20,6 +20,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import type { CoverSize } from '@iptvnator/shared/interfaces';
 import {
     GridListComponent,
     InfiniteScrollDirective,
@@ -48,11 +49,13 @@ import { createCatalogPositionsLoad } from './catalog-positions-load';
 import { createCatalogItemSubtitle } from './catalog-item-subtitle';
 import { createCatalogPageEntrance } from './catalog-page-entrance';
 import { createCatalogReturnFocus } from './catalog-return-focus';
+import { createCatalogTopTitleReturn } from './catalog-top-title-return';
 import { createStalkerCatalogHandoff } from './stalker-catalog-handoff';
 import { createCategoryContentShowcase } from './category-content-showcase';
 import { createCatalogShowcaseToolbar } from './catalog-showcase-toolbar';
 import { createCatalogPhoneSheets } from './catalog-phone-sheets';
 import { type CategoryContentItem } from './category-content-item';
+import { scrollForNewList } from './catalog-new-list-scroll';
 
 @Component({
     selector: 'app-category-content-view',
@@ -121,7 +124,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     readonly selectedCategory = this.catalog.selectedCategory;
     readonly paginatedContent = this.catalog.paginatedContent;
     readonly selectedCategoryTitle = this.catalog.selectedCategoryTitle;
-    readonly categoryItemCount = this.catalog.categoryItemCount;
     readonly selectedItem = this.catalog.selectedItem;
     readonly contentSortMode = this.catalog.contentSortMode;
     readonly isPaginatedContentLoading = this.catalog.isPaginatedContentLoading;
@@ -134,9 +136,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     retryContent(): void {
         this.catalog.retryContent?.();
     }
-    readonly isCatalogLoadingSubtitle = computed(() =>
-        this.isPaginatedContentLoading()
-    );
     readonly categoryItemSubtitle = createCatalogItemSubtitle(
         this.catalog,
         this.watchFilter
@@ -180,6 +179,18 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     readonly titleBarMark = viewChild<ElementRef<HTMLElement>>('titleBarMark');
     /** The old Aurora's Films page, its showcase heading the grid. */
     readonly showcase = createCategoryContentShowcase(this.catalog, this);
+    /**
+     * The size pill (C123 2, Hugo, 24 Nov 2026: « deux oui »): the title at
+     * the top stays there once the cards take their new size. The size
+     * already set changes nothing, and moves nothing.
+     */
+    setCoverSize(size: CoverSize): void {
+        if (this.showcase.coverSizes.current() === size) return;
+        const change = () => this.showcase.coverSizes.set(size);
+        const grid = this.gridList();
+        if (grid) grid.topTitle.keep(change);
+        else change();
+    }
     /** The film rows of the card menu (C75 A), where the facade has them. */
     protected readonly cardActions = this.catalog.createCardActions?.() ?? null;
     /** Its toolbar, the old one's controls (T7a F4). */
@@ -227,6 +238,11 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.lastGridScrollTop = target.scrollTop;
         }
     };
+    /** The title at the top, past the page (4-12-RETOUR-REGLAGES-F4). */
+    private readonly topTitles = createCatalogTopTitleReturn(
+        () => this.gridList(),
+        () => `${this.catalog.playlist()?.id ?? ''}|${this.gridResetKey()}`
+    );
     private readonly routeCategory = signal<{ id: string | null } | null>(null);
     private initializedRoute: {
         category: { id: string | null };
@@ -328,8 +344,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             // window, one to apply the offset to the grown grid.
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
-                    if (scrollTop !== null)
-                        this.gridList()?.restoreScrollPosition(scrollTop);
+                    if (scrollTop !== null) this.topTitles.restore(scrollTop);
                     this.focus.restore();
                 });
             });
@@ -399,6 +414,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         const grid = this.gridElement();
         if (grid) {
             this.catalog.saveScrollPosition?.(grid.scrollTop);
+            this.topTitles.note(grid);
         }
 
         this.stalkerHandoff.reset();
@@ -432,9 +448,13 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     }
 
     private scrollGridToTop(): void {
-        // A grid already at the top fires no scroll event for this call.
-        this.lastGridScrollTop = 0;
-        this.gridElement()?.scrollTo?.({ top: 0 });
+        // 4-11: a new list starts under the filters, not on the showcase
+        // (`catalog-new-list-scroll`). The offset is kept at once: a grid
+        // already there fires no scroll event for this call.
+        scrollForNewList(
+            this.gridElement(),
+            (top) => (this.lastGridScrollTop = top)
+        );
     }
 
     private clearPageQueryParam(): void {

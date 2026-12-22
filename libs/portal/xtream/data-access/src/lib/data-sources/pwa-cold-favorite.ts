@@ -39,6 +39,20 @@ export function coldFavoriteCandidate(
     return undefined;
 }
 
+/**
+ * Whether a detail's evidence is already bound to this item's snapshot —
+ * still current or since replaced. A save never binds it again: a replaced
+ * snapshot is not the one the detail confirmed.
+ */
+export function hasColdFavoriteDetail(
+    storage: PwaCollectionStorage,
+    playlistId: string,
+    key: CollectionKey
+): boolean {
+    const detail = details.get(storage);
+    return detail?.playlistId === playlistId && detail.key === key;
+}
+
 /** Retain detail enrichment until an explicit save, without rewriting an older favorite. */
 export function rememberColdFavoriteMetadata(
     storage: PwaCollectionStorage,

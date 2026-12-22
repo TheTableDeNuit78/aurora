@@ -15,8 +15,7 @@ import {
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import {
     XTREAM_DATA_SOURCE,
     type XtreamPcCategory,
@@ -44,7 +43,7 @@ import {
     DialogShellComponent,
 } from '@iptvnator/ui/components';
 
-import { sayForeignLeft } from './category-foreign-left';
+import { ForeignLeftNote } from './category-foreign-left';
 import {
     pcCategoryChange,
     pcCategoryRows,
@@ -94,8 +93,6 @@ export class CategoryManagementDialogComponent implements OnInit {
             this.pcList() !== null
     );
     private readonly settingsStore = inject(SettingsStore);
-    private readonly snackBar = inject(MatSnackBar);
-    private readonly translate = inject(TranslateService);
     private readonly dialogRef = inject(
         MatDialogRef<CategoryManagementDialogComponent>
     );
@@ -159,6 +156,19 @@ export class CategoryManagementDialogComponent implements OnInit {
             ? 'XTREAM.CATEGORY_MANAGEMENT.SELECT_ALL_KEPT'
             : 'XTREAM.CATEGORY_MANAGEMENT.SELECT_ALL';
     });
+
+    /**
+     * 4-3-TOAST-SUR-ENREGISTRER-F1: what « All » left hidden, said in the
+     * dialog under it while it is true — a snack-bar sat on « Save » on a
+     * phone for seven seconds.
+     */
+    readonly foreignNote = new ForeignLeftNote(
+        () => this.filteredCategories(),
+        () => this.searchTerm()
+    );
+
+    /** A failed save, said above the footer until the next try. */
+    readonly saveFailureKey = signal<string | null>(null);
 
     async ngOnInit(): Promise<void> {
         await this.loadCategories();
@@ -251,8 +261,14 @@ export class CategoryManagementDialogComponent implements OnInit {
         }
     }
 
+    /** Another search: the note of « All » spoke of the list before it. */
+    search(term: string): void {
+        if (term !== this.searchTerm()) this.foreignNote.clear();
+        this.searchTerm.set(term);
+    }
+
     clearSearch(): void {
-        this.searchTerm.set('');
+        this.search('');
     }
 
     getItemCount(category: CategoryWithSelection): number {
@@ -277,6 +293,7 @@ export class CategoryManagementDialogComponent implements OnInit {
                 c.id === category.id ? { ...c, selected: !c.selected } : c
             )
         );
+        this.foreignNote.dropIfSpent();
     }
 
     /** How many of a group are checked. */
@@ -294,16 +311,13 @@ export class CategoryManagementDialogComponent implements OnInit {
 
     selectAll(): void {
         this.setSelection(this.keptFiltered(), true);
-        // 4-3: those of another language left unchecked, said.
-        sayForeignLeft(
-            this.filteredCategories(),
-            this.snackBar,
-            this.translate
-        );
+        // 4-3: those of another language left unchecked, said in the dialog.
+        this.foreignNote.afterAll();
     }
 
     deselectAll(): void {
         this.setSelection(this.filteredCategories(), false);
+        this.foreignNote.clear();
     }
 
     private setSelection(
@@ -314,20 +328,21 @@ export class CategoryManagementDialogComponent implements OnInit {
         this.categories.update((cats) =>
             cats.map((c) => (ids.has(c.id) ? { ...c, selected } : c))
         );
+        this.foreignNote.dropIfSpent();
     }
 
     async save(): Promise<void> {
         this.isSaving.set(true);
+        this.saveFailureKey.set(null);
         try {
             const categories = this.categories();
             try {
                 await this.saveVisibility(categories);
             } catch (error) {
                 this.logger.error('Error saving category visibility', error);
-                this.showSaveFailure(
-                    this.translate.instant(
-                        'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED'
-                    )
+                // Said in the dialog: a snack-bar sat on « Save » on a phone.
+                this.saveFailureKey.set(
+                    'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED'
                 );
                 return;
             }
@@ -457,12 +472,6 @@ export class CategoryManagementDialogComponent implements OnInit {
             after.size !== before.size ||
             [...after].some((id) => !before.has(id))
         );
-    }
-
-    private showSaveFailure(message: string): void {
-        this.snackBar.open(message, this.translate.instant('CLOSE'), {
-            duration: 3000,
-        });
     }
 
     cancel(): void {

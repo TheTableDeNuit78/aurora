@@ -23,7 +23,7 @@
             "dependsOn": [
                 "electron-backend:build-worker",
                 {
-                    "projects": ["web", "remote-control-web"],
+                    "projects": ["web"],
                     "target": "build"
                 }
             ],
@@ -40,8 +40,7 @@
                     }
                 ],
                 "tsConfig": "apps/electron-backend/tsconfig.app.json",
-                "webpackConfig": "apps/electron-backend/webpack.config.cjs",
-                "assets": ["apps/electron-backend/src/assets"]
+                "webpackConfig": "apps/electron-backend/webpack.config.cjs"
             },
             "configurations": {
                 "production": {
@@ -73,7 +72,7 @@
             "dependsOn": [
                 "electron-backend:build-worker-performance",
                 {
-                    "projects": ["web", "remote-control-web"],
+                    "projects": ["web"],
                     "target": "build-performance"
                 }
             ],
@@ -87,10 +86,6 @@
                 "electron-backend:build-worker",
                 {
                     "projects": ["web"],
-                    "target": "build-e2e"
-                },
-                {
-                    "projects": ["remote-control-web"],
                     "target": "build-e2e"
                 }
             ],
@@ -107,8 +102,7 @@
                     }
                 ],
                 "tsConfig": "apps/electron-backend/tsconfig.app.json",
-                "webpackConfig": "apps/electron-backend/webpack.config.cjs",
-                "assets": ["apps/electron-backend/src/assets"]
+                "webpackConfig": "apps/electron-backend/webpack.config.cjs"
             }
         },
         "serve": {

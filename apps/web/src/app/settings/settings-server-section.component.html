@@ -1,20 +1,12 @@
-<header class="server-page-header">
-    <!-- On a phone held upright, the page's own head names it « Connexion
-         au PC » (C395 c; its icon and name: settings-page-head,
-         3R-TEL-REGLAGES-F5), so it is not said twice. -->
-    @if (!phone()) {
+<!-- On a phone held upright, the page's own head names it « Connexion au PC »
+     (C395 c; its icon and name: settings-page-head, 3R-TEL-REGLAGES-F5), so it
+     is not said twice. No « À propos » beside it: IPTVnator's box, whose links
+     led to its GitHub, is gone (C531 A, Hugo #2347: « sup »). -->
+@if (!phone()) {
+    <header class="server-page-header">
         <h1>{{ 'SOURCE_SYNC.TITLE' | translate }}</h1>
-    }
-    <button
-        type="button"
-        mat-button
-        aria-haspopup="dialog"
-        (click)="showAbout()"
-    >
-        <mat-icon aria-hidden="true" svgIcon="info_outline" />
-        {{ 'SOURCE_SYNC.ABOUT_TITLE' | translate }}
-    </button>
-</header>
+    </header>
+}
 @if (supportsHosting) {
     <!-- 3R-SERVEUR-CODE-TEL-PLACE: the code goes in the line of the address. -->
     <app-settings-hosted-server>
@@ -104,277 +96,240 @@
         </div>
     </section>
 }
-<section
-    class="settings-group server-group"
-    [class.visually-hidden]="pc.quiet()"
-    id="server"
->
-    @if (!pc.linked()) {
-        <header class="settings-group__header server-header">
-            <h2>{{ 'HOSTED_SERVER.CLIENT_TITLE' | translate }}</h2>
-            <p>
-                {{
-                    (supportsHosting
-                        ? 'HOSTED_SERVER.CLIENT_DESCRIPTION'
-                        : 'SOURCE_SYNC.DESCRIPTION'
-                    ) | translate
-                }}
-            </p>
-            <a
-                class="server-help"
-                [href]="guides.connection"
-                target="_blank"
-                rel="noopener noreferrer"
-                data-test-id="source-server-help"
-                >{{
-                    (supportsHosting
-                        ? 'HOSTED_SERVER.CLIENT_GUIDE'
-                        : 'SOURCE_SYNC.SETUP_GUIDE'
-                    ) | translate
-                }}</a
-            >
-        </header>
-    }
-    <div
-        class="settings-card server-fields"
-        [class.server-fields--bare]="pc.linked()"
-        data-setting-id="source-server"
+@if (isPhone) {
+    <section
+        class="settings-group server-group"
+        [class.visually-hidden]="pc.quiet()"
+        id="server"
     >
-        <!-- Linked on a phone, the box above says it all: here, only the
-             import's preview and the messages it brings. -->
         @if (!pc.linked()) {
-            @if (sync.connection) {
-                <app-settings-sync-status
-                    [state]="checking() ? 'connecting' : sync.state()"
-                    [stateKey]="
-                        checking()
-                            ? 'SOURCE_SYNC.STATE_connecting'
-                            : sync.errorKey() || sync.stateKey()
-                    "
-                    [lastSync]="sync.lastSync()"
-                    testId="source-server-state"
-                />
-            } @else if (savedConnection()) {
-                <p class="server-message">
-                    {{ 'SOURCE_SYNC.STATE_local' | translate }}
-                </p>
-            }
-            @if (localServerUrl(); as url) {
-                @if (sync.connection?.apiUrl === url + '/api') {
-                    <p class="server-message">
-                        {{ 'HOSTED_SERVER.CONNECTED_LOCAL' | translate }}
-                    </p>
-                } @else {
-                    <div class="server-actions server-local-shortcut">
-                        <button
-                            mat-flat-button
-                            type="button"
-                            [disabled]="busy()"
-                            (click)="connectHosted(url)"
-                            data-test-id="hosted-server-connect"
-                        >
-                            {{ 'HOSTED_SERVER.CONNECT_LOCAL' | translate }}
-                        </button>
-                    </div>
-                }
-            }
-            <mat-form-field appearance="outline">
-                <mat-label>{{ 'SOURCE_SYNC.URL' | translate }}</mat-label>
-                <input
-                    matInput
-                    #serverUrl
-                    name="sourceServerUrl"
-                    type="url"
-                    [formControl]="urlControl"
-                    [readOnly]="busy()"
-                    placeholder="http://192.168.1.20:4333"
-                    autocomplete="url"
-                    data-test-id="source-server-url"
-                />
-                <mat-hint>{{
-                    'SOURCE_SYNC.URL_HINT'
-                        | translate: { example: 'http://192.168.1.20:4333' }
-                }}</mat-hint>
-                <mat-error>{{
-                    'SOURCE_SYNC.URL_INVALID' | translate
-                }}</mat-error>
-            </mat-form-field>
-            <mat-form-field appearance="outline">
-                <mat-label>{{ 'SOURCE_SYNC.TOKEN' | translate }}</mat-label>
-                <input
-                    matInput
-                    #serverToken
-                    name="sourceServerToken"
-                    type="password"
-                    [(ngModel)]="token"
-                    [ngModelOptions]="{ standalone: true }"
-                    autocomplete="off"
-                    [readOnly]="busy()"
-                    data-test-id="source-server-token"
-                />
-                <mat-hint>{{
-                    (isSavedServer() && savedConnection()?.hasToken
-                        ? 'SOURCE_SYNC.SAVED_TOKEN'
-                        : isPhone
-                          ? 'SOURCE_SYNC.TOKEN_HINT_PHONE'
-                          : 'SOURCE_SYNC.TOKEN_HINT'
-                    ) | translate
-                }}</mat-hint>
-            </mat-form-field>
-            <p class="server-message">
-                {{ 'SOURCE_SYNC.RESTART_HINT' | translate }}
-            </p>
-            <div class="server-actions">
-                @if (sync.connection) {
-                    <button
-                        type="button"
-                        mat-flat-button
-                        [disabled]="busy()"
-                        [attr.aria-busy]="checking()"
-                        (click)="refresh()"
-                        data-test-id="source-server-refresh"
-                    >
-                        <mat-icon aria-hidden="true" svgIcon="refresh" />
-                        {{ 'SOURCE_SYNC.CHECK_CONNECTION' | translate }}
-                    </button>
-                    <button
-                        type="button"
-                        mat-flat-button
-                        [disabled]="busy() || sync.state() !== 'connected'"
-                        (click)="previewImport()"
-                        data-test-id="source-server-import"
-                    >
-                        <mat-icon aria-hidden="true" svgIcon="upload" />
-                        {{ 'SOURCE_SYNC.IMPORT' | translate }}
-                    </button>
-                }
-                @if (sync.connection || sync.connectionReadFailed) {
-                    <button
-                        type="button"
-                        mat-flat-button
-                        class="app-destructive-button"
-                        [disabled]="busy()"
-                        (click)="disconnect()"
-                    >
-                        {{ 'SOURCE_SYNC.DISCONNECT' | translate }}
-                    </button>
-                }
-                @if (savedConnection()) {
-                    <button
-                        type="button"
-                        mat-button
-                        [disabled]="busy()"
-                        (click)="forgetServer(serverUrl)"
-                    >
-                        {{ 'SOURCE_SYNC.FORGET_SERVER' | translate }}
-                    </button>
-                }
-                <button
-                    type="button"
-                    mat-flat-button
-                    [disabled]="
-                        busy() ||
-                        !urlControl.value.trim() ||
-                        (isCurrentServer() &&
-                            !token &&
-                            sync.state() === 'connected')
-                    "
-                    [attr.aria-busy]="connecting()"
-                    (click)="connect()"
-                    class="settings-primary-button server-connect"
-                    data-test-id="source-server-connect"
-                >
-                    {{
-                        (connecting()
-                            ? 'SOURCE_SYNC.STATE_connecting'
-                            : isCurrentServer() &&
-                                !token &&
-                                sync.state() === 'connected'
-                              ? 'SOURCE_SYNC.STATE_connected'
-                              : isSavedServer()
-                                ? 'SOURCE_SYNC.RECONNECT'
-                                : 'SOURCE_SYNC.CONNECT'
-                        ) | translate
-                    }}
-                </button>
-            </div>
+            <header class="settings-group__header server-header">
+                <h2>{{ 'HOSTED_SERVER.CLIENT_TITLE' | translate }}</h2>
+                <p>{{ 'SOURCE_SYNC.DESCRIPTION' | translate }}</p>
+            </header>
         }
-        @if (preview(); as sources) {
-            <section
-                class="server-import-preview"
-                data-test-id="source-server-import-preview"
-                [attr.aria-label]="'SOURCE_SYNC.IMPORT' | translate"
-            >
-                @if (sources.length) {
-                    <p>
-                        {{
-                            'SOURCE_SYNC.IMPORT_PREVIEW'
-                                | translate: { count: sources.length }
-                        }}
-                    </p>
-                    <ul>
-                        @for (source of sources; track source._id) {
-                            <li>{{ source.title }}</li>
-                        }
-                    </ul>
-                    <div class="server-actions">
-                        <button
-                            type="button"
-                            mat-button
-                            [disabled]="busy()"
-                            (click)="preview.set(null)"
-                        >
-                            {{ 'CANCEL' | translate }}
-                        </button>
-                        <button
-                            type="button"
-                            mat-flat-button
-                            [disabled]="busy()"
-                            (click)="importSources()"
-                            class="settings-primary-button"
-                            data-test-id="source-server-import-confirm"
-                        >
-                            {{ 'SETTINGS.IMPORT_DATA' | translate }}
-                        </button>
-                    </div>
-                } @else {
-                    <div class="server-import-empty">
-                        <p
-                            role="status"
-                            data-test-id="source-server-import-empty"
-                        >
-                            {{ 'SOURCE_SYNC.IMPORT_EMPTY' | translate }}
-                        </p>
-                        <button
-                            type="button"
-                            mat-button
-                            (click)="preview.set(null)"
-                            data-test-id="source-server-import-close"
-                        >
-                            {{ 'CLOSE' | translate }}
-                        </button>
-                    </div>
-                }
-            </section>
-        }
-        <p
-            role="status"
-            aria-live="polite"
-            class="server-message"
-            [class.visually-hidden]="!connecting() && !message()"
-            [class.server-message--error]="
-                message() && message() !== 'SOURCE_SYNC.IMPORTED'
-            "
-            data-test-id="source-server-message"
+        <div
+            class="settings-card server-fields"
+            [class.server-fields--bare]="pc.linked()"
+            data-setting-id="source-server"
         >
-            @if (connecting()) {
-                {{ 'SOURCE_SYNC.STATE_connecting' | translate }}
-            } @else if (message()) {
-                {{ message() | translate }}
+            <!-- Linked on a phone, the box above says it all: here, only the
+             import's preview and the messages it brings. -->
+            @if (!pc.linked()) {
+                @if (sync.connection) {
+                    <app-settings-sync-status
+                        [state]="checking() ? 'connecting' : sync.state()"
+                        [stateKey]="
+                            checking()
+                                ? 'SOURCE_SYNC.STATE_connecting'
+                                : sync.errorKey() || sync.stateKey()
+                        "
+                        [lastSync]="sync.lastSync()"
+                        testId="source-server-state"
+                    />
+                } @else if (savedConnection()) {
+                    <p class="server-message">
+                        {{ 'SOURCE_SYNC.STATE_local' | translate }}
+                    </p>
+                }
+                <mat-form-field appearance="outline">
+                    <mat-label>{{ 'SOURCE_SYNC.URL' | translate }}</mat-label>
+                    <input
+                        matInput
+                        #serverUrl
+                        name="sourceServerUrl"
+                        type="url"
+                        [formControl]="urlControl"
+                        [readOnly]="busy()"
+                        placeholder="http://192.168.1.20:4333"
+                        autocomplete="url"
+                        data-test-id="source-server-url"
+                    />
+                    <mat-hint>{{
+                        'SOURCE_SYNC.URL_HINT'
+                            | translate: { example: 'http://192.168.1.20:4333' }
+                    }}</mat-hint>
+                    <mat-error>{{
+                        'SOURCE_SYNC.URL_INVALID' | translate
+                    }}</mat-error>
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                    <mat-label>{{
+                        'SOURCE_SYNC.TOKEN_PHONE' | translate
+                    }}</mat-label>
+                    <input
+                        matInput
+                        #serverToken
+                        name="sourceServerToken"
+                        type="password"
+                        [(ngModel)]="token"
+                        [ngModelOptions]="{ standalone: true }"
+                        autocomplete="off"
+                        [readOnly]="busy()"
+                        data-test-id="source-server-token"
+                    />
+                    <mat-hint>{{
+                        (isSavedServer() && savedConnection()?.hasToken
+                            ? 'SOURCE_SYNC.SAVED_TOKEN'
+                            : 'SOURCE_SYNC.TOKEN_HINT_PHONE'
+                        ) | translate
+                    }}</mat-hint>
+                </mat-form-field>
+                <p class="server-message">
+                    {{ 'SOURCE_SYNC.RESTART_HINT' | translate }}
+                </p>
+                <div class="server-actions">
+                    @if (sync.connection) {
+                        <button
+                            type="button"
+                            mat-flat-button
+                            [disabled]="busy()"
+                            [attr.aria-busy]="checking()"
+                            (click)="refresh()"
+                            data-test-id="source-server-refresh"
+                        >
+                            <mat-icon aria-hidden="true" svgIcon="refresh" />
+                            {{ 'SOURCE_SYNC.CHECK_CONNECTION' | translate }}
+                        </button>
+                        <button
+                            type="button"
+                            mat-flat-button
+                            [disabled]="busy() || sync.state() !== 'connected'"
+                            (click)="previewImport()"
+                            data-test-id="source-server-import"
+                        >
+                            <mat-icon aria-hidden="true" svgIcon="upload" />
+                            {{ 'SOURCE_SYNC.IMPORT' | translate }}
+                        </button>
+                    }
+                    @if (sync.connection || sync.connectionReadFailed) {
+                        <button
+                            type="button"
+                            mat-flat-button
+                            class="app-destructive-button"
+                            [disabled]="busy()"
+                            (click)="disconnect()"
+                        >
+                            {{ 'SOURCE_SYNC.DISCONNECT' | translate }}
+                        </button>
+                    }
+                    @if (savedConnection()) {
+                        <button
+                            type="button"
+                            mat-button
+                            [disabled]="busy()"
+                            (click)="forgetServer(serverUrl)"
+                        >
+                            {{ 'SOURCE_SYNC.FORGET_SERVER' | translate }}
+                        </button>
+                    }
+                    <button
+                        type="button"
+                        mat-flat-button
+                        [disabled]="
+                            busy() ||
+                            !urlControl.value.trim() ||
+                            (isCurrentServer() &&
+                                !token &&
+                                sync.state() === 'connected')
+                        "
+                        [attr.aria-busy]="connecting()"
+                        (click)="connect()"
+                        class="settings-primary-button server-connect"
+                        data-test-id="source-server-connect"
+                    >
+                        {{
+                            (connecting()
+                                ? 'SOURCE_SYNC.STATE_connecting'
+                                : isCurrentServer() &&
+                                    !token &&
+                                    sync.state() === 'connected'
+                                  ? 'SOURCE_SYNC.STATE_connected'
+                                  : isSavedServer()
+                                    ? 'SOURCE_SYNC.RECONNECT'
+                                    : 'SOURCE_SYNC.CONNECT'
+                            ) | translate
+                        }}
+                    </button>
+                </div>
             }
-        </p>
-    </div>
-</section>
+            @if (preview(); as sources) {
+                <section
+                    class="server-import-preview"
+                    data-test-id="source-server-import-preview"
+                    [attr.aria-label]="'SOURCE_SYNC.IMPORT' | translate"
+                >
+                    @if (sources.length) {
+                        <p>
+                            {{
+                                'SOURCE_SYNC.IMPORT_PREVIEW'
+                                    | translate: { count: sources.length }
+                            }}
+                        </p>
+                        <ul>
+                            @for (source of sources; track source._id) {
+                                <li>{{ source.title }}</li>
+                            }
+                        </ul>
+                        <div class="server-actions">
+                            <button
+                                type="button"
+                                mat-button
+                                [disabled]="busy()"
+                                (click)="preview.set(null)"
+                            >
+                                {{ 'CANCEL' | translate }}
+                            </button>
+                            <button
+                                type="button"
+                                mat-flat-button
+                                [disabled]="busy()"
+                                (click)="importSources()"
+                                class="settings-primary-button"
+                                data-test-id="source-server-import-confirm"
+                            >
+                                {{ 'SETTINGS.IMPORT_DATA' | translate }}
+                            </button>
+                        </div>
+                    } @else {
+                        <div class="server-import-empty">
+                            <p
+                                role="status"
+                                data-test-id="source-server-import-empty"
+                            >
+                                {{ 'SOURCE_SYNC.IMPORT_EMPTY' | translate }}
+                            </p>
+                            <button
+                                type="button"
+                                mat-button
+                                (click)="preview.set(null)"
+                                data-test-id="source-server-import-close"
+                            >
+                                {{ 'CLOSE' | translate }}
+                            </button>
+                        </div>
+                    }
+                </section>
+            }
+            <p
+                role="status"
+                aria-live="polite"
+                class="server-message"
+                [class.visually-hidden]="!connecting() && !message()"
+                [class.server-message--error]="
+                    message() && message() !== 'SOURCE_SYNC.IMPORTED'
+                "
+                data-test-id="source-server-message"
+            >
+                @if (connecting()) {
+                    {{ 'SOURCE_SYNC.STATE_connecting' | translate }}
+                } @else if (message()) {
+                    {{ message() | translate }}
+                }
+            </p>
+        </div>
+    </section>
+}
 @if (sync.connection) {
     <app-settings-activity-section />
     <app-settings-favorites-section />

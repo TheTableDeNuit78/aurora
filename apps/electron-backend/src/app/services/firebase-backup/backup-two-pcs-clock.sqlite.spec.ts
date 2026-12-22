@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { startFakeFirebase, type FakeFirebase } from './testing/fake-firebase';
+import { stepsInOrder } from './testing/steps-in-order.test-helpers';
 
 /**
  * 3R-FIREBASE-HORLOGE (C409 B; Hugo, 8 Dec 2026 at 13:04: « Le choix B pour
@@ -32,6 +33,7 @@ interface LateChange {
 }
 
 describe('Two PCs whose clocks differ: the last change wins by Firebase’s time (3R-FIREBASE-HORLOGE)', () => {
+    const step = stepsInOrder();
     let fake: FakeFirebase;
     const dirs: Record<'a' | 'b', string> = { a: '', b: '' };
 
@@ -114,7 +116,7 @@ describe('Two PCs whose clocks differ: the last change wins by Firebase’s time
                 rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     });
 
-    it(
+    step(
         '1. A and B on time: A sends its account, B gets it, then B’s 900 s leave',
         async () => {
             const first = await session<{ connect: unknown; sent: unknown }>(
@@ -136,7 +138,7 @@ describe('Two PCs whose clocks differ: the last change wins by Firebase’s time
         3 * ESSAY_LIMIT_MS
     );
 
-    it(
+    step(
         '2. A, a minute late, changes it after B: its 300 s stay through its read-back, leave, and are dated by Firebase’s time',
         async () => {
             const before = Date.now();
@@ -165,7 +167,7 @@ describe('Two PCs whose clocks differ: the last change wins by Firebase’s time
         ESSAY_LIMIT_MS
     );
 
-    it(
+    step(
         '3. B, started again, shows A’s 300 s',
         async () => {
             const b = await session<{ seconds: unknown; marks: unknown }>(
@@ -175,5 +177,9 @@ describe('Two PCs whose clocks differ: the last change wins by Firebase’s time
             expect(b).toEqual({ seconds: 300, marks: [] });
         },
         ESSAY_LIMIT_MS
+    );
+
+    step.inOneCase(
+        'plays its steps in order, each from where the one before left the PCs'
     );
 });

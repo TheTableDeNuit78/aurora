@@ -4,9 +4,9 @@
  * The packaged renderer is loaded from `dist/apps/web/index.html` over
  * `file://` and Angular uses PATH routing, so after in-app navigation the
  * document URL is `file:///…/web/workspace/sources` — a path with no file
- * behind it. A reload (the macOS View › Reload menu, DevTools, the settings
- * unsaved-changes guard's confirmed reload) therefore fails with
- * `ERR_FILE_NOT_FOUND` and strands the window on Chromium's error page.
+ * behind it. A reload (DevTools, the settings unsaved-changes guard's
+ * confirmed reload) therefore fails with `ERR_FILE_NOT_FOUND` and strands the
+ * window on Chromium's error page.
  *
  * The Electron main process recovers such a failure by loading `index.html`
  * again with the failed URL's route (its path relative to the renderer root,

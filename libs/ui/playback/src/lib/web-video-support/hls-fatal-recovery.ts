@@ -4,7 +4,7 @@ import { isServerBusyHttpStatus } from '../playback-diagnostic-panel/playback-di
 /**
  * What hls.js leaves to its host after a fatal error (H26-5-1).
  *
- * hls.js 1.7.3 forgives one refusal: a live segment that is not the last
+ * hls.js 1.7.5 forgives one refusal: a live segment that is not the last
  * becomes a gap it skips, anything else is retried up to its policy's
  * `maxNumRetry`, 4xx included (no alternate level to switch to). It does not
  * forgive a refusal that lasts: a playlist refused three times in a row
@@ -42,6 +42,15 @@ export const REFUSED_SOURCE_MAX_ATTEMPTS = 6;
  * them, the stream itself cannot be decoded here. */
 export const MEDIA_MAX_RECOVERIES = 3;
 export const MEDIA_RECOVERY_WINDOW_MS = 30_000;
+/**
+ * 3R-HLS-REPRISE-IMAGE-SANS-FIN-F5 (Hugo, 19 Dec 2026 at 21:35): how long the
+ * picture must have played since the last media recovery for the older ones to
+ * be forgotten. Time alone forgot them: hls.js calls a frozen picture fatal
+ * 2 to 3 s after its media is back, so a provider slow enough to take 7 s more
+ * to send it again never reached three in 30 s, and a film that never moved
+ * was attached again and again, with no message. A choice, not a measure.
+ */
+export const MEDIA_RECOVERED_AFTER_PLAYED_S = 5;
 
 const RETRY_STEP_MS = 1_000;
 const RETRY_MAX_MS = 8_000;
@@ -49,7 +58,7 @@ const BUSY_STEP_MS = 3_000;
 const BUSY_MAX_MS = 15_000;
 
 /** What these errors carry no recovery for: a codec or a key the browser
- * lacks fails the same way every time (the panel offers MPV or VLC). */
+ * lacks fails the same way every time. */
 const NOT_RECOVERABLE_DETAILS: ReadonlySet<string> = new Set([
     ErrorDetails.MANIFEST_INCOMPATIBLE_CODECS_ERROR,
     ErrorDetails.BUFFER_ADD_CODEC_ERROR,
@@ -79,7 +88,8 @@ export interface HlsFatalRecoveryInput {
     readonly played: boolean;
     /** Reloads since the last segment that reached the buffer. */
     readonly networkAttempts: number;
-    /** Media recoveries within the last {@link MEDIA_RECOVERY_WINDOW_MS}. */
+    /** Media recoveries within the last {@link MEDIA_RECOVERY_WINDOW_MS}, and
+     * older ones the picture has not played again since. */
     readonly recentMediaRecoveries: number;
 }
 
@@ -175,6 +185,8 @@ export class HlsFatalRecovery {
     private networkAttempts = 0;
     private mediaRecoveries: number[] = [];
     private timer: unknown = null;
+    /** The media failed too while a reload waits: see {@link reload}. */
+    private mediaFailedWhileWaiting = false;
     private disposed = false;
 
     private readonly onFragBuffered = (): void => {
@@ -198,12 +210,17 @@ export class HlsFatalRecovery {
         }
         if (this.timer !== null) {
             // A reload is already on its way; hls.js stopped after its fatal.
+            if (isRecoverableMediaError(data)) {
+                this.mediaFailedWhileWaiting = true;
+            }
             return true;
         }
         const now = this.now();
-        this.mediaRecoveries = this.mediaRecoveries.filter(
-            (at) => now - at < MEDIA_RECOVERY_WINDOW_MS
-        );
+        if (secondsPlayed(this.hls.media) >= MEDIA_RECOVERED_AFTER_PLAYED_S) {
+            this.mediaRecoveries = this.mediaRecoveries.filter(
+                (at) => now - at < MEDIA_RECOVERY_WINDOW_MS
+            );
+        }
         const action = decideHlsFatalRecovery({
             type: data.type,
             details: data.details,
@@ -248,6 +265,8 @@ export class HlsFatalRecovery {
     }
 
     private reload(): void {
+        const mediaFailed = this.mediaFailedWhileWaiting;
+        this.mediaFailedWhileWaiting = false;
         if (this.options.isLive()) {
             // From the source again: a fresh playlist (and token) at the live
             // edge, where the stopped one would be refused again.
@@ -257,6 +276,14 @@ export class HlsFatalRecovery {
         }
         // A film keeps its place: the loaders restart where it stopped.
         const position = this.hls.media?.currentTime;
+        if (mediaFailed) {
+            // Since 1.7.5 hls.js reports a stall that became fatal once, no
+            // longer every 100 ms: one met while this reload waited would
+            // leave the film frozen with no message. The position is read
+            // first, recovering the media resets it.
+            this.mediaRecoveries.push(this.now());
+            this.hls.recoverMediaError();
+        }
         this.hls.startLoad(
             typeof position === 'number' && Number.isFinite(position)
                 ? position
@@ -281,6 +308,31 @@ export class HlsFatalRecovery {
         }
         clearTimeout(handle as ReturnType<typeof setTimeout>);
     }
+}
+
+/**
+ * How long the element has played since its source was attached: its `played`
+ * ranges start empty at each attachment — a media recovery, a source loaded
+ * anew —, and neither a frozen picture nor a seek adds to them.
+ */
+export function secondsPlayed(
+    media: Pick<HTMLMediaElement, 'played'> | null
+): number {
+    const ranges = media?.played;
+    if (!ranges) return 0;
+    let seconds = 0;
+    for (let i = 0; i < ranges.length; i++)
+        seconds += ranges.end(i) - ranges.start(i);
+    return seconds;
+}
+
+function isRecoverableMediaError(
+    data: Pick<ErrorData, 'type' | 'details'>
+): boolean {
+    return (
+        data.type === ErrorTypes.MEDIA_ERROR &&
+        !NOT_RECOVERABLE_DETAILS.has(data.details)
+    );
 }
 
 function readHttpStatus(value: unknown): number | undefined {

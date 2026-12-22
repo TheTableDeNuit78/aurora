@@ -9,6 +9,7 @@ import {
     openAddPlaylist,
     openBarTab,
 } from './workspace-bar.helpers';
+import { m3uChannels } from './m3u-channels.helpers';
 
 /**
  * The M3U movie-recognition workflow end to end: a playlist entry whose URL
@@ -136,10 +137,10 @@ async function importPlaylist(
 const detail = (page: Page) => page.locator('app-m3u-vod-detail');
 const inlineVideo = (page: Page) =>
     page.locator('app-m3u-vod-detail app-portal-inline-player video');
-// The sidebar numbers every entry ("1. Dune (2021) 1080p"), so match the
-// row by its own test id and filter on the name rather than on exact text.
+// A tile while nothing plays, then the list's row, which is numbered
+// ("1. Dune (2021) 1080p"): filter on the name rather than on exact text.
 const sidebarEntry = (page: Page, name: string) =>
-    page.locator('[data-test-id="channel-item"]').filter({ hasText: name });
+    m3uChannels(page).filter({ hasText: name });
 
 async function serveSeekableClip(page: Page): Promise<void> {
     const clip = readFileSync(
@@ -440,85 +441,75 @@ test('@web @m3u @tmdb browse and watch keep the adjusted volume', async ({
     await expect(playButton).toBeVisible();
 });
 
-for (const theme of ['light', 'dark']) {
-    test(`@web @m3u channel scrolling keeps focus after selection (${theme})`, async ({
-        page,
-        browserName,
-    }) => {
-        await serveSeekableClip(page);
-        await selectPlayer(page);
-        const channels = Array.from(
-            { length: 60 },
-            (_, index) =>
-                `#EXTINF:-1 group-title="News",Station ${index + 1}\n${FIXTURE_HOST}/live-${index}.webm`
-        );
-        await importPlaylist(page, ['#EXTM3U', ...channels].join('\n'), 60);
-        await page.evaluate(
-            (dark) => document.body.classList.toggle('dark-theme', dark),
-            theme === 'dark'
-        );
-        const viewport = page.locator(
-            'app-all-channels-view cdk-virtual-scroll-viewport'
-        );
-        await viewport.locator('.channel-name').first().click();
-        await expect(viewport).toBeFocused();
-        await page.keyboard.press('PageDown');
-        await expect
-            .poll(() => viewport.evaluate((el) => el.scrollTop))
-            .toBeGreaterThan(100);
-        await expect(viewport).toBeFocused();
-        await waitForScrollIdle(viewport);
-        await page.keyboard.press('Home');
-        await expect
-            .poll(() => viewport.evaluate((el) => el.scrollTop))
-            .toBe(0);
-        await pressTab(page, browserName);
-        await expect(
-            viewport.locator('button.channel-content').first()
-        ).toBeFocused();
-        await viewport.locator('button.channel-content').nth(1).focus();
-        await page.keyboard.press('Enter');
-        await expect(viewport.locator('.channel-list-item').nth(1)).toHaveClass(
-            /active/
-        );
-        // Recently viewed lists the station once it has played two seconds.
-        await expect
-            .poll(
-                () =>
-                    page
-                        .locator('app-web-player-view video')
-                        .first()
-                        .evaluate(
-                            (video: HTMLVideoElement) => video.currentTime
-                        ),
-                { timeout: 20_000 }
-            )
-            .toBeGreaterThan(2.5);
-        await pressTab(page, browserName);
-        const favorite = viewport.locator('.favorite-button').nth(1);
-        await expect(favorite).toBeFocused();
-        await page.keyboard.press('Space');
-        await expect(favorite).toBeFocused();
-        await openBarTab(page, 'Global favorites');
-        // The list lives on « Chaînes » (« Tout » shows tiles, T14 F4).
-        await page.locator('.fav-pill[data-pill="live"]').click();
-        const favorites = page.locator(
-            'app-global-favorites-list [appChannelScrollFocus]'
-        );
-        await favorites.locator('.channel-name').first().click();
-        await expect(favorites).toBeFocused();
-        await openBarTab(page, 'Recently viewed');
-        // The history opens on « Tout », the old app's rows (T16).
-        await page
-            .locator('.hist-toolbar .hist-chip[data-pill="live"]')
-            .click();
-        const recent = page.locator(
-            'app-global-favorites-list [appChannelScrollFocus]'
-        );
-        await recent.locator('.channel-name').first().click();
-        await expect(recent).toBeFocused();
-    });
-}
+test('@web @m3u channel scrolling keeps focus after selection', async ({
+    page,
+    browserName,
+}) => {
+    await serveSeekableClip(page);
+    await selectPlayer(page);
+    const channels = Array.from(
+        { length: 60 },
+        (_, index) =>
+            `#EXTINF:-1 group-title="News",Station ${index + 1}\n${FIXTURE_HOST}/live-${index}.webm`
+    );
+    await importPlaylist(page, ['#EXTM3U', ...channels].join('\n'), 60);
+    const viewport = page.locator(
+        'app-all-channels-view cdk-virtual-scroll-viewport'
+    );
+    // The list comes beside the channel that plays.
+    await m3uChannels(page).first().click();
+    await viewport.locator('.channel-name').first().click();
+    await expect(viewport).toBeFocused();
+    await page.keyboard.press('PageDown');
+    await expect
+        .poll(() => viewport.evaluate((el) => el.scrollTop))
+        .toBeGreaterThan(100);
+    await expect(viewport).toBeFocused();
+    await waitForScrollIdle(viewport);
+    await page.keyboard.press('Home');
+    await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
+    await pressTab(page, browserName);
+    await expect(
+        viewport.locator('button.channel-content').first()
+    ).toBeFocused();
+    await viewport.locator('button.channel-content').nth(1).focus();
+    await page.keyboard.press('Enter');
+    await expect(viewport.locator('.channel-list-item').nth(1)).toHaveClass(
+        /active/
+    );
+    // Recently viewed lists the station once it has played two seconds.
+    await expect
+        .poll(
+            () =>
+                page
+                    .locator('app-web-player-view video')
+                    .first()
+                    .evaluate((video: HTMLVideoElement) => video.currentTime),
+            { timeout: 20_000 }
+        )
+        .toBeGreaterThan(2.5);
+    await pressTab(page, browserName);
+    const favorite = viewport.locator('.favorite-button').nth(1);
+    await expect(favorite).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(favorite).toBeFocused();
+    await openBarTab(page, 'Global favorites');
+    // The list lives on « Chaînes » (« Tout » shows tiles, T14 F4).
+    await page.locator('.fav-pill[data-pill="live"]').click();
+    const favorites = page.locator(
+        'app-global-favorites-list [appChannelScrollFocus]'
+    );
+    await favorites.locator('.channel-name').first().click();
+    await expect(favorites).toBeFocused();
+    await openBarTab(page, 'Recently viewed');
+    // The history opens on « Tout », the old app's rows (T16).
+    await page.locator('.hist-toolbar .hist-chip[data-pill="live"]').click();
+    const recent = page.locator(
+        'app-global-favorites-list [appChannelScrollFocus]'
+    );
+    await recent.locator('.channel-name').first().click();
+    await expect(recent).toBeFocused();
+});
 
 // NV-C178-m3u (29 Nov 2026): C178 a — every Back of a playing sheet steps
 // back one level, as Escape (playback → the sheet). The M3U sheet offers no
@@ -526,8 +517,7 @@ for (const theme of ['light', 'dark']) {
 // Alt+← followed the history and left the playlist, the player still on.
 // While it plays, they now close the player and the sheet stays, with no pill
 // under the bar (the playlist is one of the bar's screens).
-const backChord =
-    process.platform === 'darwin' ? 'Meta+BracketLeft' : 'Alt+ArrowLeft';
+const backChord = 'Alt+ArrowLeft';
 
 for (const gesture of ['chord', 'mouse'] as const) {
     test(`@web @m3u @tmdb Back (${gesture}) on a playing M3U sheet`, async ({

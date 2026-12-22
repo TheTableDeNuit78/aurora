@@ -46,7 +46,12 @@
             >
                 {{ percent() }}<small>%</small>
             </div>
-            <p class="aurora-loading__phrase" aria-live="polite">
+            <p
+                class="aurora-loading__phrase"
+                aria-live="polite"
+                tabindex="-1"
+                cdkFocusInitial
+            >
                 {{
                     (ready()
                         ? 'WORKSPACE.SHELL.AURORA_LOADING.PHRASE_READY'
@@ -102,7 +107,6 @@
             <button
                 class="aurora-loading__go"
                 type="button"
-                cdkFocusInitial
                 (click)="onContinue()"
                 data-test-id="aurora-loading-continue"
             >

@@ -1,7 +1,5 @@
 import { AgeRatingPresentationService } from '@iptvnator/services/age-rating';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
-import { of } from 'rxjs';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -141,31 +139,6 @@ describe('SettingsTmdbSectionComponent', () => {
         fixture.detectChanges();
     });
 
-    it('requires a clean form and refreshes the key state only after a completed transfer', () => {
-        const closed = (saved: boolean) =>
-            ({
-                afterClosed: () => of(saved),
-            }) as unknown as MatDialogRef<unknown>;
-        const open = jest
-            .spyOn(TestBed.inject(MatDialog), 'open')
-            .mockReturnValueOnce(closed(false))
-            .mockReturnValueOnce(closed(true));
-        const component = fixture.componentInstance;
-        const transferred = jest.fn();
-        component.transferSaved.subscribe(transferred);
-        component.keyTestState.set('success');
-        component.form().markAsDirty();
-        component.openTransfer();
-        expect(open).not.toHaveBeenCalled();
-        component.form().markAsPristine();
-        component.openTransfer();
-        expect(open).toHaveBeenCalledTimes(1);
-        expect(transferred).not.toHaveBeenCalled();
-        component.openTransfer();
-        expect(transferred).toHaveBeenCalledTimes(1);
-        expect(component.keyTestState()).toBe('idle');
-    });
-
     it('offers the M3U movie-recognition toggle while TMDB is enabled', async () => {
         await settle();
 
@@ -183,6 +156,25 @@ describe('SettingsTmdbSectionComponent', () => {
             false
         );
     });
+
+    // Their row title is their name: written in the box as well, it was
+    // read twice.
+    it.each(['tmdb-api-key', 'age-rating-country'])(
+        'names « %s » by the title of its row, once',
+        async (testId) => {
+            await settle();
+
+            const field = queryByTestId(testId);
+            const title = field?.closest('.setting-item')?.querySelector('h4');
+            expect(title?.id).toBeTruthy();
+            expect(
+                field?.getAttribute('aria-labelledby')?.split(' ')
+            ).toContain(title?.id);
+            expect(
+                field?.closest('mat-form-field')?.querySelector('mat-label')
+            ).toBeNull();
+        }
+    );
 
     it('offers classification country even with TMDB disabled', async () => {
         fixture.componentInstance.form().get('tmdb.enabled')?.setValue(false);
@@ -226,6 +218,31 @@ describe('SettingsTmdbSectionComponent', () => {
 
         expect(getStats).toHaveBeenCalledTimes(1);
         expect(queryByTestId('tmdb-cache-size')?.textContent).toContain('42');
+    });
+
+    // 3R-POIDS-FICHIER-EN-FRANCAIS-F5: it wrote « 2.0 KB » on a French screen.
+    it('writes the weight of the cache in the language shown', async () => {
+        const translate = TestBed.inject(TranslateService);
+        for (const language of ['fr', 'en']) {
+            translate.setTranslation(
+                language,
+                JSON.parse(
+                    readFileSync(
+                        join(I18N_DIRECTORY, `${language}.json`),
+                        'utf8'
+                    )
+                )
+            );
+        }
+        getStats.mockResolvedValue({ entries: 42, bytes: 12.4 * 1024 ** 2 });
+        translate.use('fr');
+        await reopenSection();
+        const size = () =>
+            queryByTestId('tmdb-cache-size')?.textContent?.trim();
+        expect(size()).toBe('42 entrées · 12,4\u00a0Mo');
+        translate.use('en');
+        fixture.detectChanges();
+        expect(size()).toBe('42 entries · 12.4\u00a0MB');
     });
 
     // 4-18 (seen in the app on 25 Nov 2026: one click emptied the cache, no

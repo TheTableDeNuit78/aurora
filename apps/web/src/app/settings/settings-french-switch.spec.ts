@@ -12,7 +12,6 @@ import {
     DEFAULT_SETTINGS,
     MatSnackBarStub,
     MockSettingsStore,
-    stubSettingsSideEffects,
 } from './test-stubs/settings-test-harness.stub';
 import { SettingsStore } from '../services/settings-store.service';
 
@@ -61,7 +60,6 @@ describe('SettingsComponent — the French-only switch', () => {
         snackBar.open.mockReturnValue({ onAction: () => undo });
         frenchSwitch = TestBed.inject(FrenchOnlySwitchService);
         component = fixture.componentInstance;
-        stubSettingsSideEffects(component);
         fixture.detectChanges();
     });
 

@@ -118,6 +118,3 @@ export interface CastPlaybackStatus {
     queue?: CastQueueEntry[];
     error?: CastErrorCode;
 }
-
-/** The main process pushes the TV's status on this channel. */
-export const CAST_STATUS_UPDATE = 'CAST_STATUS_UPDATE';

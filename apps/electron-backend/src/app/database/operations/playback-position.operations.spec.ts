@@ -9,7 +9,6 @@ jest.mock('drizzle-orm', () => mockDrizzleOrmModule());
 
 import * as schema from '@iptvnator/shared/database/schema';
 import {
-    clearAllPlaybackPositions,
     clearPlaybackPosition,
     clearPlaybackPositionsBatch,
     getAllPlaybackPositions,
@@ -397,23 +396,6 @@ describe('playback-position.operations', () => {
     });
 
     describe('clearing positions', () => {
-        it('clears every position of a playlist', async () => {
-            const { db, deleteFn, deleteWhere } = createDbMock();
-
-            await expect(
-                clearAllPlaybackPositions(db, 'playlist-1')
-            ).resolves.toEqual({ success: true });
-
-            expect(deleteFn).toHaveBeenCalledWith(schema.playbackPositions);
-            expect(deleteWhere).toHaveBeenCalledWith(
-                expect.objectContaining({ kind: 'eq' })
-            );
-            expect(mockDrizzle.eq).toHaveBeenCalledWith(
-                schema.playbackPositions.playlistId,
-                'playlist-1'
-            );
-        });
-
         it('clears a single content position scoped by playlist, content, and type', async () => {
             const { db, deleteFn, deleteWhere } = createDbMock();
 

@@ -90,7 +90,8 @@ async function startTracing(
     }
 }
 
-function currentTestTitle(): string {
+/** The running Playwright test's title; `electron` outside a test. */
+export function currentTestTitle(): string {
     try {
         return test.info().title;
     } catch {
@@ -98,7 +99,8 @@ function currentTestTitle(): string {
     }
 }
 
-function fileName(title: string): string {
+/** A test title as a file name: letters, digits, `_` and `-`, 80 at most. */
+export function fileName(title: string): string {
     const name = title
         .replace(/[^A-Za-z0-9_-]+/g, '-')
         .replace(/^-+|-+$/g, '')

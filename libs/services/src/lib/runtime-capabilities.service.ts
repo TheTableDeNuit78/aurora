@@ -1,8 +1,6 @@
 import { Injectable } from '@angular/core';
 import { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
 
-export type RuntimeEnvironment = 'electron' | 'pwa';
-
 type RuntimeElectronBridge = Partial<ElectronBridgeApi>;
 
 // Ordinary playback methods include season batches, so partial bridges use
@@ -15,7 +13,6 @@ const playbackPositionStorageMethods = [
     'dbGetSeriesPlaybackPositions',
     'dbGetRecentPlaybackPositions',
     'dbGetAllPlaybackPositions',
-    'dbClearAllPlaybackPositions',
     'dbClearPlaybackPosition',
     'dbSavePlaybackPositionsBatch',
     'dbClearPlaybackPositionsBatch',
@@ -28,19 +25,6 @@ export class RuntimeCapabilitiesService {
             this.hasElectronMethod('hostedServerControl') &&
             this.hasElectronMethod('hostedServerAccessCode')
         );
-    }
-
-    get supportsHistoryStorage(): boolean {
-        return this.isPwa || this.hasElectronMethod('historyLocalRequest');
-    }
-    get supportsFavoritesStorage(): boolean {
-        return this.isPwa || this.hasElectronMethod('favoritesLocalRequest');
-    }
-    get supportsActivityStorage(): boolean {
-        return this.isPwa || this.hasElectronMethod('activityLocalRequest');
-    }
-    get environment(): RuntimeEnvironment {
-        return this.isElectron ? 'electron' : 'pwa';
     }
 
     get isElectron(): boolean {
@@ -56,16 +40,8 @@ export class RuntimeCapabilitiesService {
         return typeof platform === 'string' ? platform : undefined;
     }
 
-    get isMacOS(): boolean {
-        return this.platform === 'darwin';
-    }
-
     get isWindows(): boolean {
         return this.platform === 'win32';
-    }
-
-    get isLinux(): boolean {
-        return this.platform === 'linux';
     }
 
     /**
@@ -77,8 +53,8 @@ export class RuntimeCapabilitiesService {
     }
 
     /**
-     * The application menu IPTVnator's « ≡ » opened, offered under « ⋯ »
-     * where that button is gone (Windows, choice C50 A).
+     * The application menu IPTVnator's « ≡ » opened (gone, choice C50 A):
+     * only the start-up recovery screen still offers it.
      */
     get offersAppMenuUnderMore(): boolean {
         return (
@@ -95,27 +71,8 @@ export class RuntimeCapabilitiesService {
     }
 
     /**
-     * True when the window has no native title bar and the renderer must
-     * draw its own window-management buttons (Linux). macOS keeps the native
-     * traffic lights, and Windows its own title bar (choice C50 A).
-     */
-    get usesCustomWindowControls(): boolean {
-        return (
-            this.isLinux &&
-            [
-                'minimizeWindow',
-                'toggleMaximizeWindow',
-                'closeWindow',
-                'getWindowState',
-                'onWindowStateChange',
-            ].every((methodName) => this.hasElectronMethod(methodName))
-        );
-    }
-
-    /**
-     * The main process forwards the window's platform Back gestures (mouse
-     * Back buttons and Browser Back through `app-command` on Windows/Linux,
-     * the trackpad swipe on macOS) to the workspace Back.
+     * The main process forwards the window's Back command (mouse Back buttons
+     * and Browser Back, through `app-command`) to the workspace Back.
      */
     get supportsWindowBackGestures(): boolean {
         return this.hasElectronMethod('onWindowBackRequested');
@@ -133,8 +90,8 @@ export class RuntimeCapabilitiesService {
      * Desktop window mode at launch (normal / maximized / fullscreen) plus
      * the F11 toggle. The mode reaches the main process through
      * `updateSettings`, and the toggle is what makes a fullscreen launch
-     * escapable on Windows/Linux, where the title bar is hidden — so the
-     * setting is offered only when both halves exist.
+     * escapable, no title bar showing then — so the setting is offered only
+     * when both halves exist.
      */
     get supportsStartupWindowMode(): boolean {
         return (
@@ -365,14 +322,6 @@ export class RuntimeCapabilitiesService {
         return (
             this.hasElectronMethod('saveFileDialog') &&
             this.hasElectronMethod('writeFile')
-        );
-    }
-
-    get supportsRemoteControl(): boolean {
-        return (
-            this.hasElectronMethod('updateRemoteControlStatus') &&
-            this.hasElectronMethod('onChannelChange') &&
-            this.hasElectronMethod('onRemoteControlCommand')
         );
     }
 

@@ -1,4 +1,3 @@
-export * from './lib/stalker-account-info/stalker-account-info.component';
 export * from './lib/stalker-inline-detail/stalker-inline-detail.component';
 export * from './lib/stalker-collection-detail.component';
 export * from './lib/stalker-catalog-detail/stalker-catalog-detail.component';

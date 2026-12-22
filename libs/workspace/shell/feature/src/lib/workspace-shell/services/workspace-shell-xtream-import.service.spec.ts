@@ -12,12 +12,11 @@ import {
     AURORA_LOADING_SCREEN_MIN_VISIBLE_MS,
     AURORA_LOADING_SCREEN_READY_PAUSE_MS,
 } from './helpers/aurora-loading-screen';
-import { XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS } from './helpers/workspace-shell-constants';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
 
 describe('WorkspaceShellXtreamImportService', () => {
-    it('re-words the import overlay after a runtime language switch', () => {
+    it('re-words the phase after a runtime language switch', () => {
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -25,12 +24,10 @@ describe('WorkspaceShellXtreamImportService', () => {
                 {
                     provide: XtreamStore,
                     useValue: {
-                        getImportCount: signal(0),
-                        itemsToImport: signal(0),
                         activeImportContentType: signal(null),
                         activeImportCurrentCount: signal(0),
                         activeImportTotalCount: signal(0),
-                        currentImportPhase: signal(null),
+                        currentImportPhase: signal('loading-live'),
                         isCancellingImport: signal(false),
                     },
                 },
@@ -44,21 +41,21 @@ describe('WorkspaceShellXtreamImportService', () => {
         });
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', {
-            WORKSPACE: { SHELL: { XTREAM_IMPORT_TITLE: 'Importing' } },
+            WORKSPACE: { SHELL: { XTREAM_IMPORT_LOADING: 'Fetching' } },
         });
         translate.setTranslation('ru', {
-            WORKSPACE: { SHELL: { XTREAM_IMPORT_TITLE: 'Импорт' } },
+            WORKSPACE: { SHELL: { XTREAM_IMPORT_LOADING: 'Загрузка' } },
         });
         translate.use('en');
         // The shell provides this service, so it outlives the Settings
         // visit where the language is switched.
         const service = TestBed.inject(WorkspaceShellXtreamImportService);
 
-        expect(service.xtreamImportTitleLabel()).toBe('Importing');
+        expect(service.xtreamImportPhaseLabel()).toBe('Fetching');
 
         translate.use('ru');
 
-        expect(service.xtreamImportTitleLabel()).toBe('Импорт');
+        expect(service.xtreamImportPhaseLabel()).toBe('Загрузка');
     });
 
     describe('import overlay visibility', () => {
@@ -135,52 +132,34 @@ describe('WorkspaceShellXtreamImportService', () => {
             TestBed.tick();
         }
 
-        it('never shows the overlay for a saved-catalog load that finishes quickly', () => {
-            // A warm open: the session starts and only reads SQLite
-            // ('loading-cached' leaves isImporting false).
+        // Hugo, 19 Dec 2026 at 01:12: IPTVnator's card, which covered the
+        // window past 300 ms, is gone; the page under it shows its own wait.
+        it('covers nothing for a saved-catalog read, however long it takes', () => {
+            // The session starts and only reads SQLite ('loading-cached'
+            // leaves isImporting false).
             activeImportSessionId.set('session-1');
-            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS - 1);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            for (const ms of [0, 300, AURORA_LOADING_SCREEN_DELAY_MS, 60_000]) {
+                advance(ms);
+                expect(service.showAuroraLoadingScreen()).toBe(false);
+            }
 
             activeImportSessionId.set(null);
-            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
-            expect(service.showXtreamImportOverlay()).toBe(false);
-        });
-
-        it('shows the overlay once a saved-catalog load outlasts the delay', () => {
-            activeImportSessionId.set('session-1');
-            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
-            expect(service.showXtreamImportOverlay()).toBe(true);
-
-            activeImportSessionId.set(null);
-            advance(0);
-            expect(service.showXtreamImportOverlay()).toBe(false);
-        });
-
-        it('restarts the delay for the next load', () => {
-            activeImportSessionId.set('session-1');
-            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
-            activeImportSessionId.set(null);
-            advance(0);
-
-            activeImportSessionId.set('session-2');
-            advance(0);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
         });
 
         it('shows the loading screen once a remote import outlasts 450 ms', () => {
             activeImportSessionId.set('session-1');
             advance(0);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
 
             // A remote phase marks the session as a real import: new
-            // content, so Aurora's screen, not IPTVnator's card at once.
+            // content, so Aurora's screen.
             isImporting.set(true);
             advance(AURORA_LOADING_SCREEN_DELAY_MS - 1);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
 
             advance(1);
-            expect(service.showXtreamImportOverlay()).toBe(true);
             expect(service.showAuroraLoadingScreen()).toBe(true);
         });
 
@@ -200,34 +179,42 @@ describe('WorkspaceShellXtreamImportService', () => {
         it('shows nothing at all for a remote import done within 450 ms', () => {
             activeImportSessionId.set('session-1');
             isImporting.set(true);
-            // Past the card's delay: provider work never gets the card.
-            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
-            expect(service.showXtreamImportOverlay()).toBe(false);
-            advance(
-                AURORA_LOADING_SCREEN_DELAY_MS -
-                    XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS -
-                    1
-            );
+            advance(AURORA_LOADING_SCREEN_DELAY_MS - 1);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
             isImporting.set(false);
             activeImportSessionId.set(null);
             advance(0);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
 
             advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
         });
 
         it('keeps the screen up 1 400 ms at least, ending on "ready"', () => {
             remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);
             // Up for 50 ms only: "ready" holds the rest of the 1 400 ms.
             expect(service.isAuroraLoadingReady()).toBe(true);
-            expect(service.showXtreamImportOverlay()).toBe(true);
+            expect(service.showAuroraLoadingScreen()).toBe(true);
 
             advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS - 50 - 1);
-            expect(service.showXtreamImportOverlay()).toBe(true);
+            expect(service.showAuroraLoadingScreen()).toBe(true);
             advance(1);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
             expect(service.isAuroraLoadingReady()).toBe(false);
+        });
+
+        it('restarts the delay for the next import', () => {
+            remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);
+            advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
+
+            activeImportSessionId.set('session-2');
+            isImporting.set(true);
+            advance(0);
+            advance(AURORA_LOADING_SCREEN_DELAY_MS - 1);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
+            advance(1);
+            expect(service.showAuroraLoadingScreen()).toBe(true);
         });
 
         it('holds "ready" 900 ms after a long load', () => {
@@ -235,9 +222,9 @@ describe('WorkspaceShellXtreamImportService', () => {
             expect(service.isAuroraLoadingReady()).toBe(true);
 
             advance(AURORA_LOADING_SCREEN_READY_PAUSE_MS - 1);
-            expect(service.showXtreamImportOverlay()).toBe(true);
+            expect(service.showAuroraLoadingScreen()).toBe(true);
             advance(1);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
         });
 
         it('shows the screen at once for an account added in this session', () => {
@@ -255,11 +242,11 @@ describe('WorkspaceShellXtreamImportService', () => {
             isImporting.set(false);
             activeImportSessionId.set(null);
             advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
             activeImportSessionId.set('session-2');
             isImporting.set(true);
             advance(0);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
             advance(AURORA_LOADING_SCREEN_DELAY_MS);
             expect(service.showAuroraLoadingScreen()).toBe(true);
         });
@@ -273,7 +260,7 @@ describe('WorkspaceShellXtreamImportService', () => {
             activeImportSessionId.set('session-1');
             isImporting.set(true);
             advance(0);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
         });
 
         it('"Continuer sans attendre" hides it until the import ends, on every screen', () => {
@@ -284,21 +271,21 @@ describe('WorkspaceShellXtreamImportService', () => {
 
             service.continueWithoutWaiting();
             advance(0);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
             // The import goes on; another section, then back: still hidden.
             currentSection.set('series');
             advance(AURORA_LOADING_SCREEN_DELAY_MS);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
             currentSection.set('vod');
             advance(AURORA_LOADING_SCREEN_DELAY_MS);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
 
             // Over: the next import gets the screen again.
             isImporting.set(false);
             activeImportSessionId.set(null);
             advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
             remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);
-            expect(service.showXtreamImportOverlay()).toBe(true);
+            expect(service.showAuroraLoadingScreen()).toBe(true);
         });
 
         it('"Ouvrir Aurora" closes the ready screen at once', () => {
@@ -307,7 +294,7 @@ describe('WorkspaceShellXtreamImportService', () => {
 
             service.continueWithoutWaiting();
             advance(0);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
         });
 
         it('keeps one screen when a refresh prepares, then imports', () => {
@@ -323,37 +310,29 @@ describe('WorkspaceShellXtreamImportService', () => {
             expect(service.showAuroraLoadingScreen()).toBe(true);
         });
 
-        it('keeps the card up when a saved-catalog read turns into an import', () => {
+        it('shows the loading screen at once when a long saved-catalog read turns into an import', () => {
             activeImportSessionId.set('session-1');
-            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
-            expect(service.showXtreamImportOverlay()).toBe(true);
+            advance(AURORA_LOADING_SCREEN_DELAY_MS);
             expect(service.showAuroraLoadingScreen()).toBe(false);
 
-            // No blank between the card and the screen.
+            // The wait has already outlasted the delay.
             isImporting.set(true);
             advance(0);
-            expect(service.showXtreamImportOverlay()).toBe(true);
-            advance(
-                AURORA_LOADING_SCREEN_DELAY_MS -
-                    XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS
-            );
             expect(service.showAuroraLoadingScreen()).toBe(true);
         });
 
-        it('keeps the delay while another playlist prepares a refresh', () => {
+        it('covers nothing for a saved-catalog read while another playlist prepares a refresh', () => {
             refreshPreparation.set({ playlistId: 'other-playlist' });
             activeImportSessionId.set('session-1');
             advance(0);
-            expect(service.showXtreamImportOverlay()).toBe(false);
-
-            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
-            expect(service.showXtreamImportOverlay()).toBe(true);
+            advance(60_000);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
         });
 
         it('shows the loading screen once a refresh of the playlist outlasts 450 ms', () => {
             refreshPreparation.set({ playlistId: 'portal-1' });
             advance(AURORA_LOADING_SCREEN_DELAY_MS - 1);
-            expect(service.showXtreamImportOverlay()).toBe(false);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
             advance(1);
             expect(service.showAuroraLoadingScreen()).toBe(true);
         });
@@ -384,7 +363,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                     AURORA_LOADING_SCREEN_DELAY_MS +
                         AURORA_LOADING_SCREEN_MIN_VISIBLE_MS
                 );
-                expect(service.showXtreamImportOverlay()).toBe(false);
+                expect(service.showAuroraLoadingScreen()).toBe(false);
             });
 
             it('still shows it on the Séries, which wait, and on the search', () => {

@@ -66,10 +66,6 @@
     }
 }
 
-:host ::ng-deep .meta-chip__sep {
-    opacity: 0.55;
-}
-
 // « Drama, Thriller »: one run of text (the chip's flex gap never opens
 // before a comma), cut with an ellipsis when it is too long.
 :host ::ng-deep .meta-chip__list {

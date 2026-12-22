@@ -102,7 +102,10 @@ test('@compte-plein @electron the place Hugo’s phone just let go is his: no «
         const player = page.locator('app-web-player-view');
 
         // The phone reads on the account: its place is someone else's, as
-        // the provider sees it — the sheet, as before.
+        // the provider sees it — the sheet, as before; it says whose:
+        // 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (C560 point 1 B, Hugo,
+        // 16 Dec 2026 at 16:38: « 5 oui ») — « ton téléphone », no longer
+        // « un autre appareil » (the e2e app speaks English).
         expect((await tell([PHONE_STREAM])).status).toBe(200);
         await expect
             .poll(() => inPage(page, AURORA_ELSEWHERE_PLAYING_GLOBAL))
@@ -111,6 +114,14 @@ test('@compte-plein @electron the place Hugo’s phone just let go is his: no «
         await page.locator('.context-panel .category-item').first().click();
         await liveChannels(page).nth(0).click();
         await expect(sheet).toBeVisible({ timeout: 15_000 });
+        // The sheet as Hugo sees it, before its words are judged: its
+        // capture before and after (notes/captures-cases/).
+        await page.screenshot({
+            path: test.info().outputPath('compte-plein-ton-telephone.png'),
+        });
+        await expect(sheet.locator('#account-full-phrase')).toHaveText(
+            'This account is already in use on your phone.'
+        );
         await sheet.locator('[data-test-id="account-full-cancel"]').click();
         await expect(sheet).toBeHidden();
         await expect(player).toHaveCount(0);
@@ -175,6 +186,37 @@ test('@compte-plein @electron the place Hugo’s phone just let go is his: no «
             .toBe(true);
         // The PC reads its server without its own stops: the phone's alone.
         expect(await stopsFor('pc')).toEqual([PHONE_STREAM]);
+
+        // 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2, C560 point 1 B):
+        // what the PC reads now — the channel playing — reaches its server
+        // too, for the phone's sheet to say « ton PC »; never for the PC.
+        const pcFor = async (except: string) => {
+            const answer = await fetch(
+                `${origin}/api/v1/aurora/playing?except=${except}`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${code}`,
+                        'x-iptvnator-instance-id': instanceId,
+                    },
+                }
+            );
+            expect(answer.status).toBe(200);
+            const { pc = [] } = (await answer.json()) as { pc?: string[] };
+            return pc;
+        };
+        await expect
+            .poll(
+                async () =>
+                    (await pcFor('phone-e2e')).filter((url) =>
+                        url.includes('/live/plein/plein/')
+                    ).length,
+                {
+                    message: 'what the PC reads never reached its server',
+                    timeout: 10_000,
+                }
+            )
+            .toBe(1);
+        expect(await pcFor('pc')).toEqual([]);
     } finally {
         await closeElectronApp(app);
     }

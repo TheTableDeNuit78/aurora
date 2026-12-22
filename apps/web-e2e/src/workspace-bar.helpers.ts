@@ -1,18 +1,24 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * The old Aurora's single top bar (Hugo, 17 Nov 2026 at 14:09: "tu fais
- * vraiment comme avant"): the screens a narrow window cannot fit, and the
- * keyboard list, end its "More" panel. R3 (Hugo, 29 Nov 2026 at 20:15)
- * took the rest out of it: "+", the account switcher, the advanced and
- * global searches, "Recently added".
+ * vraiment comme avant"): its "More" panel holds the screens a narrow window
+ * cannot fit, then "M3U playlists" once an account is there; empty, its
+ * button is not drawn. R3 (Hugo, 29 Nov 2026 at 20:15) took the rest out of
+ * it ("+", the account switcher, the advanced and global searches, "Recently
+ * added"), then the keyboard list left the app (18 Dec 2026 at 23:19).
+ * `timeout` bounds its press: without one, it waits for the button as long
+ * as the test lasts (see `openBarTab`).
  */
-export async function openBarMore(page: Page): Promise<void> {
+export async function openBarMore(
+    page: Page,
+    options: { timeout?: number } = {}
+): Promise<void> {
     const panel = page.locator('#rail-more-panel');
     if (!(await panel.isVisible())) {
-        await page.locator('[data-test-id="rail-more"]').click();
+        await page.locator('[data-test-id="rail-more"]').click(options);
     }
-    await panel.waitFor({ state: 'visible' });
+    await panel.waitFor({ state: 'visible', ...options });
 }
 
 /**
@@ -22,13 +28,17 @@ export async function openBarMore(page: Page): Promise<void> {
  * native popover closes on that press, outside it, and the click Playwright
  * retries once the cover leaves opens it again (xtream.e2e.ts, 28 Nov 2026;
  * `workspace-bar-more-cover.e2e.ts`). So the button is pressed again, three
- * times at most, until the panel stays closed.
+ * times at most, until the panel stays closed. `timeout` bounds each press,
+ * as in `openBarMore`.
  */
-export async function closeBarMore(page: Page): Promise<void> {
+export async function closeBarMore(
+    page: Page,
+    options: { timeout?: number } = {}
+): Promise<void> {
     const panel = page.locator('#rail-more-panel');
     const more = page.locator('[data-test-id="rail-more"]');
     for (let press = 0; press < 3 && (await panel.isVisible()); press += 1) {
-        await more.click();
+        await more.click(options);
         // Still open: the press was taken, the next one closes it.
         await panel
             .waitFor({ state: 'hidden', timeout: 2_000 })
@@ -98,69 +108,99 @@ async function barName(page: Page, tab: 'M3U' | 'ACCOUNTS'): Promise<string> {
     return french ? 'Comptes' : 'Sources';
 }
 
-/** A command of the palette (Ctrl+K), by its label. */
-export async function runPaletteCommand(
-    page: Page,
-    label: RegExp
-): Promise<void> {
-    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
-    const palette = page.locator(
-        'mat-dialog-container app-workspace-command-palette'
-    );
-    // Right after `goto` the app is not listening yet, and its loading screen
-    // holds the shortcut back (WorkspaceModalCoverService): one press there is
-    // lost, and 198 web tests waited 30 s for nothing (R3, 30 Nov 2026 at
-    // 00:07 — "+" in "More" used to wait to be clickable). Pressed again until
-    // the palette shows, as a hand would; never while it shows, which closes it.
-    await expect(async () => {
-        if (!(await palette.isVisible())) {
-            await page.locator('body').focus();
-            await page.keyboard.press(`${modifier}+K`);
-        }
-        await expect(palette).toBeVisible({ timeout: 1_000 });
-    }).toPass({ timeout: 20_000 });
-    // The palette opens on the page's search (IPTVnator's): with a term typed
-    // it lists only what matches it. Its field emptied, every command shows.
-    await palette.locator('input[type="search"]').fill('');
-    await palette
-        .locator('button.palette-command')
-        .filter({
-            has: page.locator('.palette-command__label', { hasText: label }),
-        })
-        .click();
-    // A command closes the palette, then acts: a dialog it opens is looked
-    // for once the leaving palette has gone (R3, 29 Nov 2026).
-    await page
-        .locator('app-workspace-command-palette')
-        .waitFor({ state: 'detached' });
+/** The add-a-source dialog's first method, in English or French. */
+const M3U_URL_METHOD = /^\s*(M3U URL|URL M3U)\s*$/;
+
+/**
+ * The welcome's own door to the dialog: its « M3U playlist » kind, then the
+ * « or a file on this PC » link that kind shows (`openDialog('file')`). Not
+ * its « A Stalker portal? » link: 3R-STALKER-REGLAGE-D-F1 hides Stalker until
+ * it is switched on, and the M3U list is always there.
+ */
+async function openWelcomeFileDoor(page: Page, timeout: number): Promise<void> {
+    // The web config has no `testIdAttribute`: the attribute, spelt out.
+    const kind = page.locator('[data-test-id="welcome-kind-m3u"]');
+    if ((await kind.getAttribute('aria-pressed', { timeout })) !== 'true') {
+        await kind.click({ timeout });
+    }
+    await page.locator('[data-test-id="welcome-m3u-file"]').click({ timeout });
 }
 
 /**
- * IPTVnator's "+": the add-a-source dialog, from the command palette
- * (« Add new source », in English or French) since R3 took it out of "More".
+ * IPTVnator's "+": the add-a-source dialog, by the app's own doors since the
+ * command palette, its door since R3, leaves the app
+ * (3R-PALETTE-CTRL-K-SUPPRIMER-F1, P2). With a source, « M3U playlists »
+ * (under "More") and the button of its « Add a playlist » card, which opens
+ * the dialog on « M3U URL » as the palette did; before any, the welcome on
+ * « Sources », its « M3U playlist » kind and « or a file on this PC », then
+ * « M3U URL » chosen again in the dialog. The phone held upright has no
+ * « M3U playlists » tab: there, with an account, « Add an account » on
+ * « Comptes », which opens the welcome in a box, then the same two steps.
+ * The caller picks its own method there. Retried as a hand would: right
+ * after a load the bar and the welcome come a moment late.
  */
 export async function openAddPlaylist(page: Page): Promise<void> {
-    await runPaletteCommand(
-        page,
-        /^\s*(Add new source|Ajouter une nouvelle source)\s*$/
+    const dialog = page.locator('mat-dialog-container app-add-playlist');
+    const welcome = page.locator('[data-test-id="welcome-kind-m3u"]');
+    const greyed = page.locator(
+        'nav.rail-scroller a.bar-tab[aria-disabled="true"]'
     );
+    const card = page.locator('[data-test-id="m3u-add-card"] button');
+    const phoneBar = page.locator('nav.bottom-bar');
+    await expect(async () => {
+        if (await dialog.isVisible()) return;
+        if (await welcome.isVisible()) {
+            await openWelcomeFileDoor(page, 2_000);
+        } else if ((await greyed.count()) > 0) {
+            // No source: the welcome is on « Sources », by its route.
+            await openByRoute(page, NO_ACCOUNT_ROUTES['Sources']);
+            await openWelcomeFileDoor(page, 5_000);
+        } else if (await phoneBar.isVisible()) {
+            await openByRoute(page, NO_ACCOUNT_ROUTES['Sources']);
+            await page
+                .locator('[data-test-id="account-add"]')
+                .click({ timeout: 5_000 });
+            await openWelcomeFileDoor(page, 5_000);
+        } else {
+            if (!(await card.isVisible())) {
+                await openBarTab(page, await barName(page, 'M3U'));
+            }
+            await card.click({ timeout: 5_000 });
+        }
+        // The dialog's code loads on demand (`import()`): 15 s under load,
+        // as `sources-pwa.helpers.ts` waits — never a second click before.
+        await expect(dialog).toBeVisible({ timeout: 15_000 });
+    }).toPass({ timeout: 60_000 });
+    const url = dialog.getByRole('radio', { name: M3U_URL_METHOD });
+    if ((await url.getAttribute('aria-checked')) !== 'true') {
+        await url.click();
+    }
+    await expect(url).toHaveAttribute('aria-checked', 'true');
 }
 
 /**
- * The open source's details (IPTVnator's `PlaylistInfoComponent`), from the
- * palette since R3 took the switcher's row menu out: « Playlist details »
- * opens the active one's.
+ * The open account's details (IPTVnator's `PlaylistInfoComponent`), by
+ * « Edit » of its poster on « Sources », which shows the active account
+ * (3R-PALETTE-CTRL-K-SUPPRIMER-F1, P2: the palette's « Playlist details »,
+ * its door since R3, leaves the app). The page stays on « Sources ».
  */
 export async function openActiveSourceDetails(page: Page): Promise<void> {
-    await runPaletteCommand(
-        page,
-        /^\s*(Playlist details|Détails de la source)\s*$/
-    );
+    await openBarTab(page, await barName(page, 'ACCOUNTS'));
+    await page
+        .locator(
+            '[data-test-id="account-poster"] [data-test-id="account-edit"]'
+        )
+        .click();
 }
 
-/** The open account's « Account info » (Xtream or Stalker), from the palette. */
-export async function openActiveAccountInfo(page: Page): Promise<void> {
-    await runPaletteCommand(page, /^\s*(Account info|Infos du compte)\s*$/);
+/**
+ * « Comptes » on the open account, by its tab: its one door since the
+ * command palette and its « Account info » left the app
+ * (3R-PALETTE-CTRL-K-SUPPRIMER-F1). IPTVnator's two account dialogs are out
+ * since C531: its poster shows what they did.
+ */
+export async function openActiveAccountPage(page: Page): Promise<void> {
+    await openBarTab(page, await barName(page, 'ACCOUNTS'));
 }
 
 /**
@@ -182,7 +222,7 @@ const NO_ACCOUNT_ROUTES: Readonly<Record<string, string>> = {
     Comptes: '/workspace/sources',
 };
 
-async function openWithoutAccount(page: Page, path: string): Promise<void> {
+async function openByRoute(page: Page, path: string): Promise<void> {
     await page.evaluate((target) => {
         window.history.pushState(null, '', target);
         window.dispatchEvent(new PopStateEvent('popstate'));
@@ -191,8 +231,39 @@ async function openWithoutAccount(page: Page, path: string): Promise<void> {
 }
 
 /**
+ * What says, once `link` is clicked, that its page is open: the bar marks the
+ * tab it belongs to `aria-current="page"` — in the bar or under "More", by
+ * its key, as `activeTab()` comes from the route (`resolveActiveBarTab`), set
+ * once the router has landed — and a page with no tab of its own (« Groups »)
+ * lights its "More" link `is-active` (`routerLinkActive`). By the key, not the
+ * address: « Comptes » and « Playlists M3U » share `/workspace/sources`. Null
+ * when the link says neither. (The Electron e2e's own copy:
+ * apps/electron-backend-e2e/src/workspace-bar.helpers.ts.)
+ */
+async function landingOf(link: Locator): Promise<string | null> {
+    const key =
+        (await link.getAttribute('data-rail-key')) ??
+        /^rail-more-tab-(.+)$/u.exec(
+            (await link.getAttribute('data-test-id')) ?? ''
+        )?.[1] ??
+        null;
+    if (key) {
+        return `a.bar-tab[data-rail-key="${key}"][aria-current="page"], a[data-test-id="rail-more-tab-${key}"][aria-current="page"]`;
+    }
+    const href = await link.getAttribute('href');
+    return href
+        ? `a.rail-more-link.is-active[href="${href}"], a[aria-current="page"][href="${href}"]`
+        : null;
+}
+
+/**
  * A bar screen, or another page of the account, by its name: in the bar
- * while it fits, under "More" otherwise.
+ * while it fits, under "More" otherwise. Returns once its page is open — a
+ * click alone returned before the route, and the next step read the page
+ * left behind (3R-E2E-OPENBARTAB-WEB-SANS-ROUTE-F4, as the Electron copy's
+ * 3R-E2E-OPENBARTAB-SANS-ROUTE-F4, the 2's 12 l, 16 Dec 2026 at 05:01). A
+ * dialog the click opens instead (the Settings' unsaved-changes guard) ends
+ * the wait too: the test answers it.
  */
 export async function openBarTab(
     page: Page,
@@ -219,24 +290,48 @@ export async function openBarTab(
     // a tab seen in it can move under "More" a moment later — clicked after
     // the loop, it was waited for in the bar until the test's 90 s ran out
     // (900 px wide, « M3U playlists », 30 Nov 2026 at 03:05).
-    const click = { timeout: 2_000 };
+    //
+    // Each press ends with the loop at the latest: `toPass` gives up a round
+    // without stopping it, and a press still waiting then goes through later,
+    // in the middle of what the test does next. « More » is hidden until an
+    // account is there: pressed as the app started, it was waited for past
+    // the loop, then pressed itself when the test added its account, and took
+    // the page to « M3U playlists » (pwa-detail-overscroll, 19 Dec 2026 at
+    // 12:41, under the full web suite; `workspace-bar-landing.e2e.ts`).
+    const timeout = options.timeout ?? 20_000;
+    const end = Date.now() + timeout;
+    const press = () => {
+        const left = end - Date.now();
+        if (left <= 0) throw new Error(`« ${name} »: out of time`);
+        return { timeout: Math.min(2_000, left) };
+    };
+    // What the click that went through says of its page (set in the loop).
+    const clicked: { landing: string | null } = { landing: null };
     await expect(async () => {
+        clicked.landing = null;
         if (noAccountRoute && (await greyed.count()) > 0) {
-            await openWithoutAccount(page, noAccountRoute);
+            await openByRoute(page, noAccountRoute);
             return;
         }
         if (await tab.isVisible()) {
-            await tab.click(click);
+            clicked.landing = await landingOf(tab);
+            await tab.click(press());
             return;
         }
-        await openBarMore(page);
+        await openBarMore(page, press());
         if (await underMore.isVisible()) {
-            await underMore.click(click);
+            clicked.landing = await landingOf(underMore);
+            await underMore.click(press());
             return;
         }
-        await closeBarMore(page);
+        await closeBarMore(page, press());
         throw new Error(`« ${name} » is neither in the bar nor under "More"`);
-    }).toPass({ timeout: options.timeout ?? 20_000 });
+    }).toPass({ timeout });
+    if (!clicked.landing) return;
+    await page
+        .locator(`${clicked.landing}, mat-dialog-container`)
+        .first()
+        .waitFor({ state: 'attached', timeout: options.timeout ?? 30_000 });
 }
 
 /** IPTVnator's downloads button, now the bar's "Downloads" tab. */

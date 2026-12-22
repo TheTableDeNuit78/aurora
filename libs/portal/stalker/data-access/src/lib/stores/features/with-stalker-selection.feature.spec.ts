@@ -27,6 +27,18 @@ describe('withStalkerSelection', () => {
         expect(store.page()).toBe(0);
     });
 
+    it('keeps paging when the same category is selected again', () => {
+        // The sidebar re-click of the category on screen relies on this: no
+        // page reset, so the portal is not asked for page 1 again.
+        store.setSelectedCategory('*');
+        store.setPage(1);
+
+        store.setSelectedCategory('*');
+
+        expect(store.selectedCategoryId()).toBe('*');
+        expect(store.page()).toBe(1);
+    });
+
     it('resets paging when the content type changes, but not when it repeats', () => {
         // Regression: /vod -> /series with the same category id ('*' on both
         // section roots) used to keep page > 1, so the new type's first

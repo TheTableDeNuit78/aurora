@@ -28,10 +28,15 @@ export interface DiagnosticProviderFacts {
     readonly probe: 'unavailable' | 'none' | 'unreachable' | 'answered';
     readonly httpStatus?: number;
     readonly emptyBody?: boolean;
-    /** The ⚠: the provider sends nothing for this title (C425 B). */
+    /** The provider sends nothing for this title (C425 B). */
     readonly silent?: boolean;
     /** Somebody else on the account (C179). */
     readonly accountInUse?: boolean;
+    /**
+     * 4-27: the device said it was offline, and nothing answered since —
+     * the cause the panel tells first.
+     */
+    readonly deviceOffline?: boolean;
 }
 
 /** The containers a report names, once each (an extension or a MIME subtype). */
@@ -249,6 +254,7 @@ export function createDiagnosticReport(
                     : undefined,
             providerSilent: onlyTrue(provider?.silent),
             accountInUse: onlyTrue(provider?.accountInUse),
+            deviceOffline: onlyTrue(provider?.deviceOffline),
             browserSupport: browserSupportReport(browserSupport),
         },
         null,

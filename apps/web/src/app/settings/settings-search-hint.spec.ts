@@ -1,14 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
-import {
-    RuntimeCapabilitiesService,
-    ServerStorageStatusService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
 
 /*
@@ -66,12 +62,6 @@ function searchService(
     TestBed.configureTestingModule({
         providers: [
             {
-                provide: ServerStorageStatusService,
-                useValue: {
-                    isActive: signal(false).asReadonly(),
-                } satisfies Pick<ServerStorageStatusService, 'isActive'>,
-            },
-            {
                 provide: RuntimeCapabilitiesService,
                 useValue: {
                     isElectron,
@@ -79,7 +69,6 @@ function searchService(
                     supportsEpgDataManagement: isElectron,
                     supportsEpg: isElectron,
                     supportsProviderEpg: isElectron,
-                    supportsRemoteControl: isElectron,
                     supportsStartupWindowMode: isElectron,
                     supportsPortalConnectivityGuard: isElectron,
                 } satisfies Pick<
@@ -89,7 +78,6 @@ function searchService(
                     | 'supportsEpgDataManagement'
                     | 'supportsEpg'
                     | 'supportsProviderEpg'
-                    | 'supportsRemoteControl'
                     | 'supportsStartupWindowMode'
                     | 'supportsPortalConnectivityGuard'
                 >,

@@ -1,5 +1,4 @@
 import { Injectable, signal } from '@angular/core';
-import { WorkspaceHeaderCommandMetadata } from './workspace-view-command.types';
 
 export interface WorkspaceHeaderAction {
     id: string;
@@ -13,12 +12,11 @@ export interface WorkspaceHeaderAction {
     active?: () => boolean;
     /**
      * Whether the action currently cannot run (e.g. the guide with no live
-     * channel to dock). Disables the header button and its palette command,
-     * so neither entry point promises something the host would refuse.
+     * channel to dock). Disables the header button, so it never promises
+     * something the host would refuse.
      */
     disabled?: () => boolean;
     run: () => void;
-    palette?: WorkspaceHeaderCommandMetadata;
 }
 
 /**

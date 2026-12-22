@@ -94,7 +94,6 @@ export class VodMoreMenuComponent {
     readonly sourcesTitle = input('');
     readonly matchKind = input<VodSourceMatchKind>('title-year');
     readonly autoFailoverEnabled = input(false);
-    readonly autoFailoverSupported = input(true);
     readonly playbackLive = input(false);
     readonly resumeLabel = input<string | null>(null);
 
@@ -207,7 +206,7 @@ export class VodMoreMenuComponent {
             import('../tmdb-match-dialog/tmdb-match-dialog.component'),
         ]);
         dialog.open(component.TmdbMatchDialogComponent, {
-            ...dialogSize('lg'),
+            ...dialogSize('md'),
             data,
             autoFocus: 'input',
         });

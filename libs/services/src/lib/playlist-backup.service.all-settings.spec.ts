@@ -8,7 +8,6 @@ import {
     Settings,
     StartupBehavior,
     StreamFormat,
-    Theme,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { EpgPreferencesService } from './epg-preferences.service';
@@ -65,14 +64,21 @@ const handPicked: Partial<Settings> = {
     startupBehavior: StartupBehavior.RestoreLastView,
     startupWindowMode: 'maximized',
     xtreamUpdatePeriod: '6h',
-    updateChannel: 'nightly',
-    theme: Theme.DarkTheme,
     downloadFolder: 'D:\\Films',
     coverSize: 'large',
     epgViewMode: 'list',
     ageRatingCountry: 'gb',
     tmdb: { enabled: true, apiKey: TMDB_KEY },
-    playerKeyBindings: { 'play-pause': 'KeyK' },
+    // 4-20: an order of the seven screens other than the one of origin.
+    barOrder: [
+        'live',
+        'home',
+        'movies',
+        'series',
+        'favorites',
+        'downloads',
+        'history',
+    ],
 };
 
 function sourcePcSettings(): Settings {
@@ -183,10 +189,9 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
         const exported: Record<string, unknown> = exportedSettings;
         const defaultValues: Record<string, unknown> = DEFAULT_SETTINGS;
         // Each setting differs from its default, or a forgotten one would pass;
-        // but the theme, which always opens in Aurora (C99 A, `normalizeTheme`),
-        // and the player, HTML5 the only one (3R-LECTEURS-HTML5-SEUL-F5).
+        // but the player, HTML5 the only one (3R-LECTEURS-HTML5-SEUL-F5).
         for (const key of Object.keys(DEFAULT_SETTINGS)) {
-            if (key === 'theme' || key === 'player') continue;
+            if (key === 'player') continue;
             expect({ [key]: exported[key] }).not.toEqual({
                 [key]: defaultValues[key],
             });
@@ -229,7 +234,7 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
 
     it('restores an old file (EPG addresses only) as before: only the EPG changes', async () => {
         const restoredStore = await createStore({
-            theme: Theme.LightTheme,
+            coverSize: 'small',
             epgUrl: ['https://ici.example/epg.xml'],
         });
         const before = restoredStore.getSettings();
@@ -252,11 +257,29 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
         expect(mirror).not.toHaveBeenCalled();
     });
 
+    // « Tes touches » left the app (3R-ENLEVER-RACCOURCIS-ET-TOUCHES-F4).
+    it('restores a file that holds chosen player keys, without them', async () => {
+        const store = await createStore(null);
+
+        await restoreInto(
+            store,
+            backupJson({
+                epgUrls: [],
+                values: {
+                    playerKeyBindings: { 'mute-audio': 'N' },
+                    coverSize: 'large',
+                },
+            })
+        );
+
+        expect(store.getSettings().coverSize).toBe('large');
+        expect(store.getSettings()).not.toHaveProperty('playerKeyBindings');
+    });
+
     it('ignores an unknown setting and a value of the wrong type, keeping the current one', async () => {
         const restoredStore = await createStore({
-            theme: Theme.LightTheme,
+            coverSize: 'small',
             showCaptions: true,
-            remoteControlPort: 9000,
             trustedInsecureTlsHosts: ['ici.example'],
             tmdb: { enabled: true, apiKey: 'cle-actuelle' },
         });
@@ -267,9 +290,13 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
                 epgUrls: [],
                 values: {
                     aSettingFromANewerVersion: true,
-                    theme: 42,
+                    // The theme, which left the settings
+                    // (3R-THEMES-RESTE-MORT-F4), in an older backup.
+                    theme: 'DARK_THEME',
                     showCaptions: 'yes',
-                    remoteControlPort: null,
+                    // The remote control's port, which left Aurora
+                    // (3R-TELECOMMANDE-SUPPRIMER-F5), in an older backup.
+                    remoteControlPort: 9000,
                     trustedInsecureTlsHosts: [1, 2],
                     epgUrl: 'not-a-list',
                     coverSize: 'large',
@@ -294,6 +321,7 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
             },
         });
         expect(restoredStore.getSettings().tmdb?.apiKey).toBe('cle-actuelle');
+        expect(restoredStore.getSettings()).not.toHaveProperty('theme');
         expect(
             Object.keys(restoredStore.getSettings()).includes(
                 'aSettingFromANewerVersion'
@@ -540,7 +568,9 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
     });
 
     it('turns a removed player into the HTML5 one', async () => {
-        const restoredStore = await createStore({ player: VideoPlayer.VLC });
+        const restoredStore = await createStore({
+            player: 'vlc' as unknown as VideoPlayer,
+        });
         await restoreInto(
             restoredStore,
             backupJson({ epgUrls: [], values: { player: 'embedded-mpv' } })

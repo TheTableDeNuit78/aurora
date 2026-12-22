@@ -263,13 +263,14 @@ describe('SourceRemovalService', () => {
         expect(context.activatePlaylist).not.toHaveBeenCalled();
     });
 
-    it('passes the focus target of a closing surface to the toast', () => {
-        const trigger = document.createElement('button');
-        service.remove(playlist('a'), null, { returnFocusTo: trigger });
+    // The account switcher's popover, which closed on delete and wanted the
+    // focus back, left with C215 a; no caller passed it since (C531 A).
+    it('gives the toast no focus target to return to', () => {
+        service.remove(playlist('a'));
         const openFromComponent = TestBed.inject(MatSnackBar)
             .openFromComponent as jest.Mock;
-        expect(openFromComponent.mock.calls[0][1].data.returnFocusTo).toBe(
-            trigger
+        expect('returnFocusTo' in openFromComponent.mock.calls[0][1].data).toBe(
+            false
         );
     });
 

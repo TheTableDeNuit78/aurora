@@ -20,7 +20,6 @@ export const SETTINGS_SECTION_ICONS: Readonly<Record<string, string>> = {
     dashboard: 'dashboard',
     // lucide's tag (`loyalty` is the registry name that draws it).
     tmdb: 'loyalty',
-    'remote-control': 'smartphone',
     server: 'refresh',
     backup: 'storage',
 };
@@ -83,8 +82,8 @@ export function settingsCountKey(base: string, count: number): string {
  * then a card per page. `changedPaths` are the dotted leaf paths that differ
  * from the defaults; like the save bar, a nested group counts per leaf, and a
  * page that is not offered counts nowhere. A value no row shows any more (the
- * « Recently used sources » rail) counts nowhere either: a card's « N changés »
- * is the number of « changé » chips its page shows.
+ * player) counts nowhere either: a card's « N changés » is the number of
+ * « changé » chips its page shows.
  */
 export function buildSettingsOverview(
     sections: readonly SettingsSection[],

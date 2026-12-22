@@ -81,14 +81,8 @@ test('TLS recovery stays in the import focus scope and retries only after approv
         await expect(trust).toBeFocused();
         await page.screenshot({
             animations: 'disabled',
-            path: testInfo.outputPath('tls-recovery-light.png'),
+            path: testInfo.outputPath('tls-recovery.png'),
         });
-        await page.evaluate(() => document.body.classList.add('dark-theme'));
-        await page.screenshot({
-            animations: 'disabled',
-            path: testInfo.outputPath('tls-recovery-dark.png'),
-        });
-        await page.evaluate(() => document.body.classList.remove('dark-theme'));
         await page.keyboard.press('Enter');
         const confirmation = page.getByRole('dialog').filter({
             has: page.getByRole('heading', {

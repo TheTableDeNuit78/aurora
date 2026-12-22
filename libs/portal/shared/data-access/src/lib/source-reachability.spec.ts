@@ -59,7 +59,7 @@ describe('nextSourceHealthHistory', () => {
 
     it('keeps the start of the run across later failures', () => {
         const first = nextSourceHealthHistory(
-            { state: 'ok', checkedAt: 50, lastSuccessAt: 50 },
+            { state: 'ok', checkedAt: 50 },
             'bad',
             100
         );
@@ -68,31 +68,15 @@ describe('nextSourceHealthHistory', () => {
             state: 'expired',
             checkedAt: 400,
             failingSince: 100,
-            lastSuccessAt: 50,
         });
-    });
-
-    it('keeps the cause of a failure, never of a success', () => {
-        const failed = nextSourceHealthHistory(undefined, 'bad', 100, {
-            reason: 'auth',
-        });
-        expect(failed?.reason).toBe('auth');
-        expect(
-            nextSourceHealthHistory(failed, 'ok', 200, { reason: 'available' })
-        ).toEqual({ state: 'ok', checkedAt: 200, lastSuccessAt: 200 });
     });
 
     it('starts over for an edited connection, keeps the run for the same one', () => {
-        const failed = nextSourceHealthHistory(undefined, 'bad', 100, {
-            connection: 'old',
-        });
+        const failed = nextSourceHealthHistory(undefined, 'bad', 100, 'old');
         expect(
-            nextSourceHealthHistory(failed, 'bad', 900, { connection: 'old' })
-                ?.failingSince
+            nextSourceHealthHistory(failed, 'bad', 900, 'old')?.failingSince
         ).toBe(100);
-        expect(
-            nextSourceHealthHistory(failed, 'bad', 900, { connection: 'new' })
-        ).toEqual({
+        expect(nextSourceHealthHistory(failed, 'bad', 900, 'new')).toEqual({
             state: 'bad',
             checkedAt: 900,
             failingSince: 900,
@@ -100,9 +84,7 @@ describe('nextSourceHealthHistory', () => {
         });
         // An inconclusive check of the new connection keeps nothing old.
         expect(
-            nextSourceHealthHistory(failed, 'unknown', 900, {
-                connection: 'new',
-            })
+            nextSourceHealthHistory(failed, 'unknown', 900, 'new')
         ).toBeUndefined();
     });
 
@@ -113,7 +95,7 @@ describe('nextSourceHealthHistory', () => {
                 'ok',
                 500
             )
-        ).toEqual({ state: 'ok', checkedAt: 500, lastSuccessAt: 500 });
+        ).toEqual({ state: 'ok', checkedAt: 500 });
     });
 
     it('keeps the previous entry for an inconclusive check', () => {

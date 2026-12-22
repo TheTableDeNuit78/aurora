@@ -330,10 +330,14 @@ test.describe('@telephone « Gérer les catégories » au téléphone, par le PC
             await dialogue.locator('button[mat-flat-button]').tap();
 
             // Personne ne prend la demande : au bout de 10 s, le serveur la
-            // dit inconnue ; le téléphone le dit.
-            await expect(page.locator('mat-snack-bar-container')).toBeVisible({
-                timeout: 30_000,
-            });
+            // dit inconnue ; le téléphone le dit dans le dialogue, plus en
+            // bulle posée sur « Enregistrer ».
+            await expect(
+                dialogue.locator('.category-save-failure[role="alert"]')
+            ).toBeVisible({ timeout: 30_000 });
+            await expect(page.locator('mat-snack-bar-container')).toHaveCount(
+                0
+            );
             await expect(dialogue).toBeVisible();
             expect(await lignes(dialogue)).toEqual([
                 ['201', false],

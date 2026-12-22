@@ -3,7 +3,7 @@ import {
     DeferBlockBehavior,
     TestBed,
 } from '@angular/core/testing';
-import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslateModule } from '@ngx-translate/core';
@@ -13,12 +13,7 @@ import {
 } from '@iptvnator/playback/util';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
-import {
-    STORE_KEY,
-    VideoPlayer,
-    type ExternalPlayerSession,
-} from '@iptvnator/shared/interfaces';
-import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
+import { STORE_KEY, VideoPlayer } from '@iptvnator/shared/interfaces';
 import { of } from 'rxjs';
 import {
     StubFullscreenChannelPanelComponent,
@@ -43,7 +38,6 @@ describe('WebPlayerViewComponent playback history', () => {
     beforeEach(() => localStorage.removeItem('aurora-stopped-streams'));
 
     beforeEach(async () => {
-        const externalSession = signal<ExternalPlayerSession | null>(null);
         await TestBed.configureTestingModule({
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
@@ -72,15 +66,6 @@ describe('WebPlayerViewComponent playback history', () => {
                     useValue: {
                         showCaptions: () => false,
                         webPlayerSharedControls: () => false,
-                    },
-                },
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: {
-                        activeSession: externalSession,
-                        visibleSession: externalSession,
-                        dismissActiveSession: jest.fn(),
-                        closeSession: jest.fn(),
                     },
                 },
             ],

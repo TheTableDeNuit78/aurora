@@ -53,7 +53,6 @@ class MockXtreamStore {
     readonly isImporting = signal(false);
 
     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
-    setSearchFilters = jest.fn();
     updateSearchFilter = jest.fn();
     resetSearchResults = jest.fn();
     clearSearchResults = jest.fn();

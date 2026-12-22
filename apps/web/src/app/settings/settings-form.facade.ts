@@ -17,12 +17,12 @@ import {
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 import {
+    type BarScreenKey,
     CoverSize,
     DEFAULT_APP_LANGUAGE,
-    DEFAULT_THEME,
     EpgViewMode,
+    normalizeBarOrder,
     normalizeXtreamUpdatePeriod,
-    Theme,
     type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
 import { FrenchOnlySwitchService } from './french-only-switch';
@@ -32,7 +32,6 @@ import {
 } from './french-only-switch-phone';
 import { SettingsSnackbarService } from './settings-snackbar.service';
 import { SettingsStore } from '../services/settings-store.service';
-import { SettingsService } from '../services/settings.service';
 import { AppDateLocaleService } from '../app-date-locales';
 import {
     diffSettingsValues,
@@ -66,7 +65,6 @@ type SettingsFormPatch = Parameters<SettingsForm['patchValue']>[0];
 
 /** The Appearance settings a trial stages (T20 R3), as last saved. */
 export interface SettingsLook {
-    theme: Theme;
     coverSize: CoverSize;
     showCoverTitles: boolean;
 }
@@ -75,7 +73,6 @@ function lookOf(
     snapshot: ReturnType<SettingsForm['getRawValue']>
 ): SettingsLook {
     return {
-        theme: snapshot.theme ?? DEFAULT_THEME,
         coverSize: snapshot.coverSize ?? 'medium',
         showCoverTitles: snapshot.showCoverTitles !== false,
     };
@@ -101,7 +98,6 @@ export class SettingsFormFacade {
     private readonly phoneSwitch = inject(FrenchOnlyPhoneSwitch);
     private readonly launchValues = inject(SettingsLaunchValuesService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
-    private readonly settingsService = inject(SettingsService);
     private readonly settingsSnackbar = inject(SettingsSnackbarService);
     private readonly settingsStore = inject(SettingsStore);
     /** What the last save's French-only switch showed (C414 A). */
@@ -157,7 +153,7 @@ export class SettingsFormFacade {
 
     /**
      * The look as last saved — what Discard brings back, so what the
-     * Appearance trial names (« Revenir à Aurora »). Read from the snapshot
+     * Appearance trial names (« Revenir à Moyenne »). Read from the snapshot
      * `changedPaths` compares, never from the store.
      */
     readonly savedLook = signal<SettingsLook>(lookOf(this.savedSnapshot));
@@ -208,6 +204,7 @@ export class SettingsFormFacade {
             ageRatingCountry: normalizeAgeRatingCountry(
                 currentSettings.ageRatingCountry
             ),
+            barOrder: normalizeBarOrder(currentSettings.barOrder),
         });
         this.syncDashboardControlsEnabledState(
             currentSettings.showDashboard ?? true
@@ -235,15 +232,6 @@ export class SettingsFormFacade {
             );
     }
 
-    selectTheme(theme: Theme): void {
-        if (this.form.value.theme === theme) {
-            return;
-        }
-
-        this.patchAndMarkDirty({ theme }, 'theme');
-        this.settingsService.changeTheme(theme);
-    }
-
     /**
      * Staged like every other control — the write happens on Save. These two
      * used to persist eagerly, which made Discard a lie: `hydrateFromStore()`
@@ -256,6 +244,22 @@ export class SettingsFormFacade {
         }
 
         this.patchAndMarkDirty({ coverSize }, 'coverSize');
+    }
+
+    /**
+     * The top bar's order (idea 4, 4-20), staged like the others: the bar
+     * follows at Save, Discard puts the saved one back.
+     */
+    selectBarOrder(order: readonly BarScreenKey[]): void {
+        const barOrder = normalizeBarOrder(order);
+        if (
+            JSON.stringify(barOrder) ===
+            JSON.stringify(normalizeBarOrder(this.form.value.barOrder))
+        ) {
+            return;
+        }
+
+        this.patchAndMarkDirty({ barOrder }, 'barOrder');
     }
 
     selectEpgViewMode(epgViewMode: EpgViewMode): void {
@@ -401,7 +405,8 @@ export class SettingsFormFacade {
         if (shown.count > 0) {
             this.settingsSnackbar.languageSwitchShown(shown.count, () => {
                 void shown.hideAgain().then((hidden) => {
-                    if (!hidden) this.settingsSnackbar.languageSwitchUndoFailed();
+                    if (!hidden)
+                        this.settingsSnackbar.languageSwitchUndoFailed();
                 });
             });
         } else if (shown.pcAway) {
@@ -418,20 +423,15 @@ export class SettingsFormFacade {
         this.restartPendingControls.set([]);
     }
 
-    applyTransferredTmdbKey(): void {
-        const apiKey = this.settingsStore.getSettings().tmdb?.apiKey ?? '';
-        this.syncSavedTmdbKey(apiKey, true);
-        this.settingsSnackbar.tmdbKeySaved();
-    }
-
-    private syncSavedTmdbKey(apiKey: string, replaceDraft = false): void {
+    /** A key saved in another tab: the open form takes it, unless it is being edited. */
+    private syncSavedTmdbKey(apiKey: string): void {
         const control = this.form.controls.tmdb.controls.apiKey;
         const hasDraft = control.value !== this.savedSnapshot.tmdb.apiKey;
         this.savedSnapshot = {
             ...this.savedSnapshot,
             tmdb: { ...this.savedSnapshot.tmdb, apiKey },
         };
-        if (replaceDraft || !hasDraft) control.setValue(apiKey);
+        if (!hasDraft) control.setValue(apiKey);
         else this.refreshChangedPaths();
     }
 
@@ -445,16 +445,9 @@ export class SettingsFormFacade {
         // The switch re-renders every date with the new locale; its data is
         // a lazy chunk that must be registered first, and a newer choice
         // must win over an older one whose data arrives later.
-        const languageApplied = this.dateLocales.use(
+        return this.dateLocales.use(
             this.savedSnapshot.language ?? DEFAULT_APP_LANGUAGE
         );
-        // Theme selections preview immediately; an older save must not undo one.
-        if (this.form.value.theme === this.savedSnapshot.theme) {
-            this.settingsService.changeTheme(
-                this.savedSnapshot.theme ?? DEFAULT_THEME
-            );
-        }
-        return languageApplied;
     }
 
     /**

@@ -1,5 +1,4 @@
 import type { Page } from '@playwright/test';
-import { applyTheme, expectTextContrast } from './theme-contrast';
 
 import {
     addStalkerPortal,
@@ -22,15 +21,16 @@ import {
 import { startSlowXtreamPortal } from './support/slow-xtream-portal';
 
 test.describe('Electron Provider Smoke Tests', () => {
-    test('@xtream @theme @electron keeps sync overlay text readable in both themes', async ({
+    // Hugo, 19 Dec 2026 at 01:12: no card of IPTVnator's over the window
+    // while the saved catalog is read; the page shows its own wait.
+    test('@xtream @electron leaves the app open while the saved catalog is read', async ({
         dataDir,
         request,
     }) => {
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         try {
-            // Hold the cache read so the real local-library overlay stays
-            // mounted while its theme and Material interaction states change.
+            // Hold the cache read: it never ends while this test looks.
             await app.electronApp.evaluate(({ ipcMain }) => {
                 ipcMain.removeHandler('DB_GET_CATEGORIES');
                 ipcMain.handle(
@@ -41,32 +41,29 @@ test.describe('Electron Provider Smoke Tests', () => {
                         })
                 );
             });
-            await addXtreamPortal(app.mainWindow);
-            const overlay = app.mainWindow.locator(
-                'app-workspace-shell-import-overlay .workspace-loading-overlay'
+            const page = app.mainWindow;
+            await addXtreamPortal(page);
+            await expect(page).toHaveURL(/\/workspace\/xtreams\/[^/]+\/vod/);
+            await expect(
+                page.locator('.grid-skeleton-card').first()
+            ).toBeVisible();
+            await page.screenshot({
+                path: test.info().outputPath('saved-catalog-read.png'),
+            });
+            // Past the delay the card had (300 ms) and the loading screen's
+            // (450 ms), counted from the first grey card.
+            const clock = () => page.evaluate(() => performance.now());
+            const shownAt = await clock();
+            await expect.poll(clock).toBeGreaterThan(shownAt + 1000);
+            const cover = page.locator(
+                '.workspace-loading-overlay, .aurora-loading-placeholder, [data-test-id="aurora-loading-screen"]'
             );
-            await expect(overlay).toContainText('Loading the saved catalog');
-            const action = overlay.getByRole('button', { name: 'Stop sync' });
-            for (const theme of ['light', 'dark', 'light'] as const) {
-                await applyTheme(app.mainWindow, theme);
-                for (const selector of [
-                    'h3',
-                    '.workspace-loading-overlay__badge',
-                    '.workspace-loading-overlay__phase',
-                    '.workspace-loading-overlay__detail',
-                ]) {
-                    await expectTextContrast(overlay.locator(selector));
-                }
-                // Leave headroom for Material's translucent hover/focus layer.
-                await expectTextContrast(action, 6);
-                await action.hover();
-                await expectTextContrast(action);
-                await action.focus();
-                await expectTextContrast(action);
-                await app.mainWindow.screenshot({
-                    path: test.info().outputPath(`sync-overlay-${theme}.png`),
-                });
-            }
+            await expect(cover).toHaveCount(0);
+            await expect(
+                page.locator('.grid-skeleton-card').first()
+            ).toBeVisible();
+            await goToDashboard(page);
+            await expect(cover).toHaveCount(0);
         } finally {
             await closeElectronApp(app);
         }

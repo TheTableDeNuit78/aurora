@@ -1,7 +1,6 @@
 @use '@angular/material' as mat;
 @use '../epg-theme' as *;
 @use '../../../../styles/focus-ring';
-@use '../../../../styles/app-controls' as controls;
 
 // Idée 2 « La frise sous l'image » (`notes/maquettes-validees/guide-tv.html`,
 // `.i2-outils`, `.i2-groupe`, `.i2-cherche`, `.pastille`): a 52px bar on the
@@ -13,8 +12,8 @@ $faint: var(--app-faint-color, #{$text-tertiary});
 $soft: var(--app-guide-soft, #{$text-secondary});
 
 // The « Uniquement avec EPG » switch: a 30 × 16 track, its 12px thumb moving
-// right on the chosen gradient. Drawn by the bar's old toggle and, since C65 A
-// (3), by the two switches of « Affichage ».
+// right on the chosen gradient. Drawn by the two switches of « Affichage »
+// (C65 A, 3).
 @mixin guide-switch-track {
     width: 30px;
     height: 16px;
@@ -83,10 +82,6 @@ $soft: var(--app-guide-soft, #{$text-secondary});
 .guide-toolbar__title,
 .guide-toolbar__day,
 .guide-toolbar__now,
-.guide-toolbar__scope,
-.guide-toolbar__toggle,
-.guide-toolbar__density,
-.guide-toolbar__zoom,
 .guide-toolbar__span {
     flex: 0 0 auto;
 }
@@ -139,31 +134,6 @@ $soft: var(--app-guide-soft, #{$text-secondary});
     white-space: nowrap;
 }
 
-// The zoom slider's dress, dressed as the maquette's window group. Not drawn
-// since C65 A (1) — the spans below replace it — and kept: nothing is deleted
-// (Hugo, 15 Nov 2026 at 05:17).
-.guide-toolbar__zoom {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 32px;
-    padding: 0 12px;
-    box-sizing: border-box;
-    border-radius: 999px;
-    background: $pill;
-    color: $faint;
-
-    mat-icon {
-        width: 16px;
-        height: 16px;
-        font-size: 16px;
-    }
-    input[type='range'] {
-        width: 110px;
-        accent-color: $accent-blue;
-    }
-}
-
 // C65 A (1), `.i2-groupe` (`guide-tv.html:197-199`): « 1 h · 2 h 30 · 5 h »,
 // 26px segments in a 3px pill, the chosen one on the gradient.
 .guide-toolbar__span {
@@ -205,17 +175,6 @@ $soft: var(--app-guide-soft, #{$text-secondary});
 .guide-toolbar__spacer {
     flex: 1;
     min-width: 8px;
-}
-
-// The scope and « Uniquement avec EPG » have no place in the maquette's bar:
-// one group, so they move to the next line together (choice C65). Not drawn
-// since C65 A (3) — they are in « Affichage » — and kept, like the scope
-// pill, the toggle and the density button below: nothing is deleted.
-.guide-toolbar__filters {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 10px;
 }
 
 // `.i2-cherche`: 32px pills, 14px in, 13px faint words.
@@ -286,90 +245,11 @@ $soft: var(--app-guide-soft, #{$text-secondary});
     }
 }
 
-// `.pastille`: 30px, 14px in, 13px / 500 in the soft ink.
-.guide-toolbar__scope {
-    flex-shrink: 0;
-    @include controls.secondary-button(sm);
-    @include mat.button-overrides(
-        (
-            filled-container-color: $pill,
-            filled-label-text-color: $soft,
-            filled-container-height: 30px,
-            filled-container-shape: 999px,
-            filled-horizontal-padding: 14px,
-            filled-label-text-size: 13px,
-            filled-label-text-weight: 500,
-        )
-    );
-}
-
-.guide-toolbar__scope-chevron {
-    @include controls.trigger-chevron;
-}
-
-.guide-toolbar__toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 30px;
-    padding: 0 14px;
-    box-sizing: border-box;
-    border-radius: 999px;
-    background: $pill;
-    color: $soft;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-    white-space: nowrap;
-
-    input {
-        position: absolute;
-        opacity: 0;
-        width: 0;
-        height: 0;
-    }
-    i {
-        @include guide-switch-track;
-    }
-    &.is-on i {
-        @include guide-switch-on;
-    }
-    &:has(input:disabled) {
-        opacity: 0.5;
-        cursor: default;
-    }
-    &:has(input:focus-visible) i {
-        @include focus-ring.focus-ring-declarations;
-    }
-}
-
-// `.btn-rond.r36`: the round 36px button, its 1px rim.
-.guide-toolbar__density {
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border: 1px solid $line-strong;
-    border-radius: 50%;
-    color: $soft;
-    @include mat.icon-button-overrides(
-        (
-            state-layer-size: 36px,
-        )
-    );
-
-    mat-icon {
-        width: 16px;
-        height: 16px;
-        font-size: 16px;
-    }
-}
-
 // C65 A (3), `.btn-rond.r36` (`guide-tv.html:69-71`, `:275`; measured by
 // `mesure-maquette-affichage.cjs`): 36px round, a 1px #3a3a47 rim (Aurora's
-// `--app-line-strong`; the density button's `--app-guide-rim` is declared
-// nowhere, so it fell back on the 24242e separator), the page ink at 50 %
-// under the light ink and a 16px chevron. 8px after « Revenir à maintenant »
-// (the maquette's `.droite` gap, the bar's is 10px) and 12px from its edge.
+// `--app-line-strong`), the page ink at 50 % under the light ink and a 16px
+// chevron. 8px after « Revenir à maintenant » (the maquette's `.droite` gap,
+// the bar's is 10px) and 12px from its edge.
 .guide-toolbar__display {
     flex: 0 0 auto;
     width: 36px;
@@ -482,24 +362,10 @@ $soft: var(--app-guide-soft, #{$text-secondary});
 }
 
 @media (max-width: 720px) {
-    // Too narrow for one row: the flexible spacer goes, the toggle keeps only
-    // its switch (the label stays in the DOM for assistive technology and the
-    // tooltip still names it) and the programme search takes the second row.
-    // Since C65 A (3) the toggle is in « Affichage », its label always shown.
+    // Too narrow for one row: the flexible spacer goes and the programme
+    // search takes the second row.
     .guide-toolbar__spacer {
         display: none;
-    }
-
-    .guide-toolbar__toggle span {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        margin: -1px;
-        padding: 0;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-        border: 0;
     }
 
     .guide-toolbar__input--search {

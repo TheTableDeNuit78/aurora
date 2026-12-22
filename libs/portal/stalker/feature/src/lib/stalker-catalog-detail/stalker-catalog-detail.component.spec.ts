@@ -13,7 +13,6 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
     CatalogSheetService,
-    PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -153,10 +152,6 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
                             .fn()
                             .mockResolvedValue(undefined),
                     },
-                },
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: { activeSession: signal(null) },
                 },
                 {
                     provide: PlaybackPositionRuntimeBridgeService,

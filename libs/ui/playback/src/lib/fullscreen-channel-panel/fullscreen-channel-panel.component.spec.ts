@@ -8,8 +8,12 @@ import {
 } from '@angular/core';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
     CHANNEL_PANEL_CLOSE_GRACE_MS,
     CHANNEL_PANEL_HINT_IDLE_MS,
@@ -720,6 +724,32 @@ describe('FullscreenChannelPanelComponent', () => {
         expect(query('host-list')).toBeNull();
         openByHover();
         expect(query('host-list')?.textContent?.trim()).toBe('');
+    });
+
+    // 3R-INFOBULLES-ESC-EN-ANGLAIS-F5 (19 Dec 2026): « Échap » in French, as
+    // the guide says it, not « Esc » written in the page.
+    it.each([
+        ['fr', 'Échap'],
+        ['en', 'Esc'],
+    ])('names Escape on its close button in %s', (lang, escape) => {
+        const strings = JSON.parse(
+            readFileSync(
+                resolve(process.cwd(), `apps/web/src/assets/i18n/${lang}.json`),
+                'utf8'
+            )
+        );
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation(lang, strings);
+        translate.use(lang);
+        setFullscreen(stage);
+        openByHover();
+
+        const close = fixture.debugElement.query(
+            By.css('[data-test-id="fullscreen-channel-panel-close"]')
+        );
+        expect(close.injector.get(MatTooltip).message).toBe(
+            `${strings.EMBEDDED_MPV.PLAYER.HIDE_CHANNEL_LIST} (${escape})`
+        );
     });
 
     describe('host without a search field (series episodes)', () => {

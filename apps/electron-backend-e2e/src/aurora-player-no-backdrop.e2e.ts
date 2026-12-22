@@ -43,17 +43,18 @@ test.describe('The sheet player without a backdrop (S2-7)', () => {
         let app = await launchElectronApp(dataDir);
 
         try {
-            // « Ambient mode » on: the backdrop must not come back from it.
-            // The setting is read at start, so the app starts again with it
+            // « Ambient mode » on, as an older version kept it (the setting
+            // left the app): the backdrop must not come back from it. The
+            // settings are read at start, so the app starts again with it
             // (a page reload has no file to load under Electron:
             // net::ERR_FILE_NOT_FOUND). On the player of before, this test
             // finds the card and the black stage; the blurred layer did not
             // show there with this mock's film (cause not looked for) — the
-            // jest spec of portal-inline-player holds it, setting on.
+            // jest spec of portal-inline-player holds it.
             await app.mainWindow.evaluate(async () => {
                 await window.electron.updateSettings({
                     playerAmbientMode: true,
-                });
+                } as object);
             });
             await app.mainWindow.waitForTimeout(300);
             app = await restartElectronApp(app, dataDir);

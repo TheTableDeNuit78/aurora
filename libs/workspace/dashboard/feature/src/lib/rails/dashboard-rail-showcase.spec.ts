@@ -1,5 +1,107 @@
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { encapsulateStyle } from '@angular/compiler';
+
+const ROOT = resolve(__dirname, '../../../../../../..');
+const ROWS = ['lib-dashboard-rail', 'lib-dashboard-rail-skeleton'];
+
+/** The home page's sheet as the app gets it: Sass, then Angular's scoping. */
+function pageSheet(): string {
+    const sass = createRequire(
+        resolve(ROOT, 'node_modules/@angular/build/package.json')
+    )('sass') as {
+        compile(
+            path: string,
+            options: { loadPaths: string[]; quietDeps: boolean }
+        ): { css: string };
+    };
+    const { css } = sass.compile(
+        resolve(__dirname, 'workspace-dashboard-rails.component.scss'),
+        { loadPaths: [ROOT], quietDeps: true }
+    );
+    return encapsulateStyle(css, 'c0');
+}
+
+/** A selector list cut at its own commas, not at those inside `( … )`. */
+function topLevel(list: string): string[] {
+    const parts: string[] = [];
+    let depth = 0;
+    let from = 0;
+    [...list].forEach((char, at) => {
+        if (char === '(') depth++;
+        if (char === ')') depth--;
+        if (char === ',' && depth === 0) {
+            parts.push(list.slice(from, at));
+            from = at + 1;
+        }
+    });
+    return [...parts, list.slice(from)];
+}
+
+interface RowRule {
+    tag: string;
+    /** The argument of its `:nth-child( … )`, none for the plain rule. */
+    nth?: string;
+    delay: number;
+}
+
+/** Every rule that sets a row's fade-in delay, motion allowed. */
+function rowRules(sheet: string): RowRule[] {
+    const rules: RowRule[] = [];
+    for (const [, selectors, body] of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const delay =
+            /animation-delay:\s*(-?\d+)ms/.exec(body)?.[1] ??
+            /animation:[^;]*?\s(-?\d+)ms\s+backwards/.exec(body)?.[1];
+        if (delay === undefined) continue;
+        for (const selector of topLevel(selectors)) {
+            const match =
+                /> (lib-dashboard-rail(?:-skeleton)?)\[_ngcontent-c0\](?::nth-child\((.*)\))?$/.exec(
+                    selector.trim()
+                );
+            if (match) {
+                rules.push({ tag: match[1], nth: match[2], delay: +delay });
+            }
+        }
+    }
+    return rules;
+}
+
+/** Whether `:nth-child(arg)` holds for the child at `place` (from 1). */
+function nthHolds(arg: string, children: string[], place: number): boolean {
+    // Sass writes `n + 6` as `n+6`.
+    const match = /^(n\s*\+\s*)?(\d+)(?: of (.+))?$/.exec(arg.trim());
+    if (!match) throw new Error(`an :nth-child this test cannot read: ${arg}`);
+    const among = match[3]
+        ?.split(',')
+        .map((tag) => tag.trim().replace(/\[[^\]]*\]$/, ''));
+    if (among && !among.includes(children[place - 1])) return false;
+    const index = among
+        ? children.slice(0, place).filter((tag) => among.includes(tag)).length
+        : place;
+    const step = Number(match[2]);
+    return match[1] ? index >= step : index === step;
+}
+
+/** Each row's fade-in delay on a page of these children, in ms. */
+function rowDelays(rules: RowRule[], children: string[]): number[] {
+    return children.flatMap((tag, at) => {
+        if (!ROWS.includes(tag)) return [];
+        const holding = rules.filter(
+            (rule) =>
+                rule.tag === tag &&
+                (rule.nth === undefined || nthHolds(rule.nth, children, at + 1))
+        );
+        // A counted rule outweighs the plain one; two never hold at once.
+        const counted = holding.filter((rule) => rule.nth !== undefined);
+        if (counted.length > 1) {
+            throw new Error(`${tag} at ${at + 1}: ${counted.length} delays`);
+        }
+        const rule = counted[0] ?? holding[0];
+        if (!rule) throw new Error(`${tag} at ${at + 1}: no fade-in`);
+        return [rule.delay];
+    });
+}
 
 // The old Aurora's home rows (Hugo, 17 Nov 2026 at 13:46: "le visuel à
 // 100%"; `notes/ecrans-ancien/accueil.md`, « Les rangées », « Les cartes de
@@ -54,7 +156,6 @@ describe('dashboard rail cards, as the old Aurora drew its home rows', () => {
             'dashboard-live-favorites-rail',
             'dashboard-favorite-vod-rail',
             'dashboard-xtream-recently-added-rail',
-            'dashboard-recent-sources-rail',
             'dashboard-tmdb-recommendations-rail',
         ].map(at);
         expect(order.every((index) => index > 0)).toBe(true);
@@ -69,30 +170,63 @@ describe('dashboard rail cards, as the old Aurora drew its home rows', () => {
     it('fades each row in, one after the other, unless motion is reduced', () => {
         const styles = read('workspace-dashboard-rails.component.scss');
         // 16 ms in, as the showcase: the first row's first frame is not an
-        // empty one, and the rows keep their 40 ms between each other.
+        // empty one.
         expect(styles).toMatch(
             /animation: rails-fade-up 220ms cubic-bezier\(0\.2, 0\.7, 0\.3, 1\)\s+-16ms\s+backwards;/
         );
         expect(styles).toMatch(
-            /&:nth-child\(#\{\$i \+ 3\}\) \{\s*animation-delay: #\{\(\$i - 1\) \* 40 - 16\}ms;/
-        );
-        expect(styles).toMatch(
-            /&:nth-child\(n \+ 9\) \{\s*animation-delay: 184ms;/
-        );
-        // The rows' places count the heading, the showcase and the
-        // provider's strip (4-2), always there before the first row.
-        const children = [
-            'data-test-id="dashboard-page-heading"',
-            '<lib-dashboard-hero />',
-            '<lib-dashboard-provider-notice />',
-            '<lib-dashboard-rail',
-        ].map((tag) => page.indexOf(tag));
-        expect(children.every((index) => index > 0)).toBe(true);
-        expect([...children].sort((a, b) => a - b)).toEqual(children);
-        expect(styles).toMatch(
             /@media \(prefers-reduced-motion: reduce\) \{\s*animation: none;/
         );
         expect(styles).toMatch(/transform: translateY\(6px\);/);
+    });
+
+    // 4-FONDU: counted among all the page's children, the rows of a page
+    // without the showcase (a setting, nothing to feature, no network: 4-26)
+    // took the places the showcase's rows have, and the first two or three
+    // arrived together. Read as the app gets it: compiled by Sass, then
+    // scoped by Angular (which must keep the `of` list whole).
+    it("counts a row's place among the rows alone, whatever stands above them", () => {
+        const rules = rowRules(pageSheet());
+        // What can stand above the rows, each there or not: the showcase,
+        // the provider's strip (4-2), the offline rail (4-26), the empty note.
+        const above = [
+            'lib-dashboard-hero',
+            'lib-dashboard-provider-notice',
+            'lib-dashboard-offline-rail',
+            'div',
+        ];
+        const tags = [
+            '<lib-dashboard-hero />',
+            '<lib-dashboard-provider-notice />',
+            '<lib-dashboard-offline-rail />',
+            'class="rails-empty"',
+        ].map((tag) => page.indexOf(tag));
+        expect(tags.every((index) => index > 0)).toBe(true);
+        expect(Math.max(...tags)).toBeLessThan(
+            page.indexOf('<lib-dashboard-rail')
+        );
+        const rows = [
+            'lib-dashboard-rail',
+            'lib-dashboard-rail-skeleton',
+            'lib-dashboard-rail',
+            'lib-dashboard-rail',
+            'lib-dashboard-rail-skeleton',
+            'lib-dashboard-rail',
+            'lib-dashboard-rail',
+        ];
+        const pages = above.reduce<string[][]>(
+            (list, tag) => list.flatMap((tops) => [tops, [...tops, tag]]),
+            [[]]
+        );
+        expect(pages).toHaveLength(16);
+        for (const tops of pages) {
+            const children = ['h1', ...tops, ...rows];
+            // 40 ms apart, the sixth and later together.
+            expect({ tops, delays: rowDelays(rules, children) }).toEqual({
+                tops,
+                delays: [-16, 24, 64, 104, 144, 184, 184],
+            });
+        }
     });
 
     it('grows the poster by 5% on hover while the card stays put', () => {
@@ -133,7 +267,7 @@ describe('dashboard rail cards, as the old Aurora drew its home rows', () => {
         expect(tag).toMatch(/font-size: 9\.5px;/);
         expect(tag).toMatch(/font-weight: 700;/);
         expect(rule(rail, '.rail__art-tag--4k')).toMatch(
-            /linear-gradient\(120deg, #6a5cff, #ff6cab\)/
+            /linear-gradient\(120deg, #6a5cff, #cd3d80\)/
         );
         expect(rule(rail, '.rail__art-tag--hdr')).toMatch(
             /linear-gradient\(120deg, #f0902c, #ffca5c\);\s*color: #1a1400;/

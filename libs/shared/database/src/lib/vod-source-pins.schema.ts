@@ -38,4 +38,3 @@ export const vodSourcePins = sqliteTable(
 );
 
 export type VodSourcePinRow = typeof vodSourcePins.$inferSelect;
-export type NewVodSourcePinRow = typeof vodSourcePins.$inferInsert;

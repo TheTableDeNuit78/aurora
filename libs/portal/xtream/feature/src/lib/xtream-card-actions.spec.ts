@@ -2,20 +2,14 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
-import {
-    PORTAL_EXTERNAL_PLAYBACK,
-    PORTAL_PLAYBACK_POSITIONS,
-} from '@iptvnator/portal/shared/util';
+import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import {
     XtreamApiService,
     XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
 import { DownloadsService } from '@iptvnator/services';
-import type {
-    ExternalPlayerSession,
-    PlaybackPositionData,
-} from '@iptvnator/shared/interfaces';
+import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { createXtreamCardActions } from './xtream-card-actions';
 
 /**
@@ -39,7 +33,6 @@ describe('createXtreamCardActions', () => {
     const loadAllPositions = jest.fn(async () => undefined);
     const savePlaybackPositionOrThrow = jest.fn(async () => undefined);
     const clearPlaybackPositionOrThrow = jest.fn(async () => undefined);
-    const activeSession = signal<ExternalPlayerSession | null>(null);
     const getVodInfo = jest.fn();
     // The real rule: the row's own container, else nothing to build from.
     const constructVodUrl = jest.fn(
@@ -89,7 +82,6 @@ describe('createXtreamCardActions', () => {
         positions.set(new Map());
         positionsLoadState.set('ready');
         positionsPlaylistId.set('account-1');
-        activeSession.set(null);
         isAvailable.set(true);
         for (const mock of [
             loadAllPositions,
@@ -125,10 +117,6 @@ describe('createXtreamCardActions', () => {
                         savePlaybackPositionOrThrow,
                         clearPlaybackPositionOrThrow,
                     },
-                },
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: { activeSession },
                 },
                 { provide: XtreamApiService, useValue: { getVodInfo } },
                 { provide: XtreamUrlService, useValue: { constructVodUrl } },
@@ -187,14 +175,6 @@ describe('createXtreamCardActions', () => {
         // Tripwire (3R-LECTEURS-P18F-2-3): every film plays in the app, so
         // the card no longer reads an MPV/VLC session — one still reported
         // on this film greys nothing.
-        activeSession.set({
-            status: 'playing',
-            contentInfo: {
-                playlistId: 'account-1',
-                contentXtreamId: 11,
-                contentType: 'vod',
-            },
-        } as unknown as ExternalPlayerSession);
         expect(actions.canToggleWatched({ xtream_id: 11 })).toBe(true);
         expect(actions.canToggleWatched({ xtream_id: 13 })).toBe(true);
         expect(actions.canToggleWatched({ title: 'no id' })).toBe(false);
@@ -225,14 +205,6 @@ describe('createXtreamCardActions', () => {
     });
 
     it('marks a film an MPV/VLC session still reports: the card no longer reads one (3R-LECTEURS-P18F-2-3)', async () => {
-        activeSession.set({
-            status: 'playing',
-            contentInfo: {
-                playlistId: 'account-1',
-                contentXtreamId: 11,
-                contentType: 'vod',
-            },
-        } as unknown as ExternalPlayerSession);
         const actions = create();
         await expect(
             actions.toggleWatched({ xtream_id: 11, title: 'Dune' })

@@ -1,20 +1,20 @@
 <div class="source-row" [class.source-row--active]="source().isActive">
-    <span class="source-row__monogram" aria-hidden="true">{{
-        monogram()
-    }}</span>
-
     <div class="source-row__info">
         <div class="source-row__name-line">
             <span class="source-row__name" [title]="displayLabel()">{{
                 displayLabel()
             }}</span>
             @if (source().isActive) {
-                <span class="source-row__badge">{{
-                    (playbackLive()
-                        ? 'PORTALS.MULTI_SOURCE.PLAYING'
-                        : 'PORTALS.MULTI_SOURCE.CURRENT'
-                    ) | translate
-                }}</span>
+                <span
+                    class="source-row__badge"
+                    [class.source-row__badge--live]="playbackLive()"
+                    >{{
+                        (playbackLive()
+                            ? 'PORTALS.MULTI_SOURCE.PLAYING'
+                            : 'PORTALS.MULTI_SOURCE.CURRENT'
+                        ) | translate
+                    }}</span
+                >
             }
         </div>
 
@@ -43,26 +43,26 @@
         @if (showPin()) {
             <button
                 type="button"
-                class="source-row__action"
+                class="source-row__action source-row__action--quiet"
                 [class.is-active]="source().isPinned"
                 [attr.aria-pressed]="source().isPinned"
                 (click)="onPin($event)"
                 [matTooltip]="pinLabelKey() | translate"
-                [attr.aria-label]="pinLabelKey() | translate"
             >
-                <mat-icon svgIcon="push_pin" />
+                {{
+                    (source().isPinned
+                        ? 'PORTALS.MULTI_SOURCE.PINNED'
+                        : 'PORTALS.MULTI_SOURCE.PIN'
+                    ) | translate
+                }}
             </button>
         }
         <button
             type="button"
             class="source-row__action source-row__action--play"
             (click)="onPlay($event)"
-            [matTooltip]="'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate"
-            [attr.aria-label]="
-                'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate
-            "
         >
-            <mat-icon svgIcon="play_arrow" />
+            {{ 'PORTALS.MULTI_SOURCE.PLAY_HERE' | translate }}
         </button>
     </div>
 </div>

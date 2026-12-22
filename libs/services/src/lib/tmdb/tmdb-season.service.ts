@@ -13,10 +13,6 @@ export class TmdbSeasonService {
         inject(TmdbCacheService),
         (message) => console.warn(message)
     );
-    async getSeasonEpisodes(tmdbId: number, seasonNumber: number) {
-        const season = await this.getSeason(tmdbId, seasonNumber);
-        return season ? (season.episodes ?? []) : null;
-    }
     getSeason(tmdbId: number, seasonNumber: number) {
         return this.client.getSeason(tmdbId, seasonNumber);
     }

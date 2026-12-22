@@ -1,7 +1,11 @@
 import { Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { SettingsStore } from '@iptvnator/services';
-import type { AuroraCatalog } from '@iptvnator/shared/interfaces';
+import { provideHeardFrenchLabels, SettingsStore } from '@iptvnator/services';
+import {
+    type AuroraCatalog,
+    setHeardFrenchLabel,
+    titleDisplay,
+} from '@iptvnator/shared/interfaces';
 import { frenchOnlyBox, type PcCatalogOwner } from './pc-catalog-language';
 import { toPwaCatalogLists } from './pwa-catalog-cache';
 
@@ -135,6 +139,90 @@ describe('the PC catalog under the phone’s « French only »', () => {
                 ],
             }
         );
+    });
+
+    // Hugo, 20 Dec 2026 at 01:25: heard in French, its French copy listed.
+    it('a title left out beside its French copy: out of the ticked lists, kept apart for a favorite, and back unticked', () => {
+        const base = markedFilms();
+        const films: AuroraCatalog = {
+            ...base,
+            items: [
+                ...base.items,
+                {
+                    id: 15,
+                    category_id: 2,
+                    title: 'NL - Synthetic Film One',
+                    xtream_id: 15,
+                    type: 'movie',
+                    fr: 3,
+                },
+            ],
+        };
+        const ticked = toPwaCatalogLists(films, owner, 'acc-1');
+        expect(names(ticked).items).toEqual([
+            '101 Synthetic Film One',
+            `${ALSO} NL - Synthetic Ghosts`,
+        ]);
+        expect(
+            ticked.leftOut?.map((item) => `${item.category_id} ${item.name}`)
+        ).toEqual([`${ALSO} NL - Synthetic Film One`]);
+        expect(
+            toPwaCatalogLists(markedFilms(), owner, 'acc-1').leftOut
+        ).toBeUndefined();
+
+        frenchOnly.set(false);
+        const unticked = toPwaCatalogLists(films, owner, 'acc-1');
+        expect(names(unticked).items).toContain('102 NL - Synthetic Film One');
+        expect(unticked.leftOut).toBeUndefined();
+    });
+
+    // Hugo, 20 Dec 2026 at 01:55: « changer l'étiquette en français ».
+    it('the titles heard in French are labelled « FR », ranged or left out, while the box is ticked', () => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [
+                provideHeardFrenchLabels(),
+                {
+                    provide: SettingsStore,
+                    useValue: { showFrenchContentOnly: frenchOnly },
+                },
+            ],
+        });
+        owner = { ...owner, injector: TestBed.inject(Injector) };
+        const label = (title: string) => titleDisplay(title).language;
+        const base = markedFilms();
+        const films: AuroraCatalog = {
+            ...base,
+            items: [
+                ...base.items,
+                {
+                    id: 15,
+                    category_id: 2,
+                    title: 'NL - Synthetic Film One',
+                    xtream_id: 15,
+                    type: 'movie',
+                    fr: 3,
+                },
+            ],
+        };
+        try {
+            expect(label('NL - Synthetic Ghosts')).toBe('NL');
+            // A catalog read for no account's screen says nothing.
+            toPwaCatalogLists(films, owner);
+            expect(label('NL - Synthetic Ghosts')).toBe('NL');
+
+            toPwaCatalogLists(films, owner, 'acc-1');
+            expect(label('NL - Synthetic Ghosts')).toBe('FR');
+            expect(label('NL - Synthetic Film One')).toBe('FR');
+            expect(label('NL - Synthetic Polder')).toBe('NL');
+            expect(label('EN - Synthetic Dubbed')).toBe('EN');
+
+            frenchOnly.set(false);
+            toPwaCatalogLists(films, owner, 'acc-1');
+            expect(label('NL - Synthetic Ghosts')).toBe('NL');
+        } finally {
+            setHeardFrenchLabel(null);
+        }
     });
 
     it('without its data source (no box to read): as ticked, the setting’s default', () => {

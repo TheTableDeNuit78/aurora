@@ -57,6 +57,21 @@ $_sizes: (
     }
 }
 
+/// The measures of a filled button, without its look: all that `sm` changes
+/// in a button already dressed in `md`.
+@mixin filled-button-size($size) {
+    @include mat.button-overrides(
+        (
+            filled-container-height: _size($size, height),
+            filled-container-shape: _size($size, radius),
+            filled-horizontal-padding: _size($size, padding),
+            filled-label-text-size: _size($size, text),
+            filled-icon-spacing: _size($size, gap),
+        )
+    );
+    @include _icon-size(_size($size, icon));
+}
+
 /// `$size`: `md` (40px) or `sm` (32px).
 @mixin secondary-button($size: md) {
     $fill: color-mix(in srgb, var(--app-on-surface) 10%, transparent);
@@ -66,13 +81,8 @@ $_sizes: (
             filled-disabled-container-color: $fill,
             filled-label-text-color: var(--app-heading-color),
             filled-disabled-label-text-color: var(--app-heading-color),
-            filled-container-height: _size($size, height),
-            filled-container-shape: _size($size, radius),
-            filled-horizontal-padding: _size($size, padding),
-            filled-label-text-size: _size($size, text),
             filled-label-text-weight: 600,
             filled-label-text-tracking: 0,
-            filled-icon-spacing: _size($size, gap),
             filled-state-layer-color: var(--app-on-surface),
             filled-hover-state-layer-opacity: 0.06,
             filled-focus-state-layer-opacity: 0.06,
@@ -80,7 +90,7 @@ $_sizes: (
             filled-ripple-color: transparent,
         )
     );
-    @include _icon-size(_size($size, icon));
+    @include filled-button-size($size);
     @include _disabled;
 }
 
@@ -117,13 +127,8 @@ $_sizes: (
             filled-disabled-container-color: var(--app-selection-color),
             filled-label-text-color: var(--app-selection-on-color),
             filled-disabled-label-text-color: var(--app-selection-on-color),
-            filled-container-height: _size($size, height),
-            filled-container-shape: _size($size, radius),
-            filled-horizontal-padding: _size($size, padding),
-            filled-label-text-size: _size($size, text),
             filled-label-text-weight: 600,
             filled-label-text-tracking: 0,
-            filled-icon-spacing: _size($size, gap),
             filled-state-layer-color: var(--app-selection-on-color),
             filled-hover-state-layer-opacity: 0.1,
             filled-focus-state-layer-opacity: 0.1,
@@ -131,7 +136,7 @@ $_sizes: (
             filled-ripple-color: transparent,
         )
     );
-    @include _icon-size(_size($size, icon));
+    @include filled-button-size($size);
     @include _disabled;
 }
 
@@ -205,6 +210,69 @@ $_sizes: (
                 icon-color: var(--app-heading-color),
             )
         );
+    }
+}
+
+/// The box of « N'afficher que le français » (`welcome-account.component.scss`)
+/// on a `mat-checkbox`: 18px, a 1.5px line, the chosen fill, its words 10px
+/// after it and part of its target. For a component's own sheet: the
+/// checkbox draws its box in a view of its own, hence `::ng-deep`.
+@mixin check-box {
+    @include mat.checkbox-overrides(
+        (
+            state-layer-size: 18px,
+            touch-target-display: none,
+            label-text-size: 13.5px,
+            label-text-tracking: 0,
+            label-text-color: var(--app-heading-color),
+            unselected-icon-color: var(--app-line-strong),
+            unselected-hover-icon-color: var(--app-muted-color),
+            unselected-focus-icon-color: var(--app-line-strong),
+            selected-checkmark-color: #fff,
+        )
+    );
+
+    ::ng-deep {
+        // Material's own frame keeps a padding made for its state layer.
+        .mdc-checkbox {
+            flex: none;
+            width: 18px;
+            height: 18px;
+            padding: 0;
+        }
+
+        .mdc-checkbox__background {
+            top: 0;
+            left: 0;
+            border-width: 1.5px;
+            border-radius: 5px;
+        }
+
+        .mdc-checkbox__native-control:checked ~ .mdc-checkbox__background {
+            border-color: transparent;
+            background: var(--app-chosen-bg, var(--app-selection-color))
+                border-box;
+        }
+
+        .mdc-checkbox__checkmark {
+            inset: 1.5px;
+            width: 12px;
+        }
+
+        .mdc-checkbox__ripple,
+        .mat-mdc-checkbox-ripple {
+            display: none;
+        }
+
+        .mdc-label {
+            padding: 6px 0;
+            padding-inline-start: 10px;
+        }
+    }
+
+    // Like a disabled button: the chosen fill above hid Material's own grey.
+    &.mat-mdc-checkbox-disabled ::ng-deep .mdc-checkbox {
+        opacity: 0.4;
     }
 }
 
@@ -446,9 +514,8 @@ $_segment-text-size: 12.5px;
     }
 }
 
-/// A floating, non-modal card anchored to a viewport corner (the EPG import
-/// panel, the update notification): the dialog's surface and shadow, the
-/// menu's hairline, a 12px radius between the two. The panel keeps its own
+/// A floating, non-modal card anchored to a viewport corner (the TV's bar):
+/// the dialog's surface and shadow, the menu's hairline, a 12px radius between the two. The panel keeps its own
 /// anchor, width, z-index and entrance.
 @mixin floating-panel {
     overflow: hidden;

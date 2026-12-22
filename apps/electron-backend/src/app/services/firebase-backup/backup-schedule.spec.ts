@@ -285,7 +285,7 @@ describe('BackupSchedule (3R-FIREBASE)', () => {
         expect(sends.starts).toEqual([0, 30_000]);
     });
 
-    it('waits for a sign-in after a refusal, then sends at once', async () => {
+    it('waits for a sign-in after a refusal: nothing more is sent', async () => {
         sends.answer({ ...OFFLINE, error: 'signed-out' });
         schedule.changed();
         await clock.advanceTo(0);
@@ -296,10 +296,6 @@ describe('BackupSchedule (3R-FIREBASE)', () => {
         await expect(schedule.flushNow()).resolves.toBeNull();
         await clock.advanceTo(3_600_000);
         expect(sends.starts).toEqual([0]);
-
-        await expect(schedule.signedIn()).resolves.toEqual(OK);
-        expect(sends.starts).toEqual([0, 3_600_000]);
-        expect(schedule.waitingForSignIn).toBe(false);
     });
 
     it('starts nothing once stopped; a send under way ends normally', async () => {

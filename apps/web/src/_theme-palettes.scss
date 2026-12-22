@@ -78,13 +78,12 @@
     --app-provider-stalker: #10b981;
     --app-provider-m3u: #d97706;
 
-    // Subscription-expiry chips (dashboard source cards). Text/surface pairs
-    // are picked per theme to keep >= 4.5:1 small-text contrast against the
-    // composited chip background.
+    // Warning tone: the status notices, the Comptes tiles, the downloads
+    // warnings (the dashboard source cards it was made for are gone).
+    // Text/surface pairs are picked per theme to keep >= 4.5:1 small-text
+    // contrast against the composited background.
     --app-expiry-warn-text: #8a5300;
     --app-expiry-warn-surface: color-mix(in srgb, #d97706 16%, transparent);
-    --app-expiry-expired-text: #b3261e;
-    --app-expiry-expired-surface: color-mix(in srgb, #f44336 14%, transparent);
 
     // Hero
     --app-accent-gradient: linear-gradient(
@@ -105,7 +104,7 @@
     // 4.5:1 over hero artwork under the light scrim (#a16207 measured 3.4:1).
     --app-rating-color: #7a4a00;
 
-    // Source lists (Sources page, playlist switcher) and their popovers.
+    // Source lists (the Comptes page) and their popovers.
     --app-line-strong: rgba(0, 0, 0, 0.12);
     --app-font-mono:
         'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
@@ -113,7 +112,7 @@
     --app-danger-text: #b3261e;
     --app-danger-surface: color-mix(in srgb, #d12c2c 12%, transparent);
     --app-neutral-tag-surface: rgba(0, 0, 0, 0.06);
-    // One selected-row look for side lists and the switcher's current row:
+    // One selected-row look for side lists and a list's current row:
     // the Settings navigation's soft tint, plus an outline in light theme
     // (selection reads as outline + tint here, not a solid slab). Light
     // text stays the heading colour: the blue on its own tint is 3.3:1.
@@ -206,12 +205,9 @@
     --app-provider-stalker: #34d399;
     --app-provider-m3u: #fbbf24;
 
-    // Subscription-expiry chips — brighter text for the dark surfaces;
-    // expired matches the --app-live-color accent family.
+    // Warning tone — brighter text for the dark surfaces.
     --app-expiry-warn-text: #fbbf24;
     --app-expiry-warn-surface: color-mix(in srgb, #fbbf24 16%, transparent);
-    --app-expiry-expired-text: #ff8f8f;
-    --app-expiry-expired-surface: color-mix(in srgb, #ff8f8f 16%, transparent);
 
     // Hero section
     --app-accent-gradient: linear-gradient(
@@ -286,8 +282,6 @@
     --app-provider-m3u: #f2b34a;
     --app-expiry-warn-text: #f2b34a;
     --app-expiry-warn-surface: color-mix(in srgb, #f2b34a 16%, transparent);
-    --app-expiry-expired-text: #ff5d67;
-    --app-expiry-expired-surface: color-mix(in srgb, #ff5d67 16%, transparent);
     // The prism (#6a5cff → #9d5cff → #ff6cab), kept faint behind heroes.
     --app-accent-gradient: linear-gradient(
         120deg,
@@ -316,13 +310,20 @@
     // A lit button of the Films / Series / Live toolbar (« Masquer les
     // vus », « Sans doublons », « Catégories » hiding some): the old
     // `.btn.primary` — `--accent-grad` and `--shadow-accent`; hovered,
-    // the glow grows (films.md § 5 bis).
+    // the glow grows (films.md § 5 bis). Its white words read all along it:
+    // the old three hues, the last two deeper (Hugo, 18 Dec 2026). White read
+    // 3.88:1 on the old middle and 2.63:1 on the old pink, 4.57:1 and 4.59:1
+    // on these.
     --app-toolbar-on-bg: linear-gradient(
         120deg,
         #6a5cff 0%,
-        #9d5cff 48%,
-        #ff6cab 100%
+        #914ff1 48%,
+        #cd3d80 100%
     );
+    // What is chosen, in violet alone (a pill, a tab, a tick, a switch): one
+    // gradient for the whole app, its white words read all along it
+    // (Hugo, 18 Dec 2026): 4.57:1 at its end, 3.88:1 on the old #9d5cff.
+    --app-chosen-bg: linear-gradient(120deg, #6a5cff, #914ff1);
     --app-toolbar-on-shadow: 0 10px 30px -6px rgba(124, 92, 255, 0.45);
     --app-toolbar-on-hover-shadow: 0 12px 34px -6px rgba(124, 92, 255, 0.45);
     // Pure white: any transparency drops the small meta line under 4.5:1.
@@ -405,6 +406,41 @@
     --app-toast-success: var(--app-success-color);
     --app-toast-padding-block: 12px;
     --app-toast-padding-inline: 14px;
+    // The old modal (`notes/ecrans-ancien/communs.md` § D: `.modalOverlay`,
+    // `.modalBox`, `.modalHead`, `.toastClose`, `.modalBody`) for every
+    // dialog in the kit's shell: a black 55 % veil without blur, the
+    // raised #15151c box, its #24242e line, 18px corners, the 2nd shadow;
+    // a 52px head (14px 16px) with a 15px bold title and no icon tile;
+    // the grey 16px cross at the old icon's place, in a 24px target (the
+    // old 20px one fell under WCAG 2.5.8's minimum); a 16px body, the
+    // buttons 14px under it with no line; and `fadeUp`, 130ms. Only
+    // Aurora declares them: the other themes keep the kit's dialog.
+    --app-dialog-backdrop: rgba(0, 0, 0, 0.55);
+    --app-dialog-backdrop-filter: none;
+    --app-dialog-radius: 18px;
+    --app-dialog-bg: #15151c;
+    --app-dialog-edge: #24242e;
+    --app-dialog-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+    --app-dialog-header-padding: 14px 38px 14px 16px;
+    --app-dialog-header-align: center;
+    --app-dialog-heading-min-height: 24px;
+    --app-dialog-icon-display: none;
+    --app-dialog-title-size: 15px;
+    --app-dialog-title-weight: 700;
+    --app-dialog-title-tracking: normal;
+    --app-dialog-title-line-height: 1.5;
+    --app-dialog-close-top: 12px;
+    --app-dialog-close-size: 24px;
+    --app-dialog-close-icon-size: 16px;
+    --app-dialog-close-color: #8b8b94;
+    --app-dialog-close-hover-layer: 0;
+    --app-dialog-body-padding: 16px;
+    --app-dialog-body-padding-bottom-with-footer: 0px;
+    --app-dialog-footer-padding: 14px 16px 16px;
+    --app-dialog-footer-edge: none;
+    --app-dialog-enter-transform: translateY(6px);
+    --app-dialog-enter-easing: cubic-bezier(0.2, 0.7, 0.3, 1);
+    --app-dialog-enter-duration: 130ms;
     // The Guide TV of Idée 2 (`notes/maquettes-validees/guide-tv.html`,
     // `.i2-*`): its panel, its 5 % lines, the watched row's iris tint,
     // the watched programme's ink and ring, the chosen one's prism, the
@@ -415,9 +451,10 @@
     --app-guide-watched-row: rgba(149, 123, 255, 0.07);
     --app-guide-watched-bg: #201d33;
     --app-guide-watched-ring: rgba(149, 123, 255, 0.75);
-    --app-guide-chosen-bg: linear-gradient(120deg, #6a5cff, #9d5cff);
-    --app-guide-chosen-end: #9d5cff;
-    --app-guide-now-badge: linear-gradient(90deg, #6a5cff, #ff6cab);
+    --app-guide-chosen-bg: var(--app-chosen-bg);
+    --app-guide-chosen-end: #914ff1;
+    // Its white « 21:12 » reads to the end: 4.58:1, 2.63:1 on the old pink.
+    --app-guide-now-badge: linear-gradient(90deg, #6a5cff, #cd3d80);
     --app-guide-now-line: linear-gradient(180deg, #ff6cab, #6a5cff);
     --app-guide-now-glow: 0 0 14px 2px rgba(124, 92, 255, 0.5);
     // The toolbar's pills (`.pastille`, `--doux`) and its chosen
@@ -432,9 +469,10 @@
     --app-library-page-bg: #0e0e12;
     --app-library-pill-ink: #b6b6c4;
     --app-library-count-ink: #8b8b94;
-    --app-library-chosen-bg: linear-gradient(120deg, #6a5cff, #9d5cff);
+    --app-library-chosen-bg: var(--app-chosen-bg);
     --app-library-chosen-ink: #fff;
-    --app-library-chosen-count-ink: rgba(255, 255, 255, 0.8);
+    // Pure white, as --app-cta-meta-fg: at 80 % the count read 3.05:1.
+    --app-library-chosen-count-ink: #fff;
     --app-library-field-ink: #8b8b94;
     // The list (Idée 4, l. 118-120 and 198-202): the box's line, the
     // bar's fill, the red of « Retirer ».
@@ -531,12 +569,7 @@
     --app-favorites-pill-bg: #1a1a22;
     --app-favorites-card-bg: #1a1a22;
     --app-favorites-hover: #24242e;
-    --app-favorites-chosen-bg: linear-gradient(
-        120deg,
-        #6a5cff 0%,
-        #9d5cff 48%,
-        #ff6cab 100%
-    );
+    --app-favorites-chosen-bg: var(--app-toolbar-on-bg);
     --app-favorites-chosen-ink: #fff;
     // « Ce compte / Tous les comptes » chosen: `--accent-soft`, `--accent-texte`.
     --app-favorites-scope-chosen-bg: rgba(124, 92, 255, 0.16);

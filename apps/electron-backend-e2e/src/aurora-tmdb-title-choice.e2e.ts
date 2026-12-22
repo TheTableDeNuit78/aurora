@@ -18,7 +18,7 @@ import { fetchXtreamVodFixture, getXtreamTitle } from './portal-mock-fixtures';
 
 /**
  * C204 d (C312 b; Hugo, C260 1: « son choix gardé, la carte et la fiche
- * suivent »): « Corriger la correspondance TMDB » on a sheet is the title's
+ * suivent »): « Mauvaise fiche ? » on a sheet is the title's
  * choice — the dialog says it holds for every copy, and the card follows at
  * once: the chosen film's French name, the provider's name for « Données du
  * fournisseur », TMDB's own find again for « Automatique ». TMDB is answered

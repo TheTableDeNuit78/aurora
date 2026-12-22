@@ -197,48 +197,6 @@ export function withContent() {
 
         withComputed((store) => ({
             /**
-             * Get categories by content type
-             */
-            getCategoriesByType: computed(() => {
-                return (type: ContentType) => {
-                    switch (type) {
-                        case 'live':
-                            return store.liveCategories();
-                        case 'vod':
-                            return store.vodCategories();
-                        case 'series':
-                            return store.serialCategories();
-                    }
-                };
-            }),
-
-            /**
-             * Get streams/content by type
-             */
-            getContentByType: computed(() => {
-                return (type: ContentType) => {
-                    switch (type) {
-                        case 'live':
-                            return store.liveStreams();
-                        case 'vod':
-                            return store.vodStreams();
-                        case 'series':
-                            return store.serialStreams();
-                    }
-                };
-            }),
-
-            /**
-             * Get import count
-             */
-            getImportCount: computed(() => store.importCount()),
-
-            /**
-             * Check if content is being imported
-             */
-            isContentImporting: computed(() => store.isImporting()),
-
-            /**
              * Current import phase label key source
              */
             currentImportPhase: computed(() => store.importPhase()),

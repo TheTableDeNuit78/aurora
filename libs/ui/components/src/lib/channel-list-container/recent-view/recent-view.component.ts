@@ -121,10 +121,6 @@ export class RecentViewComponent {
         });
     });
 
-    trackByFn(_: number, item: RecentViewItem): string {
-        return item.channel?.url;
-    }
-
     onChannelClick(channel: Channel): void {
         this.channelSelected.emit(channel);
     }

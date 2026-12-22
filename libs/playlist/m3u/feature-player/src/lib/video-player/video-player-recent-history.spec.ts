@@ -94,7 +94,6 @@ describe('VideoPlayerComponent — recently viewed history', () => {
                     useValue: {
                         supportsEpg: false,
                         isElectron: false,
-                        supportsRemoteControl: false,
                     },
                 },
                 { provide: PlaylistsService, useValue: playlistsServiceMock },
@@ -239,26 +238,6 @@ describe('VideoPlayerComponent — recently viewed history', () => {
         // in the HTML5 player and is recorded once it really played, exactly
         // like every other channel.
         select({ ...sampleChannel, radio: 'true' });
-
-        expect(
-            playlistsServiceMock.addM3uRecentlyViewed
-        ).not.toHaveBeenCalled();
-
-        gate.confirm({ sessionKey: component.playbackSessionKey() });
-
-        expect(playlistsServiceMock.addM3uRecentlyViewed).toHaveBeenCalledTimes(
-            1
-        );
-    });
-
-    it('waits for the player even with MPV still stored — MPV and VLC are gone', () => {
-        // 3R-LECTEURS-P18F-2-3: a removed external player left in the stored
-        // settings no longer records on selection; the HTML5 player plays the
-        // channel and confirms it like any other.
-        player.set(VideoPlayer.MPV);
-        fixture.detectChanges();
-
-        select();
 
         expect(
             playlistsServiceMock.addM3uRecentlyViewed

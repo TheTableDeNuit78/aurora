@@ -55,6 +55,7 @@ function account(candidates: FrenchAudioCandidate[]): FrenchAudioAccount {
         userAgent: null,
         heard: {},
         candidates,
+        copiesChanged: false,
     };
 }
 
@@ -162,6 +163,7 @@ function provider(
                 });
             }
         ),
+        originalLanguage: async () => null,
         readSheet: jest.fn((url: string) => {
             p.log.push('sheet');
             p.urls.push(url);

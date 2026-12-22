@@ -228,7 +228,7 @@ test.describe('phone probe through the PC @self-hosted', () => {
             );
 
             // The ask: to the server this phone verified, with its code, for
-            // the episode that failed — the ⚠'s probe (its first 4 KB).
+            // the episode that failed: its first 4 KB, nothing more.
             expect(asked.length).toBeGreaterThanOrEqual(1);
             const [first] = asked;
             expect(first.headers['authorization']).toBe(`Bearer ${CODE}`);
@@ -240,7 +240,7 @@ test.describe('phone probe through the PC @self-hosted', () => {
             );
             expect(first.body['method']).toBe('GET');
             expect(first.body['detectEmptyBody']).toBe(true);
-            // Only that episode, never another title nor a sweep.
+            // Only that episode, never another title.
             for (const { body } of asked)
                 expect(body['url']).toBe(first.body['url']);
 

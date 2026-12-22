@@ -1,5 +1,4 @@
 import { expect, test } from './fixtures';
-import { applyUiTheme } from './ui-consistency.fixture';
 import {
     playXtreamLiveChannel,
     xtreamLiveTile,
@@ -24,7 +23,7 @@ test.beforeEach(async ({ page, request }) => {
     await interceptXtreamRequests(page);
 });
 
-test('@xtream @epg PWA opens the multi-channel programme guide in both themes', async ({
+test('@xtream @epg PWA opens the multi-channel programme guide in Aurora', async ({
     page,
 }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -82,18 +81,15 @@ test('@xtream @epg PWA opens the multi-channel programme guide in both themes', 
     await expect(
         guide.locator('[data-epg-guide-grid][tabindex="0"]')
     ).toBeFocused();
-    for (const dark of [false, true]) {
-        await applyUiTheme(page, dark);
-        await expect(
-            guide.getByRole('grid', { name: 'Programme guide' })
-        ).toBeVisible();
-        await expect(
-            guide.getByRole('button', { name: 'Global Headlines', exact: true })
-        ).toBeVisible();
-        await expect(
-            guide.getByRole('button', { name: 'Night Sports', exact: true })
-        ).toBeVisible();
-    }
+    await expect(
+        guide.getByRole('grid', { name: 'Programme guide' })
+    ).toBeVisible();
+    await expect(
+        guide.getByRole('button', { name: 'Global Headlines', exact: true })
+    ).toBeVisible();
+    await expect(
+        guide.getByRole('button', { name: 'Night Sports', exact: true })
+    ).toBeVisible();
     for (const row of await guide.locator('app-epg-guide-row').all()) {
         await expect(
             row.locator('.epg-guide-row__block, .epg-guide-row__empty').first()
@@ -322,77 +318,71 @@ test('@xtream @epg PWA keeps CJK narrow titles upright without rotating other sc
     const firstLeft = await timeline
         .getByRole('button', { name: titles[0].title, exact: true })
         .evaluate((element) => (element as HTMLElement).offsetLeft);
-    for (const dark of [false, true]) {
-        await applyUiTheme(page, dark);
-        for (const [index, { title, upright }] of titles.entries()) {
-            // Scroll before looking up the node: the track windows its blocks.
-            await ribbon.evaluate(
-                (element, left) => {
-                    element.scrollLeft = left;
-                },
-                firstLeft + index * 30 * 1.75 - 40
-            );
-            const block = timeline.getByRole('button', {
-                name: title,
-                exact: true,
-            });
-            await expect(block).toHaveAttribute('data-tier', 'narrow');
-            const label = block.locator('.epg-timeline__block-title');
-            await expect(label).toHaveCSS('writing-mode', 'vertical-rl');
-            await expect(label).toHaveCSS('text-orientation', 'mixed');
-            await expect(label).toHaveCSS(
-                'transform',
-                upright ? 'none' : 'matrix(-1, 0, 0, -1, 0, 0)'
-            );
-        }
-        await ribbon.evaluate((element, left) => {
-            element.scrollLeft = left;
-        }, firstLeft - 40);
-        for (const { title } of titles.filter((entry) => entry.upright)) {
-            const label = timeline
-                .getByRole('button', { name: title, exact: true })
-                .locator('.epg-timeline__block-title');
-            const direction = await label.evaluate((element) => {
-                const text = element.firstChild;
-                if (!text)
-                    throw new Error('Expected a programme title text node');
-                const characters = Array.from(
-                    (text.textContent ?? '').matchAll(
-                        /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu
-                    )
-                );
-                const [first, second] = characters;
-                if (!first || !second)
-                    throw new Error('Expected two native vertical characters');
-                const range = document.createRange();
-                range.setStart(text, first.index);
-                range.setEnd(text, first.index + first[0].length);
-                const firstTop = range.getBoundingClientRect().top;
-                range.setStart(text, second.index);
-                range.setEnd(text, second.index + second[0].length);
-                return range.getBoundingClientRect().top - firstTop;
-            });
-            expect(
-                direction,
-                `Vertical character order in ${title}`
-            ).toBeGreaterThan(0);
-        }
-        const longLabel = timeline
-            .getByRole('button', { name: titles[6].title, exact: true })
-            .locator('.epg-timeline__block-title');
-        expect(
-            await longLabel.evaluate(
-                (element) => element.scrollHeight > element.clientHeight
-            )
-        ).toBe(true);
-        await expect(longLabel).toHaveCSS('text-overflow', 'ellipsis');
-        await expect(longLabel).toHaveCSS('overflow', 'hidden');
-        await page.screenshot({
-            path: test
-                .info()
-                .outputPath(`epg-title-scripts-${dark ? 'dark' : 'light'}.png`),
+    for (const [index, { title, upright }] of titles.entries()) {
+        // Scroll before looking up the node: the track windows its blocks.
+        await ribbon.evaluate(
+            (element, left) => {
+                element.scrollLeft = left;
+            },
+            firstLeft + index * 30 * 1.75 - 40
+        );
+        const block = timeline.getByRole('button', {
+            name: title,
+            exact: true,
         });
+        await expect(block).toHaveAttribute('data-tier', 'narrow');
+        const label = block.locator('.epg-timeline__block-title');
+        await expect(label).toHaveCSS('writing-mode', 'vertical-rl');
+        await expect(label).toHaveCSS('text-orientation', 'mixed');
+        await expect(label).toHaveCSS(
+            'transform',
+            upright ? 'none' : 'matrix(-1, 0, 0, -1, 0, 0)'
+        );
     }
+    await ribbon.evaluate((element, left) => {
+        element.scrollLeft = left;
+    }, firstLeft - 40);
+    for (const { title } of titles.filter((entry) => entry.upright)) {
+        const label = timeline
+            .getByRole('button', { name: title, exact: true })
+            .locator('.epg-timeline__block-title');
+        const direction = await label.evaluate((element) => {
+            const text = element.firstChild;
+            if (!text) throw new Error('Expected a programme title text node');
+            const characters = Array.from(
+                (text.textContent ?? '').matchAll(
+                    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu
+                )
+            );
+            const [first, second] = characters;
+            if (!first || !second)
+                throw new Error('Expected two native vertical characters');
+            const range = document.createRange();
+            range.setStart(text, first.index);
+            range.setEnd(text, first.index + first[0].length);
+            const firstTop = range.getBoundingClientRect().top;
+            range.setStart(text, second.index);
+            range.setEnd(text, second.index + second[0].length);
+            return range.getBoundingClientRect().top - firstTop;
+        });
+        expect(
+            direction,
+            `Vertical character order in ${title}`
+        ).toBeGreaterThan(0);
+    }
+    const longLabel = timeline
+        .getByRole('button', { name: titles[6].title, exact: true })
+        .locator('.epg-timeline__block-title');
+    expect(
+        await longLabel.evaluate(
+            (element) => element.scrollHeight > element.clientHeight
+        )
+    ).toBe(true);
+    await expect(longLabel).toHaveCSS('text-overflow', 'ellipsis');
+    await expect(longLabel).toHaveCSS('overflow', 'hidden');
+    await page.screenshot({
+        path: test.info().outputPath('epg-title-scripts.png'),
+    });
 
     await timeline.locator('.epg-timeline__zoom').click();
     await timeline.locator('.epg-timeline__jump').click();
@@ -523,9 +513,9 @@ test('@xtream @epg @collections PWA starts favorite playback while the provider 
     }
 });
 
-// 3R-GUIDE-TOUCHES-FR (8 Dec 2026): the keys under the guide carry the names
-// of « Tes touches » in the app's language (« Entrée », « Échap » in French,
-// not « Enter », « Esc »). Aurora, the app's only theme, keeps that strip
+// 3R-GUIDE-TOUCHES-FR (8 Dec 2026): the keys under the guide carry their
+// names in the app's language (« Entrée », « Échap » in French, not « Enter »,
+// « Esc »). Aurora, the app's only theme, keeps that strip
 // hidden (`--app-guide-keys-display`, apps/web/src/_theme-palettes.scss: its
 // maquette has none), so the test also holds it hidden: a size measured on a
 // hidden strip would prove nothing.

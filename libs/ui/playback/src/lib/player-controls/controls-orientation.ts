@@ -1,6 +1,6 @@
 import { INLINE_PLAYER_PHONE_MEDIA } from '../portal-inline-player/inline-player-phone';
 
-/** The phone, upright or turned — never the tablet, never the PC. */
+/** The phone, upright or turned — never the PC. */
 function onPhone(view: Window): boolean {
     return (
         typeof view.matchMedia === 'function' &&
@@ -82,8 +82,8 @@ const follows = new WeakMap<ScreenOrientation, ScreenFollow>();
  *
  * Where the lock is refused, as before (3R-TEL-LECTEUR-COUCHE-SEUL-F5, « suivre
  * le tel »): Chrome's own lock is lifted, again at each turn of the screen,
- * so the player follows the phone. Nothing on the PC nor the tablet; nothing
- * where `screen.orientation` is missing (old engines). The returned stop ends
+ * so the player follows the phone. Nothing on the PC; nothing where
+ * `screen.orientation` is missing (old engines). The returned stop ends
  * it all, the lock coming after it included.
  *
  * One follow per screen, shared: the web player's page holds two fullscreens
@@ -129,8 +129,8 @@ export function followPhoneOrientation(view: Window | null): () => void {
  * upright (out of the player the app is upright: Hugo, 8 Dec 2026 at 13:04).
  * It waits for the turn, `STAND_UP_WAIT_MS` at most; a second call joins the
  * first. Resolves to an undo, for a leave that failed: the follow lies the
- * screen down again. Where the app holds no lying lock (the PC, the tablet,
- * a lock refused or not come yet): resolves at once, nothing asked.
+ * screen down again. Where the app holds no lying lock (the PC, a lock
+ * refused or not come yet): resolves at once, nothing asked.
  */
 export function standPhoneUp(view: Window | null): Promise<() => void> {
     const orientation = view?.screen?.orientation;

@@ -6,6 +6,7 @@
 import { BrowserWindow, ipcMain } from 'electron';
 import {
     TMDB_CARD_TITLES_KICK_EVENT,
+    type SoundTracksOfTitle,
     type TmdbCacheEntry,
     type TmdbCacheMediaType,
     type TmdbCardTitleCandidate,
@@ -45,6 +46,14 @@ handleWorkerRequest('DB_GET_TMDB_CACHE_STATS', () => ({}));
 handleWorkerRequest('DB_CLEAR_TMDB_METADATA', () => ({}));
 
 handleWorkerRequest('DB_MATCH_TITLES', (titles: string[]) => ({ titles }));
+
+// The titles heard in French, whose label says « FR ».
+handleWorkerRequest('DB_GET_HEARD_FRENCH_TITLES', () => ({}));
+
+// The sound tracks the player lists of the film or episode that plays.
+handleWorkerRequest('DB_NOTE_SOUND_TRACKS', (heard: SoundTracksOfTitle) => ({
+    heard,
+}));
 
 // C144 a: the cards' names in French, asked by the renderer's background pass.
 handleWorkerRequest('DB_GET_TMDB_CARD_TITLES', (language: string) => ({

@@ -37,8 +37,7 @@ export class ControlsTimeline {
      * (`normalize`, `applyVideoCurrentTime`). Before the engine knows any
      * length, nothing changes: the bar waits for the stream, as it did. Once
      * the stream has ended, the bar is what really played: an archive cut
-     * short ends as an end, not as « −9:00 » left. Chapters end at the
-     * engine's own duration, so they change nothing here.
+     * short ends as an end, not as « −9:00 » left.
      */
     readonly duration = computed(() => {
         const state = this.state();
@@ -73,7 +72,7 @@ export class ControlsTimeline {
 
     /**
      * Title of the segment holding the current (scrub or playback) value —
-     * the programme or chapter the slider names in its `aria-valuetext`.
+     * the programme the slider names in its `aria-valuetext`.
      */
     readonly segmentTitle = computed(
         () => findTimelineSegment(this.segments(), this.value())?.title ?? null

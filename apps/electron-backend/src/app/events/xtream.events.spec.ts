@@ -87,7 +87,7 @@ describe('XtreamEvents session cancellation', () => {
     });
 
     it.each([false, true])(
-        'returns structured refused-port evidence (redirected=%s)',
+        'returns the same refused-port evidence, redirected or not (redirected=%s)',
         async (redirected) => {
             if (redirected)
                 axiosMock.mockResolvedValueOnce({
@@ -109,11 +109,8 @@ describe('XtreamEvents session cancellation', () => {
                     connectionTest: true,
                 }
             );
-            expect(result).toMatchObject({
-                connectionFailure: {
-                    kind: 'connection',
-                    canTryHttp: !redirected,
-                },
+            expect(result).toHaveProperty('connectionFailure', {
+                kind: 'connection',
             });
             expect(JSON.stringify(result)).not.toContain('secret');
             expect(JSON.stringify(result)).not.toContain('private credentials');
@@ -141,14 +138,11 @@ describe('XtreamEvents session cancellation', () => {
                     connectionTest: true,
                 }
             );
-            expect(result).toMatchObject({
-                connectionFailure: {
-                    kind:
-                        code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'
-                            ? 'tls'
-                            : 'connection',
-                    canTryHttp: code === 'ECONNREFUSED',
-                },
+            expect(result).toHaveProperty('connectionFailure', {
+                kind:
+                    code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'
+                        ? 'tls'
+                        : 'connection',
             });
             expect(JSON.stringify(result)).not.toContain('private address');
         }
@@ -173,7 +167,6 @@ describe('XtreamEvents session cancellation', () => {
             );
             expect(result).toHaveProperty('connectionFailure', {
                 kind: 'connection',
-                canTryHttp: false,
             });
             expect(axiosMock).toHaveBeenCalledTimes(requests);
             expect(JSON.stringify(result)).not.toContain('secret');
@@ -237,7 +230,7 @@ describe('XtreamEvents session cancellation', () => {
         }
     );
 
-    it('returns the provider HTTP error without enabling fallback', async () => {
+    it('returns the provider HTTP error with its status alone', async () => {
         axiosMock.mockResolvedValueOnce({
             status: 403,
             statusText: 'Forbidden',
@@ -249,9 +242,7 @@ describe('XtreamEvents session cancellation', () => {
                 {},
                 { url: 'https://example.com', params: {}, connectionTest: true }
             )
-        ).toMatchObject({
-            connectionFailure: { kind: 'http', status: 403, canTryHttp: false },
-        });
+        ).toHaveProperty('connectionFailure', { kind: 'http', status: 403 });
     });
 
     it.each([

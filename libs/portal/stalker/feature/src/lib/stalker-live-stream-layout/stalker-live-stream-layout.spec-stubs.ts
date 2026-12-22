@@ -61,7 +61,6 @@ export class StubWebPlayerViewComponent {
     // A tripwire: the real view lost this output (3R-LECTEURS-HTML5-SEUL-F5,
     // U1, with its PlaybackFallbackRequest type) — emitting it must start
     // nothing.
-    readonly externalFallbackRequested = output<unknown>();
 }
 
 // Matches both live-panel selectors so the host's timeline ↔ list swap can be

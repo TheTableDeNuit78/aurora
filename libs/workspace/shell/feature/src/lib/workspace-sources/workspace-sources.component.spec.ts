@@ -1,4 +1,3 @@
-import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { SourceActivityService } from '@iptvnator/services';
 import { MatDialog } from '@angular/material/dialog';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
@@ -88,6 +87,20 @@ class MockAccountPosterComponent {
     readonly clean = output<void>();
 }
 
+@Component({
+    selector: 'app-server-health',
+    template: '',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: true,
+})
+class MockServerHealthComponent {
+    readonly accounts = input<readonly PlaylistMeta[]>([]);
+    readonly openId = input<string | null>(null);
+}
+
+/** Sources whose delete waits for its « Annuler ». */
+const pendingIds = signal<ReadonlySet<string>>(new Set());
+
 /** Deletes under way, by id, as `SourceDeleteProgressService` reports them. */
 const deleting = signal<
     ReadonlyMap<
@@ -95,14 +108,6 @@ const deleting = signal<
         { step: string; share: number | null; stoppable: boolean }
     >
 >(new Map());
-
-@Component({
-    selector: 'app-workspace-sources-filters-panel',
-    template: '',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: true,
-})
-class MockFiltersPanelComponent {}
 
 const PLAYLISTS = [
     { _id: 'playlist-1', title: 'Playlist 1', url: 'https://a.example/1.m3u' },
@@ -146,10 +151,6 @@ describe('WorkspaceSourcesComponent', () => {
         await TestBed.configureTestingModule({
             imports: [WorkspaceSourcesComponent, NoopAnimationsModule],
             providers: [
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: { activeSession: signal(null) },
-                },
                 {
                     provide: MatDialog,
                     useValue: { getDialogById: jest.fn(), open: jest.fn() },
@@ -208,7 +209,7 @@ describe('WorkspaceSourcesComponent', () => {
                 {
                     provide: SourceRemovalService,
                     useValue: {
-                        pendingIds: signal(new Set<string>()),
+                        pendingIds,
                         isPending: () => false,
                         canTakeOver: () => true,
                         remove: jest.fn(),
@@ -250,28 +251,10 @@ describe('WorkspaceSourcesComponent', () => {
                 {
                     provide: TranslateService,
                     useValue: {
-                        instant: (
-                            key: string,
-                            params?: Record<string, string | number>
-                        ) => {
-                            if (key === 'WORKSPACE.SOURCES.ALL_PLAYLISTS') {
-                                return 'All Playlists';
-                            }
-                            if (
-                                key === 'WORKSPACE.SOURCES.PLAYLIST_COUNT_ONE'
-                            ) {
-                                return '1 playlist';
-                            }
-                            if (
-                                key === 'WORKSPACE.SOURCES.PLAYLIST_COUNT_OTHER'
-                            ) {
-                                return `${params?.['count']} playlists`;
-                            }
-                            if (key === 'HOME.SORT_OPTIONS.NEWEST') {
-                                return 'Date added (Newest first)';
-                            }
-                            return key;
-                        },
+                        instant: (key: string) =>
+                            key === 'HOME.SORT_OPTIONS.NEWEST'
+                                ? 'Date added (Newest first)'
+                                : key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
                         onLangChange: new Subject(),
@@ -293,7 +276,7 @@ describe('WorkspaceSourcesComponent', () => {
                         MenuItemRadioCheckDirective,
                         MenuItemRadioDirective,
                         MockAccountPosterComponent,
-                        MockFiltersPanelComponent,
+                        MockServerHealthComponent,
                         MockRecentPlaylistsComponent,
                         TranslatePipe,
                     ],
@@ -309,27 +292,6 @@ describe('WorkspaceSourcesComponent', () => {
         store.overrideSelector(selectAllPlaylistsMeta, M3U_ONLY);
         store.refreshState();
     }
-
-    // MPV and VLC are gone from the app: no session can be playing a source
-    // outside it any more, so the cleanup protects none on that ground. The
-    // provider stays as a tripwire: a component that reads it again finds a
-    // live, playing session here and protects the source.
-    it('does not protect a source an MPV/VLC session still reports as playing', () => {
-        const playback = TestBed.inject(
-            PORTAL_EXTERNAL_PLAYBACK
-        ) as unknown as {
-            activeSession: { set(value: unknown): void };
-        };
-        playback.activeSession.set({
-            status: 'playing',
-            canClose: true,
-            contentInfo: { playlistId: 'external' },
-        });
-        fixture.componentInstance.openCleanup();
-        const context = (TestBed.inject(MatDialog).open as jest.Mock).mock
-            .calls[0][1].data;
-        expect(context.protected('external')).toBe(false);
-    });
 
     it('protects startup auto-refresh sources across the whole library', () => {
         const release = TestBed.inject(SourceActivityService).begin([
@@ -351,39 +313,29 @@ describe('WorkspaceSourcesComponent', () => {
         expect(context.protected('other')).toBe(false);
     });
 
-    it('puts a 28px title and the visible count on the page', async () => {
+    // C577 B (Hugo, 19 Dec 2026 at 01:13: « Écran de source, faut le
+    // supprimer. »): IPTVnator's « Sources » — every source counted, with its
+    // filters — showed on « Comptes » without an account.
+    it('shows « Playlists M3U » on « Comptes » while there is no account', async () => {
         useM3uOnly();
         fixture.detectChanges();
         await fixture.whenStable();
 
         const element = fixture.nativeElement as HTMLElement;
+        expect(element.querySelector('.sources-page--m3u')).not.toBeNull();
         expect(
-            element.querySelector('.sources-title')?.textContent?.trim()
-        ).toBe('All Playlists');
+            element.querySelector('.sources-header h2')?.textContent?.trim()
+        ).toBe('WORKSPACE.SHELL.BAR.M3U');
+        expect(element.querySelector('.sort-trigger')).not.toBeNull();
         expect(
-            element.querySelector('.sources-count')?.textContent?.trim()
-        ).toBe('2');
+            element.querySelector('[data-test-id="m3u-add-card"]')
+        ).not.toBeNull();
         // The header stays; the list below it scrolls.
         const scroller = element.querySelector('.sources-content');
         expect(scroller?.classList).toContain('app-scrollbar');
         expect(
             scroller?.contains(element.querySelector('.sources-header'))
         ).toBe(false);
-    });
-
-    it('titles the page by the status filter and counts what it shows', async () => {
-        useM3uOnly();
-        TestBed.inject(SourcesViewStateService).setStatus('bad');
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        const element = fixture.nativeElement as HTMLElement;
-        expect(
-            element.querySelector('.sources-title')?.textContent?.trim()
-        ).toBe('WORKSPACE.SOURCES.STATUS_BAD');
-        expect(
-            element.querySelector('.sources-count')?.textContent?.trim()
-        ).toBe('1');
     });
 
     it('titles « Playlists M3U » alone, as the old Aurora (T18)', async () => {
@@ -396,7 +348,6 @@ describe('WorkspaceSourcesComponent', () => {
         expect(
             element.querySelector('.sources-title')?.textContent?.trim()
         ).toBe('WORKSPACE.SHELL.BAR.M3U');
-        expect(element.querySelector('.sources-count')).toBeNull();
         // Its sort and Clean up stay.
         expect(element.querySelector('.sort-trigger')).not.toBeNull();
         expect(element.querySelector('.cleanup-trigger')).not.toBeNull();
@@ -417,7 +368,7 @@ describe('WorkspaceSourcesComponent', () => {
         // Nothing to sort or clean.
         expect(element.querySelector('.sources-header__actions')).toBeNull();
 
-        // Sources with nothing keeps IPTVnator's welcome, without a header.
+        // « Comptes » with nothing keeps the welcome, without a header.
         TestBed.inject(SourcesViewStateService).setType('all');
         fixture.detectChanges();
         expect(element.querySelector('.sources-header')).toBeNull();
@@ -493,32 +444,12 @@ describe('WorkspaceSourcesComponent', () => {
             }
         );
 
-        it('keeps the « Playlists M3U » title under a saved status', async () => {
-            // The status is chosen on « Comptes »; on M3U its panel is
-            // folded, so it must not rename the page.
-            const view = TestBed.inject(SourcesViewStateService);
-            view.setStatus('bad');
-            view.setType('m3u');
+        it('is not on the account’s poster', async () => {
             fixture.detectChanges();
             await fixture.whenStable();
 
-            expect(
-                (fixture.nativeElement as HTMLElement)
-                    .querySelector('.sources-title')
-                    ?.textContent?.trim()
-            ).toBe('WORKSPACE.SHELL.BAR.M3U');
+            expect(card()).toBeNull();
         });
-
-        it.each(['all', 'xtream', 'stalker'] as const)(
-            'is not on the « %s » Sources list',
-            async (type) => {
-                TestBed.inject(SourcesViewStateService).setType(type);
-                fixture.detectChanges();
-                await fixture.whenStable();
-
-                expect(card()).toBeNull();
-            }
-        );
     });
 
     it('counts sources that do not respond on Clean up', async () => {
@@ -601,7 +532,7 @@ describe('WorkspaceSourcesComponent', () => {
         // je le veux pas, je veux vraiment comme la maquette »): the mock-up
         // has no « Sources » block, so nothing of IPTVnator's follows the
         // poster — its own cards open, prepare, edit and remove the accounts.
-        it('opens « Comptes » on the account alone, without the filters, the header or the list', async () => {
+        it('opens « Comptes » on the account alone, without the header or the list', async () => {
             fixture.detectChanges();
             await fixture.whenStable();
 
@@ -613,8 +544,6 @@ describe('WorkspaceSourcesComponent', () => {
             expect(poster()?.canPrepare()).toBe(true);
             expect(poster()?.busy()).toBe(false);
             for (const selector of [
-                'app-workspace-sources-filters-panel',
-                '.sources-main',
                 '.sources-header',
                 '.sort-trigger',
                 '.cleanup-trigger',
@@ -636,9 +565,6 @@ describe('WorkspaceSourcesComponent', () => {
             const element = fixture.nativeElement as HTMLElement;
             expect(poster()).toBeUndefined();
             expect(
-                element.querySelector('app-workspace-sources-filters-panel')
-            ).toBeNull();
-            expect(
                 element.querySelector('.sources-page')?.classList
             ).not.toContain('sources-page--poster');
             expect(element.querySelector('.sources-header')).not.toBeNull();
@@ -651,14 +577,50 @@ describe('WorkspaceSourcesComponent', () => {
             fixture.detectChanges();
             await fixture.whenStable();
             expect(poster()).toBeUndefined();
-            expect(
-                element.querySelector('app-workspace-sources-filters-panel')
-            ).toBeNull();
             expect(element.querySelector('.sources-header')).not.toBeNull();
             expect(
                 element.querySelector('app-recent-playlists')
             ).not.toBeNull();
             expect(factsRead).not.toHaveBeenCalled();
+        });
+
+        // The page stayed empty for the 4 s of « Annuler »: the poster's page,
+        // with no account left to open.
+        it('shows the rest at once when the only account is deleted, its poster on « Annuler »', async () => {
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const element = fixture.nativeElement as HTMLElement;
+            expect(poster()?.account()?._id).toBe('playlist-2');
+
+            pendingIds.set(new Set(['playlist-2']));
+            fixture.detectChanges();
+            expect(poster()).toBeUndefined();
+            expect(
+                element.querySelector('app-recent-playlists')
+            ).not.toBeNull();
+
+            pendingIds.set(new Set());
+            fixture.detectChanges();
+            expect(poster()?.account()?._id).toBe('playlist-2');
+        });
+
+        // 4-19: the open account and the others, never the M3U playlists.
+        it('gives « Santé des serveurs » every account, and which one is open', async () => {
+            setPlaylists([...PLAYLISTS, STALKER]);
+            activePlaylistId.set('stalker-1');
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const health = fixture.debugElement.query(
+                By.directive(MockServerHealthComponent)
+            ).componentInstance as MockServerHealthComponent;
+
+            expect(
+                health
+                    .accounts()
+                    .map(({ _id }) => _id)
+                    .sort()
+            ).toEqual(['playlist-2', 'stalker-1']);
+            expect(health.openId()).toBe('stalker-1');
         });
 
         it('opens the active account, then the card clicked', async () => {

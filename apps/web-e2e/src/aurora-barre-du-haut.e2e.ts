@@ -14,8 +14,9 @@ import {
  * nom de l'app accueil ect tu fais vraiment comme avant » ; ses mesures :
  * `notes/ecrans-ancien/barre.md` § 1.5) : une seule rangée de 90 px —
  * « Aurora », les écrans écrits tant qu'ils tiennent, la loupe, « ⋯ », la roue.
- * Les raccourcis clavier d'IPTVnator finissent le panneau de « ⋯ » ; son « + »
- * et son compte en sont partis pour de bon (R3, Hugo, 29 nov. 2026 à 20:15).
+ * Sous « ⋯ », rien que des écrans : le « + » d'IPTVnator et son compte en
+ * sont partis pour de bon (R3, Hugo, 29 nov. 2026 à 20:15), puis sa liste des
+ * raccourcis clavier (18 déc. 2026 à 23:19).
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium --grep @barre`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -195,7 +196,7 @@ test('@barre une seule barre en haut : « Aurora », les écrans écrits, la rou
     ).toHaveCount(0);
 });
 
-test('@barre « ⋯ » ne garde que les raccourcis : ni compte, ni ajout, ni recherches', async ({
+test('@barre « ⋯ » ne garde que des écrans : ni raccourcis, ni compte, ni ajout, ni recherches', async ({
     page,
 }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
@@ -205,15 +206,13 @@ test('@barre « ⋯ » ne garde que les raccourcis : ni compte, ni ajout, ni rec
     await expect(panneau(page)).toBeVisible();
     // R3 (Hugo, 29 nov. 2026 à 20:15, 20:42 et 20:48 ; C206 a, C215 a) : en
     // partent « Ajouter une source », « Recherche avancée », « Récemment
-    // ajoutés », « Recherche globale » et le compte en tête ; restent les
-    // écrans qui débordent (aucun à 1600 px), « Playlists M3U », qui vit là
-    // (Hugo, 3 déc. 2026 à 11:47), et « Raccourcis clavier ».
+    // ajoutés », « Recherche globale » et le compte en tête ; puis
+    // « Raccourcis clavier » (18 déc. 2026 à 23:19). Restent les écrans qui
+    // débordent (aucun à 1600 px) et « Playlists M3U », qui vit là (Hugo,
+    // 3 déc. 2026 à 11:47).
     const liens = panneau(page).locator('.rail-more-link');
-    await expect(liens).toHaveCount(2);
+    await expect(liens).toHaveCount(1);
     await expect(liens.first()).toHaveAccessibleName('Playlists M3U');
-    await expect(liens.last()).toHaveAccessibleName(
-        'Ouvrir les raccourcis clavier'
-    );
     await expect(
         page.locator(
             '[data-test-id="playlist-switcher-trigger"], app-playlist-switcher, app-playlist-switcher-panel'
@@ -224,17 +223,10 @@ test('@barre « ⋯ » ne garde que les raccourcis : ni compte, ni ajout, ni rec
         'Recherche avancée',
         'Récemment ajoutés',
         'Recherche globale',
+        'Raccourcis clavier',
     ]) {
         await expect(panneau(page).getByText(parti), parti).toHaveCount(0);
     }
-
-    // Son bouton clavier : la liste des raccourcis.
-    await liens.last().click();
-    await expect(
-        page.getByRole('dialog').getByRole('heading', {
-            name: 'Raccourcis clavier',
-        })
-    ).toBeVisible();
 });
 
 test('@barre « Playlists M3U » sous « ⋯ » ouvre les sources M3U, « Comptes » reste dans la barre', async ({
@@ -290,28 +282,44 @@ test('@barre « Playlists M3U » sous « ⋯ » ouvre les sources M3U, « Compte
     await expect(page.getByTestId('bar-tab-accounts')).toHaveCount(1);
 });
 
-test('@barre Ctrl+K ne mène plus à ce qui est parti de « ⋯ »', async ({
-    page,
-}) => {
+test('@barre Ctrl+K n’ouvre plus rien', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await preparer(page);
 
-    // R3 (Hugo, 29 nov. 2026 à 20:42 : « Je veux pas qu'on retombe par pur
-    // hasard dessus ») : la palette n'offre plus aucune des portes parties.
-    await page.keyboard.press('Control+k');
-    const palette = page.locator('.workspace-command-palette-overlay');
-    await expect(palette).toBeVisible();
-    const champ = palette.locator('input[type="search"]');
-    for (const mot of ['Recherche', 'Récemment', 'ajoutés', 'globale']) {
-        await champ.fill(mot);
+    // La palette de commandes est partie de l'app avec sa touche (Hugo,
+    // 14 déc. 2026 à 13:28, C546 : « De commande, on peut le supprimer
+    // aussi » — 3R-PALETTE-CTRL-K-SUPPRIMER-F1) ; R3 (29 nov. 2026 à 20:42,
+    // « Je veux pas qu'on retombe par pur hasard dessus ») en avait déjà ôté
+    // les portes parties de « ⋯ ». Ctrl+K et Cmd+K restent à la page : nul
+    // ne les retient (`defaultPrevented`, lu après tous les écouteurs).
+    await page.evaluate(() => {
+        const ici = window as unknown as { touchesK: boolean[] };
+        ici.touchesK = [];
+        window.addEventListener('keydown', (event) => {
+            if (event.key.toLowerCase() === 'k') {
+                ici.touchesK.push(event.defaultPrevented);
+            }
+        });
+    });
+    const adresse = page.url();
+    for (const touche of ['Control+k', 'Meta+k']) {
+        await page.keyboard.press(touche);
+        // Une touche qui agit le fait en une image ou deux.
+        await page.waitForTimeout(300);
         await expect(
-            palette.locator('.palette-command', {
-                hasText:
-                    /Recherche globale|Recherche avancée|dans cette source|Récemment ajoutés/i,
-            }),
-            mot
+            page.locator('.workspace-command-palette-overlay'),
+            touche
         ).toHaveCount(0);
+        await expect(page.locator('mat-dialog-container'), touche).toHaveCount(
+            0
+        );
+        expect(page.url(), touche).toBe(adresse);
     }
+    expect(
+        await page.evaluate(
+            () => (window as unknown as { touchesK: boolean[] }).touchesK
+        )
+    ).toEqual([false, false]);
 });
 
 test('@barre ce qui ne tient pas passe dans « ⋯ », et en revient', async ({
@@ -386,8 +394,7 @@ test('@barre ce qui ne tient pas passe dans « ⋯ », et en revient', async ({
 /**
  * 4-23 (l'idée 29, D602 de l'ancien Aurora) : « ⋯ » ouvert, ↓ va à son
  * premier écran ; dedans, ↓ ↑ Début Fin vont d'une entrée à l'autre sans en
- * sortir — jusqu'à la liste des raccourcis, que les flèches de l'ancienne
- * n'atteignaient pas.
+ * sortir, jusqu'à la dernière, « Playlists M3U ».
  */
 test('@barre au clavier, ↓ ↑ Début Fin parcourent « ⋯ » ouvert sans en sortir', async ({
     page,
@@ -408,12 +415,10 @@ test('@barre au clavier, ↓ ↑ Début Fin parcourent « ⋯ » ouvert sans en 
     // Ouvert au clavier, comme sans souris.
     await page.keyboard.press('Enter');
     await expect(panneau(page)).toBeVisible();
-    const entrees = panneau(page).locator(
-        'a.rail-more-link[href], button.rail-more-link'
-    );
+    const entrees = panneau(page).locator('a.rail-more-link[href]');
     const n = await entrees.count();
-    expect(n).toBeGreaterThanOrEqual(3);
-    await expect(entrees.last()).toHaveJSProperty('tagName', 'BUTTON');
+    expect(n).toBeGreaterThanOrEqual(2);
+    await expect(entrees.last()).toHaveAccessibleName('Playlists M3U');
 
     const pas: [string, number][] = [
         ['ArrowDown', 0],
@@ -479,22 +484,6 @@ test('@barre la barre ne défile jamais : les premiers écrans restent à leur p
     await expect(premier).not.toHaveClass(/is-overflowing/);
     const apres = await boite(premier);
     expect(apres.x).toBe(avant.x);
-});
-
-test('@barre sous Linux, les boutons de la fenêtre ne couvrent rien de la barre', async ({
-    page,
-}) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await preparer(page);
-    // Ce que fait l'app sous Electron (Linux ; Windows a repris sa vraie
-    // barre de titre, choix C50 A) : ses boutons de fenêtre, 4 × 46 px, en
-    // haut à droite.
-    await page.evaluate(() =>
-        document.body.classList.add('frameless-platform')
-    );
-
-    const roue = await boite(page.getByTestId('bar-settings'));
-    expect(roue.x + roue.width).toBeLessThanOrEqual(1280 - 4 * 46);
 });
 
 test('@barre au téléphone, les écrans sur une ligne, l’en-tête dessous', async ({

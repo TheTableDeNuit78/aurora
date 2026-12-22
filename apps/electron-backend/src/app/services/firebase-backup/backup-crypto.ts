@@ -15,9 +15,9 @@
  *   `crypto.scrypt` checks its settings by doing the whole computation on
  *   the calling thread: the old Aurora measured its main process held 210 to
  *   234 ms that way (N = 2^17), against 0.8 to 1.8 ms with a worker.
- * - Once derived, the key is kept on the PC by Windows (`safeStorage`, as
- *   `source-server-config.ts` keeps its token), never written in clear: when
- *   the OS cannot really encrypt, the caller asks for the password again.
+ * - Once derived, the key is kept on the PC by Windows (`safeStorage`),
+ *   never written in clear: when the OS cannot really encrypt, the caller
+ *   asks for the password again.
  */
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { Worker } from 'node:worker_threads';

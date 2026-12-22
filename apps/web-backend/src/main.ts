@@ -63,7 +63,8 @@ async function start(): Promise<void> {
     const port = Number(process.env['PORT'] ?? 3000);
     // 3R-TEL-ACTEUR-TMDB-F5: the PC's TMDB key, sent by the PC (memory only).
     const tmdbKey = createParentTmdbKey();
-    // C407 D: the PC's own stops, sent by the PC (memory only), for its phone.
+    // C407 D: the PC's own stops, sent by the PC (memory only), for its phone;
+    // and what it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2).
     const pcStops = createParentPcStops();
     const app = createWebBackendApp({
         storage,
@@ -71,6 +72,7 @@ async function start(): Promise<void> {
         maxDocumentBytes: config.maxDocumentBytes,
         tmdbKey: tmdbKey.key,
         pcStops: pcStops.stops,
+        pcPlaying: pcStops.playing,
     });
     if (hostedAssets) {
         if (!storage || !config.accessToken) {

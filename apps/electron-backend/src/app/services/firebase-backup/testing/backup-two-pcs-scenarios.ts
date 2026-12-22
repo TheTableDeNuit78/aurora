@@ -19,7 +19,7 @@ import {
     readMirroredAppSettings,
 } from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
-import { HEARD_FRENCH_PREFIX, Theme } from '@iptvnator/shared/interfaces';
+import { HEARD_FRENCH_PREFIX } from '@iptvnator/shared/interfaces';
 import {
     reloadHeardFrenchOnNextRead,
     setFrenchContentOnlyFilter,
@@ -54,7 +54,6 @@ const ACCOUNT = 'two-pcs-account';
 const HEARD = 701;
 const HIDDEN = 8;
 const FAVORITE = 901;
-const MUTED = { [`aurora-muted-titles-${ACCOUNT}-live`]: '[5001]' };
 const HOME_HIDDEN = JSON.stringify([`${ACCOUNT}|movie|801|1764800000`]);
 /** The account's catalog, as its provider gives it to both PCs. */
 const CATEGORIES = [
@@ -132,8 +131,8 @@ async function keepOnA(pc: Pc): Promise<void> {
         true,
         true
     );
-    await keepAppSettingsForBackup(mirror, { theme: Theme.DarkTheme });
-    await keepListsForBackup(mirror, { muted: MUTED, homeHidden: HOME_HIDDEN });
+    await keepAppSettingsForBackup(mirror, { coverSize: 'small' });
+    await keepListsForBackup(mirror, { homeHidden: HOME_HIDDEN });
 }
 
 /** What the PC shows of the items, as the windows read them. */
@@ -187,8 +186,7 @@ async function stateOf(pc: Pc) {
             shown === undefined
                 ? []
                 : Object.keys(JSON.parse(shown.value) as object),
-        theme: readMirroredAppSettings(sqlite)['theme'] ?? null,
-        muted: lists.muted ?? null,
+        coverSize: readMirroredAppSettings(sqlite)['coverSize'] ?? null,
         homeHidden: lists.homeHidden ?? null,
         hiddenCategories: hidden.map((row) => row.xtreamId),
         alsoInFrench: also === null ? null : also.name,
@@ -244,9 +242,9 @@ const STEPS: Record<string, (pc: Pc) => Promise<unknown>> = {
             pendingAfterSend: readBackupMarks(pc.sqlite, 10_000).length,
         };
     },
-    /** A's theme changed here after the send, then « Restaurer ». */
+    /** A's cover size changed here after the send, then « Restaurer ». */
     'a-restores': async (pc) => {
-        await keepAppSettingsForBackup(mirror, { theme: Theme.LightTheme });
+        await keepAppSettingsForBackup(mirror, { coverSize: 'large' });
         const pendingBefore = readBackupMarks(pc.sqlite, 10_000).length;
         const restore = await pc.service.restore();
         await settled(pc);

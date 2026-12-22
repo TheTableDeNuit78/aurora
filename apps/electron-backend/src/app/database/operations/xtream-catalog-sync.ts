@@ -25,6 +25,7 @@ import {
 } from './xtream-catalog-first-import';
 import { emptyResult, newestAddedIds } from './xtream-catalog-sync-result';
 import { forgetXtreamDetailAnswersFor } from './xtream-detail-answers.operations';
+import { hasCatalogTitles } from './titles-of-his';
 import { keepHistoryRecovery } from './xtream-history-recovery';
 import {
     normalizeXtreamContentValues,
@@ -232,8 +233,12 @@ export async function syncXtreamCatalog(
         )
         .all() as KeptRow[];
     // 3B-COMPTE-NEUF-PREPARE: a catalog no import ever filled — an account
-    // restored by its backup, added by the phone — is written whole, here.
-    if (kept.length === 0 && isNeverImportedStatus(status)) {
+    // restored by its backup, added by the phone, or taken back from a copy
+    // with the titles of his favorites alone — is written whole, here.
+    if (
+        isNeverImportedStatus(status) &&
+        (kept.length === 0 || !(await hasCatalogTitles(db, playlistId, type)))
+    ) {
         const written = await importXtreamCatalogFirst(
             db,
             playlistId,

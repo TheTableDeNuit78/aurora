@@ -9,7 +9,6 @@ import { DialogService } from '@iptvnator/ui/components';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MockProvider } from 'ng-mocks';
 import { SettingsStore } from '../services/settings-store.service';
-import { SettingsService } from '../services/settings.service';
 import { SettingsEpgFacade } from './settings-epg.facade';
 import { SettingsFormFacade } from './settings-form.facade';
 import { SettingsSnackbarService } from './settings-snackbar.service';
@@ -17,7 +16,6 @@ import {
     createElectronStub,
     createEpgBridgeStub,
     MatSnackBarStub,
-    MockSettingsService,
     MockSettingsStore,
 } from './test-stubs/settings-test-harness.stub';
 
@@ -59,7 +57,6 @@ describe('SettingsEpgFacade', () => {
                 MockProvider(EpgService, { fetchEpg: jest.fn() }),
                 MockProvider(DialogService, { openConfirmDialog: jest.fn() }),
                 { provide: MatSnackBar, useClass: MatSnackBarStub },
-                { provide: SettingsService, useClass: MockSettingsService },
                 { provide: SettingsStore, useClass: MockSettingsStore },
             ],
             imports: [TranslateModule.forRoot()],

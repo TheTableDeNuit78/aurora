@@ -1,4 +1,4 @@
-# Performance journeys and the CI ratchet
+# Performance journeys and the ratchet
 
 IPTVnator measures performance through a small set of everyday user journeys.
 Each journey has deterministic counters that are asserted exactly, and
@@ -8,6 +8,10 @@ evidence. This document is the contract for that loop. The journey harness lives
 `apps/electron-backend-e2e/src/journeys` and
 `apps/electron-backend-e2e/src/performance/journey-*.ts`; the ratchet scripts
 live in `tools/performance/`.
+
+> **No CI here** (C571, 18 Dec 2026): IPTVnator's GitHub workflows left the
+> repository. The journeys and the two checks run locally; "CI", "runner" and the PR
+> numbers below tell where IPTVnator measured the values it committed.
 
 ## Journeys
 
@@ -295,8 +299,7 @@ This is a fileReplacements swap rather than an environment flag checked in
 an import and a branch into the production sources, while the swap leaves
 every file the production and PWA builds compile unchanged. Their output is
 byte-identical with and without the counter (every emitted file hashes the
-same apart from the `ngsw.json` build timestamp), so
-`renderer.initialBytes` cannot move. A build-config test fails if another
+same), so `renderer.initialBytes` cannot move. A build-config test fails if another
 configuration references `environment.performance.ts`. The other benchmarks
 built from `electron-performance` (M3U import, Xtream, cancellation) carry
 the counter too; it adds one increment per tick.
@@ -496,9 +499,8 @@ process before the first card.
   after `bootstrap-events:done` and spawned `$SHELL -ilc env` synchronously:
   on a Mac with a typical zsh profile it held the main thread for about
   1-2 s, the first `dbGetAppState` resolved about 2.3 s after spawn, and
-  everything after it (about 20 ms of IPC) waited. It now runs the shell
-  asynchronously (`startup/login-shell-path.ts`). On Linux runners bash
-  starts in tens of milliseconds, so the effect there is small.
+  everything after it (about 20 ms of IPC) waited. The lookup is gone: it
+  only served the external players, which left the app (C318 c).
 
 Validation (#1716, Principle 3): deferring the download list, update status
 and dashboard recent/favorites reads until after the first render took the
@@ -776,10 +778,7 @@ on unchanged inputs reuses the directory; a generation writes to a staging
 sibling and renames it into place only when it completed, so an interrupted
 run never leaves a half-written profile under the key. There is nothing to
 regenerate by hand: change the spec or the generator and the next run builds
-the new key; delete the cache directory to force a rebuild. CI restores the
-directory from `actions/cache` with the same key (`Restore the large-library
-profile` in `.github/actions/performance-journeys`); GitHub evicts a cache
-entry not read for seven days, so a weekly run may regenerate it.
+the new key; delete the cache directory to force a rebuild.
 
 Generation on a 10-core Mac (2026-10-15, load average 60-120 from other
 work): 169 s, of which 157 s are the 2.4M catalog rows (about 15,000 rows/s
@@ -932,30 +931,6 @@ The pre-fix build read 34 bridge calls and 20-23 ticks (zone.js) before the
 first card. No baseline is added by this measurement: values come from the
 runner, and the journey has to show stable runner numbers first.
 
-### CI cost
-
-The journey runs weekly in `performance-ratchet.yml` (the composite action's
-`large-library: 'true'` input, three independent runners, its numbers in each
-job summary), not in the `Performance journeys` job of `ci.yml` on every pull
-request. The cost on a GitHub `ubuntu-latest` runner, estimated from the
-local numbers: the profile takes about 3 minutes to generate on a cache miss
-(169 s on the 10-core Mac with the inserts single-threaded, 2.4M rows through
-the trigram triggers; `actions/cache` restores it on a hit, but a 907 MB
-entry read once a week sits at GitHub's seven-day eviction), each iteration
-copies 907 MB, and seven launches with their copies add about 2-3 minutes.
-That doubles a job that takes 6.5 minutes today, for a guard on a path
-(`initDatabase`, the playlist metadata read, the dashboard's data reads)
-that few pull requests touch, and whose regressions are measured in seconds:
-a weekly run on `master` catches one within a week with the same evidence.
-The catalog size follows the same budget: 2.4M rows (20,000 per portal) is
-the largest profile that keeps generation and copying inside those minutes,
-and the pre-fix table shows it reproduces both #1883 costs at a 7-30x
-distance, so a regression of that class does not hide in run-to-run noise.
-A pull request that touches that path can run the journey on its branch
-with `gh workflow run performance-ratchet.yml --ref <branch>` (which
-measures and opens no pull request) or locally with
-`pnpm nx run electron-backend-e2e:journeys-large-library`.
-
 ## J2 `open-source`: open a source to a browsable list
 
 `open-source.journey.ts` reuses the J1 profile and process pattern: the
@@ -1025,10 +1000,8 @@ and the first page is the "All items" grid. The plan's "live category list"
 would need a second click and is not measured; the landed section is
 recorded under `evidence.firstPage.section`.
 The seeded portal is already imported, so the click only reads the saved
-catalog and finishes well inside the shell's show delay for the import
-overlay ([workspace shell](workspace-shell.md)): a J2 click must not mount
-`app-workspace-shell-import-overlay`, and before that delay it flashed for
-about two frames between the skeleton and the first page.
+catalog, which covers nothing ([workspace shell](workspace-shell.md)): a J2
+click must not mount `app-workspace-shell-import-overlay`.
 
 **HTTP requests to the mock.** The J2 profile is seeded with the origin of a
 loopback proxy in the test process
@@ -1122,10 +1095,9 @@ without any app change: the same app counts 1,198 or 1,201 on
 `journey-live`'s (28 Nov 2026). These are Windows counts and the 581 px a
 Windows width: the Linux runner may count otherwise and lay the ribbon out at
 another width, in which case J3 fails on the width check first; lay the guide
-out for that width, then take the value from a Linux run. Seeding also selects **Settings > Playback > Video player >
-HTML5 video player** and **Stream format > ts** through the settings page
-(`configureLiveFormat`), so live URLs end in `.ts`. Embedded MPV and external
-players are out of scope.
+out for that width, then take the value from a Linux run. Seeding also selects **Settings > Playback >
+Stream format > ts** through the settings page (`configureLiveFormat`), so
+live URLs end in `.ts`.
 
 **Stream.** `/live/journey-live/journey-live/10000.ts` returns
 `apps/xtream-mock-server/src/fixtures/live.mpegts` from disk: six seconds of
@@ -1564,12 +1536,7 @@ playlist queue and capture source/profile ownership before loading write helpers
 Full M3U/Stalker source reads and inventories with history await the archive
 helper; Xtream initialization awaits its recent-item helper before exposing the
 source. A loaded view must retain first-write/clear/remove behavior if the UI
-host goes offline without a service worker.
-
-The global notification panel uses the same `shouldEnableServiceWorker()`
-contract as registration to load the PWA card. Its coordinator, translation
-rendering and Material button stay in that deferred browser chunk; Electron
-does not load them at boot. Recovery controls persist independently of temporary snack-bars.
+host goes offline.
 
 The bundler keeps each module in one chunk, so one eager import of any
 export carries the module's whole code: providing
@@ -1624,8 +1591,8 @@ that the ratchet checker consumes. `--dist <dir>` points the script at another
 build output, for example the `electron-performance` configuration.
 
 The measurement script is `tools/performance/measure-initial-bytes.mjs`; its
-Node tests run with `pnpm nx test performance-tools` (Tier B in the coverage
-policy) and lint with `pnpm nx lint performance-tools`.
+Node tests run with `pnpm nx test performance-tools` and lint with
+`pnpm nx lint performance-tools`.
 
 ## Ratchet
 
@@ -1682,36 +1649,7 @@ pnpm run perf:initial-bytes:check   # measure dist/apps/web into dist/performanc
 pnpm run perf:ratchet:check         # check every baseline against dist/performance/journey-summary.json
 ```
 
-CI runs `perf:initial-bytes:check` in the `Initial bytes ratchet` job of
-`.github/workflows/ci.yml` after a production build of `apps/web`, and uploads
-`dist/performance/` as the `performance-journey-summary` artifact. Like the
-rest of that workflow it runs for pull requests that target `master` and for
-pushes to `master`; a stacked PR that targets another branch gets no run until
-it is retargeted, so dispatch one with `gh workflow run ci.yml --ref <branch>`
-when you need the number. A PR that grows the counter fails that job.
-
-The same job uploads the production renderer output to Codecov Bundle Analysis
-as `iptvnator-renderer`, using the pinned standalone analyzer CLI and
-`tools/performance/codecov-bundle.json`. It runs after the existing build,
-before the ratchet, so a size regression still produces a bundle report.
-The analyzer measures all emitted assets, including lazy chunks, by raw size
-and estimates gzip size for compressible formats; source maps are excluded.
-It does not report the modules inside
-each chunk and its total is not the `renderer.initialBytes` startup counter.
-This is informational reporting; upload failures do not fail CI and the
-existing ratchet remains the merge gate. Uploads authenticate through GitHub
-OIDC and run on master, manual dispatches and same-repository PRs; fork and
-Dependabot PRs skip the upload.
-The CLI is installed on demand in that Linux job because its package supports
-only Linux and macOS; it is not a workspace dependency. For a local report
-without uploading, run after a production build:
-
-```bash
-pnpm dlx @codecov/bundle-analyzer@2.0.1 dist/apps/web --config-file=tools/performance/codecov-bundle.json --dry-run
-```
-
-That runner is the canonical measurer: take baseline values from its output,
-not from a local build. A local macOS build of the code before #1695 is 2
+The committed values come from IPTVnator's Linux runner. A local macOS build of the code before #1695 is 2
 bytes smaller in `main.js` (the eager locale imports); since #1695 the two
 have been byte-identical. (An apparent 556-byte platform difference during
 the first measurements was otherwise `package.json` text embedded in
@@ -1777,42 +1715,7 @@ numbers until `master` is fixed: #1601 merged at +35,435 bytes and failed
 the job for every PR until #1734. Treat the job as blocking before merging;
 making it a required check is a maintainer decision.
 
-The runtime counters come from the `Performance journeys` job of the same
-workflow, on `ubuntu-latest` only. Through the
-`.github/actions/performance-journeys` composite action it runs
-`pnpm run perf:journeys` under
-`xvfb-run` (the Nx target builds `electron-backend:build-performance`, the
-Playwright config starts the Xtream mock), writes the measurements to the job
-summary and uploads `dist/performance/journeys/` as the `performance-journeys`
-artifact. The `Performance journeys scope` job skips it only for pull
-requests that change nothing but Markdown, `docs/**`, `.plans/**`,
-`.agents/**`, `.codex/**`, `.claude/**`, `.changes/**` or `apps/website/**`.
-It compares the merge tree with its first parent and treats moves as a
-deletion and an addition. An unavailable diff or any other changed path,
-including root build inputs such as `.nvmrc`, `nx.json` or `tsconfig.base.json`,
-runs the journeys. Pushes to `master` and manual dispatches always run them. The job was introduced
-as warn-only (`continue-on-error: true`) in #1717. PR #1926 (plan item B3)
-removes that setting, so a regression fails the workflow. On `master`, the
-blocking policy takes effect when #1926 is merged, not on its commit or
-review date. The switch is backed by a replay: all 71 `master` runs from
-2026-10-06 to 2026-10-12 passed the
-counter check with the baselines of their own commit, and none of the
-enforced counters differed between the measured iterations of a run. Against
-the baselines of 2026-10-13 the older runs fail only where a later PR lowered
-a value on purpose (J2 `renderer.layoutShiftScore` 0.233 → 0 in #1895) or
-where J4 was not measured yet. `master` has no branch protection, so the job
-is not a required status check: like the `Initial bytes ratchet` job, it
-blocks by failing the `CI` workflow, and a maintainer decides whether to
-merge past it.
-
-After the `Run the performance journeys` step, the job runs
-`check-journey-ratchet.mjs --only …` on the summary that step wrote, for the
-journey entries of `journey-baselines.json` (every entry except
-`renderer.initialBytes`, which the `Initial bytes ratchet` job checks). A
-`performance-tools` test keeps that `--only` list equal to those entries, so
-a baseline cannot be added without being enforced. The step is in the job,
-not in the composite action, so the weekly tightening still measures a run
-that would fail it. A regression fails the job and the workflow.
+The runtime counters come from `pnpm run perf:journeys`.
 
 #### Enforced journey counters
 
@@ -1959,62 +1862,9 @@ Not enforced, with the reason:
 - J4 `renderer.cdTicksToResults` (11 to 13) and `renderer.longTasks`: see
   the general reasons above.
 
-Runner counters differ from a Mac (the Linux-only `getWindowState` call, for
-one), so take every journey baseline value from the runner only.
-
-### Weekly tightening
-
-`.github/workflows/performance-ratchet.yml` lowers baselines without waiting
-for someone to act on a "tighten" hint. Every Monday, and on
-`workflow_dispatch`, three `ubuntu-latest` jobs measure the same commit
-independently: the production `apps/web` build with
-`measure-initial-bytes.mjs --summary`, then the journeys through the
-`.github/actions/performance-journeys` composite action, which the
-`Performance journeys` job above uses too. A failed journey run does not stop
-its job; its entries are then unmeasured in that run. A final job runs
-`tools/performance/tighten-baselines.mjs` on the three runs:
-
-- an entry is lowered only when every run measured it and every measurement
-  is strictly below `value`; the new `value` is the largest of the three (for
-  a wall-clock entry the largest per-run summary value, which is the largest
-  P50 for a `.p50` entry);
-- a counter marked `counterStability.<name>.stable: false` in any run is
-  kept, and the report says which run and which iterations disagreed;
-- an entry with `"autoTighten": false` is kept: its slack covers a band of
-  normal values, and the largest of three runs can be the bottom of that band
-  (see `playback/renderer.domMutationsToPlaying` above);
-- `value` never goes up, `slack` and `toleranceRatio` never change, and no
-  entry is added or removed: the result must pass
-  `check-baseline-direction.mjs` without `--allow-increase`, which both the
-  script and the job check;
-- a lowered entry gets `updatedAt`, `measuredWith` and `evidenceRun` (the
-  workflow run URL); `evidencePr` is set to the tightening PR once it exists;
-  every other field, including a `note`, is kept, so a guard stays marked as
-  not validated after it is lowered;
-- a counter already at 0 is never lowered; a layout-shift score is lowered
-  to the three-decimal value the summary reports.
-
-When the file changed and the run is on `master`, the job pushes
-`automation/performance-ratchet` and opens (or updates) a pull request with
-the per-run table, the diff and the run URL, labelled `no-release-note`. It
-pushes with the existing `PAT` secret, as the Windows MPV pin refresh does,
-because a pull request pushed with `GITHUB_TOKEN` starts no CI. Each run
-replaces the branch with one fresh commit, except when the open tightening
-pull request carries a commit the workflow did not make (a review edit, an
-"Update branch" merge): then it leaves the branch alone with a warning, and
-the numbers stay in the job summary. When no
-baseline was below its value in all three runs, the workflow ends without a
-pull request. A dispatch on another branch measures and prints the diff but
-never opens one, so `gh workflow run performance-ratchet.yml --ref <branch>`
-validates a change to the workflow once the file is on `master`. GitHub only
-dispatches workflows that exist on the default branch, so before the first
-merge of a new or renamed workflow add a temporary `push` trigger for the
-branch and drop it before review, as #1760 did. Review the pull request like a manual
-tightening: if `master` moved since the measured commit, the
-`Initial bytes ratchet` job (for `renderer.initialBytes`) and the
-`Performance journeys` job (for the journey counters) on the pull request
-are what show that the new values still hold (the concurrent-merge effect
-above).
+Runner counters differ from a Mac (until 19 Dec 2026, the Linux-only
+`getWindowState` call, for one), so take every journey baseline value from the
+runner only.
 
 ## Charset parse benchmark
 
@@ -2079,14 +1929,18 @@ Blink's first layerization with the domain enabled) and the renderer's
 `cc/tile_memory` from a memory-infra dump (`Tracing.requestMemoryDump`). A
 synthesized clip mask is a drawing layer with no owner node and no
 compositing reason; a content layer always carries a reason, and may lack an
-owner node when its first paint chunk belongs to an anonymous box.
+owner node when its first paint chunk belongs to an anonymous box. The probe
+asks for every layer's reasons at once and throws the read away when a layer
+left meanwhile, since a leaving layer would pass for a mask; a probe that
+never reads the tree fails with what it saw.
 
 - `src/compositing.e2e.ts` is the deterministic guard, run with the Electron
   E2E suite on every platform: on Live TV, a movie detail, a series detail
   and the dashboard no synthesized mask may span half the content area, and
   the dashboard's backdrop-filtered controls must really be composited
   layers, so the check cannot pass on a page with nothing to clip; the movie
-  detail's flat actions must have none. Blink synthesizes the
+  detail's flat actions must have none, and a red run names the element behind
+  each one it finds. Blink synthesizes the
   masks before any GPU work; under `--disable-gpu` (the Linux CI launch) the
   old scroller radius still produced seven.
 - `pnpm run perf:compositing` (`electron-backend-e2e:compositing-report`,
@@ -2181,9 +2035,7 @@ evidence; the table is.
 
 ### Scheduled work
 
-The weekly `performance-ratchet.yml` run measures `master` three times and
-opens the tightening PR ([Weekly tightening](#weekly-tightening)). The idle
-audit is repeated after any change that adds a timer, an animation or a
+The idle audit is repeated after any change that adds a timer, an animation or a
 periodic sync; its findings are threads, not fixes in the auditing PR.
 
 ## Adding a counter
@@ -2198,9 +2050,6 @@ periodic sync; its findings are threads, not fixes in the auditing PR.
    deterministic but not validated may be enforced as a guard: its baseline
    entry carries a `note` saying so (see
    [Enforced journey counters](#enforced-journey-counters)).
-5. A journey counter's baseline is enforced only when it is also in the
-   `--only` list of the `Performance journeys` job in `ci.yml`; the
-   `performance-tools` tests fail when the two differ.
 
 ## Adding a journey
 

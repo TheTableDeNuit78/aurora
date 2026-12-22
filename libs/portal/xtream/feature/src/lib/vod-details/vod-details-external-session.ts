@@ -2,15 +2,17 @@ import type {
     ExternalPlayerSession,
     PlayerContentInfo,
 } from '@iptvnator/shared/interfaces';
-import { isLiveExternalPlayerSession } from '@iptvnator/portal/shared/util';
 
 /**
- * Which external player process, and which position rows, belong to this page.
+ * Which position rows belong to this page, and which session « Sur la télé »
+ * closes before the TV takes the account.
  *
  * Multi-source makes both questions harder than they look: playback can be on
  * a copy of the film in ANOTHER playlist, whose ids the session and the
- * position rows then carry. A source handoff also waits for exact process
- * teardown before the destination can become active.
+ * position rows then carry.
+ *
+ * MPV and VLC left the app, so no session is ever active: what follows about
+ * sessions stays only for the TV send, on hold and untouched.
  */
 
 /** Ids this page owns, beyond the route's own copy. */
@@ -52,6 +54,29 @@ export function ownsContent(
 }
 
 /**
+ * An error can still own a real process when bounded teardown could not
+ * confirm its exit: only a confirmed close or an unclosable failure is final.
+ */
+function isLiveExternalPlayerSession(session: ExternalPlayerSession): boolean {
+    return (
+        session.status !== 'closed' &&
+        (session.status !== 'error' || session.canClose === true)
+    );
+}
+
+/** The session, but only while it lives and plays content this page owns. */
+export function ownedExternalSession(
+    session: ExternalPlayerSession | null,
+    owned: OwnedContentIds
+): ExternalPlayerSession | null {
+    return session &&
+        isLiveExternalPlayerSession(session) &&
+        ownsContent(session.contentInfo, owned)
+        ? session
+        : null;
+}
+
+/**
  * The external process this page started, if it is still up.
  *
  * Matched on the ids we LAUNCHED with rather than only on what is active now:
@@ -63,11 +88,7 @@ export function runningExternalSession(
     launched: PlayerContentInfo | null,
     matched: ExternalPlayerSession | null
 ): ExternalPlayerSession | null {
-    if (
-        !session?.contentInfo ||
-        session.status === 'closed' ||
-        (session.status === 'error' && !session.canClose)
-    ) {
+    if (!session?.contentInfo || !isLiveExternalPlayerSession(session)) {
         return null;
     }
 

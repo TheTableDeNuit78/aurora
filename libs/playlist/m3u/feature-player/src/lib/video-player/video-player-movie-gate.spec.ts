@@ -162,7 +162,6 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                     useValue: {
                         supportsEpg: true,
                         isElectron: false,
-                        supportsRemoteControl: false,
                     },
                 },
                 {

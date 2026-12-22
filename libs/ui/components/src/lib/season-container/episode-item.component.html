@@ -175,7 +175,7 @@
             [attr.aria-pressed]="watched()"
             [attr.aria-label]="watchedLabel"
             [matTooltip]="watchedLabel"
-            (click)="watchedToggled.emit($event)"
+            (click)="$event.stopPropagation(); watchedToggled.emit()"
         >
             <mat-icon [svgIcon]="watched() ? 'check_circle' : 'check'" />
         </button>
@@ -221,6 +221,7 @@
         [attr.aria-label]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
         [matTooltip]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
         [matMenuTriggerFor]="episodeMenu"
+        #episodeMoreButton
         #episodeMoreTrigger="matMenuTrigger"
         [matTooltipDisabled]="episodeMoreTrigger.menuOpen"
         (click)="$event.stopPropagation()"
@@ -232,7 +233,7 @@
             <button
                 mat-menu-item
                 data-testid="episode-menu-watched"
-                (click)="watchedToggled.emit($event)"
+                (click)="watchedToggled.emit()"
             >
                 <mat-icon [svgIcon]="watched() ? 'check_circle' : 'check'" />
                 <span>{{ watchedLabel }}</span>
@@ -264,7 +265,7 @@
         <button
             mat-menu-item
             data-testid="episode-info-button"
-            (click)="infoRequested.emit($event)"
+            (click)="infoRequested.emit(episodeMoreButton)"
         >
             <mat-icon svgIcon="info_outline" />
             <span>{{ 'PORTALS.EPISODE_INFO' | translate }}</span>

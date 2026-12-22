@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Response } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { importFini } from './telephone-import.fixture';
@@ -36,11 +36,46 @@ const barreDuBas = (page: Page) => page.locator('nav.bottom-bar');
 const ongletsDuBas = (page: Page) => page.locator('a.bottom-tab');
 const ongletsDuHaut = (page: Page) => page.locator('.app-rail .bar-tab');
 
+/** Ce qu'un rechargement a reçu : l'adresse, le statut, le type, le début. */
+async function recu(page: Page, reponse: Response | null): Promise<string> {
+    if (!reponse) return `${page.url()} : aucune réponse`;
+    const corps = await reponse.text().catch(() => '(illisible)');
+    const debut = corps.replace(/\s+/g, ' ').trim().slice(0, 120);
+    const type = reponse.headers()['content-type'] ?? '?';
+    return `${page.url()} : ${reponse.status()} ${type} « ${debut} »`;
+}
+
+/**
+ * Recharge l'app après la langue posée. Notre index.html porte `lang="fr"`
+ * en dur : une page sans `lang` n'est pas Aurora. En e2e statique
+ * (web:serve-static), l'adresse profonde du compte passe par le proxy de
+ * http-server vers lui-même (le repli SPA de @nx/web) ; sous la charge, une
+ * fois, la page reçue est restée sans `lang` 5 s (#830 2a, 16 déc. 2026,
+ * 3R-E2E-TELEPHONE-BARRE-730-LANG-APRES-RELOAD-INSTABLE-F2). Le rechargement
+ * dit alors ce qu'il a reçu — sur la sortie et dans le rapport — et se refait
+ * une fois ; un 2e raté tombe en disant les deux.
+ */
+async function rechargerAurora(page: Page): Promise<void> {
+    const premiere = await page.reload();
+    if ((await page.locator('html').getAttribute('lang')) !== null) return;
+    const avant = await recu(page, premiere);
+    console.warn(`RECHARGEMENT REPRIS (3R-E2E-TELEPHONE-BARRE-730) : ${avant}`);
+    test.info().annotations.push({
+        type: 'rechargement-repris',
+        description: avant,
+    });
+    const seconde = await page.reload();
+    if ((await page.locator('html').getAttribute('lang')) !== null) return;
+    throw new Error(
+        `Le rechargement ne rend pas Aurora, deux fois — 1re : ${avant} ; 2e : ${await recu(page, seconde)}`
+    );
+}
+
 /** Le compte ajouté, l'app en français. */
 async function preparer(page: Page): Promise<void> {
     await addXtreamPortal(page, COMPTE);
     await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
-    await page.reload();
+    await rechargerAurora(page);
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
 }
 
@@ -410,8 +445,10 @@ test.describe('@telephone le téléphone tenu debout', () => {
     // téléphone : accueil.html:23-27, recherche.html:75-80) : sur l'Accueil,
     // la loupe à droite, juste avant l'étoile et la roue, au même rond ; un
     // toucher ouvre la page de recherche — sa barre : « ‹ » puis le champ,
-    // ouvert, l'éclair dedans (la page n'a pas de champ à elle) ; la page se
-    // nomme dessous — et « ‹ » ramène à l'Accueil. Deux touchers : une seule
+    // ouvert (la page n'a pas de champ à elle), rien dedans : l'éclair de la
+    // palette est parti avec elle (3R-PALETTE-CTRL-K-SUPPRIMER-F1), comme la
+    // maquette (`maquettes-appareils/maquettes/recherche.html:80-83`) ; la
+    // page se nomme dessous — et « ‹ » ramène à l'Accueil. Deux touchers : une seule
     // page de recherche dans l'historique.
     test("la loupe, à droite avant l'étoile et la roue, ouvre la page de recherche ; « ‹ » ramène à l'Accueil", async ({
         page,
@@ -467,9 +504,12 @@ test.describe('@telephone le téléphone tenu debout', () => {
             page.getByRole('heading', { name: 'Rechercher', exact: true })
         ).toBeVisible();
 
-        // Sa barre : « ‹ » à gauche, puis le champ ouvert jusqu'au bord, avec
-        // l'éclair (la palette n'a pas d'autre entrée au toucher) ; ni
-        // loupe, ni « Aurora », ni étoile, ni roue.
+        // Sa barre : « ‹ » à gauche, puis le champ ouvert jusqu'au bord, sans
+        // l'éclair (parti avec la palette) ; ni loupe, ni « Aurora », ni
+        // étoile, ni roue. Sa capture, pour la case de TESTS.md.
+        await page.locator('.app-rail').screenshot({
+            path: test.info().outputPath('telephone-recherche-barre.png'),
+        });
         const barre = await boite(page.locator('.app-rail'));
         expect(Math.round(barre.height)).toBe(56);
         const retour = page.getByTestId('workspace-header-back');
@@ -489,10 +529,9 @@ test.describe('@telephone le téléphone tenu debout', () => {
             barre.y + barre.height
         );
         await expect(
-            page
-                .locator('app-workspace-shell-header')
-                .getByRole('button', { name: 'Ouvrir la palette de commandes' })
-        ).toBeVisible();
+            page.locator('app-workspace-shell-header .search-box button')
+        ).toHaveCount(0);
+        await expect(page.locator('.command-trigger')).toHaveCount(0);
         await expect(page.locator('.app-rail .search-loupe')).toBeHidden();
         await expect(page.getByTestId('bar-brand')).toBeHidden();
         await expect(page.getByTestId('bar-favorites')).toHaveCount(0);
@@ -535,7 +574,7 @@ test.describe('@telephone le téléphone tenu debout', () => {
 
         // Les groupes, dans l'ordre de la maquette (reglages.html:72-107) :
         // « Connexion au PC » est sous « Appareils » (T-REGLAGES-APPAREILS ;
-        // la télécommande n'existe que dans l'app du PC), et « Données »,
+        // la télécommande a quitté l'app : 3R-TELECOMMANDE-SUPPRIMER-F5), et « Données »,
         // sans ligne au téléphone, n'est plus dessiné.
         await expect(
             page.locator('.settings-overview__group-title')
@@ -759,5 +798,39 @@ test.describe('@telephone le PC, même dans une fenêtre étroite', () => {
 
         await page.goto('/workspace/settings/backup');
         await expect(page).toHaveURL(/\/workspace\/settings\/backup$/);
+    });
+
+    // 3R-E2E-TELEPHONE-BARRE-730 : la page rechargée n'est pas Aurora (le
+    // proxy de http-server raté sous la charge, simulé ici une fois). Son
+    // jeu de caractères dit, comme http-server le dit : sans lui, Chromium lit
+    // ce texte en Windows-1252 et rend « ratÃ© » (le passage du bloc des 24,
+    // 17 déc. 2026, 2 fois sur 2).
+    test('un rechargement qui ne rend pas Aurora se refait une fois, et dit ce qu’il a reçu', async ({
+        page,
+    }) => {
+        let ratees = 0;
+        await page.route('**/xtreams/**', async (route) => {
+            if (route.request().resourceType() === 'document' && ratees === 0) {
+                ratees++;
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'text/plain; charset=utf-8',
+                    body: 'proxy raté (simulé)',
+                });
+                return;
+            }
+            await route.fallback();
+        });
+
+        await preparer(page);
+
+        expect(ratees).toBe(1);
+        expect(test.info().annotations).toContainEqual({
+            type: 'rechargement-repris',
+            description: expect.stringContaining(
+                '200 text/plain; charset=utf-8 « proxy raté (simulé) »'
+            ),
+        });
+        await expect(page.getByTestId('bar-tab-home')).toHaveCount(1);
     });
 });

@@ -1,25 +1,56 @@
-import { DestroyRef, Injector, inject } from '@angular/core';
+import { Injector, inject } from '@angular/core';
 import {
+    NOTHING_HELD,
     RELEASED_STREAM_GRACE_MS,
     XtreamApiService,
     isXtreamAccountStreamUrl,
     xtreamConnectionState,
+    type XtreamAccountInfo,
 } from '@iptvnator/portal/xtream/data-access';
-import {
-    REFUSAL_CHECK_TIMEOUT_MS,
-    refusalVerdict,
-    type RefusalVerdict,
-} from '@iptvnator/portal/xtream/muted-titles';
 import { DownloadsService } from '@iptvnator/services';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { downloadsPulling } from '../account-full/account-full';
 
-// R4: the 407's count lives in the data-access library, where the home
-// page's channels read it too (C179 c, Hugo, 29 Nov 2026 at 02:27: the same
-// count, read three ways); named here as before.
-export { REFUSAL_CHECK_TIMEOUT_MS, refusalVerdict, type RefusalVerdict };
+/**
+ * The provider's « not for you » on one stream: Hugo's answers it at once,
+ * without a byte, on some channels while its others play (S2-1, measured on
+ * 28 Nov 2026 from 22:46 to 22:48, `notes/fenetre-1-28nov/s2-1/brut-2246.txt`).
+ */
+export const REFUSED_STREAM_HTTP_STATUS = 407;
 
-type RefusalUserInfo = Parameters<typeof refusalVerdict>[0];
+/** As long as the « Compte plein » check waits before a start. */
+export const REFUSAL_CHECK_TIMEOUT_MS = 2000;
+
+/** What the provider's count says of a 407 (`refusalVerdict`). */
+export type RefusalVerdict = 'channel' | 'others' | null;
+
+type RefusalUserInfo =
+    | Pick<XtreamAccountInfo['user_info'], 'active_cons' | 'max_connections'>
+    | null
+    | undefined;
+
+/**
+ * C179 c and Hugo's addition (29 Nov 2026 at 02:27: « s'il y a déjà une
+ * personne dessus, mettre du coup le message. Pour dire qu'il y a quelqu'un
+ * sur le compte »): the provider's count of a 407, read three ways —
+ * `'channel'` when nobody but this app is on the account (`ours`: what this
+ * app holds or let go less than the provider's grace ago, the refused address
+ * left out), `'others'` when somebody else is, null when nothing is readable
+ * (no account info, or an `active_cons` the panel leaves empty).
+ */
+export function refusalVerdict(
+    userInfo: RefusalUserInfo,
+    ours: number
+): RefusalVerdict {
+    if (!userInfo || String(userInfo.active_cons ?? '').trim() === '')
+        return null;
+    const state = xtreamConnectionState(userInfo, {
+        ...NOTHING_HELD,
+        recentlyReleased: ours,
+    });
+    if (state === null) return null;
+    return state.others === 0 ? 'channel' : 'others';
+}
 
 /** The account a refused channel plays from (the store's playlist). */
 export interface RefusalAccount {
@@ -31,32 +62,11 @@ export interface RefusalAccount {
 }
 
 /**
- * S2-1 (Hugo, 28 Nov 2026 at 20:30: « pour Ciné Plus classique, ils me disent
- * impossible de charger le flux. Donc là, mettre une petite pastille »): his
- * provider refuses some channels with a 407, at once and without a byte, while
- * its other channels play on the same account (measured at 22:47, the account
- * at 0 of 1 place: `notes/fenetre-1-28nov/s2-1/brut-2247.txt`). What it answers
- * when the account is full is not known — and « compte plein / quelqu'un
- * d'autre dessus » is never « chaîne morte » (S2-2, the series' share of
- * 28 Nov 2026). So the refusal is the
- * channel's own only when the provider counts nobody but this app on the
- * account: `ours` is what this app holds or let go less than the provider's
- * grace ago, the refused address left out (a 407 opened nothing). No account
- * info, or an `active_cons` the panel leaves empty: no verdict.
- */
-export function refusalIsTheChannels(
-    userInfo: RefusalUserInfo,
-    ours: number
-): boolean {
-    return refusalVerdict(userInfo, ours) === 'channel';
-}
-
-/**
  * 3R-C361A-EXE-SANS-WARN: `'ours'` — the 407 met only the place this app's
  * own player still holds on the refused address, its server having answered
  * it (`PlayingStreamsService.answered`): neither the channel's refusal nor
  * somebody else on the account (the exe of 5 Dec 2026 said « Quelqu'un est
- * déjà sur ce compte » there, and gave no ⚠).
+ * déjà sur ce compte » there).
  */
 export type LiveRefusalVerdict = RefusalVerdict | 'ours';
 
@@ -88,10 +98,10 @@ async function readAccountInfo(
 }
 
 /**
- * The check Direct hands to a probe that met a 407: one `player_api.php`
+ * The check Direct makes once its player was refused: one `player_api.php`
  * request (no stream, no place taken), within the start check's 2 s. Its
- * services are taken when a 407 comes, never before (as the failover does).
- * C179: `onVerdict` hears each verdict read, with the refused address.
+ * services are taken when a refusal comes, never before (as the failover
+ * does). C179: `onVerdict` hears each verdict read, with the refused address.
  */
 export function injectLiveRefusalCheck(
     onVerdict?: (refusedUrl: string, verdict: LiveRefusalVerdict) => void
@@ -139,90 +149,6 @@ export function injectLiveRefusalCheck(
             return verdict === 'channel';
         } catch {
             return false;
-        }
-    };
-}
-
-/**
- * 3R-C361A-EXE-SANS-WARN: a stopped channel's fresh ask — and, when its 407
- * met only our own player's place (`metOwnPlace`, read once, after the
- * answer), one more ask once the provider lets that place go
- * (`placeFreed`). Never more than two asks.
- */
-export async function askAgainOncePlaceFreed(
-    ask: () => Promise<boolean | null>,
-    metOwnPlace: () => boolean,
-    placeFreed: () => Promise<boolean>
-): Promise<boolean | null> {
-    const muted = await ask();
-    if (muted !== null || !metOwnPlace()) return muted;
-    return (await placeFreed()) ? ask() : null;
-}
-
-/** How often the account is read while its place is awaited. */
-export const LIVE_PLACE_POLL_MS = 10_000;
-
-/**
- * 3R-C361A-EXE-SANS-WARN: after an `'ours'` 407, the moment the provider
- * lets our own place go — read on the account (`player_api.php`, no stream)
- * every {@link LIVE_PLACE_POLL_MS}, up to {@link RELEASED_STREAM_GRACE_MS}.
- * `true` once a place is free; `false` past that time, on an account that
- * gives no count, once a player of ours reads on the account again (a probe
- * then would take its place), or once Direct closes.
- *
- * 3R-C361A-ATTENTE-LECTEUR-ECHOUE (the exe, 5 Dec 2026 at 04:29): the player
- * that failed stays open on the stopped channel's address (« Impossible de
- * charger ») and is still noted as reading — it gave up at its first read, so
- * the ⚠ never came. `stoppedUrl`, that address, is never taken for a player
- * that reads; a newer wait for the same address takes over the older one.
- */
-export function injectLivePlaceWait(): (
-    account: RefusalAccount,
-    stoppedUrl?: string
-) => Promise<boolean> {
-    const injector = inject(Injector);
-    let closed = false;
-    inject(DestroyRef).onDestroy(() => (closed = true));
-    const newest = new Map<string, number>();
-    let waits = 0;
-    return async (account, stoppedUrl) => {
-        const { serverUrl, username, password } = account;
-        if (!serverUrl || !username || !password) return false;
-        const streams = injector.get(PlayingStreamsService);
-        const until = Date.now() + RELEASED_STREAM_GRACE_MS;
-        const wait = ++waits;
-        if (stoppedUrl !== undefined) newest.set(stoppedUrl, wait);
-        const over = () =>
-            closed ||
-            (stoppedUrl !== undefined && newest.get(stoppedUrl) !== wait) ||
-            streams
-                .playingUrls()
-                .some(
-                    (url) =>
-                        url !== stoppedUrl &&
-                        isXtreamAccountStreamUrl(url, { username, password })
-                );
-        try {
-            while (!closed && Date.now() < until) {
-                await new Promise((wake) =>
-                    setTimeout(wake, LIVE_PLACE_POLL_MS)
-                );
-                if (over()) return false;
-                const info = await readAccountInfo(injector, {
-                    ...account,
-                    serverUrl,
-                    username,
-                    password,
-                }).catch(() => undefined);
-                if (over()) return false;
-                const state = xtreamConnectionState(info);
-                if (state && state.max === 0) return false;
-                if (state && state.active < state.max) return true;
-            }
-            return false;
-        } finally {
-            if (stoppedUrl !== undefined && newest.get(stoppedUrl) === wait)
-                newest.delete(stoppedUrl);
         }
     };
 }

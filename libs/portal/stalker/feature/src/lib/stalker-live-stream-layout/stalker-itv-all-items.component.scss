@@ -1,121 +1,23 @@
-@use '../../../../../../ui/styles/panel-header' as panel;
-@use '../../../../../../ui/styles/app-controls' as controls;
-@use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
-
 :host {
-    align-self: stretch;
     display: flex;
+    flex: 1;
     flex-direction: column;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
     width: 100%;
+    min-height: 0;
 }
 
-.category-content-header {
-    @include panel.standard-panel-header($sticky: true);
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-block: 8px;
-}
-
-.category-meta {
-    @include panel.standard-panel-meta(8px);
-}
-
-.category-title {
-    @include panel.standard-panel-title(0.94rem);
-    color: var(--app-on-surface);
-}
-
-.category-subtitle {
-    @include panel.standard-panel-subtitle(
-        $font-size: 0.72rem,
-        $padding: 2px 8px,
-        $color: var(--app-muted-color),
-        $background: var(--app-content-bg)
-    );
-}
-
+// Where Direct's toolbar stands once the channels are there.
 .all-items-progress {
-    align-items: center;
-    color: var(--app-muted-color);
     display: flex;
-    flex-shrink: 0;
-    padding: 8px 20px;
-    font-size: 0.8rem;
-    gap: 6px;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    margin: 0 var(--catalog-gutter, 20px) 16px
+        var(--catalog-aside, var(--catalog-gutter, 20px));
+    color: var(--app-muted-color);
+    font-size: 13px;
 
     &__count {
         font-variant-numeric: tabular-nums;
-        opacity: 0.85;
-    }
-}
-
-.all-items-content {
-    display: block;
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 16px 20px 20px;
-}
-
-// All the channels of a Stalker portal: the old Aurora's 16px bar, as the list
-// beside the player (its own thin bar is gone; 1-d, 27 Nov 2026).
-div.all-items-content {
-    @include scrollbar.page;
-}
-
-.all-items-grid {
-    --cover-grid-min-width: 180px;
-}
-
-.overview-restore,
-.view-toggle {
-    flex-shrink: 0;
-    app-region: no-drag;
-}
-
-.view-toggle {
-    @include controls.segmented-control(34px, 16px);
-}
-
-.all-items-list {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    max-width: 960px;
-    margin-inline: auto;
-
-    app-playlist-error-view {
-        display: block;
-        padding: 48px 16px;
-    }
-}
-
-@media (max-width: 640px) {
-    .category-content-header {
-        padding-inline: 12px;
-    }
-
-    .category-subtitle {
-        display: none;
-    }
-
-    .category-meta {
-        flex-basis: calc(100% - 56px);
-    }
-
-    .view-toggle {
-        margin-inline-start: auto;
-    }
-
-    .all-items-content {
-        padding: 12px;
-    }
-
-    .all-items-grid {
-        --cover-grid-min-width: 150px;
-        --cover-gap: 12px;
     }
 }

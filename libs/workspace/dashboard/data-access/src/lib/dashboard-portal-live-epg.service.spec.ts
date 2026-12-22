@@ -320,8 +320,6 @@ describe('DashboardPortalLiveEpgService', () => {
     it('answers portal cards from the provider transport alone, as in the browser PWA', async () => {
         // The runtime stub carries no XMLTV flag: a portal card needs only
         // the portal transport, which the PWA has through the backend proxy.
-        expect(service.answersPortals).toBe(true);
-
         service.sync([entry(1)]);
         await settle('xtream::p::1', program('Provider guide'));
 
@@ -335,8 +333,6 @@ describe('DashboardPortalLiveEpgService', () => {
         // Without the portal transport the collection resolver answers
         // nothing, so no request is worth queuing.
         supportsProviderEpg = false;
-        // Callers must not wait for an answer that never comes.
-        expect(service.answersPortals).toBe(false);
 
         service.sync([entry(1), entry(2)]);
         await step(3);

@@ -157,25 +157,6 @@
                     }
                 }
             </div>
-
-            @if (isPwa()) {
-                <div class="setting-item__sub">
-                    <div class="settings-callout settings-callout--info">
-                        <mat-icon svgIcon="info" />
-                        <div>
-                            {{ 'SETTINGS.EPG_NOTE' | translate }}
-                            <a
-                                href="https://github.com/4gray/iptvnator/releases"
-                                target="_blank"
-                                rel="noreferrer"
-                                >{{
-                                    'SETTINGS.EPG_NOTE_URL_TEXT' | translate
-                                }}</a
-                            >
-                        </div>
-                    </div>
-                </div>
-            }
         </div>
     </section>
 
@@ -233,18 +214,23 @@
                                 playlistDeleteSummary().xtream
                             }}</span>
                         </span>
-                        <span class="danger-zone__summary-pill">
-                            <mat-icon
-                                class="danger-zone__summary-icon"
-                                [svgIcon]="sourceIcons.stalker"
-                            />
-                            <span class="danger-zone__summary-label">{{
-                                'HOME.PLAYLIST_TYPES.STALKER' | translate
-                            }}</span>
-                            <span class="danger-zone__summary-count">{{
-                                playlistDeleteSummary().stalker
-                            }}</span>
-                        </span>
+                        @if (playlistDeleteSummary().stalker > 0) {
+                            <span
+                                class="danger-zone__summary-pill"
+                                data-test-id="remove-all-stalker-count"
+                            >
+                                <mat-icon
+                                    class="danger-zone__summary-icon"
+                                    [svgIcon]="sourceIcons.stalker"
+                                />
+                                <span class="danger-zone__summary-label">{{
+                                    'HOME.PLAYLIST_TYPES.STALKER' | translate
+                                }}</span>
+                                <span class="danger-zone__summary-count">{{
+                                    playlistDeleteSummary().stalker
+                                }}</span>
+                            </span>
+                        }
                     </div>
                     @if (removeAllProgressLabel(); as progressLabel) {
                         <p class="danger-zone__progress">

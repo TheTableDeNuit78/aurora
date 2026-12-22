@@ -56,9 +56,7 @@ export function mirrorAppSettings(
     const texts = settingTexts(settings);
     if (texts.size === 0) return 0;
     const upsert = sqliteDb.prepare(UPSERT_SQL);
-    const kept = sqliteDb.prepare(
-        'SELECT key FROM app_state WHERE key LIKE ?'
-    );
+    const kept = sqliteDb.prepare('SELECT key FROM app_state WHERE key LIKE ?');
     const remove = sqliteDb.prepare('DELETE FROM app_state WHERE key = ?');
     return sqliteDb.transaction(() => {
         let changed = 0;
@@ -99,15 +97,6 @@ export function mirrorAppSettingsAtStart(
         mirrorAppSettings(sqliteDb, { ...mine, ...taken });
         return taken;
     })();
-}
-
-/** Whether this PC ever kept its settings for the backup. */
-export function hasMirroredAppSettings(sqliteDb: Database.Database): boolean {
-    return (
-        sqliteDb
-            .prepare('SELECT 1 FROM app_state WHERE key LIKE ? LIMIT 1')
-            .get(APP_LIKE) !== undefined
-    );
 }
 
 /** The kept settings, as the window gave them; a row it cannot read is left out. */

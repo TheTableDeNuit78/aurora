@@ -125,9 +125,13 @@ export async function verifyConcurrentSourcePruning(
         ).toBeVisible();
         await cachedSource(second, instanceId, id, true);
         release();
-        await expect(first.getByTestId('source-sync-status')).toHaveCount(0);
+        await expect(
+            first.locator('[data-test-id="source-sync-status"]')
+        ).toHaveCount(0);
         // The app answers again: its bar is there.
-        await expect(first.locator('[data-test-id="rail-more"]')).toBeVisible();
+        await expect(
+            first.locator('[data-test-id="bar-settings"]')
+        ).toBeVisible();
         expect(await cachedSource(first, instanceId, id)).toMatchObject({
             favorites: ['sibling-favorite'],
         });

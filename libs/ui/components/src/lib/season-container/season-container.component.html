@@ -107,9 +107,11 @@
     <!-- The old `.serieActions` under the seasons: the host's buttons
          (play, trailer, download, more). Nothing projected, no row. -->
     <!-- Hidden while a search lists every season: its download and its
-         « play » act on the selected season, which no longer shows. -->
+         « play » act on the selected season, which no longer shows. The
+         PC's mini-player stands clear of each button. -->
     <div
         class="season-actions"
+        appMiniPlayerKeepClear="parts"
         data-test-id="season-actions"
         [hidden]="!!found"
     >
@@ -211,7 +213,7 @@
                         (played)="selectEpisode(episode)"
                         (restartRequested)="restartEpisode(episode)"
                         (castRequested)="episodeCastRequested.emit(episode)"
-                        (watchedToggled)="toggleWatched($event, episode)"
+                        (watchedToggled)="toggleWatched(episode)"
                         (infoRequested)="openEpisodeInfo($event, episode)"
                     />
                 }

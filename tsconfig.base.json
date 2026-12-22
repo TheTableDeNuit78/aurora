@@ -89,12 +89,6 @@
             ],
             "@iptvnator/ui/epg": ["libs/ui/epg/src/index.ts"],
             "@iptvnator/ui/epg/date": ["libs/ui/epg/src/lib/epg-date.ts"],
-            "@iptvnator/ui/epg/progress-panel": [
-                "libs/ui/epg/src/lib/epg-progress-panel/epg-progress-panel.component.ts"
-            ],
-            "@iptvnator/ui/playback/external-player-info-dialog": [
-                "libs/ui/playback/src/lib/external-player-info-dialog/external-player-info-dialog.component.ts"
-            ],
             "@iptvnator/ui/playback/playing-streams": [
                 "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts"
             ],
@@ -116,9 +110,6 @@
             ],
             "@iptvnator/portal/xtream/data-access": [
                 "libs/portal/xtream/data-access/src/index.ts"
-            ],
-            "@iptvnator/portal/xtream/muted-titles": [
-                "libs/portal/xtream/data-access/src/lib/muted-titles/index.ts"
             ],
             "@iptvnator/workspace/shell/feature": [
                 "libs/workspace/shell/feature/src/index.ts"
@@ -151,6 +142,9 @@
             "@iptvnator/ui/components/lazy-dialog": [
                 "libs/ui/components/src/lib/lazy-dialog/lazy-mat-dialog.ts"
             ],
+            "@iptvnator/ui/components/mini-player-keep-clear": [
+                "libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.ts"
+            ],
             "@iptvnator/ui/components/password-visibility-toggle": [
                 "libs/ui/components/src/lib/password-visibility-toggle/password-visibility-toggle.directive.ts"
             ],
@@ -159,9 +153,6 @@
             ],
             "@iptvnator/ui/components/reveal-details": [
                 "libs/ui/components/src/lib/reveal-details/reveal-details.directive.ts"
-            ],
-            "@iptvnator/ui/components/window-controls": [
-                "libs/ui/components/src/lib/window-controls/window-controls.component.ts"
             ],
             "@iptvnator/m3u-state": ["libs/m3u-state/src/index.ts"],
             "@iptvnator/shared/m3u-utils": [
@@ -212,9 +203,6 @@
             "@iptvnator/services/pwa-xtream-backup-storage": [
                 "libs/services/src/lib/pwa-xtream-backup-storage.ts"
             ],
-            "@iptvnator/services/server-storage": [
-                "libs/services/src/lib/server-storage/index.ts"
-            ],
             "@iptvnator/shared/interfaces": [
                 "libs/shared/interfaces/src/index.ts"
             ],
@@ -242,14 +230,8 @@
             "@iptvnator/shared/interfaces/ipc-commands": [
                 "libs/shared/interfaces/src/lib/ipc-commands.ts"
             ],
-            "@iptvnator/shared/interfaces/zoom-level": [
-                "libs/shared/interfaces/src/lib/zoom-level.util.ts"
-            ],
             "@iptvnator/ui/shared-portals": [
                 "libs/ui/shared-portals/src/index.ts"
-            ],
-            "@iptvnator/ui/remote-control": [
-                "libs/ui/remote-control/src/index.ts"
             ],
             "@iptvnator/shared/database": ["libs/shared/database/src/index.ts"],
             "@iptvnator/shared/database/schema": [

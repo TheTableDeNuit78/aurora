@@ -6,11 +6,6 @@ import {
     type UnautomatedElectronApp,
 } from './electron-unautomated-launch';
 
-// Linux CI runs Electron under xvfb without a window manager, so a minimize
-// request never takes effect there (see window-controls.e2e.ts).
-const isWindowManagerlessCi =
-    process.platform === 'linux' && !!process.env['CI'];
-
 const videoFixtureUrl = pathToFileURL(
     join(__dirname, '../../web-e2e/src/fixtures/playback/episode.webm')
 ).href;
@@ -27,6 +22,17 @@ const setWindowState = (
     );
 
 /**
+ * The window's own state with its page's: tells a window that was not
+ * minimized from a page that did not hear of it.
+ */
+const minimizedState = async (app: UnautomatedElectronApp) => ({
+    minimized: await app.evaluateInMain<boolean>(
+        'return electron.BrowserWindow.getAllWindows()[0].isMinimized();'
+    ),
+    page: await visibility(app),
+});
+
+/**
  * The app creates its window with `show: false` and shows it at
  * `ready-to-show` or `did-finish-load`, whichever comes first; a `hide()`
  * sent earlier would be undone by that `show()`.
@@ -41,29 +47,32 @@ async function waitUntilShown(app: UnautomatedElectronApp): Promise<void> {
             { timeout: 30_000 }
         )
         .toBe(true);
-    if (process.platform === 'win32') {
-        // Hidden must mean hidden by hide() or minimize(), never covered by
-        // a window another worker opened meanwhile.
-        await app.keepAboveOtherWindows();
-    }
-    if (process.platform === 'darwin') {
-        // Focus and isVisible() can precede Cocoa's first visible occlusion
-        // notification. Hiding in that gap can coalesce away the transition,
-        // leaving the renderer's initial (show:false) visibility at visible.
-        await app.evaluateInMain(`
-            electron.app.focus({ steal: true });
-            electron.BrowserWindow.getAllWindows()[0].focus();
-        `);
-        await expect
-            .poll(() =>
-                app.evaluateInMain<boolean>(
-                    'return electron.BrowserWindow.getAllWindows()[0].isFocused();'
-                )
-            )
-            .toBe(true);
-    }
     await expect.poll(() => app.isWindowNativelyVisible()).toBe(true);
     await expect.poll(() => visibility(app)).toBe('visible');
+}
+
+/**
+ * Minimizes the window until its page hears of it. A page starts « visible »
+ * on trust, and Chromium tells it no « hidden » before its window has been
+ * seen for real once (`WebContentsImpl::UpdateWebContentsVisibility`,
+ * `did_first_set_visible_`): a minimize() sent before that first look is lost
+ * for good, however long one waits (19 Dec 2026, two runs). Nothing tells the
+ * first look from outside, so a lost minimize() is sent again once restored.
+ */
+async function minimizeUntilThePageHears(
+    app: UnautomatedElectronApp
+): Promise<void> {
+    await expect(async () => {
+        await setWindowState(app, 'minimize');
+        try {
+            await expect
+                .poll(() => minimizedState(app), { timeout: 2_000 })
+                .toEqual({ minimized: true, page: 'hidden' });
+        } catch (error) {
+            await setWindowState(app, 'restore');
+            throw error;
+        }
+    }).toPass({ intervals: [1_000], timeout: 10_000 });
 }
 
 /**
@@ -102,23 +111,16 @@ test.describe('Main window visibility', () => {
     test('@electron reports a minimized window as hidden until it is restored', async ({
         dataDir,
     }) => {
-        test.skip(
-            isWindowManagerlessCi,
-            'xvfb on Linux CI has no window manager'
-        );
         const app = await launchUnautomatedElectronApp(dataDir);
         try {
             await waitUntilShown(app);
 
-            await setWindowState(app, 'minimize');
-            await expect
-                .poll(() => visibility(app), { timeout: 10_000 })
-                .toBe('hidden');
+            await minimizeUntilThePageHears(app);
 
             await setWindowState(app, 'restore');
             await expect
-                .poll(() => visibility(app), { timeout: 10_000 })
-                .toBe('visible');
+                .poll(() => minimizedState(app), { timeout: 10_000 })
+                .toEqual({ minimized: false, page: 'visible' });
         } finally {
             await app.close();
         }

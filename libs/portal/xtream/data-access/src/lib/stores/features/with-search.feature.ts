@@ -182,13 +182,6 @@ export function withSearch() {
                 },
 
                 /**
-                 * Set search filters
-                 */
-                setSearchFilters(filters: SearchFilters): void {
-                    patchState(store, { searchFilters: filters });
-                },
-
-                /**
                  * Update a single filter
                  */
                 updateSearchFilter(

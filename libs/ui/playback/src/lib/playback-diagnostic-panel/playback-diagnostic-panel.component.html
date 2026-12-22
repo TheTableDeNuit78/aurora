@@ -19,7 +19,8 @@
         </div>
 
         @if (
-            !providerSilent() &&
+            !offline() &&
+                !providerSilent() &&
                 !providerUnreachable() &&
                 getDiagnosticCodecHint(issue);
             as codecHint
@@ -44,7 +45,7 @@
         >
             @for (
                 recommendation of shownRecommendations();
-                track getRecommendationKey(recommendation)
+                track recommendation.action
             ) {
                 @if (recommendation.action === 'alternative-source') {
                     <fieldset
@@ -107,38 +108,49 @@
                         [attr.aria-disabled]="pending() ? 'true' : null"
                         (click)="activate(recommendation)"
                     >
-                        <mat-icon
-                            aria-hidden="true"
-                            [svgIcon]="getRecommendationIcon(recommendation)"
-                        />
-                        <span class="web-player-diagnostic__player-copy">
+                        <span class="web-player-diagnostic__player-pill">
+                            <mat-icon
+                                aria-hidden="true"
+                                [svgIcon]="
+                                    getRecommendationIcon(recommendation)
+                                "
+                            />
                             <span class="web-player-diagnostic__player-label">
                                 {{
                                     getRecommendationLabelKey(recommendation)
                                         | translate
-                                            : getRecommendationParams(
-                                                  recommendation
-                                              )
                                 }}
                             </span>
-                            <span class="web-player-diagnostic__player-hint">
-                                {{ reasonKeyFor(recommendation) | translate }}
-                            </span>
-                            @if (
-                                isTemporaryBuiltInRecommendation(recommendation)
-                            ) {
-                                <span
-                                    class="web-player-diagnostic__player-hint"
-                                >
-                                    {{
-                                        'PLAYBACK_DIAGNOSTICS.ACTION_TRY_PLAYER_HINT'
-                                            | translate
-                                    }}
-                                </span>
-                            }
+                        </span>
+                        <span class="web-player-diagnostic__player-hint">
+                            {{ reasonKeyFor(recommendation) | translate }}
                         </span>
                     </button>
                 }
+            }
+            @if (offersDownloads()) {
+                <button
+                    type="button"
+                    class="web-player-diagnostic__player-card"
+                    data-test-id="playback-offline-downloads"
+                    (click)="openDownloads()"
+                >
+                    <span class="web-player-diagnostic__player-pill">
+                        <mat-icon aria-hidden="true" svgIcon="download" />
+                        <span class="web-player-diagnostic__player-label">
+                            {{
+                                'PLAYBACK_DIAGNOSTICS.OFFLINE.DOWNLOADS'
+                                    | translate
+                            }}
+                        </span>
+                    </span>
+                    <span class="web-player-diagnostic__player-hint">
+                        {{
+                            'PLAYBACK_DIAGNOSTICS.OFFLINE.DOWNLOADS_HINT'
+                                | translate
+                        }}
+                    </span>
+                </button>
             }
         </div>
 
@@ -154,12 +166,6 @@
                 <mat-icon aria-hidden="true" svgIcon="content_copy" />
                 {{ 'PLAYBACK_DIAGNOSTICS.ACTION_COPY_DIAGNOSTIC' | translate }}
             </button>
-            <span
-                aria-live="polite"
-                data-test-id="playback-copy-diagnostic-status"
-            >
-                {{ copyStatusKey() ? (copyStatusKey() | translate) : '' }}
-            </span>
             <button
                 class="web-player-diagnostic__utility-button"
                 type="button"
@@ -170,11 +176,6 @@
                 <mat-icon aria-hidden="true" svgIcon="content_copy" />
                 {{ 'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL' | translate }}
             </button>
-
-            <span
-                class="web-player-diagnostic__divider"
-                aria-hidden="true"
-            ></span>
 
             <details
                 class="web-player-diagnostic__details"
@@ -202,6 +203,16 @@
                     }
                 </dl>
             </details>
+        </div>
+
+        <div
+            class="web-player-diagnostic__copy-status"
+            aria-live="polite"
+            data-test-id="playback-copy-diagnostic-status"
+        >
+            @if (copyStatusKey(); as statusKey) {
+                <span>{{ statusKey | translate }}</span>
+            }
         </div>
     </div>
 </section>

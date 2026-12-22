@@ -181,12 +181,6 @@ export class PlaylistsService {
         return playlistMeta;
     }
 
-    private toAutoUpdatePlaylistMeta(playlist: Playlist): Playlist {
-        const playlistMeta = this.toPlaylistMeta(playlist);
-        delete playlistMeta.favorites;
-        return playlistMeta;
-    }
-
     private async migrateIndexedDbPlaylistsToSqlite(): Promise<void> {
         const store = this.documentStore;
         if (!store?.dbMigrateAppPlaylists) return;
@@ -1273,16 +1267,6 @@ export class PlaylistsService {
         );
     }
 
-    getPlaylistsForAutoUpdate() {
-        return this.getAllData().pipe(
-            map((playlists: Playlist[]) => {
-                return playlists
-                    .filter((item) => item.autoRefresh)
-                    .map((playlist) => this.toAutoUpdatePlaylistMeta(playlist));
-            })
-        );
-    }
-
     getRawPlaylistById(id: string) {
         return this.getPlaylistById(id).pipe(
             map((playlist) => {
@@ -1456,14 +1440,6 @@ export class PlaylistsService {
 
     removeFromM3uRecentlyViewed(playlistId: string, channelUrl: string) {
         return this.removeFromPlaylistRecentlyViewed(playlistId, channelUrl);
-    }
-
-    clearPortalRecentlyViewed(portalId: string) {
-        return this.clearPlaylistRecentlyViewed(portalId);
-    }
-
-    clearM3uRecentlyViewed(playlistId: string) {
-        return this.clearPlaylistRecentlyViewed(playlistId);
     }
 }
 

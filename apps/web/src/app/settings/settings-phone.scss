@@ -120,15 +120,11 @@
         }
     }
 
-    // The mock-up's switch: 46 × 28, its knob 22 (appareils.css:446-449).
+    // The phone mock-up's switch: 46 × 28, its knob 22 (appareils.css:446-449);
+    // the rest is the app's one switch (libs/ui/styles/_switch.scss).
     .setting-item__toggle {
-        --mat-slide-toggle-track-width: 46px;
-        --mat-slide-toggle-track-height: 28px;
-        --mat-slide-toggle-track-shape: 999px;
-        --mat-slide-toggle-selected-handle-size: 22px;
-        --mat-slide-toggle-unselected-handle-size: 22px;
-        --mat-slide-toggle-pressed-handle-size: 22px;
-        --mat-slide-toggle-with-icon-handle-size: 22px;
+        --app-switch-height: 28px;
+        --app-switch-knob: 22px;
     }
 
     // A choice: its title, and at its right end its value and a chevron, no

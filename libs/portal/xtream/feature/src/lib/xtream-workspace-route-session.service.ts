@@ -5,6 +5,7 @@ import {
     inject,
     Injectable,
     Provider,
+    signal,
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -129,6 +130,8 @@ export class XtreamWorkspaceRouteSession {
     private syncInFlight = false;
     private syncPending = false;
     private lastSyncedRoutePath: string | null = null;
+    /** The page just opened waits its turn behind a sync or a busy source. */
+    private readonly sectionWaits = signal(false);
 
     constructor() {
         effect(() => {
@@ -160,6 +163,33 @@ export class XtreamWorkspaceRouteSession {
             });
 
         this.scheduleSyncRouteContext();
+
+        // 3R-ONGLET-PENDANT-SYNCHRO-FILMS-SOUS-SERIES-F5 (20 Dec 2026): an
+        // account's first load shows its films before its series; « Séries »
+        // opened in between kept the films on screen until the load ended,
+        // and a film clicked there asked the provider for a series by the
+        // film's id (« Impossible de charger ce titre »). The page opened
+        // takes its own section at once, its loading state included; what it
+        // loads still waits its turn. A section not asked yet ('idle') waits
+        // for the load to begin: it would read as an empty list.
+        effect(() => {
+            if (!this.sectionWaits()) return;
+            const states = this.xtreamStore.contentLoadStateByType();
+            const storePlaylistId = this.xtreamStore.playlistId();
+            untracked(() => {
+                const route = getXtreamRouteTarget(this.router.url);
+                const section = route.section;
+                if (
+                    route.playlistId === storePlaylistId &&
+                    (section === 'live' ||
+                        section === 'vod' ||
+                        section === 'series') &&
+                    states[section] !== 'idle'
+                ) {
+                    this.syncRouteState(section);
+                }
+            });
+        });
 
         // C145 d (26 Nov 2026): the catalogs' titles normalized when idle,
         // so a sheet opened with its TMDB part never waits for its Similar
@@ -193,6 +223,7 @@ export class XtreamWorkspaceRouteSession {
         this.holdRoutedSource();
         if (this.syncInFlight) {
             this.syncPending = true;
+            this.sectionWaits.set(true);
             return;
         }
 
@@ -236,6 +267,7 @@ export class XtreamWorkspaceRouteSession {
         // cleanup hold, but wait before resetting the store or reading a cache
         // whose importing marker still belongs to that live scan.
         if (targetId && untracked(() => this.activity.isBusy(targetId, 1))) {
+            this.sectionWaits.set(true);
             const { waitForSourceIdle } =
                 await import('./xtream-route-activity-idle');
             await waitForSourceIdle(this.activity, targetId, 1);
@@ -351,6 +383,7 @@ export class XtreamWorkspaceRouteSession {
     private syncRouteState(
         section: PortalRailSection | null
     ): PortalRailSection | null {
+        this.sectionWaits.set(false);
         if (!section) {
             return null;
         }

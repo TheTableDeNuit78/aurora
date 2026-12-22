@@ -43,8 +43,13 @@ export interface TypedXtreamCollectionRef {
     readonly providerId?: number;
     readonly id: number;
     readonly type: XtreamContentType;
-    /** Expected identity of the rendered collection row, independent of catalog hydration. */
-    readonly identity?: Pick<ContentMetadataPatch, 'tmdbId' | 'releaseYear'>;
+    /**
+     * Expected identity of the rendered collection row, independent of catalog
+     * hydration (`tmdbId`, `releaseYear`). A detail view passes its whole
+     * metadata patch: a cold PWA Favorite save applies it as its backfill
+     * would (3R-E2E-XTREAM-FAVORITES-RESTORE-INSTABLE-F4).
+     */
+    readonly identity?: Readonly<ContentMetadataPatch>;
 }
 export type XtreamCollectionRef = number | TypedXtreamCollectionRef;
 
@@ -223,11 +228,6 @@ export interface XtreamOperationOptions {
  * Allows different implementations for Electron (DB-first) and PWA (API-only).
  */
 export interface IXtreamDataSource {
-    /** Verified source history accepts provider IDs without a local catalog row. */
-    supportsPortableHistory?(playlistId: string): boolean | Promise<boolean>;
-    /** Only the consent-aware adapter may handle provider references without SQLite rows. */
-    supportsPortableFavorites?(playlistId: string): boolean | Promise<boolean>;
-
     // =========================================================================
     // Playlist Operations
     // =========================================================================
@@ -429,10 +429,7 @@ export interface IXtreamDataSource {
     /**
      * Get recently viewed items for a playlist
      */
-    getRecentItems(
-        playlistId: string,
-        options?: { all: true }
-    ): Promise<XtreamRecentItem[]>;
+    getRecentItems(playlistId: string): Promise<XtreamRecentItem[]>;
 
     /**
      * Add item to recently viewed. See `addFavorite` for `backdropUrl`.

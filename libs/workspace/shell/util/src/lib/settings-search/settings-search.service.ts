@@ -2,10 +2,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
-import {
-    RuntimeCapabilitiesService,
-    ServerStorageStatusService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { touchPhone } from '../touch-phone';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { rankSearchMatch, tokenizeSearchQuery } from './settings-search-rank';
@@ -23,15 +20,13 @@ import {
 } from './settings-search.types';
 
 /**
- * Searchable index of the settings page, shared by the settings page search
- * and the command palette so both return the same results in the same
- * order. Also owns "reveal": navigating to a row's section page and asking
+ * Searchable index of the settings page, read by the settings page search.
+ * Also owns "reveal": navigating to a row's section page and asking
  * the page to scroll to and highlight it.
  */
 @Injectable({ providedIn: 'root' })
 export class SettingsSearchService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
-    private readonly serverStorageStatus = inject(ServerStorageStatusService);
     private readonly vodSourceDiscovery = inject(VodSourceDiscoveryService);
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
@@ -51,18 +46,17 @@ export class SettingsSearchService {
             runtime.supportsEpgImport && runtime.supportsEpgDataManagement;
         return {
             desktop: runtime.isElectron,
+            'browser-page': !runtime.isElectron,
             epg: epgSources,
             // Same rule as SettingsFormFacade.supportsEpgDisplay.
             'epg-display':
                 epgSources ||
                 runtime.supportsEpg ||
                 runtime.supportsProviderEpg,
-            'remote-control': runtime.supportsRemoteControl,
             'startup-window-mode': runtime.supportsStartupWindowMode,
             'portal-connectivity-guard':
                 runtime.supportsPortalConnectivityGuard,
             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
-            'server-storage': this.serverStorageStatus.isActive(),
             'pc-layout': !this.phone(),
         };
     }
@@ -99,7 +93,7 @@ export class SettingsSearchService {
 
     /**
      * A row's name where it is shown: the phone's when it has one. The page
-     * search and the command palette (the phone's ⚡) both read it (C395 c).
+     * search reads it (C395 c).
      */
     entryLabelKey(entry: SettingsSearchEntry): string {
         return this.phone()

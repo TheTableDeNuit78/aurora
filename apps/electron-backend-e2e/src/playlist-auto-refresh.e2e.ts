@@ -14,6 +14,7 @@ import {
     test,
     updateSourceDialog,
     waitForM3uCatalog,
+    m3uChannels,
 } from './electron-test-fixtures';
 
 import { titledName } from './accessible-names';
@@ -82,9 +83,9 @@ test.describe('Electron startup playlist auto-refresh', () => {
             await refreshSource(app.mainWindow, autoRefreshSourceName);
             await openAutoRefreshPlaylistCatalog(app.mainWindow);
             await expect(
-                app.mainWindow
-                    .getByTestId('channel-item')
-                    .filter({ hasText: 'Manual UA Channel' })
+                m3uChannels(app.mainWindow).filter({
+                    hasText: 'Manual UA Channel',
+                })
             ).toHaveCount(1);
 
             // A refresh result must keep the in-memory default as well as SQLite metadata.
@@ -102,9 +103,9 @@ test.describe('Electron startup playlist auto-refresh', () => {
             await writeGate.release();
             await waitForM3uCatalog(app.mainWindow);
             await expect(
-                app.mainWindow
-                    .getByTestId('channel-item')
-                    .filter({ hasText: 'Second UA Channel' })
+                m3uChannels(app.mainWindow).filter({
+                    hasText: 'Second UA Channel',
+                })
             ).toHaveCount(1);
 
             urlServer.setBody(buildAutoRefreshM3u('Startup UA Channel'));
@@ -113,9 +114,9 @@ test.describe('Electron startup playlist auto-refresh', () => {
             app.mainWindow = restarted.mainWindow;
             await openAutoRefreshPlaylistCatalog(app.mainWindow);
             await expect(
-                app.mainWindow
-                    .getByTestId('channel-item')
-                    .filter({ hasText: 'Startup UA Channel' })
+                m3uChannels(app.mainWindow).filter({
+                    hasText: 'Startup UA Channel',
+                })
             ).toHaveCount(1);
             await openSources(app.mainWindow);
             const savedDialog = await openSourceEditor(
@@ -169,7 +170,7 @@ test.describe('Electron startup playlist auto-refresh', () => {
 
             await openAutoRefreshPlaylistCatalog(app.mainWindow);
             await expect(
-                app.mainWindow.getByTestId('channel-item').filter({
+                m3uChannels(app.mainWindow).filter({
                     hasText: 'Refreshed Auto Channel',
                 })
             ).toHaveCount(1);
@@ -195,7 +196,7 @@ test.describe('Electron startup playlist auto-refresh', () => {
             // A failed refresh must not wipe the previously imported channels.
             await openAutoRefreshPlaylistCatalog(app.mainWindow);
             await expect(
-                app.mainWindow.getByTestId('channel-item').filter({
+                m3uChannels(app.mainWindow).filter({
                     hasText: 'Refreshed Auto Channel',
                 })
             ).toHaveCount(1);

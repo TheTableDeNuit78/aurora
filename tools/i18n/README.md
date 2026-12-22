@@ -67,8 +67,8 @@ pnpm run i18n:baseline:update
 
 `pnpm run i18n:check` also runs `check-usage.mjs`, which fails on a key the
 renderer uses but `en.json` lacks (ngx-translate would show the raw key). It
-scans production `.ts` and `.html` files under `apps/web/src`,
-`apps/remote-control-web/src` and `libs` for piped keys (including the
+scans production `.ts` and `.html` files under `apps/web/src`
+and `libs` for piped keys (including the
 branches of a parenthesised operand), translate calls and
 dotted literals in an `en.json` namespace; run it alone with
 `pnpm run i18n:usage`. Composed keys are checked by what stays written: a
@@ -76,6 +76,17 @@ call key under a prefix its file spells out (`const KEY = 'NS.GROUP.'`) is
 looked up whole, a dotted literal may be the stem of variant keys
 (`NS.SIZE` for `NS.SIZE_ONE`), and a piped literal starting with a dot must
 end some key. Keys built entirely at runtime are not checked.
+
+It then runs `check-unused.mjs`, the reverse: it fails on a text of `en.json`
+that no production code can show, so a removed screen takes its texts with it.
+Run it alone with `pnpm run i18n:unused`; remove each text it names from every
+locale, then run `pnpm run i18n:baseline:update`. A key counts as used when the
+code writes it whole, or in pieces that fit together: a start and the words that
+fill its hole (`` `A.B.${x}` ``), a group and its tails
+(`keys + '.TITLE'`), or, for the main process, a property (`NATIVE.ALL_FILES`
+is `.allFiles`). In doubt it stays silent. A key it wrongly names is one built
+entirely at run time: write its start in the code. A text kept on purpose goes
+to `KEPT_KEYS` with its reason, and must leave it once it is shown again.
 
 The checkers' own tests run with `pnpm run i18n:test`; CI runs both through
 `pnpm run i18n:validate`. For a full audit that ignores the baseline, run:
@@ -115,9 +126,7 @@ unit or language autonym that legitimately matches English.
 catalogues: `pt-PT.json` (Portugal) and `pt-BR.json` (Brazil). Stored `pt` settings
 and startup hints normalize to `pt-BR`; `pt` is no longer a third selectable
 language or catalogue. Updates save the canonical code without resetting any
-other settings. Browser-language resolution for the remote control uses
-`pt-BR` for bare `pt` or Brazil, and `pt-PT` for other explicit Portuguese
-regions. Dates and TMDB requests use the selected region too.
+other settings. Dates and TMDB requests use the selected region too.
 The startup hint is refreshed immediately when the saved language is applied,
 so changing language in settings does not require a reload to prepare the next
 cold start. IndexedDB settings remain authoritative.
@@ -142,7 +151,6 @@ Use these terms consistently in context:
 | Player | Leitor | Reprodutor |
 | Download | Transferir | Baixar |
 | Live TV | TV em direto | TV ao vivo |
-| Remote control | Comando remoto | Controle remoto |
 | Subscription | Subscrição | Assinatura |
 | Device signature | Assinatura | Assinatura |
 | Recently viewed / watched | Visualizados recentemente / Vistos recentemente | Visualizados recentemente / Assistidos recentemente |

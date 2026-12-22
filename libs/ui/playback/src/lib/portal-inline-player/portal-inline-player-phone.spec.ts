@@ -121,6 +121,19 @@ describe('the fiches’ player on a phone: its sheets', () => {
         expect(controls.phone).not.toBe('');
     });
 
+    // 3R-ENLEVER-INFOS-DU-FLUX-F4: the corner can be empty; the phone's top row
+    // (‹, the title, the lock) keeps its scrim, the PC has none to keep.
+    it('keeps the scrim of the top row on the phone alone (lecteur.html:88-89)', () => {
+        const row = '.player-controls__top-scrim--phone-row';
+        const pc = read(
+            resolve(LIB, 'player-controls/player-controls.component.scss')
+        );
+        expect(declarations(pc.outside, row)).toBe('display: none;');
+        expect(declarations(controls.phone, `${HOST} ${row}`)).toBe(
+            'display: block;'
+        );
+    });
+
     it('keeps the mini-player’s sheets inside the phone queries (T-TEL-MINI-LECTEUR)', () => {
         for (const sheet of [
             'portal-inline-player/portal-inline-player-mini.scss',
@@ -134,11 +147,64 @@ describe('the fiches’ player on a phone: its sheets', () => {
             expect(mini.horsTelephone).toEqual(token ? [':host'] : []);
             if (token) {
                 expect(declarations(mini.outside, ':host')).toMatch(
-                    /^--pc-progress: ?#[0-9a-f]{6};?$/i
+                    /^--pc-progress: ?linear-gradient\(90deg, ?#6a5cff, ?#ff6cab\);?$/i
                 );
             }
             expect(mini.phone).not.toBe('');
         }
+    });
+
+    it('keeps the PC mini’s sheet on its own class, never on a phone’s player (4b-1)', () => {
+        const pc = read(
+            resolve(
+                LIB,
+                'portal-inline-player/portal-inline-player-mini-desktop.scss'
+            )
+        );
+        expect(pc.phone).toBe('');
+        expect(pc.horsTelephone.length).toBeGreaterThan(5);
+        const own = ':host(.portal-inline-player--mini-desktop)';
+        expect(
+            pc.horsTelephone.filter(
+                (selectors) =>
+                    selectors !== '@media (prefers-reduced-motion: reduce)' &&
+                    selectors
+                        .split(',')
+                        .some((selector) => !selector.trim().startsWith(own))
+            )
+        ).toEqual([]);
+    });
+
+    it('hides the error card in the mini, which says it in one line (3R-TEL-MINI-ERREUR-DEBORDE-F5)', () => {
+        const mini = read(
+            resolve(LIB, 'portal-inline-player/portal-inline-player-mini.scss')
+        );
+        expect(
+            declarations(
+                mini.phone,
+                ':host(.portal-inline-player--mini) ::ng-deep app-playback-diagnostic-panel'
+            )
+        ).toContain('display: none');
+        // Big, on the phone, the card stays: no other sheet of the player
+        // hides it.
+        expect(player.phone).not.toContain('app-playback-diagnostic-panel');
+        // The mini's line: over the veil, never in the way of a touch.
+        const line = read(
+            resolve(
+                LIB,
+                'portal-inline-player/inline-player-mini.component.scss'
+            )
+        );
+        const failure = declarations(line.phone, '.mini__failure');
+        expect(failure).toContain('inset: 0');
+        expect(failure).toContain('z-index: 1');
+        expect(failure).toContain('pointer-events: none');
+        // The error card's own yellow pill, smaller.
+        const badge = declarations(line.phone, '.mini__failure-badge');
+        expect(badge).toContain('color: #f2b34a');
+        expect(badge).toContain('background: rgba(242, 179, 74, 0.14)');
+        expect(badge).toContain('border-radius: 999px');
+        expect(badge).not.toMatch(/border:/);
     });
 
     it('keeps the lock’s sheet inside the phone queries; its layer takes every touch over the player (3R-TEL-LECTEUR-VERROU)', () => {
@@ -273,6 +339,14 @@ describe('the fiches’ player on a phone: its sheets', () => {
         expect(
             declarations(panel.phone, '.web-player-diagnostic__badge span')
         ).toBe('white-space: normal;');
+        // A finger's height for every button of the card.
+        for (const target of [
+            '.web-player-diagnostic__player-pill',
+            '.web-player-diagnostic__utility-button',
+            '.web-player-diagnostic__details summary',
+        ]) {
+            expect(declarations(panel.phone, target)).toBe('min-height: 44px;');
+        }
         // The phone's rule comes after the 520 px one it outweighs.
         const css = compile(
             resolve(
@@ -396,7 +470,6 @@ class StubWebPlayerViewComponent {
     readonly upNext = input<unknown>();
     readonly playback = input<unknown>();
     readonly volume = input<unknown>();
-    readonly playerOverride = input<unknown>();
     readonly startTime = input<unknown>();
     readonly seriesNavigation = input<unknown>();
     readonly alternativeSources = input<unknown>();
@@ -408,7 +481,6 @@ class StubWebPlayerViewComponent {
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
-    readonly externalFallbackRequested = output<unknown>();
 }
 
 const PLAYBACK: ResolvedPortalPlayback = {
@@ -514,6 +586,51 @@ describe('the fiches’ player on a phone: ‹', () => {
             host.querySelector('[data-testid="inline-player-phone-back"]')
         ).toBeNull();
         expect(host.querySelector('.player-shell__header')).toBeNull();
+        await historySettled();
+    });
+
+    it('in the mini, a film that failed: one short line, no pause nor ±10 s (3R-TEL-MINI-ERREUR-DEBORDE-F5)', async () => {
+        const host = await mount(fakeMatchMedia(true, listeners));
+        const card = document.createElement('app-playback-diagnostic-panel');
+        host.querySelector('app-web-player-view')?.appendChild(card);
+        await Promise.resolve();
+        fixture.detectChanges();
+        host.querySelector<HTMLButtonElement>(
+            '[data-testid="inline-player-phone-back"]'
+        )?.click();
+        fixture.detectChanges();
+
+        expect(host.classList).toContain('portal-inline-player--mini');
+        expect(
+            host.querySelector('[data-testid="mini-failure"]')?.textContent
+        ).toContain('PLAYBACK_DIAGNOSTICS.MINI_FAILURE');
+        // The card stays in the player, for « en grand » (the sheet hides it).
+        expect(host.querySelector('app-playback-diagnostic-panel')).toBe(card);
+        const mini = host.querySelector<HTMLElement>('app-inline-player-mini');
+        for (const type of ['pointerdown', 'pointerup']) {
+            const event = new MouseEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                clientX: 200,
+                clientY: 760,
+            });
+            Object.defineProperty(event, 'pointerId', { value: 1 });
+            mini?.dispatchEvent(event);
+        }
+        fixture.detectChanges();
+        expect(
+            host.querySelector('[data-testid="mini-expand"]')
+        ).not.toBeNull();
+        expect(host.querySelector('[data-testid="mini-toggle"]')).toBeNull();
+        expect(host.querySelector('[data-testid="mini-back-10"]')).toBeNull();
+
+        card.remove();
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(host.querySelector('[data-testid="mini-failure"]')).toBeNull();
+        expect(
+            host.querySelector('[data-testid="mini-toggle"]')
+        ).not.toBeNull();
         await historySettled();
     });
 
@@ -703,7 +820,7 @@ describe('the fiches’ player on a phone: the lock (3R-TEL-LECTEUR-VERROU)', ()
         await historySettled();
     });
 
-    it('puts the lock in the corner, last — right before the controls’ ⓘ', async () => {
+    it('puts the lock in the corner, last — right before the controls’ own corner', async () => {
         await mount(true);
         const corner = q('.player-shell__phone-corner');
         expect(lockButton()).not.toBeNull();
@@ -711,8 +828,8 @@ describe('the fiches’ player on a phone: the lock (3R-TEL-LECTEUR-VERROU)', ()
         expect(lockButton()?.getAttribute('aria-label')).toBe(
             'PORTALS.INLINE_PLAYER_LOCK.LOCK'
         );
-        // ⓘ is the controls' (their corner): the row's corner steps left
-        // of it, its last button beside it.
+        // The previous channel is the controls' (their corner): the row's
+        // corner steps left of it, its last button beside it.
         const controlsCorner = document.createElement('div');
         controlsCorner.className = 'player-controls__corner';
         controlsCorner.appendChild(document.createElement('button'));
@@ -1029,7 +1146,6 @@ describe('the phone’s top row follows the controls', () => {
         ).toEqual({
             visible: true,
             cornerButtons: 1,
-            statsOpen: false,
             diagnostic: false,
         });
         expect(readPhoneChrome(controls('player-controls__bar')).visible).toBe(
@@ -1041,7 +1157,6 @@ describe('the phone’s top row follows the controls', () => {
         expect(readPhoneChrome(controls(null, 0))).toEqual({
             visible: true,
             cornerButtons: 0,
-            statsOpen: false,
             diagnostic: false,
         });
         const root = controls('player-controls__bar');
@@ -1072,19 +1187,6 @@ describe('the phone’s top row follows the controls', () => {
         // Stopped: back to the shown row, no card.
         expect(phone.chrome().diagnostic).toBe(false);
         phone.dispose();
-    });
-
-    it('steps the title aside while ⓘ’s panel is open', () => {
-        const root = controls('player-controls__bar', 2);
-        const panel = document.createElement('div');
-        panel.className = 'player-controls__stats-popover';
-        root.querySelector('.player-controls__corner')?.appendChild(panel);
-        expect(readPhoneChrome(root)).toEqual({
-            visible: false,
-            cornerButtons: 2,
-            statsOpen: true,
-            diagnostic: false,
-        });
     });
 
     it('follows a class change, and stops when told', async () => {

@@ -325,3 +325,50 @@ describe('buildAudioRelayArgs with subtitle tracks (C291 b)', () => {
         expect(args).not.toContain('pipe:19');
     });
 });
+
+// 3R-FFMPEG-6-1-1-AUTRE-SOURCE-F5: ffmpeg 9.1 checks an https certificate by
+// itself, where the 6.1.1 took any. The way out the playlists have is its too.
+describe('the certificate of an https source', () => {
+    const before = process.env.IPTVNATOR_ALLOW_INSECURE_TLS;
+    const HTTPS = 'https://panel.example/movie/u/p/42.mkv';
+    const commands = (url: string) => [
+        buildAudioRelayArgs({ url, userAgent: 'VLC/3.0' }, 300, true),
+        buildAudioRelayTsArgs({ url, userAgent: 'VLC/3.0' }, 300),
+        buildAudioRelayProbeArgs({ url, userAgent: 'VLC/3.0' }),
+    ];
+
+    afterEach(() => {
+        if (before === undefined) {
+            delete process.env.IPTVNATOR_ALLOW_INSECURE_TLS;
+        } else {
+            process.env.IPTVNATOR_ALLOW_INSECURE_TLS = before;
+        }
+    });
+
+    it('is checked: nothing tells ffmpeg to take any', () => {
+        delete process.env.IPTVNATOR_ALLOW_INSECURE_TLS;
+        for (const args of [...commands(HTTPS), ...commands(URL)]) {
+            expect(args).not.toContain('-tls_verify');
+        }
+    });
+
+    it('is not, once IPTVNATOR_ALLOW_INSECURE_TLS says so: told before -i, in every command', () => {
+        process.env.IPTVNATOR_ALLOW_INSECURE_TLS = '1';
+        for (const url of [HTTPS, HTTPS.replace('https', 'HTTPS')]) {
+            for (const args of commands(url)) {
+                expect(after(args, '-tls_verify')).toBe('0');
+                expect(args.indexOf('-tls_verify')).toBeLessThan(
+                    args.indexOf('-i')
+                );
+                expect(after(args, '-user_agent')).toBe('VLC/3.0');
+            }
+        }
+    });
+
+    it('is never spoken of before an http address: ffmpeg would stop on an option it does not find', () => {
+        process.env.IPTVNATOR_ALLOW_INSECURE_TLS = '1';
+        for (const args of commands(URL)) {
+            expect(args).not.toContain('-tls_verify');
+        }
+    });
+});

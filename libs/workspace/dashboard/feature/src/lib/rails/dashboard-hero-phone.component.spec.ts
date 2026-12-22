@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import { DashboardHeroPhoneComponent } from './dashboard-hero-phone.component';
@@ -66,6 +66,7 @@ const slide = (
         testId: 'dashboard-hero-primary-action',
     },
     secondaryAction: null,
+    detailLink: null,
     download: null,
 });
 
@@ -109,6 +110,45 @@ describe('DashboardHeroPhoneComponent', () => {
         expect(
             points.map((point) => point.classList.contains('is-active'))
         ).toEqual([false, true, false]);
+    });
+
+    // Hugo's choice C120 1: touching a title opens its page, never playing;
+    // on the phone the whole card is the title's, off its buttons.
+    it("opens the title's page from its card, and a channel's card stays still", () => {
+        render(
+            [
+                {
+                    ...slide('a', 'First'),
+                    detailLink: {
+                        link: ['/workspace', 'a', 'details'],
+                        state: { fav: true },
+                    },
+                },
+                slide('b', 'Second'),
+            ],
+            0
+        );
+        const navigate = jest
+            .spyOn(TestBed.inject(Router), 'navigateByUrl')
+            .mockResolvedValue(true);
+
+        const cards = host.querySelectorAll('.hero-phone__card');
+        const open =
+            cards[0].querySelector<HTMLAnchorElement>('a.hero-phone__open');
+        expect(open?.getAttribute('href')).toBe('/workspace/a/details');
+        expect(open?.getAttribute('data-test-id')).toBe(
+            'dashboard-hero-title-link'
+        );
+        expect(open?.getAttribute('aria-label')).toBe(
+            'WORKSPACE.DASHBOARD.HERO_DETAILS'
+        );
+        expect(cards[1].querySelector('.hero-phone__open')).toBeNull();
+
+        open?.click();
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate.mock.calls[0][1]).toMatchObject({
+            state: { fav: true },
+        });
     });
 
     it('finds the card whose left edge is nearest to where the track rests', () => {

@@ -105,7 +105,7 @@ describe('XtreamStore joins the open catalogs (R5-cache, C207 b, C216 a)', () =>
             .replace(/\/\/.*$/gm, '');
         expect(code).toMatch(/inject\(XTREAM_OPEN_CATALOGS\)/);
         expect(code).not.toMatch(
-            /XtreamDailyRefreshService|tellOpenCatalogs|observeUpdates|xtream-daily-refresh/
+            /XtreamDailyRefreshService|tellOpenCatalogs|xtream-daily-refresh/
         );
     });
 });

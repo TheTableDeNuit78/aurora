@@ -70,7 +70,6 @@ import { createSerialPlaybackSessionKey } from './serial-playback-session-key';
 import { SerialDetailsHeroPresenter } from './serial-details-hero.presenter';
 import { SerialDetailsMenuService } from './serial-details-menu.service';
 import { SerialDetailsDownloadAdapterService } from './serial-details-download-adapter.service';
-import { probeOpenedSeriesForMutedList } from './serial-details-muted-probe';
 import { injectTitleFailureCheck } from '../xtream-failed-title-check';
 import { ownSeriesSelection } from './serial-own-selection';
 import { providerEpisodes } from '@iptvnator/shared/tmdb';
@@ -189,7 +188,7 @@ export class SerialDetailsComponent implements OnDestroy {
 
     // Episode playback state, re-exposed for the template.
     readonly inlinePlayback = this.playback.inlinePlayback;
-    /** C425 B: an episode's failure asks the provider; the series' ⚠ follows. */
+    /** C425 B: an episode's failure asks the provider; its silence is told. */
     readonly titleFailure = injectTitleFailureCheck(this.inlinePlayback);
     /** 3R-EPISODE-ROND-DEMARRAGE-F4: the episode whose start waits, spinning on its row. */
     readonly startingEpisodeId = this.playback.startingEpisodeId;
@@ -211,6 +210,9 @@ export class SerialDetailsComponent implements OnDestroy {
             episodesBySeason: this.selectedItem()?.episodes,
             currentEpisodeId: this.playback.inlineEpisodeState()?.episode.id,
             playbackPositions: this.episodePlaybackPositions(),
+            // The sheet's name and the provider's, as the player takes them.
+            seriesTitle: this.heroPresenter.hero.title(),
+            seriesProviderName: this.selectedItem()?.info?.name,
         })
     );
 
@@ -240,10 +242,6 @@ export class SerialDetailsComponent implements OnDestroy {
         this.seasons.bind({
             selectedItem: this.selectedItem,
             detailSeasonKey: this.shownSeasonKey,
-        });
-        probeOpenedSeriesForMutedList({
-            selectedItem: this.selectedItem,
-            shownSeason: this.shownSeasonKey,
         });
         this.downloadAdapter.bind(this.selectedItem);
         this.heroPresenter.bind({

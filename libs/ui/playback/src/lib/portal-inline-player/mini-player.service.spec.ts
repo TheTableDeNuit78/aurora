@@ -86,6 +86,10 @@ describe('MiniPlayerService (T-TEL-MINI-LECTEUR)', () => {
     });
 
     it('goes full with one history entry, then small in .mini-parking with the same <video>, the entry gone', async () => {
+        // A back of an earlier case leaves an entry ahead, which a push replaces
+        // without growing jsdom's history: a neutral entry of ours first, so the
+        // count starts with nothing ahead whatever case ran before.
+        history.pushState(null, '');
         const length = history.length;
         service.open(player);
         expect(service.state()).toBe('full');

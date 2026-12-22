@@ -5,7 +5,7 @@ describe('activity delivery across real browser tabs', () => {
     it(
         'preserves live ownership and recovers a closed tab without Web Locks',
         async () =>
-            withRuntimeCoverage((coverageFile) => {
+            withRuntimeCoverage(({ coverageFile }) => {
                 const result = execFileSync(
                     process.execPath,
                     [
@@ -16,13 +16,13 @@ describe('activity delivery across real browser tabs', () => {
                         `
             import assert from 'node:assert/strict';
             import { build } from 'esbuild';
-            import { runtimeCoveragePlugin, writeRuntimeCoverage } from '@iptvnator/shared/testing/runtime-coverage';
+            import { runtimeCoveragePlugins, writeRuntimeCoverage } from '@iptvnator/shared/testing/runtime-coverage';
             import { chromium } from '@playwright/test';
             import { applyActivityOperation, emptyActivityState } from './libs/shared/interfaces/src/lib/activity-sync/activity-sync.reducer.ts';
             const bundle = (await build({ stdin: {
                 contents: 'import { ActivitySyncClient, IndexedDbActivityLocalStore } from "@iptvnator/services/activity-sync"; window.activityTest = { ActivitySyncClient, IndexedDbActivityLocalStore };',
                 resolveDir: process.cwd(), loader: 'ts',
-            }, bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: 'tsconfig.base.json', plugins: [runtimeCoveragePlugin(/indexeddb-activity-local[.]ts$/)] })).outputFiles[0].text;
+            }, bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: 'tsconfig.base.json', plugins: runtimeCoveragePlugins(/indexeddb-activity-local[.]ts$/, process.env.IPTVNATOR_TEST_COVERAGE_FILE) })).outputFiles[0].text;
             let state = emptyActivityState();
             const receipts = new Map();
             let requests = 0;

@@ -366,9 +366,6 @@ Call sites:
 - `StalkerItvCacheService.refresh()` — the Live TV refresh button, on the same
   path that already clears the cache's own error cooldown. This also covers
   `refreshChannels()` in the live layout.
-- Both account-info dialogs' Retry buttons (`AccountInfoComponent.reload()` for
-  Xtream, `StalkerAccountInfoComponent.reload()` for Stalker). Their automatic
-  load on open goes through a private `load()` that does not reset.
 - The destructive Xtream refresh — before anything is deleted. It removes the
   cached catalog and then bootstraps a re-import whose status request an open
   guard would fast-fail, leaving the user with no catalog at all until the

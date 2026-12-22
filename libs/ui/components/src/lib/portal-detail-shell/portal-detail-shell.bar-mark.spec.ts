@@ -37,6 +37,10 @@ const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
     })
 );
 
+/** The PC's mark: the clear zone's top, never below the bar's foot. */
+const PC_TOP =
+    'top: min(var(--detail-under-bar), var(--workspace-bar-band, 90px));';
+
 /** Every declaration of the rules that name exactly this selector. */
 function declarations(selector: string): string {
     return rules
@@ -50,14 +54,39 @@ describe('PortalDetailShellComponent — the bar mark (3R-FICHE-DEFILE)', () => 
         const mark = declarations('.shell__bar-mark');
         expect(mark).toContain('position: absolute;');
         // The bar and the Back pill the hero's text clears (content-hero:
-        // `padding: calc(20px + var(--detail-under-bar))`).
-        expect(mark).toContain('top: var(--detail-under-bar);');
+        // `padding: calc(20px + var(--detail-under-bar))`), never below the
+        // bar's foot (3R-LECTEUR-RETOUR-COUVRE-TITRE-DEFILE-F4, next test).
+        expect(mark).toContain(PC_TOP);
         expect(mark).toContain('left: 0;');
         expect(mark).toContain('width: 1px;');
         expect(mark).toContain('height: 1px;');
         expect(mark).toContain('pointer-events: none;');
         // Placed from the hero's top, not from a farther ancestor.
         expect(declarations('.shell__hero')).toContain('position: relative;');
+    });
+
+    // 3R-LECTEUR-RETOUR-COUVRE-TITRE-DEFILE-F4 (seen by the 4 on 12 Dec 2026
+    // at 23:46): with Back, the clear zone starts under its 38px band, and
+    // the mark there (128px) passed the service's 90px band only after 38px
+    // of scroll — meanwhile the sheet's text ran under the still clear band
+    // and the pill. At the bar's foot, the bar and the band take their
+    // background from the second pixel, as without Back (where the clear
+    // zone starts at the bar's foot: the same 90px as before). Off a sheet
+    // (0) it stays at 0.
+    it('sits at the bar’s foot when Back’s band would put it lower, as the service’s band', () => {
+        expect(declarations('.shell__bar-mark')).toContain(PC_TOP);
+        // Its fallback and the shell's band are the service's.
+        expect(
+            Number(/var\(--workspace-bar-band, (\d+)px\)/.exec(PC_TOP)?.[1])
+        ).toBe(SHEET_BAR_BAND);
+        const shell = readFileSync(
+            resolve(
+                ROOT,
+                'libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss'
+            ),
+            'utf8'
+        );
+        expect(shell).toMatch(/--workspace-bar-band: 90px;/);
     });
 
     // 3R-TEL-ENTETE-2-F5: on a phone held upright, the poster's top (the
@@ -72,7 +101,8 @@ describe('PortalDetailShellComponent — the bar mark (3R-FICHE-DEFILE)', () => 
             'top: calc(var(--detail-under-bar) + 112px + 90px - 56px);'
         );
         // The PC's rule, outside any media query, is still the first one.
-        expect(css.indexOf('top: var(--detail-under-bar);')).toBeLessThan(
+        expect(css.indexOf(PC_TOP)).toBeGreaterThan(-1);
+        expect(css.indexOf(PC_TOP)).toBeLessThan(
             css.indexOf(phone?.[0] ?? '-')
         );
         // Each figure is its source's: the hero's 20px and the phone's 92px

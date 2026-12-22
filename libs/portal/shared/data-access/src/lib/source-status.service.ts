@@ -6,7 +6,6 @@ import {
 } from '@iptvnator/services';
 import {
     PlaylistMeta,
-    SourceHealthReason,
     sourceHealthType,
     SourceStatus,
 } from '@iptvnator/shared/interfaces';
@@ -31,7 +30,7 @@ function isXtreamAccount(playlist: PlaylistMeta): playlist is XtreamAccount {
 
 /**
  * One status per network source for every list that shows one: the Sources
- * page, its status filter and the playlist switcher.
+ * page and its status filter.
  *
  * - Desktop: the live health check, else the last result kept across
  *   restarts, so a source that failed yesterday is listed as failing before
@@ -41,18 +40,6 @@ function isXtreamAccount(playlist: PlaylistMeta): playlist is XtreamAccount {
  *
  * Local files have no status (`null`).
  */
-/** What the browser build's portal status says about its cause. */
-const PORTAL_STATUS_REASON: Record<
-    PortalStatus,
-    SourceHealthReason | undefined
-> = {
-    active: 'available',
-    inactive: 'disabled',
-    expired: 'expired',
-    unavailable: 'network',
-    checking: undefined,
-};
-
 @Injectable({ providedIn: 'root' })
 export class SourceStatusService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
@@ -85,15 +72,15 @@ export class SourceStatusService {
         }
         if (!this.runtime.supportsSourceHealth) {
             const status = this.portalStatuses().get(portalKey(playlist));
-            return status
-                ? {
-                      reachability: sourceReachabilityFromPortalStatus(status),
-                      reason: PORTAL_STATUS_REASON[status],
-                  }
-                : { reachability: 'unknown' };
+            return {
+                reachability: status
+                    ? sourceReachabilityFromPortalStatus(status)
+                    : 'unknown',
+            };
         }
-        const live = this.health.get(playlist);
-        const reachability = sourceReachabilityFromHealth(live);
+        const reachability = sourceReachabilityFromHealth(
+            this.health.get(playlist)
+        );
         const entry = this.history.entries().get(playlist._id);
         // A result kept for the source's old address or account is not its.
         const kept =
@@ -102,30 +89,11 @@ export class SourceStatusService {
                 ? undefined
                 : entry;
         if (isConclusiveReachability(reachability)) {
-            return {
-                reachability,
-                failingSince: kept?.failingSince,
-                checkedAt: live?.checkedAt,
-                reason: live?.reason,
-            };
+            return { reachability, failingSince: kept?.failingSince };
         }
-        if (kept) {
-            return {
-                reachability: kept.state,
-                failingSince: kept.failingSince,
-                checkedAt: kept.checkedAt,
-                pending: reachability === 'checking',
-                reason: kept.reason,
-            };
-        }
-        // An inconclusive check still says why ("Connection checks paused").
-        return reachability === 'checking' || !live
-            ? { reachability }
-            : {
-                  reachability,
-                  reason: live.reason,
-                  checkedAt: live.checkedAt || undefined,
-              };
+        return kept
+            ? { reachability: kept.state, failingSince: kept.failingSince }
+            : { reachability };
     }
 
     /** A passive check: cached results count; the signal cancels it. */

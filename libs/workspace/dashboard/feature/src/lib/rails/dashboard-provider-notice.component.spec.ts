@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     DashboardDataService,
     DashboardProviderStatusService,
@@ -29,9 +31,10 @@ const m3u = {
 } as PlaylistMeta;
 
 function verdict(
-    problem: DashboardProviderVerdict['problem']
+    problem: DashboardProviderVerdict['problem'],
+    expiresAtSeconds: number | null = null
 ): DashboardProviderVerdict {
-    return { problem, at: 0, connection: '' };
+    return { problem, expiresAtSeconds, at: 0, connection: '' };
 }
 
 describe('DashboardProviderNoticeComponent (4-2)', () => {
@@ -44,6 +47,7 @@ describe('DashboardProviderNoticeComponent (4-2)', () => {
     let checking: ReturnType<typeof signal<boolean>>;
     let check: jest.Mock;
     let retry: jest.Mock;
+    let hiddenEnds: ReturnType<typeof signal<ReadonlySet<string>>>;
     const electron = window as unknown as { electron?: unknown };
     let electronBefore: unknown;
 
@@ -68,7 +72,15 @@ describe('DashboardProviderNoticeComponent (4-2)', () => {
                 },
                 {
                     provide: DashboardProviderStatusService,
-                    useValue: { verdicts, checking, check, retry },
+                    useValue: {
+                        verdicts,
+                        checking,
+                        check,
+                        retry,
+                        hiddenEnds,
+                        hideEnd: (key: string) =>
+                            hiddenEnds.update((keys) => new Set(keys).add(key)),
+                    },
                 },
             ],
         });
@@ -83,6 +95,7 @@ describe('DashboardProviderNoticeComponent (4-2)', () => {
         checking = signal(false);
         check = jest.fn().mockResolvedValue(undefined);
         retry = jest.fn().mockResolvedValue(undefined);
+        hiddenEnds = signal(new Set());
         electronBefore = electron.electron;
         delete electron.electron;
     });
@@ -196,6 +209,145 @@ describe('DashboardProviderNoticeComponent (4-2)', () => {
         render();
 
         expect(check).not.toHaveBeenCalled();
+    });
+
+    describe('a subscription in its last week (C575 2 B)', () => {
+        // The real French texts, as the Comptes page's spec reads them.
+        const FR = JSON.parse(
+            readFileSync(
+                join(
+                    __dirname,
+                    '../../../../../../../apps/web/src/assets/i18n/fr.json'
+                ),
+                'utf8'
+            )
+        );
+        const NOW = Date.UTC(2026, 11, 19, 10);
+        /** Unix seconds, a December day at noon. */
+        const december = (day: number) => Date.UTC(2026, 11, day, 12) / 1000;
+        const read = (element: Element | null | undefined) =>
+            (element?.textContent ?? '').replace(/\s+/gu, ' ').trim();
+        const ends = () =>
+            Array.from(
+                host().querySelectorAll<HTMLElement>(
+                    '[data-test-id=dashboard-account-end]'
+                )
+            );
+        const said = () =>
+            ends().map((strip) => [
+                read(strip.querySelector('strong')),
+                read(strip.querySelector('span')),
+            ]);
+        const renderFrench = () => {
+            render();
+            const translate = TestBed.inject(TranslateService);
+            translate.setTranslation('fr', FR);
+            translate.use('fr');
+            fixture.detectChanges();
+        };
+
+        beforeEach(() => {
+            jest.spyOn(Date, 'now').mockReturnValue(NOW);
+        });
+        afterEach(() => jest.restoreAllMocks());
+
+        it('warns from 7 days before the end, with the date and the days left', () => {
+            // 7 days and 2 hours: the 8th day before the end, one too early.
+            verdicts.set(new Map([['a', verdict(null, december(26))]]));
+            renderFrench();
+            expect(ends()).toEqual([]);
+
+            verdicts.set(new Map([['a', verdict(null, december(22))]]));
+            fixture.detectChanges();
+            expect(said()).toEqual([
+                [
+                    'Ton abonnement se termine le 22 décembre',
+                    'Il te reste 4 jours. Pense à le renouveler auprès de ton fournisseur.',
+                ],
+            ]);
+            expect(strips()).toEqual([]);
+        });
+
+        it('speaks of every account, the nearest end first, each by its name', () => {
+            playlists.set([
+                xtream('a', 'Compte A'),
+                xtream('b', 'Compte B'),
+                xtream('c', 'Compte C'),
+                xtream('d', 'Compte D'),
+            ]);
+            verdicts.set(
+                new Map([
+                    ['a', verdict(null, december(25))],
+                    ['b', verdict(null, december(20) - 3 * 3600)],
+                    ['c', verdict('unavailable')],
+                    ['d', verdict(null)],
+                ])
+            );
+            renderFrench();
+
+            expect(said()).toEqual([
+                [
+                    'Ton abonnement se termine le 20 décembre · Compte B',
+                    'Il te reste 1 jour. Pense à le renouveler auprès de ton fournisseur.',
+                ],
+                [
+                    'Ton abonnement se termine le 25 décembre · Compte A',
+                    'Il te reste 7 jours. Pense à le renouveler auprès de ton fournisseur.',
+                ],
+            ]);
+            expect(strips()).toHaveLength(1);
+        });
+
+        it('« Masquer » puts it away until the next day', () => {
+            verdicts.set(new Map([['a', verdict(null, december(22))]]));
+            renderFrench();
+
+            ends()[0]
+                .querySelector<HTMLButtonElement>(
+                    '[data-test-id=dashboard-account-end-hide]'
+                )
+                ?.click();
+            fixture.detectChanges();
+            expect(ends()).toEqual([]);
+
+            // The app left open until tomorrow: counted again, said again.
+            jest.spyOn(Date, 'now').mockReturnValue(NOW + 86_400_000);
+            window.dispatchEvent(new Event('focus'));
+            fixture.detectChanges();
+            expect(said()[0]?.[1]).toContain('Il te reste 3 jours.');
+        });
+
+        it('reads the account again when the window is back in front, and only then', () => {
+            verdicts.set(new Map([['a', verdict(null, december(31))]]));
+            renderFrench();
+            window.dispatchEvent(new Event('focus'));
+            expect(check).not.toHaveBeenCalled();
+
+            verdicts.set(new Map([['a', verdict(null, december(22))]]));
+            window.dispatchEvent(new Event('focus'));
+            expect(check).toHaveBeenCalledTimes(1);
+            expect(check).toHaveBeenCalledWith(playlists());
+
+            // Renewed: the strip leaves.
+            verdicts.set(
+                new Map([['a', verdict(null, december(22) + 365 * 86_400)]])
+            );
+            fixture.detectChanges();
+            expect(ends()).toEqual([]);
+        });
+
+        it('says nothing of an end that came while the page stayed open', () => {
+            verdicts.set(new Map([['a', verdict(null, december(19))]]));
+            renderFrench();
+            expect(ends()).toHaveLength(1);
+
+            jest.spyOn(Date, 'now').mockReturnValue(NOW + 3 * 3_600_000);
+            window.dispatchEvent(new Event('focus'));
+            fixture.detectChanges();
+            expect(ends()).toEqual([]);
+            // The provider is asked: its answer says « expiré ».
+            expect(check).toHaveBeenCalledTimes(1);
+        });
     });
 
     it('reads that switch from the preload alone', () => {

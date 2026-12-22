@@ -198,8 +198,10 @@ test.describe("Aurora's loading screen", () => {
 
     // Under the screen Ctrl/Cmd+F opened the search and paused the loading
     // (since R3 it puts the cursor in the bar's search box, held as well),
-    // Ctrl/Cmd+R the history, Ctrl/Cmd+K its panel over it (+P, the
-    // switcher's, left with it in R3), and
+    // Ctrl/Cmd+R the history (its shortcut left the app since:
+    // 3R-ENLEVER-CTRL-R-F4), Ctrl/Cmd+K the command palette over it (it
+    // left the app since: 3R-PALETTE-CTRL-K-SUPPRIMER-F1; +P, the
+    // switcher's, left in R3), and
     // the help key its dialog (29 Nov 2026, seen in the app). Its buttons are
     // the way out; F5 still reloads (choice C195).
     test('@xtream @electron the shortcuts that act on the page stand still under the screen', async ({
@@ -226,9 +228,10 @@ test.describe("Aurora's loading screen", () => {
                 );
                 for (const key of [
                     'Control+f',
+                    // Bound to nothing — +R since its shortcut left, +K since
+                    // the palette left, +P since R3: still nothing under it.
                     'Control+r',
                     'Control+k',
-                    // Bound to nothing since R3: still nothing under it.
                     'Control+p',
                     '?',
                 ]) {

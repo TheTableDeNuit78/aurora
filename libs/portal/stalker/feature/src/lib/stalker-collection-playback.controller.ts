@@ -174,10 +174,10 @@ export class StalkerCollectionPlaybackController {
     }
 
     /**
-     * Mirrors an external player's position into the row while it owns
-     * this item. Persistence already has it; without this the row shown
-     * here (and the watched toggle's direction) would stay at what the
-     * one-time read returned before MPV/VLC played.
+     * Mirrors a position the main process reports (the TV) into the row
+     * while it owns this item. Persistence already has it; without this the
+     * row shown here (and the watched toggle's direction) would stay at what
+     * the one-time read returned before the film played there.
      */
     applyRuntimePosition(data: PlaybackPositionData): void {
         const owner = this.playbackOwner();

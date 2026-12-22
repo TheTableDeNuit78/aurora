@@ -252,7 +252,13 @@ test.describe('Settings', () => {
         ).toBe('start');
         // Its switch card keeps its own height beside a taller card (a switch
         // beside a key field stood about 125 to 230px tall): the card beside
-        // it gets a longer sentence, the switch card does not follow.
+        // it gets a longer sentence, the switch card does not follow. The key
+        // field comes once TMDB is on.
+        const tmdb = page.locator('[data-test-id="tmdb-enabled"] button');
+        await tmdb.click();
+        await expect(
+            page.locator('#tmdb [data-setting-id="tmdb-api-key"]')
+        ).toBeVisible();
         const { sizes, tops } = await page
             .locator('#tmdb .settings-card')
             .first()
@@ -277,6 +283,7 @@ test.describe('Settings', () => {
         expect(tops[1]).toBeCloseTo(tops[0], 0);
         expect(toggle).toBeLessThan(beside - 10);
         await shot('tmdb');
+        await tmdb.click();
 
         // A setting alone in its group takes the whole width.
         await openSettingsSection(page, 'general');
@@ -315,7 +322,9 @@ test.describe('Settings', () => {
             0
         );
         const titles = section.locator('.setting-item__meta h3');
-        await expect(titles).toHaveCount(2);
+        // The cover size, the titles under the covers, the order of the top
+        // bar's screens (4-20).
+        await expect(titles).toHaveCount(3);
         await expect(titles.first()).toHaveCSS('font-size', '15px');
         await expect(titles.first()).toHaveCSS('font-weight', '600');
         await expect(section.locator('.theme-palette__preview')).toHaveCount(0);
@@ -1067,25 +1076,25 @@ test.describe('Settings', () => {
         await expect(search).toHaveValue('');
     });
 
-    test('@settings @search @web Command palette opens a setting from anywhere', async ({
+    test('@settings @search @web the bar’s ⚙ and the page’s field open a setting from anywhere', async ({
         page,
     }) => {
-        // The shell registers Ctrl/Cmd+K once its lazy chunk has rendered.
-        await expect(
-            page.locator('a[href$="/workspace/settings"]')
-        ).toBeVisible();
+        // From another page: the bar's ⚙, then the page's own field — the
+        // command palette, its other door, left the app
+        // (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+        const gear = page.locator('a[href$="/workspace/settings"]');
+        await expect(gear).toBeVisible();
         await expect(page).not.toHaveURL(/\/workspace\/settings/);
-        await page.keyboard.press('Control+k');
+        await gear.click();
 
-        const palette = page.locator('.workspace-command-palette-overlay');
-        await expect(palette).toBeVisible();
-        // C181 a: « Ambient background fill » left the page, so the palette opens
-        // its neighbour in the same card instead.
-        await palette.locator('input[type="search"]').fill('unified controls');
-        await expect(palette).toContainText('Settings');
-        await palette
-            .locator('.palette-command', { hasText: /unified controls/i })
-            .first()
+        // C181 a: « Ambient background fill » left the page, so its neighbour
+        // in the same card is looked for instead.
+        const search = page.locator('[data-test-id="settings-page-search"]');
+        await search.fill('unified controls');
+        await page
+            .locator(
+                '[data-test-id="settings-search-result-web-player-shared-controls"]'
+            )
             .click();
 
         await expect(page).toHaveURL(/\/workspace\/settings\/playback$/);

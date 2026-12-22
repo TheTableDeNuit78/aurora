@@ -66,9 +66,6 @@ class MockXtreamStore {
     setSearchTerm = jest.fn((term: string) => {
         this.searchTerm.set(term);
     });
-    setSearchFilters = jest.fn((filters: SearchFilters) => {
-        this.searchFilters.set(filters);
-    });
     updateSearchFilter = jest.fn();
     resetSearchResults = jest.fn();
     clearSearchResults = jest.fn(() => {

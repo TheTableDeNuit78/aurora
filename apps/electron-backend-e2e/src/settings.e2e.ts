@@ -6,7 +6,6 @@ import {
     clickFirstGridListCard,
     closeElectronApp,
     createMutableTextServer,
-    enableRemoteControl,
     expect,
     goToDashboard,
     importM3uPlaylistFromNativeDialog,
@@ -30,7 +29,6 @@ import {
     defaultXtreamUsername,
 } from './electron-test-fixtures';
 import { fetchXtreamVodFixture } from './portal-mock-fixtures';
-import { reserveFreePort } from './support/free-port';
 
 const epgFixtureXml = `<?xml version="1.0" encoding="UTF-8"?>
 <tv>
@@ -43,6 +41,16 @@ const epgFixtureXml = `<?xml version="1.0" encoding="UTF-8"?>
   </programme>
 </tv>
 `;
+
+/**
+ * Once this resolves, what the page sent to the main process before it has
+ * been processed: both go through the same pipe, in order.
+ */
+async function roundTripToMain(page: Page): Promise<void> {
+    await page.evaluate(async () => {
+        await window.electron.dbGetAppPlaylists();
+    });
+}
 
 test.describe('Electron Settings', () => {
     // Aurora has no automatic updates (Hugo, 16 Nov 2026 at 23:35: « Et sup
@@ -82,6 +90,60 @@ test.describe('Electron Settings', () => {
         }
     });
 
+    // 3R-ELECTRON-FR-JSON-ADRESSE-RELATIVE-F1: the packaged `<base href="./">`
+    // followed every route, so French picked in Settings was asked for under
+    // …/workspace/settings/assets/i18n/ and the page stayed English; the
+    // templates' relative images broke the same way (pin-base-href.ts).
+    test('@settings @electron switches to French and keeps the app images after moving through the app', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        const downloadsTab = page.locator(
+            'nav.rail-scroller a.bar-tab[data-rail-key="downloads"]'
+        );
+
+        try {
+            await openSettings(page);
+            await expect(page).toHaveURL(/\/workspace\/settings\//);
+            await expect(downloadsTab).toContainText('Downloads');
+            await selectSettingsOption(page, 'select-language', 'fr');
+            await saveSettings(page);
+            await expect(downloadsTab).toContainText('Téléchargements');
+            // The base still names the renderer's directory, deep in a route.
+            expect(await page.evaluate(() => document.baseURI)).toMatch(
+                /\/dist\/apps\/web\/$/
+            );
+            const loaded = await page.evaluate(
+                (sources) =>
+                    Promise.all(
+                        sources.map(
+                            (src) =>
+                                new Promise<number>((resolve) => {
+                                    const image = new Image();
+                                    image.onload = () =>
+                                        resolve(image.naturalWidth);
+                                    image.onerror = () => resolve(-1);
+                                    image.src = src;
+                                })
+                        )
+                    ),
+                // IPTVnator's broken TV left with C531: the two error
+                // screens draw the warning triangle in the page.
+                [
+                    './assets/images/default-poster.png',
+                    './assets/icons/icon-64.png',
+                ]
+            );
+            expect(
+                loaded.every((width) => width > 0),
+                `${loaded}`
+            ).toBe(true);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     test('@settings @persistence @electron refuses a second instance so it cannot break settings storage', async ({
         dataDir,
     }) => {
@@ -110,42 +172,6 @@ test.describe('Electron Settings', () => {
         await closeElectronApp(relaunch);
     });
 
-    test('@settings @electron re-opens a window when a second launch arrives with none open', async ({
-        dataDir,
-    }) => {
-        // Only macOS keeps the process alive after its last window closes;
-        // elsewhere `window-all-closed` quits and the next launch is a plain
-        // cold start.
-        test.skip(
-            process.platform !== 'darwin',
-            'macOS-only windowless-process behaviour'
-        );
-        const runningApp = await launchElectronApp(dataDir);
-
-        try {
-            await runningApp.electronApp.evaluate(({ BrowserWindow }) => {
-                for (const window of BrowserWindow.getAllWindows()) {
-                    window.close();
-                }
-            });
-            await expect
-                .poll(() => runningApp.electronApp.windows().length)
-                .toBe(0);
-
-            const recreatedWindow =
-                runningApp.electronApp.waitForEvent('window');
-            const competing = await launchCompetingElectronInstance(dataDir);
-
-            expect(competing.timedOut).toBe(false);
-            expect(competing.exitCode).toBe(0);
-            // Without this the guard would quit the launch into nothing and
-            // leave the user staring at no window at all.
-            await expect((await recreatedWindow).locator('body')).toBeVisible();
-        } finally {
-            await closeElectronApp(runningApp);
-        }
-    });
-
     test('@settings @persistence @electron persists changed desktop settings across app restart', async ({
         dataDir,
     }) => {
@@ -153,10 +179,6 @@ test.describe('Electron Settings', () => {
             contentType: 'application/xml; charset=utf-8',
             resourcePath: '/settings-guide.xml',
         });
-        // A port free on this machine, never a fixed one: two runs at once
-        // (another hidden desktop, C530 B) both saved 8877, and the second
-        // app's remote-control server could not listen.
-        const remotePort = await reserveFreePort();
         const firstLaunch = await launchElectronApp(dataDir);
 
         try {
@@ -185,7 +207,6 @@ test.describe('Electron Settings', () => {
                 'select-stream-format',
                 'ts'
             );
-            await enableRemoteControl(firstLaunch.mainWindow, remotePort);
             await openSettingsSection(firstLaunch.mainWindow, 'epg');
             await firstLaunch.mainWindow
                 .getByRole('button', { name: 'Add EPG source' })
@@ -229,18 +250,17 @@ test.describe('Electron Settings', () => {
                     '[data-setting-id="show-external-playback-bar"]'
                 )
             ).toHaveCount(0);
-            await openSettingsSection(
-                secondLaunch.mainWindow,
-                'remote-control'
-            );
+            // 3R-TELECOMMANDE-SUPPRIMER-F5 (Hugo #1018: « La télécommande,
+            // supprime-la »): its settings page left with it.
             await expect(
-                secondLaunch.mainWindow.locator(
-                    'mat-slide-toggle[formcontrolname="remoteControl"] [role="switch"]'
+                secondLaunch.mainWindow.getByTestId(
+                    'settings-section-remote-control'
                 )
-            ).toBeChecked();
-            await expect(
-                secondLaunch.mainWindow.locator('#remoteControlPort')
-            ).toHaveValue(String(remotePort));
+            ).toHaveCount(0);
+            // The row of section tabs without it, to set beside an older one.
+            await secondLaunch.mainWindow.screenshot({
+                path: test.info().outputPath('reglages-sans-telecommande.png'),
+            });
             await openSettingsSection(secondLaunch.mainWindow, 'epg');
             await expect(
                 secondLaunch.mainWindow.locator('.epg-source-row input').first()
@@ -427,9 +447,7 @@ test.describe('Electron Settings', () => {
             ).toBeVisible();
             // Round-trip on the same renderer->main IPC pipe: once this
             // resolves, the earlier close-guard arming has been processed.
-            await app.mainWindow.evaluate(() =>
-                window.electron.getWindowState()
-            );
+            await roundTripToMain(app.mainWindow);
 
             const requestWindowClose = () =>
                 app.electronApp.evaluate(({ BrowserWindow }) => {
@@ -491,7 +509,7 @@ test.describe('Electron Settings', () => {
             await expect(
                 page.getByTestId('settings-unsaved-bar')
             ).toBeVisible();
-            await page.evaluate(() => window.electron.getWindowState());
+            await roundTripToMain(page);
 
             const stay = page.getByTestId('unsaved-dialog-stay');
             for (const choice of ['stay', 'save']) {
@@ -1029,10 +1047,6 @@ test.describe('Electron Settings', () => {
     test('@settings @persistence @electron launches maximized when the startup window mode says so', async ({
         dataDir,
     }) => {
-        test.skip(
-            process.platform === 'linux' && !!process.env['CI'],
-            'xvfb on Linux CI has no window manager, so maximize never takes effect'
-        );
         let app = await launchElectronApp(dataDir);
 
         try {
@@ -1094,14 +1108,10 @@ async function expectPageToFillScreen(page: Page): Promise<void> {
 }
 
 /**
- * True once no window is left on screen. Elsewhere the close really closes
- * (and the app may exit, so nothing can be evaluated in it any more); on
- * Windows Aurora hides the window next to the clock instead.
+ * True once no window is left on screen: a close hides Aurora's window next
+ * to the clock.
  */
 async function noVisibleWindow(app: LaunchedElectronApp): Promise<boolean> {
-    if (process.platform !== 'win32') {
-        return app.electronApp.windows().length === 0;
-    }
     return app.electronApp.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows().every(
             (window) => window.isDestroyed() || !window.isVisible()

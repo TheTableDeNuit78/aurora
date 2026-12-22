@@ -10,18 +10,14 @@ import {
 import { spawn, type ChildProcess } from 'child_process';
 import { createServer, Server } from 'http';
 import {
-    accessSync,
-    constants as fsConstants,
     existsSync,
     mkdtempSync,
-    readdirSync,
     readFileSync,
     rmSync,
-    statSync,
     writeFileSync,
 } from 'fs';
 import { tmpdir } from 'os';
-import { dirname, join, resolve } from 'path';
+import { join, resolve } from 'path';
 import {
     dataDirPrefix,
     reapOrphanedDataDirs,
@@ -40,7 +36,9 @@ import {
 import { findMainWindow } from './electron-main-window';
 import { workerMockPort } from './e2e-mock-ports';
 import { startElectronTraceWhenAsked } from './e2e-trace';
+import { electronContentTraceWhenAsked } from './performance/e2e-content-trace';
 import { openAddPlaylist, openBarTab } from './workspace-bar.helpers';
+import { navigateWithinWorkspace } from './workspace-route.e2e-support';
 
 export const workspaceRoot = resolve(__dirname, '../../..');
 export const electronMainPath = join(
@@ -75,6 +73,11 @@ export const e2eClipboardPreloadPath = join(
 );
 /** The main window's size on a screen too small for it (the loader requires it). */
 export const e2eWindowSizePath = join(__dirname, 'e2e-window-size.cjs');
+/** The content trace's main-process half (the loader requires it when asked). */
+export const e2eContentTraceMainPath = join(
+    __dirname,
+    'performance/e2e-content-trace.cjs'
+);
 
 /**
  * Aurora opens in French on a first start (choice C33 A, Hugo, 16 Nov 2026),
@@ -273,6 +276,7 @@ export function buildElectronLaunchArgs(
         e2eIntroWitnessPreloadPath,
         e2eClipboardPreloadPath,
         e2eWindowSizePath,
+        e2eContentTraceMainPath,
     ]) {
         if (!existsSync(required)) {
             throw new Error(
@@ -280,19 +284,7 @@ export function buildElectronLaunchArgs(
             );
         }
     }
-    const args = [
-        '-r',
-        e2eMainLoaderPath,
-        ...extraArgs,
-        entryPoint,
-        ...appArgs,
-    ];
-
-    if (process.platform === 'linux' && process.env['CI']) {
-        args.unshift('--no-sandbox', '--disable-gpu');
-    }
-
-    return args;
+    return ['-r', e2eMainLoaderPath, ...extraArgs, entryPoint, ...appArgs];
 }
 
 export async function launchElectronApp(
@@ -312,13 +304,20 @@ export async function launchElectronApp(
         options.entryPoint
     );
 
+    // The main process's content trace when asked (AURORA_E2E_CONTENT_TRACE):
+    // the loader starts it, given its file, before the app is ready.
+    const contentTrace = electronContentTraceWhenAsked();
     const electronApp = await electron.launch({
         args,
-        env: buildElectronLaunchEnvironment(dataDir, options),
+        env: {
+            ...buildElectronLaunchEnvironment(dataDir, options),
+            ...contentTrace?.launchEnvironment,
+        },
     });
     const electronProcess = captureElectronProcess(electronApp);
     // A trace of the launch when a red e2e is replayed (AURORA_E2E_TRACE).
     await startElectronTraceWhenAsked(electronApp);
+    contentTrace?.saveBeforeClose(electronApp);
     return prepareElectronApplication({
         application: electronApp,
         dispose: (application) =>
@@ -419,148 +418,6 @@ function selectElectronRuntimeEnvironment(
         }
     }
     return selected;
-}
-
-/**
- * Resolve the x64 unpacked Linux executable produced by electron-builder.
- * An explicit path wins so CI can point at an AppImage/Flatpak extraction
- * without relying on electron-builder's local output directory names.
- */
-export function resolvePackagedLinuxExecutable(
-    explicitPath = process.env['IPTVNATOR_E2E_PACKAGED_EXECUTABLE']
-): string | undefined {
-    if (explicitPath?.trim()) {
-        return resolve(explicitPath.trim());
-    }
-
-    const executablesRoot = join(workspaceRoot, 'dist', 'executables');
-    if (!existsSync(executablesRoot)) {
-        return undefined;
-    }
-
-    const unpackedDirectories = readdirSync(executablesRoot, {
-        withFileTypes: true,
-    })
-        .filter(
-            (entry) =>
-                entry.isDirectory() &&
-                entry.name.startsWith('linux') &&
-                entry.name.endsWith('-unpacked') &&
-                !entry.name.includes('arm')
-        )
-        .sort((left, right) => {
-            const leftPriority = left.name === 'linux-unpacked' ? 0 : 1;
-            const rightPriority = right.name === 'linux-unpacked' ? 0 : 1;
-            return (
-                leftPriority - rightPriority ||
-                left.name.localeCompare(right.name)
-            );
-        });
-
-    for (const directory of unpackedDirectories) {
-        for (const executableName of ['IPTVnator', 'iptvnator']) {
-            const candidate = join(
-                executablesRoot,
-                directory.name,
-                executableName
-            );
-            try {
-                accessSync(candidate, fsConstants.X_OK);
-                if (statSync(candidate).isFile()) {
-                    return candidate;
-                }
-            } catch {
-                // Keep looking for the next unpacked x64 layout.
-            }
-        }
-    }
-
-    return undefined;
-}
-
-export function getPackagedLinuxNativeDir(executablePath: string): string {
-    return join(
-        dirname(resolve(executablePath)),
-        'resources',
-        'app.asar.unpacked',
-        'electron-backend',
-        'native'
-    );
-}
-
-export function resolvePackagedElectronLaunchArgs(
-    getuid: (() => number) | undefined
-): string[] {
-    const args = ['--ignore-gpu-blocklist'];
-    if (typeof getuid === 'function' && getuid() === 0) {
-        args.push('--no-sandbox');
-    }
-    return args;
-}
-
-/**
- * Launch a real packaged Linux executable. Unlike the regular source E2E
- * launcher, this deliberately keeps Chromium's GPU path enabled and ignores
- * its GPU blocklist: the frame-copy smoke sets LIBGL_ALWAYS_SOFTWARE=1, and
- * CI's llvmpipe WebGL2 context must prove that the shared-memory frame reaches
- * the renderer canvas.
- */
-export async function launchPackagedElectronApp(
-    executablePath: string,
-    dataDir: string,
-    options: LaunchElectronAppOptions = {}
-): Promise<LaunchedElectronApp> {
-    if (process.platform !== 'linux') {
-        throw new Error(
-            'The packaged embedded-MPV launcher is available on Linux only.'
-        );
-    }
-
-    const resolvedExecutablePath = resolve(executablePath);
-    try {
-        accessSync(resolvedExecutablePath, fsConstants.X_OK);
-        if (!statSync(resolvedExecutablePath).isFile()) {
-            throw new Error('not a regular file');
-        }
-    } catch (error) {
-        throw new Error(
-            `Packaged Linux executable is not a regular executable file at ${resolvedExecutablePath}: ${
-                error instanceof Error ? error.message : String(error)
-            }`
-        );
-    }
-
-    const electronApp = await electron.launch({
-        executablePath: resolvedExecutablePath,
-        args: resolvePackagedElectronLaunchArgs(process.getuid),
-        env: {
-            ...process.env,
-            IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS:
-                process.env['IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS'] ?? '1',
-            ...options.env,
-            ELECTRON_IS_DEV: '0',
-            IPTVNATOR_E2E_DATA_DIR: dataDir,
-            NODE_ENV: 'test',
-        },
-    });
-    const electronProcess = captureElectronProcess(electronApp);
-    return prepareElectronApplication({
-        application: electronApp,
-        dispose: (application) =>
-            closeElectronApplicationAndConfirmExit(application, {
-                closeTimeoutMs: electronAppCloseTimeoutMs,
-                exitTimeoutMs: electronAppKillWaitMs,
-            }),
-        prepare: async (application) => {
-            attachElectronProcessDiagnostics(electronProcess);
-            const mainWindow = await findMainWindow(application);
-            await waitForAppReady(mainWindow);
-            return {
-                electronApp: application,
-                mainWindow,
-            };
-        },
-    });
 }
 
 function attachElectronProcessDiagnostics(childProcess: ChildProcess): void {
@@ -1079,8 +936,7 @@ export async function addStalkerPortal(
         portalUrl = `${stalkerMockServer}/portal.php`,
     } = options;
 
-    await openAddPlaylistDialog(page);
-    const dialog = await getActiveDialog(page);
+    const dialog = await openAddPlaylistDialogWithStalker(page);
     await clickDialogCategoryOption(
         dialog,
         /stalker(\s+portal)?/i,
@@ -1097,6 +953,66 @@ export async function addStalkerPortal(
     await expect(addButton).toBeEnabled({ timeout: 10000 });
     await untilNewAccountOpens(page, () => addButton.click());
     await dialog.waitFor({ state: 'detached' });
+}
+
+/**
+ * « Stalker portals » (C546 D, 3R-STALKER-REGLAGE-D-F1 — Hugo, 14 Dec 2026:
+ * « Est-ce qu'il n'y a pas moyen juste de le désactiver? […] dans un
+ * paramètre ou quoi, je vais le réactiver »): off by default in Settings →
+ * General, it hides Stalker where an account is added until it is switched
+ * on or a portal is already there. Settings → General by the app's router,
+ * the switch on and saved, then back to the page the test was on.
+ */
+export async function showStalkerPortals(page: Page): Promise<void> {
+    const url = new URL(page.url());
+    const at = url.pathname.lastIndexOf('/workspace');
+    const back = at >= 0 ? url.pathname.slice(at) : null;
+    const settings = '/workspace/settings/general';
+    const toggle = page.locator(
+        '[data-test-id="show-stalker-portals-toggle"] [role="switch"]'
+    );
+    // Right after a launch, the router's first navigation (and its redirect)
+    // can land after this one: tried again until Settings is there.
+    for (let attempt = 1; ; attempt++) {
+        await navigateWithinWorkspace(page, settings);
+        try {
+            await toggle.waitFor({ state: 'visible', timeout: 5_000 });
+            break;
+        } catch (error) {
+            if (attempt === 3) throw error;
+        }
+    }
+    // Already on: nothing to save (the save bar only comes with a change).
+    if (!(await toggle.isChecked())) {
+        await setSwitch(toggle, true);
+        await saveSettings(page);
+    }
+    if (back && back !== settings) {
+        await navigateWithinWorkspace(page, back);
+    }
+}
+
+/**
+ * The add dialog with its « Stalker portal » method. Without it — the
+ * setting off and no portal yet — the dialog is closed, the setting switched
+ * on (`showStalkerPortals`), and the dialog opened again.
+ */
+async function openAddPlaylistDialogWithStalker(page: Page): Promise<Locator> {
+    await openAddPlaylistDialog(page);
+    let dialog = await getActiveDialog(page);
+    // The pills come with the dialog: the first one drawn means all are.
+    await expect(dialog.getByRole('radio').first()).toBeVisible();
+    const stalker = () =>
+        dialog.getByRole('radio', { name: /stalker(\s+portal)?/i });
+    if ((await stalker().count()) === 0) {
+        await page.keyboard.press('Escape');
+        await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+        await showStalkerPortals(page);
+        await openAddPlaylistDialog(page);
+        dialog = await getActiveDialog(page);
+    }
+    await expect(stalker()).toBeVisible();
+    return dialog;
 }
 
 /**
@@ -1137,21 +1053,6 @@ export async function setSwitch(
         await toggle.click();
     }
     await expect(toggle).toBeChecked({ checked });
-}
-
-export async function enableRemoteControl(
-    page: Page,
-    port: number
-): Promise<void> {
-    await openSettingsSection(page, 'remote-control');
-
-    const remoteControlSwitch = page.locator(
-        'mat-slide-toggle[formcontrolname="remoteControl"] [role="switch"]'
-    );
-
-    await remoteControlSwitch.scrollIntoViewIfNeeded();
-    await setSwitch(remoteControlSwitch, true);
-    await page.locator('#remoteControlPort').fill(String(port));
 }
 
 export async function saveSettings(page: Page): Promise<void> {
@@ -1470,11 +1371,13 @@ export async function openGlobalFavorites(page: Page): Promise<void> {
     await page.waitForURL(/\/workspace\/global-favorites(?:\?.*)?$/);
 }
 
+/**
+ * « Recently viewed », the bar's « History » tab (`workspace-bar-tabs.ts`,
+ * `/workspace/global-recent`), since the command palette and its « Open
+ * recently viewed » leave the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1, P2).
+ */
 export async function openGlobalRecent(page: Page): Promise<void> {
-    const dialog = await openCommandPalette(page);
-
-    await dialog.locator('input[type="search"]').fill('recent');
-    await dialog.getByRole('button', { name: /Open recently viewed/i }).click();
+    await openBarTab(page, 'Recently viewed');
     await page.waitForURL(/\/workspace\/global-recent(?:\?.*)?$/);
 }
 
@@ -1588,6 +1491,20 @@ async function clickButtonToggleOption(
         .toBe(true);
 }
 
+/**
+ * The channels of « Toutes les chaînes » of an M3U playlist: tiles while
+ * nothing plays, then the list's rows beside the player
+ * (3R-ECRANS-IPTVNATOR-M3U-STALKER-F5, 19 Dec 2026); never both at once.
+ */
+export function m3uChannels(page: Page): Locator {
+    return page
+        .getByTestId('channel-item')
+        .or(page.locator('app-m3u-live-tiles mat-card.grid-card--tile'));
+}
+
+/** The star inside a channel, a row's or a tile's. */
+export const CHANNEL_STAR = '.favorite-button, [data-test-id="grid-card-fav"]';
+
 export function channelItemByTitle(page: Page, title: string): Locator {
     const pattern = flexibleTextPattern(title);
     const row = page.getByTestId('channel-item').filter({
@@ -1600,7 +1517,7 @@ export function channelItemByTitle(page: Page, title: string): Locator {
     // click plays the channel in the « Chaînes » list.
     const tile = page
         .locator(
-            'app-live-stream-layout mat-card.grid-card--tile, app-unified-favorites-families mat-card.grid-card--tile'
+            'app-live-stream-layout mat-card.grid-card--tile, app-m3u-live-tiles mat-card.grid-card--tile, app-unified-favorites-families mat-card.grid-card--tile'
         )
         .and(page.getByTitle(pattern));
     // The history's « Tout » draws its channels as the old app's rows (T16);
@@ -1894,13 +1811,6 @@ export async function getVisibleSourceTitles(page: Page): Promise<string[]> {
                 })
                 .filter((title) => title.length > 0)
         );
-}
-
-export async function selectSourceTypeFilter(
-    page: Page,
-    typeLabel: 'All' | 'M3U' | 'Xtream' | 'Stalker'
-): Promise<void> {
-    await selectSourcesTypeFilterOption(page, typeLabel);
 }
 
 export async function selectSourceSort(
@@ -2221,7 +2131,7 @@ interface RefreshInPlaceWatch {
  * « Refresh » since R5 (C216 a, Hugo, 29 Nov 2026): an account whose catalog
  * is fully imported is updated in place — no confirmation, no route change,
  * no loading screen, nothing emptied. `refresh` is the click (a source's row
- * or poster, or the palette from inside the account); the whole update is
+ * or poster, or the open section's toolbar); the whole update is
  * watched, so a dialog or a loading screen shown in between — the
  * destructive re-import, kept for a type unticked or never imported and a
  * restore waiting for its catalog — fails here, even once it has gone.
@@ -2240,13 +2150,9 @@ export async function expectRefreshInPlace(
     await page.evaluate(() => {
         const seen = { dialog: false, loading: false };
         const look = () => {
-            // The command palette is a dialog too: only another one counts.
-            if (
-                [...document.querySelectorAll('mat-dialog-container')].some(
-                    (dialog) =>
-                        !dialog.querySelector('app-workspace-command-palette')
-                )
-            )
+            // No refresh goes through a dialog since the command palette
+            // left (3R-PALETTE-CTRL-K-SUPPRIMER-F1): any dialog counts.
+            if (document.querySelector('mat-dialog-container'))
                 seen.dialog = true;
             if (
                 document.querySelector(
@@ -2302,7 +2208,7 @@ export async function waitForSourceRowIdle(
 
 export async function waitForM3uCatalog(page: Page): Promise<void> {
     await page.waitForURL(/\/workspace\/playlists\/.+\/all$/);
-    await expect(page.getByTestId('channel-item').first()).toBeVisible({
+    await expect(m3uChannels(page).first()).toBeVisible({
         timeout: 20000,
     });
 }
@@ -2535,27 +2441,6 @@ export async function expectNoWorkspaceSearchScope(page: Page): Promise<void> {
     await expect(page.getByTestId('workspace-search-scope-clear')).toHaveCount(
         0
     );
-}
-
-/** The chip IPTVnator wrote in the bar's field, before C61 1 B. */
-export async function expectWorkspaceSearchScope(
-    page: Page,
-    expected: RegExp | string
-): Promise<void> {
-    await expect(
-        page.locator(
-            'app-workspace-shell-header .search-chip--scope .search-chip__label'
-        )
-    ).toHaveText(expected);
-}
-
-export async function expectWorkspaceSearchStatus(
-    page: Page,
-    expected: RegExp | string
-): Promise<void> {
-    await expect(
-        page.locator('app-workspace-shell-header .search-chip--status')
-    ).toHaveText(expected);
 }
 
 /** The degraded-search hint chip must be absent (e.g. complete local search). */
@@ -2834,18 +2719,6 @@ function expectLocalVod(request: APIRequestContext): Promise<void> {
     }));
 }
 
-async function openCommandPalette(page: Page): Promise<Locator> {
-    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
-    await page.locator('body').focus();
-    await page.keyboard.press(`${modifier}+K`);
-    const dialog = page.locator(
-        'mat-dialog-container app-workspace-command-palette'
-    );
-
-    await expect(dialog).toBeVisible();
-    return dialog;
-}
-
 async function confirmDialog(page: Page, buttonLabel: string): Promise<void> {
     const dialog = page.locator('mat-dialog-container');
 
@@ -2854,23 +2727,6 @@ async function confirmDialog(page: Page, buttonLabel: string): Promise<void> {
         .getByRole('button', { name: buttonLabel, exact: true })
         .click();
     await page.waitForSelector('mat-dialog-container', { state: 'detached' });
-}
-
-async function selectSourcesTypeFilterOption(
-    page: Page,
-    label: string
-): Promise<void> {
-    const option = page
-        .locator('app-workspace-sources-filters-panel .option-row')
-        .filter({
-            has: page.locator('.option-label', {
-                hasText: flexibleTextPattern(label),
-            }),
-        })
-        .first();
-
-    await expect(option).toBeVisible();
-    await option.click();
 }
 
 async function listenOnRandomPort(server: Server): Promise<void> {
