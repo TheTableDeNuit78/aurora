@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/request-failure-toast.ts b/apps/web/src/app/services/request-failure-toast.ts
+index 85e8ff271..a69ba20d6 100644
+--- a/apps/web/src/app/services/request-failure-toast.ts
++++ b/apps/web/src/app/services/request-failure-toast.ts
+@@ -20,7 +20,7 @@ type Toasts = Pick<LazySnackBar, 'open'>;
+ 
+ /** A portal that did not answer in time: axios's, the system's, the PC's. */
+ const PORTAL_TIMEOUT =
+-    /\btimeout of \d+ms exceeded\b|\b(?:ETIMEDOUT|ECONNABORTED)\b/;
++    /\btimeout of \d+ms exceeded\b|\b(?:ETIMEDOUT)\b/;
+ 
+ /**
+  * 3R-BANDEAU-STALKER-DELAI-F4 (cédée à la 5, 10 Dec 2026 at 20:01): a portal

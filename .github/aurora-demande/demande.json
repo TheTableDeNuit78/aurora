@@ -1,219 +1,424 @@
 {
- "source": "922bd89fda2c716eb204ca7d7893f0011d5323d7",
+ "source": "f98d3c6d055641b4f65f335569be65d2cb5ae581",
  "lots": [
-  "73c673028c..922bd89fda"
+  "608838caaf..f98d3c6d05"
  ],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur-tmdb.e2e.ts",
+   "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/downloads-speed-test.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+   "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/epg-xz.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-pc-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/playback-diagnostic-layout.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
+   "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-script-perdu.e2e.ts",
+   "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/renderer-reload.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "v1-aurora-live-account-in-use",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
-   "sorte": "electron",
+   "id": "v1-aurora-telephone-acteur-tmdb",
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur-tmdb.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-downloads-speed-test",
-   "e2e": "apps/electron-backend-e2e/src/downloads-speed-test.e2e.ts",
-   "sorte": "electron",
+   "id": "v1-aurora-telephone-categories-gerer",
+   "e2e": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-epg-xz",
-   "e2e": "apps/electron-backend-e2e/src/epg-xz.e2e.ts",
-   "sorte": "electron",
+   "id": "v1-aurora-telephone-pc-injoignable",
+   "e2e": "apps/web-e2e/src/aurora-telephone-pc-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-playback-diagnostic-layout",
-   "e2e": "apps/electron-backend-e2e/src/playback-diagnostic-layout.e2e.ts",
-   "sorte": "electron",
+   "id": "v1-aurora-telephone-portail-indisponible",
+   "e2e": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-playlist-auto-refresh",
-   "e2e": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
-   "sorte": "electron",
+   "id": "v1-aurora-telephone-script-perdu",
+   "e2e": "apps/web-e2e/src/aurora-telephone-script-perdu.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-renderer-reload",
-   "e2e": "apps/electron-backend-e2e/src/renderer-reload.e2e.ts",
-   "sorte": "electron",
+   "id": "v1-aurora-telephone-stalker-injoignable",
+   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "p1-102",
-   "e2e": "apps/electron-backend-e2e/src/downloads-speed-test.e2e.ts",
-   "sorte": "electron",
+   "id": "v1-aurora-telephone-xtream-injoignable",
+   "e2e": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "downloads-speed-test, avant tout téléchargement : « rien à tester » devient une panne",
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "p1-0",
+   "e2e": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "xtream-injoignable — la connexion refusée n’est plus dite en mots simples",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/downloads-speed-test.e2e.ts",
-    "de": 57,
-    "a": 63
+    "fichier": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+    "de": 150,
+    "a": 207
    }
   },
   {
-   "id": "p1-103",
-   "e2e": "apps/electron-backend-e2e/src/downloads-speed-test.e2e.ts",
-   "sorte": "electron",
+   "id": "p1-1",
+   "e2e": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "downloads-speed-test, le vrai film : son adresse trouvée ne se lit pas",
+   "nom": "xtream-injoignable — le nom introuvable n’est plus dit en mots simples",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/downloads-speed-test.e2e.ts",
-    "de": 83,
-    "a": 99
+    "fichier": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+    "de": 150,
+    "a": 207
    }
   },
   {
-   "id": "p1-104",
-   "e2e": "apps/electron-backend-e2e/src/playback-diagnostic-layout.e2e.ts",
-   "sorte": "electron",
+   "id": "p1-2",
+   "e2e": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "playback-diagnostic-layout, le panneau n'est plus centré dans le lecteur",
+   "nom": "xtream-injoignable — le délai dépassé n’est plus dit en mots simples",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/playback-diagnostic-layout.e2e.ts",
-    "de": 281,
-    "a": 347
+    "fichier": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+    "de": 150,
+    "a": 207
    }
   },
   {
-   "id": "p1-105",
-   "e2e": "apps/electron-backend-e2e/src/renderer-reload.e2e.ts",
-   "sorte": "electron",
+   "id": "p1-3",
+   "e2e": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "renderer-reload, le processus principal recharge : la page d'erreur reste",
+   "nom": "xtream-injoignable — le fournisseur sauté par la garde n’est plus dit en mots simples",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/renderer-reload.e2e.ts",
-    "de": 35,
-    "a": 54
+    "fichier": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+    "de": 150,
+    "a": 207
    }
   },
   {
-   "id": "p1-106",
-   "e2e": "apps/electron-backend-e2e/src/epg-xz.e2e.ts",
-   "sorte": "electron",
+   "id": "p1-4",
+   "e2e": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "epg-xz, le choix du fichier ne propose plus les .xz",
+   "nom": "xtream-injoignable — l’erreur 503 du fournisseur reste muette",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/epg-xz.e2e.ts",
-    "de": 40,
+    "fichier": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+    "de": 218,
+    "a": 251
+   }
+  },
+  {
+   "id": "p1-5",
+   "e2e": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "xtream-injoignable — le refus d’enregistrement n’est plus lu dans sa réponse",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+    "de": 251,
+    "a": 272
+   }
+  },
+  {
+   "id": "p1-6",
+   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker-injoignable — la connexion refusée n’est plus dite en mots simples",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+    "de": 120,
+    "a": 199
+   }
+  },
+  {
+   "id": "p1-7",
+   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker-injoignable — le portail sauté par la garde n’est plus dit en mots simples",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+    "de": 120,
+    "a": 199
+   }
+  },
+  {
+   "id": "p1-8",
+   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker-injoignable — le nom introuvable n’est plus dit en mots simples",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+    "de": 120,
+    "a": 199
+   }
+  },
+  {
+   "id": "p1-9",
+   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker-injoignable — le dernier cas : le refus d’enregistrement n’est plus lu dans sa réponse",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+    "de": 120,
+    "a": 199
+   }
+  },
+  {
+   "id": "p1-10",
+   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker-injoignable — le PC muet à une requête n’est plus reconnu",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+    "de": 199,
+    "a": 266
+   }
+  },
+  {
+   "id": "p1-11",
+   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker-injoignable — le PC muet à l’enregistrement n’est plus reconnu",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+    "de": 199,
+    "a": 266
+   }
+  },
+  {
+   "id": "p1-12",
+   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker-injoignable — le PC revenu, le bandeau reste",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+    "de": 266,
+    "a": 311
+   }
+  },
+  {
+   "id": "p1-13",
+   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker-injoignable — le bandeau mord de 12 px sur la barre d’onglets",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+    "de": 311,
+    "a": 363
+   }
+  },
+  {
+   "id": "p1-14",
+   "e2e": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "portail-indisponible — Direct ne lit plus les chaînes gardées",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
+    "de": 200,
+    "a": 231
+   }
+  },
+  {
+   "id": "p1-15",
+   "e2e": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "portail-indisponible — Films cherche ses catégories sous « movies » (le défaut d’avant)",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
+    "de": 231,
+    "a": 271
+   }
+  },
+  {
+   "id": "p1-16",
+   "e2e": "apps/web-e2e/src/aurora-telephone-script-perdu.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "script-perdu — « Réessayer » ouvre l’accueil au lieu de la même page",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-script-perdu.e2e.ts",
+    "de": 87,
+    "a": 100
+   }
+  },
+  {
+   "id": "p1-17",
+   "e2e": "apps/web-e2e/src/aurora-telephone-script-perdu.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "script-perdu — « Réessayer » de 36 px au lieu de 44",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-script-perdu.e2e.ts",
+    "de": 100,
+    "a": 145
+   }
+  },
+  {
+   "id": "p1-18",
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur-tmdb.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "acteur-tmdb — le serveur dit 403 hors de sa liste, au lieu de 404",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-acteur-tmdb.e2e.ts",
+    "de": 58,
     "a": 77
    }
   },
   {
-   "id": "p1-107",
-   "e2e": "apps/electron-backend-e2e/src/epg-xz.e2e.ts",
-   "sorte": "electron",
+   "id": "p1-19",
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur-tmdb.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "epg-xz, par HTTP, un .xz envoyé en gzip n'est ouvert qu'une fois (le guide du fichier local le cacherait)",
+   "nom": "acteur-tmdb — le téléphone ne suit plus le TMDB du PC",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/epg-xz.e2e.ts",
+    "fichier": "apps/web-e2e/src/aurora-telephone-acteur-tmdb.e2e.ts",
     "de": 77,
-    "a": 100
+    "a": 144
    }
   },
   {
-   "id": "p1-108",
-   "e2e": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
-   "sorte": "electron",
+   "id": "p1-20",
+   "e2e": "apps/web-e2e/src/aurora-telephone-pc-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "playlist-auto-refresh, actualiser à la main : le User-Agent n'est plus envoyé",
+   "nom": "pc-injoignable — une fiche ouverte : le PC sans réponse n’est plus reconnu",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
-    "de": 94,
-    "a": 103
+    "fichier": "apps/web-e2e/src/aurora-telephone-pc-injoignable.e2e.ts",
+    "de": 124,
+    "a": 207
    }
   },
   {
-   "id": "p1-109",
-   "e2e": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
-   "sorte": "electron",
+   "id": "p1-21",
+   "e2e": "apps/web-e2e/src/aurora-telephone-pc-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "playlist-auto-refresh, au démarrage : le User-Agent n'est plus envoyé",
+   "nom": "pc-injoignable — le code de la fiche perdu : le bandeau dit le fournisseur",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
-    "de": 135,
-    "a": 150
+    "fichier": "apps/web-e2e/src/aurora-telephone-pc-injoignable.e2e.ts",
+    "de": 207,
+    "a": 231
    }
   },
   {
-   "id": "p1-110",
-   "e2e": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
-   "sorte": "electron",
+   "id": "p1-22",
+   "e2e": "apps/web-e2e/src/aurora-telephone-pc-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "playlist-auto-refresh, au démarrage : une liste sans User-Agent n'est plus actualisée",
+   "nom": "pc-injoignable — le PC quitté : la fiche dit le fournisseur",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
-    "de": 161,
-    "a": 173
+    "fichier": "apps/web-e2e/src/aurora-telephone-pc-injoignable.e2e.ts",
+    "de": 317,
+    "a": 328
    }
   },
   {
-   "id": "p1-111",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
-   "sorte": "electron",
+   "id": "p1-23",
+   "e2e": "apps/web-e2e/src/aurora-telephone-pc-injoignable.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "aurora-live-account-in-use, un refus sans code (Chromium) n'est plus lu : le mot ne vient jamais",
+   "nom": "pc-injoignable — l’avis du haut dit « Serveur indisponible »",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
-    "de": 73,
-    "a": 100
+    "fichier": "apps/web-e2e/src/aurora-telephone-pc-injoignable.e2e.ts",
+    "de": 328,
+    "a": 354
    }
   },
   {
-   "id": "p1-112",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
-   "sorte": "electron",
+   "id": "p1-24",
+   "e2e": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "aurora-live-account-in-use, une version refusée avant compte pour une de nos places : le mot ne vient plus",
+   "nom": "categories-gerer — le PC absent : l’échec n’est plus une alerte",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
-    "de": 73,
-    "a": 100
+    "fichier": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+    "de": 238,
+    "a": 272
+   }
+  },
+  {
+   "id": "p1-25",
+   "e2e": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "categories-gerer — le téléphone ne suit plus seul",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+    "de": 272,
+    "a": 309
+   }
+  },
+  {
+   "id": "p1-26",
+   "e2e": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "categories-gerer — la demande cache ce qu’elle devait montrer",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+    "de": 309,
+    "a": 374
    }
   }
  ]

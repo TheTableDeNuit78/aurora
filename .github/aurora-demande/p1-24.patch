@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html
+index 14cbe1ab2..c9a66311e 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html
+@@ -207,7 +207,7 @@
+             @if (saveFailureKey(); as key) {
+                 <!-- Above « Save », until the next try: a snack-bar sat on
+                      it on a phone. -->
+-                <p class="category-save-failure" role="alert">
++                <p class="category-save-failure" role="status">
+                     {{ key | translate }}
+                 </p>
+             }

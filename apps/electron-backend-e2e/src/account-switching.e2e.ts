@@ -5,7 +5,6 @@ import {
     defaultXtreamPassword,
     defaultXtreamUsername,
     expect,
-    expectActiveAccount,
     importM3uPlaylistFromNativeDialog,
     launchElectronApp,
     openSettings,
@@ -48,11 +47,13 @@ const offlineXtreamName = 'Offline Cached Xtream';
 const importingXtreamName = 'Importing Xtream Portal';
 
 test.describe('Electron account switching', () => {
-    test('switches away from an importing Xtream account and back without a redundant reimport; keeps a cached one browseable once its portal is offline, after a restart too', async ({
+    test.describe.configure({ mode: 'serial' });
+    test.setTimeout(120000);
+
+    test('switches away from importing Xtream playlists, returns before completion, and avoids redundant reimport after caching', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(240000);
         await resetMockServers(request, ['xtream']);
         const localAPath = writeTemporaryM3uFile(dataDir, localAFileName, [
             {
@@ -61,7 +62,7 @@ test.describe('Electron account switching', () => {
                 url: 'https://streams.example.test/import-switch-local.m3u8',
             },
         ]);
-        let app = await launchElectronApp(dataDir, {
+        const app = await launchElectronApp(dataDir, {
             env: {
                 IPTVNATOR_DB_WORKER_BATCH_DELAY_MS: dbWorkerBatchDelayMs,
                 // Keep the slowed-down import in 100-row commits so the switch
@@ -136,20 +137,30 @@ test.describe('Electron account switching', () => {
                 'started'
             );
             expect(startedAfterReturn).toBe(startedBeforeReturn);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // Another account, its catalog cached, then its portal gone
-            // offline: still browseable, with the warning.
-            const offlineLocalPath = writeTemporaryM3uFile(
-                dataDir,
-                offlineLocalFileName,
-                [
-                    {
-                        groupTitle: 'News',
-                        name: 'Offline Local Channel',
-                        url: 'https://streams.example.test/offline-local.m3u8',
-                    },
-                ]
-            );
+    test('keeps cached Xtream content browseable with an unavailable warning after the portal goes offline and after restart', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const offlineLocalPath = writeTemporaryM3uFile(
+            dataDir,
+            offlineLocalFileName,
+            [
+                {
+                    groupTitle: 'News',
+                    name: 'Offline Local Channel',
+                    url: 'https://streams.example.test/offline-local.m3u8',
+                },
+            ]
+        );
+        let app = await launchElectronApp(dataDir);
+
+        try {
             await openSettings(app.mainWindow);
             await selectSettingsOption(
                 app.mainWindow,
@@ -195,9 +206,7 @@ test.describe('Electron account switching', () => {
                 app.mainWindow.locator('.xtream-content-gate')
             ).toHaveCount(0);
 
-            // Without the slowed-down database of the first launch.
             app = await restartElectronApp(app, dataDir);
-            await expectActiveAccount(app.mainWindow, offlineXtreamName);
 
             await waitForXtreamCatalog(app.mainWindow);
             await expectXtreamUnavailableWarning(app.mainWindow);

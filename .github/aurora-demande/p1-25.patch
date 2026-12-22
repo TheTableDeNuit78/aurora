@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
+index 7729ba418..f4c542cfe 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
+@@ -78,7 +78,7 @@ export function followPcCatalogs(
+                 running = false;
+             });
+     };
+-    const timer = view.setInterval(run, everyMs);
++    const timer = view.setInterval(run, everyMs * 100);
+     view.addEventListener('focus', run);
+     view.addEventListener('online', run);
+     view.document.addEventListener('visibilitychange', run);

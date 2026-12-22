@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/request-failure-toast.ts b/apps/web/src/app/services/request-failure-toast.ts
+index 85e8ff271..e2f2e4766 100644
+--- a/apps/web/src/app/services/request-failure-toast.ts
++++ b/apps/web/src/app/services/request-failure-toast.ts
+@@ -89,7 +89,7 @@ export function isProviderNotAnswering(failure: unknown): boolean {
+  * own words (`PROVIDER_HTTP_ERROR_MESSAGE`).
+  */
+ export function isProviderAnswerError(failure: unknown): boolean {
+-    return isProviderHttpErrorMessage(
++    return !failure && isProviderHttpErrorMessage(
+         (failure as { message?: unknown } | null)?.message
+     );
+ }

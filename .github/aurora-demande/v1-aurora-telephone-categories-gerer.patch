@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-categories.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-categories.ts
+index 25c7a1fbb..2801c7a53 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-categories.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-categories.ts
+@@ -95,7 +95,7 @@ export async function sendPcCategoryChange(
+                 id,
+                 account,
+                 type,
+-                hide: [...change.hide],
++                hide: [...change.show],
+                 show: [...change.show],
+                 ...(change.shownByHand
+                     ? { shownByHand: [...change.shownByHand] }

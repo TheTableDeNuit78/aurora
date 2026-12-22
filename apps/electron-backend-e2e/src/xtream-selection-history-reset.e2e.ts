@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -52,45 +51,164 @@ async function faultRecoveryReset(
     );
 }
 
-/** The account's two chosen catalogs, live and movies, are imported. */
-async function waitForBothCatalogs(page: Page, title: string): Promise<void> {
-    await expect
-        .poll(() =>
-            page.evaluate(async (title) => {
-                const row = (await window.electron.dbGetAppPlaylists()).find(
-                    (row) => row.title === title
-                );
-                if (!row) return false;
-                return (
-                    await Promise.all(
-                        ['live', 'movie'].map((type) =>
-                            window.electron.dbGetAppState(
-                                `xtream-import-status:${row._id}:${type}`
-                            )
-                        )
-                    )
-                ).every((status) => status === 'completed');
-            }, title)
-        )
-        .toBe(true);
-}
-
-test('ordinary selective refresh retry preserves history and progress changed after failure; explicit backup retry resets a journal left by an interrupted cache recovery', async ({
+test('explicit backup retry resets a journal left by an interrupted cache recovery', async ({
     dataDir,
 }) => {
-    test.setTimeout(180000);
+    let app = await launchElectronApp(dataDir);
+    let page = app.mainWindow;
+    const title = 'Explicit backup journal reset';
+    try {
+        await addXtreamPortal(page, {
+            name: title,
+            contentTypes: ['live', 'movie'],
+        });
+        await expect
+            .poll(() =>
+                page.evaluate(async (title) => {
+                    const row = (
+                        await window.electron.dbGetAppPlaylists()
+                    ).find((row) => row.title === title);
+                    if (!row) return false;
+                    return (
+                        await Promise.all(
+                            ['live', 'movie'].map((type) =>
+                                window.electron.dbGetAppState(
+                                    `xtream-import-status:${row._id}:${type}`
+                                )
+                            )
+                        )
+                    ).every((status) => status === 'completed');
+                }, title)
+            )
+            .toBe(true);
+        const seeded = await page.evaluate(async (title) => {
+            const source = (await window.electron.dbGetAppPlaylists()).find(
+                (row) => row.title === title
+            )!;
+            const [movie] = await window.electron.dbGetContent(
+                source._id,
+                'movie'
+            );
+            const [live] = await window.electron.dbGetContent(
+                source._id,
+                'live'
+            );
+            if (!movie || !live) throw new Error('Fixture needs both catalogs');
+            const key = `xtream-history-recovery:${source._id}`;
+            await window.electron.dbAddRecentItem(live.id, source._id);
+            await window.electron.dbSetAppState(
+                key,
+                JSON.stringify({
+                    version: 1,
+                    contentTypes: ['live', 'movie', 'series'],
+                    recentlyViewed: [
+                        {
+                            contentType: 'live',
+                            xtreamId: live.xtream_id,
+                            viewedAt: '2026-01-01',
+                        },
+                    ],
+                })
+            );
+            // Explicit import parks this archive before attempting the reset.
+            localStorage.setItem(
+                `xtream-restore-${source._id}`,
+                JSON.stringify({
+                    favorites: [],
+                    favoritesRestoreId: 'explicit-reset-regression',
+                    hiddenCategories: [],
+                    playbackPositions: [],
+                    recentlyViewed: [
+                        {
+                            contentType: 'movie',
+                            xtreamId: movie.xtream_id,
+                            viewedAt: '2026-02-01',
+                        },
+                    ],
+                })
+            );
+            return { id: source._id, movie: movie.xtream_id, key };
+        }, title);
+        await faultRecoveryReset(app, dataDir, seeded.id, true);
+        const rejected = await page.evaluate(async (key) => {
+            try {
+                await window.electron.dbSetAppState(key, '');
+                return false;
+            } catch {
+                return true;
+            }
+        }, seeded.key);
+        await faultRecoveryReset(app, dataDir, seeded.id, false);
+        expect(rejected).toBe(true);
+        expect(
+            await page.evaluate(
+                (key) => window.electron.dbGetAppState(key),
+                seeded.key
+            )
+        ).toBeTruthy();
+        app = await restartElectronApp(app, dataDir);
+        page = app.mainWindow;
+        await enterAccountFirstSection(page, title);
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (id) => localStorage.getItem(`xtream-restore-${id}`),
+                    seeded.id
+                )
+            )
+            .toBeNull();
+        const history = await page.evaluate(
+            (id) => window.electron.dbGetRecentItems(id, { all: true }),
+            seeded.id
+        );
+        expect(history.map((row) => `${row.type}:${row.xtream_id}`)).toEqual([
+            `movie:${seeded.movie}`,
+        ]);
+        expect(history[0].viewed_at).toBe('2026-02-01');
+        expect(
+            await page.evaluate(
+                (key) => window.electron.dbGetAppState(key),
+                seeded.key
+            )
+        ).toBe('');
+    } finally {
+        await closeElectronApp(app);
+    }
+});
+
+test('ordinary selective refresh retry preserves history and progress changed after failure', async ({
+    dataDir,
+}) => {
+    test.setTimeout(120000);
     const recorder = await recordCatalogRequests();
     let app = await launchElectronApp(dataDir);
     let page = app.mainWindow;
     const title = 'Ordinary selective recovery';
-    const backup = 'Explicit backup journal reset';
     try {
         await addXtreamPortal(page, {
             name: title,
             serverUrl: recorder.url,
             contentTypes: ['movie', 'live'],
         });
-        await waitForBothCatalogs(page, title);
+        await expect
+            .poll(() =>
+                page.evaluate(async (title) => {
+                    const row = (
+                        await window.electron.dbGetAppPlaylists()
+                    ).find((row) => row.title === title);
+                    if (!row) return false;
+                    return (
+                        await Promise.all(
+                            ['live', 'movie'].map((type) =>
+                                window.electron.dbGetAppState(
+                                    `xtream-import-status:${row._id}:${type}`
+                                )
+                            )
+                        )
+                    ).every((status) => status === 'completed');
+                }, title)
+            )
+            .toBe(true);
         const saved = await page.evaluate(async (title) => {
             const source = (await window.electron.dbGetAppPlaylists()).find(
                 (row) => row.title === title
@@ -157,109 +275,9 @@ test('ordinary selective refresh retry preserves history and progress changed af
                 true
             );
         }, saved);
-
-        // A second account, its restore waiting behind a journal its reset
-        // could not clear.
-        await addXtreamPortal(page, {
-            name: backup,
-            contentTypes: ['live', 'movie'],
-        });
-        await waitForBothCatalogs(page, backup);
-        const seeded = await page.evaluate(async (title) => {
-            const source = (await window.electron.dbGetAppPlaylists()).find(
-                (row) => row.title === title
-            )!;
-            const [movie] = await window.electron.dbGetContent(
-                source._id,
-                'movie'
-            );
-            const [live] = await window.electron.dbGetContent(
-                source._id,
-                'live'
-            );
-            if (!movie || !live) throw new Error('Fixture needs both catalogs');
-            const key = `xtream-history-recovery:${source._id}`;
-            await window.electron.dbAddRecentItem(live.id, source._id);
-            await window.electron.dbSetAppState(
-                key,
-                JSON.stringify({
-                    version: 1,
-                    contentTypes: ['live', 'movie', 'series'],
-                    recentlyViewed: [
-                        {
-                            contentType: 'live',
-                            xtreamId: live.xtream_id,
-                            viewedAt: '2026-01-01',
-                        },
-                    ],
-                })
-            );
-            // Explicit import parks this archive before attempting the reset.
-            localStorage.setItem(
-                `xtream-restore-${source._id}`,
-                JSON.stringify({
-                    favorites: [],
-                    favoritesRestoreId: 'explicit-reset-regression',
-                    hiddenCategories: [],
-                    playbackPositions: [],
-                    recentlyViewed: [
-                        {
-                            contentType: 'movie',
-                            xtreamId: movie.xtream_id,
-                            viewedAt: '2026-02-01',
-                        },
-                    ],
-                })
-            );
-            return { id: source._id, movie: movie.xtream_id, key };
-        }, backup);
-        await faultRecoveryReset(app, dataDir, seeded.id, true);
-        const rejected = await page.evaluate(async (key) => {
-            try {
-                await window.electron.dbSetAppState(key, '');
-                return false;
-            } catch {
-                return true;
-            }
-        }, seeded.key);
-        await faultRecoveryReset(app, dataDir, seeded.id, false);
-        expect(rejected).toBe(true);
-        expect(
-            await page.evaluate(
-                (key) => window.electron.dbGetAppState(key),
-                seeded.key
-            )
-        ).toBeTruthy();
         recover();
         app = await restartElectronApp(app, dataDir);
         page = app.mainWindow;
-
-        // The explicit restore replaces the history, and clears the journal.
-        await enterAccountFirstSection(page, backup);
-        await expect
-            .poll(() =>
-                page.evaluate(
-                    (id) => localStorage.getItem(`xtream-restore-${id}`),
-                    seeded.id
-                )
-            )
-            .toBeNull();
-        const restored = await page.evaluate(
-            (id) => window.electron.dbGetRecentItems(id, { all: true }),
-            seeded.id
-        );
-        expect(restored.map((row) => `${row.type}:${row.xtream_id}`)).toEqual([
-            `movie:${seeded.movie}`,
-        ]);
-        expect(restored[0].viewed_at).toBe('2026-02-01');
-        expect(
-            await page.evaluate(
-                (key) => window.electron.dbGetAppState(key),
-                seeded.key
-            )
-        ).toBe('');
-
-        // The first account keeps what changed after its failed refresh.
         await enterAccountFirstSection(page, title);
         await expect
             .poll(

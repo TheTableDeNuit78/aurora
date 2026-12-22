@@ -23,11 +23,10 @@ test.describe('Dashboard hero rotation', () => {
     // The unit tests dispatch `animationend` by hand. This drives the real
     // CSS fill animation of the active dot's fill span, whose `animationend`
     // must reach the span's handler.
-    test('advances when the dot fill animation ends, holds while paused, keeps its pace under the pointer and after a click on a dot, and ends each title on time', async ({
+    test('advances when the dot fill animation ends and holds while paused', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(120_000);
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
@@ -42,8 +41,8 @@ test.describe('Dashboard hero rotation', () => {
             await expect(hero).toBeVisible();
             await expect
                 .poll(() => page.getByTestId('dashboard-hero-dot').count())
-                .toBeGreaterThanOrEqual(3);
-            // Off the hero, as the next part puts it on.
+                .toBeGreaterThanOrEqual(2);
+            // Off the hero, as the next test puts it on.
             await page.mouse.move(1, 1);
             // A short interval so the test does not wait out 6 s per slide.
             await hero.evaluate((element) =>
@@ -74,12 +73,40 @@ test.describe('Dashboard hero rotation', () => {
             await expect
                 .poll(() => activeDotIndex(page), { timeout: 10_000 })
                 .not.toBe(paused);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // Hugo, 18 Nov 2026 at 00:01: « il ne dure pas 6s mais plus car
-            // la barre s'arrete quelques secondes puis repart » — the pointer
-            // crossing the hero held its fill. His choice for the old Aurora
-            // (C1012 B, 30 Oct 2026): no pause under the pointer; the ⏸
-            // button gives it.
+    // Hugo, 18 Nov 2026 at 00:01: « il ne dure pas 6s mais plus car la barre
+    // s'arrete quelques secondes puis repart » — the pointer crossing the
+    // hero held its fill. His choice for the old Aurora (C1012 B, 30 Oct
+    // 2026): no pause under the pointer; the ⏸ button gives it.
+    test('keeps its pace with the pointer resting on it, and after a click on a dot', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+
+        try {
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+            await goToDashboard(page);
+
+            const hero = page.getByTestId('dashboard-hero');
+            await expect(hero).toBeVisible();
+            await expect
+                .poll(() => page.getByTestId('dashboard-hero-dot').count())
+                .toBeGreaterThanOrEqual(3);
+            await hero.evaluate((element) =>
+                (element as HTMLElement).style.setProperty(
+                    '--hero-rotation-ms',
+                    '600ms'
+                )
+            );
+
             // The pointer on the middle of the showcase, and left there.
             const box = await hero.boundingBox();
             expect(box).not.toBeNull();
@@ -107,13 +134,35 @@ test.describe('Dashboard hero rotation', () => {
             await expect
                 .poll(() => activeDotIndex(page), { timeout: 3_000 })
                 .not.toBe(target);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // The second cause, measured in the live window on 18 Nov 2026 at
-            // 00:16: no frame drawn for 1.3 s, the fill stood still and its
-            // title lasted 7.2 s. Here the real fill is set back by 1.5 s
-            // halfway through, as such a stall leaves it: the title must
-            // still last its own time.
+    // The second cause, measured in the live window on 18 Nov 2026 at 00:16:
+    // no frame drawn for 1.3 s, the fill stood still and its title lasted
+    // 7.2 s. Here the real fill is set back by 1.5 s halfway through, as
+    // such a stall leaves it: the title must still last its own time.
+    test('ends each title on time even when its fill falls behind', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+
+        try {
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+            await goToDashboard(page);
+
+            const hero = page.getByTestId('dashboard-hero');
+            await expect(hero).toBeVisible();
+            await expect
+                .poll(() => page.getByTestId('dashboard-hero-dot').count())
+                .toBeGreaterThanOrEqual(2);
             await page.mouse.move(1, 1);
+
             const lasted = await hero.evaluate(async (element) => {
                 const host = element as HTMLElement;
                 host.style.setProperty('--hero-rotation-ms', '3000ms');

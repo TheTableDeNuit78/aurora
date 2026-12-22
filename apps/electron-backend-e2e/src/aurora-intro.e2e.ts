@@ -51,22 +51,6 @@ const restes = (page: Page): Promise<string[]> =>
 // se cache quand il n'a rien à montrer).
 const roue = (page: Page) => page.locator('[data-test-id="bar-settings"]');
 
-test('@electron @intro coupée dans les autres essais : l’interrupteur est sur « off », rien ne paraît', async ({
-    dataDir,
-}) => {
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    try {
-        await expect(roue(page)).toBeVisible({ timeout: 30000 });
-        expect(
-            await page.evaluate(() => sessionStorage.getItem('aurora:intro'))
-        ).toBe('off');
-        await expect(page.locator(INTRO)).toHaveCount(0);
-    } finally {
-        await closeElectronApp(app);
-    }
-});
-
 test('@electron @intro elle joue dans la vraie fenêtre, part de zéro, puis rend l’app telle qu’elle était', async ({
     dataDir,
 }) => {
@@ -153,13 +137,19 @@ const memeDocument = (page: Page) =>
         .evaluate((m) => document.documentElement.hasAttribute(m), MARQUE)
         .catch(() => false);
 
-test('@electron @intro F5 recharge l’écran où l’on est, sans l’intro', async ({
+test('@electron @intro coupée dans les autres essais : l’interrupteur est sur « off », rien ne paraît, et F5 recharge l’écran où l’on est, sans l’intro', async ({
     dataDir,
 }) => {
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
     try {
         await expect(roue(page)).toBeVisible({ timeout: 30000 });
+        // Coupée d'abord (c'était son propre essai, du même départ).
+        expect(
+            await page.evaluate(() => sessionStorage.getItem('aurora:intro'))
+        ).toBe('off');
+        await expect(page.locator(INTRO)).toHaveCount(0);
+
         await openDownloads(page);
         await page.waitForURL(/\/downloads/);
         await page.evaluate(

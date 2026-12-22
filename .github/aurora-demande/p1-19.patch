@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/hosted-tmdb.ts b/apps/web/src/app/hosted-tmdb.ts
+index 755bce291..f054edfb2 100644
+--- a/apps/web/src/app/hosted-tmdb.ts
++++ b/apps/web/src/app/hosted-tmdb.ts
+@@ -29,7 +29,7 @@ export function provideHostedTmdb(): EnvironmentProviders {
+     return provideAppInitializer(() => {
+         if (typeof window === 'undefined') return;
+         if (!window.electron) {
+-            inject(TmdbPcRelayService).start();
++            inject(TmdbPcRelayService);
+             matchKeptCatalogs(inject(Injector), inject(DestroyRef));
+             return;
+         }
