@@ -76,11 +76,12 @@
             [attr.data-layout]="layout()"
             [attr.data-test-id]="testId() ? testId() + '-track' : null"
             [attr.data-workspace-scroll-key]="testId()"
+            (scroll)="onScroll()"
             (focusin)="onTrackFocusIn($event)"
             (pointerdown)="onTrackPointerDown($event)"
             role="list"
         >
-            @for (card of cards.built(); track card.id) {
+            @for (card of items(); track card.id) {
                 @if (layout() === 'channel') {
                     <div
                         #cardEl
@@ -342,7 +343,7 @@
                                     card.episodeBadge ||
                                     card.remainingLabel ||
                                     card.subtitle ||
-                                    cards.metaLine()
+                                    reserveMetaLine()
                                 ) {
                                     <span class="rail__card-meta-row">
                                         @if (card.episodeBadge) {
@@ -433,16 +434,6 @@
                     </div>
                 }
             }
-            @if (cards.room(); as room) {
-                <!-- The room of the cards built after the first image: the
-                     row's scrollbar and its right arrow never move. -->
-                <div
-                    class="rail__rest"
-                    aria-hidden="true"
-                    style="flex: none"
-                    [style.width]="room"
-                ></div>
-            }
         </div>
 
         <mat-menu #cardActionMenu="matMenu" xPosition="before">
@@ -456,7 +447,7 @@
                         type="button"
                         [disabled]="action.disabled"
                         [class.app-menu-item--danger]="action.destructive"
-                        (click)="selectAction(card, action)"
+                        (click)="selectAction(card, action, $event)"
                     >
                         <mat-icon [svgIcon]="action.icon" />
                         <span>{{ action.labelKey | translate }}</span>

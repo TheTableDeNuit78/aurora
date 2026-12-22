@@ -6,7 +6,6 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Language } from '@iptvnator/shared/interfaces';
-import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import {
     offeredAppLanguages,
     SettingsGeneralSectionComponent,
@@ -173,37 +172,6 @@ describe('SettingsGeneralSectionComponent language select', () => {
                 ?.querySelector('app-settings-hidden-titles')
                 ?.getAttribute('aria-labelledby')
         ).toBe('hidden-titles-label');
-    });
-
-    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no right click.
-    it('says how to hide a title: the right click on the PC, the finger on a phone', async () => {
-        const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
-        const said = async (phone: boolean) => {
-            Object.defineProperty(globalThis, 'matchMedia', {
-                configurable: true,
-                value: (query: string) => ({
-                    matches: phone && query === TOUCH_PHONE_MEDIA,
-                    addEventListener: jest.fn(),
-                    removeEventListener: jest.fn(),
-                }),
-            });
-            TestBed.resetTestingModule();
-            const { fixture } = await render(Language.FRENCH);
-            return (fixture.nativeElement as HTMLElement)
-                .querySelector('[data-setting-id="hidden-titles"] p')
-                ?.textContent?.trim();
-        };
-        try {
-            expect(await said(true)).toBe(
-                'SETTINGS.HIDDEN_TITLES_DESCRIPTION_PHONE'
-            );
-            expect(await said(false)).toBe(
-                'SETTINGS.HIDDEN_TITLES_DESCRIPTION'
-            );
-        } finally {
-            if (kept) Object.defineProperty(globalThis, 'matchMedia', kept);
-            else delete (globalThis as Partial<typeof globalThis>).matchMedia;
-        }
     });
 
     // 3R-NOUVEAUTES-REGLAGE (Hugo, 7 Dec 2026 at 02:20): the « Nouveautés »

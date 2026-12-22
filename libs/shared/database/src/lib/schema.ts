@@ -414,15 +414,5 @@ export const tmdbMetadata = sqliteTable(
             table.lookupKey,
             table.language
         ),
-        cardTitlesIdx: index('tmdb_metadata_card_titles')
-            .on(
-                table.language,
-                sql`${table.mediaType} DESC`,
-                table.lookupKey,
-                table.payload
-            )
-            .where(
-                sql`lookup_key >= 'cardTitle:' AND lookup_key < 'cardTitle;' AND payload IS NOT NULL`
-            ),
     })
 );

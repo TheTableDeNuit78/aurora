@@ -51,7 +51,6 @@ const TEST_TRANSLATIONS = {
             APP_CLOSED: 'The app was closed',
             REFUSED: 'Your provider refuses it',
             NOT_FOUND: 'Your provider did not find it',
-            NOT_A_FILM: 'Your provider sent a page',
             UNREACHABLE: 'Your provider does not answer',
             ARCHIVE: 'The archive came incomplete',
         },
@@ -785,10 +784,6 @@ describe('DownloadQueueComponent', () => {
         [
             'DOWNLOAD_REFUSED (458): Retry to continue from the saved partial file',
             'Your provider refuses it',
-        ],
-        [
-            'DOWNLOAD_NOT_A_FILM: The provider answered with a page',
-            'Your provider sent a page',
         ],
         // Refused before its first byte: axios's own message.
         ['Request failed with status code 503', 'Your provider refuses it'],

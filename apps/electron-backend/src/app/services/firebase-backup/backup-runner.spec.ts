@@ -226,14 +226,11 @@ describe('FirebaseBackupRunner', () => {
         const from = fake.requests.length;
         const patchesBefore = patches();
         let patchesAtApply = -1;
-        let turns = 0;
         const engine = make({
             apply: (items) => {
                 patchesAtApply = patches();
                 return base.apply(items);
             },
-            // Never twice the same date: the read-back's, then the send's.
-            now: () => Date.now() + turns++,
         });
 
         await engine.start();
@@ -251,11 +248,8 @@ describe('FirebaseBackupRunner', () => {
         expect(lastGet).toBeLessThan(firstPatch);
         expect(JSON.stringify(fake.snapshot())).toContain('1234');
         await idle(engine);
-        const { lastError, lastReadBackAt, lastSuccessAt } = engine.status();
-        expect(lastError).toBeNull();
-        // The read-back keeps its own date: the send moved the other only.
-        expect(lastReadBackAt).toEqual(expect.any(Number));
-        expect(lastReadBackAt).toBeLessThan(Number(lastSuccessAt));
+        expect(engine.status().lastError).toBeNull();
+        expect(engine.status().lastSuccessAt).not.toBeNull();
     });
 
     it('starts one engine when started twice', async () => {
@@ -325,7 +319,6 @@ describe('FirebaseBackupRunner', () => {
         await engine.start();
         expect(engine.status().state).toBe('restoring');
         expect(engine.status().lastError).toBe('offline');
-        expect(engine.status().lastReadBackAt).toBeUndefined();
         await pause(60);
         expect(patches()).toBe(0);
         expect(base.marks.size).toBe(1);

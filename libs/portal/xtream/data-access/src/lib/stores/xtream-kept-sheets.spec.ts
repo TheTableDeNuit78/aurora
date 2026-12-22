@@ -6,11 +6,7 @@ import {
     requestXtreamDetails,
     xtreamDetailsAnswerKey,
 } from './xtream-details-request-guard';
-import {
-    XTREAM_SHEET_AHEAD_FRESH_MS,
-    XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS,
-    XtreamKeptSheets,
-} from './xtream-kept-sheets';
+import { XtreamKeptSheets } from './xtream-kept-sheets';
 
 // C145 d1 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible
 // ect »): after a restart, a sheet opened before is drawn whole at once —
@@ -182,75 +178,21 @@ describe('XtreamKeptSheets (C145 d1, after a restart)', () => {
     });
 });
 
-// 5-FILMS-COPIER-LIEN-DEJA-SU-F4: « Copier le lien » of a hovered card asked
-// the provider again for the answer its hover had just brought.
-describe('XtreamKeptSheets.answerJustAhead', () => {
-    const key = xtreamDetailsAnswerKey('vod', 'p', '42');
-    const film = '{"movie_data":{"stream_id":42}}';
-    const read = (kept: XtreamKeptSheets) =>
-        kept.answerJustAhead('vod', 'p', 42);
-
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
-
-    it('waits for the answer on its way, not for TMDB, and leaves it fresh for its opening; none past a minute', async () => {
-        const kept = setUp({});
-        await expect(read(kept)).resolves.toBeUndefined();
-
-        const answered = deferred<void>();
-        kept.askingAhead(
-            key,
-            answered.promise,
-            new Promise<void>(() => undefined)
-        );
-        const known = read(kept);
-        kept.keepAnswerAhead(key, film);
-        answered.resolve();
-        await expect(known).resolves.toBe(film);
-
-        jest.advanceTimersByTime(XTREAM_SHEET_AHEAD_FRESH_MS - 1);
-        await expect(read(kept)).resolves.toBe(film);
-        expect(kept.answers.fresh?.(key)).toBe(true);
-
-        kept.keepAnswerAhead(key, film);
-        jest.advanceTimersByTime(XTREAM_SHEET_AHEAD_FRESH_MS);
-        await expect(read(kept)).resolves.toBeUndefined();
-    });
-
-    it.each([
-        ['quickly: asked again', 100, false],
-        ['out of time: said', XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS, true],
-    ])('a sheet asked ahead that failed %s', async (_how, failMs, said) => {
-        const kept = setUp({});
-        const silent = new Error('timeout of 30000ms exceeded');
-        const answered = new Promise<void>((_done, fail) =>
-            setTimeout(() => fail(silent), failMs)
-        );
-        kept.askingAhead(key, answered, answered);
-        const told = read(kept).then(
-            (answer) => ({ answer, error: null }),
-            (error: unknown) => ({ answer: null, error })
-        );
-        await jest.advanceTimersByTimeAsync(failMs);
-        await expect(told).resolves.toEqual(
-            said
-                ? { answer: null, error: silent }
-                : { answer: undefined, error: null }
-        );
-    });
-});
-
 // H26 4-9, C156 b (Hugo, 27 Nov 2026 at 12:45: « Le choix 156 B »): the route
 // of a series' sheet waits, 150 ms at most, for a sheet asked ahead before the
 // button went down only.
 describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
     const later = () => performance.now() + 1;
 
-    it('nothing to wait for until a sheet is asked ahead; asked before the press: waits for its answer then its merge, and no more once both are here', async () => {
+    it('a sheet not asked ahead: nothing to wait for', () => {
         const kept = setUp({});
         expect(
             kept.askedAheadWait('series', 'p', '7', later())
         ).toBeUndefined();
+    });
+
+    it('a sheet asked before the press: waits for its answer then its merge, and no more once both are here', async () => {
+        const kept = setUp({});
         const key = xtreamDetailsAnswerKey('series', 'p', '7');
         const answered = deferred<void>();
         const whole = deferred<void>();

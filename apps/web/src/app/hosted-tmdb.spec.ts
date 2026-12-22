@@ -95,12 +95,7 @@ describe('provideHostedTmdb (3R-TEL-ACTEUR-TMDB-F5)', () => {
         await servedByPc(false);
     });
 
-    it('lends the PC key at startup and at each change, null while TMDB is off, nothing at a startup without one', () => {
-        key.set('');
-        boot();
-        expect(sent).toEqual([]);
-        TestBed.resetTestingModule();
-        key.set('CLE-DU-PC');
+    it('lends the PC key at startup and at each change, null while TMDB is off', () => {
         boot();
         expect(sent).toEqual(['CLE-DU-PC']);
         TestBed.tick();
