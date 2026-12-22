@@ -8,6 +8,19 @@ function pointerTypedEvent(type: string, pointerType: string): MouseEvent {
     return event;
 }
 
+function clickAs(target: HTMLElement, detail: 1 | 2): void {
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+}
+
+/** The end of a double-click as browsers send it: `dblclick` comes right
+ * after the click whose `detail` is 2. */
+function endDoubleClick(target: HTMLElement): void {
+    clickAs(target, 2);
+    target.dispatchEvent(
+        new MouseEvent('dblclick', { bubbles: true, detail: 2 })
+    );
+}
+
 describe('ControlsSurface', () => {
     let reveal: jest.Mock;
     let toggleFullscreen: jest.Mock;
@@ -15,6 +28,7 @@ describe('ControlsSurface', () => {
     let togglePlay: jest.Mock;
     let hideControls: jest.Mock;
     let canTogglePlay: boolean;
+    let ended: boolean;
     let menuOpen: boolean;
     let controlsVisible: boolean;
     let surface: ControlsSurface;
@@ -27,6 +41,7 @@ describe('ControlsSurface', () => {
         togglePlay = jest.fn();
         hideControls = jest.fn();
         canTogglePlay = true;
+        ended = false;
         menuOpen = false;
         controlsVisible = true;
         element = document.createElement('div');
@@ -37,6 +52,7 @@ describe('ControlsSurface', () => {
             closePopovers,
             togglePlay,
             canTogglePlay: () => canTogglePlay,
+            isEnded: () => ended,
             isMenuOpen: () => menuOpen,
             controlsVisible: () => controlsVisible,
             hideControls,
@@ -70,49 +86,92 @@ describe('ControlsSurface', () => {
         expect(toggleFullscreen).not.toHaveBeenCalled();
     });
 
-    it('toggles play on a single click after the defer delay', () => {
-        jest.useFakeTimers();
+    it('toggles play on the click itself, and a double-click undoes it before the fullscreen', () => {
+        const calls: string[] = [];
+        togglePlay.mockImplementation(() => calls.push('play'));
+        toggleFullscreen.mockImplementation(() => calls.push('fullscreen'));
         surface.attachSurface(element);
-        element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        expect(togglePlay).not.toHaveBeenCalled();
-        jest.advanceTimersByTime(300);
-        expect(togglePlay).toHaveBeenCalledTimes(1);
+
+        clickAs(element, 1);
+        expect(calls).toEqual(['play']);
+
+        endDoubleClick(element);
+        expect(calls).toEqual(['play', 'play', 'fullscreen']);
     });
 
-    it('does not queue play while toggling is unavailable', () => {
-        jest.useFakeTimers();
+    it('a double-click has nothing to undo when its first click was refused', () => {
         canTogglePlay = false;
         surface.attachSurface(element);
-        element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        clickAs(element, 1);
 
         canTogglePlay = true;
-        jest.advanceTimersByTime(300);
+        endDoubleClick(element);
 
-        expect(togglePlay).not.toHaveBeenCalled();
-    });
-
-    it('does not toggle play on a double-click, only fullscreens', () => {
-        jest.useFakeTimers();
-        surface.attachSurface(element);
-        element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-        jest.advanceTimersByTime(300);
         expect(togglePlay).not.toHaveBeenCalled();
         expect(toggleFullscreen).toHaveBeenCalledTimes(1);
     });
 
-    it('does not toggle play on a click on a button', () => {
+    it('a double-click started on a button that goes away leaves an older click alone', () => {
+        surface.attachSurface(element);
+        clickAs(element, 1);
+        togglePlay.mockClear();
+
+        document.body.dispatchEvent(
+            new MouseEvent('pointerdown', { bubbles: true })
+        );
+        endDoubleClick(element);
+
+        expect(togglePlay).not.toHaveBeenCalled();
+        expect(toggleFullscreen).toHaveBeenCalledTimes(1);
+    });
+
+    it('a double-click on a finished film never restarts it; a lone click does, once no second one can follow', () => {
         jest.useFakeTimers();
+        ended = true;
+        surface.attachSurface(element);
+
+        clickAs(element, 1);
+        jest.advanceTimersByTime(499);
+        endDoubleClick(element);
+        jest.advanceTimersByTime(1000);
+        expect(togglePlay).not.toHaveBeenCalled();
+        expect(toggleFullscreen).toHaveBeenCalledTimes(1);
+
+        clickAs(element, 1);
+        jest.advanceTimersByTime(500);
+        expect(togglePlay).toHaveBeenCalledTimes(1);
+    });
+
+    it('a click on a finished film is dropped when playback started otherwise, or its surface went away', () => {
+        jest.useFakeTimers();
+        ended = true;
+        surface.attachSurface(element);
+        clickAs(element, 1);
+        ended = false;
+        jest.advanceTimersByTime(1000);
+        expect(togglePlay).not.toHaveBeenCalled();
+
+        ended = true;
+        clickAs(element, 1);
+        surface.attachSurface(element);
+        jest.advanceTimersByTime(1000);
+        expect(togglePlay).not.toHaveBeenCalled();
+
+        clickAs(element, 1);
+        surface.dispose();
+        jest.advanceTimersByTime(1000);
+        expect(togglePlay).not.toHaveBeenCalled();
+    });
+
+    it('does not toggle play on a click on a button', () => {
         const button = document.createElement('button');
         element.appendChild(button);
         surface.attachSurface(element);
         button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        jest.advanceTimersByTime(300);
         expect(togglePlay).not.toHaveBeenCalled();
     });
 
     it('ignores clicks and double-clicks from the controls root', () => {
-        jest.useFakeTimers();
         surface.dispose();
         const controlsRoot = document.createElement('div');
         const timeLabel = document.createElement('span');
@@ -132,21 +191,25 @@ describe('ControlsSurface', () => {
         surface.attachSurface(element);
 
         timeLabel.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        jest.advanceTimersByTime(300);
         expect(togglePlay).not.toHaveBeenCalled();
 
         timeLabel.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
         expect(toggleFullscreen).not.toHaveBeenCalled();
     });
 
-    it('closes an open menu on click instead of toggling play', () => {
-        jest.useFakeTimers();
-        menuOpen = true;
+    it('closes an open menu on click instead of toggling play, a double-click included', () => {
+        closePopovers.mockImplementation(() => (menuOpen = false));
         surface.attachSurface(element);
-        element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        jest.advanceTimersByTime(300);
-        expect(togglePlay).not.toHaveBeenCalled();
+        clickAs(element, 1);
+        togglePlay.mockClear();
+
+        menuOpen = true;
+        clickAs(element, 1);
         expect(closePopovers).toHaveBeenCalledTimes(1);
+
+        endDoubleClick(element);
+        expect(togglePlay).not.toHaveBeenCalled();
+        expect(toggleFullscreen).toHaveBeenCalledTimes(1);
     });
 
     it('closes popovers on an outside pointer-down', () => {
@@ -172,14 +235,14 @@ describe('ControlsSurface', () => {
         expect(reveal).not.toHaveBeenCalled();
     });
 
-    it('cancels a pending click-to-play action when rebinding', () => {
-        jest.useFakeTimers();
+    it('forgets the click made on the previous surface when rebinding', () => {
         const first = document.createElement('div');
         surface.attachSurface(first);
-        first.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        clickAs(first, 1);
+        togglePlay.mockClear();
 
         surface.attachSurface(element);
-        jest.advanceTimersByTime(300);
+        endDoubleClick(element);
 
         expect(togglePlay).not.toHaveBeenCalled();
     });
@@ -199,22 +262,18 @@ describe('ControlsSurface', () => {
             expect(reveal).not.toHaveBeenCalled();
         });
 
-        it('reveals on a tap while hidden and never queues play', () => {
-            jest.useFakeTimers();
+        it('reveals on a tap while hidden and never toggles play', () => {
             controlsVisible = false;
             surface.attachSurface(element);
             element.dispatchEvent(pointerTypedEvent('click', 'touch'));
-            jest.advanceTimersByTime(300);
             expect(reveal).toHaveBeenCalledTimes(1);
             expect(togglePlay).not.toHaveBeenCalled();
             expect(hideControls).not.toHaveBeenCalled();
         });
 
         it('hides on a viewport tap while visible instead of pausing', () => {
-            jest.useFakeTimers();
             surface.attachSurface(element);
             element.dispatchEvent(pointerTypedEvent('click', 'touch'));
-            jest.advanceTimersByTime(300);
             expect(hideControls).toHaveBeenCalledTimes(1);
             expect(reveal).not.toHaveBeenCalled();
             expect(togglePlay).not.toHaveBeenCalled();
@@ -229,12 +288,10 @@ describe('ControlsSurface', () => {
         });
 
         it('re-reveals on taps landing on interactive elements', () => {
-            jest.useFakeTimers();
             const button = document.createElement('button');
             element.appendChild(button);
             surface.attachSurface(element);
             button.dispatchEvent(pointerTypedEvent('click', 'touch'));
-            jest.advanceTimersByTime(300);
             expect(reveal).toHaveBeenCalledTimes(1);
             expect(togglePlay).not.toHaveBeenCalled();
         });
@@ -357,26 +414,18 @@ describe('ControlsSurface', () => {
             return event;
         };
 
-        it('attributes focus to a recent press inside the focused element', () => {
-            icon.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
-            expect(surface.wasPointerInteraction(focusOn(button))).toBe(true);
-        });
-
         it('treats a press on the focused element itself as pointer focus', () => {
             button.dispatchEvent(pointerTypedEvent('pointerdown', 'pen'));
             expect(surface.wasPointerInteraction(focusOn(button))).toBe(true);
         });
 
-        it('reports keyboard focus when no press was recorded', () => {
+        it('reports keyboard focus when no press was recorded, or when it landed outside the focused element', () => {
             expect(surface.wasPointerInteraction(focusOn(button))).toBe(false);
-        });
-
-        it('reports keyboard focus when the press landed outside the focused element', () => {
             element.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
             expect(surface.wasPointerInteraction(focusOn(button))).toBe(false);
         });
 
-        it('consumes the press on its first matching focus event', () => {
+        it('attributes focus to a recent press inside the focused element, and consumes it on that first event', () => {
             icon.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
             expect(surface.wasPointerInteraction(focusOn(button))).toBe(true);
             // Shift+Tab away and Tab back within the window: keyboard focus.
@@ -466,21 +515,13 @@ describe('ControlsSurface', () => {
             expect(surface.wasPointerClick(clickOn(button, ''))).toBe(false);
         });
 
-        it('attributes a legacy click to a recent press inside the clicked element', () => {
-            icon.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
-            expect(surface.wasPointerClick(clickOn(button))).toBe(true);
-        });
-
-        it('reports keyboard activation for a legacy click without a press', () => {
+        it('reports keyboard activation for a legacy click without a press, or when it landed outside the clicked element', () => {
             expect(surface.wasPointerClick(clickOn(button))).toBe(false);
-        });
-
-        it('reports keyboard activation when the press landed outside the clicked element', () => {
             element.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
             expect(surface.wasPointerClick(clickOn(button))).toBe(false);
         });
 
-        it('consumes the press on the first legacy click it is asked about', () => {
+        it('attributes a legacy click to a recent press inside the clicked element, and consumes it on that first click', () => {
             icon.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
             expect(surface.wasPointerClick(clickOn(button))).toBe(true);
             expect(surface.wasPointerClick(clickOn(button))).toBe(false);
@@ -543,7 +584,9 @@ describe('ControlsSurface', () => {
             expect(document.activeElement).not.toBe(slider);
         });
 
-        it('leaves focus outside the root alone', () => {
+        it('does nothing when nothing is focused, and leaves focus outside the root alone', () => {
+            expect(surface.releasePointerFocus(element)).toBe(false);
+
             const outside = document.createElement('button');
             document.body.appendChild(outside);
             outside.focus();
@@ -551,10 +594,6 @@ describe('ControlsSurface', () => {
             expect(surface.releasePointerFocus(element)).toBe(false);
             expect(document.activeElement).toBe(outside);
             outside.remove();
-        });
-
-        it('does nothing when nothing is focused', () => {
-            expect(surface.releasePointerFocus(element)).toBe(false);
         });
 
         it('keeps focus in text entry', () => {

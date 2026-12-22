@@ -9,6 +9,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     CollectionViewStateHistory,
+    isCollectionDetailOverList,
     pushOpenCollectionDetailState,
     setupCollectionViewStateSync,
 } from './unified-collection-history';
@@ -104,6 +105,7 @@ it('never carries a play-on-arrival request into a title opened from the list', 
         name: 'Clicked Film',
         contentType: 'movie',
         sourceType: 'xtream',
+        playlistId: 'p1',
     } as unknown as UnifiedCollectionItem;
 
     pushOpenCollectionDetailState(item);
@@ -114,5 +116,9 @@ it('never carries a play-on-arrival request into a title opened from the list', 
     expect(window.history.state.openCollectionDetailItem.item).toEqual(
         expect.objectContaining({ uid: 'xtream:p1:movie:7' })
     );
-    window.history.back();
+    // Its list is right behind it; behind a title opened from it, itself.
+    expect(isCollectionDetailOverList(window.history.state)).toBe(true);
+    pushOpenCollectionDetailState(item);
+    expect(isCollectionDetailOverList(window.history.state)).toBe(false);
+    window.history.go(-2);
 });

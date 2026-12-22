@@ -87,22 +87,13 @@ describe('PlaybackHistoryGate', () => {
         expect(externalWrite).toHaveBeenCalledTimes(1);
     });
 
-    it('commits each confirmed write once', () => {
-        const commit = jest.fn();
-        gate.defer({ streamUrls: ['http://stream/1'] }, commit);
-
-        gate.confirm({ streamUrls: ['http://stream/1'] });
-        gate.confirm({ streamUrls: ['http://stream/1'] });
-
-        expect(commit).toHaveBeenCalledTimes(1);
-    });
-
-    it('commits every writer deferred for the same playback', () => {
+    it('commits every writer deferred for the same playback, once however often it is confirmed', () => {
         const first = jest.fn();
         const second = jest.fn();
         gate.defer({ streamUrls: ['http://stream/1'] }, first);
         gate.defer({ streamUrls: ['http://stream/1'] }, second);
 
+        gate.confirm({ streamUrls: ['http://stream/1'] });
         gate.confirm({ streamUrls: ['http://stream/1'] });
 
         expect(first).toHaveBeenCalledTimes(1);

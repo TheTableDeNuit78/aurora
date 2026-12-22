@@ -107,24 +107,28 @@
                 }
             </div>
 
-            <div class="setting-item" data-setting-id="cover-titles">
-                <div class="setting-item__meta">
-                    <h3 id="cover-titles-label">
-                        {{ 'SETTINGS.COVER_TITLES' | translate }}
-                    </h3>
-                    <p id="cover-titles-description">
-                        {{ 'SETTINGS.COVER_TITLES_DESCRIPTION' | translate }}
-                    </p>
+            @if (!fingerPhone()) {
+                <div class="setting-item" data-setting-id="cover-titles">
+                    <div class="setting-item__meta">
+                        <h3 id="cover-titles-label">
+                            {{ 'SETTINGS.COVER_TITLES' | translate }}
+                        </h3>
+                        <p id="cover-titles-description">
+                            {{
+                                'SETTINGS.COVER_TITLES_DESCRIPTION' | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="showCoverTitles"
+                            aria-labelledby="cover-titles-label"
+                            aria-describedby="cover-titles-description"
+                            data-test-id="cover-titles-toggle"
+                        ></mat-slide-toggle>
+                    </div>
                 </div>
-                <div class="setting-item__control setting-item__toggle">
-                    <mat-slide-toggle
-                        formControlName="showCoverTitles"
-                        aria-labelledby="cover-titles-label"
-                        aria-describedby="cover-titles-description"
-                        data-test-id="cover-titles-toggle"
-                    ></mat-slide-toggle>
-                </div>
-            </div>
+            }
 
             <!-- Idea 4 (4-20; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le
                  veux. »): the top bar's screens in his order, each moved by

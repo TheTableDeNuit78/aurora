@@ -56,6 +56,14 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         margin-left: auto;
     }
 
+    // On a live channel, the programme's end goes there: LIVE beside it
+    // (5-BARRE-PROGRAMME-F5).
+    :host-context(.player-shell--phone)
+        .player-controls__time--end
+        + .player-controls__live-badge {
+        margin-left: 0;
+    }
+
     // « fini à » shown again, 10 px after the time left (lecteur.html:129),
     // at its own 12 px: the compact dock sets every time to 13.
     :host-context(.player-shell--phone) .player-controls__time--ends-at {

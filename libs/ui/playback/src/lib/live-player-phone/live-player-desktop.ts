@@ -1,4 +1,5 @@
 import { summaryTimeMs } from '@iptvnator/ui/epg';
+import type { PlayerLiveProgramme } from '../player-controls/player-live-programme';
 
 /**
  * What Direct's guide says is on the playing channel (any `EpgProgram`, or
@@ -10,6 +11,23 @@ export interface LivePlayerProgramme {
     readonly title?: string | null;
     readonly start?: string | number | Date | null;
     readonly stop?: string | number | Date | null;
+}
+
+/**
+ * A guide's programme on the clock, the guide's offset applied: what the big
+ * player's bar and the mini's draw. Null without a title, or times that do
+ * not make a length.
+ */
+export function programmeOnClock(
+    programme: LivePlayerProgramme | null | undefined,
+    offsetMinutes: number
+): PlayerLiveProgramme | null {
+    const title = programme?.title?.trim() ?? '';
+    const startMs = summaryTimeMs(programme?.start, offsetMinutes);
+    const stopMs = summaryTimeMs(programme?.stop, offsetMinutes);
+    return title && startMs !== null && stopMs !== null && stopMs > startMs
+        ? { title, startMs, stopMs }
+        : null;
 }
 
 /** The `<video>`'s reading, in seconds. */
@@ -112,23 +130,23 @@ export function liveMiniView(options: {
             time: { current, duration },
         };
     }
-    const start = summaryTimeMs(
-        options.programme?.start,
-        options.offsetMinutes
-    );
-    const stop = summaryTimeMs(options.programme?.stop, options.offsetMinutes);
-    if (!named || start === null || stop === null || stop <= start) {
+    const onAir = programmeOnClock(options.programme, options.offsetMinutes);
+    if (!onAir) {
         return { title, line, ...NO_BAR, live: true };
     }
+    const length = onAir.stopMs - onAir.startMs;
     // Clamped as the guide's own bar (`summaryProgress`): between the
     // programme's end and the host's next look at its guide, it stays full.
-    const elapsed = Math.min(Math.max(0, options.nowMs - start), stop - start);
+    const elapsed = Math.min(
+        Math.max(0, options.nowMs - onAir.startMs),
+        length
+    );
     return {
         title,
         line,
         live: true,
         showProgress: true,
-        progress: clamp01(elapsed / (stop - start)),
-        time: { current: elapsed / 1000, duration: (stop - start) / 1000 },
+        progress: clamp01(elapsed / length),
+        time: { current: elapsed / 1000, duration: length / 1000 },
     };
 }

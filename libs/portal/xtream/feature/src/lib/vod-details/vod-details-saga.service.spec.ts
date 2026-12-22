@@ -1,6 +1,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    XtreamHiddenTitlesService,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
@@ -78,6 +81,8 @@ function inPortal(title: string, xtreamId: number): CrossPortalSimilarItem {
 }
 
 describe('VodDetailsSagaService', () => {
+    afterEach(() => localStorage.clear());
+
     const setUp = (
         options: { crossPortal?: CrossPortalSimilarItem[] } = {}
     ) => {
@@ -185,6 +190,25 @@ describe('VodDetailsSagaService', () => {
             'movie',
             { excludePlaylistId: 'pl-1' }
         );
+    });
+
+    // 3R-SIMILAIRES-TITRE-MASQUE-F3, as the old sheet's rows (D1204).
+    it('leaves out a film hidden by hand, here and in the other accounts, until it is shown again', async () => {
+        const { service, matchRecommendations } = setUp();
+        const hidden = TestBed.inject(XtreamHiddenTitlesService);
+        const asked = () =>
+            matchRecommendations.mock.lastCall?.[0].map(
+                (part: { tmdbId: number }) => part.tmdbId
+            );
+        const film = hidden.hide('vod', "FR - L'Empire contre-attaque (1980)");
+        await settle();
+        expect(service.railItems()).toEqual([]);
+        expect(asked()).toEqual([1892, 140607]);
+
+        if (film) hidden.unhide(film);
+        await settle();
+        expect(service.railItems().map((item) => item.key)).toEqual(['c2']);
+        expect(asked()).toEqual([1891, 1892, 140607]);
     });
 
     it('names what its row shows, for « Similaires » to leave out (S2-16)', async () => {

@@ -4,6 +4,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { parseWorkspaceShellRoute } from '@iptvnator/workspace/shell/util';
 import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
 import {
@@ -24,6 +25,7 @@ export class WorkspaceShellSearchSyncService {
     private readonly stalkerStore = inject(StalkerStore);
     private readonly destroyRef = inject(DestroyRef);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
+    private readonly runtime = inject(RuntimeCapabilitiesService);
 
     private readonly searchDebounceTimeoutId = signal<ReturnType<
         typeof setTimeout
@@ -118,23 +120,31 @@ export class WorkspaceShellSearchSyncService {
 
     /**
      * Each letter typed. Films, Séries and Direct of an Xtream account search
-     * a list already in memory: they follow every letter at once
-     * (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4), and only the URL waits for
-     * the typing to pause. The other screens ask a server or read the URL.
+     * a list already in memory (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4), and
+     * its Recherche, on the PC, the app's own database
+     * (5-RECHERCHE-FILTRES-F3): they follow every letter at once, and only
+     * the URL waits for the typing to pause. The other screens ask a server
+     * or read the URL.
      */
     onSearchInput(value: string): void {
         this.searchQuery.set(value);
         this.scheduleSearchApply(value);
-        if (this.searchesLoadedList()) {
+        if (this.followsEachLetter()) {
             this.appliedSearchQuery.set(value.trim());
         }
     }
 
-    private searchesLoadedList(): boolean {
+    private followsEachLetter(): boolean {
+        if (this.routeState.currentContext()?.provider !== 'xtreams') {
+            return false;
+        }
         const section = this.routeState.currentSection();
         return (
-            this.routeState.currentContext()?.provider === 'xtreams' &&
-            (section === 'vod' || section === 'series' || section === 'live')
+            section === 'vod' ||
+            section === 'series' ||
+            section === 'live' ||
+            (section === 'search' &&
+                this.runtime.supportsXtreamSqliteDataSource)
         );
     }
 
