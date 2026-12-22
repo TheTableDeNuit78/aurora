@@ -112,11 +112,19 @@ export type AudioRelayOpenResult =
            */
           audioTracks?: AudioRelayAudioTrack[];
           /**
+           * 5-FILM-SON-RETENU-APRES-FERMETURE: every sound's codec (`ac3`…),
+           * in the file's order, when the listing read one: the film's resume
+           * row keeps the one that sends it here, the provider naming none.
+           */
+          audioCodecs?: string[];
+          /**
            * 3R-TEL-SOUS-TITRES-EMBLEE-F5: its text subtitle tracks, when the
            * listing read the film — a relay closed before its stream (C423 B)
            * leaves ⚙ nothing to ask again.
            */
           subtitleTracks?: AudioRelaySubtitleTrack[];
+          /** As {@link AudioRelayFilmTracks.pictureSubtitlesOnly}. */
+          pictureSubtitlesOnly?: true;
       }
     | {
           ok: false;
@@ -169,6 +177,11 @@ export interface AudioRelayFilmTracks {
      * reading — the phone's ⚙ lists them before any relay. Absent: unread.
      */
     subtitleTracks?: AudioRelaySubtitleTrack[];
+    /**
+     * 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: no text subtitle, but picture
+     * ones (PGS, DVD, DVB) — ⚙ says so, instead of « no subtitles ».
+     */
+    pictureSubtitlesOnly?: true;
 }
 
 /** One subtitle line, on the FILM's clock: seconds from the film's start. */
@@ -184,6 +197,8 @@ export interface AudioRelaySubtitleCue {
 export interface AudioRelaySubtitlesUpdate {
     /** Null while they are not known yet (the track listing has not run). */
     tracks: AudioRelaySubtitleTrack[] | null;
+    /** As {@link AudioRelayFilmTracks.pictureSubtitlesOnly}. */
+    pictureSubtitlesOnly?: true;
     /** The lines received since `after`, in the order they came. */
     cues: AudioRelaySubtitleCue[];
     /** To pass back as `after` on the next read. */

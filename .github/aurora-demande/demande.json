@@ -1,92 +1,90 @@
 {
- "source": "57a0cc1cdd81dcd090d5505a0902ac764124bd05",
+ "source": "3f39a91fa281b57f9f9f09eef4c0f532ced722b0",
  "lots": [
-  "f6",
-  "petits.json"
+  "f8",
+  "lettres.json"
  ],
- "base": "1c504e90533756661583bb839255651c591cc683",
- "copie": "f6",
+ "base": "5e8569cb55e764d6234ead40c6ac10342c69b45f",
+ "copie": "f8",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/video-player/fullscreen-channel-list/m3u-fullscreen-channel-list.component.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "g1-noms-replies",
+    "id": "lettres-1",
     "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
     ],
-    "tombe": "reads each name once, ahead of the first letter, however many are typed",
-    "dit": ""
+    "tombe": "filters its rows at each letter of its field, before the address has it",
+    "dit": "Téléchargements lit de nouveau le mot dans l’adresse"
    },
    {
-    "id": "g2-pas-d-avance",
+    "id": "lettres-2",
     "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts"
     ],
-    "tombe": "reads each name once, ahead of the first letter, however many are typed",
-    "dit": ""
+    "tombe": "follows the bar at each letter, a host-supplied search term first",
+    "dit": "la colonne M3U lit de nouveau le mot dans l’adresse"
    },
    {
-    "id": "g3-couverture-oubliee",
+    "id": "lettres-3",
     "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts"
     ],
-    "tombe": "filters rows by name and by EPG coverage",
-    "dit": ""
+    "tombe": "follows the bar at each letter, a host-supplied search term first",
+    "dit": "la barre passe avant le champ du plein écran"
    },
    {
-    "id": "g4-programmes-replies",
+    "id": "lettres-4",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+     "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts"
     ],
-    "tombe": "reads each programme once, however many words are searched",
-    "dit": ""
+    "tombe": "hands the tiles the bar’s search, each letter as it is typed",
+    "dit": "les tuiles M3U lisent de nouveau le mot dans l’adresse"
    },
    {
-    "id": "g5-description-oubliee",
+    "id": "lettres-5",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts"
     ],
-    "tombe": "reads each programme once, however many words are searched",
-    "dit": ""
+    "tombe": "sorts all channels by playlist order, name ascending, and name descending",
+    "dit": "la liste M3U se retrie à chaque lettre"
    },
    {
-    "id": "g6-doublons",
+    "id": "lettres-6",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+     "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts"
     ],
-    "tombe": "counts an equivalent airing once before limiting programme matches",
-    "dit": ""
+    "tombe": "follows the bar’s search, accents and capitals aside, and the list’s sort",
+    "dit": "les tuiles M3U se retrient à chaque lettre"
    }
   ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts"
+   "apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb.operations.ts",
+   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts",
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts"
   ]
  }
 }

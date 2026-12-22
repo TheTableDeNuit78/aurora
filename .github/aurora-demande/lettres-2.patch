@@ -1,0 +1,22 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts
+index 1cb0350..f9dbb81 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts
+@@ -20,7 +20,7 @@ import { Store } from '@ngrx/store';
+ import { TranslatePipe } from '@ngx-translate/core';
+ import { EpgService } from '@iptvnator/epg/data-access';
+ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+-import { injectListSearchTerm } from '@iptvnator/portal/shared/util';
++import { queryParamSignal } from '@iptvnator/portal/shared/util';
+ import {
+     ChannelActions,
+     FavoritesActions,
+@@ -211,7 +211,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
+     readonly sidebarToggleRequested = output<void>();
+     /** Groups view only: the group whose channels are currently listed. */
+     readonly selectedGroupChange = output<string | null>();
+-    private readonly barSearchTerm = injectListSearchTerm(this.route);
++    private readonly barSearchTerm = queryParamSignal(this.route, 'q');
+     /** The host's own field, else the bar's, each letter as it is typed. */
+     readonly workspaceSearchTerm = computed(() =>
+         foldSearchText((this.searchTerm() ?? this.barSearchTerm()).trim())

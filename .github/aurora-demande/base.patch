@@ -1,224 +1,613 @@
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-index f1ee8e7b..625f74f8 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-@@ -1201,21 +1201,6 @@ describe('XtreamEpgGuideSourceService', () => {
-         expect(matches[13].channelId).toBe('102');
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
+index ad647329..94ded9e3 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
+@@ -1,6 +1,4 @@
+ import type { TmdbCacheEntry } from '@iptvnator/shared/interfaces';
+-import type { SQL } from 'drizzle-orm';
+-import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
+ import type { AppDatabase } from '../database.types';
+ import {
+     clearTmdbMetadata,
+@@ -116,23 +114,17 @@ describe('tmdb.operations', () => {
+ describe('tmdb cache maintenance', () => {
+     function createStatsDb(rows: unknown[]) {
+         const all = jest.fn().mockResolvedValue(rows);
+-        const run = jest.fn().mockResolvedValue({ changes: rows.length });
++        const run = jest.fn().mockResolvedValue(undefined);
+         return { db: { all, run } as unknown as AppDatabase, all, run };
+     }
+ 
+     it('reports entry count and payload bytes', async () => {
+-        const { db, all } = createStatsDb([{ entries: 42, bytes: 123456 }]);
++        const { db } = createStatsDb([{ entries: 42, bytes: 123456 }]);
+ 
+         await expect(getTmdbCacheStats(db)).resolves.toEqual({
+             entries: 42,
+             bytes: 123456,
+         });
+-        // 5-GESTES-F1: sized without loading 155,000 payloads. A cast, or
+-        // LENGTH() on a blob, would hold the worker again.
+-        const [query] = all.mock.calls[0] as [SQL];
+-        const text = new SQLiteSyncDialect().sqlToQuery(query).sql;
+-        expect(text).toContain('SUM(OCTET_LENGTH(payload))');
+-        expect(text).not.toMatch(/CAST/i);
      });
  
--    // The lock of the cause (5-GUIDE-CHERCHER-REPLIE-TOUT-F6): each pause in
--    // the typing folded every title and description read so far again.
--    it('reads each programme once, however many words are searched', async () => {
--        const [hit] = await service.searchPrograms('programme');
--        const readAgain = jest.fn();
--        Object.defineProperty(hit.program, 'desc', { get: readAgain });
--
--        for (const typed of ['program', 'DESCRIPTION']) {
--            const [again] = await service.searchPrograms(typed);
--            expect(again.program).toBe(hit.program);
--        }
--        expect(await service.searchPrograms('elsewhere')).toHaveLength(0);
--        expect(readAgain).not.toHaveBeenCalled();
--    });
--
-     it('filters confirmed empty schedules and continues after a failed lookup', async () => {
-         // Its own name: under one's, it would be one's twin (idea 3).
-         const third = {
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-index ddaaf0e5..eb1178fe 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-@@ -23,7 +23,7 @@ import {
-     RuntimeCapabilitiesService,
-     SettingsStore,
- } from '@iptvnator/services';
--import { EpgProgram } from '@iptvnator/shared/interfaces';
-+import { EpgProgram, foldSearchText } from '@iptvnator/shared/interfaces';
- import type {
-     EpgGuideChannel,
-     EpgGuideScope,
-@@ -41,7 +41,6 @@ import {
-     injectXtreamGuideSchedules,
-     scheduleKey,
-     isNewGuideSearchMatch,
--    searchGuideProgrammes,
- } from './xtream-guide-schedules';
- import {
-     xtreamCategoryKey as categoryKey,
-@@ -369,6 +368,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
-         report?: (update: EpgGuideSearchUpdate) => void
-     ): Promise<EpgGuideSearchHit[]> {
-         const { order, read, checkCurrent } = this.schedules.reader(signal);
-+        const term = foldSearchText(query);
-         const catalog = new Map<string, XtreamLiveChannelItem>();
-         // What is looked at stays ahead of the rest: the search ends at its
-         // limit. In each, this PC's channels first.
-@@ -392,8 +392,9 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
-                 return [];
-             });
-             const channelId = String(channel.xtream_id);
--            for (const program of searchGuideProgrammes(programs, query)) {
--                if (!isNewGuideSearchMatch(channelId, program, hits)) continue;
-+            for (const program of programs) {
-+                if (!isNewGuideSearchMatch(channelId, program, term, hits))
-+                    continue;
-                 hits.push({
-                     channelId,
-                     channelEpgKey: channelEpgKey(channel),
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-index 2827508e..d880312c 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-@@ -5,7 +5,7 @@ import {
-     type XtreamCredentials,
- } from '@iptvnator/portal/xtream/data-access';
- import {
--    createFoldedTextFilter,
-+    foldSearchText,
-     type EpgItem,
-     type EpgProgram,
- } from '@iptvnator/shared/interfaces';
-@@ -36,31 +36,25 @@ export function scheduleKey(item: XtreamLiveChannelItem): string {
-     return `${item.xtream_id}:${item.epg_channel_id ?? ''}`;
+     it('reports zeroes for an empty table', async () => {
+@@ -154,15 +146,13 @@ describe('tmdb cache maintenance', () => {
+         });
+     });
+ 
+-    it('deletes every row and reports how many there were, sizing none first', async () => {
+-        const { db, run, all } = createStatsDb([]);
+-        run.mockResolvedValueOnce({ changes: 7 });
++    it('deletes every row and reports how many there were', async () => {
++        const { db, run } = createStatsDb([{ entries: 7, bytes: 900 }]);
+ 
+         await expect(clearTmdbMetadata(db)).resolves.toEqual({
+             success: true,
+             deleted: 7,
+         });
+         expect(run).toHaveBeenCalledTimes(1);
+-        expect(all).not.toHaveBeenCalled();
+     });
+ });
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
+index 512707e0..ae0a37c4 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
+@@ -73,10 +73,8 @@ export async function setTmdbMetadata(
  }
  
--/**
-- * 5-GUIDE-CHERCHER-REPLIE-TOUT-F6 — the programmes whose title or description
-- * holds the term, through `foldSearchText` on both sides, each schedule folded
-- * once: every pause in the typing searches again from the first channel, and
-- * the schedules read so far come back from the cache in one go, the page held
-- * meanwhile. A schedule's index goes with it (the array the cache keeps).
-- */
--export const searchGuideProgrammes = createFoldedTextFilter<EpgProgram>(
--    ({ title, desc }) => `${title} ${desc ?? ''}`
--);
+ /**
+- * Row count and payload size for the settings panel. `OCTET_LENGTH()` gives
+- * bytes (`LENGTH()` on TEXT counts characters) without loading the payload:
+- * a cast to BLOB read each of them in full, and the worker, which serves one
+- * request at a time, was held meanwhile (5-GESTES-F1).
++ * Row count and payload size for the settings panel. `LENGTH()` on TEXT
++ * counts CHARACTERS, so the cast to BLOB is what makes this bytes.
+  * Negative-match rows have a NULL payload; SUM skips them.
+  */
+ export async function getTmdbCacheStats(
+@@ -85,7 +83,7 @@ export async function getTmdbCacheStats(
+     const rows = (await db.all(sql`
+         SELECT
+             COUNT(*) AS entries,
+-            COALESCE(SUM(OCTET_LENGTH(payload)), 0) AS bytes
++            COALESCE(SUM(LENGTH(CAST(payload AS BLOB))), 0) AS bytes
+         FROM tmdb_metadata
+     `)) as { entries: number; bytes: number }[];
+ 
+@@ -103,6 +101,7 @@ export async function getTmdbCacheStats(
+ export async function clearTmdbMetadata(
+     db: AppDatabase
+ ): Promise<{ success: boolean; deleted: number }> {
+-    const { changes } = await db.run(sql`DELETE FROM tmdb_metadata`);
+-    return { success: true, deleted: changes };
++    const { entries } = await getTmdbCacheStats(db);
++    await db.run(sql`DELETE FROM tmdb_metadata`);
++    return { success: true, deleted: entries };
+ }
+diff --git a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts
+index f8f4616f..98266f9e 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts
+@@ -162,16 +162,6 @@ describe('M3uLiveTilesComponent', () => {
+             'name-asc'
+         );
+ 
+-        // 5-M3U-CHAQUE-LETTRE-F8: the tiles follow each letter, so a letter
+-        // filters the sorted channels and never sorts them again.
+-        fixture.componentRef.setInput('searchTerm', 't');
+-        const sort = jest.spyOn(Array.prototype, 'sort');
+-        const found = names(fixture.componentInstance.rows());
+-        const sorts = sort.mock.calls.length;
+-        sort.mockRestore();
+-        expect(found).toEqual(['Arte', 'TF1']);
+-        expect(sorts).toBe(0);
 -
--/** Whether a programme found is not already among the hits, from a copy. */
- export function isNewGuideSearchMatch(
-     channelId: string,
-     program: EpgProgram,
-+    term: string,
-     hits: readonly EpgGuideSearchHit[]
- ): boolean {
--    return !hits.some(
--        ({ channelId: id, program: previous }) =>
--            id === channelId &&
--            previous.title === program.title &&
--            (previous.startTimestamp ?? previous.start) ===
--                (program.startTimestamp ?? program.start) &&
--            (previous.stopTimestamp ?? previous.stop) ===
--                (program.stopTimestamp ?? program.stop)
-+    return (
-+        foldSearchText(`${program.title} ${program.desc ?? ''}`).includes(
-+            term
-+        ) &&
-+        !hits.some(
-+            ({ channelId: id, program: previous }) =>
-+                id === channelId &&
-+                previous.title === program.title &&
-+                (previous.startTimestamp ?? previous.start) ===
-+                    (program.startTimestamp ?? program.start) &&
-+                (previous.stopTimestamp ?? previous.stop) ===
-+                    (program.stopTimestamp ?? program.stop)
-+        )
+         fixture.componentRef.setInput('searchTerm', ' ÂRT ');
+         fixture.detectChanges();
+         expect(names(page().rows())).toEqual(['Arte']);
+diff --git a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts
+index c180595f..22b1441a 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts
+@@ -136,24 +136,20 @@ export class M3uLiveTilesComponent {
+                       !isForeignLanguageItem(channel.group?.title, channel.name)
+               );
+     });
+-    /** Sorted once: a letter searched only filters, the order kept. */
+-    private readonly sorted = computed(() =>
+-        sortPlaylistChannelItems(
+-            this.shown(),
+-            this.sort().mode(),
+-            (channel) => channel.name
+-        )
+-    );
+     readonly rows = computed(() => {
+         const term = foldSearchText(this.searchTerm().trim());
+-        const sorted = this.sorted();
++        const shown = this.shown();
+         // A group found by its own name keeps all its channels, as in the list.
+         const whole = foldSearchText(this.group() ?? '').includes(term);
+-        return whole
+-            ? sorted
+-            : sorted.filter((channel) =>
+-                  foldSearchText(channel.name ?? '').includes(term)
+-              );
++        return sortPlaylistChannelItems(
++            !whole
++                ? shown.filter((channel) =>
++                      foldSearchText(channel.name ?? '').includes(term)
++                  )
++                : shown,
++            this.sort().mode(),
++            (channel) => channel.name
++        );
+     });
+     readonly waiting = computed(
+         () => this.loading() && this.shown().length === 0
+diff --git a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts
+index 7d159862..4be71864 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts
+@@ -26,7 +26,6 @@ import {
+ import { EpgService } from '@iptvnator/epg/data-access';
+ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+ import {
+-    CATALOG_LIST_SEARCH,
+     LiveLayoutSidebarStateService,
+     liveSidebarStateStorageKey,
+ } from '@iptvnator/portal/shared/util';
+@@ -84,8 +83,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
+         id: 'playlist-1',
+         view: 'all',
+     });
+-    /** What is typed in the bar, the address not written yet. */
+-    const typed = signal('');
++    const queryParams$ = new BehaviorSubject<Record<string, string>>({});
+     const channels$ = new BehaviorSubject<Channel[]>([]);
+     const activeChannel$ = new BehaviorSubject<Channel | null>(null);
+     const currentEpgProgram$ = new BehaviorSubject<EpgProgram | null>(null);
+@@ -158,7 +156,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
+         channels.set([]);
+         channels$.next([]);
+         channelsLoading.set(false);
+-        typed.set('');
++        queryParams$.next({});
+         routeParams$.next({ id: playlistId(), view: 'all' });
+ 
+         await TestBed.configureTestingModule({
+@@ -168,7 +166,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
+                     provide: ActivatedRoute,
+                     useValue: {
+                         params: routeParams$.asObservable(),
+-                        queryParams: of({}),
++                        queryParams: queryParams$.asObservable(),
+                         snapshot: {
+                             queryParams: {},
+                         },
+@@ -183,10 +181,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
+                     },
+                 },
+                 { provide: Store, useValue: storeMock },
+-                {
+-                    provide: CATALOG_LIST_SEARCH,
+-                    useValue: { query: typed, input: jest.fn() },
+-                },
+                 translateServiceProvider,
+                 {
+                     provide: Overlay,
+@@ -496,16 +490,11 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
+             expect(sidebarState.withoutList()).toBeNull();
+         });
+ 
+-        // The cause held here (5-M3U-CHAQUE-LETTRE-F8): the tiles read `q`,
+-        // which the shell writes 0.3 s after the last letter.
+-        it('hands the tiles the bar’s search, each letter as it is typed', () => {
++        it('hands the tiles the bar’s search', () => {
+             fixture.detectChanges();
+             expect(tiles()?.searchTerm()).toBe('');
+ 
+-            typed.set('n');
+-            fixture.detectChanges();
+-            expect(tiles()?.searchTerm()).toBe('n');
+-            typed.set('news ');
++            queryParams$.next({ q: 'news' });
+             fixture.detectChanges();
+             expect(tiles()?.searchTerm()).toBe('news');
+         });
+diff --git a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
+index 4dc0191e..b4be9190 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
+@@ -77,7 +77,6 @@ import {
+     take,
+ } from 'rxjs';
+ import {
+-    CATALOG_LIST_SEARCH,
+     getAdjacentChannelItem,
+     getChannelItemByNumber,
+     isTypingInInput,
+@@ -616,12 +615,13 @@ export class VideoPlayerComponent
+             this.channelsLoading() ||
+             (this.activeView() === 'groups' && !this.groupTold())
      );
- }
+-    private readonly listSearch = inject(CATALOG_LIST_SEARCH);
+-    /**
+-     * The bar's search, which filters the tiles as it does the list: each
+-     * letter as it is typed, the address has it 0.3 s after the last one.
+-     */
+-    readonly barSearch = computed(() => this.listSearch?.query().trim() ?? '');
++    /** The bar's search, which filters the tiles as it does the list. */
++    readonly barSearch = toSignal(
++        this.activatedRoute.queryParams.pipe(
++            map((params): string => params['q'] ?? '')
++        ),
++        { initialValue: '' }
++    );
  
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
-index 4ade31a9..ec37ccb0 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
-@@ -112,41 +112,6 @@ describe('EpgGuideViewState', () => {
+     playTile(channel: Channel): void {
+         this.store.dispatch(createM3uChannelPlaybackRequest(channel));
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
+index a7201f06..8364c495 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
+@@ -24,8 +24,6 @@ import {
+     PlaylistsService,
+ } from '@iptvnator/services';
+ import {
+-    CATALOG_LIST_SEARCH,
+-    type CatalogListSearch,
+     PORTAL_SHELL_ACTIONS,
+     PortalCollectionContextService,
+ } from '@iptvnator/portal/shared/util';
+@@ -135,13 +133,10 @@ describe('DownloadsComponent', () => {
+     };
+     let snackBar: { open: jest.Mock };
+     let matDialog: { open: jest.Mock };
+-    /** What the shell lends a page built after it is set; none by default. */
+-    let listSearch: CatalogListSearch | null;
+ 
+     const success = async () => ({ success: true });
+ 
+     beforeEach(async () => {
+-        listSearch = null;
+         downloads = signal<DownloadItem[]>([]);
+         throughputSnapshot = signal<ThroughputPanelData>({
+             rate: 0,
+@@ -294,10 +289,6 @@ describe('DownloadsComponent', () => {
+                             useValue: navigation,
+                         },
+                         { provide: MatDialog, useValue: matDialog },
+-                        {
+-                            provide: CATALOG_LIST_SEARCH,
+-                            useFactory: () => listSearch,
+-                        },
+                         DownloadManagerActionsService,
+                     ],
+                 },
+@@ -721,45 +712,6 @@ describe('DownloadsComponent', () => {
          ]);
      });
  
--    // The lock of the cause (5-GUIDE-CHERCHER-REPLIE-TOUT-F6): each letter
--    // typed read and folded the name of every channel again.
--    it('reads each name once, ahead of the first letter, however many are typed', () => {
--        state = create();
--        let reads = 0;
--        const rows = ['Arte', 'Téva', 'TF1'].map((name) =>
--            Object.defineProperty(channel(name), 'name', {
--                get: () => {
--                    reads += 1;
--                    return name;
--                },
--            })
--        );
--        const type = (letters: string) => {
--            state.filter.set(letters);
--            return state.filterRows(rows, () => true).map((row) => row.id);
+-    // The cause held here (5-TELECHARGEMENTS-CHAQUE-LETTRE-F8): the rows read
+-    // `q`, which the shell writes 0.3 s after the last letter.
+-    it('filters its rows at each letter of its field, before the address has it', () => {
+-        fixture.destroy();
+-        const typed = signal('');
+-        listSearch = {
+-            query: typed,
+-            input: (value) => typed.set(value),
+-            pageField: signal(true),
 -        };
--        const page = globalThis as { requestIdleCallback?: unknown };
--        const before = page.requestIdleCallback;
--        page.requestIdleCallback = (
--            run: (deadline: { timeRemaining(): number }) => void
--        ) => run({ timeRemaining: () => 50 });
--        try {
--            expect(type('')).toEqual(['Arte', 'Téva', 'TF1']);
--            expect(reads).toBe(3);
+-        downloads.set([
+-            download(1, { title: 'Needle movie', status: 'downloading' }),
+-            download(2, { title: 'Other movie', status: 'downloading' }),
+-        ]);
+-        fixture = TestBed.createComponent(DownloadsComponent);
+-        fixture.detectChanges();
+-        const root = fixture.nativeElement as HTMLElement;
+-        const shown = () =>
+-            [1, 2].filter((id) =>
+-                root.querySelector(`[data-test-id="download-queue-item-${id}"]`)
+-            );
+-        const type = (letters: string) => {
+-            const field = root.querySelector(
+-                '[data-test-id="page-list-search"]'
+-            ) as HTMLInputElement;
+-            field.value = letters;
+-            field.dispatchEvent(new Event('input'));
+-            fixture.detectChanges();
+-        };
+-        expect(shown()).toEqual([1, 2]);
 -
--            expect(type('t')).toEqual(['Arte', 'Téva', 'TF1']);
--            expect(type('te')).toEqual(['Arte', 'Téva']);
--            expect(type('tev')).toEqual(['Téva']);
--            expect(reads).toBe(3);
--        } finally {
--            page.requestIdleCallback = before;
--        }
+-        type('nee');
+-        expect(shown()).toEqual([1]);
+-        type('oth ');
+-        expect(shown()).toEqual([2]);
+-        type('');
+-        expect(shown()).toEqual([1, 2]);
 -    });
 -
-     it('steps the day and returns to today', () => {
-         state = create();
-         const today = state.dayKey();
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
-index b799c9f4..009076f4 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
-@@ -1,8 +1,5 @@
- import { computed, effect, signal, type WritableSignal } from '@angular/core';
--import {
--    createFoldedTextFilter,
--    EpgProgram,
--} from '@iptvnator/shared/interfaces';
-+import { foldSearchText, EpgProgram } from '@iptvnator/shared/interfaces';
- import {
-     EpgDateNavigationDirection,
-     getTodayEpgDateKey,
-@@ -32,16 +29,6 @@ import { EpgGuideChannel } from './epg-guide-source';
- /** How often the guide re-reads the clock; drives "on now" and the now-line. */
- const CLOCK_TICK_MS = 60_000;
- 
--/**
-- * 5-GUIDE-CHERCHER-REPLIE-TOUT-F6 — the field's channel filter, through
-- * `foldSearchText` on both sides, each list folded once instead of at each
-- * letter, as Direct's (`live-channel-search.ts`): `channels` is a source's
-- * `computed`, the same array from one letter to the next.
-- */
--const guideRowsByName = createFoldedTextFilter<EpgGuideChannel>(
--    (channel) => channel.name
--);
+     // C125 (Hugo, 24 Nov 2026): an old « Enregistrements » address
+     // (`?filter=recording`) opens « En cours » under All, its title
+     // « Téléchargements », with nothing of the recordings.
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+index 3bf7bb94..eb1dc424 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+@@ -33,7 +33,6 @@ import {
+     PortalCollectionContextService,
+     buildStandardCollectionCategories,
+     createPortalCollectionContext,
+-    injectListSearchTerm,
+     queryParamSignal,
+ } from '@iptvnator/portal/shared/util';
+ import type { XtreamCategory } from '@iptvnator/shared/interfaces';
+@@ -129,7 +128,9 @@ export class DownloadsComponent {
+         this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
+         { initialValue: this.route.snapshot.params['id'] ?? '' }
+     );
+-    readonly searchTerm = injectListSearchTerm(this.route);
++    readonly searchTerm = queryParamSignal(this.route, 'q', (value) =>
++        (value ?? '').trim()
++    );
+     /**
+      * The page's own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2, oui »):
+      * while the bar's magnifier looks through the whole account, this one
+diff --git a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
+index f5263a6e..f65c9718 100644
+--- a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
++++ b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
+@@ -218,16 +218,6 @@ describe('AllChannelsViewComponent', () => {
+         expect(
+             component.filteredChannels().map((channel) => channel.name)
+         ).toEqual(['Zulu Vision', 'Middle News', 'Alpha Signal']);
 -
- /**
-  * Everything the guide renders itself from: the selected day, the persisted
-  * view preferences (span, density, "only with EPG"), the channel filter, the
-@@ -179,13 +166,13 @@ export class EpgGuideViewState {
-         numberByDisplayedOrder = false,
-         filterText = this.filter()
-     ): EpgGuideChannel[] {
--        if (!filterText.trim()) {
--            guideRowsByName.prepare(channels);
--        }
--        const named = guideRowsByName(channels, filterText);
--        const visible = this.onlyWithEpg()
--            ? named.filter((channel) => isCovered(channel.id))
--            : [...named];
-+        const needle = foldSearchText(filterText.trim());
-+        const onlyWithEpg = this.onlyWithEpg();
-+        const visible = channels.filter(
-+            (channel) =>
-+                (!needle || foldSearchText(channel.name).includes(needle)) &&
-+                (!onlyWithEpg || isCovered(channel.id))
+-        // 5-M3U-CHAQUE-LETTRE-F8: the list follows each letter, so a letter
+-        // filters the sorted channels and never sorts them again.
+-        fixture.componentRef.setInput('searchTerm', 'si');
+-        const sort = jest.spyOn(Array.prototype, 'sort');
+-        const found = component.filteredChannels();
+-        const sorts = sort.mock.calls.length;
+-        sort.mockRestore();
+-        expect(found).toEqual([zuluVision, alphaSignal]);
+-        expect(sorts).toBe(0);
+     });
+ 
+     it('drops the title/sort/collapse header but keeps the persisted sort without it', () => {
+diff --git a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
+index e88cdb84..2e8e9b90 100644
+--- a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
+@@ -143,27 +143,24 @@ export class AllChannelsViewComponent {
+         getPlaylistChannelSortModeLabelKey(this.allChannelsSortMode())
+     );
+ 
+-    /** Sorted once: a letter searched only filters, the order kept. */
+-    private readonly sortedChannels = computed(() =>
+-        sortPlaylistChannelItems(
+-            this.channels(),
+-            this.allChannelsSortMode(),
+-            (channel) => channel?.name
+-        )
+-    );
+-
+     /**
+-     * Sorted and filtered channels. Playlist order keeps the original input
++     * Filtered and sorted channels. Playlist order keeps the original input
+      * reference when there is no search term, so large lists avoid cloning.
+      */
+     readonly filteredChannels = computed(() => {
+         const term = foldSearchText(this.searchTerm().trim());
+-        const channels = this.sortedChannels();
+-        return term
++        const channels = this.channels();
++        const filteredChannels = term
+             ? channels.filter((ch) =>
+                   foldSearchText(ch.name ?? '').includes(term)
+               )
+             : channels;
++
++        return sortPlaylistChannelItems(
++            filteredChannels,
++            this.allChannelsSortMode(),
++            (channel) => channel?.name
 +        );
-         return numberByDisplayedOrder
-             ? visible.map((row, index) =>
-                   row.number === index + 1 ? row : { ...row, number: index + 1 }
+     });
+ 
+     /**
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts
+index e1247901..1ddf93ae 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts
+@@ -13,7 +13,6 @@ import { BehaviorSubject, firstValueFrom, of, Subject } from 'rxjs';
+ import { EpgService } from '@iptvnator/epg/data-access';
+ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+ import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
+-import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
+ import {
+     PlaylistsService,
+     RuntimeCapabilitiesService,
+@@ -80,8 +79,6 @@ describe('ChannelListContainerComponent', () => {
+     let runtimeCapabilities: { supportsEpg: boolean };
+     let globalEpgUrls: WritableSignal<string[]>;
+     let frenchContentOnly: WritableSignal<boolean>;
+-    /** What is typed in the bar, the address not written yet. */
+-    let typed: WritableSignal<string>;
+ 
+     beforeEach(async () => {
+         const routerEvents$ = new Subject<NavigationEnd>();
+@@ -90,7 +87,6 @@ describe('ChannelListContainerComponent', () => {
+         runtimeCapabilities = { supportsEpg: true };
+         globalEpgUrls = signal([]);
+         frenchContentOnly = signal(true);
+-        typed = signal('');
+         epgService = {
+             epgAvailable$: new BehaviorSubject<boolean>(false),
+             getChannelMetadataForChannels: jest
+@@ -132,10 +128,6 @@ describe('ChannelListContainerComponent', () => {
+             imports: [ChannelListContainerComponent],
+             providers: [
+                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
+-                {
+-                    provide: CATALOG_LIST_SEARCH,
+-                    useValue: { query: typed, input: jest.fn() },
+-                },
+                 {
+                     provide: TranslateService,
+                     useValue: { instant: (key: string) => key },
+@@ -286,22 +278,16 @@ describe('ChannelListContainerComponent', () => {
+         );
+     });
+ 
+-    // The cause held here (5-M3U-CHAQUE-LETTRE-F8): the list read `q`, which
+-    // the shell writes 0.3 s after the last letter.
+-    it('follows the bar at each letter, a host-supplied search term first', () => {
+-        const term = () => fixture.componentInstance.workspaceSearchTerm();
+-        typed.set('S');
++    it('prefers a host-supplied search term over the route query parameter', () => {
+         fixture.componentRef.setInput('searchTerm', '  News ');
+         fixture.detectChanges();
+-        expect(term()).toBe('news');
++
++        expect(fixture.componentInstance.workspaceSearchTerm()).toBe('news');
+ 
+         fixture.componentRef.setInput('searchTerm', null);
+         fixture.detectChanges();
+-        expect(term()).toBe('s');
+-        typed.set('Sport ');
+-        expect(term()).toBe('sport');
+-        typed.set('');
+-        expect(term()).toBe('');
++
++        expect(fixture.componentInstance.workspaceSearchTerm()).toBe('');
+     });
+ 
+     it('does not enable EPG rows when runtime EPG support is unavailable', () => {
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts
+index 1cb03505..34b02c2f 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts
+@@ -20,7 +20,7 @@ import { Store } from '@ngrx/store';
+ import { TranslatePipe } from '@ngx-translate/core';
+ import { EpgService } from '@iptvnator/epg/data-access';
+ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+-import { injectListSearchTerm } from '@iptvnator/portal/shared/util';
++import { queryParamSignal } from '@iptvnator/portal/shared/util';
+ import {
+     ChannelActions,
+     FavoritesActions,
+@@ -211,11 +211,18 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
+     readonly sidebarToggleRequested = output<void>();
+     /** Groups view only: the group whose channels are currently listed. */
+     readonly selectedGroupChange = output<string | null>();
+-    private readonly barSearchTerm = injectListSearchTerm(this.route);
+-    /** The host's own field, else the bar's, each letter as it is typed. */
+-    readonly workspaceSearchTerm = computed(() =>
+-        foldSearchText((this.searchTerm() ?? this.barSearchTerm()).trim())
++    private readonly routeSearchTerm = queryParamSignal(
++        this.route,
++        'q',
++        (value) => foldSearchText((value ?? '').trim())
+     );
++    readonly workspaceSearchTerm = computed(() => {
++        const hostTerm = this.searchTerm();
++        if (hostTerm !== null) {
++            return foldSearchText(hostTerm.trim());
++        }
++        return this.routeSearchTerm();
++    });
+ 
+     readonly currentUrl = toSignal(
+         this.router.events.pipe(
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+index b15b871d..3d32c8f9 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+@@ -159,9 +159,7 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="diagnosticReport()"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
+-                "
++                (cdkCopyToClipboardCopied)="onReportCopied($event)"
+                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
+                 data-test-id="playback-copy-diagnostic"
+             >
+@@ -172,9 +170,6 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="playback().streamUrl"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
+-                "
+                 [matTooltip]="playback().streamUrl"
+                 data-test-id="playback-copy-url"
+             >
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+index 55a9df5a..dfe37739 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+@@ -978,7 +978,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(JSON.parse(copy.text).code).toBe('network-error');
+     });
+ 
+-    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
++    it('always renders Copy URL and Technical details utilities', () => {
+         fixture.detectChanges();
+ 
+         const copy = fixture.nativeElement.querySelector(
+@@ -993,14 +993,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(copy.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
+         );
+-        fixture.debugElement
+-            .query(By.css('[data-test-id="playback-copy-url"]'))
+-            .injector.get(CdkCopyToClipboard)
+-            .copied.emit(true);
+-        fixture.detectChanges();
+-        expect(fixture.nativeElement.textContent).toContain(
+-            'PORTALS.STREAM_URL_COPIED'
+-        );
+         expect(details).not.toBeNull();
+         expect(details.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index 94a5a949..76536b31 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -223,8 +223,7 @@ export class PlaybackDiagnosticPanelComponent {
+     private readonly document = inject(DOCUMENT);
+     private readonly copyResult = signal<{
+         issue: PlaybackDiagnostic;
+-        /** What was copied, in its own words; null when it was not. */
+-        copied: string | null;
++        success: boolean;
+     } | null>(null);
+     /**
+      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
+@@ -281,14 +280,13 @@ export class PlaybackDiagnosticPanelComponent {
+     readonly copyStatusKey = computed(() => {
+         const result = this.copyResult();
+         if (!result || result.issue !== this.diagnostic()) return '';
+-        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
++        return result.success
++            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
++            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+     });
+ 
+-    onCopied(success: boolean, copied: string): void {
+-        this.copyResult.set({
+-            issue: this.diagnostic(),
+-            copied: success ? copied : null,
+-        });
++    onReportCopied(success: boolean): void {
++        this.copyResult.set({ issue: this.diagnostic(), success });
+     }
+ 
+     readonly visibleAlternatives = computed(() =>

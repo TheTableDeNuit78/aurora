@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts
+index 1cb0350..37b0d1d 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts
+@@ -214,7 +214,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
+     private readonly barSearchTerm = injectListSearchTerm(this.route);
+     /** The host's own field, else the bar's, each letter as it is typed. */
+     readonly workspaceSearchTerm = computed(() =>
+-        foldSearchText((this.searchTerm() ?? this.barSearchTerm()).trim())
++        foldSearchText((this.barSearchTerm() || (this.searchTerm() ?? '')).trim())
+     );
+ 
+     readonly currentUrl = toSignal(

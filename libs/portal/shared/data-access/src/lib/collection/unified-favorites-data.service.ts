@@ -827,19 +827,22 @@ export class UnifiedFavoritesDataService {
         }
     }
 
-    /** Throws when it cannot be saved: the page puts the kept order back. */
     private async saveOrder(uidOrder: string[]): Promise<void> {
         const electron = window.electron;
-        if (this.runtime.supportsAppStateStorage && electron)
-            await electron.dbSetAppState(
-                GLOBAL_FAVORITES_ORDER_KEY,
-                JSON.stringify(uidOrder)
-            );
-        else
-            this.userDataStorage.setItem(
-                GLOBAL_FAVORITES_ORDER_KEY,
-                JSON.stringify(uidOrder)
-            );
+        try {
+            if (this.runtime.supportsAppStateStorage && electron)
+                await electron.dbSetAppState(
+                    GLOBAL_FAVORITES_ORDER_KEY,
+                    JSON.stringify(uidOrder)
+                );
+            else
+                this.userDataStorage.setItem(
+                    GLOBAL_FAVORITES_ORDER_KEY,
+                    JSON.stringify(uidOrder)
+                );
+        } catch {
+            /* ignore */
+        }
     }
 
     private async transformM3uFavorites(
