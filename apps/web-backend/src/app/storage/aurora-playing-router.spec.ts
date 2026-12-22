@@ -137,6 +137,9 @@ describe('the phone says what it plays (T3, step 5)', () => {
                     { device: 'p', urls: [42] },
                     { device: 'p', urls: [`http://x/${'a'.repeat(2048)}`] },
                     { device: 'p', urls: [TV, FILM, TV, FILM, TV] },
+                    // Without a place: some of what it reads, nothing else.
+                    { device: 'p', urls: [TV], lost: TV },
+                    { device: 'p', urls: [TV], lost: [FILM] },
                     // The PC's name is its page's alone (C407 D).
                     { device: 'pc', urls: [TV] },
                     { device: 'pc', urls: [] },
@@ -300,7 +303,11 @@ describe('the phone says what it plays (T3, step 5)', () => {
         describe('what a device said it stopped (C407 D)', () => {
             const withRoute = (
                 run: (
-                    tell: (device: string, urls: string[]) => Promise<Response>,
+                    tell: (
+                        device: string,
+                        urls: string[],
+                        lost?: string[]
+                    ) => Promise<Response>,
                     now: () => Promise<AuroraPlayingState>
                 ) => Promise<void>
             ) =>
@@ -309,14 +316,22 @@ describe('the phone says what it plays (T3, step 5)', () => {
                         app(storage) as ReturnType<typeof createWebBackendApp>,
                         async (url) => {
                             const id = storage.database.instanceId;
-                            const tell = (device: string, urls: string[]) =>
+                            const tell = (
+                                device: string,
+                                urls: string[],
+                                lost?: string[]
+                            ) =>
                                 fetch(`${url}/v1/aurora/playing`, {
                                     method: 'PUT',
                                     headers: {
                                         'content-type': 'application/json',
                                         'x-iptvnator-instance-id': id,
                                     },
-                                    body: JSON.stringify({ device, urls }),
+                                    body: JSON.stringify({
+                                        device,
+                                        urls,
+                                        lost,
+                                    }),
                                 });
                             const now = async () =>
                                 (await (
@@ -364,6 +379,38 @@ describe('the phone says what it plays (T3, step 5)', () => {
                         urls: [],
                         expiresInMs: null,
                     });
+                }));
+
+            // 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1 (22 Dec 2026).
+            it('gives back no place for a film cut or refused on the phone', () =>
+                withRoute(async (tell, now) => {
+                    await tell('phone', [FILM, TV]);
+                    expect((await now()).lost).toBeUndefined();
+                    await tell('phone', [FILM, TV], [FILM]);
+                    // Still read: the PC's downloads wait.
+                    expect(await now()).toEqual({
+                        urls: [FILM, TV],
+                        expiresInMs: AURORA_PLAYING_TTL_MS,
+                        lost: [FILM],
+                    });
+                    // Another phone holds a place with the same film.
+                    await tell('phone-2', [FILM]);
+                    expect((await now()).lost).toBeUndefined();
+                    await tell('phone-2', [FILM], [FILM]);
+                    await tell('phone-2', []);
+                    await tell('phone', []);
+                    expect((await now()).stopped).toEqual([
+                        { url: TV, agoMs: 0 },
+                    ]);
+
+                    // Started again after the cut: his place, then his stop.
+                    await tell('phone', [FILM], [FILM]);
+                    await tell('phone', [FILM]);
+                    await tell('phone', []);
+                    expect((await now()).stopped).toEqual([
+                        { url: TV, agoMs: 0 },
+                        { url: FILM, agoMs: 0 },
+                    ]);
                 }));
 
             it('never takes a report that ran out for a stop: the phone may read out of reach', () =>

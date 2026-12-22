@@ -27,8 +27,7 @@
 }
 
 // `.ecranVideHalo` (l. 9529-9542): 74 px, `--accent-grad-soft`, floating
-// 6 px up and back in 5 s, twice, then still (nothing draws on an empty
-// page); the `playlists` icon at 30 px in `--sec-direct`.
+// 6 px up and back in 5 s; the `playlists` icon at 30 px in `--sec-direct`.
 .m3u-empty__halo {
     display: grid;
     width: 74px;
@@ -40,7 +39,7 @@
         color-mix(in srgb, var(--app-selection-color) 16%, transparent)
     );
     color: var(--app-m3u-live, var(--app-selection-color));
-    animation: m3u-empty-float 5s ease-in-out 2;
+    animation: m3u-empty-float 5s ease-in-out infinite;
 
     .mat-icon {
         width: 30px;

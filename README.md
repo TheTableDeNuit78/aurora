@@ -27,8 +27,7 @@ l'ouvrent dans leur navigateur. Ce que le navigateur ne sait pas faire y est dit
 
 Il y a aussi un client pour la télé ([apps/tv](apps/tv/README.md)) et une app
 Android qui embarque la version du navigateur
-([tv-shell](tv-shell/README.md)), encore à l'essai. L'app de téléphone commence
-dans [mobile-shell](mobile-shell/README.md).
+([tv-shell](tv-shell/README.md)), encore à l'essai.
 
 ## Développer
 

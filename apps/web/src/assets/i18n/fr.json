@@ -832,6 +832,15 @@
             "TITLE": "La lecture s’est coupée",
             "DESCRIPTION": "Ce fichier jouait bien, mais il n’arrive plus : ton fournisseur ne l’envoie plus, ou la connexion s’est coupée. Ce n’est pas son format. Réessaie dans un moment."
         },
+        "ACCOUNT_FULL": {
+            "TITLE": "Compte plein",
+            "HEADLINE": "Ce compte est déjà utilisé sur un autre appareil",
+            "DESCRIPTION": "Ta lecture s’est coupée : quelqu’un regarde ailleurs avec ce compte, ou ton fournisseur n’a pas encore rendu ta place. L’app n’a rien relancé, pour ne couper personne.",
+            "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
+        },
+        "CUT_RESTART": {
+            "RECONNECTING": "Reconnexion…"
+        },
         "ACCOUNT_IN_USE": {
             "TITLE": "Quelqu’un est déjà sur ce compte",
             "DESCRIPTION": "Ce compte est déjà utilisé sur un autre appareil, et ton fournisseur refuse cette chaîne. Arrête l’autre lecture, puis réessaie.",
