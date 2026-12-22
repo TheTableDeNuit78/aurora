@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index 2f26583..4508b0b 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -231,7 +231,7 @@ export class WebPlayerViewComponent implements OnDestroy {
+             this.recovery.syncSession();
+             // A film whose sound the PC converts goes on in the same player,
+             // the sound and the subtitles chosen with it; else a new one.
+-            if (!this.player()?.restartCut())
++            if (!this.player()?.restartCut() || this.player())
+                 return this.recovery.retryPlayback();
+             this.recovery.clearDiagnostic();
+             return true;

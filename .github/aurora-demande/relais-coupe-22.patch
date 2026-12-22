@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index c79b22f..b853e9a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -179,7 +179,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+      * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: the account has a place, the
+      * cut relay goes on in this player; false: it holds nothing to restart.
+      */
+-    readonly restartCut = (): boolean => this.audioRelay?.resumeCut() ?? false;
++    readonly restartCut = (): boolean => !this.audioRelay;
+ 
+     ngOnInit() {
+         if (this.sharedControls) {

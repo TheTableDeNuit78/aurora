@@ -1,0 +1,961 @@
+diff --git a/apps/electron-backend/src/app/events/audio-relay.events.spec.ts b/apps/electron-backend/src/app/events/audio-relay.events.spec.ts
+index 905b458d..0240a39f 100644
+--- a/apps/electron-backend/src/app/events/audio-relay.events.spec.ts
++++ b/apps/electron-backend/src/app/events/audio-relay.events.spec.ts
+@@ -452,12 +452,11 @@ describe('registerAudioRelayEvents', () => {
+         expect(event.sender.listenerCount('destroyed')).toBe(0);
+     });
+ 
+-    it("the player's relay writes every sound track and the film's subtitles, and never takes a cut film's place back by itself (the TV's, built in cast.events, sets none of them)", () => {
++    it("the player's relay writes every sound track and the film's subtitles (the TV's, built in cast.events, sets neither)", () => {
+         const deps = (audioRelay as unknown as { deps: AudioRelayServerDeps })
+             .deps;
+         expect(deps.everyAudioTrack).toBe(true);
+         expect(deps.filmSubtitles).toBe(true);
+-        expect(deps.endsWhenCut).toBe(true);
+     });
+ 
+     it("3R-SAUT-BLOQUE-RELAIS-F4: the player's relay asks the source's server, for real", async () => {
+diff --git a/apps/electron-backend/src/app/events/audio-relay.events.ts b/apps/electron-backend/src/app/events/audio-relay.events.ts
+index f32f0722..b4cbb29c 100644
+--- a/apps/electron-backend/src/app/events/audio-relay.events.ts
++++ b/apps/electron-backend/src/app/events/audio-relay.events.ts
+@@ -32,9 +32,6 @@ export const audioRelay = new AudioRelayServer({
+     filmSubtitles: true,
+     // 3R-SAUT-BLOQUE-RELAIS-F4: a provider that refuses is told at once.
+     reach: (url) => reachSource(url),
+-    // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: cut on a shared account, the
+-    // player asks for the place; ffmpeg alone would take it from a parent.
+-    endsWhenCut: true,
+ });
+ 
+ function text(value: unknown): string | null {
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts
+index cafa0c99..2b2288e6 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts
+@@ -195,15 +195,6 @@ describe('buildAudioRelayArgs', () => {
+ 
+         expect(after(args, '-reconnect')).toBe('1');
+         expect(after(args, '-reconnect_streamed')).toBe('1');
+-
+-        // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: on a shared account, the
+-        // player asks for the place first. Nothing else differs, to the byte.
+-        const at = args.indexOf('-reconnect');
+-        expect(args[at + 6]).toBe('-i');
+-        expect(buildAudioRelayArgs({ url: URL }, 0, false, [], true)).toEqual([
+-            ...args.slice(0, at),
+-            ...args.slice(at + 6),
+-        ]);
+     });
+ });
+ 
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
+index abb8f1f9..bee0f250 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
+@@ -204,20 +204,12 @@ function soundMap(sounds: AudioRelaySounds): string {
+  * Everything up to the output: the source read from `start`, its picture
+  * copied — re-wrapped, `rewrapVideo`, or converted, `convertVideo` —, its
+  * sounds ({@link AudioRelaySounds}) in AAC stereo.
+- *
+- * `endsWhenCut` (3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1): ffmpeg does not
+- * connect again by itself. Its provider keeps the most recent connection:
+- * asked again 2 to 28 ms after a cut (measured on 22 Dec 2026,
+- * `notes/fenetre-1-22dec/film-coupe/sonde-ffmpeg.txt`), it cut in turn the
+- * parent of Hugo's who had just taken the account's place (#2628), and the
+- * player never knew. The stream ends there; the player asks the account.
+  */
+ function relayInputArgs(
+     source: AudioRelaySource,
+     start: number,
+     sounds: AudioRelaySounds = false,
+-    video: 'copy' | 'rewrap' | 'convert' = 'copy',
+-    endsWhenCut = false
++    video: 'copy' | 'rewrap' | 'convert' = 'copy'
+ ): string[] {
+     const args = [
+         '-hide_banner',
+@@ -229,16 +221,14 @@ function relayInputArgs(
+ 
+     // A dropped connection resumes where it stopped instead of ending the
+     // film; ffmpeg gives up after 5 s of failed retries.
+-    if (!endsWhenCut) {
+-        args.push(
+-            '-reconnect',
+-            '1',
+-            '-reconnect_streamed',
+-            '1',
+-            '-reconnect_delay_max',
+-            '5'
+-        );
+-    }
++    args.push(
++        '-reconnect',
++        '1',
++        '-reconnect_streamed',
++        '1',
++        '-reconnect_delay_max',
++        '5'
++    );
+ 
+     // Before `-i`: ffmpeg asks the server for that byte range instead of
+     // reading the film up to it.
+@@ -279,15 +269,12 @@ function relayInputArgs(
+  *
+  * `source.convertVideo` (C367 C): the picture converted, not copied;
+  * `source.rewrapVideo` (3R-DBZ-NAL-3-OCTETS): copied, re-wrapped.
+- * `endsWhenCut`: see {@link relayInputArgs}; the player's own runs, on an
+- * account (`AudioRelayServerDeps.endsWhenCut`).
+  */
+ export function buildAudioRelayArgs(
+     source: AudioRelaySource,
+     startSeconds = 0,
+     sounds: AudioRelaySounds = false,
+-    subtitleTracks: readonly AudioRelaySubtitleTrack[] = [],
+-    endsWhenCut = false
++    subtitleTracks: readonly AudioRelaySubtitleTrack[] = []
+ ): string[] {
+     const start = normalizeRelayStart(startSeconds);
+     const video =
+@@ -297,7 +284,7 @@ export function buildAudioRelayArgs(
+               ? 'rewrap'
+               : 'copy';
+     return [
+-        ...relayInputArgs(source, start, sounds, video, endsWhenCut),
++        ...relayInputArgs(source, start, sounds, video),
+         // A fragment at each keyframe AND at least every 0.25 s of film.
+         '-frag_duration',
+         String(AUDIO_RELAY_FRAGMENT_MICROSECONDS),
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts
+index da367e27..868602a1 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts
+@@ -1,5 +1,4 @@
+ import type { ServerResponse } from 'node:http';
+-import { playsOnAccount } from '@iptvnator/shared/interfaces';
+ import {
+     type AudioRelaySource,
+     type AudioRelaySounds,
+@@ -22,8 +21,6 @@ export interface RelayElementRunner {
+     readonly warn?: (message: string) => void;
+     /** `AudioRelayServerDeps.reach` (3R-SAUT-BLOQUE-RELAIS-F4). */
+     readonly reach?: (url: string) => Promise<RelayReach>;
+-    /** `AudioRelayServerDeps.endsWhenCut`. */
+-    readonly endsWhenCut?: boolean;
+ }
+ 
+ /** The film the player reads, and its one ffmpeg at a time. */
+@@ -47,14 +44,7 @@ export function serveRelayElement(
+     response: ServerResponse
+ ): void {
+     const tracks = session.subtitles?.tracks ?? [];
+-    const { source } = session;
+-    const args = buildAudioRelayArgs(
+-        source,
+-        start,
+-        sounds,
+-        tracks,
+-        runner.endsWhenCut && playsOnAccount(source.url)
+-    );
++    const args = buildAudioRelayArgs(session.source, start, sounds, tracks);
+     // Without subtitles, the call of before: two pipes, no more.
+     const child =
+         tracks.length > 0
+@@ -96,7 +86,7 @@ export function serveRelayElement(
+     // 3R-SAUT-BLOQUE-RELAIS-F4: a server that lets no connection in is
+     // known in milliseconds; the element hears it at once, not 5.5 s on.
+     // A newer jump (another process) or a film already flowing: untouched.
+-    void runner.reach?.(source.url).then(
++    void runner.reach?.(session.source.url).then(
+         (reach) => {
+             if (reach !== 'never' || session.process !== child) return;
+             if (response.headersSent || response.destroyed) return;
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts
+index 0d22763f..e12327dc 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts
+@@ -34,7 +34,6 @@ function setup(
+         probeTimeoutMs?: number;
+         host?: string;
+         everyAudioTrack?: boolean;
+-        endsWhenCut?: boolean;
+     } = {}
+ ) {
+     const processes: FakeProcess[] = [];
+@@ -51,7 +50,6 @@ function setup(
+         probeTimeoutMs: options.probeTimeoutMs,
+         host: options.host,
+         everyAudioTrack: options.everyAudioTrack,
+-        endsWhenCut: options.endsWhenCut,
+     });
+     return { server, processes };
+ }
+@@ -161,31 +159,6 @@ describe('AudioRelayServer', () => {
+         }
+     );
+ 
+-    // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1 (Hugo, 22 Dec 2026, #2628): his
+-    // provider keeps the most recent connection, and his parents share it.
+-    it.each([
+-        ['the player, on an account', true, SOURCE.url, false],
+-        ['the player, a file of nobody’s', true, 'http://f.example/42', true],
+-        ['the TV (left off)', undefined, SOURCE.url, true],
+-    ])(
+-        'cut, ffmpeg connects again by itself or not: %s',
+-        async (_who, endsWhenCut, url, reconnects) => {
+-            const { server, processes } = setup({ endsWhenCut });
+-            current = server;
+-            const opened = await server.open({ url }, 1);
+-            const pending = openStream(`${opened?.url}?start=12.5`);
+-            await waitFor(() => processes.length === 1);
+-            expect(processes[0].args).toEqual(
+-                buildAudioRelayArgs({ url }, 12.5, false, [], !reconnects)
+-            );
+-            processes[0].stdout.end('x');
+-            processes[0].emit('close', 0);
+-            await (
+-                await pending
+-            ).body;
+-        }
+-    );
+-
+     it.each([
+         ['?audio=1', '0:a:1?'],
+         ['?start=40&audio=0', '0:a:0?'],
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+index 4e32df00..690c18c7 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+@@ -106,13 +106,6 @@ export interface AudioRelayServerDeps {
+      * only after 5.5 s under Windows. Left off, nothing changes (the TV's).
+      */
+     readonly reach?: (url: string) => Promise<RelayReach>;
+-    /**
+-     * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: a film cut on an account ends
+-     * its stream, for the player, which asks for the place before it reads
+-     * on. Left off, ffmpeg connects again by itself (the TV's: nobody there
+-     * would start its film again).
+-     */
+-    readonly endsWhenCut?: boolean;
+ }
+ 
+ export interface AudioRelayOpenOptions {
+@@ -213,11 +206,7 @@ export class AudioRelayServer {
+             spawnProcess: this.spawnProcess,
+             warn: deps.warn,
+         };
+-        this.element = {
+-            ...this.runner,
+-            reach: deps.reach,
+-            endsWhenCut: deps.endsWhenCut,
+-        };
++        this.element = { ...this.runner, reach: deps.reach };
+         this.hls = new AudioRelayHls(this.runner);
+     }
+ 
+diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
+index 5394d7db..8b9d7915 100644
+--- a/libs/shared/interfaces/src/index.ts
++++ b/libs/shared/interfaces/src/index.ts
+@@ -134,7 +134,6 @@ export * from './lib/aurora-sync-keys';
+ export * from './lib/aurora-list-keys';
+ export * from './lib/aurora-playing';
+ export * from './lib/playback-cut';
+-export * from './lib/account-stream.util';
+ export * from './lib/aurora-catalog';
+ export * from './lib/aurora-recent';
+ export * from './lib/shared-app-settings';
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts
+index 50e1ad22..57026f95 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts
+@@ -1,5 +1,4 @@
+ import type { AudioRelayOpenResult } from '@iptvnator/shared/interfaces';
+-import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+ import {
+     type AudioRelayBridge,
+     HtmlVideoAudioRelay,
+@@ -36,11 +35,10 @@ function setVideo(video: HTMLVideoElement, name: string, value: unknown) {
+     });
+ }
+ 
+-/** An element at `currentTime`, nobody told of its cuts. */
+-function videoAt(currentTime: number): { video: HTMLVideoElement } {
++function videoAt(currentTime: number): HTMLVideoElement {
+     const video = document.createElement('video');
+     setVideo(video, 'currentTime', currentTime);
+-    return { video };
++    return video;
+ }
+ 
+ /** A relay whose stream started at `offset`; a seek starts it elsewhere. */
+@@ -68,11 +66,7 @@ function sourceOf(video: HTMLVideoElement): string | undefined {
+  * the same element (the session first, as the player attaches them) and its
+  * restart wired as the player does; each later load() recorded.
+  */
+-async function relayEpisode(
+-    durationSeconds = LENGTH,
+-    film = FILM,
+-    onCut?: (url: string) => void
+-) {
++async function relayEpisode(durationSeconds = LENGTH) {
+     const video = document.createElement('video');
+     setVideo(video, 'audioTracks', { length: 0 });
+     setVideo(video, 'duration', durationSeconds);
+@@ -85,7 +79,6 @@ async function relayEpisode(
+         // As Chromium's load(): back to 0, paused.
+         setVideo(video, 'currentTime', 0);
+         setVideo(video, 'paused', true);
+-        setVideo(video, 'ended', false);
+     });
+     const bridge = {
+         openAudioRelay: jest.fn().mockResolvedValue({
+@@ -97,14 +90,13 @@ async function relayEpisode(
+     } satisfies AudioRelayBridge;
+     const play = jest.fn(() => setVideo(video, 'paused', false));
+     const ended = jest.fn();
+-    const times: PlayerTimeUpdate[] = [];
+     let relay: HtmlVideoAudioRelay | null = null;
+     const session = new HtmlVideoElementSession({
+         video,
+-        getChannelUrl: () => film,
++        getChannelUrl: () => FILM,
+         getStartTime: () => 0,
+         emitPlaybackIssue: jest.fn(),
+-        emitTimeUpdate: (time) => times.push(time),
++        emitTimeUpdate: jest.fn(),
+         emitPlaybackEnded: ended,
+         timeline: () => relay?.timeline() ?? null,
+         restartCutStream: () => relay?.restartCutStream() ?? false,
+@@ -116,16 +108,15 @@ async function relayEpisode(
+         play,
+         bridge: () => bridge,
+         warn: jest.fn(),
+-        onCut,
+     });
+     session.attach();
+     relay.attach();
+-    relay.watch({ url: film });
++    relay.watch({ url: FILM });
+     video.dispatchEvent(new Event('loadedmetadata'));
+     for (let i = 0; i < 5; i += 1) await Promise.resolve();
+     expect(relay.isActive).toBe(true);
+     tracking = true;
+-    return { video, relay, session, play, ended, asked, times };
++    return { video, relay, play, ended, asked };
+ }
+ 
+ /** The element reached the end of the relay's stream, `played` into it. */
+@@ -133,7 +124,6 @@ function streamEnds(video: HTMLVideoElement, played: number): void {
+     setVideo(video, 'currentTime', played);
+     // Chromium: paused, then `ended`.
+     setVideo(video, 'paused', true);
+-    setVideo(video, 'ended', true);
+     video.dispatchEvent(new Event('ended'));
+ }
+ 
+@@ -185,25 +175,11 @@ describe('RelayCutStream', () => {
+         const cut = new RelayCutStream();
+         const relay = fakeRelay(0);
+         cut.restart(relay, videoAt(1560));
+-        // Nobody was told: it restarted already.
+-        expect(cut.resume(relay)).toBe(false);
+         relay.offset = 1500;
+         expect(cut.restart(relay, videoAt(1))).toBe(true);
+         expect(relay.seek).toHaveBeenLastCalledWith(1501, true);
+     });
+ 
+-    it('a cut told is forgotten once restarted: read again from the second its stream began at, the film does not jump to it', () => {
+-        const cut = new RelayCutStream();
+-        const relay = fakeRelay(0);
+-        const told = { ...videoAt(1560), onCut: jest.fn() };
+-        expect(cut.restart(relay, told, FILM)).toBe(true);
+-        expect(cut.resume(relay)).toBe(true);
+-        // Back to the film's start, whose connection fails this time.
+-        relay.offset = 0;
+-        expect(cut.resume(relay)).toBe(false);
+-        expect(relay.seek.mock.calls).toEqual([[1560, true]]);
+-    });
+-
+     it('does nothing without a relay', () => {
+         const cut = new RelayCutStream();
+         const seek = jest.fn(() => true);
+@@ -272,82 +248,6 @@ describe('HtmlVideoAudioRelay — its stream cut mid-film (3R-TEL-REPRISE-1MIN-F
+         expect(asked).toEqual([`${RELAY}?start=1500`]);
+     });
+ 
+-    // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1 (Hugo, 22 Dec 2026, #2628):
+-    // his parents share the account, and its provider keeps the most recent
+-    // connection: a relay restarted at once cut them.
+-    it('on an account, tells the cut and restarts the same relay once it has a place', async () => {
+-        const onCut = jest.fn();
+-        const { video, relay, session, play, ended, asked, times } =
+-            await relayEpisode(LENGTH, FILM, onCut);
+-        video.dispatchEvent(new Event('playing'));
+-        relay.seek(60);
+-        jest.advanceTimersByTime(SETTLE);
+-        video.dispatchEvent(new Event('playing'));
+-        asked.length = 0;
+-        play.mockClear();
+-
+-        streamEnds(video, 1500);
+-
+-        expect(onCut.mock.calls).toEqual([[FILM]]);
+-        expect([ended.mock.calls, asked]).toEqual([[], []]);
+-        // Paused by its end, not by him: a film he paused stays cut.
+-        expect(session.moment()).toMatchObject({
+-            phase: 'play',
+-            positionSeconds: 1560,
+-        });
+-        expect(session.moment().paused).toBeUndefined();
+-
+-        times.length = 0;
+-        expect(relay.resumeCut()).toBe(true);
+-        expect(asked).toEqual([`${RELAY}?start=1560`]);
+-        expect(play).toHaveBeenCalledTimes(1);
+-        // What load() left behind is no picture: « Reconnexion… » stays.
+-        video.dispatchEvent(new Event('timeupdate'));
+-        video.dispatchEvent(new Event('playing'));
+-        video.dispatchEvent(new Event('timeupdate'));
+-        expect(times.map(({ playing }) => playing)).toEqual([false, true]);
+-        // Once per cut told.
+-        expect(relay.resumeCut()).toBe(false);
+-
+-        // Its restart ends without moving on: the film's end, told as such.
+-        streamEnds(video, 1);
+-        expect(ended).toHaveBeenCalledTimes(1);
+-        expect(onCut).toHaveBeenCalledTimes(1);
+-        expect(asked).toHaveLength(1);
+-    });
+-
+-    it('a cut told, then a jump or another film: nothing of it restarts', async () => {
+-        const { video, relay, asked } = await relayEpisode(
+-            LENGTH,
+-            FILM,
+-            jest.fn()
+-        );
+-        streamEnds(video, 1500);
+-        relay.seek(600);
+-        jest.advanceTimersByTime(SETTLE);
+-        asked.length = 0;
+-        expect(relay.resumeCut()).toBe(false);
+-
+-        streamEnds(video, 1500);
+-        relay.watch({ url: `${FILM}2` });
+-        expect(relay.resumeCut()).toBe(false);
+-        expect(asked).toEqual([]);
+-    });
+-
+-    it('a file on nobody’s account restarts at once, as before', async () => {
+-        const onCut = jest.fn();
+-        const { video, ended, asked } = await relayEpisode(
+-            LENGTH,
+-            'http://files.example/921628.mkv',
+-            onCut
+-        );
+-
+-        streamEnds(video, 1500);
+-
+-        expect(asked).toEqual([`${RELAY}?start=1500`]);
+-        expect([ended.mock.calls, onCut.mock.calls]).toEqual([[], []]);
+-    });
+-
+     it('a film of unknown length believes its end', async () => {
+         const { video, ended, asked } = await relayEpisode(Number.NaN);
+ 
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts
+index 4f2afff7..d3bcae15 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts
+@@ -15,18 +15,8 @@
+  * stream ending again without moving on is the film's real end (its last
+  * seconds a provider's file may lack). A jump of the viewer's, or another
+  * film, starts the relay elsewhere: its stream is a new one.
+- *
+- * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1 (Hugo, 22 Dec 2026, #2628: « il y
+- * avait une deuxième personne sur le compte, donc un de mes parents »): on an
+- * account, his provider keeps the most recent connection. Restarted at once,
+- * the relay took the place back from whoever had just taken it. The cut is
+- * told instead (`onCut`), as any film's: the view asks the account, and
+- * {@link RelayCutStream.resume} restarts the same relay — the sound and the
+- * subtitles chosen stay, and so does the guard above.
+  */
+ 
+-import { playsOnAccount } from '@iptvnator/shared/interfaces';
+-
+ /** A stream ending further than this from the film's known end was cut. */
+ export const RELAY_CUT_END_MARGIN_SECONDS = 5;
+ 
+@@ -42,64 +32,32 @@ export interface RelayCutTarget {
+     seek(seconds: number, resume?: boolean): boolean;
+ }
+ 
+-/** The element, and who hears of a cut on an account (HtmlVideoAudioRelay). */
+-export interface RelayCutPlayer {
+-    readonly video: HTMLVideoElement;
+-    /** The film's address. Left off, the relay restarts by itself. */
+-    readonly onCut?: (url: string) => void;
+-}
+-
+ export class RelayCutStream {
+     /** The film second the relay's stream restarted at after a cut. */
+     private restartedAt: number | null = null;
+-    /** The cut told, not restarted yet: its stream's start, its second. */
+-    private told: { offsetSeconds: number; second: number } | null = null;
+ 
+     /**
+-     * At `ended`: true when the relay's stream was cut short of the film —
+-     * the film did not end (no next episode, no film written as finished).
+-     * The relay restarts at the second reached; a film read on an account
+-     * (`filmUrl`) waits for {@link resume}.
++     * At `ended`: true when the relay's stream was cut short of the film and
++     * the relay restarts at the second reached — the film did not end (no
++     * next episode, no film written as finished).
+      */
+     restart(
+         relay: RelayCutTarget | null | undefined,
+-        { video, onCut }: RelayCutPlayer,
+-        filmUrl = ''
++        video: HTMLVideoElement
+     ): boolean {
+         const timeline = relay?.timeline();
+         if (!relay || !timeline) return false;
+-        const { offsetSeconds, durationSeconds } = timeline;
+         const second = this.restartAt(
+-            offsetSeconds,
++            timeline.offsetSeconds,
+             video.currentTime,
+-            durationSeconds
++            timeline.durationSeconds
+         );
+         if (second === null) return false;
+-        if (onCut && playsOnAccount(filmUrl)) {
+-            this.told = { offsetSeconds, second };
+-            onCut(filmUrl);
+-        } else this.startAgain(relay, second);
+-        return true;
+-    }
+-
+-    /**
+-     * The account has a place: the relay restarts where it was cut. False
+-     * when it plays no more, or from elsewhere: nothing of it to restart.
+-     */
+-    resume(relay: RelayCutTarget): boolean {
+-        const { told } = this;
+-        this.told = null;
+-        if (!told || relay.timeline()?.offsetSeconds !== told.offsetSeconds)
+-            return false;
+-        this.startAgain(relay, told.second);
+-        return true;
+-    }
+-
+-    private startAgain(relay: RelayCutTarget, second: number): void {
+         // Short of the film's end by more than the margin, the relay keeps
+         // the second as its stream's start (relaySeekTarget clamps nothing).
+         relay.seek(second, true);
+         this.restartedAt = second;
++        return true;
+     }
+ 
+     /**
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+index 53bf2610..3072feea 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+@@ -102,14 +102,11 @@ export class HtmlVideoAudioRelay {
+     private readonly cut = new RelayCutStream();
+     /**
+      * At the element's `ended`: true when the relay's stream was cut short
+-     * of the film and restarts where it was, at once or once the account has
+-     * a place ({@link resumeCut}) — the film did not end
++     * of the film and restarts where it was — the film did not end
+      * ({@link RelayCutStream.restart}).
+      */
+     readonly restartCutStream = (): boolean =>
+-        this.cut.restart(this, this.config, this.source?.url);
+-    /** The cut told by `onCut`, restarted; false: nothing to restart. */
+-    readonly resumeCut = (): boolean => this.cut.resume(this);
++        this.cut.restart(this, this.config.video);
+ 
+     private readonly listeners: ReadonlyArray<
+         readonly [event: string, listener: EventListener]
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts
+index b0e65ed7..8fb686eb 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts
+@@ -54,11 +54,6 @@ export interface HtmlVideoAudioRelayConfig {
+      */
+     readonly sourceUnreachable?: (url: string) => Promise<boolean>;
+     readonly onSourceUnreachable?: (url: string) => void;
+-    /**
+-     * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: the stream of a film read on
+-     * an account was cut; nothing restarts before `resumeCut`.
+-     */
+-    readonly onCut?: (url: string) => void;
+ }
+ 
+ export interface ActiveRelay {
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index 328c716c..e3ede4b2 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -82,13 +82,6 @@ export class HtmlVideoElementSession {
+      */
+     private played = false;
+     private jumping = false;
+-    /**
+-     * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: a cut relay restarts, no
+-     * picture yet. Its load() leaves one `timeupdate` behind, once play() was
+-     * asked: read as a film that plays, it ended « Reconnexion… » at once, and
+-     * its 20 s limit with it (`CUT_RESTART_OPENING_MS`).
+-     */
+-    private restarting = false;
+     /**
+      * 3R-SAUT-BLOQUE-SANS-MESSAGE-F4: the count of a stuck film (see
+      * {@link STALL_NOTICE_SECONDS}), and whether this stop was said.
+@@ -143,7 +136,6 @@ export class HtmlVideoElementSession {
+     private readonly handlePlaying = (): void => {
+         this.played = true;
+         this.jumping = false;
+-        this.restarting = false;
+         this.stopStallCount();
+         this.stallSaid = false;
+         this.clearPlaybackIssue();
+@@ -260,7 +252,7 @@ export class HtmlVideoElementSession {
+     private readonly handleTimeUpdate = (): void => {
+         const video = this.config.video;
+         this.config.emitTimeUpdate(
+-            this.timeReport(!video.paused && !video.seeking && !this.restarting)
++            this.timeReport(!video.paused && !video.seeking)
+         );
+     };
+ 
+@@ -282,8 +274,8 @@ export class HtmlVideoElementSession {
+         this.stopStallCount();
+         // The relay's stream ended, not the film: no next episode, no film
+         // written as finished (3R-TEL-REPRISE-1MIN-F4).
+-        this.restarting = this.config.restartCutStream?.() ?? false;
+-        if (!this.restarting) this.config.emitPlaybackEnded();
++        if (this.config.restartCutStream?.()) return;
++        this.config.emitPlaybackEnded();
+     };
+ 
+     private readonly listeners: ReadonlyArray<
+@@ -346,7 +338,6 @@ export class HtmlVideoElementSession {
+     newPlayback(): void {
+         this.played = false;
+         this.jumping = false;
+-        this.restarting = false;
+         // Its first frame (`playing`) lets its stop be said again.
+         this.stopStallCount();
+     }
+@@ -375,10 +366,7 @@ export class HtmlVideoElementSession {
+                 : report.currentTime,
+             durationSeconds: report.duration,
+             positionBuffered: isBuffered(video.buffered, video.currentTime),
+-            // The element is paused at its end too: nobody paused it.
+-            ...(this.played && video.paused && !video.ended
+-                ? { paused: true as const }
+-                : {}),
++            ...(this.played && video.paused ? { paused: true as const } : {}),
+         };
+     }
+ 
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
+index 2ee1270d..1d352e5e 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
+@@ -3,7 +3,6 @@ import { SimpleChange } from '@angular/core';
+ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+ import { TranslateModule } from '@ngx-translate/core';
+-import { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
+ import { DataService } from '@iptvnator/services';
+ import { verifySourceInstance } from '@iptvnator/services/source-sync/authorization';
+ import {
+@@ -464,44 +463,6 @@ describe('HtmlVideoPlayerComponent', () => {
+                 expect(component.controlsAdapter.state().status).toBe('paused');
+             });
+ 
+-            // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: the view hears of the
+-            // cut, asks the account, then brings this same player back.
+-            it('a cut on an account is told to the view, which starts the relay again', async () => {
+-                const openAudioRelay = relayWithoutLength();
+-                fixture.componentRef.setInput('knownDurationSeconds', 10690);
+-                fixture.componentRef.setInput('startTime', 14);
+-                const { video } = playEpisode('eac3');
+-                await flush();
+-                const issues: unknown[] = [];
+-                component.playbackIssue.subscribe((issue) =>
+-                    issues.push(issue)
+-                );
+-                const ended = jest.fn();
+-                component.playbackEnded.subscribe(ended);
+-                const source = () =>
+-                    video.querySelector('source')?.getAttribute('src');
+-
+-                video.currentTime = 1500;
+-                video.dispatchEvent(new Event('ended'));
+-                expect(issues).toEqual([
+-                    expect.objectContaining({
+-                        code: PlaybackDiagnosticCode.NetworkError,
+-                        sourceUrl: EPISODE,
+-                        moment: expect.objectContaining({
+-                            positionSeconds: 1514,
+-                            durationSeconds: 10690,
+-                        }),
+-                    }),
+-                ]);
+-                expect(source()).toContain('/tok?start=14');
+-
+-                expect(component.restartCut()).toBe(true);
+-                expect(source()).toContain('/tok?start=1514');
+-                expect(component.restartCut()).toBe(false);
+-                expect(openAudioRelay).toHaveBeenCalledTimes(1);
+-                expect(ended).not.toHaveBeenCalled();
+-            });
+-
+             // 3R-SAUT-RELAIS-FERME-AUSSITOT: the element's own events may
+             // never come (the next key reloads it first): a jump through the
+             // controls tells the film's new second at once, as a seek.
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index c79b22f4..c4b323bd 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -175,11 +175,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     /** Films and episodes whose sound Chromium cannot decode (AC-3, DTS). */
+     private audioRelay: HtmlVideoAudioRelay | null = null;
+     private legacyShortcuts: LegacyPlayerShortcuts | null = null;
+-    /**
+-     * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: the account has a place, the
+-     * cut relay goes on in this player; false: it holds nothing to restart.
+-     */
+-    readonly restartCut = (): boolean => this.audioRelay?.resumeCut() ?? false;
+ 
+     ngOnInit() {
+         if (this.sharedControls) {
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts
+index d7c7a290..c06aa86b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts
+@@ -83,31 +83,19 @@ describe('relaySourceReach', () => {
+         expect(asked.probeOnDemand).not.toHaveBeenCalled();
+     });
+ 
+-    // onCut (3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1): what the element says
+-    // of a film cut without a relay — a network error, no server's answer —,
+-    // which `WebPlayerCutRestart` brings back.
+-    it.each([
+-        ['onSourceUnreachable', 4],
+-        ['onCut', 2],
+-    ] as const)(
+-        '%s says it as a failure of the film it read: NetworkError, its source read before',
+-        (told, nativeErrorCode) => {
+-            const emit = jest.fn();
+-            relaySourceReach(probes(true), emit)[told]?.(FILM);
+-
+-            expect(emit).toHaveBeenCalledTimes(1);
+-            expect(emit.mock.calls[0][0]).toEqual(
+-                expect.objectContaining({
+-                    code: PlaybackDiagnosticCode.NetworkError,
+-                    nativeErrorCode,
+-                    sourceUrl: FILM,
+-                    sourceReadBefore: true,
+-                    player: InlinePlaybackPlayer.Html5,
+-                })
+-            );
+-            expect(emit.mock.calls[0][0].httpStatus).toBeUndefined();
+-        }
+-    );
++    it('says it as a failure of the film it read: NetworkError, its source read before', () => {
++        const emit = jest.fn();
++        relaySourceReach(probes(true), emit).onSourceUnreachable?.(FILM);
++
++        expect(emit).toHaveBeenCalledTimes(1);
++        expect(emit.mock.calls[0][0]).toEqual(
++            expect.objectContaining({
++                code: PlaybackDiagnosticCode.NetworkError,
++                sourceReadBefore: true,
++                player: InlinePlaybackPlayer.Html5,
++            })
++        );
++    });
+ 
+     describe('with the app’s StreamProbeService, on the PC', () => {
+         const host = window as unknown as { electron?: unknown };
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-relay-source.ts b/libs/ui/playback/src/lib/html-video-player/html-video-relay-source.ts
+index 932211c5..1cf4936f 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-relay-source.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-relay-source.ts
+@@ -63,29 +63,14 @@ function serverRoot(url: string): string | null {
+  * with one place would refuse the film given back. Unreachable: the player
+  * says it as a failure of the film it read (`NetworkError`), which the
+  * panel words « Ton fournisseur ne répond pas » (PROVIDER_UNREACHABLE).
+- *
+- * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: a relay's stream cut on an account
+- * is said as what the element says of a film cut without a relay (« A network
+- * error », code 2): the view brings both back the same way.
+  */
+ export function relaySourceReach(
+     probes: RelaySourceProbes,
+     emit: (issue: PlaybackDiagnostic) => void
+ ): Pick<
+     HtmlVideoAudioRelayConfig,
+-    'sourceUnreachable' | 'onSourceUnreachable' | 'onCut'
++    'sourceUnreachable' | 'onSourceUnreachable'
+ > {
+-    const say = (code: number, url: string): void =>
+-        emit(
+-            classifyNativePlaybackIssue(
+-                { code },
+-                createPlaybackSourceMetadata({
+-                    url,
+-                    player: InlinePlaybackPlayer.Html5,
+-                }),
+-                { sourceReadBefore: true }
+-            )
+-        );
+     return {
+         sourceUnreachable: async (url) => {
+             const root = serverRoot(url);
+@@ -93,8 +78,17 @@ export function relaySourceReach(
+             await probes.probeOnDemand(root, 'HEAD');
+             return probes.isUnreachable(url);
+         },
+-        // What a <source> that failed tells: its failure alone.
+-        onSourceUnreachable: (url) => say(4, url),
+-        onCut: (url) => say(2, url),
++        onSourceUnreachable: (url) =>
++            emit(
++                classifyNativePlaybackIssue(
++                    // What a <source> that failed tells: its failure alone.
++                    { code: 4 },
++                    createPlaybackSourceMetadata({
++                        url,
++                        player: InlinePlaybackPlayer.Html5,
++                    }),
++                    { sourceReadBefore: true }
++                )
++            ),
+     };
+ }
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+index 24c32e5d..5947af32 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+@@ -152,45 +152,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+         expect(failures).toEqual([]);
+     });
+ 
+-    // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: the PC converts its sound; the
+-    // relay restarts in the same player, what he chose there with it.
+-    it('a film cut in the relay goes on in the same player, once the account has a place', async () => {
+-        const restartCut = jest.fn(() => true);
+-        const same = player();
+-        same.restartCut = restartCut;
+-        plays(2918);
+-        cut();
+-        await after(999);
+-        expect(restartCut).not.toHaveBeenCalled();
+-        place = 'full';
+-        await after(1);
+-        expect(shown()).toEqual({ round: false, panel: true });
+-        expect(restartCut).not.toHaveBeenCalled();
+-
+-        // The place is free again: the panel goes, the film comes.
+-        place = 'free';
+-        await after(10_000);
+-        expect(restartCut).toHaveBeenCalledTimes(1);
+-        expect(shown()).toEqual({ round: true, panel: false });
+-        expect(player()).toBe(same);
+-        expect(component.reloadToken()).toBe(0);
+-
+-        plays(2918);
+-        expect(shown()).toEqual({ round: false, panel: false });
+-        expect(ends()).toEqual([['full', 'full', 1]]);
+-    });
+-
+-    it('started again on a file with nothing left, the film is over', async () => {
+-        plays(8000);
+-        cut();
+-        await after(1_000);
+-        expect(shown()).toEqual({ round: true, panel: false });
+-        player().playbackEnded.emit();
+-        await after(20_000);
+-        expect(shown()).toEqual({ round: false, panel: false });
+-        expect(failures).toEqual([]);
+-    });
+-
+     it('tries three times, then shows the failure it had', async () => {
+         plays(60);
+         for (const [tries, wait] of [1_000, 2_000, 3_000].entries()) {
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+index 01196ffc..cc537d90 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+@@ -3,7 +3,6 @@
+         @defer (on immediate) {
+             @if (channel(); as channel) {
+                 <app-html-video-player
+-                    #player
+                     [channel]="$any(channel)"
+                     [audioCodec]="resolvedPlayback().audioCodec ?? null"
+                     [videoNalLengthSize]="
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index 2f26583c..4b23cdf2 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -17,7 +17,6 @@ import {
+     output,
+     signal,
+     untracked,
+-    viewChild,
+     ChangeDetectionStrategy,
+ } from '@angular/core';
+ import {
+@@ -174,8 +173,6 @@ export class WebPlayerViewComponent implements OnDestroy {
+      * subtree, which used to be the fullscreen exit on every episode switch.
+      */
+     readonly channel = signal<Channel | undefined>(undefined);
+-    /** The player on screen: a type alone here, it still loads later. */
+-    private readonly player = viewChild<HtmlVideoPlayerComponent>('player');
+ 
+     /**
+      * The player the settings keep, read live rather than once at mount.
+@@ -229,12 +226,7 @@ export class WebPlayerViewComponent implements OnDestroy {
+         places: inject(PlayingStreamsService),
+         restart: () => {
+             this.recovery.syncSession();
+-            // A film whose sound the PC converts goes on in the same player,
+-            // the sound and the subtitles chosen with it; else a new one.
+-            if (!this.player()?.restartCut())
+-                return this.recovery.retryPlayback();
+-            this.recovery.clearDiagnostic();
+-            return true;
++            return this.recovery.retryPlayback();
+         },
+         giveUp: (issue) => this.recovery.showFailure(issue),
+     });
+@@ -390,8 +382,6 @@ export class WebPlayerViewComponent implements OnDestroy {
+     handleActivityEnded(ownership: PlaybackApplicationOwnership): void {
+         if (!this.ownsApplication(ownership)) return;
+         if (!ownership.isLive) this.activity.finish();
+-        // Started again on a file with nothing left: it is over, not opening.
+-        this.cutRestart.cancel();
+         this.recovery.recordEnd(ownership.token);
+         this.playbackEnded.emit();
+     }
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts
+index 40295234..f2c81801 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts
+@@ -39,8 +39,6 @@ export class StubHtmlVideoPlayerComponent {
+     readonly playbackEnded = output<void>();
+     readonly previousEpisodeRequested = output<void>();
+     readonly nextEpisodeRequested = output<void>();
+-    /** A player without a cut relay: nothing to restart in it. */
+-    restartCut = (): boolean => false;
+ }
+ 
+ @Component({

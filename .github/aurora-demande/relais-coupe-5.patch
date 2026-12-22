@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts
+index da367e2..0494617 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts
+@@ -53,7 +53,7 @@ export function serveRelayElement(
+         start,
+         sounds,
+         tracks,
+-        runner.endsWhenCut && playsOnAccount(source.url)
++        runner.endsWhenCut && !playsOnAccount(source.url) && false
+     );
+     // Without subtitles, the call of before: two pipes, no more.
+     const child =

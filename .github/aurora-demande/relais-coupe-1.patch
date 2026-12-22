@@ -1,0 +1,14 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index c79b22f..0cf881a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -242,8 +242,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         // controls away, never the full screen; its failure takes both.
+         if (
+             (changes['interactionEnabled'] || changes['reconnecting']) &&
+-            !this.interactionEnabled() &&
+-            !this.reconnecting()
++            !this.interactionEnabled()
+         ) {
+             exitOwnedFullscreen(
+                 this.sharedControls,

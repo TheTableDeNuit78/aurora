@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
+index abb8f1f..fb288dc 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
+@@ -229,7 +229,7 @@ function relayInputArgs(
+ 
+     // A dropped connection resumes where it stopped instead of ending the
+     // film; ffmpeg gives up after 5 s of failed retries.
+-    if (!endsWhenCut) {
++    if (!endsWhenCut || start >= 0) {
+         args.push(
+             '-reconnect',
+             '1',
